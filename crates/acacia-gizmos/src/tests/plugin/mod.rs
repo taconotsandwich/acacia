@@ -56,8 +56,8 @@ fn plugin_collects_3d_renderer_components() {
     app.world.register_component::<Transform3D>("Transform3D");
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 
-    let mut asset = RetainedGizmo3D::new();
-    asset.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
+    let mut gizmo = RetainedGizmo3D::new();
+    gizmo.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
     let entity = app.world.spawn();
     app.world.add_component(entity, Transform3D::identity());
     app.world.add_component(
@@ -69,7 +69,7 @@ fn plugin_collects_3d_renderer_components() {
     app.world.add_component(
         entity,
         GizmoRenderer3D {
-            asset,
+            gizmo,
             ..Default::default()
         },
     );
@@ -172,15 +172,15 @@ fn a_release_configuration_draws_nothing() {
 
         app.world.register_component::<Transform3D>("Transform3D");
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
-        let mut asset = RetainedGizmo3D::new();
-        asset.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
+        let mut gizmo = RetainedGizmo3D::new();
+        gizmo.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
         let entity = app.world.spawn();
         app.world.add_component(entity, Transform3D::identity());
         app.world.add_component(entity, Transform3D::identity().to_world());
         app.world.add_component(
             entity,
             GizmoRenderer3D {
-                asset,
+                gizmo,
                 ..Default::default()
             },
         );

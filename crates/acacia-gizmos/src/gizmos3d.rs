@@ -314,14 +314,14 @@ impl Gizmos3D {
     }
 
     /// Stamp a [`RetainedGizmo3D`] at `pose` using the current style group, tint, and matrix.
-    pub fn asset(&mut self, pose: NodePose3D, asset: &RetainedGizmo3D) {
-        if asset.is_empty() {
+    pub fn stamp(&mut self, pose: NodePose3D, gizmo: &RetainedGizmo3D) {
+        if gizmo.is_empty() {
             return;
         }
         let pose_mat = pose.to_mat4();
         self.recorder.emit(|batch, style, mat, _| {
             batch.extend_filtered(
-                &asset.batch,
+                &gizmo.batch,
                 &GizmoBatchTransform {
                     matrix: mat * pose_mat,
                     tint: Some(style.color),

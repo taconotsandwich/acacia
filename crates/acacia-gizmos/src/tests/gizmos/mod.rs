@@ -99,15 +99,15 @@ fn group_config_filters_and_scales_primitives() {
 }
 
 #[test]
-fn retained_assets_stamp_with_pose_and_cover_primitives() {
-    let mut asset3 = RetainedGizmo3D::new();
-    asset3.wire_box(NodePose3D::IDENTITY, Vec3::splat(2.0), Color::YELLOW);
-    assert_eq!(asset3.batch.segments.len(), 12);
+fn retained_gizmos_stamp_with_pose_and_cover_primitives() {
+    let mut gizmo3 = RetainedGizmo3D::new();
+    gizmo3.wire_box(NodePose3D::IDENTITY, Vec3::splat(2.0), Color::YELLOW);
+    assert_eq!(gizmo3.batch.segments.len(), 12);
 
     let mut g3 = Gizmos3D::new();
-    g3.asset(
+    g3.stamp(
         NodePose3D::new(Vec3::new(0.0, 5.0, 0.0), Quat::IDENTITY, Vec3::ONE),
-        &asset3,
+        &gizmo3,
     );
     g3.wire_sphere(Vec3::ZERO, 1.0, Color::RED);
     g3.sphere_filled(Vec3::ZERO, 0.5, Color::BLUE);
@@ -127,10 +127,10 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
     assert!(g3.recorder.total_triangles() > 100);
     assert_eq!(g3.recorder.total_markers(), 1);
 
-    let mut asset2 = RetainedGizmo2D::new();
-    asset2.rect(Vec2::ZERO, Vec2::splat(2.0), 0.0, Color::GREEN);
+    let mut gizmo2 = RetainedGizmo2D::new();
+    gizmo2.rect(Vec2::ZERO, Vec2::splat(2.0), 0.0, Color::GREEN);
     let mut g2 = Gizmos2D::new();
-    g2.asset(NodePose2D::new(Vec2::new(3.0, 4.0), 0.0, Vec2::ONE), &asset2);
+    g2.stamp(NodePose2D::new(Vec2::new(3.0, 4.0), 0.0, Vec2::ONE), &gizmo2);
     g2.annulus(Vec2::ZERO, 1.0, 2.0, 0.0, 1.5, Color::WHITE);
     g2.capsule(Vec2::ZERO, 0.5, 1.0, 0.0, Color::CYAN);
     g2.axes(NodePose2D::IDENTITY, 1.0);
@@ -140,14 +140,14 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
 }
 
 #[test]
-fn asset_style_enabled_flag_pop_underflow_and_line_style_behave_accurately() {
-    let mut asset = RetainedGizmo2D::new();
+fn retained_style_enabled_flag_pop_underflow_and_line_style_behave_accurately() {
+    let mut gizmo = RetainedGizmo2D::new();
     {
-        let mut s = asset.with_style(GizmoStyle::default().with_line_width(7.0));
+        let mut s = gizmo.with_style(GizmoStyle::default().with_line_width(7.0));
         s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
     }
-    assert_eq!(asset.batch.segments.len(), 1);
-    assert_eq!(asset.batch.segments[0].width_px, 7.0);
+    assert_eq!(gizmo.batch.segments.len(), 1);
+    assert_eq!(gizmo.batch.segments[0].width_px, 7.0);
 
     let mut g2 = Gizmos2D::new();
     assert!(!g2.pop_style());
@@ -416,17 +416,17 @@ fn grid_3d_places_both_endpoints_on_grid_plane() {
 #[test]
 fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     fn assert_matches_immediate(
-        draw_asset: impl FnOnce(&mut RetainedGizmo3D),
+        draw_gizmo: impl FnOnce(&mut RetainedGizmo3D),
         draw_immediate: impl FnOnce(&mut Gizmos3D),
     ) -> GizmoPrimitiveBatch {
-        let mut asset = RetainedGizmo3D::new();
-        draw_asset(&mut asset);
+        let mut gizmo = RetainedGizmo3D::new();
+        draw_gizmo(&mut gizmo);
         let mut immediate = Gizmos3D::new();
         draw_immediate(&mut immediate);
         let mut expected = GizmoPrimitiveBatch::default();
         immediate.collect_into(&GizmoConfigStore::new(), &mut expected);
-        assert_eq!(asset.batch, expected);
-        asset.batch
+        assert_eq!(gizmo.batch, expected);
+        gizmo.batch
     }
 
     let pose = NodePose3D::new(
@@ -549,7 +549,7 @@ fn retained_gizmo_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     );
     assert_eq!(marker_batch.markers.len(), 1);
 
-    let icon_id = AssetId::from_stable_name("test://gizmo-asset-icon");
+    let icon_id = AssetId::from_stable_name("test://gizmo-gizmo-icon");
     let icon_batch = assert_matches_immediate(
         |a| a.icon(Vec3::new(0.0, 4.0, 0.0), icon_id, 24.0, Color::WHITE),
         |g| g.icon(Vec3::new(0.0, 4.0, 0.0), icon_id, 24.0, Color::WHITE),
@@ -589,9 +589,9 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     let mut expected_2d = GizmoPrimitiveBatch::default();
     g2.collect_into(&GizmoConfigStore::new(), &mut expected_2d);
 
-    let mut asset2 = RetainedGizmo2D::new();
+    let mut gizmo2 = RetainedGizmo2D::new();
     {
-        let mut s: GizmoScope2D<'_, RetainedGizmo2D> = asset2.with_style(style_a);
+        let mut s: GizmoScope2D<'_, RetainedGizmo2D> = gizmo2.with_style(style_a);
         let mut s: GizmoScope2D<'_, RetainedGizmo2D> = s.with_pose(pose_2d_a);
         s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
         {
@@ -601,16 +601,16 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
         }
         s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
     }
-    asset2.line(Vec2::ZERO, Vec2::X, Color::BLUE);
+    gizmo2.line(Vec2::ZERO, Vec2::X, Color::BLUE);
 
-    assert_eq!(asset2.batch, expected_2d);
-    assert_eq!(asset2.batch.segments.len(), 4);
-    assert!((asset2.batch.segments[0].width_px - 6.0).abs() < 1e-5);
-    assert!((asset2.batch.segments[1].width_px - 10.0).abs() < 1e-5);
-    assert!((asset2.batch.segments[2].width_px - 6.0).abs() < 1e-5);
-    assert!((asset2.batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
-    assert!((asset2.batch.segments[3].a[0]).abs() < 1e-5);
-    assert!((asset2.batch.segments[3].b[0] - 1.0).abs() < 1e-5);
+    assert_eq!(gizmo2.batch, expected_2d);
+    assert_eq!(gizmo2.batch.segments.len(), 4);
+    assert!((gizmo2.batch.segments[0].width_px - 6.0).abs() < 1e-5);
+    assert!((gizmo2.batch.segments[1].width_px - 10.0).abs() < 1e-5);
+    assert!((gizmo2.batch.segments[2].width_px - 6.0).abs() < 1e-5);
+    assert!((gizmo2.batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
+    assert!((gizmo2.batch.segments[3].a[0]).abs() < 1e-5);
+    assert!((gizmo2.batch.segments[3].b[0] - 1.0).abs() < 1e-5);
 
     let pose_3d_a = NodePose3D::new(Vec3::new(3.0, 1.0, -2.0), Quat::IDENTITY, Vec3::ONE);
     let pose_3d_b = NodePose3D::new(Vec3::new(0.0, 2.0, 5.0), Quat::IDENTITY, Vec3::splat(2.0));
@@ -632,9 +632,9 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     let mut expected_3d = GizmoPrimitiveBatch::default();
     g3.collect_into(&GizmoConfigStore::new(), &mut expected_3d);
 
-    let mut asset3 = RetainedGizmo3D::new();
+    let mut gizmo3 = RetainedGizmo3D::new();
     {
-        let mut s: GizmoScope3D<'_, RetainedGizmo3D> = asset3.with_style(style_a);
+        let mut s: GizmoScope3D<'_, RetainedGizmo3D> = gizmo3.with_style(style_a);
         let mut s: GizmoScope3D<'_, RetainedGizmo3D> = s.with_pose(pose_3d_a);
         s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
         {
@@ -644,21 +644,21 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
         }
         s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
     }
-    asset3.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+    gizmo3.line(Vec3::ZERO, Vec3::X, Color::BLUE);
 
-    assert_eq!(asset3.batch, expected_3d);
-    assert_eq!(asset3.batch.segments.len(), 4);
-    assert!((asset3.batch.segments[0].width_px - 6.0).abs() < 1e-5);
-    assert!((asset3.batch.segments[1].width_px - 10.0).abs() < 1e-5);
-    assert!((asset3.batch.segments[2].width_px - 6.0).abs() < 1e-5);
-    assert!((asset3.batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
-    assert!((asset3.batch.segments[3].a[0]).abs() < 1e-5);
-    assert!((asset3.batch.segments[3].b[0] - 1.0).abs() < 1e-5);
+    assert_eq!(gizmo3.batch, expected_3d);
+    assert_eq!(gizmo3.batch.segments.len(), 4);
+    assert!((gizmo3.batch.segments[0].width_px - 6.0).abs() < 1e-5);
+    assert!((gizmo3.batch.segments[1].width_px - 10.0).abs() < 1e-5);
+    assert!((gizmo3.batch.segments[2].width_px - 6.0).abs() < 1e-5);
+    assert!((gizmo3.batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
+    assert!((gizmo3.batch.segments[3].a[0]).abs() < 1e-5);
+    assert!((gizmo3.batch.segments[3].b[0] - 1.0).abs() < 1e-5);
 }
 
 #[test]
 fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
-    let icon_id = AssetId::from_stable_name("test://gizmo-asset-2d-icon");
+    let icon_id = AssetId::from_stable_name("test://gizmo-gizmo-2d-icon");
     let poly = [Vec2::new(0.0, 0.0), Vec2::new(2.0, 0.0), Vec2::new(1.0, 2.0)];
     let pose = NodePose2D::new(Vec2::new(3.0, -1.0), 0.25, Vec2::ONE);
 
@@ -684,9 +684,9 @@ fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
     let mut expected = GizmoPrimitiveBatch::default();
     g2.collect_into(&GizmoConfigStore::new(), &mut expected);
 
-    let mut asset = RetainedGizmo2D::new();
+    let mut gizmo = RetainedGizmo2D::new();
     {
-        let mut s = asset.with_color(Color::RED);
+        let mut s = gizmo.with_color(Color::RED);
         let mut s = s.with_line_width(4.5);
         let mut s = s.with_pose(pose);
         s.ray(Vec2::ZERO, Vec2::new(1.0, 2.0), Color::WHITE);
@@ -703,23 +703,23 @@ fn retained_gizmo_2d_scopes_and_primitives_match_gizmos_2d() {
         s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
 
-    assert_eq!(asset.batch, expected);
-    assert_eq!(asset.batch.labels.len(), 2);
-    assert!((asset.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
-    assert!((asset.batch.labels[1].font_size_px - 18.0).abs() < 1e-5);
+    assert_eq!(gizmo.batch, expected);
+    assert_eq!(gizmo.batch.labels.len(), 2);
+    assert!((gizmo.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
+    assert!((gizmo.batch.labels[1].font_size_px - 18.0).abs() < 1e-5);
 }
 
 #[test]
 fn retained_gizmo_3d_label_applies_and_clamps_font_size() {
-    let mut asset = RetainedGizmo3D::new();
-    asset.label(Vec3::ZERO, "default", Color::WHITE, 12.0);
-    asset.label(Vec3::X, "large", Color::YELLOW, 24.0);
-    asset.label(Vec3::Y, "tiny", Color::RED, 0.25);
+    let mut gizmo = RetainedGizmo3D::new();
+    gizmo.label(Vec3::ZERO, "default", Color::WHITE, 12.0);
+    gizmo.label(Vec3::X, "large", Color::YELLOW, 24.0);
+    gizmo.label(Vec3::Y, "tiny", Color::RED, 0.25);
 
-    assert_eq!(asset.batch.labels.len(), 3);
-    assert!((asset.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
-    assert!((asset.batch.labels[1].font_size_px - 24.0).abs() < 1e-5);
-    assert!((asset.batch.labels[2].font_size_px - 6.0).abs() < 1e-5);
+    assert_eq!(gizmo.batch.labels.len(), 3);
+    assert!((gizmo.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
+    assert!((gizmo.batch.labels[1].font_size_px - 24.0).abs() < 1e-5);
+    assert!((gizmo.batch.labels[2].font_size_px - 6.0).abs() < 1e-5);
 }
 
 #[test]

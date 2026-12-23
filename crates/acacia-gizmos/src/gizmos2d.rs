@@ -295,14 +295,14 @@ impl Gizmos2D {
     }
 
     /// Stamp a [`RetainedGizmo2D`] at `pose` using the current style group, tint, and matrix.
-    pub fn asset(&mut self, pose: NodePose2D, asset: &RetainedGizmo2D) {
-        if asset.is_empty() {
+    pub fn stamp(&mut self, pose: NodePose2D, gizmo: &RetainedGizmo2D) {
+        if gizmo.is_empty() {
             return;
         }
         let pose_mat = affine2_to_mat4(pose.to_affine());
         self.recorder.emit(|batch, style, mat, _| {
             batch.extend_filtered(
-                &asset.batch,
+                &gizmo.batch,
                 &GizmoBatchTransform {
                     matrix: mat * pose_mat,
                     tint: Some(style.color),

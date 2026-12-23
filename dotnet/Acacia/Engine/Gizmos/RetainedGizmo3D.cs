@@ -5,7 +5,7 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Gizmos;
 
-/// <summary>Retained 3D gizmo command builder stamped into scene views via <see cref="Gizmos3D.Asset"/>.</summary>
+/// <summary>Retained 3D gizmo command builder stamped into scene views via <see cref="Gizmos3D.Stamp"/>.</summary>
 public sealed class RetainedGizmo3D
 {
     private readonly GizmoCommandWriter _writer = new(is2D: false);

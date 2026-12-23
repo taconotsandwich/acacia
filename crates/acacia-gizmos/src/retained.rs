@@ -379,7 +379,7 @@ impl RetainedGizmo3D {
 /// Component rendering a [`RetainedGizmo2D`] anchored at the entity's transform.
 #[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
 pub struct GizmoRenderer2D {
-    pub(crate) asset: RetainedGizmo2D,
+    pub(crate) gizmo: RetainedGizmo2D,
     pub(crate) tint: Color,
     pub(crate) enabled: bool,
     pub(crate) group: GizmoGroup,
@@ -389,7 +389,7 @@ pub struct GizmoRenderer2D {
 impl Default for GizmoRenderer2D {
     fn default() -> Self {
         Self {
-            asset: RetainedGizmo2D::default(),
+            gizmo: RetainedGizmo2D::default(),
             tint: Color::WHITE,
             enabled: true,
             group: GizmoGroup::GENERAL,
@@ -399,21 +399,21 @@ impl Default for GizmoRenderer2D {
 }
 
 impl GizmoRenderer2D {
-    pub fn asset(&self) -> &RetainedGizmo2D {
-        &self.asset
+    pub fn gizmo(&self) -> &RetainedGizmo2D {
+        &self.gizmo
     }
 
-    pub fn asset_mut(&mut self) -> &mut RetainedGizmo2D {
-        &mut self.asset
+    pub fn gizmo_mut(&mut self) -> &mut RetainedGizmo2D {
+        &mut self.gizmo
     }
 
-    pub fn set_asset(&mut self, asset: RetainedGizmo2D) {
-        self.asset = asset;
+    pub fn set_gizmo(&mut self, gizmo: RetainedGizmo2D) {
+        self.gizmo = gizmo;
     }
 
     #[must_use]
-    pub fn with_asset(mut self, asset: RetainedGizmo2D) -> Self {
-        self.asset = asset;
+    pub fn with_gizmo(mut self, gizmo: RetainedGizmo2D) -> Self {
+        self.gizmo = gizmo;
         self
     }
 
@@ -477,7 +477,7 @@ impl GizmoRenderer2D {
 /// Component rendering a [`RetainedGizmo3D`] anchored at the entity's transform.
 #[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
 pub struct GizmoRenderer3D {
-    pub(crate) asset: RetainedGizmo3D,
+    pub(crate) gizmo: RetainedGizmo3D,
     pub(crate) tint: Color,
     pub(crate) enabled: bool,
     pub(crate) group: GizmoGroup,
@@ -487,7 +487,7 @@ pub struct GizmoRenderer3D {
 impl Default for GizmoRenderer3D {
     fn default() -> Self {
         Self {
-            asset: RetainedGizmo3D::default(),
+            gizmo: RetainedGizmo3D::default(),
             tint: Color::WHITE,
             enabled: true,
             group: GizmoGroup::GENERAL,
@@ -497,21 +497,21 @@ impl Default for GizmoRenderer3D {
 }
 
 impl GizmoRenderer3D {
-    pub fn asset(&self) -> &RetainedGizmo3D {
-        &self.asset
+    pub fn gizmo(&self) -> &RetainedGizmo3D {
+        &self.gizmo
     }
 
-    pub fn asset_mut(&mut self) -> &mut RetainedGizmo3D {
-        &mut self.asset
+    pub fn gizmo_mut(&mut self) -> &mut RetainedGizmo3D {
+        &mut self.gizmo
     }
 
-    pub fn set_asset(&mut self, asset: RetainedGizmo3D) {
-        self.asset = asset;
+    pub fn set_gizmo(&mut self, gizmo: RetainedGizmo3D) {
+        self.gizmo = gizmo;
     }
 
     #[must_use]
-    pub fn with_asset(mut self, asset: RetainedGizmo3D) -> Self {
-        self.asset = asset;
+    pub fn with_gizmo(mut self, gizmo: RetainedGizmo3D) -> Self {
+        self.gizmo = gizmo;
         self
     }
 

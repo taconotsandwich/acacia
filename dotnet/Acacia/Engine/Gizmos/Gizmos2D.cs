@@ -147,11 +147,11 @@ public static class Gizmos2D
         Writer.WriteLabel(new Vector3(position, 0f), text, fontSizePx, color);
 
     /// <summary>Stamp a <see cref="RetainedGizmo2D"/> at <paramref name="pose"/>.</summary>
-    public static void Asset(NodePose2D pose, RetainedGizmo2D asset)
+    public static void Stamp(NodePose2D pose, RetainedGizmo2D gizmo)
     {
-        ArgumentNullException.ThrowIfNull(asset);
-        ReadOnlySpan<byte> body = asset.GetBodySpan();
-        if (asset.IsEmpty || body.IsEmpty)
+        ArgumentNullException.ThrowIfNull(gizmo);
+        ReadOnlySpan<byte> body = gizmo.GetBodySpan();
+        if (gizmo.IsEmpty || body.IsEmpty)
             return;
         using GizmoScope2D _ = WithPose(pose);
         Writer.AppendRawBody(body);
