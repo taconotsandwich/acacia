@@ -869,10 +869,16 @@ fn a_session_that_opens_another_project_takes_up_its_choice() {
     assert_eq!(chosen(&session).name, CLIENT_PLAN);
     session.choose_play_plan("duel", KEPT).unwrap();
 
+    session.publish_snapshot();
+    assert_eq!(
+        published_names(&session),
+        shown("duel", ["Client", "duel", "solo", "match"])
+    );
+
     session.replace_project(&other).unwrap();
     assert_eq!(chosen(&session).name, CLIENT_PLAN);
     session.publish_snapshot();
-    assert_eq!(published_names(&session), shown("Client", ["Client", "match"]));
+    assert_eq!(published_names(&session), shown("Client", ["Client"]));
     session.replace_project(project.root()).unwrap();
     assert_eq!(chosen(&session).name, "duel");
 }
