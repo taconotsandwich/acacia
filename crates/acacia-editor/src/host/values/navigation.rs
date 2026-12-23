@@ -1,7 +1,7 @@
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use super::object;
-use crate::host::host_integer;
+use crate::host::route_args::host_integer;
 
 /// A navmesh bake as a route asks for it.
 pub struct NavBakeRequest {

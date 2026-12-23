@@ -10,7 +10,7 @@ use super::schema::{
     component_descriptor, is_structured_property_value, property_value_for_field, property_value_to_edit_string,
     property_value_to_reference_type,
 };
-use crate::host::command_response;
+use crate::host::values::command_response;
 use crate::session::{EditorSession, ScriptFieldWrite};
 use crate::state::{EditorPanelSnapshot, Node};
 

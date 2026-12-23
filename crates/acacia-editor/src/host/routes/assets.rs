@@ -9,7 +9,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::Asse
 use acacia_editor_protocol::EditorHostErrorKind;
 
 use crate::{
-    host::{command_response, queries::assets as snapshot_queries},
+    host::{queries::assets as snapshot_queries, values::command_response},
     session::EditorCommandResult,
 };
 

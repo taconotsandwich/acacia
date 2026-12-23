@@ -1,5 +1,5 @@
 use crate::{
-    host::object,
+    host::values::object,
     state::{
         AssetEntry, ConsoleEntry, EditorDiagnostic, EditorDiagnosticScope, EditorPanelSnapshot, InspectorField, Node,
         console_entries_with_diagnostics,

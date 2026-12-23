@@ -7,9 +7,11 @@ use acacia_editor_protocol::routes::{ApplicationRoute, BuildRoute, DiagnosticsRo
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::host::{
-    console_command_value, console_entry_value, console_level_rank, host_integer, nullable_string_response, object,
-    object_bool_field, object_field, object_string_field, script_change_policy_label, script_reload_state_label,
-    session_value, snapshot_value,
+    route_args::{host_integer, object_bool_field, object_field, object_string_field},
+    values::{
+        console_command_value, console_entry_value, console_level_rank, nullable_string_response, object,
+        script_change_policy_label, script_reload_state_label, session_value, snapshot_value,
+    },
 };
 use crate::state::{EditorPanelSnapshot, console_entries_with_diagnostics};
 

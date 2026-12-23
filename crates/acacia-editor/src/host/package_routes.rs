@@ -1,4 +1,4 @@
-use crate::host::NavBakeRequest;
+use crate::host::values::NavBakeRequest;
 use crate::session::{EditorJobId, EditorSession};
 use crate::state::EditorPanelSnapshot;
 use acacia_editor_protocol::routes::PackageRoute;

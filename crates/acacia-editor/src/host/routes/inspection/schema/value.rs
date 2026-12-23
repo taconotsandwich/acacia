@@ -7,7 +7,7 @@ use acacia_node::SerializedReferenceTable;
 use acacia_value::Value;
 use glam::{Quat, Vec2, Vec3, Vec4};
 
-use crate::host::{host_integer, object_string_field};
+use crate::host::route_args::{host_integer, object_string_field};
 use crate::state::{EditorStateError, format_component_json, format_component_value, parse_component_field_value};
 
 pub(in crate::host::routes::inspection) fn property_value_for_field(

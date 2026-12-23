@@ -2,8 +2,11 @@ use crate::session::EditorSession;
 use crate::{
     asset_tree::normalize_folder_arg,
     host::{
-        AssetImportRequest, asset_folder_path, asset_import_report, asset_import_request, asset_refresh_options_arg,
-        asset_refresh_outcome_value, command_response, list_string_arg, string_arg, string_args,
+        route_args::{asset_refresh_options_arg, list_string_arg, string_arg, string_args},
+        values::{
+            AssetImportRequest, asset_folder_path, asset_import_report, asset_import_request,
+            asset_refresh_outcome_value, command_response,
+        },
     },
     session::EditorCommandResult,
 };
