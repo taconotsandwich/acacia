@@ -96,8 +96,9 @@ Package: none. Zone: tooling.
    worker enforces it. The runner gives up only on a frame that never ends,
    and its failure names the phase, the last frame and the last fixed tick.
 8. A nextest override is strict, and other candidates must report the pin. The
-   installer checks the archive's SHA-256 and publishes the executable by rename
-   under a cache lock, with `write_executable` against `ETXTBSY`.
+   installer checks the archive's SHA-256. It and `stage_import_worker` publish by
+   rename under a lock, with `write_executable` against `ETXTBSY`; a staged worker of
+   the same bytes stays, because a starting worker hashes its own executable.
 9. The builds of a plan's games are shared by a run, the games by nobody:
    each case starts its own and ends them after its worker. A game that ends
    first fails the case, before what the worker says, with its last lines.
@@ -127,10 +128,9 @@ Package: none. Zone: tooling.
 ## Testing
 
 - `src/tests/`: discovery, execution, build budget, cancellation, evidence,
-  coverage, import worker staging, browser server and device leases over fake
-  `adb` and `xcrun` scripts in `src/device/fixtures/`; `plan.rs` and
-  `games.rs` run cases beside the games of `fake_games.rs`; `nextest_tool.rs`
-  covers the lookup and installation of nextest; `outputs.rs` the output paths.
+  coverage, import worker staging, nextest installation, output paths, browser
+  server and device leases over fake `adb` and `xcrun` scripts in
+  `src/device/fixtures/`; `plan.rs` and `games.rs` run cases beside `fake_games.rs`.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,
