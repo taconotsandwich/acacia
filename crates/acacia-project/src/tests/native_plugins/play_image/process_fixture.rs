@@ -1,4 +1,5 @@
 use std::{
+    path::Path,
     process::Command,
     time::{Duration, Instant},
 };
@@ -7,6 +8,12 @@ const TEST_ENV: &str = "ACACIA_PLAY_IMAGE_FIXTURE_TEST";
 const STARTED_ENV: &str = "ACACIA_PLAY_IMAGE_FIXTURE_STARTED";
 
 pub(super) fn run_in_subprocess() -> bool {
+    run_in_subprocess_with(|_, _| {})
+}
+
+/// [`run_in_subprocess`] with the environment `configure` sets on the test
+/// process, given a folder that lives as long as that process.
+pub(super) fn run_in_subprocess_with(configure: impl FnOnce(&Path, &mut Command)) -> bool {
     let thread = std::thread::current();
     let name = thread.name().expect("the test runner names each test thread");
     if std::env::var(TEST_ENV).ok().as_deref() == Some(name) {
@@ -19,11 +26,14 @@ pub(super) fn run_in_subprocess() -> bool {
     // exec, even after this thread closes it. Write and publish in one test process.
     let directory = tempfile::tempdir().unwrap();
     let started = directory.path().join("started");
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .args(["--exact", name, "--test-threads=1", "--nocapture"])
+        .env(TEST_ENV, name)
+        .env(STARTED_ENV, &started);
+    configure(directory.path(), &mut command);
     let output = acacia_process_supervisor::run_captured(
-        Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", name, "--test-threads=1", "--nocapture"])
-            .env(TEST_ENV, name)
-            .env(STARTED_ENV, &started),
+        &mut command,
         "run isolated Play image fixture",
         Some(Instant::now() + Duration::from_secs(60)),
         &|| false,

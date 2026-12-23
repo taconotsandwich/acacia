@@ -216,22 +216,27 @@ pub enum PlayImageError {
     },
     #[error("{0}")]
     Json(#[from] serde_json::Error),
-    #[error("project Play image build features or packages changed; rebuild the Play image")]
-    InputsChanged,
+    #[error("project Play {} image build features or packages changed; rebuild the Play image", role.as_str())]
+    InputsChanged { role: RuntimeRole },
     #[error("{0}")]
     EngineSource(#[from] EngineSourceError),
     #[error(
-        "project Play image was built against engine {built} at {}, which is now {current}; \
+        "project Play {} image was built against engine {built} at {}, which is now {current}; \
          rebuild the Play image",
+        role.as_str(),
         root.display()
     )]
     EngineChanged {
+        role: RuntimeRole,
         root: PathBuf,
         built: Box<EngineBuildIdentity>,
         current: Box<EngineBuildIdentity>,
     },
-    #[error("project Play image is missing or belongs to a different project; rebuild native scripts")]
-    MissingOrForeign,
+    #[error(
+        "project Play {} image is missing or belongs to a different project; rebuild native scripts",
+        role.as_str()
+    )]
+    MissingOrForeign { role: RuntimeRole },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -284,25 +289,37 @@ impl ImageInputs {
 }
 
 impl ProjectPlayImage {
-    /// Read the published image for its script metadata.
+    /// Read the client's published image for its script metadata.
     pub fn load(project_root: &Path) -> Result<Self, PlayImageError> {
         let manifest = ProjectManifest::load(project_root)?;
         let plugins = super::resolve_native_plugins(project_root, &manifest, None, &|| false)?;
-        Self::read_receipt(project_root, &plugins, None)
+        Self::read_receipt(project_root, &plugins, RuntimeRole::Client, None)
     }
 
     /// Keep this image from being pruned until the lease drops.
     pub fn lease(&self) -> Result<super::image_store::ImageLease, PlayImageError> {
-        let directory = self.executable.parent().ok_or(PlayImageError::MissingOrForeign)?;
+        let directory = self.executable.parent().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("{} is in no image folder", self.executable.display()),
+            )
+        })?;
         Ok(super::image_store::ImageLease::acquire(directory)?)
     }
 
-    /// Fingerprint of the current host's normal editor Play inputs.
+    /// Fingerprint of the current host's normal editor Play inputs for the
+    /// client.
     pub fn fingerprint(manifest: &ProjectManifest) -> Result<Sha256Digest, PlayImageError> {
-        editor_fingerprint(manifest, manifest.build.features.play_cargo_features())
+        editor_fingerprint(manifest, RuntimeRole::Client)
     }
 
-    /// Load the matching image for Play, or select the prebuilt child with `None`.
+    /// [`ProjectPlayImage::fingerprint`] for the server.
+    pub fn server_fingerprint(manifest: &ProjectManifest) -> Result<Sha256Digest, PlayImageError> {
+        editor_fingerprint(manifest, RuntimeRole::Server)
+    }
+
+    /// Load the matching client image for Play, or select the prebuilt child
+    /// with `None`.
     pub fn load_for_play(
         project_root: &Path,
         manifest: &ProjectManifest,
@@ -312,30 +329,51 @@ impl ProjectPlayImage {
         if matches_prebuilt_child(&runtime) && !plugins.iter().any(|plugin| plugin.links_script_api) {
             return Ok(None);
         }
-        let fingerprint = editor_fingerprint(manifest, runtime)?;
-        Self::read_receipt(project_root, plugins, Some(&fingerprint)).map(Some)
+        Self::load_matching(project_root, manifest, plugins, RuntimeRole::Client).map(Some)
+    }
+
+    /// Load the matching server image for Play. The prebuilt child is linked as
+    /// a client, so every project's server runs an image of its own, also one
+    /// without a Rust script. The plugins are resolved for the server, whose
+    /// features can link other scripts than the client's.
+    pub fn load_server_for_play(project_root: &Path, manifest: &ProjectManifest) -> Result<Self, PlayImageError> {
+        let plugins = super::resolve_host_native_plugins(project_root, manifest, RuntimeRole::Server, None, &|| false)?;
+        Self::load_matching(project_root, manifest, &plugins, RuntimeRole::Server)
+    }
+
+    fn load_matching(
+        project_root: &Path,
+        manifest: &ProjectManifest,
+        plugins: &[ResolvedNativePlugin],
+        role: RuntimeRole,
+    ) -> Result<Self, PlayImageError> {
+        let fingerprint = editor_fingerprint(manifest, role)?;
+        Self::read_receipt(project_root, plugins, role, Some(&fingerprint))
     }
 
     fn read_receipt(
         project_root: &Path,
         plugins: &[ResolvedNativePlugin],
+        role: RuntimeRole,
         fingerprint: Option<&Sha256Digest>,
     ) -> Result<Self, PlayImageError> {
         let project_root = project_root.canonicalize()?;
-        let path = image_root(&project_root).join("current.json");
+        let root = role_image_root(&project_root, role);
+        let path = root.join("current.json");
         let bytes = std::fs::read(&path).map_err(|source| PlayImageError::ReadReceipt { path, source })?;
         let PlayImageReceipt {
             mut image,
             input_fingerprint,
         } = serde_json::from_slice(&bytes)?;
         if fingerprint.is_some_and(|expected| expected != &input_fingerprint) {
-            return Err(PlayImageError::InputsChanged);
+            return Err(PlayImageError::InputsChanged { role });
         }
         image.engine_source.require_current().map_err(|error| match error {
             // The engine changed after this image was built, not while it
             // compiled: a new build of the image resolves it.
             EngineSourceError::Capture(capture::CaptureError::IdentityChanged { expected, actual }) => {
                 PlayImageError::EngineChanged {
+                    role,
                     root: image.engine_source.root.clone(),
                     built: Box::new(expected),
                     current: Box::new(actual),
@@ -348,7 +386,7 @@ impl ProjectPlayImage {
             .filter(|plugin| plugin.links_script_api)
             .map(|plugin| plugin.declared.crate_dir.clone())
             .collect::<Vec<_>>();
-        let owned = image_root(&project_root).join("images").canonicalize()?;
+        let owned = root.join("images").canonicalize()?;
         image.executable = image.executable.canonicalize()?;
         image.manifest = image.manifest.canonicalize()?;
         image.editor_declarations = image.editor_declarations.canonicalize()?;
@@ -363,7 +401,7 @@ impl ProjectPlayImage {
             || !image.manifest.is_file()
             || !image.editor_declarations.is_file()
         {
-            return Err(PlayImageError::MissingOrForeign);
+            return Err(PlayImageError::MissingOrForeign { role });
         }
         Ok(image)
     }
@@ -373,18 +411,18 @@ pub(super) fn matches_prebuilt_child(runtime: &[&str]) -> bool {
     runtime == BuildFeaturesSection::default().play_cargo_features()
 }
 
-fn editor_fingerprint(project: &ProjectManifest, runtime: Vec<&'static str>) -> Result<Sha256Digest, PlayImageError> {
+fn editor_fingerprint(project: &ProjectManifest, role: RuntimeRole) -> Result<Sha256Digest, PlayImageError> {
     ImageInputs::resolve(
         project,
         super::TARGET_TRIPLE.to_owned(),
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            role: RuntimeRole::Client,
+            role,
             mode: ScriptImageMode::Play,
             tests: ProjectTestImage::None,
         },
-        runtime,
+        project.build.features.play_cargo_features(),
     )?
     .fingerprint()
 }
@@ -431,7 +469,7 @@ impl ProjectImageBuild {
             tests,
         } = options;
         let project_root = project_root.canonicalize()?;
-        let (root, lock) = lock_build(&project_root, mode, tests, deadline, should_cancel)?;
+        let (root, lock) = lock_build(&project_root, role, mode, tests, deadline, should_cancel)?;
         let source = root.join("source/src");
         let project_manifest = crate::manifest::ProjectManifest::load(&project_root)?;
         let engine_source = EngineSource::resolve(&project_root, &root, plugins, options, deadline, should_cancel)?;
@@ -537,7 +575,8 @@ impl ProjectImageBuild {
         deadline: Option<Instant>,
         should_cancel: &(dyn Fn() -> bool + Send + Sync),
     ) -> Result<ProjectPlayImage, PlayImageBuildError> {
-        acacia_process_supervisor::check_cancellation("publish project Play image", deadline, should_cancel)?;
+        let publishing = format!("publish project Play {} image", self.role.as_str());
+        acacia_process_supervisor::check_cancellation(&publishing, deadline, should_cancel)?;
         capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
         let digest = hash_file(&self.binary)?;
         let directory = self.root.join("images").join(digest.to_string());
@@ -546,7 +585,7 @@ impl ProjectImageBuild {
         publish_executable(&self.binary, &executable, &digest)?;
         let manifest = directory.join("scripts.json");
         let pending_manifest = directory.join("scripts.pending");
-        Self::emit_metadata(
+        self.emit_metadata(
             &executable,
             "--emit-script-manifests",
             &pending_manifest,
@@ -558,7 +597,7 @@ impl ProjectImageBuild {
             .map_err(PlayImageBuildError::InvalidMetadataJson)?;
         let editor_declarations = directory.join("editor-declarations.json");
         let pending_declarations = directory.join("editor-declarations.pending");
-        Self::emit_metadata(
+        self.emit_metadata(
             &executable,
             "--emit-editor-declarations",
             &pending_declarations,
@@ -576,7 +615,7 @@ impl ProjectImageBuild {
                 return Err(PlayImageBuildError::MetadataChangedWithoutNewExecutable);
             }
         }
-        acacia_process_supervisor::check_cancellation("publish project Play metadata", deadline, should_cancel)?;
+        acacia_process_supervisor::check_cancellation(&publishing, deadline, should_cancel)?;
         std::fs::rename(pending_manifest, &manifest)?;
         std::fs::rename(pending_declarations, &editor_declarations)?;
         let image = ProjectPlayImage {
@@ -590,7 +629,7 @@ impl ProjectImageBuild {
                 identity: self.engine_identity.clone(),
             },
         };
-        if self.role.is_server() || self.mode == ScriptImageMode::Inspection {
+        if self.mode == ScriptImageMode::Inspection {
             return Ok(image);
         }
         let input_fingerprint = self.inputs.fingerprint()?;
@@ -618,12 +657,13 @@ impl ProjectImageBuild {
         if current_inputs.fingerprint()? != receipt.input_fingerprint {
             return Err(PlayImageBuildError::InputsChangedDuringBuild);
         }
-        acacia_process_supervisor::check_cancellation("publish project Play image", deadline, should_cancel)?;
+        acacia_process_supervisor::check_cancellation(&publishing, deadline, should_cancel)?;
         std::fs::rename(pending, self.root.join("current.json"))?;
         Ok(receipt.image)
     }
 
     fn emit_metadata(
+        &self,
         executable: &Path,
         option: &str,
         destination: &Path,
@@ -640,7 +680,7 @@ impl ProjectImageBuild {
         let limit = Instant::now() + Duration::from_secs(60);
         let output = acacia_process_supervisor::run_captured(
             &mut command,
-            "project Play metadata",
+            &format!("project Play {} metadata", self.role.as_str()),
             Some(deadline.map_or(limit, |end| end.min(limit))),
             should_cancel,
         )?;
@@ -656,26 +696,47 @@ impl ProjectImageBuild {
 
 fn lock_build(
     project_root: &Path,
+    role: RuntimeRole,
     mode: ScriptImageMode,
     tests: ProjectTestImage,
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(PathBuf, acacia_file_lock::FileLock), PlayImageBuildError> {
     let mut root = match mode {
-        ScriptImageMode::Play => image_root(project_root),
+        ScriptImageMode::Play => role_image_root(project_root, role),
         ScriptImageMode::Inspection => acacia_paths::project_cache_dir(project_root).join("script-inspection"),
     };
     if let Some(subdir) = tests.cache_subdir() {
         root.push(subdir);
     }
     std::fs::create_dir_all(root.join("source/src"))?;
-    let lock = super::open_build_lock("project-play", &root.join("build.lock"))?;
-    let lock = acacia_process_supervisor::lock_file(lock, "lock project Play build", deadline, should_cancel)?;
+    let lock = super::open_build_lock(build_label(role), &root.join("build.lock"))?;
+    let waiting = format!("lock project Play {} build", role.as_str());
+    let lock = acacia_process_supervisor::lock_file(lock, &waiting, deadline, should_cancel)?;
     Ok((root, lock))
 }
 
+/// What the errors of one role's image build call it.
+pub(super) const fn build_label(role: RuntimeRole) -> &'static str {
+    match role {
+        RuntimeRole::Client => "project-play-client",
+        RuntimeRole::Server => "project-play-server",
+    }
+}
+
+/// The folder of the client's Play image, its receipt and its build lock.
 pub fn image_root(project_root: &Path) -> PathBuf {
     acacia_paths::project_cache_dir(project_root).join("play")
+}
+
+/// [`image_root`] of one role. The server's folder sits inside the client's,
+/// with a receipt, images and a build lock of its own.
+fn role_image_root(project_root: &Path, role: RuntimeRole) -> PathBuf {
+    let root = image_root(project_root);
+    match role {
+        RuntimeRole::Client => root,
+        RuntimeRole::Server => root.join("server"),
+    }
 }
 
 fn publish_executable(source: &Path, destination: &Path, digest: &Sha256Digest) -> Result<(), PlayImageBuildError> {

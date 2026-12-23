@@ -1,7 +1,9 @@
 use acacia_asset::RuntimeRole;
 
 use crate::manifest::ProjectManifest;
-use crate::native_plugins::{NativePluginError, declared_native_plugins, resolve_native_plugins_for_target};
+use crate::native_plugins::{
+    NativePluginError, declared_native_plugins, resolve_host_native_plugins, resolve_native_plugins_for_target,
+};
 
 #[cfg(unix)]
 #[path = "cargo_graph/cancellation.rs"]
@@ -381,6 +383,26 @@ fn optional_script_dependency_follows_the_server_features() {
     );
     assert!(!classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client).unwrap());
     assert!(classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Server).unwrap());
+}
+
+#[test]
+fn host_resolution_reads_the_script_dependency_of_the_role_it_is_asked_for() {
+    let directory = workspace(
+        "[dependencies]\nscript-api = { workspace = true, optional = true }\n\
+         [features]\nserver = [\"dep:script-api\"]\n",
+    );
+    let manifest = ProjectManifest::from_toml(
+        "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = []\n\
+         [native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
+    )
+    .unwrap();
+    let links_scripts = |role| {
+        resolve_host_native_plugins(directory.path(), &manifest, role, None, &|| false).unwrap()[0].links_script_api
+    };
+
+    assert!(!links_scripts(RuntimeRole::Client));
+    assert!(links_scripts(RuntimeRole::Server));
 }
 
 #[test]

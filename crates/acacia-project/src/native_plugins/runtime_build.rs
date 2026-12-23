@@ -8,7 +8,14 @@ use acacia_asset::RuntimeRole;
 
 use crate::manifest::ProjectManifest;
 
-use super::{NativePluginError, open_build_lock, resolve_native_plugins, resolve_project_dir};
+use super::{
+    NativePluginError, ResolvedNativePlugin, open_build_lock,
+    play_image::{
+        PlayImageBuildError, ProjectImageBuild, ProjectImageBuildOptions, ProjectPlayImage, ProjectTestImage,
+        ScriptImageMode, build_label,
+    },
+    resolve_host_native_plugins, resolve_project_dir,
+};
 
 /// Build native extensions, the feature-selected Play image when required, and
 /// the libraries of plugins opted in to the editor. Returns what Play runs.
@@ -25,10 +32,7 @@ pub fn build_runtime_plugins(
         return Ok(Vec::new());
     }
     let project_dir = resolve_project_dir(project_dir)?;
-    let plugins = resolve_native_plugins(&project_dir, manifest, None, should_cancel).map_err(|error| match error {
-        NativePluginError::Process(error) => process_failure("project-play", error),
-        other => other,
-    })?;
+    let plugins = resolve_plugins(&project_dir, manifest, RuntimeRole::Client, should_cancel)?;
     let scripts = plugins
         .iter()
         .filter(|plugin| plugin.links_script_api)
@@ -87,46 +91,75 @@ pub fn build_runtime_plugins(
         artifacts.push(artifact);
     }
     if custom_play_features || !scripts.is_empty() {
-        if should_cancel() {
-            return Err(NativePluginError::BuildCancelled {
-                plugin: "project-play".to_owned(),
-            });
-        }
-        let image = super::play_image::ProjectImageBuild::generate(
-            &project_dir,
-            &scripts,
-            super::play_image::ProjectImageBuildOptions {
-                target: None,
-                release: false,
-                role: RuntimeRole::Client,
-                mode: super::play_image::ScriptImageMode::Play,
-                tests: super::play_image::ProjectTestImage::None,
-            },
-            None,
-            should_cancel,
-        )
-        .map_err(play_image_failure)?;
-        let command = image.command().map_err(play_image_failure)?;
-        let output = run_cancellable_cargo_build("project-play", command, should_cancel)?;
-        if !output.status.success() {
-            return Err(NativePluginError::BuildFailed {
-                plugin: "project-play".to_owned(),
-                message: build_failure_message(&output),
-            });
-        }
-        if should_cancel() {
-            return Err(NativePluginError::BuildCancelled {
-                plugin: "project-play".to_owned(),
-            });
-        }
-        let image = image.publish(None, should_cancel).map_err(play_image_failure)?;
-        artifacts.push(image.executable);
+        artifacts.push(build_play_image(&project_dir, &scripts, RuntimeRole::Client, should_cancel)?.executable);
     }
     super::editor_native::build(&project_dir, manifest, should_cancel).map_err(|error| match error {
         NativePluginError::Process(error) => process_failure("editor-native", error),
         other => other,
     })?;
     Ok(artifacts)
+}
+
+/// Build the project's Play image for the server and publish it. The image
+/// links the script crates the server's features select, and a project without
+/// one gets its image too. Cancellation and failures keep the published image,
+/// as in [`build_runtime_plugins`].
+pub fn build_server_play_image(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<ProjectPlayImage, NativePluginError> {
+    let project_dir = resolve_project_dir(project_dir)?;
+    let mut scripts = resolve_plugins(&project_dir, manifest, RuntimeRole::Server, should_cancel)?;
+    scripts.retain(|plugin| plugin.links_script_api);
+    build_play_image(&project_dir, &scripts, RuntimeRole::Server, should_cancel)
+}
+
+fn resolve_plugins(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+    role: RuntimeRole,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+    resolve_host_native_plugins(project_dir, manifest, role, None, should_cancel).map_err(|error| match error {
+        NativePluginError::Process(error) => process_failure(build_label(role), error),
+        other => other,
+    })
+}
+
+/// Compile and publish the Play image of one role with `scripts` linked in.
+fn build_play_image(
+    project_dir: &Path,
+    scripts: &[ResolvedNativePlugin],
+    role: RuntimeRole,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<ProjectPlayImage, NativePluginError> {
+    let label = build_label(role);
+    let failure = |error| play_image_failure(label, error);
+    acacia_process_supervisor::check_cancellation(label, None, should_cancel)
+        .map_err(|error| process_failure(label, error))?;
+    let build = ProjectImageBuild::generate(
+        project_dir,
+        scripts,
+        ProjectImageBuildOptions {
+            target: None,
+            release: false,
+            role,
+            mode: ScriptImageMode::Play,
+            tests: ProjectTestImage::None,
+        },
+        None,
+        should_cancel,
+    )
+    .map_err(failure)?;
+    let output = run_cancellable_cargo_build(label, build.command().map_err(failure)?, should_cancel)?;
+    if !output.status.success() {
+        return Err(NativePluginError::BuildFailed {
+            plugin: label.to_owned(),
+            message: build_failure_message(&output),
+        });
+    }
+    build.publish(None, should_cancel).map_err(failure)
 }
 
 /// Run `command` to completion, draining both pipes on helper threads so a
@@ -174,14 +207,13 @@ fn build_failure_message(output: &Output) -> String {
 #[path = "../tests/native_plugins/runtime_process.rs"]
 mod tests;
 
-fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePluginError {
-    use super::play_image::PlayImageBuildError;
+fn play_image_failure(label: &str, error: PlayImageBuildError) -> NativePluginError {
     match error {
-        PlayImageBuildError::Process(error) => process_failure("project-play", error),
+        PlayImageBuildError::Process(error) => process_failure(label, error),
         PlayImageBuildError::Toolchain(error) => NativePluginError::Toolchain(error),
         PlayImageBuildError::NativePlugin(error) => *error,
         other => NativePluginError::BuildFailed {
-            plugin: "project-play".to_owned(),
+            plugin: label.to_owned(),
             message: other.to_string(),
         },
     }
@@ -189,7 +221,7 @@ fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePl
 
 fn plugin_command(
     project_dir: &Path,
-    plugin: &super::ResolvedNativePlugin,
+    plugin: &ResolvedNativePlugin,
     build_dir: &super::SharedBuildDir,
 ) -> Result<Command, NativePluginError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));

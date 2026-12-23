@@ -31,9 +31,9 @@ Package: none. Zone: tooling.
 | `play_plan` | `PlayPlan`, `InstanceSpec`, `InstanceTarget`, `InstanceView`: the `[[plans.<name>.instance]]` tables as written, and the name rule (`PlayNameError`); `src/play_plan/resolved.rs` checks and expands them (`ResolvedPlan`, `ResolvedInstance`, `PlayPlanError`); `src/play_plan/launch_text.rs` parses the references in launch values (`LaunchReference`, `ReferenceSource`, `LaunchTextError`) |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog of `acacia_paths::engine_source_root`, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies and gives a plugin's `acacia` dependency the dimensions the project's packages imply |
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `apply_runtime_role`, the only code that sets or clears `ACACIA_SERVER` on a Cargo command (plugin builds, cargo graph probes, the Play and editor images), from a `RuntimeRole`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate of any kind that names an engine crate other than `acacia` |
-| `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
+| `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`; `ProjectTestImage` (`App` builds with `project-tests` in the folder `tests`, `Editor` with `editor-project-tests` in `editor-tests`); `ProjectPlayImage`, whose `load_for_play` leaves a client that needs no image to the prebuilt child and whose `load_server_for_play` always answers with an image or an error; `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
-| `engine_snapshot`, `engine_source`, `shared_build`, `image_store`, `host_artifact`, `runtime_build` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy; `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `ImageLease`; `prepare_host_importer_artifacts`; `build_runtime_plugins` |
+| `engine_snapshot`, `engine_source`, `shared_build`, `image_store`, `host_artifact`, `runtime_build` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy; `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `ImageLease`; `prepare_host_importer_artifacts`; `build_runtime_plugins`, `build_server_play_image` |
 | `native_build`, `platform`, `native_plugin_features` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain`; minimum OS versions shared across builds, bundles and native build steps (`MACOS_MIN_OS_VERSION`, `IOS_MIN_OS_VERSION`, `ANDROID_MIN_OS_VERSION`, `default_min_os_version`); `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |
 | `bundle_staging` | `stage_native_libraries`, `stage_resources`, `stage_editor_play_native_payload`, `StagedDestinations` |
 | `classification` | `tag_reference_changes`, `apply_changes`, `ClassificationError`, `TagMembershipRenameError`: tag renames as checked, reversible file edits (`FileChange` is one file's bytes before and after) |
@@ -56,7 +56,7 @@ Package: none. Zone: tooling.
   `links_script_api` (Play links it into the image, not as a library; see
   `cargo_graph`). `dylib_path` is the one rule for its dev-profile library,
   shared by `build_runtime_plugins`, Play and the freshness check.
-- `ProjectImageBuild`: one Play or inspection image build, with the project's
+- `ProjectImageBuild`: one Play or inspection image build, with its role's
   build lock and a `SharedBuildDir`; publishes a `ProjectPlayImage` for Play.
 
 ## Flow
@@ -71,17 +71,17 @@ manifests forward `gamepad`, `input-maps` and `node-references` to
 it; `publish` copies the executable into its digest directory, checks
 `--emit-script-manifests` and `--emit-editor-declarations` and writes
 `current.json` last. `editor_native::build` then publishes editor plugins.
-`acacia-build` and `acacia-test-runner` drive `ProjectImageBuild`;
-`ProjectTestImage::App` uses `play/tests` (`project-tests`), `::Editor`
-`play/editor-tests` (`editor-project-tests`).
+`build_server_play_image` builds the server's image alone, with or without
+scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
 
 ## Invariants and decisions
 
-1. A published image is complete or absent. Outputs are written to a
-   pending name and renamed; `current.json` is replaced only after
-   compilation and metadata succeed and the target, image mode, packages
-   and effective switch fingerprint still match. Failure leaves the old
-   pointer intact. Server and inspection builds never replace it.
+1. A published image is complete or absent. Outputs are written to a pending
+   name and renamed; `current.json` is replaced only after compilation and
+   metadata succeed and the target, image mode, packages and effective switch
+   fingerprint still match; inspection builds never replace it. A role has its
+   own fingerprint, `current.json`, `images/` and build lock, the client's in
+   `play/`, the server's in `play/server/`; one never touches the other's.
 2. An image is addressed by executable digest; new metadata alone is an error.
 3. Scripts build only against the engine the editor was compiled from, at
    `acacia_paths::engine_source_root`: `EngineSource::require_current`
