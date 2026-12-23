@@ -9,18 +9,16 @@ pub mod queries;
 pub mod resources;
 pub mod systems;
 
-pub use acacia_physics_core::PhysicsLayerMask;
+pub use acacia_physics_core::{JointMotor, PhysicsLayerMask};
 pub use backend::PhysicsBackend3D;
 pub use components::{
-    CharacterController3D, CharacterShape3D, Collider3D, ColliderProps3D, Joint3D, JointAxesMask, JointType3D,
-    Rigidbody3D,
+    CharacterController3D, CharacterShape3D, Collider3D, ColliderShape3D, Joint3D, JointKind3D, Rigidbody3D,
 };
 pub use events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
 pub use node_descriptors::{
-    register_character_controller_descriptor_3d, register_collider_descriptor_3d,
-    register_collider_props_descriptor_3d, register_rigidbody_descriptor_3d,
+    register_character_controller_descriptor_3d, register_collider_descriptor_3d, register_rigidbody_descriptor_3d,
 };
-pub use queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D};
+pub use queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryTriggerMode3D};
 pub use resources::{
     DebugDrawBuffer, DebugDrawCommand, ForceBuffer3D, ForceEntry3D, PhysicsDebugConfig, PhysicsDebugFlags,
     PhysicsSettings3D, PhysicsWorld3D, register_physics_3d_inspection,
@@ -31,3 +29,9 @@ pub use systems::{
 };
 
 pub mod script;
+#[cfg(feature = "native-scripts")]
+mod script_world;
+
+#[cfg(test)]
+#[path = "tests/test_support/mod.rs"]
+mod test_support;

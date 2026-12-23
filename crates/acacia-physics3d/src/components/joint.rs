@@ -2,22 +2,12 @@ use acacia_physics_core::{Joint, JointMotor};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-pub type Joint3D = Joint<Vec3, JointType3D>;
+pub type Joint3D = Joint<Vec3, JointKind3D>;
 
-bitflags::bitflags! {
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-    pub struct JointAxesMask: u8 {
-        const LIN_X = 0b000001;
-        const LIN_Y = 0b000010;
-        const LIN_Z = 0b000100;
-        const ANG_X = 0b001000;
-        const ANG_Y = 0b010000;
-        const ANG_Z = 0b100000;
-    }
-}
-
+/// What a [`Joint3D`] constrains between its two bodies.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub enum JointType3D {
+#[non_exhaustive]
+pub enum JointKind3D {
     #[default]
     Fixed,
     Revolute {
@@ -33,12 +23,6 @@ pub enum JointType3D {
     Spherical {
         swing_limit: Option<f32>,
         twist_limits: Option<(f32, f32)>,
-    },
-    Generic {
-        locked_axes: JointAxesMask,
-        linear_limits: [Option<(f32, f32)>; 3],
-        angular_limits: [Option<(f32, f32)>; 3],
-        motors: [Option<JointMotor>; 6],
     },
     Rope {
         min_distance: f32,

@@ -23,9 +23,9 @@ use glam::Vec2;
 use hashbrown::{HashMap, HashSet};
 
 use crate::backend::PhysicsBackend2D;
-use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
+use crate::components::{Collider2D, ColliderShape2D, Joint2D, Rigidbody2D, WorldId2D};
 use crate::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
-use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// Factory that mints a fresh backend for a newly-created world, seeded with the
@@ -71,7 +71,6 @@ impl PhysicsWorld2D {
 
     /// Create or update the rapier body and (optional) collider for an entity.
     /// A body that is built here starts with the velocities set on it before.
-    #[allow(clippy::too_many_arguments)]
     pub fn sync_entity(
         &mut self,
         entity: Entity,
@@ -79,10 +78,8 @@ impl PhysicsWorld2D {
         global_pos: Vec2,
         global_rot: f32,
         collider: Option<&Collider2D>,
-        props: Option<&ColliderProps2D>,
     ) {
-        self.backend
-            .sync_entity(entity, rb, global_pos, global_rot, collider, props);
+        self.backend.sync_entity(entity, rb, global_pos, global_rot, collider);
         self.collider_bodies.remove(&entity);
         self.apply_unbuilt_body(entity);
     }
@@ -95,11 +92,10 @@ impl PhysicsWorld2D {
         global_pos: Vec2,
         global_rot: f32,
         collider: &Collider2D,
-        props: Option<&ColliderProps2D>,
     ) {
         let body = Rigidbody2D::default().with_body_type(BodyType::Static);
         self.backend
-            .sync_entity(entity, &body, global_pos, global_rot, Some(collider), props);
+            .sync_entity(entity, &body, global_pos, global_rot, Some(collider));
         self.collider_bodies.insert(entity);
     }
 
@@ -124,25 +120,22 @@ impl PhysicsWorld2D {
         }
     }
 
-    /// Rebuild the collider for an entity whose shape or props changed.
-    pub fn rebuild_collider(&mut self, entity: Entity, collider: &Collider2D, props: Option<&ColliderProps2D>) {
-        self.backend.rebuild_collider(entity, collider, props);
+    /// Rebuild the collider for an entity whose shape or properties changed.
+    pub fn rebuild_collider(&mut self, entity: Entity, collider: &Collider2D) {
+        self.backend.rebuild_collider(entity, collider);
     }
 
     /// Attach a child entity's collider to `parent_entity`'s body.
-    #[allow(clippy::too_many_arguments)]
     pub fn sync_child_collider(
         &mut self,
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider2D,
-        props: Option<&ColliderProps2D>,
-
         local_pos: Vec2,
         local_rot: f32,
     ) {
         self.backend
-            .sync_child_collider(child_entity, parent_entity, collider, props, local_pos, local_rot);
+            .sync_child_collider(child_entity, parent_entity, collider, local_pos, local_rot);
     }
 
     /// Remove a body and its attached colliders.
@@ -341,7 +334,7 @@ impl PhysicsWorld2D {
 
     pub fn shape_cast(
         &self,
-        shape: QueryShape2D,
+        shape: &ColliderShape2D,
         origin: Vec2,
         angle: f32,
         direction: Vec2,
@@ -362,7 +355,7 @@ impl PhysicsWorld2D {
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
         self.shape_cast(
-            QueryShape2D::Circle { radius },
+            &ColliderShape2D::Circle { radius },
             origin,
             0.0,
             direction,
@@ -383,7 +376,7 @@ impl PhysicsWorld2D {
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
         self.shape_cast(
-            QueryShape2D::Box { half_extents },
+            &ColliderShape2D::Box { half_extents },
             center,
             angle,
             direction,
@@ -396,7 +389,7 @@ impl PhysicsWorld2D {
     /// colliders it currently overlaps.
     pub fn depenetration(
         &self,
-        shape: QueryShape2D,
+        shape: &ColliderShape2D,
         origin: Vec2,
         angle: f32,
         skin_width: f32,

@@ -37,14 +37,14 @@ pub fn joint_sync_2d(
         .extend(bodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
 
     for (entity, joint) in joints.iter() {
-        if joint.broken {
+        if joint.broken() {
             continue;
         }
-        let world_a = match routing.body_world.get(&joint.body_a) {
+        let world_a = match routing.body_world.get(&joint.body_a()) {
             Some(w) => *w,
             None => continue, // body_a not synced yet
         };
-        let world_b = match routing.body_world.get(&joint.body_b) {
+        let world_b = match routing.body_world.get(&joint.body_b()) {
             Some(w) => *w,
             None => continue, // body_b not synced yet
         };
@@ -61,7 +61,7 @@ pub fn joint_sync_2d(
         let w = worlds.get_or_default(world_a);
         // No-op when a joint already exists for the entity or either body has
         // not been inserted into the backend this tick.
-        w.sync_joint(entity, joint.body_a, joint.body_b, joint);
+        w.sync_joint(entity, joint.body_a(), joint.body_b(), joint);
     }
 }
 
@@ -88,13 +88,13 @@ pub fn joint_break_check_2d(
         .extend(bodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
 
     for (entity, joint) in joints.iter_mut() {
-        if joint.broken {
+        if joint.broken() {
             continue;
         }
-        if joint.break_force.is_none() && joint.break_torque.is_none() {
+        if joint.break_force().is_none() && joint.break_torque().is_none() {
             continue;
         }
-        let world_id = match routing.body_world.get(&joint.body_a) {
+        let world_id = match routing.body_world.get(&joint.body_a()) {
             Some(w) => *w,
             None => continue,
         };
@@ -106,15 +106,15 @@ pub fn joint_break_check_2d(
         };
 
         let exceeded =
-            acacia_physics_core::evaluate_joint_break(joint.break_force, joint.break_torque, force_mag, torque_mag);
+            acacia_physics_core::evaluate_joint_break(joint.break_force(), joint.break_torque(), force_mag, torque_mag);
 
         if exceeded {
             w.remove_joint(entity);
-            joint.broken = true;
+            acacia_physics_core::engine::break_joint(&mut *joint);
             w.pending_joint_broken_events.push(JointBrokenEvent2D {
                 joint_entity: entity,
-                body_a: joint.body_a,
-                body_b: joint.body_b,
+                body_a: joint.body_a(),
+                body_b: joint.body_b(),
                 breaking_force: force_mag,
                 breaking_torque: torque_mag,
             });

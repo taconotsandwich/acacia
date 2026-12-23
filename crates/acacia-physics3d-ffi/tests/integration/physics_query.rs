@@ -1,8 +1,11 @@
+use std::ptr;
+
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
-use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::ffi_types::{
-    FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiQueryShape3DFfi as FfiQueryShape3D, FfiRaycastHitFfi as FfiRaycastHit,
+    FfiColliderShape3D, FfiColliderShapeKind3D, FfiPhysicsQueryFfi as FfiPhysicsQuery,
+    FfiRaycastHitFfi as FfiRaycastHit,
 };
 use acacia_physics3d_ffi::physics_query::{
     acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_depenetration,
@@ -22,6 +25,85 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
+
+use crate::{blank_shape, box_shape, count, rounded_shape, sphere_shape};
+
+/// A collider of a sphere with `radius` and default properties.
+fn sphere_collider(radius: f32) -> Collider3D {
+    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
+}
+
+/// The eight corners of a box with `half_extents` around the origin, as the
+/// points of a convex hull.
+fn box_corners(half_extents: Vec3) -> Vec<Vec3> {
+    (0..8_u32)
+        .map(|corner| {
+            let sign = |bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
+            half_extents * Vec3::new(sign(1), sign(2), sign(4))
+        })
+        .collect()
+}
+
+/// Runs `acacia_physics3d_depenetration` for `shape`, with `points` as its
+/// point buffer and no index or height buffer.
+fn depenetrate(
+    shape: Option<&FfiColliderShape3D>,
+    points: &[Vec3],
+    origin: FfiVec3,
+    skin_width: f32,
+    query: FfiPhysicsQuery,
+    out_push: Out<'_, FfiVec3>,
+) -> StatusCode {
+    // SAFETY: `points` comes with its own length and the index and height
+    // counts are zero.
+    unsafe {
+        acacia_physics3d_depenetration(
+            shape,
+            points.as_ptr(),
+            count(points),
+            ptr::null(),
+            0,
+            ptr::null(),
+            0,
+            origin,
+            rotation(),
+            skin_width,
+            query,
+            out_push,
+        )
+    }
+}
+
+/// Runs `acacia_physics3d_shapecast` for `shape` up to ten units along
+/// `direction`, with `points` as its point buffer, no index or height buffer
+/// and the default query.
+fn shapecast(
+    shape: Option<&FfiColliderShape3D>,
+    points: &[Vec3],
+    origin: FfiVec3,
+    direction: FfiVec3,
+    out_hit: Out<'_, FfiRaycastHit>,
+) -> FfiBool {
+    // SAFETY: `points` comes with its own length and the index and height
+    // counts are zero.
+    unsafe {
+        acacia_physics3d_shapecast(
+            shape,
+            points.as_ptr(),
+            count(points),
+            ptr::null(),
+            0,
+            ptr::null(),
+            0,
+            origin,
+            rotation(),
+            direction,
+            10.0,
+            query(),
+            out_hit,
+        )
+    }
+}
 
 fn origin() -> FfiVec3 {
     FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }
@@ -293,35 +375,27 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
 
         scope.with_mut(|world| {
             let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
-            let trigger_props = ColliderProps3D {
-                is_trigger: true,
-                ..ColliderProps3D::default()
-            };
-            let solid_props = ColliderProps3D::default();
 
             let pw = world.resource_mut::<PhysicsWorld3D>();
             pw.sync_entity(
                 acacia_core::Entity::from(trigger_entity),
                 &static_rb,
                 &acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, -5.0, 0.0), Quat::IDENTITY, Vec3::ONE),
-                Some(&Collider3D::sphere(0.5)),
-                Some(&trigger_props),
+                Some(&sphere_collider(0.5).with_is_trigger(true)),
                 &config,
             );
             pw.sync_entity(
                 acacia_core::Entity::from(center_target),
                 &static_rb,
                 &acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 1.0, 2.0), Quat::IDENTITY, Vec3::ONE),
-                Some(&Collider3D::sphere(0.5)),
-                Some(&solid_props),
+                Some(&sphere_collider(0.5)),
                 &config,
             );
             pw.sync_entity(
                 acacia_core::Entity::from(horiz_target),
                 &static_rb,
                 &acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 20.0, 2.0), Quat::IDENTITY, Vec3::ONE),
-                Some(&Collider3D::sphere(0.25)),
-                Some(&solid_props),
+                Some(&sphere_collider(0.25)),
                 &config,
             );
             pw.step(&config);
@@ -433,27 +507,20 @@ fn point_inside_honors_trigger_mode_and_ignore_entity() {
 
         scope.with_mut(|world| {
             let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
-            let trigger_props = ColliderProps3D {
-                is_trigger: true,
-                ..ColliderProps3D::default()
-            };
-            let solid_props = ColliderProps3D::default();
 
             let pw = world.resource_mut::<PhysicsWorld3D>();
             pw.sync_entity(
                 acacia_core::Entity::from(trigger_entity),
                 &static_rb,
                 &WorldTransform3D::identity(),
-                Some(&Collider3D::sphere(1.0)),
-                Some(&trigger_props),
+                Some(&sphere_collider(1.0).with_is_trigger(true)),
                 &config,
             );
             pw.sync_entity(
                 acacia_core::Entity::from(solid_entity),
                 &static_rb,
                 &WorldTransform3D::identity(),
-                Some(&Collider3D::sphere(1.0)),
-                Some(&solid_props),
+                Some(&sphere_collider(1.0)),
                 &config,
             );
             pw.step(&config);
@@ -532,104 +599,120 @@ fn boxcast_null_out_returns_false() {
 
 #[test]
 fn depenetration_validates_inputs_and_world() {
-    let sphere = FfiQueryShape3D {
-        kind: 0,
-        pad0: 0,
-        pad1: 0,
-        pad2: 0,
-        a: 0.5,
-        b: 0.0,
-        c: 0.0,
-    };
+    let sphere = sphere_shape(0.5);
     assert_eq!(
-        acacia_physics3d_depenetration(sphere, origin(), rotation(), 0.0, query(), Out::null()),
+        depenetrate(Some(&sphere), &[], origin(), 0.0, query(), Out::null()),
         StatusCode::InvalidArgument
     );
 
     let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-    let bad_kind = FfiQueryShape3D { kind: 9, ..sphere };
     assert_eq!(
-        acacia_physics3d_depenetration(bad_kind, origin(), rotation(), 0.0, query(), Out::from(&mut out)),
+        depenetrate(None, &[], origin(), 0.0, query(), Out::from(&mut out)),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "shape: null pointer");
+
+    let bad_kind = FfiColliderShape3D {
+        kind: FfiColliderShapeKind3D(9),
+        ..sphere
+    };
+    assert_eq!(
+        depenetrate(Some(&bad_kind), &[], origin(), 0.0, query(), Out::from(&mut out)),
+        StatusCode::InvalidArgument
+    );
+
+    let hull = blank_shape(FfiColliderShapeKind3D::CONVEX_HULL);
+    assert_eq!(
+        depenetrate(Some(&hull), &[], origin(), 0.0, query(), Out::from(&mut out)),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "convex hull points must not be empty");
+
+    assert_eq!(
+        depenetrate(Some(&sphere), &[], origin(), -0.1, query(), Out::from(&mut out)),
         StatusCode::InvalidArgument
     );
 
     assert_eq!(
-        acacia_physics3d_depenetration(sphere, origin(), rotation(), -0.1, query(), Out::from(&mut out)),
-        StatusCode::InvalidArgument
-    );
-
-    assert_eq!(
-        acacia_physics3d_depenetration(sphere, origin(), rotation(), 0.0, query(), Out::from(&mut out)),
+        depenetrate(Some(&sphere), &[], origin(), 0.0, query(), Out::from(&mut out)),
         StatusCode::InternalError
     );
 }
 
 #[test]
-fn depenetration_pushes_overlapping_shapes_out_of_collider() {
+fn shapecast_refuses_an_invalid_shape() {
+    let mut hit = blank_hit();
+    assert_eq!(
+        shapecast(None, &[], origin(), direction(), Out::from(&mut hit)),
+        FfiBool::FALSE
+    );
+    assert_eq!(peek_last_error(), "shape: null pointer");
+
+    let hull = blank_shape(FfiColliderShapeKind3D::CONVEX_HULL);
+    assert_eq!(
+        shapecast(Some(&hull), &[], origin(), direction(), Out::from(&mut hit)),
+        FfiBool::FALSE
+    );
+    assert_eq!(peek_last_error(), "convex hull points must not be empty");
+
+    assert_eq!(
+        shapecast(Some(&sphere_shape(0.5)), &[], origin(), direction(), Out::null()),
+        FfiBool::FALSE
+    );
+    assert_eq!(peek_last_error(), "out_hit: null pointer");
+}
+
+/// A world over Rapier whose one collider is a static unit sphere at the
+/// origin.
+fn unit_sphere_world() -> World {
     let mut world = World::new();
     world.insert_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
     world.insert_resource(PhysicsSettings3D::default());
+    world
+}
+
+/// Give `wall_entity` the static unit sphere of [`unit_sphere_world`].
+fn sync_unit_sphere(world: &mut World, wall_entity: FfiEntity) {
+    let config = world.resource::<PhysicsSettings3D>().clone();
+    let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
+    let pw = world.resource_mut::<PhysicsWorld3D>();
+    pw.sync_entity(
+        acacia_core::Entity::from(wall_entity),
+        &static_rb,
+        &WorldTransform3D::identity(),
+        Some(&sphere_collider(1.0)),
+        &config,
+    );
+    pw.step(&config);
+}
+
+#[test]
+fn depenetration_pushes_overlapping_shapes_out_of_collider() {
+    let mut world = unit_sphere_world();
 
     enter_world(&mut world, |scope| {
         let wall_entity = acacia_entity_create();
-        scope.with_mut(|world| {
-            let config = world.resource::<PhysicsSettings3D>().clone();
-            let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
-            let pw = world.resource_mut::<PhysicsWorld3D>();
-            pw.sync_entity(
-                acacia_core::Entity::from(wall_entity),
-                &static_rb,
-                &WorldTransform3D::identity(),
-                Some(&Collider3D::sphere(1.0)),
-                Some(&ColliderProps3D::default()),
-                &config,
-            );
-            pw.step(&config);
-        });
+        scope.with_mut(|world| sync_unit_sphere(world, wall_entity));
 
         let overlap_origin = FfiVec3 { x: 0.5, y: 0.0, z: 0.0 };
-        let sphere = FfiQueryShape3D {
-            kind: 0,
-            pad0: 0,
-            pad1: 0,
-            pad2: 0,
-            a: 0.5,
-            b: 0.0,
-            c: 0.0,
-        };
+        let sphere = sphere_shape(0.5);
         let mut push = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(
-            acacia_physics3d_depenetration(sphere, overlap_origin, rotation(), 0.01, query(), Out::from(&mut push)),
+            depenetrate(Some(&sphere), &[], overlap_origin, 0.01, query(), Out::from(&mut push)),
             StatusCode::Ok
         );
         assert!(push.x > 0.5, "expected positive X depenetration push, got {push:?}");
 
-        let bx = FfiQueryShape3D {
-            kind: 1,
-            pad0: 0,
-            pad1: 0,
-            pad2: 0,
-            a: 0.5,
-            b: 0.5,
-            c: 0.5,
-        };
+        let bx = box_shape(Vec3::splat(0.5));
         assert_eq!(
-            acacia_physics3d_depenetration(bx, overlap_origin, rotation(), 0.01, query(), Out::from(&mut push)),
+            depenetrate(Some(&bx), &[], overlap_origin, 0.01, query(), Out::from(&mut push)),
             StatusCode::Ok
         );
         assert!(push.x > 0.5, "expected box depenetration push, got {push:?}");
 
-        let capsule = FfiQueryShape3D {
-            kind: 2,
-            pad0: 0,
-            pad1: 0,
-            pad2: 0,
-            a: 0.5,
-            b: 0.5,
-            c: 0.0,
-        };
+        let capsule = rounded_shape(FfiColliderShapeKind3D::CAPSULE, 0.5, 0.5);
         assert_eq!(
-            acacia_physics3d_depenetration(capsule, overlap_origin, rotation(), 0.01, query(), Out::from(&mut push)),
+            depenetrate(Some(&capsule), &[], overlap_origin, 0.01, query(), Out::from(&mut push)),
             StatusCode::Ok
         );
         assert!(push.x > 0.5, "expected capsule depenetration push, got {push:?}");
@@ -638,10 +721,10 @@ fn depenetration_pushes_overlapping_shapes_out_of_collider() {
         ignore_wall.has_ignore = 1;
         ignore_wall.ignore_entity = wall_entity.0;
         assert_eq!(
-            acacia_physics3d_depenetration(
-                sphere,
+            depenetrate(
+                Some(&sphere),
+                &[],
                 overlap_origin,
-                rotation(),
                 0.01,
                 ignore_wall,
                 Out::from(&mut push)
@@ -652,22 +735,93 @@ fn depenetration_pushes_overlapping_shapes_out_of_collider() {
 
         for shape in [sphere, bx, capsule] {
             let mut hit = blank_hit();
-            let did_hit = acacia_physics3d_shapecast(
-                shape,
+            let did_hit = shapecast(
+                Some(&shape),
+                &[],
                 FfiVec3 { x: 5.0, y: 0.0, z: 0.0 },
-                rotation(),
                 FfiVec3 {
                     x: -1.0,
                     y: 0.0,
                     z: 0.0,
                 },
-                10.0,
-                query(),
                 Out::from(&mut hit),
             );
             assert_eq!(did_hit, FfiBool::TRUE);
             assert_eq!(hit.entity, wall_entity.0);
         }
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn shapecast_and_depenetration_take_a_convex_hull() {
+    let mut world = unit_sphere_world();
+
+    enter_world(&mut world, |scope| {
+        let wall_entity = acacia_entity_create();
+        scope.with_mut(|world| sync_unit_sphere(world, wall_entity));
+
+        let hull = blank_shape(FfiColliderShapeKind3D::CONVEX_HULL);
+        let west = FfiVec3 {
+            x: -1.0,
+            y: 0.0,
+            z: 0.0,
+        };
+
+        // A slab one unit wide and three tall. Cast at a height of 2 its lowest
+        // face is at y = 0.5 and sweeps through the wall, while the ball of
+        // radius 0.5 a hull falls back to would pass 2 units from the wall's
+        // centre and miss it.
+        let tall = box_corners(Vec3::new(0.5, 1.5, 0.5));
+        let mut hit = blank_hit();
+        assert_eq!(
+            shapecast(
+                Some(&hull),
+                &tall,
+                FfiVec3 { x: 5.0, y: 2.0, z: 0.0 },
+                west,
+                Out::from(&mut hit)
+            ),
+            FfiBool::TRUE
+        );
+        assert_eq!(hit.entity, wall_entity.0);
+
+        // Cast at a height of 2.6 its lowest face is at y = 1.1, above the
+        // wall's top.
+        let mut miss = blank_hit();
+        assert_eq!(
+            shapecast(
+                Some(&hull),
+                &tall,
+                FfiVec3 { x: 5.0, y: 2.6, z: 0.0 },
+                west,
+                Out::from(&mut miss)
+            ),
+            FfiBool::FALSE
+        );
+
+        // A slab three units long centred at x = 1.75. Its near face is at
+        // x = 0.25, three quarters of a unit inside the wall, so the push moves
+        // it more than half a unit along +X; the fallback ball would stop a
+        // quarter of a unit short of the wall.
+        let long = box_corners(Vec3::new(1.5, 0.5, 0.5));
+        let mut push = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+        assert_eq!(
+            depenetrate(
+                Some(&hull),
+                &long,
+                FfiVec3 {
+                    x: 1.75,
+                    y: 0.0,
+                    z: 0.0
+                },
+                0.01,
+                query(),
+                Out::from(&mut push)
+            ),
+            StatusCode::Ok
+        );
+        assert!(push.x > 0.5, "expected the hull pushed along +X, got {push:?}");
     })
     .expect("no world is bound");
 }

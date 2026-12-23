@@ -194,11 +194,7 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
 
 /// The numbers the native component probe matches categories by, in
 /// order. A category outside the list follows them in name order.
-const FROZEN_CATEGORIES: [&str; 9] = [
-    "Collider2D",
-    "Collider3D",
-    "Joint2D",
-    "Joint3D",
+const FROZEN_CATEGORIES: [&str; 5] = [
     "Renderer",
     "Renderer2D",
     "Renderer3D",

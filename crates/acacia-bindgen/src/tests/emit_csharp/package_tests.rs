@@ -43,9 +43,9 @@ fn managed_component_kinds_are_package_guarded() {
 
             [[managed_components]]
             id = 44
-            name = "BoxCollider3D"
-            csharp_type = "BoxCollider3D"
-            csharp_bases = ["Component", "Collider3D"]
+            name = "Collider3D"
+            csharp_type = "Collider3D"
+            csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 55
@@ -109,7 +109,7 @@ fn managed_component_kinds_are_package_guarded() {
         ));
     assert!(content.contains("RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);"));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\n        RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\n        RegisterNativeKind<Collider3D>(ManagedComponentKind.Collider3D);\n#endif"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D\n        RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);\n#endif"
@@ -167,15 +167,11 @@ fn native_component_categories_keep_the_numbers_the_native_probe_matches() {
         members,
         [
             "Component = 0,",
-            "Collider2D = 1,",
-            "Collider3D = 2,",
-            "Joint2D = 3,",
-            "Joint3D = 4,",
-            "Renderer = 5,",
-            "Renderer2D = 6,",
-            "Renderer3D = 7,",
-            "ParticleSystem2D = 8,",
-            "ParticleSystem3D = 9,",
+            "Renderer = 1,",
+            "Renderer2D = 2,",
+            "Renderer3D = 3,",
+            "ParticleSystem2D = 4,",
+            "ParticleSystem3D = 5,",
         ]
     );
 }

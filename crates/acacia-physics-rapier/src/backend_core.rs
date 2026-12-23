@@ -11,7 +11,7 @@ macro_rules! define_rapier_core_impl {
         $accumulate_tangent:expr
     ) => {
         use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase};
-        use acacia_physics_core::{ColliderProps, ContactPoint, PhysicsLiveEntities, PhysicsVector};
+        use acacia_physics_core::{Collider as EcsCollider, ContactPoint, PhysicsLiveEntities, PhysicsVector};
         use hashbrown::{HashMap, HashSet};
         use smallvec::SmallVec;
         use $rapier::dynamics::CoefficientCombineRule;
@@ -42,8 +42,8 @@ macro_rules! define_rapier_core_impl {
 
         /// Build Rapier [`InteractionGroups`] using `InteractionTestMode::And`
         /// matching [`acacia_ecs::CollisionFilter::allows`].
-        pub fn interaction_groups<V: PhysicsVector>(props: Option<&ColliderProps<V>>) -> InteractionGroups {
-            let filter = props.map(|p| p.filter).unwrap_or_default();
+        pub fn interaction_groups<V: PhysicsVector, S>(collider: Option<&EcsCollider<V, S>>) -> InteractionGroups {
+            let filter = collider.map(EcsCollider::filter).unwrap_or_default();
             InteractionGroups::new(
                 Group::from_bits_retain(filter.membership),
                 Group::from_bits_retain(filter.mask),

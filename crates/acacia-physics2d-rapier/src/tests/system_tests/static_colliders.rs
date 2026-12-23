@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{Transform2D, WorldTransform2D};
-use acacia_physics2d::{Collider2D, PhysicsQueryFilter2D, PhysicsWorlds2D, WorldId2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, PhysicsQueryFilter2D, PhysicsWorlds2D, WorldId2D};
 use glam::Vec2;
 use rapier2d::prelude::RigidBodyHandle;
 
@@ -14,6 +14,12 @@ fn make_app() -> App {
     app.world.register_component::<Transform2D>("Transform2D");
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app
+}
+
+fn thin_box() -> Collider2D {
+    Collider2D::default().with_shape(ColliderShape2D::Box {
+        half_extents: Vec2::new(0.5, 0.1),
+    })
 }
 
 fn local_transform(position: Vec2) -> Transform2D {
@@ -56,7 +62,7 @@ fn body_handle(app: &App, entity: Entity) -> RigidBodyHandle {
 fn parentless_bare_collider_is_static_in_default_world_across_cleanup_ticks() {
     let mut app = make_app();
     let collider = app.world.spawn();
-    app.world.insert(collider, Collider2D::rect(Vec2::new(0.5, 0.1)));
+    app.world.insert(collider, thin_box());
     app.world.insert(collider, global_transform(Vec2::new(-2.0, 0.0)));
 
     app.update();
@@ -90,7 +96,7 @@ fn bare_collider_under_transform_only_ancestors_is_static_across_cleanup_ticks()
     app.world.set_parent(middle, root);
 
     let collider = app.world.spawn();
-    app.world.insert(collider, Collider2D::rect(Vec2::new(0.5, 0.1)));
+    app.world.insert(collider, thin_box());
     app.world.insert(collider, local_transform(Vec2::new(1.0, 0.0)));
     app.world.insert(collider, global_transform(Vec2::new(5.0, 0.0)));
     app.world.set_parent(collider, middle);

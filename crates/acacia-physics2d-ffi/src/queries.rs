@@ -1,11 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ffi_abi::{ArgError, Out, out_slice, write_iter};
+use acacia_ffi_abi::{ArgError, In, Out, out_slice, write_iter};
 use acacia_physics2d::PhysicsLayerMask;
 use acacia_physics2d::components::WorldId2D;
-use acacia_physics2d::queries::{
-    PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D,
-};
+use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryTriggerMode2D};
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -17,26 +15,8 @@ use acacia_scripting_core::ffi::validation::{
 };
 use glam::Vec2;
 
-use crate::ffi_types::{FfiPhysicsQuery2DFfi, FfiQueryShape2DFfi, FfiRaycastHit2DFfi};
-
-fn query_shape_2d_from_ffi(shape: FfiQueryShape2DFfi) -> Result<QueryShape2D, StatusCode> {
-    match shape.kind {
-        0 => {
-            let radius = require_positive(shape.a, "query circle radius")?;
-            Ok(QueryShape2D::Circle { radius })
-        }
-        1 => {
-            let half_extents = require_positive_vec2(Vec2::new(shape.a, shape.b), "query box half extents")?;
-            Ok(QueryShape2D::Box { half_extents })
-        }
-        2 => {
-            let half_height = require_non_negative(shape.a, "query capsule half height")?;
-            let radius = require_positive(shape.b, "query capsule radius")?;
-            Ok(QueryShape2D::Capsule { half_height, radius })
-        }
-        _ => invalid_arg("invalid QueryShape2D kind"),
-    }
-}
+use crate::collider::ShapeArgs;
+use crate::ffi_types::{FfiColliderShape2D, FfiPhysicsQuery2DFfi, FfiRaycastHit2DFfi};
 
 fn trigger_mode_2d_from_ffi(value: u8) -> Result<QueryTriggerMode2D, StatusCode> {
     match value {
@@ -472,12 +452,20 @@ pub unsafe extern "C" fn acacia_physics2d_point_inside(
     })
 }
 
-/// Cast a 2D query shape along a direction and return the closest hit.
+/// Cast a collider shape along a direction and return the closest hit. A
+/// polygon reads its vertices and an edge its points from `points`.
+///
+/// # Safety
+///
+/// `points` comes with `point_count` readable values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics2d_shapecast(
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_physics2d_shapecast(
     world_id: u32,
-    shape: FfiQueryShape2DFfi,
+    shape: In<'_, FfiColliderShape2D>,
+    points: *const Vec2,
+    point_count: i32,
     origin: FfiVec2,
     angle: f32,
     direction: FfiVec2,
@@ -490,7 +478,9 @@ pub extern "C" fn acacia_physics2d_shapecast(
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
         }
-        let shape = match query_shape_2d_from_ffi(shape) {
+        // SAFETY: the caller passes `points` with `point_count` values.
+        let args = unsafe { ShapeArgs::read(shape, points, point_count) };
+        let shape = match args.and_then(|args| args.to_shape()) {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -518,7 +508,7 @@ pub extern "C" fn acacia_physics2d_shapecast(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            pw.shape_cast(shape, origin, angle, direction, max_dist, q)
+            pw.shape_cast(&shape, origin, angle, direction, max_dist, q)
         });
         if let Some(Some(hit)) = result {
             out_hit.write(hit_to_ffi(hit));
@@ -529,13 +519,21 @@ pub extern "C" fn acacia_physics2d_shapecast(
     })
 }
 
-/// Compute the minimal translation pushing a 2D query shape out of overlapping
-/// colliders.
+/// Compute the minimal translation pushing a collider shape out of
+/// overlapping colliders. A polygon reads its vertices and an edge its points
+/// from `points`.
+///
+/// # Safety
+///
+/// `points` comes with `point_count` readable values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics2d_depenetration(
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_physics2d_depenetration(
     world_id: u32,
-    shape: FfiQueryShape2DFfi,
+    shape: In<'_, FfiColliderShape2D>,
+    points: *const Vec2,
+    point_count: i32,
     origin: FfiVec2,
     angle: f32,
     skin_width: f32,
@@ -546,7 +544,9 @@ pub extern "C" fn acacia_physics2d_depenetration(
         if out_push.is_null() {
             return report("out_push", ArgError::Null { len: None });
         }
-        let shape = match query_shape_2d_from_ffi(shape) {
+        // SAFETY: the caller passes `points` with `point_count` values.
+        let args = unsafe { ShapeArgs::read(shape, points, point_count) };
+        let shape = match args.and_then(|args| args.to_shape()) {
             Ok(value) => value,
             Err(status) => return status,
         };
@@ -570,7 +570,7 @@ pub extern "C" fn acacia_physics2d_depenetration(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            Some(pw.depenetration(shape, origin, angle, skin_width, filter))
+            Some(pw.depenetration(&shape, origin, angle, skin_width, filter))
         });
         match result {
             Some(Some(push)) => {

@@ -111,6 +111,106 @@ pub fn with_optional_entity_ref<C: Component>(
     registration
 }
 
+/// The node ids an authored list of node references names, in authored order.
+///
+/// Each element follows the single reference's rules: a blank or nil id is
+/// unassigned and drops out, anything else must be a UUID string.
+fn parse_entity_ref_list_ids(component: &str, field: &str, table: &Table) -> Result<Vec<uuid::Uuid>, NodeError> {
+    let Some(value) = table.get(field) else {
+        return Ok(Vec::new());
+    };
+    let Some(elements) = value.as_array() else {
+        return Err(field_error(component, field, "must be an array of node id strings"));
+    };
+    let mut ids = Vec::with_capacity(elements.len());
+    for element in elements {
+        let Some(raw) = element.as_str() else {
+            return Err(field_error(component, field, "must be an array of node id strings"));
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let id = uuid::Uuid::parse_str(trimmed)
+            .map_err(|error| field_error(component, field, format!("has invalid UUID: {error}")))?;
+        if !id.is_nil() {
+            ids.push(id);
+        }
+    }
+    Ok(ids)
+}
+
+/// Wraps a [`NodeComponentDescriptor`] so `field` resolves and serializes its
+/// list of `Entity` references against `World`'s persistent UUID table, the
+/// list form of [`with_optional_entity_ref`].
+///
+/// The field holds an array of node id strings. Load resolves every id and
+/// fails the component, as the single reference does, when one names no node;
+/// a repeated id stays repeated. Save writes each listed entity's id in list
+/// order and leaves out an entity that has none, and the default value holds
+/// an empty list.
+pub fn with_entity_ref_list<C: Component>(
+    mut registration: NodeComponentDescriptor,
+    field: &'static str,
+    get: fn(&C) -> &[Entity],
+    set: fn(&mut C, Vec<Entity>),
+) -> NodeComponentDescriptor {
+    #[cfg(not(any(feature = "authoring", all(test, feature = "std"))))]
+    let _ = get;
+
+    let deserialize = registration.deserialize_fn;
+    let component = registration.name;
+    registration.deserialize_fn = Arc::new(move |world, entity, value| {
+        let table = expect_table(value, component)?;
+        let targets = parse_entity_ref_list_ids(component, field, table)?
+            .into_iter()
+            .map(|id| {
+                world
+                    .lookup_by_id(id)
+                    .ok_or_else(|| field_error(component, field, "does not resolve to a node"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        deserialize(world, entity, value)?;
+        if !targets.is_empty()
+            && let Some(component_mut) = world.get_component_mut::<C>(entity)
+        {
+            set(component_mut, targets);
+        }
+        Ok(())
+    });
+
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    if let Some(serialize) = registration.serialize_fn {
+        registration.serialize_fn = Some(Arc::new(move |world, entity| {
+            let Some(mut value) = serialize(world, entity)? else {
+                return Ok(None);
+            };
+            if let (Some(component_ref), Some(table)) = (world.get_component::<C>(entity), value.as_table_mut()) {
+                let encoded = get(&component_ref)
+                    .iter()
+                    .filter_map(|target| world.get_entity_id(*target))
+                    .map(|id| Value::String(id.hyphenated().to_string()))
+                    .collect();
+                table.insert(field.to_string(), Value::Array(encoded));
+            }
+            Ok(Some(value))
+        }));
+    }
+
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    if let Some(default) = registration.default_fn {
+        registration.default_fn = Some(Arc::new(move || {
+            let mut value = default()?;
+            if let Some(table) = value.as_table_mut() {
+                table.insert(field.to_string(), Value::Array(Vec::new()));
+            }
+            Ok(value)
+        }));
+    }
+
+    registration
+}
+
 #[cfg(all(test, feature = "std"))]
 #[path = "../tests/node_component/entity_ref.rs"]
 mod tests;

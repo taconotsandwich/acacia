@@ -1,124 +1,344 @@
-use crate::ffi_types::FfiJoint;
-use crate::ffi_types::FfiJointType3D;
-use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{StatusCode, report};
+//! `Joint3D` exports. A script reads and writes the joint of an entity that
+//! has one; a deferred write lands in the overlay at once and in the world
+//! when the dispatch ends. Only the physics step breaks a joint, so a write
+//! keeps the joint's `broken` state.
 
-fn write_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: FfiJoint) {
-    let mut joint = ffi_to_joint(data);
-    joint.body_a = world
-        .get_component::<acacia_physics3d::Joint3D>(entity)
-        .map(|prev| prev.body_a)
-        .unwrap_or(entity);
-    world.add_component(entity, joint);
+use acacia_core::Entity;
+use acacia_ffi_abi::{ArgError, In, Out, required};
+use acacia_physics3d::{Joint3D, JointKind3D, JointMotor};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::ffi::validation::{
+    bool_from_u8, invalid_arg, require_finite, require_finite_vec3, require_non_negative, require_non_zero_vec3,
+};
+use acacia_scripting_core::script_commands;
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use glam::Vec3;
+
+use crate::ffi_types::{FfiJoint3D, FfiJointKind3D};
+use crate::overlays::{overlay_get_joint, overlay_record_joint, overlay_record_joint_removed};
+
+const MISSING_JOINT: &str = "entity has no Joint3D";
+
+/// Every writable `Joint3D` field, validated.
+#[derive(Clone)]
+struct JointWrite {
+    body_a: Entity,
+    body_b: Entity,
+    kind: JointKind3D,
+    anchor_a: Vec3,
+    anchor_b: Vec3,
+    break_force: Option<f32>,
+    break_torque: Option<f32>,
+    enable_collision: bool,
 }
 
-fn remove_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
-    world.remove_component::<acacia_physics3d::Joint3D>(entity);
+fn apply_joint(joint: &mut Joint3D, write: JointWrite) {
+    joint.set_body_a(write.body_a);
+    joint.set_body_b(write.body_b);
+    joint.set_kind(write.kind);
+    joint.set_anchor_a(write.anchor_a);
+    joint.set_anchor_b(write.anchor_b);
+    joint.set_break_force(write.break_force);
+    joint.set_break_torque(write.break_torque);
+    joint.set_enable_collision(write.enable_collision);
+}
+
+fn no_world() -> StatusCode {
+    set_last_error("no world pointer set");
+    StatusCode::InternalError
+}
+
+fn missing_joint() -> StatusCode {
+    set_last_error(MISSING_JOINT);
+    StatusCode::ComponentNotFound
+}
+
+/// The entity's `Joint3D` as the script sees it.
+fn read_joint(entity: Entity) -> Result<Joint3D, StatusCode> {
+    read_world(|world| {
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return Err(StatusCode::EntityDead);
+        }
+        if script_commands::is_deferred()
+            && let Some(pending) = overlay_get_joint(entity)
+        {
+            return pending.ok_or_else(missing_joint);
+        }
+        world
+            .get_component::<Joint3D>(entity)
+            .map(|joint| joint.clone())
+            .ok_or_else(missing_joint)
+    })
+    .unwrap_or_else(|| Err(no_world()))
+}
+
+fn limits(has: u8, min: f32, max: f32, name: &str) -> Result<Option<(f32, f32)>, StatusCode> {
+    if !bool_from_u8(has, &format!("{name} flag"))? {
+        return Ok(None);
+    }
+    let min = require_finite(min, name)?;
+    let max = require_finite(max, name)?;
+    if min > max {
+        return invalid_arg(&format!("{name} minimum must not exceed the maximum"));
+    }
+    Ok(Some((min, max)))
+}
+
+fn motor(ffi: &FfiJoint3D) -> Result<Option<JointMotor>, StatusCode> {
+    if !bool_from_u8(ffi.has_motor, "joint motor flag")? {
+        return Ok(None);
+    }
+    Ok(Some(JointMotor {
+        target_velocity: require_finite(ffi.motor_target_velocity, "joint motor target velocity")?,
+        target_position: require_finite(ffi.motor_target_position, "joint motor target position")?,
+        stiffness: require_non_negative(ffi.motor_stiffness, "joint motor stiffness")?,
+        damping: require_non_negative(ffi.motor_damping, "joint motor damping")?,
+        max_force: require_non_negative(ffi.motor_max_force, "joint motor max force")?,
+    }))
+}
+
+fn break_limit(has: u8, value: f32, name: &str) -> Result<Option<f32>, StatusCode> {
+    if bool_from_u8(has, &format!("{name} flag"))? {
+        require_non_negative(value, name).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+fn kind_from_ffi(ffi: &FfiJoint3D) -> Result<JointKind3D, StatusCode> {
+    let kind = ffi.kind;
+    if kind == FfiJointKind3D::FIXED {
+        Ok(JointKind3D::Fixed)
+    } else if kind == FfiJointKind3D::REVOLUTE {
+        Ok(JointKind3D::Revolute {
+            axis: require_non_zero_vec3(ffi.axis, "revolute joint axis")?,
+            limits: limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "revolute joint limits")?,
+            motor: motor(ffi)?,
+        })
+    } else if kind == FfiJointKind3D::PRISMATIC {
+        Ok(JointKind3D::Prismatic {
+            axis: require_non_zero_vec3(ffi.axis, "prismatic joint axis")?,
+            limits: limits(ffi.has_limits, ffi.min_limit, ffi.max_limit, "prismatic joint limits")?,
+            motor: motor(ffi)?,
+        })
+    } else if kind == FfiJointKind3D::SPHERICAL {
+        let swing_limit = if bool_from_u8(ffi.has_limits, "spherical joint swing limit flag")? {
+            Some(require_non_negative(ffi.max_limit, "spherical joint swing limit")?)
+        } else {
+            None
+        };
+        Ok(JointKind3D::Spherical {
+            swing_limit,
+            twist_limits: limits(
+                ffi.has_twist_limits,
+                ffi.twist_min,
+                ffi.twist_max,
+                "spherical joint twist limits",
+            )?,
+        })
+    } else if kind == FfiJointKind3D::ROPE {
+        let min_distance = require_non_negative(ffi.min_limit, "rope joint minimum distance")?;
+        let max_distance = require_non_negative(ffi.max_limit, "rope joint maximum distance")?;
+        if min_distance > max_distance {
+            return invalid_arg("rope joint minimum distance must not exceed the maximum");
+        }
+        Ok(JointKind3D::Rope {
+            min_distance,
+            max_distance,
+        })
+    } else if kind == FfiJointKind3D::SPRING {
+        Ok(JointKind3D::Spring {
+            rest_length: require_non_negative(ffi.rest_length, "spring joint rest length")?,
+            stiffness: require_non_negative(ffi.stiffness, "spring joint stiffness")?,
+            damping: require_non_negative(ffi.damping, "spring joint damping")?,
+        })
+    } else {
+        invalid_arg("joint kind is not a JointKind3D")
+    }
+}
+
+fn joint_from_ffi(ffi: &FfiJoint3D) -> Result<JointWrite, StatusCode> {
+    Ok(JointWrite {
+        body_a: Entity::from(FfiEntity(ffi.body_a)),
+        body_b: Entity::from(FfiEntity(ffi.body_b)),
+        kind: kind_from_ffi(ffi)?,
+        anchor_a: require_finite_vec3(ffi.anchor_a, "joint anchor a")?,
+        anchor_b: require_finite_vec3(ffi.anchor_b, "joint anchor b")?,
+        break_force: break_limit(ffi.has_break_force, ffi.break_force, "joint break force")?,
+        break_torque: break_limit(ffi.has_break_torque, ffi.break_torque, "joint break torque")?,
+        enable_collision: bool_from_u8(ffi.enable_collision, "joint enable_collision")?,
+    })
+}
+
+fn write_limits(ffi: &mut FfiJoint3D, limits: Option<(f32, f32)>) {
+    if let Some((min, max)) = limits {
+        ffi.has_limits = 1;
+        ffi.min_limit = min;
+        ffi.max_limit = max;
+    }
+}
+
+fn write_motor(ffi: &mut FfiJoint3D, motor: Option<JointMotor>) {
+    if let Some(motor) = motor {
+        ffi.has_motor = 1;
+        ffi.motor_target_velocity = motor.target_velocity;
+        ffi.motor_target_position = motor.target_position;
+        ffi.motor_stiffness = motor.stiffness;
+        ffi.motor_damping = motor.damping;
+        ffi.motor_max_force = motor.max_force;
+    }
+}
+
+fn joint_to_ffi(joint: &Joint3D) -> Result<FfiJoint3D, StatusCode> {
+    let motor = JointMotor::default();
+    let mut ffi = FfiJoint3D {
+        body_a: FfiEntity::from(joint.body_a()).0,
+        body_b: FfiEntity::from(joint.body_b()).0,
+        anchor_a: joint.anchor_a(),
+        anchor_b: joint.anchor_b(),
+        axis: Vec3::Y,
+        min_limit: 0.0,
+        max_limit: 0.0,
+        twist_min: 0.0,
+        twist_max: 0.0,
+        motor_target_velocity: motor.target_velocity,
+        motor_target_position: motor.target_position,
+        motor_stiffness: motor.stiffness,
+        motor_damping: motor.damping,
+        motor_max_force: motor.max_force,
+        rest_length: 0.0,
+        stiffness: 0.0,
+        damping: 0.0,
+        break_force: joint.break_force().unwrap_or(0.0),
+        break_torque: joint.break_torque().unwrap_or(0.0),
+        kind: FfiJointKind3D::FIXED,
+        has_limits: 0,
+        has_twist_limits: 0,
+        has_motor: 0,
+        has_break_force: u8::from(joint.break_force().is_some()),
+        has_break_torque: u8::from(joint.break_torque().is_some()),
+        enable_collision: u8::from(joint.enable_collision()),
+        broken: u8::from(joint.broken()),
+    };
+    match joint.kind() {
+        JointKind3D::Fixed => {}
+        JointKind3D::Revolute { axis, limits, motor } => {
+            ffi.kind = FfiJointKind3D::REVOLUTE;
+            ffi.axis = *axis;
+            write_limits(&mut ffi, *limits);
+            write_motor(&mut ffi, *motor);
+        }
+        JointKind3D::Prismatic { axis, limits, motor } => {
+            ffi.kind = FfiJointKind3D::PRISMATIC;
+            ffi.axis = *axis;
+            write_limits(&mut ffi, *limits);
+            write_motor(&mut ffi, *motor);
+        }
+        JointKind3D::Spherical {
+            swing_limit,
+            twist_limits,
+        } => {
+            ffi.kind = FfiJointKind3D::SPHERICAL;
+            if let Some(limit) = swing_limit {
+                ffi.has_limits = 1;
+                ffi.max_limit = *limit;
+            }
+            if let Some((min, max)) = twist_limits {
+                ffi.has_twist_limits = 1;
+                ffi.twist_min = *min;
+                ffi.twist_max = *max;
+            }
+        }
+        JointKind3D::Rope {
+            min_distance,
+            max_distance,
+        } => {
+            ffi.kind = FfiJointKind3D::ROPE;
+            ffi.min_limit = *min_distance;
+            ffi.max_limit = *max_distance;
+        }
+        JointKind3D::Spring {
+            rest_length,
+            stiffness,
+            damping,
+        } => {
+            ffi.kind = FfiJointKind3D::SPRING;
+            ffi.rest_length = *rest_length;
+            ffi.stiffness = *stiffness;
+            ffi.damping = *damping;
+        }
+        _ => {
+            set_last_error("joint kind has no C ABI form");
+            return Err(StatusCode::Unsupported);
+        }
+    }
+    Ok(ffi)
 }
 
 /// Copy the entity's `Joint3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_joint3d_get(entity: FfiEntity, out: Out<'_, FfiJoint>) -> StatusCode {
+pub extern "C" fn acacia_joint3d_get(entity: FfiEntity, out: Out<'_, FfiJoint3D>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-
-        match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+        match read_joint(Entity::from(entity)).and_then(|joint| joint_to_ffi(&joint)) {
+            Ok(ffi) => {
+                out.write(ffi);
+                StatusCode::Ok
             }
-            if script_commands::is_deferred()
-                && let Some(joint) = crate::overlays::overlay_get_joint(e)
-            {
-                return match joint {
-                    Some(joint) => {
-                        out.write(joint);
-                        StatusCode::Ok
-                    }
-                    None => {
-                        set_last_error("entity has no Joint");
-                        StatusCode::ComponentNotFound
-                    }
-                };
-            }
-            match world.get_component::<acacia_physics3d::Joint3D>(e) {
-                Some(joint) => {
-                    out.write(joint_to_ffi(&joint));
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("entity has no Joint");
-                    StatusCode::ComponentNotFound
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+            Err(status) => status,
         }
     })
 }
 
-/// Overwrite the entity's `Joint3D` with the value at `data`.
-/// If the entity does not have a `Joint3D`, one is added.
+/// Overwrite the writable fields of the entity's `Joint3D` with `data`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_joint3d_set(entity: FfiEntity, data: In<'_, FfiJoint>) -> StatusCode {
+pub extern "C" fn acacia_joint3d_set(entity: FfiEntity, data: In<'_, FfiJoint3D>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => data,
             Err(err) => return report("data", err),
         };
-
-        let ffi_joint = *data;
+        let write = match joint_from_ffi(data) {
+            Ok(write) => write,
+            Err(status) => return status,
+        };
+        let entity = Entity::from(entity);
         if script_commands::is_deferred() {
-            return match with_world(|world| {
-                let e = acacia_core::Entity::from(entity);
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
-                }
-                crate::overlays::overlay_record_joint(e, ffi_joint);
-                script_commands::push_world_command(move |world| {
-                    if world.is_alive(e) {
-                        write_joint(world, e, ffi_joint);
-                    }
-                });
-                StatusCode::Ok
-            }) {
-                Some(status) => status,
-                None => {
-                    set_last_error("no world pointer set");
-                    StatusCode::InternalError
-                }
+            let mut joint = match read_joint(entity) {
+                Ok(joint) => joint,
+                Err(status) => return status,
             };
+            apply_joint(&mut joint, write.clone());
+            overlay_record_joint(entity, joint);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(entity)
+                    && let Some(joint) = world.get_component_mut::<Joint3D>(entity)
+                {
+                    apply_joint(joint, write);
+                }
+            });
+            return StatusCode::Ok;
         }
-
-        match with_world_mut(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
+        write_world(|world| {
+            if !world.is_alive(entity) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            write_joint(world, e, ffi_joint);
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
+            match world.get_component_mut::<Joint3D>(entity) {
+                Some(joint) => {
+                    apply_joint(joint, write);
+                    StatusCode::Ok
+                }
+                None => missing_joint(),
             }
-        }
+        })
+        .unwrap_or_else(no_world)
     })
 }
 
@@ -127,234 +347,29 @@ pub extern "C" fn acacia_joint3d_set(entity: FfiEntity, data: In<'_, FfiJoint>) 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint3d_remove(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if script_commands::is_deferred() {
-            return match with_world(|world| {
-                let e = acacia_core::Entity::from(entity);
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
-                }
-                crate::overlays::overlay_record_joint_removed(e);
-                script_commands::push_world_command(move |world| {
-                    if world.is_alive(e) {
-                        remove_joint(world, e);
-                    }
-                });
-                StatusCode::Ok
-            }) {
-                Some(status) => status,
-                None => {
-                    set_last_error("no world pointer set");
-                    StatusCode::InternalError
-                }
-            };
-        }
-
-        match with_world_mut(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
+        let entity = Entity::from(entity);
+        let alive = read_world(|world| world.is_alive(entity));
+        match alive {
+            None => return no_world(),
+            Some(false) => {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            remove_joint(world, e);
+            Some(true) => {}
+        }
+        if script_commands::is_deferred() {
+            overlay_record_joint_removed(entity);
+            script_commands::push_world_command(move |world| {
+                if world.is_alive(entity) {
+                    world.remove_component::<Joint3D>(entity);
+                }
+            });
+            return StatusCode::Ok;
+        }
+        write_world(|world| {
+            world.remove_component::<Joint3D>(entity);
             StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        })
+        .unwrap_or_else(no_world)
     })
-}
-
-fn joint_type_to_ffi(jt: &acacia_physics3d::JointType3D) -> FfiJointType3D {
-    match jt {
-        acacia_physics3d::JointType3D::Fixed => FfiJointType3D::FIXED,
-        acacia_physics3d::JointType3D::Revolute { .. } => FfiJointType3D::REVOLUTE,
-        acacia_physics3d::JointType3D::Prismatic { .. } => FfiJointType3D::PRISMATIC,
-        acacia_physics3d::JointType3D::Spherical { .. } => FfiJointType3D::SPHERICAL,
-        acacia_physics3d::JointType3D::Generic { .. } => FfiJointType3D::GENERIC,
-        acacia_physics3d::JointType3D::Rope { .. } => FfiJointType3D::ROPE,
-        acacia_physics3d::JointType3D::Spring { .. } => FfiJointType3D::SPRING,
-    }
-}
-
-fn joint_to_ffi(joint: &acacia_physics3d::Joint3D) -> FfiJoint {
-    let mut ffi = FfiJoint {
-        connected_entity: FfiEntity::from(joint.body_b).0,
-        joint_type: joint_type_to_ffi(&joint.joint_type),
-        anchor_a_x: joint.anchor_a.x,
-        anchor_a_y: joint.anchor_a.y,
-        anchor_a_z: joint.anchor_a.z,
-        anchor_b_x: joint.anchor_b.x,
-        anchor_b_y: joint.anchor_b.y,
-        anchor_b_z: joint.anchor_b.z,
-        axis_x: 0.0,
-        axis_y: 1.0,
-        axis_z: 0.0,
-        min_limit: 0.0,
-        max_limit: 0.0,
-        stiffness: 0.0,
-        damping: 0.0,
-        max_force: f32::MAX,
-        break_force: joint.break_force.unwrap_or(f32::MAX),
-        break_torque: joint.break_torque.unwrap_or(f32::MAX),
-        enable_collision: if joint.enable_collision { 1 } else { 0 },
-        has_limits: 0,
-        has_motor: 0,
-    };
-
-    match &joint.joint_type {
-        acacia_physics3d::JointType3D::Fixed => {}
-        acacia_physics3d::JointType3D::Revolute { axis, limits, motor } => {
-            ffi.axis_x = axis.x;
-            ffi.axis_y = axis.y;
-            ffi.axis_z = axis.z;
-            if let Some((min, max)) = limits {
-                ffi.has_limits = 1;
-                ffi.min_limit = *min;
-                ffi.max_limit = *max;
-            }
-            if let Some(m) = motor {
-                ffi.has_motor = 1;
-                ffi.stiffness = m.stiffness;
-                ffi.damping = m.damping;
-                ffi.max_force = m.max_force;
-            }
-        }
-        acacia_physics3d::JointType3D::Prismatic { axis, limits, motor } => {
-            ffi.axis_x = axis.x;
-            ffi.axis_y = axis.y;
-            ffi.axis_z = axis.z;
-            if let Some((min, max)) = limits {
-                ffi.has_limits = 1;
-                ffi.min_limit = *min;
-                ffi.max_limit = *max;
-            }
-            if let Some(m) = motor {
-                ffi.has_motor = 1;
-                ffi.stiffness = m.stiffness;
-                ffi.damping = m.damping;
-                ffi.max_force = m.max_force;
-            }
-        }
-        acacia_physics3d::JointType3D::Spherical {
-            swing_limit,
-            twist_limits: _,
-        } => {
-            if let Some(limit) = swing_limit {
-                ffi.has_limits = 1;
-                ffi.max_limit = *limit;
-            }
-        }
-        acacia_physics3d::JointType3D::Generic { .. } => {
-            // Generic joints are complex; expose only the type discriminant for now.
-        }
-        acacia_physics3d::JointType3D::Rope {
-            min_distance,
-            max_distance,
-        } => {
-            ffi.min_limit = *min_distance;
-            ffi.max_limit = *max_distance;
-        }
-        acacia_physics3d::JointType3D::Spring {
-            rest_length,
-            stiffness,
-            damping,
-        } => {
-            ffi.min_limit = *rest_length;
-            ffi.stiffness = *stiffness;
-            ffi.damping = *damping;
-        }
-    }
-
-    ffi
-}
-
-fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics3d::Joint3D {
-    let joint_type = if ffi.joint_type == FfiJointType3D::REVOLUTE {
-        acacia_physics3d::JointType3D::Revolute {
-            axis: glam::Vec3::new(ffi.axis_x, ffi.axis_y, ffi.axis_z),
-            limits: if ffi.has_limits != 0 {
-                Some((ffi.min_limit, ffi.max_limit))
-            } else {
-                None
-            },
-            motor: if ffi.has_motor != 0 {
-                Some(acacia_physics_core::JointMotor {
-                    stiffness: ffi.stiffness,
-                    damping: ffi.damping,
-                    max_force: ffi.max_force,
-                    ..Default::default()
-                })
-            } else {
-                None
-            },
-        }
-    } else if ffi.joint_type == FfiJointType3D::PRISMATIC {
-        acacia_physics3d::JointType3D::Prismatic {
-            axis: glam::Vec3::new(ffi.axis_x, ffi.axis_y, ffi.axis_z),
-            limits: if ffi.has_limits != 0 {
-                Some((ffi.min_limit, ffi.max_limit))
-            } else {
-                None
-            },
-            motor: if ffi.has_motor != 0 {
-                Some(acacia_physics_core::JointMotor {
-                    stiffness: ffi.stiffness,
-                    damping: ffi.damping,
-                    max_force: ffi.max_force,
-                    ..Default::default()
-                })
-            } else {
-                None
-            },
-        }
-    } else if ffi.joint_type == FfiJointType3D::SPHERICAL {
-        acacia_physics3d::JointType3D::Spherical {
-            swing_limit: if ffi.has_limits != 0 { Some(ffi.max_limit) } else { None },
-            twist_limits: None,
-        }
-    } else if ffi.joint_type == FfiJointType3D::GENERIC {
-        acacia_physics3d::JointType3D::Generic {
-            locked_axes: acacia_physics3d::JointAxesMask::empty(),
-            linear_limits: [None; 3],
-            angular_limits: [None; 3],
-            motors: [None, None, None, None, None, None],
-        }
-    } else if ffi.joint_type == FfiJointType3D::ROPE {
-        acacia_physics3d::JointType3D::Rope {
-            min_distance: ffi.min_limit,
-            max_distance: ffi.max_limit,
-        }
-    } else if ffi.joint_type == FfiJointType3D::SPRING {
-        acacia_physics3d::JointType3D::Spring {
-            rest_length: ffi.min_limit,
-            stiffness: ffi.stiffness,
-            damping: ffi.damping,
-        }
-    } else {
-        acacia_physics3d::JointType3D::Fixed
-    };
-
-    acacia_physics3d::Joint3D {
-        body_a: acacia_core::Entity::new(0, 0),
-        body_b: acacia_core::Entity::from(FfiEntity(ffi.connected_entity)),
-        joint_type,
-        anchor_a: glam::Vec3::new(ffi.anchor_a_x, ffi.anchor_a_y, ffi.anchor_a_z),
-        anchor_b: glam::Vec3::new(ffi.anchor_b_x, ffi.anchor_b_y, ffi.anchor_b_z),
-        break_force: if ffi.break_force >= f32::MAX {
-            None
-        } else {
-            Some(ffi.break_force)
-        },
-        break_torque: if ffi.break_torque >= f32::MAX {
-            None
-        } else {
-            Some(ffi.break_torque)
-        },
-        enable_collision: ffi.enable_collision != 0,
-        broken: false,
-    }
 }

@@ -254,8 +254,6 @@ fn component_descriptor_keys_cover_every_canonical_entry_within_width_limit() {
         emitted.lines().all(|line| line.chars().count() <= 120),
         "ComponentDescriptorKeys.g.cs exceeded 120 cols"
     );
-    assert!(emitted.contains("\"MeshCollider\" or\n"));
-    assert!(emitted.contains("\"HeightfieldCollider\" or \"Collider3D\" =>\n"));
 }
 
 #[test]

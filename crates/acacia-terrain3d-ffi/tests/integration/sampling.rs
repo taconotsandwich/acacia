@@ -160,8 +160,10 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
                 collision_resolution: 0,
                 friction: 1.0,
                 restitution: 0.0,
-                collision_groups_membership: u32::MAX,
-                collision_groups_filter: u32::MAX,
+                collision_filter: acacia_ecs::CollisionFilter {
+                    membership: u32::MAX,
+                    mask: u32::MAX,
+                },
                 tile_path_prefix: String::new(),
             }
         },
@@ -210,8 +212,10 @@ fn get_physics_writes_the_terrain_data_collider_material() {
         acacia_terrain::engine::terrain3d::TerrainDataFields {
             friction: 0.25,
             restitution: 0.5,
-            collision_groups_membership: 0b0101,
-            collision_groups_filter: 0b0011_0000,
+            collision_filter: acacia_ecs::CollisionFilter {
+                membership: 0b0101,
+                mask: 0b0011_0000,
+            },
             ..acacia_terrain::engine::terrain3d::TerrainDataFields {
                 grid_size: UVec2::new(1, 1),
                 tile_world_size: 4.0,
@@ -223,8 +227,10 @@ fn get_physics_writes_the_terrain_data_collider_material() {
                 collision_resolution: 0,
                 friction: 1.0,
                 restitution: 0.0,
-                collision_groups_membership: u32::MAX,
-                collision_groups_filter: u32::MAX,
+                collision_filter: acacia_ecs::CollisionFilter {
+                    membership: u32::MAX,
+                    mask: u32::MAX,
+                },
                 tile_path_prefix: String::new(),
             }
         },
@@ -237,8 +243,8 @@ fn get_physics_writes_the_terrain_data_collider_material() {
         let mut physics = Slot::new(FfiTerrainPhysics {
             friction: f32::NAN,
             restitution: f32::NAN,
-            collision_groups_membership: 0,
-            collision_groups_filter: 0,
+            collision_membership: 0,
+            collision_mask: 0,
         });
         let status = acacia_terrain3d_get_physics(FfiEntity::from(terrain_entity), physics.out());
         assert_eq!(status, StatusCode::Ok);
@@ -247,8 +253,8 @@ fn get_physics_writes_the_terrain_data_collider_material() {
             FfiTerrainPhysics {
                 friction: 0.25,
                 restitution: 0.5,
-                collision_groups_membership: 0b0101,
-                collision_groups_filter: 0b0011_0000,
+                collision_membership: 0b0101,
+                collision_mask: 0b0011_0000,
             }
         );
     });
@@ -268,8 +274,8 @@ fn get_physics_reports_unloaded_data_missing_terrain_and_null_out() {
         let mut physics = Slot::new(FfiTerrainPhysics {
             friction: 0.0,
             restitution: 0.0,
-            collision_groups_membership: 0,
-            collision_groups_filter: 0,
+            collision_membership: 0,
+            collision_mask: 0,
         });
         let terrain = FfiEntity::from(terrain_entity);
         assert_eq!(

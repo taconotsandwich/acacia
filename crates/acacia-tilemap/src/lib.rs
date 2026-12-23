@@ -26,8 +26,8 @@
 //!   per-draw info-uniform upload, a resident cell grid per tilemap written
 //!   in full or by dirty row, `draw` emission
 //! - Greedy collision merge: [`generate_tilemap_2d_colliders_system`] turns
-//!   `TileCollision2D::Full` runs into merged `Collider2D::Box` children and
-//!   per-tile `TileCollision2D::Shape` into `Collider2D::Polygon` children.
+//!   `TileCollision2D::Full` runs into merged `ColliderShape2D::Box` children and
+//!   per-tile `TileCollision2D::Shape` into `ColliderShape2D::Polygon` children.
 //!   Opt-in via a `Rigidbody2D` on the tilemap entity.
 //! - End-to-end coverage:
 //!   * `tests/integration/end_to_end.rs` drives plugin install → hydration

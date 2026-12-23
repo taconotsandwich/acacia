@@ -255,7 +255,7 @@ public class PhysicsApiTests
             typeof(Physics3D.Physics3D),
             nameof(Physics3D.Physics3D.Depenetration),
             typeof(Vector3),
-            typeof(QueryShape3D),
+            typeof(ColliderShape3D),
             typeof(Vector3),
             typeof(Quaternion),
             typeof(float),
@@ -266,7 +266,7 @@ public class PhysicsApiTests
             typeof(Physics3D.Physics3D),
             nameof(Physics3D.Physics3D.ShapeCast),
             typeof(bool),
-            typeof(QueryShape3D),
+            typeof(ColliderShape3D),
             typeof(Vector3),
             typeof(Quaternion),
             typeof(Vector3),
@@ -277,33 +277,21 @@ public class PhysicsApiTests
     }
 
     [Fact]
-    public void QueryShape3D_Validates_Dimensions_And_Equality()
+    public void Physics3D_ShapeQueries_Reject_Invalid_Shape_Dimensions()
     {
-        Assert.Equal(QueryShape3D.Sphere(0.5f), QueryShape3D.Sphere(0.5f));
-        Assert.NotEqual(QueryShape3D.Sphere(0.5f), QueryShape3D.Sphere(1.0f));
-        Assert.Equal(QueryShape3D.Box(Vector3.One), QueryShape3D.Box(Vector3.One));
-        Assert.Equal(QueryShape3D.Capsule(0.5f, 0.25f), QueryShape3D.Capsule(0.5f, 0.25f));
-        Assert.NotEqual(QueryShape3D.Sphere(0.5f), QueryShape3D.Box(Vector3.One));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Sphere(0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Box(new Vector3(1f, 0f, 1f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Capsule(-0.1f, 0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Capsule(0.5f, 0f));
+        AssertQueriesReject(new ColliderShape3D.Sphere(0f), "shape.Radius");
+        AssertQueriesReject(new ColliderShape3D.Box(new Vector3(1f, 0f, 1f)), "shape.HalfExtents");
+        AssertQueriesReject(new ColliderShape3D.Capsule(-0.1f, 0.5f), "shape.HalfHeight");
+        AssertQueriesReject(new ColliderShape3D.Capsule(0.5f, 0f), "shape.Radius");
     }
 
     [Fact]
-    public void QueryShape2D_Validates_Dimensions_And_Equality()
+    public void Physics2D_ShapeQueries_Reject_Invalid_Shape_Dimensions()
     {
-        Assert.Equal(QueryShape2D.Circle(0.5f), QueryShape2D.Circle(0.5f));
-        Assert.NotEqual(QueryShape2D.Circle(0.5f), QueryShape2D.Circle(1.0f));
-        Assert.Equal(QueryShape2D.Box(Vector2.One), QueryShape2D.Box(Vector2.One));
-        Assert.Equal(QueryShape2D.Capsule(0.5f, 0.25f), QueryShape2D.Capsule(0.5f, 0.25f));
-        Assert.NotEqual(QueryShape2D.Circle(0.5f), QueryShape2D.Box(Vector2.One));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape2D.Circle(0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape2D.Box(new Vector2(1f, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape2D.Capsule(-0.1f, 0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape2D.Capsule(0.5f, 0f));
+        AssertQueriesReject(new ColliderShape2D.Circle(0f), "shape.Radius");
+        AssertQueriesReject(new ColliderShape2D.Box(new Vector2(1f, 0f)), "shape.HalfExtents");
+        AssertQueriesReject(new ColliderShape2D.Capsule(-0.1f, 0.5f), "shape.HalfHeight");
+        AssertQueriesReject(new ColliderShape2D.Capsule(0.5f, 0f), "shape.Radius");
     }
 
     [Fact]
@@ -414,7 +402,7 @@ public class PhysicsApiTests
             typeof(Physics2D.Physics2D),
             nameof(Physics2D.Physics2D.ShapeCast),
             typeof(bool),
-            typeof(QueryShape2D),
+            typeof(ColliderShape2D),
             typeof(Vector2),
             typeof(float),
             typeof(Vector2),
@@ -428,7 +416,7 @@ public class PhysicsApiTests
             nameof(Physics2D.Physics2D.ShapeCast),
             typeof(bool),
             typeof(uint),
-            typeof(QueryShape2D),
+            typeof(ColliderShape2D),
             typeof(Vector2),
             typeof(float),
             typeof(Vector2),
@@ -441,7 +429,7 @@ public class PhysicsApiTests
             typeof(Physics2D.Physics2D),
             nameof(Physics2D.Physics2D.Depenetration),
             typeof(Vector2),
-            typeof(QueryShape2D),
+            typeof(ColliderShape2D),
             typeof(Vector2),
             typeof(float),
             typeof(float),
@@ -453,7 +441,7 @@ public class PhysicsApiTests
             nameof(Physics2D.Physics2D.Depenetration),
             typeof(Vector2),
             typeof(uint),
-            typeof(QueryShape2D),
+            typeof(ColliderShape2D),
             typeof(Vector2),
             typeof(float),
             typeof(float),
@@ -519,83 +507,43 @@ public class PhysicsApiTests
     [Fact]
     public void Collider3D_RejectsInvalidValuesBeforeNativeCall()
     {
-        var box = new BoxCollider3D(TestEntity(103));
-        var sphere = new SphereCollider(TestEntity(104));
-        var capsule = new CapsuleCollider3D(TestEntity(105));
+        var collider = new Collider3D(TestEntity(103));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => box.Offset = new Vector3(float.NaN, 0f, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => box.Friction = 2f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => box.Density = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => box.FrictionCombine = (CombineMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => box.HalfExtents = new Vector3(1f, -1f, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => sphere.Radius = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => capsule.Radius = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Offset = new Vector3(float.NaN, 0f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Friction = 2f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Restitution = -0.5f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Density = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.ContactSkin = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.FrictionCombine = (CombineMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.RestitutionCombine = (CombineMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            collider.Shape = new ColliderShape3D.Box(new Vector3(1f, -1f, 1f))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Shape = new ColliderShape3D.Sphere(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            collider.Shape = new ColliderShape3D.Capsule(0.5f, float.PositiveInfinity)
+        );
     }
 
     [Fact]
     public void Collider2D_RejectsInvalidValuesBeforeNativeCall()
     {
-        var circle = new CircleCollider(TestEntity(106));
-        var box = new BoxCollider2D(TestEntity(107));
-        var edge = new EdgeCollider(TestEntity(108));
+        var collider = new Collider2D(TestEntity(106));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => circle.Offset = new Vector2(float.NaN, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => circle.Density = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => circle.Radius = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => box.Size = new Vector2(2f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Offset = new Vector2(float.NaN, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Friction = 2f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Restitution = -0.5f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Density = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.ContactSkin = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.FrictionCombine = (CombineMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.RestitutionCombine = (CombineMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Shape = new ColliderShape2D.Circle(-1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => collider.Shape = new ColliderShape2D.Box(new Vector2(2f, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            edge.SetPoints(new[] { Vector2.Zero, new Vector2(0f, float.PositiveInfinity) })
+            collider.Shape = new ColliderShape2D.Edge(new[] { Vector2.Zero, new Vector2(0f, float.PositiveInfinity) })
         );
-        Assert.Throws<ArgumentException>(() => edge.SetPoints(new[] { Vector2.One }));
-        Assert.Throws<ArgumentException>(() => edge.SetPoints(ReadOnlySpan<Vector2>.Empty));
-    }
-
-    [Fact]
-    public void EdgeColliderPointsRoundTrip()
-    {
-        if (
-            !NativeFfiFixture.IsAvailable(
-                "physics2d.edge-collider",
-                "acacia_test_world_install",
-                "acacia_test_world_uninstall",
-                "acacia_physics2d_test_world_register_components",
-                "acacia_entity_create",
-                "acacia_collider2d_get_type",
-                "acacia_edge_collider_set_points",
-                "acacia_edge_collider_get_point_count",
-                "acacia_edge_collider_get_points",
-                "acacia_error_get_last",
-                "acacia_error_clear"
-            )
-        )
-            return; // Fresh checkout without a built runtime: nothing to probe.
-
-        // Pin a transient world on this thread so the collider FFI reaches a
-        // real entity, as TiledNavMeshTests.RegisterTiledNavMesh_RoundTrip does.
-        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
-        Assert.NotEqual(0ul, worldHandle);
-        try
-        {
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_physics2d_test_world_register_components());
-            var edge = new EdgeCollider(NativeMethods.acacia_entity_create());
-            Vector2[] points = { new(-4f, 3f), new(0f, 0f), new(4f, 0f) };
-
-            edge.SetPoints(points);
-
-            Assert.Equal(ColliderShapeType2D.Edge, edge.ShapeType);
-            Assert.Equal(3, edge.PointCount);
-            Assert.Equal(points, edge.GetPoints());
-
-            edge.SetPoints(points.AsSpan(1));
-
-            Assert.Equal(2, edge.PointCount);
-            Assert.Equal(points[1..], edge.GetPoints());
-        }
-        finally
-        {
-            byte ok = NativeTestFixtures.acacia_test_world_uninstall(worldHandle);
-            Assert.NotEqual((byte)0, ok);
-        }
+        Assert.Throws<ArgumentException>(() => collider.Shape = new ColliderShape2D.Edge(new[] { Vector2.One }));
+        Assert.Throws<ArgumentException>(() => collider.Shape = new ColliderShape2D.Edge(Array.Empty<Vector2>()));
     }
 
     [Fact]
@@ -628,16 +576,16 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Physics3D.Physics3D.PointInside(new Vector3(0f, float.PositiveInfinity, 0f))
         );
-        Assert.Throws<ArgumentException>(() => Physics3D.Physics3D.Depenetration(default, Vector3.Zero));
+        Assert.Throws<ArgumentNullException>(() => Physics3D.Physics3D.Depenetration(null!, Vector3.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Physics3D.Physics3D.Depenetration(QueryShape3D.Sphere(0.5f), new Vector3(float.NaN, 0f, 0f))
+            Physics3D.Physics3D.Depenetration(new ColliderShape3D.Sphere(0.5f), new Vector3(float.NaN, 0f, 0f))
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Physics3D.Physics3D.Depenetration(QueryShape3D.Sphere(0.5f), Vector3.Zero, skinWidth: -0.1f)
+            Physics3D.Physics3D.Depenetration(new ColliderShape3D.Sphere(0.5f), Vector3.Zero, skinWidth: -0.1f)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Physics3D.Physics3D.Depenetration(
-                QueryShape3D.Sphere(0.5f),
+                new ColliderShape3D.Sphere(0.5f),
                 Vector3.Zero,
                 query: new PhysicsQueryFilter3D(TriggerMode: (QueryTriggerMode3D)255)
             )
@@ -830,6 +778,43 @@ public class PhysicsApiTests
 
         Assert.NotNull(method);
     }
+
+    private static void AssertQueriesReject(ColliderShape3D shape, string field)
+    {
+        Assert.Equal(field, RejectedParam(() => Physics3D.Physics3D.Depenetration(shape, Vector3.Zero)));
+        Assert.Equal(
+            field,
+            RejectedParam(() =>
+                Physics3D.Physics3D.ShapeCast(
+                    shape,
+                    Vector3.Zero,
+                    Quaternion.Identity,
+                    Vector3.UnitX,
+                    out PhysicsHit3D _
+                )
+            )
+        );
+    }
+
+    private static void AssertQueriesReject(ColliderShape2D shape, string field)
+    {
+        Assert.Equal(field, RejectedParam(() => Physics2D.Physics2D.Depenetration(shape, Vector2.Zero)));
+        Assert.Equal(field, RejectedParam(() => Physics2D.Physics2D.Depenetration(1u, shape, Vector2.Zero)));
+        Assert.Equal(
+            field,
+            RejectedParam(() =>
+                Physics2D.Physics2D.ShapeCast(shape, Vector2.Zero, 0f, Vector2.UnitX, out PhysicsHit2D _)
+            )
+        );
+        Assert.Equal(
+            field,
+            RejectedParam(() =>
+                Physics2D.Physics2D.ShapeCast(1u, shape, Vector2.Zero, 0f, Vector2.UnitX, out PhysicsHit2D _)
+            )
+        );
+    }
+
+    private static string? RejectedParam(Action query) => Assert.Throws<ArgumentOutOfRangeException>(query).ParamName;
 
     private static Entity TestEntity(ulong bits) => new Entity(bits);
 }

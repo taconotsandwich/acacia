@@ -41,7 +41,7 @@ use acacia_ecs::{Active, Phase, World, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "physics-3d")]
-use acacia_physics3d::{Collider3D, ColliderProps3D};
+use acacia_physics3d::Collider3D;
 use glam::Vec3;
 
 #[cfg(feature = "authoring")]
@@ -94,13 +94,6 @@ impl Plugin for TerrainPlugin3D {
         {
             app.world.register_component::<TerrainCollider>("TerrainCollider");
             app.world.register_component::<Collider3D>("Collider3D");
-            // `ColliderProps3D` is owned by `PhysicsPlugin3D`
-            // but `register_component` is idempotent, and the terrain
-            // collider sync system writes both onto each tile entity
-            // when its state becomes `Active`.
-            // Registering here keeps tests + plugin-less embeddings
-            // working when `PhysicsPlugin3D` is absent.
-            app.world.register_component::<ColliderProps3D>("ColliderProps3D");
         }
 
         // Node-file descriptor registration. Silently no-op when the

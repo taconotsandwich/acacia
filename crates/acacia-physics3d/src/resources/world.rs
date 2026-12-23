@@ -10,9 +10,9 @@ use glam::{Quat, Vec3};
 use hashbrown::{HashMap, HashSet};
 
 use crate::backend::PhysicsBackend3D;
-use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
+use crate::components::{Collider3D, ColliderShape3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
-use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
+use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D};
 use crate::resources::force_buffer::ForceEntry3D;
 use crate::resources::settings::PhysicsSettings3D;
 
@@ -73,18 +73,15 @@ impl PhysicsWorld3D {
     /// authored physics components. A body that is built here starts with the
     /// velocities, kinematic target and sleep set on it before, and a built
     /// body keeps the kinematic target asked of it since the last sync.
-    #[allow(clippy::too_many_arguments)]
     pub fn sync_entity(
         &mut self,
         entity: Entity,
         rb: &Rigidbody3D,
         global: &WorldTransform3D,
         collider: Option<&Collider3D>,
-        props: Option<&ColliderProps3D>,
-
         config: &PhysicsSettings3D,
     ) {
-        self.backend.sync_entity(entity, rb, global, collider, props, config);
+        self.backend.sync_entity(entity, rb, global, collider, config);
         self.collider_bodies.remove(&entity);
         self.apply_unbuilt_body(entity);
         self.apply_kinematic_target(entity);
@@ -97,11 +94,10 @@ impl PhysicsWorld3D {
         entity: Entity,
         global: &WorldTransform3D,
         collider: Option<&Collider3D>,
-        props: Option<&ColliderProps3D>,
         config: &PhysicsSettings3D,
     ) {
         let body = Rigidbody3D::default().with_body_type(BodyType::Static);
-        self.backend.sync_entity(entity, &body, global, collider, props, config);
+        self.backend.sync_entity(entity, &body, global, collider, config);
         self.collider_bodies.insert(entity);
         self.kinematic_targets.remove(&entity);
     }
@@ -181,27 +177,22 @@ impl PhysicsWorld3D {
         &mut self,
         entity: Entity,
         collider: &Collider3D,
-        props: Option<&ColliderProps3D>,
-
         enforce_heightfield_static: bool,
     ) -> bool {
         self.backend
-            .rebuild_collider(entity, collider, props, enforce_heightfield_static)
+            .rebuild_collider(entity, collider, enforce_heightfield_static)
     }
 
     /// Build and attach a child collider to `parent_entity`'s body.
-    #[allow(clippy::too_many_arguments)]
     pub fn sync_child_collider(
         &mut self,
         child_entity: Entity,
         parent_entity: Entity,
         collider: &Collider3D,
-        props: Option<&ColliderProps3D>,
-
         local_position: Option<Vec3>,
     ) {
         self.backend
-            .sync_child_collider(child_entity, parent_entity, collider, props, local_position);
+            .sync_child_collider(child_entity, parent_entity, collider, local_position);
     }
 
     /// Remove a body and its attached colliders.
@@ -460,7 +451,7 @@ impl PhysicsWorld3D {
     #[allow(clippy::too_many_arguments)]
     pub fn shape_cast(
         &self,
-        shape: QueryShape3D,
+        shape: &ColliderShape3D,
         origin: Vec3,
         rotation: Quat,
         direction: Vec3,
@@ -481,7 +472,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.shape_cast(
-            QueryShape3D::Sphere { radius },
+            &ColliderShape3D::Sphere { radius },
             origin,
             Quat::IDENTITY,
             direction,
@@ -502,7 +493,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.shape_cast(
-            QueryShape3D::Box { half_extents },
+            &ColliderShape3D::Box { half_extents },
             center,
             rotation,
             direction,
@@ -524,7 +515,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.shape_cast(
-            QueryShape3D::Capsule { half_height, radius },
+            &ColliderShape3D::Capsule { half_height, radius },
             center,
             rotation,
             direction,
@@ -537,7 +528,7 @@ impl PhysicsWorld3D {
     /// colliders it currently overlaps.
     pub fn depenetration(
         &self,
-        shape: QueryShape3D,
+        shape: &ColliderShape3D,
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,

@@ -33,7 +33,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `file` | `NodeFile`, `NodeData`, `UI_DOCUMENT_COMPONENT`, `transforms`, `metadata`, `fields`, reference tables (`SerializedReferenceError`), `stable_node_uuid`, `stable_component_payload` and `ComponentPayloadError` |
 | `binary` | Packed format; `read`, `write` (`authoring`), `layout`, `read_layout`, `read_fault`, `entries`, `value_intern`, `references` (`node-references`), `scripts` |
-| `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup` with `OptionalEntityRefField` and `OptionalCurveField` (a scalar `Curve` in its serde table, absent when unset), the derive's registration glue |
+| `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup` with `OptionalEntityRefField` and `OptionalCurveField` (a scalar `Curve` in its serde table, absent when unset), the derive's registration glue; `with_optional_entity_ref` and `with_entity_ref_list` wrap a registration so one `Entity` field or a list of them saves as node UUIDs and resolves through `World::lookup_by_id`, an id naming no node failing the component |
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
 | `load` | `format`, `validation`, `node_name`, `components`, `common`, `tree`, `instantiate`, `remap`, `transforms` |
 | `node_instance` | Instance expansion, override merging, script layer normalization |
@@ -50,7 +50,7 @@ Package: `acacia-core`. Zone: runtime.
   node has none.
 - `NodeComponentDescriptor`: the `ComponentDescriptor` with its seeded
   ids and field schema, a decoder, an optional asset dependency collector, and
-  with `authoring` the encoder and default factory.
+  with `authoring` the encoder and default factory; `serde_with_default` builds the serde one.
 - `NodeDimension`: a marker stamped on every node at creation and load,
   never inferred from the transform present.
 - `NodeAssetLoader`: the `acacia-loader` loader of packed `.acacia`

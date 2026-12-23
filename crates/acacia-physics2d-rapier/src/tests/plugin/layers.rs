@@ -20,24 +20,26 @@ fn collider_filter_node_round_trip() {
     let loaded = load.root_entities[0];
     let layers = loaded_app
         .world
-        .get_component::<ColliderProps2D>(loaded)
-        .expect("ColliderProps2D should be on loaded entity");
-    assert_eq!(layers.filter, acacia_ecs::CollisionFilter { membership: 6, mask: 9 });
+        .get_component::<Collider2D>(loaded)
+        .expect("Collider2D should be on loaded entity");
+    assert_eq!(layers.filter(), acacia_ecs::CollisionFilter { membership: 6, mask: 9 });
 }
 
 fn set_filter_2d(app: &mut App, entity: acacia_core::Entity, membership: u32, mask: u32) {
-    let mut props = app
+    let collider = app
         .world
-        .get_component::<ColliderProps2D>(entity)
-        .map(|props| *props)
+        .get_component::<Collider2D>(entity)
+        .map(|collider| collider.clone())
         .unwrap_or_default();
-    props.filter = acacia_ecs::CollisionFilter { membership, mask };
-    app.world.insert(entity, props);
+    app.world.insert(
+        entity,
+        collider.with_filter(acacia_ecs::CollisionFilter { membership, mask }),
+    );
 }
 fn spawn_filtered_body_2d(app: &mut App, pos: Vec2, membership: u32, mask: u32) -> acacia_core::Entity {
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     set_filter_2d(app, e, membership, mask);
     app.world.insert(e, local(pos));
     app.world.insert(e, global(pos));

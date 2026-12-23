@@ -659,19 +659,17 @@ fn inferred_ffi_package_matches_each_disjunction_prefix() {
 }
 
 #[test]
-fn inferred_ffi_package_matches_sphere_and_mesh_colliders() {
+fn inferred_ffi_package_matches_collider_and_joint_exports() {
     assert_eq!(
-        inferred_ffi_package("acacia_sphere_collider_get"),
+        inferred_ffi_package("acacia_collider3d_set_shape"),
         Some("acacia-physics3d")
     );
+    assert_eq!(inferred_ffi_package("acacia_joint3d_set"), Some("acacia-physics3d"));
     assert_eq!(
-        inferred_ffi_package("acacia_sphere_collider_set"),
-        Some("acacia-physics3d")
+        inferred_ffi_package("acacia_collider2d_set_shape"),
+        Some("acacia-physics2d")
     );
-    assert_eq!(
-        inferred_ffi_package("acacia_mesh_collider_set"),
-        Some("acacia-physics3d")
-    );
+    assert_eq!(inferred_ffi_package("acacia_joint2d_set"), Some("acacia-physics2d"));
 }
 
 #[test]

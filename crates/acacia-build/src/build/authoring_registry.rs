@@ -162,8 +162,6 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
         app.world
             .register_component::<acacia_physics3d::Collider3D>("Collider3D");
         app.world
-            .register_component::<acacia_physics3d::ColliderProps3D>("ColliderProps3D");
-        app.world
             .register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
         app.world
             .register_component::<acacia_physics3d::CharacterController3D>("CharacterController3D");
@@ -173,8 +171,6 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
     {
         app.world
             .register_component::<acacia_physics2d::Rigidbody2D>("Rigidbody2D");
-        app.world
-            .register_component::<acacia_physics2d::ColliderProps2D>("ColliderProps2D");
         app.world
             .register_component::<acacia_physics2d::CharacterController2D>("CharacterController2D");
         app.world

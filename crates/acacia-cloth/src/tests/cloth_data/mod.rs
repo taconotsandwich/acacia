@@ -16,24 +16,13 @@ fn a_cloned_cloth_follows_the_copies_of_the_colliders_the_clone_copied() {
     let character = world.spawn();
     let body = world.spawn();
     world.set_parent(body, character);
-    let capsule = |entity| ClothCapsuleCollider {
-        entity,
-        start: Vec3::ZERO,
-        end: Vec3::Y,
-        radius: 0.25,
-    };
-    let sphere = |entity| ClothSphereCollider {
-        entity,
-        center: Vec3::X,
-        radius: 0.5,
-    };
     world.insert(
         character,
         Cloth {
-            capsule_colliders: vec![capsule(body), capsule(outside)],
-            sphere_colliders: vec![sphere(body)],
-            resolved_capsule_sources: vec![capsule(body)],
-            resolved_sphere_sources: vec![sphere(outside)],
+            colliders: vec![body, outside],
+            resolved_capsule_sources: vec![body],
+            resolved_sphere_sources: vec![outside],
+            skipped_colliders: vec![body],
             ..Cloth::default()
         },
     );
@@ -44,14 +33,11 @@ fn a_cloned_cloth_follows_the_copies_of_the_colliders_the_clone_copied() {
 
     let body_copy = world.get::<Children>(copy).expect("the copy has the body").0[0];
     let cloth = world.get::<Cloth>(copy).expect("the copy keeps its cloth");
-    assert_eq!(cloth.capsule_colliders, vec![capsule(body_copy), capsule(outside)]);
-    assert_eq!(cloth.sphere_colliders, vec![sphere(body_copy)]);
-    assert_eq!(cloth.resolved_capsule_sources, vec![capsule(body_copy)]);
-    assert_eq!(cloth.resolved_sphere_sources, vec![sphere(outside)]);
-    assert_eq!(
-        world.get::<Cloth>(character).unwrap().capsule_colliders,
-        vec![capsule(body), capsule(outside)]
-    );
+    assert_eq!(cloth.colliders, vec![body_copy, outside]);
+    assert_eq!(cloth.resolved_capsule_sources, vec![body_copy]);
+    assert_eq!(cloth.resolved_sphere_sources, vec![outside]);
+    assert_eq!(cloth.skipped_colliders, vec![body_copy]);
+    assert_eq!(world.get::<Cloth>(character).unwrap().colliders, vec![body, outside]);
 }
 
 #[test]

@@ -27,7 +27,7 @@ mod field;
 mod group;
 
 pub use curve::OptionalCurveField;
-pub use entity_ref::{OptionalEntityRefField, with_optional_entity_ref};
+pub use entity_ref::{OptionalEntityRefField, with_entity_ref_list, with_optional_entity_ref};
 pub use field::{DescriptorField, asset_reference_is_none, expect_table, field_error};
 pub use group::{DescriptorFieldGroup, encode_group_default, group_key};
 

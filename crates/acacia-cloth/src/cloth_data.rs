@@ -1,5 +1,5 @@
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{Component, MapEntities};
+use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -80,8 +80,8 @@ pub struct ClothSkinningCoefficient {
 
 /// World-space capsule the contact stage resolves a particle against.
 ///
-/// Derived every tick from a [`ClothCapsuleCollider`] and the world transform
-/// of the entity it references; nothing authors one directly.
+/// Derived every tick from the capsule `Collider3D` of an entity the cloth
+/// lists in `Cloth::colliders`; nothing authors one directly.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CapsuleColliderDef {
     pub start: Vec3,
@@ -91,57 +91,12 @@ pub struct CapsuleColliderDef {
 
 /// World-space sphere the contact stage resolves a particle against.
 ///
-/// Derived every tick from a [`ClothSphereCollider`], the same way
+/// Derived every tick from a sphere `Collider3D`, the same way
 /// [`CapsuleColliderDef`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SphereColliderDef {
     pub center: Vec3,
     pub radius: f32,
-}
-
-/// A capsule the cloth is skinned against, held as the entity that carries it
-/// plus the shape in that entity's local space.
-///
-/// Unity's `Cloth.capsuleColliders` references live `CapsuleCollider`
-/// components and follows their transforms, and the reference is the whole
-/// point: a walking character's capsule has to arrive at the solver where the
-/// character is this tick, not where it was when the script first named it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ClothCapsuleCollider {
-    /// Entity whose world transform places the shape.
-    pub entity: Entity,
-    /// Segment start, in the referenced entity's local space.
-    pub start: Vec3,
-    /// Segment end, in the referenced entity's local space.
-    pub end: Vec3,
-    /// Radius, in the referenced entity's local space.
-    pub radius: f32,
-}
-
-/// A cloned cloth follows the copy of a collider entity the clone copied.
-impl MapEntities for ClothCapsuleCollider {
-    fn map_entities(&mut self, map: &dyn Fn(Entity) -> Entity) {
-        self.entity = map(self.entity);
-    }
-}
-
-/// A sphere the cloth is skinned against, referenced the same way a
-/// [`ClothCapsuleCollider`] is.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ClothSphereCollider {
-    /// Entity whose world transform places the shape.
-    pub entity: Entity,
-    /// Center, in the referenced entity's local space.
-    pub center: Vec3,
-    /// Radius, in the referenced entity's local space.
-    pub radius: f32,
-}
-
-/// A cloned cloth follows the copy of a collider entity the clone copied.
-impl MapEntities for ClothSphereCollider {
-    fn map_entities(&mut self, map: &dyn Fn(Entity) -> Entity) {
-        self.entity = map(self.entity);
-    }
 }
 
 /// Why a write to a [`Cloth`] setting was rejected.
@@ -151,8 +106,6 @@ pub enum ClothConfigError {
     OutOfUnitInterval { field: &'static str, value: f32 },
     #[error("{field} must be finite and non-negative, got {value}")]
     NegativeOrNonFinite { field: &'static str, value: f32 },
-    #[error("{field} must be finite and greater than zero, got {value}")]
-    NonPositiveOrNonFinite { field: &'static str, value: f32 },
     #[error("{field} must have finite components")]
     NonFiniteVec3 { field: &'static str },
     #[error("solver frequency must be > 0")]
@@ -226,24 +179,19 @@ pub struct Cloth {
     pub(crate) solver_frequency: u32,
 
     // Body colliders
-    /// Capsules the cloth is skinned against, each naming the entity that
-    /// carries it.
+    /// Entities whose sphere or capsule `Collider3D` the cloth collides with,
+    /// in authored order.
     ///
-    /// Script-populated runtime state, never authored, so it is skipped for
-    /// the same reason [`Self::generated_mesh`] is: an entity handle is a
-    /// generational index into one running world and means nothing in a
-    /// document.
+    /// Authored as node references: [`crate::node_descriptor`] saves each as
+    /// its node id and resolves it back on load, so serde skips the field, as
+    /// an entity handle is a generational index into one running world and
+    /// means nothing in a document.
     #[serde(skip)]
     #[entities]
-    pub(crate) capsule_colliders: Vec<ClothCapsuleCollider>,
-    /// Spheres the cloth is skinned against, referenced the same way
-    /// [`Self::capsule_colliders`] are.
-    #[serde(skip)]
-    #[entities]
-    pub(crate) sphere_colliders: Vec<ClothSphereCollider>,
+    pub(crate) colliders: Vec<Entity>,
 
     /// World-space capsules the contact stage reads, rebuilt from
-    /// [`Self::capsule_colliders`] before every solver tick by
+    /// [`Self::colliders`] before every solver tick by
     /// [`crate::collider_sync::cloth_collider_sync_system`].
     ///
     /// Derived bookkeeping: a collider whose entity has gone away is simply
@@ -252,7 +200,7 @@ pub struct Cloth {
     #[serde(skip)]
     pub(crate) resolved_capsules: Vec<CapsuleColliderDef>,
     /// World-space spheres the contact stage reads, derived from
-    /// [`Self::sphere_colliders`] the same way [`Self::resolved_capsules`] is.
+    /// [`Self::colliders`] the same way [`Self::resolved_capsules`] is.
     #[serde(skip)]
     pub(crate) resolved_spheres: Vec<SphereColliderDef>,
     /// Last tick's resolved capsules, retained only to derive collider velocity.
@@ -261,14 +209,19 @@ pub struct Cloth {
     /// Last tick's resolved spheres, retained only to derive collider velocity.
     #[serde(skip)]
     pub(crate) previous_resolved_spheres: Vec<SphereColliderDef>,
-    /// Active capsule references aligned with [`Self::resolved_capsules`].
+    /// The entity each of [`Self::resolved_capsules`] came from.
     #[serde(skip)]
     #[entities]
-    pub(crate) resolved_capsule_sources: Vec<ClothCapsuleCollider>,
-    /// Active sphere references aligned with [`Self::resolved_spheres`].
+    pub(crate) resolved_capsule_sources: Vec<Entity>,
+    /// The entity each of [`Self::resolved_spheres`] came from.
     #[serde(skip)]
     #[entities]
-    pub(crate) resolved_sphere_sources: Vec<ClothSphereCollider>,
+    pub(crate) resolved_sphere_sources: Vec<Entity>,
+    /// Listed entities that contributed nothing last tick, kept so a skip is
+    /// reported when it starts rather than on every tick it lasts.
+    #[serde(skip)]
+    #[entities]
+    pub(crate) skipped_colliders: Vec<Entity>,
 }
 
 impl Default for Cloth {
@@ -291,14 +244,14 @@ impl Default for Cloth {
             self_collision_distance: 0.0,
             world_collision_distance: 0.0,
             solver_frequency: 10,
-            capsule_colliders: Vec::new(),
-            sphere_colliders: Vec::new(),
+            colliders: Vec::new(),
             resolved_capsules: Vec::new(),
             resolved_spheres: Vec::new(),
             previous_resolved_capsules: Vec::new(),
             previous_resolved_spheres: Vec::new(),
             resolved_capsule_sources: Vec::new(),
             resolved_sphere_sources: Vec::new(),
+            skipped_colliders: Vec::new(),
         }
     }
 }

@@ -45,7 +45,7 @@ fn simulate_with_variable_dt_scales_motion() {
     app_small
         .world
         .insert(e_small, Rigidbody2D::default().with_gravity_scale(0.0));
-    app_small.world.insert(e_small, Collider2D::circle(0.5));
+    app_small.world.insert(e_small, circle(0.5));
     app_small.world.insert(e_small, local(Vec2::ZERO));
     app_small.world.insert(e_small, global(Vec2::ZERO));
     app_small
@@ -62,7 +62,7 @@ fn simulate_with_variable_dt_scales_motion() {
     app_large
         .world
         .insert(e_large, Rigidbody2D::default().with_gravity_scale(0.0));
-    app_large.world.insert(e_large, Collider2D::circle(0.5));
+    app_large.world.insert(e_large, circle(0.5));
     app_large.world.insert(e_large, local(Vec2::ZERO));
     app_large.world.insert(e_large, global(Vec2::ZERO));
     app_large
@@ -111,7 +111,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
 
     let entity = app.world.spawn();
     app.world.insert(entity, Rigidbody2D::default().with_gravity_scale(0.0));
-    app.world.insert(entity, Collider2D::circle(0.5));
+    app.world.insert(entity, circle(0.5));
     app.world.insert(entity, local(Vec2::ZERO));
     app.world.insert(entity, global(Vec2::ZERO));
 
@@ -173,7 +173,7 @@ fn worlds_isolate_simulation() {
     let e0 = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
     let e1 = app.world.spawn();
     app.world.insert(e1, Rigidbody2D::default().with_world_id(1));
-    app.world.insert(e1, Collider2D::circle(0.5));
+    app.world.insert(e1, circle(0.5));
     app.world.insert(e1, local(Vec2::new(0.0, 10.0)));
     app.world.insert(e1, global(Vec2::new(0.0, 10.0)));
 
@@ -300,7 +300,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
         }
         let e = commands.spawn_empty();
         commands.insert(e, Rigidbody2D::default());
-        commands.insert(e, Collider2D::circle(0.5));
+        commands.insert(e, circle(0.5));
         commands.insert(e, Transform2D::identity().with_local_position(Vec2::new(0.0, 10.0)));
         commands.insert(
             e,
@@ -353,7 +353,7 @@ fn interpolation_toggle_refreshes_prev() {
     let e = app.world.spawn();
     app.world
         .insert(e, Rigidbody2D::default().with_interpolation(Interpolation::None));
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     app.world.insert(e, local(Vec2::new(0.0, 10.0)));
     app.world.insert(e, global(Vec2::new(0.0, 10.0)));
     for _ in 0..30 {
@@ -393,7 +393,7 @@ fn interpolation_shadow_writes_previous_frame_after_each_tick() {
     let e = app.world.spawn();
     app.world
         .insert(e, Rigidbody2D::default().with_interpolation(Interpolation::Interpolate));
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     app.world.insert(e, local(Vec2::new(0.0, 10.0)));
     app.world.insert(e, global(Vec2::new(0.0, 10.0)));
 

@@ -9,13 +9,13 @@ fn make_ball_on_floor(initial_y: f32) -> (App, Entity, Entity) {
     let floor = app.world.spawn();
     app.world
         .insert(floor, Rigidbody2D::default().with_body_type(BodyType::Static));
-    app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
+    app.world.insert(floor, rect(Vec2::new(10.0, 0.1)));
     app.world.insert(floor, local(Vec2::ZERO));
     app.world.insert(floor, global(Vec2::ZERO));
 
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody2D::default());
-    app.world.insert(ball, Collider2D::circle(0.5));
+    app.world.insert(ball, circle(0.5));
     app.world.insert(ball, local(Vec2::new(0.0, initial_y)));
     app.world.insert(ball, global(Vec2::new(0.0, initial_y)));
     (app, ball, floor)
@@ -194,21 +194,14 @@ fn trigger_enter_event_fires_when_overlap_starts() {
     let sensor = app.world.spawn();
     app.world
         .insert(sensor, Rigidbody2D::default().with_body_type(BodyType::Static));
-    app.world.insert(sensor, Collider2D::circle(1.0));
-    app.world.insert(
-        sensor,
-        acacia_physics2d::components::ColliderProps2D {
-            is_trigger: true,
-            ..Default::default()
-        },
-    );
+    app.world.insert(sensor, circle(1.0).with_is_trigger(true));
     app.world.insert(sensor, local(Vec2::ZERO));
     app.world.insert(sensor, global(Vec2::ZERO));
 
     // Dynamic ball above, falling into the sensor.
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody2D::default());
-    app.world.insert(ball, Collider2D::circle(0.2));
+    app.world.insert(ball, circle(0.2));
     app.world.insert(ball, local(Vec2::new(0.0, 1.5)));
     app.world.insert(ball, global(Vec2::new(0.0, 1.5)));
 
@@ -286,12 +279,12 @@ fn events_isolated_per_world() {
                 .with_body_type(BodyType::Static)
                 .with_world_id((world).0),
         );
-        app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
+        app.world.insert(floor, rect(Vec2::new(10.0, 0.1)));
         app.world.insert(floor, local(Vec2::ZERO));
         app.world.insert(floor, global(Vec2::ZERO));
         let ball = app.world.spawn();
         app.world.insert(ball, Rigidbody2D::default().with_world_id((world).0));
-        app.world.insert(ball, Collider2D::circle(0.5));
+        app.world.insert(ball, circle(0.5));
         app.world.insert(ball, local(Vec2::new(0.0, 1.5)));
         app.world.insert(ball, global(Vec2::new(0.0, 1.5)));
         (ball, floor)
@@ -330,14 +323,7 @@ fn trigger_on_disabled_pair_does_not_fire() {
     let sensor = app.world.spawn();
     app.world
         .insert(sensor, Rigidbody2D::default().with_body_type(BodyType::Static));
-    app.world.insert(sensor, Collider2D::circle(1.0));
-    app.world.insert(
-        sensor,
-        acacia_physics2d::components::ColliderProps2D {
-            is_trigger: true,
-            ..Default::default()
-        },
-    );
+    app.world.insert(sensor, circle(1.0).with_is_trigger(true));
     set_filter_2d(&mut app, sensor, 1 << 1, !(1 << 2));
     app.world.insert(sensor, local(Vec2::ZERO));
     app.world.insert(sensor, global(Vec2::ZERO));
@@ -345,7 +331,7 @@ fn trigger_on_disabled_pair_does_not_fire() {
     // Ball on layer 2 — should NOT trigger.
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody2D::default());
-    app.world.insert(ball, Collider2D::circle(0.2));
+    app.world.insert(ball, circle(0.2));
     set_filter_2d(&mut app, ball, 1 << 2, u32::MAX);
     app.world.insert(ball, local(Vec2::new(0.0, 1.5)));
     app.world.insert(ball, global(Vec2::new(0.0, 1.5)));

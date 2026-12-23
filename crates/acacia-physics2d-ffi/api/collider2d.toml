@@ -8,177 +8,86 @@ fields = [
     { name = "collision_membership", type = "u32" },
     { name = "collision_mask", type = "u32" },
     { name = "offset", type = "Vec2" },
+    { name = "friction", type = "f32" },
+    { name = "restitution", type = "f32" },
     { name = "density", type = "f32" },
     { name = "contact_skin", type = "f32" },
     { name = "is_trigger", type = "u8" },
+    { name = "friction_combine", type = "u8" },
+    { name = "restitution_combine", type = "u8" },
+    { name = "pad0", type = "u8" },
 ]
 
 [[types]]
-name = "CircleCollider2D"
+name = "ColliderShapeKind2D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "physics2d"
+csharp_name = "FfiColliderShapeKind2D"
+variants = ["Circle", "Box", "Capsule", "Polygon", "Edge"]
+
+[[types]]
+name = "ColliderShape2D"
 kind = "struct"
 generate_ffi = true
 rust_module = "physics2d"
-csharp_name = "FfiCircleCollider2D"
+csharp_name = "FfiColliderShape2D"
 fields = [
+    { name = "kind", type = "ColliderShapeKind2D" },
+    { name = "pad0", type = "u8" },
+    { name = "pad1", type = "u8" },
+    { name = "pad2", type = "u8" },
     { name = "radius", type = "f32" },
-]
-
-[[types]]
-name = "BoxCollider2D"
-kind = "struct"
-generate_ffi = true
-rust_module = "physics2d"
-csharp_name = "FfiBoxCollider2D"
-fields = [
+    { name = "half_height", type = "f32" },
     { name = "half_extents", type = "Vec2" },
 ]
 
-[[types]]
-name = "CapsuleCollider2D"
-kind = "struct"
-generate_ffi = true
-rust_module = "physics2d"
-csharp_name = "FfiCapsuleCollider2D"
-fields = [
-    { name = "half_height", type = "f32" },
-    { name = "radius", type = "f32" },
-]
-
 [[functions]]
-name = "acacia_collider2d_get_type"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut u8" },
-]
-doc = "Get the 2D collider shape discriminant (0 = Circle, 1 = Box, 2 = Capsule, 3 = Polygon, 4 = Edge)."
-
-[[functions]]
-name = "acacia_collider_props2d_get"
+name = "acacia_collider2d_get_props"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut ColliderProps2D" },
 ]
-doc = "Read the ColliderProps2D component from an entity."
+doc = "Read every Collider2D property but the shape."
 
 [[functions]]
-name = "acacia_collider_props2d_set"
+name = "acacia_collider2d_set_props"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const ColliderProps2D" },
 ]
-doc = "Write the ColliderProps2D component on an entity."
+doc = "Write every Collider2D property but the shape. The entity must have a Collider2D."
 
 [[functions]]
-name = "acacia_circle_collider_get"
+name = "acacia_collider2d_get_shape"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut CircleCollider2D" },
+    { name = "out_shape", type = "*mut ColliderShape2D", web_single_value = true },
+    { name = "out_point_count", type = "*mut i32", web_single_value = true },
 ]
-doc = "Read circle collider shape data."
+doc = "Read the Collider2D shape: its kind, its scalar fields, and how many points (polygon vertices or edge points) acacia_collider2d_get_shape_points returns."
 
 [[functions]]
-name = "acacia_circle_collider_set"
+name = "acacia_collider2d_get_shape_points"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const CircleCollider2D" },
-]
-doc = "Write circle collider shape data."
-
-[[functions]]
-name = "acacia_box_collider2d_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut BoxCollider2D" },
-]
-doc = "Read box collider shape data."
-
-[[functions]]
-name = "acacia_box_collider2d_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const BoxCollider2D" },
-]
-doc = "Write box collider shape data."
-
-[[functions]]
-name = "acacia_capsule_collider2d_get"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out", type = "*mut CapsuleCollider2D" },
-]
-doc = "Read capsule collider shape data (capsule axis is local Y)."
-
-[[functions]]
-name = "acacia_capsule_collider2d_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data", type = "*const CapsuleCollider2D" },
-]
-doc = "Write capsule collider shape data (capsule axis is local Y)."
-
-[[functions]]
-name = "acacia_polygon_collider_set"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "vertices_ptr", type = "*const f32" },
-    { name = "vertex_count", type = "i32" },
-]
-doc = "Set a simple convex or concave polygon collider from a contiguous (x, y) f32 vertex buffer in either winding. Self-intersecting or degenerate outlines are skipped by the physics backend with a warning."
-
-[[functions]]
-name = "acacia_polygon_collider_get_vertex_count"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out_count", type = "*mut i32" },
-]
-doc = "Query the number of vertices on the entity's polygon collider; writes 0 when the collider is not a polygon."
-
-[[functions]]
-name = "acacia_polygon_collider_get_vertices"
-returns = "i32"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out_buf", type = "*mut f32" },
-    { name = "max_vertex_count", type = "i32" },
-]
-doc = "Copy up to max_vertex_count (x, y) vertex pairs into out_buf and return the number of vertices written (or 0 when the collider is not a polygon)."
-
-[[functions]]
-name = "acacia_edge_collider_set_points"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "points_ptr", type = "*const f32" },
+    { name = "out_points", type = "*mut Vec2", web_length = "point_count" },
     { name = "point_count", type = "i32" },
 ]
-doc = "Set an edge (open polyline) collider from a contiguous (x, y) f32 point buffer, one segment between each consecutive pair. Needs at least two finite points; returns InvalidArgument otherwise."
+doc = "Copy the Collider2D shape's polygon vertices or edge points. point_count must equal what acacia_collider2d_get_shape reported."
 
 [[functions]]
-name = "acacia_edge_collider_get_point_count"
+name = "acacia_collider2d_set_shape"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_count", type = "*mut i32" },
+    { name = "shape", type = "*const ColliderShape2D", web_single_value = true },
+    { name = "points", type = "*const Vec2", web_length = "point_count" },
+    { name = "point_count", type = "i32" },
 ]
-doc = "Query the number of points on the entity's edge collider; writes 0 when the collider is not an edge."
-
-[[functions]]
-name = "acacia_edge_collider_get_points"
-returns = "i32"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "out_buf", type = "*mut f32" },
-    { name = "max_point_count", type = "i32" },
-]
-doc = "Copy up to max_point_count (x, y) point pairs into out_buf and return the number of points written (or 0 when the collider is not an edge)."
+doc = "Replace the Collider2D shape. Polygon vertices and edge points come from points. The entity must have a Collider2D."

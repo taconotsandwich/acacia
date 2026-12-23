@@ -1,19 +1,17 @@
-mod complex_shapes;
-mod helpers;
-mod props;
-mod simple_shapes;
-mod type_query;
-mod types;
+//! `Collider3D` exports: its properties and its shape.
+//!
+//! Every write reads and validates against the collider the script sees and
+//! goes through [`checked_write`](acacia_scripting_core::checked_write), so a
+//! deferred write lands in the script overlay at once and in the world when
+//! the dispatch ends. A write to an entity without a `Collider3D` fails with
+//! `ComponentNotFound`: scripts do not add colliders.
 
-pub use complex_shapes::{acacia_heightfield_collider_set, acacia_mesh_collider_set};
-pub use props::{acacia_collider_props3d_get, acacia_collider_props3d_set};
-pub use simple_shapes::{
-    acacia_box_collider3d_get, acacia_box_collider3d_set, acacia_capsule_collider3d_get, acacia_capsule_collider3d_set,
-    acacia_cone_collider_get, acacia_cone_collider_set, acacia_cylinder_collider_get, acacia_cylinder_collider_set,
-    acacia_sphere_collider_get, acacia_sphere_collider_set,
-};
-pub use type_query::acacia_collider3d_get_type;
-pub use types::{
-    COLLIDER_TYPE_BOX, COLLIDER_TYPE_CAPSULE, COLLIDER_TYPE_CONE, COLLIDER_TYPE_CONVEX_HULL, COLLIDER_TYPE_CYLINDER,
-    COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_MESH, COLLIDER_TYPE_SPHERE,
-};
+mod props;
+mod shape;
+
+pub use props::{acacia_collider3d_get_props, acacia_collider3d_set_props};
+pub(crate) use shape::ShapeArgs;
+pub use shape::{acacia_collider3d_get_shape, acacia_collider3d_get_shape_data, acacia_collider3d_set_shape};
+
+pub(crate) const COLLIDER_OVERLAY_KEY: &str = "acacia.collider3d.component";
+pub(crate) const MISSING_COLLIDER: &str = "entity has no Collider3D";

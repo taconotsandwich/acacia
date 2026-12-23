@@ -6,7 +6,7 @@ fn gravity_trace_300_ticks() {
 
     let entity = app.world.spawn();
     app.world.insert(entity, make_dynamic(1.0));
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     insert_transform(&mut app.world, entity, Vec3::new(0.0, 100.0, 0.0));
 
     let mut samples = Vec::with_capacity(7);
@@ -41,7 +41,7 @@ fn gravity_trace_300_ticks() {
     let mut app2 = new_app();
     let e2 = app2.world.spawn();
     app2.world.insert(e2, make_dynamic(1.0));
-    app2.world.insert(e2, Collider3D::sphere(0.5));
+    app2.world.insert(e2, sphere_collider(0.5));
     insert_transform(&mut app2.world, e2, Vec3::new(0.0, 100.0, 0.0));
 
     for _ in 0..300 {
@@ -62,12 +62,12 @@ fn collision_event_correctness() {
 
     let entity_a = app.world.spawn();
     app.world.insert(entity_a, make_dynamic(0.0));
-    app.world.insert(entity_a, Collider3D::sphere(0.5));
+    app.world.insert(entity_a, sphere_collider(0.5));
     insert_transform(&mut app.world, entity_a, Vec3::new(-3.0, 0.0, 0.0));
 
     let entity_b = app.world.spawn();
     app.world.insert(entity_b, make_dynamic(0.0));
-    app.world.insert(entity_b, Collider3D::sphere(0.5));
+    app.world.insert(entity_b, sphere_collider(0.5));
     insert_transform(&mut app.world, entity_b, Vec3::new(3.0, 0.0, 0.0));
 
     app.update();
@@ -106,32 +106,27 @@ fn revolute_joint_constrains_to_axis() {
 
     let body_a = app.world.spawn();
     app.world.insert(body_a, Rigidbody3D::default().with_gravity_scale(0.0));
-    app.world.insert(body_a, Collider3D::sphere(0.5));
+    app.world.insert(body_a, sphere_collider(0.5));
     insert_transform(&mut app.world, body_a, Vec3::ZERO);
 
     let body_b = app.world.spawn();
     app.world.insert(body_b, Rigidbody3D::default().with_gravity_scale(0.0));
-    app.world.insert(body_b, Collider3D::sphere(0.5));
+    app.world.insert(body_b, sphere_collider(0.5));
     insert_transform(&mut app.world, body_b, Vec3::new(2.0, 0.0, 0.0));
 
     let joint_entity = app.world.spawn();
     app.world.insert(
         joint_entity,
-        Joint3D {
-            body_a,
-            body_b,
-            joint_type: JointType3D::Revolute {
+        Joint3D::default()
+            .with_body_a(body_a)
+            .with_body_b(body_b)
+            .with_kind(JointKind3D::Revolute {
                 axis: Vec3::Y,
                 limits: None,
                 motor: None,
-            },
-            anchor_a: Vec3::new(1.0, 0.0, 0.0),
-            anchor_b: Vec3::new(-1.0, 0.0, 0.0),
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+            })
+            .with_anchor_a(Vec3::new(1.0, 0.0, 0.0))
+            .with_anchor_b(Vec3::new(-1.0, 0.0, 0.0)),
     );
 
     for _ in 0..5 {
@@ -162,12 +157,12 @@ fn static_body_acts_as_floor() {
 
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, box_collider(Vec3::new(10.0, 0.5, 10.0)));
     insert_transform(&mut app.world, floor, Vec3::new(0.0, 0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
-    app.world.insert(ball, Collider3D::sphere(0.5));
+    app.world.insert(ball, sphere_collider(0.5));
     insert_transform(&mut app.world, ball, Vec3::new(0.0, 5.0, 0.0));
 
     for _ in 0..300 {
@@ -211,7 +206,7 @@ fn multi_body_stability_1000_ticks() {
     for i in 0..5 {
         let e = app.world.spawn();
         app.world.insert(e, make_dynamic(1.0));
-        app.world.insert(e, Collider3D::sphere(0.5));
+        app.world.insert(e, sphere_collider(0.5));
         insert_transform(&mut app.world, e, Vec3::new(i as f32 * 2.0, 10.0, 0.0));
         dynamic_entities.push(e);
     }
@@ -220,7 +215,7 @@ fn multi_body_stability_1000_ticks() {
     for i in 0..3 {
         let e = app.world.spawn();
         app.world.insert(e, make_static());
-        app.world.insert(e, Collider3D::cuboid(Vec3::new(0.5, 0.5, 0.5)));
+        app.world.insert(e, box_collider(Vec3::new(0.5, 0.5, 0.5)));
         insert_transform(&mut app.world, e, Vec3::new(i as f32 * 4.0, -2.0, 0.0));
         static_entities.push((e, Vec3::new(i as f32 * 4.0, -2.0, 0.0)));
     }
@@ -229,7 +224,7 @@ fn multi_body_stability_1000_ticks() {
     for i in 0..2 {
         let e = app.world.spawn();
         app.world.insert(e, make_kinematic());
-        app.world.insert(e, Collider3D::sphere(0.3));
+        app.world.insert(e, sphere_collider(0.3));
         insert_transform(&mut app.world, e, Vec3::new(i as f32 * 3.0, 20.0, 0.0));
         kinematic_entities.push(e);
     }
@@ -264,12 +259,12 @@ fn force_collision_event_pipeline() {
 
     let body_a = app.world.spawn();
     app.world.insert(body_a, make_dynamic(0.0));
-    app.world.insert(body_a, Collider3D::sphere(0.5));
+    app.world.insert(body_a, sphere_collider(0.5));
     insert_transform(&mut app.world, body_a, Vec3::new(-2.0, 0.0, 0.0));
 
     let body_b = app.world.spawn();
     app.world.insert(body_b, make_static());
-    app.world.insert(body_b, Collider3D::sphere(0.5));
+    app.world.insert(body_b, sphere_collider(0.5));
     insert_transform(&mut app.world, body_b, Vec3::new(2.0, 0.0, 0.0));
 
     app.update();
@@ -311,7 +306,7 @@ fn partitioning_equal_fixed_steps_preserves_bit_exact_transforms() {
                 .with_linear_damping(0.0)
                 .with_angular_damping(0.05),
         );
-        app.world.insert(entity, Collider3D::sphere(0.5));
+        app.world.insert(entity, sphere_collider(0.5));
         insert_transform(&mut app.world, entity, Vec3::new(0.0, 10.0, 0.0));
         entity
     }
@@ -365,7 +360,7 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
             .with_linear_damping(0.0)
             .with_angular_damping(0.0),
     );
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     let initial_pos = Vec3::new(2.0, 10.0, -3.0);
     let initial_rot = Quat::from_xyzw(0.0, 1.0, 0.0, 0.0);
     let initial_scale = Vec3::new(1.25, 0.75, 2.0);

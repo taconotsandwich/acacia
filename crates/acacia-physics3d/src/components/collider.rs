@@ -1,11 +1,11 @@
-use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
+/// The shape of a [`Collider3D`]; physics queries take the same shapes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
-#[component(enableable)]
-pub enum Collider3D {
+#[non_exhaustive]
+pub enum ColliderShape3D {
     Sphere {
         radius: f32,
     },
@@ -37,41 +37,16 @@ pub enum Collider3D {
     },
 }
 
-impl Collider3D {
-    pub fn sphere(radius: f32) -> Self {
-        Self::Sphere { radius }
-    }
-
-    pub fn cuboid(half_extents: Vec3) -> Self {
-        Self::Box { half_extents }
-    }
-
-    pub fn capsule(half_height: f32, radius: f32) -> Self {
-        Self::Capsule { half_height, radius }
-    }
-
-    pub fn cylinder(half_height: f32, radius: f32) -> Self {
-        Self::Cylinder { half_height, radius }
-    }
-
-    pub fn cone(half_height: f32, radius: f32) -> Self {
-        Self::Cone { half_height, radius }
-    }
-
-    pub fn convex_hull(points: Vec<Vec3>) -> Self {
-        Self::ConvexHull { points }
-    }
-
-    pub fn mesh(vertices: Vec<Vec3>, indices: Vec<[u32; 3]>) -> Self {
-        Self::Mesh { vertices, indices }
-    }
-
-    pub fn heightfield(heights: Vec<Vec<f32>>, scale: Vec3) -> Self {
-        Self::Heightfield { heights, scale }
+/// A unit cube, the shape a collider starts with.
+impl Default for ColliderShape3D {
+    fn default() -> Self {
+        Self::Box {
+            half_extents: Vec3::splat(0.5),
+        }
     }
 }
 
-pub type ColliderProps3D = acacia_physics_core::ColliderProps<Vec3>;
+pub type Collider3D = acacia_physics_core::Collider<Vec3, ColliderShape3D>;
 
 #[cfg(test)]
 #[path = "../tests/components/collider/mod.rs"]

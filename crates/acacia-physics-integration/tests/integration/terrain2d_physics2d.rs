@@ -5,7 +5,7 @@ use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_curve::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
-use acacia_physics2d::{Collider2D, ColliderProps2D, CollisionEvent2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, CollisionEvent2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D, TerrainPlugin2D};
 use glam::Vec2;
@@ -95,9 +95,10 @@ fn check_curved_ground(child: bool) {
     // cannot support the ball at the curve's central minimum, y = 0.
     app.world.add_component(
         ground,
-        Collider2D::edge(vec![Vec2::new(-4.0, -3.0), Vec2::new(4.0, -3.0)]),
+        Collider2D::default().with_shape(ColliderShape2D::Edge {
+            points: vec![Vec2::new(-4.0, -3.0), Vec2::new(4.0, -3.0)],
+        }),
     );
-    app.world.add_component(ground, ColliderProps2D::default());
     insert_transform(&mut app.world, ground, Vec2::ZERO);
     clock.advance(&mut app);
     app.update();
@@ -112,8 +113,10 @@ fn check_curved_ground(child: bool) {
             .with_linear_damping(2.0)
             .with_angular_damping(2.0),
     );
-    app.world.add_component(ball, Collider2D::circle(0.3));
-    app.world.add_component(ball, ColliderProps2D::default());
+    app.world.add_component(
+        ball,
+        Collider2D::default().with_shape(ColliderShape2D::Circle { radius: 0.3 }),
+    );
     insert_transform(&mut app.world, ball, Vec2::new(0.0, 5.0));
 
     let mut touched_ground = false;

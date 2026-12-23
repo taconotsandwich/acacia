@@ -6,6 +6,7 @@ pub mod backend;
 pub mod character;
 pub mod collider;
 pub mod config;
+pub mod engine;
 pub mod events;
 pub mod force_buffer;
 pub mod inspection;
@@ -25,7 +26,7 @@ pub use character::{
     CharacterShape, CharacterWorldQuery, CollisionFlags, MAX_DEPENETRATION_PER_FRAME,
     clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
 };
-pub use collider::ColliderProps;
+pub use collider::Collider;
 pub use config::gravity_to_value_array;
 pub use config::{
     RigidbodyError, fixed_update_delta, load_config_from_table, prepare_config_apply, validate_base_config,

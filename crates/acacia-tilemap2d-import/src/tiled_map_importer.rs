@@ -206,12 +206,13 @@ impl Importer for TiledMapImporter {
 
                 let mut components = acacia_binary::Table::new();
 
-                // Build Collider2D component based on shape.
+                // Build the Collider2D component's `shape` table; every other
+                // collider field keeps the collider default.
                 let collider_fields: Option<Vec<(&str, acacia_binary::Value)>> = match &obj.shape {
                     ObjectShape::Rectangle if obj.width > 0.0 && obj.height > 0.0 => Some(vec![
-                        ("shape", acacia_binary::Value::String("box".to_string())),
+                        ("shape.type", acacia_binary::Value::String("Box".to_string())),
                         (
-                            "half_extents",
+                            "shape.half_extents",
                             acacia_binary::Value::Array(vec![
                                 acacia_binary::Value::Float(obj.width / 2.0),
                                 acacia_binary::Value::Float(obj.height / 2.0),
@@ -220,20 +221,20 @@ impl Importer for TiledMapImporter {
                     ]),
                     ObjectShape::Ellipse if (obj.width - obj.height).abs() < ELLIPSE_CIRCULARITY_TOLERANCE => {
                         Some(vec![
-                            ("shape", acacia_binary::Value::String("circle".to_string())),
-                            ("radius", acacia_binary::Value::Float(obj.width / 2.0)),
+                            ("shape.type", acacia_binary::Value::String("Circle".to_string())),
+                            ("shape.radius", acacia_binary::Value::Float(obj.width / 2.0)),
                         ])
                     }
                     ObjectShape::Polygon { points } => Some(vec![
-                        ("shape", acacia_binary::Value::String("polygon".to_string())),
-                        ("vertices", point_list_value(points)),
+                        ("shape.type", acacia_binary::Value::String("Polygon".to_string())),
+                        ("shape.vertices", point_list_value(points)),
                     ]),
-                    // Collider2D::Edge needs at least two points (one segment).
+                    // An `Edge` collider shape needs at least two points (one segment).
                     ObjectShape::Polyline { points } => {
                         if points.len() >= 2 {
                             Some(vec![
-                                ("shape", acacia_binary::Value::String("edge".to_string())),
-                                ("points", point_list_value(points)),
+                                ("shape.type", acacia_binary::Value::String("Edge".to_string())),
+                                ("shape.points", point_list_value(points)),
                             ])
                         } else {
                             return Err(AssetRegistryError::Import(format!(
@@ -348,7 +349,7 @@ fn parse_tiled_map(text: &str, _ext: &str) -> Result<TiledMap, crate::tiled_map:
 }
 
 /// Encode Tiled object points as the `[x, y]` array list a Collider2D
-/// `vertices` or `points` field holds.
+/// `shape.vertices` or `shape.points` field holds.
 fn point_list_value(points: &[[f64; 2]]) -> acacia_binary::Value {
     acacia_binary::Value::Array(
         points

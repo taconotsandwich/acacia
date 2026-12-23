@@ -9,9 +9,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_core::{AssetId, HeightmapFormat};
+use acacia_ecs::CollisionFilter;
+use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_terrain::{
-    ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM, ACACIA_TERRAIN_TILES_DIR, TerrainDirectoryLoader,
+    ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM, ACACIA_TERRAIN_TILES_DIR, Terrain3D, TerrainData,
+    TerrainDirectoryLoader,
 };
 use glam::UVec2;
 
@@ -56,8 +59,10 @@ height_scale = 0.8
 [physics]
 friction = 0.6
 restitution = 0.1
-collision_groups_membership = 4294967295
-collision_groups_filter = 4294967295
+
+[physics.collision_filter]
+membership = 4294967295
+mask = 4294967295
 "#;
 
 fn write_fixture_dir(tmp: &Path, name: &str) -> PathBuf {
@@ -115,6 +120,33 @@ fn directory_round_trips_through_load_directory() {
     // grass.albedo and rock.albedo refer to different paths, so the
     // deterministic-id derivation must produce different AssetIds.
     assert_ne!(layers[0].albedo.id(), layers[1].albedo.id());
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn directory_loader_reads_the_collision_filter_table() {
+    let tmp = tempdir("collision_filter");
+    let dir = tmp.join("Filtered.acaciadata");
+    fs::create_dir_all(&dir).unwrap();
+    let toml = FIXTURE_TOML.replace(
+        "membership = 4294967295\nmask = 4294967295",
+        "membership = 2\nmask = 12",
+    );
+    fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
+
+    let data = TerrainDirectoryLoader::load_directory(&dir).expect("load directory composite");
+    let handle = Handle::<TerrainData>::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
+    let terrain = Terrain3D::default().with_terrain_data(handle);
+    assert_eq!(
+        terrain.collision_filter(),
+        Some(CollisionFilter {
+            membership: 2,
+            mask: 12,
+        })
+    );
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -255,8 +287,10 @@ height_scale = 0.5
 [physics]
 friction = 1.0
 restitution = 0.0
-collision_groups_membership = 4294967295
-collision_groups_filter = 4294967295
+
+[physics.collision_filter]
+membership = 4294967295
+mask = 4294967295
 "#;
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
 
@@ -293,8 +327,10 @@ collision_resolution = 0
 [physics]
 friction = 1.0
 restitution = 0.0
-collision_groups_membership = 4294967295
-collision_groups_filter = 4294967295
+
+[physics.collision_filter]
+membership = 4294967295
+mask = 4294967295
 "#;
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
 

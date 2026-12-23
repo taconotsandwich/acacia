@@ -1595,6 +1595,7 @@ dependencies = [
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
+ "acacia-physics3d",
  "acacia-render3d",
  "glam 0.34.2",
  "hashbrown 0.17.1",
@@ -1602,6 +1603,8 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

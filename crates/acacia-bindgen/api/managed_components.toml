@@ -18,52 +18,9 @@ csharp_type = "global::Acacia.Engine.Audio.AudioListener3D"
 
 [[managed_components]]
 id = 3
-name = "BoxCollider3D"
+name = "Collider3D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.BoxCollider3D"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Collider3D"]
-
-[[managed_components]]
-id = 4
-name = "SphereCollider"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.SphereCollider"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Collider3D"]
-
-[[managed_components]]
-id = 5
-name = "CapsuleCollider3D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.CapsuleCollider3D"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Collider3D"]
-
-[[managed_components]]
-id = 6
-name = "CylinderCollider"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.CylinderCollider"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Collider3D"]
-
-[[managed_components]]
-id = 7
-name = "ConeCollider"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.ConeCollider"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Collider3D"]
-
-[[managed_components]]
-id = 8
-name = "MeshCollider"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.MeshCollider"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Collider3D"]
-
-[[managed_components]]
-id = 9
-name = "HeightfieldCollider"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.HeightfieldCollider"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Collider3D"]
+csharp_type = "global::Acacia.Engine.Physics3D.Collider3D"
 
 [[managed_components]]
 id = 10
@@ -198,73 +155,15 @@ csharp_type = "global::Acacia.Engine.Physics2D.CharacterController2D"
 
 [[managed_components]]
 id = 43
-name = "CircleCollider"
+name = "Collider2D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.CircleCollider"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Collider2D"]
-
-[[managed_components]]
-id = 44
-name = "BoxCollider2D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.BoxCollider2D"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Collider2D"]
-
-[[managed_components]]
-id = 45
-name = "CapsuleCollider2D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.CapsuleCollider2D"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Collider2D"]
-
-[[managed_components]]
-id = 46
-name = "PolygonCollider"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.PolygonCollider"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Collider2D"]
-
-[[managed_components]]
-id = 47
-name = "EdgeCollider"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.EdgeCollider"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Collider2D"]
+csharp_type = "global::Acacia.Engine.Physics2D.Collider2D"
 
 [[managed_components]]
 id = 48
-name = "FixedJoint2D"
+name = "Joint2D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.FixedJoint2D"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Joint2D"]
-
-[[managed_components]]
-id = 49
-name = "RevoluteJoint2D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.RevoluteJoint2D"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Joint2D"]
-
-[[managed_components]]
-id = 50
-name = "PrismaticJoint2D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.PrismaticJoint2D"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Joint2D"]
-
-[[managed_components]]
-id = 51
-name = "DistanceJoint"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.DistanceJoint"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Joint2D"]
-
-[[managed_components]]
-id = 52
-name = "SpringJoint2D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics2D.SpringJoint2D"
-csharp_bases = ["global::Acacia.Engine.Physics2D.Joint2D"]
+csharp_type = "global::Acacia.Engine.Physics2D.Joint2D"
 
 [[managed_components]]
 id = 27
@@ -305,45 +204,9 @@ csharp_type = "global::Acacia.Engine.UI.UICanvas"
 
 [[managed_components]]
 id = 21
-name = "FixedJoint3D"
+name = "Joint3D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.FixedJoint3D"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Joint3D"]
-
-[[managed_components]]
-id = 22
-name = "RevoluteJoint3D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.RevoluteJoint3D"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Joint3D"]
-
-[[managed_components]]
-id = 23
-name = "PrismaticJoint3D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.PrismaticJoint3D"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Joint3D"]
-
-[[managed_components]]
-id = 24
-name = "SphericalJoint"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.SphericalJoint"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Joint3D"]
-
-[[managed_components]]
-id = 25
-name = "RopeJoint"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.RopeJoint"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Joint3D"]
-
-[[managed_components]]
-id = 26
-name = "SpringJoint3D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Physics3D.SpringJoint3D"
-csharp_bases = ["global::Acacia.Engine.Physics3D.Joint3D"]
+csharp_type = "global::Acacia.Engine.Physics3D.Joint3D"
 
 [[managed_components]]
 id = 53

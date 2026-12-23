@@ -34,13 +34,6 @@ pub struct PhysicsOverlap3D {
     pub entity: Entity,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum QueryShape3D {
-    Sphere { radius: f32 },
-    Box { half_extents: Vec3 },
-    Capsule { half_height: f32, radius: f32 },
-}
-
 #[cfg(test)]
 #[path = "tests/queries/mod.rs"]
 mod tests;

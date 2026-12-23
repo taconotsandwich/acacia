@@ -3,7 +3,7 @@ use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::{Borrow, Transform3D, World, WorldTransform3D};
 use acacia_node::NodePlugin;
 use acacia_physics3d::{
-    Collider3D, ColliderProps3D, CollisionEvent3D, Joint3D, JointType3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
+    Collider3D, ColliderShape3D, CollisionEvent3D, Joint3D, JointKind3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
 };
 use acacia_physics3d_rapier::{PhysicsPlugin3D, RapierBackend3D};
 use glam::{Quat, Vec3};
@@ -26,6 +26,14 @@ fn make_static() -> Rigidbody3D {
 
 fn make_kinematic() -> Rigidbody3D {
     Rigidbody3D::default().with_body_type(BodyType::Kinematic)
+}
+
+fn sphere_collider(radius: f32) -> Collider3D {
+    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
+}
+
+fn box_collider(half_extents: Vec3) -> Collider3D {
+    Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
 }
 
 fn new_app() -> App {

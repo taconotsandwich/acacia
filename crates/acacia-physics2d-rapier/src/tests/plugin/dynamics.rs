@@ -53,14 +53,14 @@ fn dynamic_body_lands_on_static_floor() {
     let floor = app.world.spawn();
     app.world
         .insert(floor, Rigidbody2D::default().with_body_type(BodyType::Static));
-    app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
+    app.world.insert(floor, rect(Vec2::new(10.0, 0.1)));
     app.world.insert(floor, local(Vec2::ZERO));
     app.world.insert(floor, global(Vec2::ZERO));
 
     // Ball: dynamic, radius 0.5, dropped from y=2.
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody2D::default());
-    app.world.insert(ball, Collider2D::circle(0.5));
+    app.world.insert(ball, circle(0.5));
     app.world.insert(ball, local(Vec2::new(0.0, 2.0)));
     app.world.insert(ball, global(Vec2::new(0.0, 2.0)));
 
@@ -84,13 +84,13 @@ fn gravity_scale_two_falls_twice_as_far() {
     let mut app = make_app();
     let e1 = app.world.spawn();
     app.world.insert(e1, Rigidbody2D::default());
-    app.world.insert(e1, Collider2D::circle(0.5));
+    app.world.insert(e1, circle(0.5));
     app.world.insert(e1, local(Vec2::new(0.0, 100.0)));
     app.world.insert(e1, global(Vec2::new(0.0, 100.0)));
 
     let e2 = app.world.spawn();
     app.world.insert(e2, Rigidbody2D::default().with_gravity_scale(2.0));
-    app.world.insert(e2, Collider2D::circle(0.5));
+    app.world.insert(e2, circle(0.5));
     app.world.insert(e2, local(Vec2::new(5.0, 100.0)));
     app.world.insert(e2, global(Vec2::new(5.0, 100.0)));
 
@@ -113,7 +113,7 @@ fn freeze_rotation_pins_angular_motion() {
             .with_gravity_scale(0.0)
             .with_freeze_rotation(true),
     );
-    app.world.insert(e, Collider2D::rect(Vec2::ONE));
+    app.world.insert(e, rect(Vec2::ONE));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     app.update();
@@ -133,7 +133,7 @@ fn linear_damping_slows_motion() {
         e_un,
         Rigidbody2D::default().with_gravity_scale(0.0).with_linear_damping(0.0),
     );
-    app_undamped.world.insert(e_un, Collider2D::circle(0.5));
+    app_undamped.world.insert(e_un, circle(0.5));
     app_undamped.world.insert(e_un, local(Vec2::ZERO));
     app_undamped.world.insert(e_un, global(Vec2::ZERO));
     app_undamped.update();
@@ -152,7 +152,7 @@ fn linear_damping_slows_motion() {
         e_d,
         Rigidbody2D::default().with_gravity_scale(0.0).with_linear_damping(5.0),
     );
-    app_damped.world.insert(e_d, Collider2D::circle(0.5));
+    app_damped.world.insert(e_d, circle(0.5));
     app_damped.world.insert(e_d, local(Vec2::ZERO));
     app_damped.world.insert(e_d, global(Vec2::ZERO));
     app_damped.update();
@@ -181,7 +181,7 @@ fn angular_damping_slows_rotation() {
         e_un,
         Rigidbody2D::default().with_gravity_scale(0.0).with_angular_damping(0.0),
     );
-    app_un.world.insert(e_un, Collider2D::rect(Vec2::ONE));
+    app_un.world.insert(e_un, rect(Vec2::ONE));
     app_un.world.insert(e_un, local(Vec2::ZERO));
     app_un.world.insert(e_un, global(Vec2::ZERO));
     app_un.update();
@@ -200,7 +200,7 @@ fn angular_damping_slows_rotation() {
         e_d,
         Rigidbody2D::default().with_gravity_scale(0.0).with_angular_damping(5.0),
     );
-    app_d.world.insert(e_d, Collider2D::rect(Vec2::ONE));
+    app_d.world.insert(e_d, rect(Vec2::ONE));
     app_d.world.insert(e_d, local(Vec2::ZERO));
     app_d.world.insert(e_d, global(Vec2::ZERO));
     app_d.update();
@@ -230,7 +230,7 @@ fn mass_override_changes_acceleration() {
     let e_default = app.world.spawn();
     app.world
         .insert(e_default, Rigidbody2D::default().with_gravity_scale(0.0));
-    app.world.insert(e_default, Collider2D::circle(0.5));
+    app.world.insert(e_default, circle(0.5));
     app.world.insert(e_default, local(Vec2::ZERO));
     app.world.insert(e_default, global(Vec2::ZERO));
 
@@ -241,7 +241,7 @@ fn mass_override_changes_acceleration() {
             .with_gravity_scale(0.0)
             .with_mass_override(Some(10.0)),
     );
-    app.world.insert(e_heavy, Collider2D::circle(0.5));
+    app.world.insert(e_heavy, circle(0.5));
     app.world.insert(e_heavy, local(Vec2::new(2.0, 0.0)));
     app.world.insert(e_heavy, global(Vec2::new(2.0, 0.0)));
 
@@ -274,7 +274,7 @@ fn freeze_position_x_pins_horizontal_motion() {
             .with_gravity_scale(0.0)
             .with_freeze_position(BVec2::new(true, false)),
     );
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     app.update();
@@ -299,7 +299,7 @@ fn force_via_buffer_moves_body() {
     let mut app = make_app();
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     app.update();
@@ -318,7 +318,7 @@ fn impulse_via_buffer_moves_body() {
     let mut app = make_app();
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     app.update();
@@ -335,7 +335,7 @@ fn torque_impulse_via_buffer_rotates_body() {
     let mut app = make_app();
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
-    app.world.insert(e, Collider2D::rect(Vec2::ONE));
+    app.world.insert(e, rect(Vec2::ONE));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     app.update();
@@ -355,7 +355,7 @@ fn torque_via_buffer_rotates_body() {
         e,
         Rigidbody2D::default().with_gravity_scale(0.0).with_angular_damping(0.0),
     );
-    app.world.insert(e, Collider2D::rect(Vec2::ONE));
+    app.world.insert(e, rect(Vec2::ONE));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     app.update();
@@ -383,7 +383,7 @@ fn force_at_point_torques_body() {
         e,
         Rigidbody2D::default().with_gravity_scale(0.0).with_angular_damping(0.0),
     );
-    app.world.insert(e, Collider2D::rect(Vec2::ONE));
+    app.world.insert(e, rect(Vec2::ONE));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     app.update();
@@ -415,7 +415,7 @@ fn collider_shape_change_detected_at_runtime() {
     let mut app = make_app();
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default());
-    app.world.insert(e, Collider2D::rect(Vec2::ONE));
+    app.world.insert(e, rect(Vec2::ONE));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     for _ in 0..2 {
@@ -434,7 +434,7 @@ fn collider_shape_change_detected_at_runtime() {
         assert!(col.shape().as_cuboid().is_some(), "initial shape should be a cuboid");
     }
 
-    app.world.insert(e, Collider2D::circle(2.0));
+    app.world.insert(e, circle(2.0));
     app.update();
 
     let worlds = app.world.resource::<PhysicsWorlds2D>();

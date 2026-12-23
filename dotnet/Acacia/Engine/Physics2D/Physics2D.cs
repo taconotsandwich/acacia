@@ -285,9 +285,9 @@ public static class Physics2D
         return false;
     }
 
-    /// <summary>Cast a 2D query shape along a direction in the default world.</summary>
+    /// <summary>Cast a 2D collider shape along a direction in the default world.</summary>
     public static bool ShapeCast(
-        QueryShape2D shape,
+        ColliderShape2D shape,
         Vector2 origin,
         float angle,
         Vector2 direction,
@@ -296,10 +296,10 @@ public static class Physics2D
         PhysicsQueryFilter2D query = default
     ) => ShapeCast(DefaultWorldId, shape, origin, angle, direction, out hit, maxDistance, query);
 
-    /// <summary>Cast a 2D query shape along a direction in a specific world.</summary>
+    /// <summary>Cast a 2D collider shape along a direction in a specific world.</summary>
     public static unsafe bool ShapeCast(
         uint worldId,
-        QueryShape2D shape,
+        ColliderShape2D shape,
         Vector2 origin,
         float angle,
         Vector2 direction,
@@ -308,23 +308,31 @@ public static class Physics2D
         PhysicsQueryFilter2D query = default
     )
     {
-        FfiQueryShape2D ffiShape = shape.ToFfi(nameof(shape));
+        ArgumentNullException.ThrowIfNull(shape);
+        var native = shape.ToNative(nameof(shape));
+        FfiColliderShape2D ffiShape = native.Shape;
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         FfiRaycastHit2D ffiHit = default;
-        byte result = NativeMethods.acacia_physics2d_shapecast(
-            worldId,
-            ffiShape,
-            ToVec2(origin),
-            angle,
-            ToVec2(direction),
-            nativeMaxDistance,
-            nativeQuery,
-            (nint)(&ffiHit)
-        );
+        byte result;
+        fixed (Vector2* points = native.Points)
+        {
+            result = NativeMethods.acacia_physics2d_shapecast(
+                worldId,
+                (nint)(&ffiShape),
+                (nint)points,
+                native.Points.Length,
+                ToVec2(origin),
+                angle,
+                ToVec2(direction),
+                nativeMaxDistance,
+                nativeQuery,
+                (nint)(&ffiHit)
+            );
+        }
         if (result != 0)
         {
             hit = ToPhysicsHit(ffiHit);
@@ -335,10 +343,10 @@ public static class Physics2D
     }
 
     /// <summary>
-    /// Compute the minimal translation pushing a 2D query shape out of overlapping colliders in the default world.
+    /// Compute the minimal translation pushing a 2D collider shape out of overlapping colliders in the default world.
     /// </summary>
     public static Vector2 Depenetration(
-        QueryShape2D shape,
+        ColliderShape2D shape,
         Vector2 origin,
         float angle = 0f,
         float skinWidth = 0f,
@@ -346,32 +354,40 @@ public static class Physics2D
     ) => Depenetration(DefaultWorldId, shape, origin, angle, skinWidth, query);
 
     /// <summary>
-    /// Compute the minimal translation pushing a 2D query shape out of overlapping colliders in a specific world.
+    /// Compute the minimal translation pushing a 2D collider shape out of overlapping colliders in a specific world.
     /// </summary>
     public static unsafe Vector2 Depenetration(
         uint worldId,
-        QueryShape2D shape,
+        ColliderShape2D shape,
         Vector2 origin,
         float angle = 0f,
         float skinWidth = 0f,
         PhysicsQueryFilter2D query = default
     )
     {
-        FfiQueryShape2D ffiShape = shape.ToFfi(nameof(shape));
+        ArgumentNullException.ThrowIfNull(shape);
+        var native = shape.ToNative(nameof(shape));
+        FfiColliderShape2D ffiShape = native.Shape;
         Vec2 ffiOrigin = ToVec2(origin);
         angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
         float nativeSkinWidth = PhysicsGuards.RequireNonNegative(skinWidth, nameof(skinWidth));
         FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         Vec2 push;
-        StatusCode status = NativeMethods.acacia_physics2d_depenetration(
-            worldId,
-            ffiShape,
-            ffiOrigin,
-            angle,
-            nativeSkinWidth,
-            nativeQuery,
-            (nint)(&push)
-        );
+        StatusCode status;
+        fixed (Vector2* points = native.Points)
+        {
+            status = NativeMethods.acacia_physics2d_depenetration(
+                worldId,
+                (nint)(&ffiShape),
+                (nint)points,
+                native.Points.Length,
+                ffiOrigin,
+                angle,
+                nativeSkinWidth,
+                nativeQuery,
+                (nint)(&push)
+            );
+        }
         PhysicsGuards.ThrowIfFailed(status, nameof(Depenetration));
         return new Vector2(push.X, push.Y);
     }

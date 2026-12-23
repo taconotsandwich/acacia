@@ -129,8 +129,7 @@ impl TerrainDirectoryLoader {
             collision_resolution: header.collision_resolution,
             friction: physics.friction,
             restitution: physics.restitution,
-            collision_groups_membership: physics.collision_groups_membership,
-            collision_groups_filter: physics.collision_groups_filter,
+            collision_filter: physics.collision_filter,
             tile_path_prefix,
         })
     }
@@ -207,8 +206,8 @@ fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
 
 /// Reject `[physics]` configurations that would be parseable but
 /// produce a degenerate Rapier collider material — negative or
-/// non-finite friction/restitution. Bitmask fields are unconditionally
-/// valid (every `u32` is a legal collision-group mask).
+/// non-finite friction/restitution. The collision filter is
+/// unconditionally valid (every `u32` is a legal membership or mask).
 fn validate_physics(physics: &StoredPhysicsSection) -> Result<(), AssetError> {
     fn fail(reason: impl Into<String>) -> AssetError {
         AssetError::Deserialize(reason.into())

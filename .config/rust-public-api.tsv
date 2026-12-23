@@ -2104,14 +2104,11 @@ acacia-cloth	Acacia.Engine	struct	Cloth			script
 acacia-cloth	Acacia.Engine	struct	ClothSkinningCoefficient		pub_fields=max_distance,collision_sphere_distance	script
 acacia-cloth	Acacia.Engine	variant	ClothConfigError	NegativeOrNonFinite	data	script
 acacia-cloth	Acacia.Engine	variant	ClothConfigError	NonFiniteVec3	data	script
-acacia-cloth	Acacia.Engine	variant	ClothConfigError	NonPositiveOrNonFinite	data	script
 acacia-cloth	Acacia.Engine	variant	ClothConfigError	OutOfUnitInterval	data	script
 acacia-cloth	Acacia.Engine	variant	ClothConfigError	ZeroSolverFrequency	unit	script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NegativeOrNonFinite	field		script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NegativeOrNonFinite	value		script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonFiniteVec3	field		script
-acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonPositiveOrNonFinite	field		script
-acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonPositiveOrNonFinite	value		script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::OutOfUnitInterval	field		script
 acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::OutOfUnitInterval	value		script
 acacia-collections	Acacia.Engine	enum	OverflowPolicy			script
@@ -7448,11 +7445,9 @@ acacia-physics-core	Acacia.Engine	const	PhysicsLayerMask	NONE		script
 acacia-physics-core	Acacia.Engine	method	PhysicsLayerMask	new	assoc	script
 acacia-physics-core	Acacia.Engine	method	PhysicsLayerMask	value	self	script
 acacia-physics-core	Acacia.Engine	struct	PhysicsLayerMask			script
-acacia-physics2d	Acacia.Engine	const	Collider2D	EDGE_MIN_POINTS		script
 acacia-physics2d	Acacia.Engine	data_enum	CharacterControllerError			script
-acacia-physics2d	Acacia.Engine	data_enum	Collider2D			script
-acacia-physics2d	Acacia.Engine	data_enum	JointType2D			script
-acacia-physics2d	Acacia.Engine	data_enum	QueryShape2D			script
+acacia-physics2d	Acacia.Engine	data_enum	ColliderShape2D			script
+acacia-physics2d	Acacia.Engine	data_enum	JointKind2D			script
 acacia-physics2d	Acacia.Engine	data_enum	RigidbodyError			script
 acacia-physics2d	Acacia.Engine	enum	Interpolation			script
 acacia-physics2d	Acacia.Engine	enum	QueryTriggerMode2D			script
@@ -7477,15 +7472,6 @@ acacia-physics2d	Acacia.Engine	field	ContactPoint2D	normal		script
 acacia-physics2d	Acacia.Engine	field	ContactPoint2D	normal_impulse		script
 acacia-physics2d	Acacia.Engine	field	ContactPoint2D	penetration		script
 acacia-physics2d	Acacia.Engine	field	ContactPoint2D	position		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	anchor_a		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	anchor_b		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	body_a		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	body_b		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	break_force		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	break_torque		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	broken		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	enable_collision		script
-acacia-physics2d	Acacia.Engine	field	Joint2D	joint_type		script
 acacia-physics2d	Acacia.Engine	field	JointBrokenEvent2D	body_a		script
 acacia-physics2d	Acacia.Engine	field	JointBrokenEvent2D	body_b		script
 acacia-physics2d	Acacia.Engine	field	JointBrokenEvent2D	breaking_force		script
@@ -7508,13 +7494,76 @@ acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	entity_a		script
 acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	entity_b		script
 acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	phase		script
 acacia-physics2d	Acacia.Engine	method	CharacterController2D	move_by	ctx|fallible	script
-acacia-physics2d	Acacia.Engine	method	Collider2D	capsule	assoc	script
-acacia-physics2d	Acacia.Engine	method	Collider2D	circle	assoc	script
-acacia-physics2d	Acacia.Engine	method	Collider2D	edge	assoc	script
-acacia-physics2d	Acacia.Engine	method	Collider2D	is_valid_edge	assoc	script
-acacia-physics2d	Acacia.Engine	method	Collider2D	polygon	assoc	script
-acacia-physics2d	Acacia.Engine	method	Collider2D	rect	assoc	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	contact_skin	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	density	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	filter	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	friction	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	friction_combine	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	is_trigger	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	offset	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	restitution	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	restitution_combine	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_contact_skin	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_density	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_filter	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_friction	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_friction_combine	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_is_trigger	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_offset	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_restitution	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_restitution_combine	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	set_shape	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	shape	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_contact_skin	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_density	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_filter	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_friction	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_friction_combine	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_is_trigger	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_offset	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_restitution	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_restitution_combine	self	script
+acacia-physics2d	Acacia.Engine	method	Collider2D	with_shape	self	script
 acacia-physics2d	Acacia.Engine	method	CollisionEvent2D	contacts	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	anchor_a	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	anchor_b	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	body_a	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	body_b	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	break_force	self|fallible	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	break_torque	self|fallible	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	broken	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	enable_collision	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	kind	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	set_anchor_a	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	set_anchor_b	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	set_body_a	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	set_body_b	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	set_break_force	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	set_break_torque	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	set_enable_collision	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	set_kind	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	with_anchor_a	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	with_anchor_b	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	with_body_a	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	with_body_b	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	with_break_force	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	with_break_torque	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	with_enable_collision	self	script
+acacia-physics2d	Acacia.Engine	method	Joint2D	with_kind	self	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	box_cast	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	check_box	ctx	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	check_circle	ctx	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	check_point	ctx	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	circle_cast	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	depenetration	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	get_gravity	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	overlap_box	ctx	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	overlap_circle	ctx	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	point_inside	ctx	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	raycast	ctx|fallible	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	raycast_all	ctx	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	set_gravity	ctx	script
+acacia-physics2d	Acacia.Engine	method	Physics2D	shape_cast	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_force	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_force_at_position	ctx|fallible	script
 acacia-physics2d	Acacia.Engine	method	Rigidbody2D	add_impulse	ctx|fallible	script
@@ -7560,32 +7609,31 @@ acacia-physics2d	Acacia.Engine	method	Rigidbody2D	world_id	self	script
 acacia-physics2d	Acacia.Engine	struct	CollisionEvent2D			script
 acacia-physics2d	Acacia.Engine	struct	JointBrokenEvent2D		pub_fields=joint_entity,body_a,body_b,breaking_force,breaking_torque	script
 acacia-physics2d	Acacia.Engine	struct	JointMotor		pub_fields=target_velocity,target_position,stiffness,damping,max_force	script
+acacia-physics2d	Acacia.Engine	struct	Physics2D			script
 acacia-physics2d	Acacia.Engine	struct	PhysicsHit2D		pub_fields=entity,point,normal,distance	script
 acacia-physics2d	Acacia.Engine	struct	PhysicsOverlap2D		pub_fields=entity	script
 acacia-physics2d	Acacia.Engine	struct	PhysicsQueryFilter2D		pub_fields=layers,trigger_mode,ignore	script
 acacia-physics2d	Acacia.Engine	struct	Rigidbody2D			script
 acacia-physics2d	Acacia.Engine	struct	TriggerEvent2D		pub_fields=entity_a,entity_b,phase	script
 acacia-physics2d	Acacia.Engine	type_alias	CharacterController2D		alias_of=acacia-physics-core::CharacterController|alias_kind=struct|pub_fields=shape,skin_width,slope_limit,step_height,snap_to_ground,layers,max_iterations,is_grounded,ground_normal,velocity,ground_entity	script
+acacia-physics2d	Acacia.Engine	type_alias	Collider2D		alias_of=acacia-physics-core::Collider|alias_kind=struct	script
 acacia-physics2d	Acacia.Engine	type_alias	ContactPoint2D		alias_of=acacia-physics-core::ContactPoint|alias_kind=struct|pub_fields=position,normal,penetration,normal_impulse	script
-acacia-physics2d	Acacia.Engine	type_alias	Joint2D		alias_of=acacia-physics-core::Joint|alias_kind=struct|pub_fields=body_a,body_b,joint_type,anchor_a,anchor_b,break_force,break_torque,enable_collision,broken	script
+acacia-physics2d	Acacia.Engine	type_alias	Joint2D		alias_of=acacia-physics-core::Joint|alias_kind=struct	script
 acacia-physics2d	Acacia.Engine	variant	CharacterControllerError	DeadNode	unit	script
 acacia-physics2d	Acacia.Engine	variant	CharacterControllerError	MissingMotionBuffer	unit	script
 acacia-physics2d	Acacia.Engine	variant	CharacterControllerError	NotFinite	data	script
-acacia-physics2d	Acacia.Engine	variant	Collider2D	Box	data	script
-acacia-physics2d	Acacia.Engine	variant	Collider2D	Capsule	data	script
-acacia-physics2d	Acacia.Engine	variant	Collider2D	Circle	data	script
-acacia-physics2d	Acacia.Engine	variant	Collider2D	Edge	data	script
-acacia-physics2d	Acacia.Engine	variant	Collider2D	Polygon	data	script
+acacia-physics2d	Acacia.Engine	variant	ColliderShape2D	Box	data	script
+acacia-physics2d	Acacia.Engine	variant	ColliderShape2D	Capsule	data	script
+acacia-physics2d	Acacia.Engine	variant	ColliderShape2D	Circle	data	script
+acacia-physics2d	Acacia.Engine	variant	ColliderShape2D	Edge	data	script
+acacia-physics2d	Acacia.Engine	variant	ColliderShape2D	Polygon	data	script
 acacia-physics2d	Acacia.Engine	variant	Interpolation	Interpolate	unit	script
 acacia-physics2d	Acacia.Engine	variant	Interpolation	None	unit	script
-acacia-physics2d	Acacia.Engine	variant	JointType2D	Distance	data	script
-acacia-physics2d	Acacia.Engine	variant	JointType2D	Fixed	unit	script
-acacia-physics2d	Acacia.Engine	variant	JointType2D	Prismatic	data	script
-acacia-physics2d	Acacia.Engine	variant	JointType2D	Revolute	data	script
-acacia-physics2d	Acacia.Engine	variant	JointType2D	Spring	data	script
-acacia-physics2d	Acacia.Engine	variant	QueryShape2D	Box	data	script
-acacia-physics2d	Acacia.Engine	variant	QueryShape2D	Capsule	data	script
-acacia-physics2d	Acacia.Engine	variant	QueryShape2D	Circle	data	script
+acacia-physics2d	Acacia.Engine	variant	JointKind2D	Distance	data	script
+acacia-physics2d	Acacia.Engine	variant	JointKind2D	Fixed	unit	script
+acacia-physics2d	Acacia.Engine	variant	JointKind2D	Prismatic	data	script
+acacia-physics2d	Acacia.Engine	variant	JointKind2D	Revolute	data	script
+acacia-physics2d	Acacia.Engine	variant	JointKind2D	Spring	data	script
 acacia-physics2d	Acacia.Engine	variant	QueryTriggerMode2D	Collide	unit	script
 acacia-physics2d	Acacia.Engine	variant	QueryTriggerMode2D	Ignore	unit	script
 acacia-physics2d	Acacia.Engine	variant	QueryTriggerMode2D	Only	unit	script
@@ -7598,25 +7646,21 @@ acacia-physics2d	Acacia.Engine	variant	RigidbodyError	MissingPhysicsWorld	unit	s
 acacia-physics2d	Acacia.Engine	variant	RigidbodyError	MissingRigidbody	unit	script
 acacia-physics2d	Acacia.Engine	variant	RigidbodyError	NotFinite	data	script
 acacia-physics2d	Acacia.Engine	variant	RigidbodyError	ZeroRotation	data	script
-acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Box	half_extents		script
-acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Capsule	half_height		script
-acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Capsule	radius		script
-acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Circle	radius		script
-acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Edge	points		script
-acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Polygon	vertices		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Distance	max_distance		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Prismatic	axis		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Prismatic	limits		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Prismatic	motor		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Revolute	limits		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Revolute	motor		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Spring	damping		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Spring	rest_length		script
-acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Spring	stiffness		script
-acacia-physics2d	Acacia.Engine	variant_field	QueryShape2D::Box	half_extents		script
-acacia-physics2d	Acacia.Engine	variant_field	QueryShape2D::Capsule	half_height		script
-acacia-physics2d	Acacia.Engine	variant_field	QueryShape2D::Capsule	radius		script
-acacia-physics2d	Acacia.Engine	variant_field	QueryShape2D::Circle	radius		script
+acacia-physics2d	Acacia.Engine	variant_field	ColliderShape2D::Box	half_extents		script
+acacia-physics2d	Acacia.Engine	variant_field	ColliderShape2D::Capsule	half_height		script
+acacia-physics2d	Acacia.Engine	variant_field	ColliderShape2D::Capsule	radius		script
+acacia-physics2d	Acacia.Engine	variant_field	ColliderShape2D::Circle	radius		script
+acacia-physics2d	Acacia.Engine	variant_field	ColliderShape2D::Edge	points		script
+acacia-physics2d	Acacia.Engine	variant_field	ColliderShape2D::Polygon	vertices		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Distance	max_distance		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Prismatic	axis		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Prismatic	limits		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Prismatic	motor		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Revolute	limits		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Revolute	motor		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Spring	damping		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Spring	rest_length		script
+acacia-physics2d	Acacia.Engine	variant_field	JointKind2D::Spring	stiffness		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	CENTER_OF_MASS		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	CHARACTER_SHAPE		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	COLLIDER_AABBS		script
@@ -7628,8 +7672,8 @@ acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	JOINT_LIMITS		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	SLEEPING_STATE		script
 acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	VELOCITY_VECTORS		script
 acacia-physics3d	Acacia.Engine	data_enum	CharacterControllerError			script
-acacia-physics3d	Acacia.Engine	data_enum	Collider3D			script
-acacia-physics3d	Acacia.Engine	data_enum	QueryShape3D			script
+acacia-physics3d	Acacia.Engine	data_enum	ColliderShape3D			script
+acacia-physics3d	Acacia.Engine	data_enum	JointKind3D			script
 acacia-physics3d	Acacia.Engine	data_enum	RigidbodyError			script
 acacia-physics3d	Acacia.Engine	enum	QueryTriggerMode3D			script
 acacia-physics3d	Acacia.Engine	field	CharacterController3D	ground_entity		script
@@ -7671,15 +7715,83 @@ acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	entity_a		script
 acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	entity_b		script
 acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	phase		script
 acacia-physics3d	Acacia.Engine	method	CharacterController3D	move_by	ctx|fallible	script
-acacia-physics3d	Acacia.Engine	method	Collider3D	capsule	assoc	script
-acacia-physics3d	Acacia.Engine	method	Collider3D	cone	assoc	script
-acacia-physics3d	Acacia.Engine	method	Collider3D	convex_hull	assoc	script
-acacia-physics3d	Acacia.Engine	method	Collider3D	cuboid	assoc	script
-acacia-physics3d	Acacia.Engine	method	Collider3D	cylinder	assoc	script
-acacia-physics3d	Acacia.Engine	method	Collider3D	heightfield	assoc	script
-acacia-physics3d	Acacia.Engine	method	Collider3D	mesh	assoc	script
-acacia-physics3d	Acacia.Engine	method	Collider3D	sphere	assoc	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	contact_skin	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	density	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	filter	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	friction	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	friction_combine	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	is_trigger	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	offset	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	restitution	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	restitution_combine	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_contact_skin	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_density	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_filter	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_friction	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_friction_combine	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_is_trigger	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_offset	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_restitution	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_restitution_combine	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	set_shape	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	shape	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_contact_skin	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_density	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_filter	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_friction	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_friction_combine	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_is_trigger	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_offset	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_restitution	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_restitution_combine	self	script
+acacia-physics3d	Acacia.Engine	method	Collider3D	with_shape	self	script
 acacia-physics3d	Acacia.Engine	method	CollisionEvent3D	contacts	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	anchor_a	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	anchor_b	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	body_a	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	body_b	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	break_force	self|fallible	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	break_torque	self|fallible	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	broken	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	enable_collision	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	kind	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	set_anchor_a	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	set_anchor_b	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	set_body_a	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	set_body_b	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	set_break_force	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	set_break_torque	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	set_enable_collision	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	set_kind	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	with_anchor_a	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	with_anchor_b	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	with_body_a	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	with_body_b	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	with_break_force	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	with_break_torque	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	with_enable_collision	self	script
+acacia-physics3d	Acacia.Engine	method	Joint3D	with_kind	self	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	box_cast	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	capsule_cast	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	check_box	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	check_capsule	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	check_point	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	check_sphere	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	debug_draw	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	debug_flags	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	depenetration	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	gravity	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	overlap_box	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	overlap_capsule	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	overlap_sphere	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	point_inside	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	raycast	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	raycast_all	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	set_debug_draw	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	set_debug_flags	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	set_gravity	ctx	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	shape_cast	ctx|fallible	script
+acacia-physics3d	Acacia.Engine	method	Physics3D	sphere_cast	ctx|fallible	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	all	assoc	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	bits	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	complement	self	script
@@ -7745,6 +7857,7 @@ acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_linear_damping	self	scrip
 acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_mass_override	self	script
 acacia-physics3d	Acacia.Engine	struct	CollisionEvent3D			script
 acacia-physics3d	Acacia.Engine	struct	JointBrokenEvent3D		pub_fields=joint_entity,body_a,body_b,breaking_force,breaking_torque	script
+acacia-physics3d	Acacia.Engine	struct	Physics3D			script
 acacia-physics3d	Acacia.Engine	struct	PhysicsDebugFlags			script
 acacia-physics3d	Acacia.Engine	struct	PhysicsHit3D		pub_fields=entity,point,normal,distance	script
 acacia-physics3d	Acacia.Engine	struct	PhysicsOverlap3D		pub_fields=entity	script
@@ -7752,21 +7865,26 @@ acacia-physics3d	Acacia.Engine	struct	PhysicsQueryFilter3D		pub_fields=layers,tr
 acacia-physics3d	Acacia.Engine	struct	Rigidbody3D			script
 acacia-physics3d	Acacia.Engine	struct	TriggerEvent3D		pub_fields=entity_a,entity_b,phase	script
 acacia-physics3d	Acacia.Engine	type_alias	CharacterController3D		alias_of=acacia-physics-core::CharacterController|alias_kind=struct|pub_fields=shape,skin_width,slope_limit,step_height,snap_to_ground,layers,max_iterations,is_grounded,ground_normal,velocity,ground_entity	script
+acacia-physics3d	Acacia.Engine	type_alias	Collider3D		alias_of=acacia-physics-core::Collider|alias_kind=struct	script
 acacia-physics3d	Acacia.Engine	type_alias	ContactPoint3D		alias_of=acacia-physics-core::ContactPoint|alias_kind=struct|pub_fields=position,normal,penetration,normal_impulse	script
+acacia-physics3d	Acacia.Engine	type_alias	Joint3D		alias_of=acacia-physics-core::Joint|alias_kind=struct	script
 acacia-physics3d	Acacia.Engine	variant	CharacterControllerError	DeadNode	unit	script
 acacia-physics3d	Acacia.Engine	variant	CharacterControllerError	MissingMotionBuffer	unit	script
 acacia-physics3d	Acacia.Engine	variant	CharacterControllerError	NotFinite	data	script
-acacia-physics3d	Acacia.Engine	variant	Collider3D	Box	data	script
-acacia-physics3d	Acacia.Engine	variant	Collider3D	Capsule	data	script
-acacia-physics3d	Acacia.Engine	variant	Collider3D	Cone	data	script
-acacia-physics3d	Acacia.Engine	variant	Collider3D	ConvexHull	data	script
-acacia-physics3d	Acacia.Engine	variant	Collider3D	Cylinder	data	script
-acacia-physics3d	Acacia.Engine	variant	Collider3D	Heightfield	data	script
-acacia-physics3d	Acacia.Engine	variant	Collider3D	Mesh	data	script
-acacia-physics3d	Acacia.Engine	variant	Collider3D	Sphere	data	script
-acacia-physics3d	Acacia.Engine	variant	QueryShape3D	Box	data	script
-acacia-physics3d	Acacia.Engine	variant	QueryShape3D	Capsule	data	script
-acacia-physics3d	Acacia.Engine	variant	QueryShape3D	Sphere	data	script
+acacia-physics3d	Acacia.Engine	variant	ColliderShape3D	Box	data	script
+acacia-physics3d	Acacia.Engine	variant	ColliderShape3D	Capsule	data	script
+acacia-physics3d	Acacia.Engine	variant	ColliderShape3D	Cone	data	script
+acacia-physics3d	Acacia.Engine	variant	ColliderShape3D	ConvexHull	data	script
+acacia-physics3d	Acacia.Engine	variant	ColliderShape3D	Cylinder	data	script
+acacia-physics3d	Acacia.Engine	variant	ColliderShape3D	Heightfield	data	script
+acacia-physics3d	Acacia.Engine	variant	ColliderShape3D	Mesh	data	script
+acacia-physics3d	Acacia.Engine	variant	ColliderShape3D	Sphere	data	script
+acacia-physics3d	Acacia.Engine	variant	JointKind3D	Fixed	unit	script
+acacia-physics3d	Acacia.Engine	variant	JointKind3D	Prismatic	data	script
+acacia-physics3d	Acacia.Engine	variant	JointKind3D	Revolute	data	script
+acacia-physics3d	Acacia.Engine	variant	JointKind3D	Rope	data	script
+acacia-physics3d	Acacia.Engine	variant	JointKind3D	Spherical	data	script
+acacia-physics3d	Acacia.Engine	variant	JointKind3D	Spring	data	script
 acacia-physics3d	Acacia.Engine	variant	QueryTriggerMode3D	Collide	unit	script
 acacia-physics3d	Acacia.Engine	variant	QueryTriggerMode3D	Ignore	unit	script
 acacia-physics3d	Acacia.Engine	variant	QueryTriggerMode3D	Only	unit	script
@@ -7779,23 +7897,32 @@ acacia-physics3d	Acacia.Engine	variant	RigidbodyError	MissingPhysicsWorld	unit	s
 acacia-physics3d	Acacia.Engine	variant	RigidbodyError	MissingRigidbody	unit	script
 acacia-physics3d	Acacia.Engine	variant	RigidbodyError	NotFinite	data	script
 acacia-physics3d	Acacia.Engine	variant	RigidbodyError	ZeroRotation	data	script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Box	half_extents		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Capsule	half_height		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Capsule	radius		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Cone	half_height		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Cone	radius		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::ConvexHull	points		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Cylinder	half_height		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Cylinder	radius		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Heightfield	heights		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Heightfield	scale		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Mesh	indices		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Mesh	vertices		script
-acacia-physics3d	Acacia.Engine	variant_field	Collider3D::Sphere	radius		script
-acacia-physics3d	Acacia.Engine	variant_field	QueryShape3D::Box	half_extents		script
-acacia-physics3d	Acacia.Engine	variant_field	QueryShape3D::Capsule	half_height		script
-acacia-physics3d	Acacia.Engine	variant_field	QueryShape3D::Capsule	radius		script
-acacia-physics3d	Acacia.Engine	variant_field	QueryShape3D::Sphere	radius		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Box	half_extents		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Capsule	half_height		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Capsule	radius		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Cone	half_height		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Cone	radius		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::ConvexHull	points		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Cylinder	half_height		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Cylinder	radius		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Heightfield	heights		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Heightfield	scale		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Mesh	indices		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Mesh	vertices		script
+acacia-physics3d	Acacia.Engine	variant_field	ColliderShape3D::Sphere	radius		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Prismatic	axis		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Prismatic	limits		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Prismatic	motor		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Revolute	axis		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Revolute	limits		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Revolute	motor		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Rope	max_distance		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Rope	min_distance		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Spherical	swing_limit		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Spherical	twist_limits		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Spring	damping		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Spring	rest_length		script
+acacia-physics3d	Acacia.Engine	variant_field	JointKind3D::Spring	stiffness		script
 acacia-post	Acacia.Engine	enum	AntiAliasingMode			script
 acacia-post	Acacia.Engine	enum	ColorGradingMode			script
 acacia-post	Acacia.Engine	enum	TemporalAntiAliasingQuality			script
@@ -8904,8 +9031,7 @@ acacia-terrain	Acacia.Engine	method	Terrain2D	with_world_space_uv	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	world_space_uv	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	clipmap_base_resolution	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	clipmap_levels	self	script
-acacia-terrain	Acacia.Engine	method	Terrain3D	collision_group_filter	self|fallible	script
-acacia-terrain	Acacia.Engine	method	Terrain3D	collision_group_membership	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	collision_filter	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	collision_resolution	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	create_tile	ctx|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	friction	self|fallible	script

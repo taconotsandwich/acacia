@@ -7,14 +7,12 @@ use glam::{Quat, Vec3};
 use crate::components::Rigidbody3D;
 use crate::resources::{ForceBuffer3D, ForceEntry3D, PhysicsWorld3D};
 
-mod backend;
-
-use backend::{Bodies, Body};
+use crate::test_support::{Body, TestBackend};
 
 /// Give `harness` a physics world whose backend has built the bodies in
 /// `built`, and the force buffer.
 fn add_physics(harness: &mut ScriptHarness, built: &[(Entity, Body)]) {
-    let mut bodies = Bodies::default();
+    let mut bodies = TestBackend::default();
     bodies.bodies.extend(built.iter().copied());
     harness.insert_resource(PhysicsWorld3D::from_backend(Box::new(bodies)));
     harness.insert_resource(ForceBuffer3D::new());
@@ -28,7 +26,7 @@ fn built_body(harness: &mut ScriptHarness, entity: Entity) -> Body {
             .expect("the harness has a physics world");
         physics
             .backend_as_any()
-            .downcast_ref::<Bodies>()
+            .downcast_ref::<TestBackend>()
             .and_then(|bodies| bodies.bodies.get(&entity).copied())
             .expect("the body is built")
     })

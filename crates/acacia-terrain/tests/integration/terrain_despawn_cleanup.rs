@@ -13,7 +13,7 @@ use acacia_ecs::Transform3D;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
-use acacia_physics3d::{Collider3D, ColliderProps3D};
+use acacia_physics3d::Collider3D;
 use acacia_terrain::engine::terrain3d::{
     TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data,
 };
@@ -29,7 +29,6 @@ fn register_components(world: &mut World) {
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider3D");
-    world.register_component::<ColliderProps3D>("ColliderProps3D");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Children>("Children");
@@ -61,8 +60,10 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
         tile_path_prefix: String::new(),
     });
     let handle = Handle::<TerrainData>::new(AssetId::new());

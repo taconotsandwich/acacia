@@ -5,7 +5,7 @@ mod physics_backend;
 
 use acacia_core::Entity;
 use acacia_physics_rapier::dim2::RapierCore;
-use acacia_physics2d::components::{Collider2D, ColliderProps2D};
+use acacia_physics2d::components::Collider2D;
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
 use acacia_physics2d::queries::{PhysicsQueryFilter2D, QueryTriggerMode2D};
 use glam::Vec2;
@@ -73,14 +73,8 @@ impl RapierBackend2D {
         self.core.remove_collider(entity);
     }
 
-    fn insert_own_collider(
-        &mut self,
-        entity: Entity,
-        body_handle: RigidBodyHandle,
-        shape: &Collider2D,
-        props: Option<&ColliderProps2D>,
-    ) {
-        if let Some(rapier_col) = build_rapier_collider(shape, props) {
+    fn insert_own_collider(&mut self, entity: Entity, body_handle: RigidBodyHandle, collider: &Collider2D) {
+        if let Some(rapier_col) = build_rapier_collider(collider) {
             self.core.insert_collider(entity, rapier_col, body_handle);
         }
     }

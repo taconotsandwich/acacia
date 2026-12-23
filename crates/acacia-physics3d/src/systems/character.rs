@@ -7,20 +7,20 @@ use acacia_physics_core::{
 };
 use glam::{Quat, Vec3};
 
-use crate::components::{CharacterController3D, CharacterShape3D};
-use crate::queries::{PhysicsQueryFilter3D, QueryShape3D};
+use crate::components::{CharacterController3D, CharacterShape3D, ColliderShape3D};
+use crate::queries::PhysicsQueryFilter3D;
 use crate::resources::PhysicsWorld3D;
 
 pub use acacia_physics_core::MAX_DEPENETRATION_PER_FRAME;
 
 #[doc(hidden)]
-pub fn shape_to_query(shape: &CharacterShape3D) -> QueryShape3D {
+pub fn shape_to_query(shape: &CharacterShape3D) -> ColliderShape3D {
     match shape {
-        CharacterShape3D::Capsule { half_height, radius } => QueryShape3D::Capsule {
+        CharacterShape3D::Capsule { half_height, radius } => ColliderShape3D::Capsule {
             half_height: *half_height,
             radius: *radius,
         },
-        CharacterShape3D::Box { half_extents } => QueryShape3D::Box {
+        CharacterShape3D::Box { half_extents } => ColliderShape3D::Box {
             half_extents: *half_extents,
         },
     }
@@ -48,7 +48,7 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
         ignore: Option<Entity>,
     ) -> Vec3 {
         self.0.depenetration(
-            shape_to_query(shape),
+            &shape_to_query(shape),
             position,
             Quat::IDENTITY,
             skin_width,
@@ -67,7 +67,7 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
     ) -> Option<CharacterHit<Vec3>> {
         self.0
             .shape_cast(
-                shape_to_query(shape),
+                &shape_to_query(shape),
                 origin,
                 Quat::IDENTITY,
                 direction,

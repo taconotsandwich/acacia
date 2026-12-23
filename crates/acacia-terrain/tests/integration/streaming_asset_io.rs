@@ -144,8 +144,10 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
             collision_resolution: 0,
             friction: 1.0,
             restitution: 0.0,
-            collision_groups_membership: u32::MAX,
-            collision_groups_filter: u32::MAX,
+            collision_filter: acacia_ecs::CollisionFilter {
+                membership: u32::MAX,
+                mask: u32::MAX,
+            },
             tile_path_prefix: "world".to_string(),
         });
     let terrain_data_handle = Handle::<TerrainData>::new(AssetId::new());
@@ -261,8 +263,10 @@ fn streaming_handles_missing_tile_blob_gracefully() {
             collision_resolution: 0,
             friction: 1.0,
             restitution: 0.0,
-            collision_groups_membership: u32::MAX,
-            collision_groups_filter: u32::MAX,
+            collision_filter: acacia_ecs::CollisionFilter {
+                membership: u32::MAX,
+                mask: u32::MAX,
+            },
             tile_path_prefix: "no-such-terrain".to_string(),
         });
     let handle = Handle::<TerrainData>::new(AssetId::new());

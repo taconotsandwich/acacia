@@ -51,8 +51,10 @@ fn flat_terrain_data() -> TerrainData {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
         tile_path_prefix: String::new(),
     })
 }
@@ -184,8 +186,10 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
             collision_resolution: 0,
             friction: 1.0,
             restitution: 0.0,
-            collision_groups_membership: u32::MAX,
-            collision_groups_filter: u32::MAX,
+            collision_filter: acacia_ecs::CollisionFilter {
+                membership: u32::MAX,
+                mask: u32::MAX,
+            },
             tile_path_prefix: String::new(),
         });
     let data_handle = Handle::<TerrainData>::new(AssetId::new());

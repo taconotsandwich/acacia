@@ -6,35 +6,45 @@ pub struct FfiColliderProps2D {
     pub collision_membership: u32,
     pub collision_mask: u32,
     pub offset: Vec2,
+    pub friction: f32,
+    pub restitution: f32,
     pub density: f32,
     pub contact_skin: f32,
     pub is_trigger: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiCircleCollider2D {
-    pub radius: f32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiBoxCollider2D {
-    pub half_extents: Vec2,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiCapsuleCollider2D {
-    pub half_height: f32,
-    pub radius: f32,
+    pub friction_combine: u8,
+    pub restitution_combine: u8,
+    pub pad0: u8,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiJointType2D(pub u8);
+pub struct FfiColliderShapeKind2D(pub u8);
 
-impl FfiJointType2D {
+impl FfiColliderShapeKind2D {
+    pub const CIRCLE: Self = Self(0);
+    pub const BOX: Self = Self(1);
+    pub const CAPSULE: Self = Self(2);
+    pub const POLYGON: Self = Self(3);
+    pub const EDGE: Self = Self(4);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiColliderShape2D {
+    pub kind: FfiColliderShapeKind2D,
+    pub pad0: u8,
+    pub pad1: u8,
+    pub pad2: u8,
+    pub radius: f32,
+    pub half_height: f32,
+    pub half_extents: Vec2,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiJointKind2D(pub u8);
+
+impl FfiJointKind2D {
     pub const FIXED: Self = Self(0);
     pub const REVOLUTE: Self = Self(1);
     pub const PRISMATIC: Self = Self(2);
@@ -45,24 +55,31 @@ impl FfiJointType2D {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiJoint2D {
-    pub connected_entity: u64,
-    pub joint_type: FfiJointType2D,
-    pub anchor_a_x: f32,
-    pub anchor_a_y: f32,
-    pub anchor_b_x: f32,
-    pub anchor_b_y: f32,
-    pub axis_x: f32,
-    pub axis_y: f32,
+    pub body_a: u64,
+    pub body_b: u64,
+    pub anchor_a: Vec2,
+    pub anchor_b: Vec2,
+    pub axis: Vec2,
     pub min_limit: f32,
     pub max_limit: f32,
+    pub motor_target_velocity: f32,
+    pub motor_target_position: f32,
+    pub motor_stiffness: f32,
+    pub motor_damping: f32,
+    pub motor_max_force: f32,
+    pub rest_length: f32,
     pub stiffness: f32,
     pub damping: f32,
-    pub max_force: f32,
     pub break_force: f32,
     pub break_torque: f32,
-    pub enable_collision: u8,
+    pub kind: FfiJointKind2D,
     pub has_limits: u8,
     pub has_motor: u8,
+    pub has_break_force: u8,
+    pub has_break_torque: u8,
+    pub enable_collision: u8,
+    pub broken: u8,
+    pub pad0: u8,
 }
 
 #[repr(C)]
@@ -84,17 +101,6 @@ pub struct FfiRaycastHit2DFfi {
     pub distance: f32,
     pub _padding: u32,
     pub entity: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiQueryShape2DFfi {
-    pub kind: u8,
-    pub pad0: u8,
-    pub pad1: u8,
-    pub pad2: u8,
-    pub a: f32,
-    pub b: f32,
 }
 
 #[repr(C)]

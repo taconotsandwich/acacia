@@ -11,6 +11,7 @@
 //! here on the foundation branch.
 
 use acacia_core::{Asset, HeightmapFormat, Resource};
+use acacia_ecs::CollisionFilter;
 use glam::UVec2;
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
@@ -56,15 +57,13 @@ pub struct TerrainData {
     /// `heightmap_resolution / 2`.
     pub(crate) collision_resolution: u32,
     /// Per-terrain friction coefficient written onto the
-    /// [`acacia_physics3d::ColliderProps3D`] component when the
+    /// [`acacia_physics3d::Collider3D`] component when the
     /// streaming/physics sync system inserts the collider. Default `1.0`.
     pub(crate) friction: f32,
     /// Per-terrain restitution (bounciness) coefficient. Default `0.0`.
     pub(crate) restitution: f32,
-    /// Membership bits copied into each terrain collider's collision filter.
-    pub(crate) collision_groups_membership: u32,
-    /// Accepted membership bits copied into each terrain collider's collision filter.
-    pub(crate) collision_groups_filter: u32,
+    /// Collision filter copied onto each terrain tile collider.
+    pub(crate) collision_filter: CollisionFilter,
     /// Catalog-key prefix used to resolve a tile's `.terrain-tile` blob.
     pub(crate) tile_path_prefix: String,
 }

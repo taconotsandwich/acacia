@@ -31,7 +31,7 @@ pub trait PhysicsVector:
 {
     const ZERO: Self;
     const UP: Self;
-    const COLLIDER_PROPS_NAME: &'static str;
+    const COLLIDER_NAME: &'static str;
     const CHARACTER_CONTROLLER_NAME: &'static str;
     const JOINT_NAME: &'static str;
 
@@ -49,7 +49,7 @@ pub trait PhysicsVector:
 impl PhysicsVector for Vec2 {
     const ZERO: Self = Vec2::ZERO;
     const UP: Self = Vec2::Y;
-    const COLLIDER_PROPS_NAME: &'static str = "ColliderProps2D";
+    const COLLIDER_NAME: &'static str = "Collider2D";
     const CHARACTER_CONTROLLER_NAME: &'static str = "CharacterController2D";
     const JOINT_NAME: &'static str = "Joint2D";
 
@@ -83,7 +83,7 @@ impl PhysicsVector for Vec2 {
 impl PhysicsVector for Vec3 {
     const ZERO: Self = Vec3::ZERO;
     const UP: Self = Vec3::Y;
-    const COLLIDER_PROPS_NAME: &'static str = "ColliderProps3D";
+    const COLLIDER_NAME: &'static str = "Collider3D";
     const CHARACTER_CONTROLLER_NAME: &'static str = "CharacterController3D";
     const JOINT_NAME: &'static str = "Joint3D";
 

@@ -9,7 +9,7 @@ use acacia_core::BodyType;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::rigidbody::{
     acacia_rigidbody3d_get_center_of_mass, acacia_rigidbody3d_get_mass, acacia_rigidbody3d_is_sleeping,
     acacia_rigidbody3d_move_position, acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_sleep,
@@ -38,24 +38,12 @@ fn make_global(pos: Vec3) -> WorldTransform3D {
 /// Give `e` the rigidbody and build its physics body from neutral components --
 /// the same path `physics_sync_3d` uses -- so these tests never touch rapier
 /// types.
-fn sync_body(
-    world: &mut World,
-    e: acacia_core::Entity,
-    rb: Rigidbody3D,
-    pos: Vec3,
-    collider: Option<Collider3D>,
-    props: Option<ColliderProps3D>,
-) {
+fn sync_body(world: &mut World, e: acacia_core::Entity, rb: Rigidbody3D, pos: Vec3, collider: Option<Collider3D>) {
     let config = PhysicsSettings3D::default();
     world.add_component(e, rb);
-    world.resource_mut::<PhysicsWorld3D>().sync_entity(
-        e,
-        &rb,
-        &make_global(pos),
-        collider.as_ref(),
-        props.as_ref(),
-        &config,
-    );
+    world
+        .resource_mut::<PhysicsWorld3D>()
+        .sync_entity(e, &rb, &make_global(pos), collider.as_ref(), &config);
 }
 
 fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
@@ -65,8 +53,14 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
         Rigidbody3D::default().with_body_type(BodyType::Kinematic),
         Vec3::ZERO,
         None,
-        None,
     );
+}
+
+/// A collider of a unit sphere with `density`.
+fn unit_sphere(density: f32) -> Collider3D {
+    Collider3D::default()
+        .with_shape(ColliderShape3D::Sphere { radius: 1.0 })
+        .with_density(density)
 }
 
 fn is_sleeping(entity: FfiEntity) -> u8 {
@@ -94,17 +88,7 @@ fn get_mass_prefers_live_physics_body() {
         // mass_override so the FFI must be reading the live body, not the
         // component.
         scope.with_mut(|world| {
-            sync_body(
-                world,
-                e,
-                Rigidbody3D::default(),
-                Vec3::ZERO,
-                Some(Collider3D::sphere(1.0)),
-                Some(ColliderProps3D {
-                    density: 2.0,
-                    ..ColliderProps3D::default()
-                }),
-            );
+            sync_body(world, e, Rigidbody3D::default(), Vec3::ZERO, Some(unit_sphere(2.0)));
         });
         scope.with_mut(|world| {
             world.add_component(e, Rigidbody3D::default().with_mass_override(Some(2.0)));
@@ -128,8 +112,7 @@ fn center_of_mass_reads_live_physics_body() {
                 e,
                 Rigidbody3D::default(),
                 Vec3::new(2.0, 3.0, 4.0),
-                Some(Collider3D::sphere(1.0)),
-                None,
+                Some(unit_sphere(1.0)),
             );
         });
 
@@ -150,7 +133,7 @@ fn sleep_and_wake_up_mutate_live_physics_body() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         scope.with_mut(|world| {
-            sync_body(world, e, Rigidbody3D::default(), Vec3::ZERO, None, None);
+            sync_body(world, e, Rigidbody3D::default(), Vec3::ZERO, None);
         });
 
         let sleep_status = acacia_rigidbody3d_sleep(entity);

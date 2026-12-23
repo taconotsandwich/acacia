@@ -17,7 +17,7 @@ fn ticking_app() -> App {
 fn spawn_floating(app: &mut App, pos: Vec2) -> Entity {
     let e = app.world.spawn();
     app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     app.world.insert(e, local(pos));
     app.world.insert(e, global(pos));
     e
@@ -72,24 +72,17 @@ fn a_disabled_collider_leaves_a_script_driven_simulation() {
 
 #[test]
 fn a_disabled_joint_on_a_body_leaves_the_simulation_and_returns_on_enable() {
-    use acacia_physics2d::components::{Joint2D, JointType2D};
+    use acacia_physics2d::components::{Joint2D, JointKind2D};
 
     let mut app = ticking_app();
     let body_a = spawn_floating(&mut app, Vec2::ZERO);
     let body_b = spawn_floating(&mut app, Vec2::new(2.0, 0.0));
     app.world.insert(
         body_b,
-        Joint2D {
-            body_a,
-            body_b,
-            joint_type: JointType2D::Fixed,
-            anchor_a: Vec2::ZERO,
-            anchor_b: Vec2::ZERO,
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+        Joint2D::default()
+            .with_body_a(body_a)
+            .with_body_b(body_b)
+            .with_kind(JointKind2D::Fixed),
     );
     app.update();
     app.update();
@@ -107,24 +100,17 @@ fn a_disabled_joint_on_a_body_leaves_the_simulation_and_returns_on_enable() {
 /// Spawn two floating bodies and a fixed `Joint2D` between them on a third
 /// entity that carries no body of its own.
 fn spawn_joint_on_its_own_entity(app: &mut App) -> Entity {
-    use acacia_physics2d::components::{Joint2D, JointType2D};
+    use acacia_physics2d::components::{Joint2D, JointKind2D};
 
     let body_a = spawn_floating(app, Vec2::ZERO);
     let body_b = spawn_floating(app, Vec2::new(2.0, 0.0));
     let joint = app.world.spawn();
     app.world.insert(
         joint,
-        Joint2D {
-            body_a,
-            body_b,
-            joint_type: JointType2D::Fixed,
-            anchor_a: Vec2::ZERO,
-            anchor_b: Vec2::ZERO,
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+        Joint2D::default()
+            .with_body_a(body_a)
+            .with_body_b(body_b)
+            .with_kind(JointKind2D::Fixed),
     );
     joint
 }

@@ -1,10 +1,12 @@
 use acacia_physics_rapier::dim2::{pose_from_pos_angle, vec2_from_rapier};
-use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
+use acacia_physics2d::components::ColliderShape2D;
+use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D};
 use glam::Vec2;
 use rapier2d::parry::query::ShapeCastOptions;
-use rapier2d::prelude::{Ball, Capsule, Cuboid, Ray, SharedShape};
+use rapier2d::prelude::{Ball, Cuboid, Ray};
 
 use super::super::RapierBackend2D;
+use super::super::builders::build_rapier_shape;
 
 pub(super) fn raycast(
     backend: &RapierBackend2D,
@@ -56,15 +58,18 @@ pub(super) fn raycast_all(
     hits
 }
 
+/// First hit of `shape` swept along `direction`; none when the shape has no
+/// rapier shape.
 pub(super) fn shape_cast(
     backend: &RapierBackend2D,
-    shape: QueryShape2D,
+    shape: &ColliderShape2D,
     origin: Vec2,
     angle: f32,
     direction: Vec2,
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
+    let shape = build_rapier_shape(shape)?;
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
     let pipeline = backend.core.query_pipeline(filter);
@@ -74,18 +79,7 @@ pub(super) fn shape_cast(
         ..Default::default()
     };
     let direction = acacia_physics_rapier::dim2::vec2_to_rapier(direction);
-    let (handle, hit) = match shape {
-        QueryShape2D::Circle { radius } => pipeline.cast_shape(&pose, direction, &Ball::new(radius), options)?,
-        QueryShape2D::Box { half_extents } => pipeline.cast_shape(
-            &pose,
-            direction,
-            &Cuboid::new(acacia_physics_rapier::dim2::vec2_to_rapier(half_extents)),
-            options,
-        )?,
-        QueryShape2D::Capsule { half_height, radius } => {
-            pipeline.cast_shape(&pose, direction, &Capsule::new_y(half_height, radius), options)?
-        }
-    };
+    let (handle, hit) = pipeline.cast_shape(&pose, direction, &*shape, options)?;
     let entity = backend.core.collider_to_entity.get(&handle).copied()?;
     Some(PhysicsHit2D {
         entity,
@@ -95,22 +89,22 @@ pub(super) fn shape_cast(
     })
 }
 
+/// Push that moves `shape` out of the colliders it overlaps; zero when the
+/// shape has no rapier shape.
 pub(super) fn depenetration(
     backend: &RapierBackend2D,
-    shape: QueryShape2D,
+    shape: &ColliderShape2D,
     origin: Vec2,
     angle: f32,
     skin_width: f32,
     query: PhysicsQueryFilter2D,
 ) -> Vec2 {
+    let Some(shared) = build_rapier_shape(shape) else {
+        return Vec2::ZERO;
+    };
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
     let pose = pose_from_pos_angle(origin, angle);
-    let shared: SharedShape = match shape {
-        QueryShape2D::Circle { radius } => SharedShape::ball(radius),
-        QueryShape2D::Box { half_extents } => SharedShape::cuboid(half_extents.x, half_extents.y),
-        QueryShape2D::Capsule { half_height, radius } => SharedShape::capsule_y(half_height, radius),
-    };
     backend.core.depenetrate_bvh(&shared, &pose, origin, skin_width, filter)
 }
 

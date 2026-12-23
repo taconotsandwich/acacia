@@ -67,24 +67,20 @@ pub fn custom_ref(key: &'static str) -> desc::FieldType {
     }
 }
 
-pub fn collider_props_fields(offset_ty: desc::FieldType) -> Vec<desc::FieldDescriptor> {
+/// Fields of a dimension's collider: the `shape` table, holding the shape
+/// `type` tag and the union of every shape's fields, then the properties every
+/// shape shares.
+pub fn collider_fields(
+    shape_fields: Vec<desc::FieldDescriptor>,
+    offset_ty: desc::FieldType,
+) -> Vec<desc::FieldDescriptor> {
     vec![
-        field("offset", "Offset", offset_ty),
+        field("shape", "Shape", desc::FieldType::Table { fields: shape_fields }),
         field("is_trigger", "Is Trigger", desc::FieldType::Bool),
-        field(
-            "material",
-            "Material",
-            desc::FieldType::Table {
-                fields: vec![
-                    field("friction", "Friction", desc::FieldType::F32),
-                    field("restitution", "Restitution", desc::FieldType::F32),
-                    combine_mode_field("friction_combine", "Friction Combine"),
-                    combine_mode_field("restitution_combine", "Restitution Combine"),
-                ],
-            },
-        ),
-        field("density", "Density", desc::FieldType::F32),
-        field("contact_skin", "Contact Skin", desc::FieldType::F32),
+        field("friction", "Friction", desc::FieldType::F32),
+        field("restitution", "Restitution", desc::FieldType::F32),
+        combine_mode_field("friction_combine", "Friction Combine"),
+        combine_mode_field("restitution_combine", "Restitution Combine"),
         field(
             "filter",
             "Collision Filter",
@@ -95,6 +91,9 @@ pub fn collider_props_fields(offset_ty: desc::FieldType) -> Vec<desc::FieldDescr
                 ],
             },
         ),
+        field("offset", "Offset", offset_ty),
+        field("density", "Density", desc::FieldType::F32),
+        field("contact_skin", "Contact Skin", desc::FieldType::F32),
     ]
 }
 

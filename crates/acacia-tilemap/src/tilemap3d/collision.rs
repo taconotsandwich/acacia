@@ -1,15 +1,17 @@
-//! Tilemap3D collision: one `Collider3D::Mesh` child entity per chunk.
+//! Tilemap3D collision: one `Collider3D` child entity per chunk, holding a
+//! `ColliderShape3D::Mesh`.
 //!
 //! Generation is opt-in like Tilemap2D's: it runs only for tilemaps whose
 //! entity carries a `Rigidbody3D`, and each chunk child resolves onto that
 //! body through the physics child-collider query. A child holds an identity
 //! `Transform3D`, the trimesh in tilemap-local space (the tilemap's
-//! scale baked in, since physics ignores body scale) and a copy of the
-//! tilemap's `ColliderProps3D`.
+//! scale baked in, since physics ignores body scale) and the settings of the
+//! tilemap's own `Collider3D`: trigger flag, surface, filter, offset, density
+//! and contact skin.
 //!
 //! [`ChunkColliderState`] on the tilemap records the revision each chunk was
 //! built at, so an edit replaces only the dirty chunk's child. A new tileset,
-//! scale, cell size, tile anchor or `ColliderProps3D` rebuilds every chunk. A
+//! scale, cell size, tile anchor or collider setting rebuilds every chunk. A
 //! tileset or mesh that is still loading keeps the colliders already there
 //! and retries next frame.
 //!

@@ -4,7 +4,7 @@ using TerrainComponent = Acacia.Engine.Terrain3D.Terrain3D;
 namespace ScriptTestAssembly;
 
 /// <summary>
-/// Reads the node's Terrain3D collider material and collision groups on
+/// Reads the node's Terrain3D collider material and collision filter on
 /// Start, so a test can compare them with the loaded TerrainData asset.
 /// </summary>
 public class TerrainPhysicsProbe : AcaciaScript, IStart
@@ -29,10 +29,11 @@ public class TerrainPhysicsProbe : AcaciaScript, IStart
         try
         {
             var terrain = TerrainComponent.Of(Entity);
+            var filter = terrain.CollisionFilter;
             Values[0] = terrain.Friction;
             Values[1] = terrain.Restitution;
-            Values[2] = terrain.CollisionGroupMembership;
-            Values[3] = terrain.CollisionGroupFilter;
+            Values[2] = filter.Membership.Value;
+            Values[3] = filter.Mask.Value;
             Flags |= Read;
         }
         catch (Exception e)

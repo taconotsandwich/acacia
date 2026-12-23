@@ -241,7 +241,7 @@ pub fn check_closure(crates: &[CrateScriptApi<'_>]) -> Vec<Violation> {
                     current_impl_is_script_relevant = is_script;
                     if is_script && let Some(rhs) = rhs_opt {
                         // Check generic arguments of a type alias rather than its
-                        // defining template path (e.g. `Joint<Vec2, JointType2D>`).
+                        // defining template path (e.g. `Joint<Vec2, JointKind2D>`).
                         if let Some(args) = extract_top_level_generics(rhs) {
                             check_fragment_types(
                                 args,

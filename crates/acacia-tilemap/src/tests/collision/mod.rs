@@ -22,8 +22,8 @@ fn merges_all_solid_10x10_into_one_box() {
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1, "expected exactly one merged box");
     let collider = world.get_component::<Collider2D>(kids[0]).expect("collider on child");
-    match &*collider {
-        Collider2D::Box { half_extents } => {
+    match collider.shape() {
+        ColliderShape2D::Box { half_extents } => {
             // tile_size 16 / ppu 100 = 0.16 per tile; 10 tiles → half = 5 tiles.
             assert!((half_extents.x - 5.0 * 0.16).abs() < 1e-5);
             assert!((half_extents.y - 5.0 * 0.16).abs() < 1e-5);
@@ -53,8 +53,8 @@ fn custom_shapes_emit_individual_polygons() {
     assert_eq!(kids.len(), 2, "two polygon children, no merge");
     for child in kids {
         let collider = world.get_component::<Collider2D>(child).unwrap();
-        match &*collider {
-            Collider2D::Polygon { vertices } => {
+        match collider.shape() {
+            ColliderShape2D::Polygon { vertices } => {
                 assert_eq!(vertices.len(), 3);
                 // Vertices scaled by 1/ppu = 1/100 → first vertex at (0, 0)
                 // remains (0, 0); last at (8/100, 16/100).
@@ -83,7 +83,7 @@ fn custom_shape_vertices_follow_cell_transforms() {
 
     let child = collider_children(&world, e).pop().expect("polygon child");
     let collider = world.get_component::<Collider2D>(child).unwrap();
-    let Collider2D::Polygon { vertices } = &*collider else {
+    let ColliderShape2D::Polygon { vertices } = collider.shape() else {
         panic!("expected transformed polygon");
     };
     let expected = [Vec2::new(0.16, 0.0), Vec2::new(0.16, 0.16), Vec2::new(0.0, 0.08)];
@@ -157,8 +157,8 @@ fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
     assert_eq!(kids.len(), 1, "one Full cell → one polygon child");
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
     assert_vec2_eq(pos, Vec2::ZERO, "cell (0,0) centre is the iso origin");
-    match &*world.get_component::<Collider2D>(kids[0]).unwrap() {
-        Collider2D::Polygon { vertices } => {
+    match world.get_component::<Collider2D>(kids[0]).unwrap().shape() {
+        ColliderShape2D::Polygon { vertices } => {
             assert_eq!(vertices.len(), 4);
             // The cell diamond, CCW: top, left, bottom, right.
             assert_vec2_eq(vertices[0], Vec2::new(0.0, 0.04), "top corner");
@@ -184,8 +184,8 @@ fn iso_merged_block_emits_single_parallelogram() {
     let pos = world.get_component::<Transform2D>(kids[0]).unwrap().local_position();
     // Centroid = iso image of the grid-rect centre (0.5, 0.5).
     assert_vec2_eq(pos, Vec2::new(0.0, -0.04), "merged block centroid");
-    match &*world.get_component::<Collider2D>(kids[0]).unwrap() {
-        Collider2D::Polygon { vertices } => {
+    match world.get_component::<Collider2D>(kids[0]).unwrap().shape() {
+        ColliderShape2D::Polygon { vertices } => {
             assert_eq!(vertices.len(), 4);
             // A 2x2 grid block maps to a double-size diamond.
             assert_vec2_eq(vertices[0], Vec2::new(0.0, 0.08), "grid-min corner");
@@ -230,8 +230,8 @@ fn projection_change_regenerates_colliders() {
     generate_tilemap_2d_colliders_system(&mut world);
     let kids = collider_children(&world, e);
     assert!(matches!(
-        &*world.get_component::<Collider2D>(kids[0]).unwrap(),
-        Collider2D::Box { .. }
+        world.get_component::<Collider2D>(kids[0]).unwrap().shape(),
+        ColliderShape2D::Box { .. }
     ));
 
     // Flip the projection through the mutation API so the box child is
@@ -244,8 +244,8 @@ fn projection_change_regenerates_colliders() {
     assert_eq!(kids.len(), 1);
     assert!(
         matches!(
-            &*world.get_component::<Collider2D>(kids[0]).unwrap(),
-            Collider2D::Polygon { .. }
+            world.get_component::<Collider2D>(kids[0]).unwrap().shape(),
+            ColliderShape2D::Polygon { .. }
         ),
         "projection flip must regenerate the collider set"
     );
@@ -275,9 +275,9 @@ fn mixed_full_and_shape_emit_correct_mix() {
     let mut boxes = 0;
     let mut polys = 0;
     for child in kids {
-        match &*world.get_component::<Collider2D>(child).unwrap() {
-            Collider2D::Box { .. } => boxes += 1,
-            Collider2D::Polygon { .. } => polys += 1,
+        match world.get_component::<Collider2D>(child).unwrap().shape() {
+            ColliderShape2D::Box { .. } => boxes += 1,
+            ColliderShape2D::Polygon { .. } => polys += 1,
             other => panic!("unexpected collider {other:?}"),
         }
     }

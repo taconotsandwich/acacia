@@ -43,16 +43,6 @@ fn material_defaults_and_combine_rules() {
 }
 
 #[test]
-fn collider_props_component_names_and_defaults() {
-    assert_eq!(ColliderProps::<Vec2>::name(), "ColliderProps2D");
-    assert_eq!(ColliderProps::<Vec3>::name(), "ColliderProps3D");
-    let p2 = ColliderProps::<Vec2>::default();
-    assert_eq!(p2.offset, Vec2::ZERO);
-    assert!(!p2.is_trigger);
-    assert_eq!(p2.density, 1.0);
-}
-
-#[test]
 fn joint_motor_and_component_names() {
     let motor = JointMotor::default();
     assert_eq!(motor.target_velocity, 0.0);
@@ -248,23 +238,106 @@ fn collision_flags_bits_and_force_mode_add() {
 }
 
 #[test]
-fn collider_props_binary_value_round_trip() {
-    let props = ColliderProps::<Vec2> {
-        filter: acacia_ecs::CollisionFilter::default(),
-        offset: Vec2::new(1.0, 2.0),
-        is_trigger: true,
-        material: PhysicsMaterial {
-            friction: 0.7,
-            restitution: 0.4,
-            friction_combine: CombineMode::Maximum,
-            restitution_combine: CombineMode::Multiply,
-        },
-        density: 2.5,
-        contact_skin: 0.01,
-    };
-    let value = acacia_binary::to_value(props).expect("serialize");
-    let back: ColliderProps<Vec2> = acacia_binary::from_value(value).expect("deserialize");
-    assert_eq!(props, back);
+fn collider_binary_value_round_trip() {
+    let collider = Collider::<Vec2, f32>::default()
+        .with_shape(0.25)
+        .with_filter(acacia_ecs::CollisionFilter { membership: 2, mask: 6 })
+        .with_offset(Vec2::new(1.0, 2.0))
+        .with_is_trigger(true)
+        .with_friction(0.7)
+        .with_restitution(0.4)
+        .with_friction_combine(CombineMode::Maximum)
+        .with_restitution_combine(CombineMode::Multiply)
+        .with_density(2.5)
+        .with_contact_skin(0.01);
+    let value = acacia_binary::to_value(collider.clone()).expect("serialize");
+    let back: Collider<Vec2, f32> = acacia_binary::from_value(value).expect("deserialize");
+    assert_eq!(collider, back);
+}
+
+#[test]
+fn collider_defaults_match_the_default_material() {
+    let collider = Collider::<Vec3, f32>::default();
+    let material = PhysicsMaterial::default();
+    assert_eq!(collider.shape(), &0.0);
+    assert!(!collider.is_trigger());
+    assert_eq!(collider.friction(), material.friction);
+    assert_eq!(collider.restitution(), material.restitution);
+    assert_eq!(collider.friction_combine(), material.friction_combine);
+    assert_eq!(collider.restitution_combine(), material.restitution_combine);
+    assert_eq!(collider.filter(), acacia_ecs::CollisionFilter::default());
+    assert_eq!(collider.offset(), Vec3::ZERO);
+    assert_eq!(collider.density(), 1.0);
+    assert_eq!(collider.contact_skin(), 0.0);
+}
+
+#[test]
+fn collider_setters_write_what_the_getters_read() {
+    let mut collider = Collider::<Vec3, f32>::default();
+    collider.set_shape(3.0);
+    collider.set_is_trigger(true);
+    collider.set_friction(0.2);
+    collider.set_restitution(0.9);
+    collider.set_friction_combine(CombineMode::Minimum);
+    collider.set_restitution_combine(CombineMode::Maximum);
+    collider.set_filter(acacia_ecs::CollisionFilter { membership: 4, mask: 8 });
+    collider.set_offset(Vec3::ONE);
+    collider.set_density(4.0);
+    collider.set_contact_skin(0.05);
+    assert_eq!(collider.shape(), &3.0);
+    assert!(collider.is_trigger());
+    assert_eq!(collider.friction(), 0.2);
+    assert_eq!(collider.restitution(), 0.9);
+    assert_eq!(collider.friction_combine(), CombineMode::Minimum);
+    assert_eq!(collider.restitution_combine(), CombineMode::Maximum);
+    assert_eq!(
+        collider.filter(),
+        acacia_ecs::CollisionFilter { membership: 4, mask: 8 }
+    );
+    assert_eq!(collider.offset(), Vec3::ONE);
+    assert_eq!(collider.density(), 4.0);
+    assert_eq!(collider.contact_skin(), 0.05);
+}
+
+#[test]
+fn collider_and_joint_names_follow_the_dimension() {
+    assert_eq!(<Collider<Vec2, f32> as Component>::name(), "Collider2D");
+    assert_eq!(<Collider<Vec3, f32> as Component>::name(), "Collider3D");
+    assert_eq!(<Joint<Vec2, f32> as Component>::name(), "Joint2D");
+    assert_eq!(<Joint<Vec3, f32> as Component>::name(), "Joint3D");
+    assert!(enableable::<Collider<Vec3, f32>>());
+}
+
+fn enableable<T: Component>() -> bool {
+    T::ENABLEABLE
+}
+
+#[test]
+fn joint_setters_write_what_the_getters_read_and_break_joint_breaks_it() {
+    let a = Entity::new(1, 0);
+    let b = Entity::new(2, 0);
+    let mut joint = Joint::<Vec3, f32>::default();
+    assert_eq!(joint.body_a(), Entity::PLACEHOLDER);
+    assert_eq!(joint.body_b(), Entity::PLACEHOLDER);
+    assert!(!joint.broken());
+    joint.set_body_a(a);
+    joint.set_body_b(b);
+    joint.set_kind(2.0);
+    joint.set_anchor_a(Vec3::X);
+    joint.set_anchor_b(Vec3::Y);
+    joint.set_break_force(Some(5.0));
+    joint.set_break_torque(Some(6.0));
+    joint.set_enable_collision(true);
+    assert_eq!(joint.body_a(), a);
+    assert_eq!(joint.body_b(), b);
+    assert_eq!(joint.kind(), &2.0);
+    assert_eq!(joint.anchor_a(), Vec3::X);
+    assert_eq!(joint.anchor_b(), Vec3::Y);
+    assert_eq!(joint.break_force(), Some(5.0));
+    assert_eq!(joint.break_torque(), Some(6.0));
+    assert!(joint.enable_collision());
+    crate::engine::break_joint(&mut joint);
+    assert!(joint.broken());
 }
 
 #[test]

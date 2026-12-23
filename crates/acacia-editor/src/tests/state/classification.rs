@@ -48,8 +48,8 @@ fn state() -> (tempfile::TempDir, EditorState) {
     ));
     manifest.components.push(tags);
     let mut collider = acacia_api_desc::component_descriptor!(
-        DescriptorKey::new("acacia.physics2d.ColliderProps2D").unwrap(),
-        "ColliderProps2D",
+        DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
+        "Collider2D",
         "Collider",
         ComponentCategory::Physics,
         ComponentClassification::authoring(),
@@ -70,10 +70,9 @@ fn state() -> (tempfile::TempDir, EditorState) {
     manifest.components.push(collider);
     state.set_component_manifest(manifest);
     let mut node = Node::new("node", "Enemy");
-    node.components = toml::from_str(
-        "[Tags]\nnames = [\"Enemy.Boss\"]\n[ColliderProps2D.filter]\nmembership = 1\nmask = 4294967295\n",
-    )
-    .unwrap();
+    node.components =
+        toml::from_str("[Tags]\nnames = [\"Enemy.Boss\"]\n[Collider2D.filter]\nmembership = 1\nmask = 4294967295\n")
+            .unwrap();
     state.set_nodes(vec![node]);
     state.select_node("node");
     (temp, state)
@@ -131,27 +130,27 @@ fn preset_copies_filter_and_physics_names_are_independent_of_render_names() {
     assert_eq!(row.editor_kind, "flags");
     assert_eq!(row.enum_variants[1], "Enemy");
     state
-        .set_node_component_field("node", "ColliderProps2D", "__collision_preset", "Enemy")
+        .set_node_component_field("node", "Collider2D", "__collision_preset", "Enemy")
         .unwrap();
     assert_eq!(
-        state.nodes[0].components["ColliderProps2D"]["filter"]["membership"].as_integer(),
+        state.nodes[0].components["Collider2D"]["filter"]["membership"].as_integer(),
         Some(2)
     );
     crate::project::set_project_setting_journaled(&mut state, "collision/presets[0].mask", "4").unwrap();
     assert_eq!(
-        state.nodes[0].components["ColliderProps2D"]["filter"]["mask"].as_integer(),
+        state.nodes[0].components["Collider2D"]["filter"]["mask"].as_integer(),
         Some(1)
     );
     state
-        .set_node_component_field("node", "ColliderProps2D", "filter.mask", "2147483648")
+        .set_node_component_field("node", "Collider2D", "filter.mask", "2147483648")
         .unwrap();
     assert_eq!(
-        state.nodes[0].components["ColliderProps2D"]["filter"]["mask"].as_integer(),
+        state.nodes[0].components["Collider2D"]["filter"]["mask"].as_integer(),
         Some(2147483648)
     );
     assert!(
         state
-            .set_node_component_field("node", "ColliderProps2D", "filter.mask", "-1")
+            .set_node_component_field("node", "Collider2D", "filter.mask", "-1")
             .is_err()
     );
     assert!(temp.path().join("settings/project/collision.acaciadata").exists());
@@ -246,7 +245,7 @@ name = "Enemy"
 dimension = "general"
 [node.components.Tags]
 names = ["Enemy.Boss"]
-[node.components.ColliderProps2D.filter]
+[node.components.Collider2D.filter]
 membership = 1
 mask = 4294967295
 "#,
@@ -262,7 +261,7 @@ mask = 4294967295
         .set_node_component_field(&root_id, "Tags", "names[0]", "Quest.Target")
         .unwrap();
     state
-        .set_node_component_field(&root_id, "ColliderProps2D", "filter.mask", "2")
+        .set_node_component_field(&root_id, "Collider2D", "filter.mask", "2")
         .unwrap();
     let rows: Vec<_> = state
         .component_inspector_sections(&state.expanded_nodes[0])
@@ -287,12 +286,12 @@ mask = 4294967295
         Some("Quest.Target")
     );
     assert_eq!(
-        overrides["components"]["ColliderProps2D"]["filter"]["mask"].as_integer(),
+        overrides["components"]["Collider2D"]["filter"]["mask"].as_integer(),
         Some(2)
     );
     state.revert_instance_property(&root_id, "Tags", "names[0]").unwrap();
     state
-        .revert_instance_property(&root_id, "ColliderProps2D", "filter.mask")
+        .revert_instance_property(&root_id, "Collider2D", "filter.mask")
         .unwrap();
     assert!(state.nodes[0].overrides.is_none());
 }

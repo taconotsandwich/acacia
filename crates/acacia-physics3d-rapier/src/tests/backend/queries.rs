@@ -1,4 +1,5 @@
-    use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D};
+    use acacia_physics3d::ColliderShape3D;
+    use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
     use glam::Vec3;
 
     fn make_query_world() -> (RapierBackend3D, Entity) {
@@ -253,9 +254,9 @@
     #[test]
     fn shapecast_hit_returns_entity() {
         let (world, entity) = make_query_world();
-        let shape = QueryShape3D::Sphere { radius: 0.5 };
+        let shape = ColliderShape3D::Sphere { radius: 0.5 };
         let hit = world.shape_cast(
-            shape,
+            &shape,
             Vec3::ZERO,
             Quat::IDENTITY,
             Vec3::Z,
@@ -269,10 +270,10 @@
     #[test]
     fn shapecast_computes_hit_point_and_distance() {
         let (world, entity) = make_query_world();
-        let shape = QueryShape3D::Sphere { radius: 0.5 };
+        let shape = ColliderShape3D::Sphere { radius: 0.5 };
         let hit = world
             .shape_cast(
-                shape,
+                &shape,
                 Vec3::ZERO,
                 Quat::IDENTITY,
                 Vec3::Z,
@@ -551,11 +552,11 @@
         );
         step_world(&mut world, 1);
 
-        let shape = QueryShape3D::Sphere { radius: 0.5 };
+        let shape = ColliderShape3D::Sphere { radius: 0.5 };
         let origin = Vec3::new(0.5, 0.0, 0.0);
 
         let ignored_sensor = world.depenetration(
-            shape,
+            &shape,
             origin,
             Quat::IDENTITY,
             0.01,
@@ -567,7 +568,7 @@
         assert_eq!(ignored_sensor, Vec3::ZERO);
 
         let ignored_entity = world.depenetration(
-            shape,
+            &shape,
             origin,
             Quat::IDENTITY,
             0.01,
@@ -579,7 +580,7 @@
         assert_eq!(ignored_entity, Vec3::ZERO);
 
         let collided = world.depenetration(
-            shape,
+            &shape,
             origin,
             Quat::IDENTITY,
             0.01,

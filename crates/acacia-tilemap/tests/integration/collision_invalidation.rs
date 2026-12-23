@@ -7,7 +7,7 @@ use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::Transform2D;
 use acacia_loader::Handle;
-use acacia_physics2d::{Collider2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
@@ -104,9 +104,9 @@ fn assert_box_geometry(world: &World, tilemap: Entity, size: UVec2, solid: &[boo
     let mut boxes = Vec::new();
     for child in all_children(world, tilemap) {
         let position = world.get_component::<Transform2D>(child).unwrap().local_position();
-        let half_extents = match &*world.get_component::<Collider2D>(child).unwrap() {
-            Collider2D::Box { half_extents } => *half_extents,
-            collider => panic!("expected box collider, got {collider:?}"),
+        let half_extents = match world.get_component::<Collider2D>(child).unwrap().shape() {
+            ColliderShape2D::Box { half_extents } => *half_extents,
+            shape => panic!("expected box collider, got {shape:?}"),
         };
         boxes.push((position, half_extents));
     }
@@ -212,8 +212,8 @@ fn custom_polygons_remain_one_child_per_tile_across_chunks() {
     assert_eq!(before[&TilemapCollisionChunk { x: 0, y: 0 }].len(), 64);
     assert_eq!(before[&TilemapCollisionChunk { x: 1, y: 0 }].len(), 1);
     assert!(all_children(&world, entity).into_iter().all(|child| matches!(
-        world.get_component::<Collider2D>(child).as_deref(),
-        Some(Collider2D::Polygon { .. })
+        world.get_component::<Collider2D>(child).as_deref().map(Collider2D::shape),
+        Some(ColliderShape2D::Polygon { .. })
     )));
 
     world

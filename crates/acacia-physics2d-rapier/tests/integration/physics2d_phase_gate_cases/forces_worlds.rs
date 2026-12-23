@@ -31,7 +31,7 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
     );
     // mass_override needs to coexist with a collider so the body has the
     // expected mass-property pipeline (zero density + additional mass).
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     insert_transform_2d(&mut app.world, e, Vec2::ZERO);
 
     // One tick to wire the body into rapier with the requested mass.
@@ -86,7 +86,7 @@ fn force_buffer_force_produces_analytical_delta_v() {
             .with_linear_damping(0.0)
             .with_mass_override(Some(mass)),
     );
-    app.world.insert(e, Collider2D::circle(0.5));
+    app.world.insert(e, circle(0.5));
     insert_transform_2d(&mut app.world, e, Vec2::ZERO);
 
     app.update();
@@ -142,14 +142,14 @@ fn multi_world_bodies_are_isolated() {
     // Body 0: in world 0, dynamic, default gravity, at (0, 5).
     let e0 = app.world.spawn();
     app.world.insert(e0, Rigidbody2D::default().with_world_id(0));
-    app.world.insert(e0, Collider2D::circle(0.5));
+    app.world.insert(e0, circle(0.5));
     insert_transform_2d(&mut app.world, e0, Vec2::new(0.0, 5.0));
 
     // Body 1: in world 1, dynamic, default gravity field (overridden to zero
     // at the world level), at the SAME position (0, 5).
     let e1 = app.world.spawn();
     app.world.insert(e1, Rigidbody2D::default().with_world_id(1));
-    app.world.insert(e1, Collider2D::circle(0.5));
+    app.world.insert(e1, circle(0.5));
     insert_transform_2d(&mut app.world, e1, Vec2::new(0.0, 5.0));
 
     for _ in 0..20 {
@@ -193,31 +193,23 @@ fn layer_filter_disable_blocks_collision_event() {
     let mut app_default = new_app();
     let a_default = app_default.world.spawn();
     app_default.world.insert(a_default, make_dynamic(0.0));
-    app_default.world.insert(a_default, Collider2D::circle(0.5));
     app_default.world.insert(
         a_default,
-        ColliderProps2D {
-            filter: acacia_ecs::CollisionFilter {
-                membership: 2,
-                mask: u32::MAX,
-            },
-            ..Default::default()
-        },
+        circle(0.5).with_filter(acacia_ecs::CollisionFilter {
+            membership: 2,
+            mask: u32::MAX,
+        }),
     );
     insert_transform_2d(&mut app_default.world, a_default, Vec2::new(-0.3, 0.0));
 
     let b_default = app_default.world.spawn();
     app_default.world.insert(b_default, make_dynamic(0.0));
-    app_default.world.insert(b_default, Collider2D::circle(0.5));
     app_default.world.insert(
         b_default,
-        ColliderProps2D {
-            filter: acacia_ecs::CollisionFilter {
-                membership: 4,
-                mask: u32::MAX,
-            },
-            ..Default::default()
-        },
+        circle(0.5).with_filter(acacia_ecs::CollisionFilter {
+            membership: 4,
+            mask: u32::MAX,
+        }),
     );
     insert_transform_2d(&mut app_default.world, b_default, Vec2::new(0.3, 0.0));
 
@@ -242,31 +234,23 @@ fn layer_filter_disable_blocks_collision_event() {
 
     let a_dis = app_disabled.world.spawn();
     app_disabled.world.insert(a_dis, make_dynamic(0.0));
-    app_disabled.world.insert(a_dis, Collider2D::circle(0.5));
     app_disabled.world.insert(
         a_dis,
-        ColliderProps2D {
-            filter: acacia_ecs::CollisionFilter {
-                membership: 2,
-                mask: !4,
-            },
-            ..Default::default()
-        },
+        circle(0.5).with_filter(acacia_ecs::CollisionFilter {
+            membership: 2,
+            mask: !4,
+        }),
     );
     insert_transform_2d(&mut app_disabled.world, a_dis, Vec2::new(-0.3, 0.0));
 
     let b_dis = app_disabled.world.spawn();
     app_disabled.world.insert(b_dis, make_dynamic(0.0));
-    app_disabled.world.insert(b_dis, Collider2D::circle(0.5));
     app_disabled.world.insert(
         b_dis,
-        ColliderProps2D {
-            filter: acacia_ecs::CollisionFilter {
-                membership: 4,
-                mask: u32::MAX,
-            },
-            ..Default::default()
-        },
+        circle(0.5).with_filter(acacia_ecs::CollisionFilter {
+            membership: 4,
+            mask: u32::MAX,
+        }),
     );
     insert_transform_2d(&mut app_disabled.world, b_dis, Vec2::new(0.3, 0.0));
 
@@ -308,13 +292,13 @@ fn interpolation_publish_writes_previous_global_each_tick() {
     let a = app.world.spawn();
     app.world
         .insert(a, Rigidbody2D::default().with_interpolation(Interpolation::Interpolate));
-    app.world.insert(a, Collider2D::circle(0.5));
+    app.world.insert(a, circle(0.5));
     insert_transform_2d(&mut app.world, a, Vec2::new(0.0, 10.0));
 
     // Body B: None mode (default).
     let b = app.world.spawn();
     app.world.insert(b, Rigidbody2D::default());
-    app.world.insert(b, Collider2D::circle(0.5));
+    app.world.insert(b, circle(0.5));
     insert_transform_2d(&mut app.world, b, Vec2::new(5.0, 10.0));
 
     app.update();
@@ -376,12 +360,12 @@ fn two_worlds_step_independently_in_one_app() {
 
     let e_w0 = app.world.spawn();
     app.world.insert(e_w0, Rigidbody2D::default().with_world_id(0));
-    app.world.insert(e_w0, Collider2D::circle(0.5));
+    app.world.insert(e_w0, circle(0.5));
     insert_transform_2d(&mut app.world, e_w0, Vec2::new(0.0, 10.0));
 
     let e_w7 = app.world.spawn();
     app.world.insert(e_w7, Rigidbody2D::default().with_world_id(7));
-    app.world.insert(e_w7, Collider2D::circle(0.5));
+    app.world.insert(e_w7, circle(0.5));
     insert_transform_2d(&mut app.world, e_w7, Vec2::new(0.0, 10.0));
 
     for _ in 0..30 {

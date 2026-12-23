@@ -18,7 +18,7 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
 
     let edit = live_collider_edit(&backend, &world.nodes[0], |collider| {
         assert!(
-            collider
+            shape_table(collider)
                 .insert("radius".to_string(), acacia_binary::Value::Float(0.75))
                 .is_some()
         );
@@ -32,7 +32,7 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
     let entity = world.lookup_by_id(node_id).unwrap();
     assert_eq!(
         world.get_component::<Collider3D>(entity).as_deref(),
-        Some(&Collider3D::sphere(0.75))
+        Some(&Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.75 }))
     );
 }
 
@@ -64,7 +64,7 @@ fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
     assert!(enabled);
 
     let edit = live_collider_edit(&backend, &world.nodes[0], |collider| {
-        collider.insert("radius".to_string(), acacia_binary::Value::Float(0.75));
+        shape_table(collider).insert("radius".to_string(), acacia_binary::Value::Float(0.75));
         acacia_node::set_component_table_enabled(collider, false);
     });
     backend
@@ -130,4 +130,12 @@ fn live_collider_edit(
     assert!(edit.components.remove(&stored).is_some());
     edit.components.insert("Collider3D".to_string(), collider);
     edit
+}
+
+/// The `shape` table of a serialized collider.
+fn shape_table(collider: &mut acacia_binary::Table) -> &mut acacia_binary::Table {
+    collider
+        .get_mut("shape")
+        .and_then(acacia_binary::Value::as_table_mut)
+        .unwrap()
 }

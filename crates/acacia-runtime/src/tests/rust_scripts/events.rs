@@ -22,7 +22,7 @@
 use acacia_core::BodyType;
 use acacia_ecs::{Entity, Transform3D, World};
 use acacia_physics3d::events::CollisionEvent3D;
-use acacia_physics3d::{Collider3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_script_fields::PendingScriptFields;
 use glam::Vec3;
@@ -42,7 +42,10 @@ fn transform_at(x: f32, y: f32) -> Transform3D {
 fn spawn_ball(world: &mut World, x: f32, y: f32) -> Entity {
     let ball = world.spawn();
     world.insert(ball, Rigidbody3D::default());
-    world.insert(ball, Collider3D::sphere(0.5));
+    world.insert(
+        ball,
+        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 }),
+    );
     let local = transform_at(x, y);
     world.insert(ball, local);
     world.insert(ball, local.to_world());
@@ -85,7 +88,12 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
     let floor = app.world.spawn();
     app.world
         .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(
+        floor,
+        Collider3D::default().with_shape(ColliderShape3D::Box {
+            half_extents: Vec3::new(10.0, 0.5, 10.0),
+        }),
+    );
     let floor_transform = transform_at(0.0, 0.0);
     app.world.insert(floor, floor_transform);
     app.world.insert(floor, floor_transform.to_world());

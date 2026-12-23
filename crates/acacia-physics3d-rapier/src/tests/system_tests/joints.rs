@@ -3,8 +3,7 @@ use crate::backend::builders::build_rapier_joint;
 use acacia_core::Entity;
 use acacia_physics_core::JointMotor;
 use acacia_physics3d::{
-    Collider3D, ForceEntry3D, Joint3D, JointAxesMask as EcsJointAxesMask, JointType3D, PhysicsBackend3D,
-    PhysicsSettings3D, Rigidbody3D,
+    Collider3D, ColliderShape3D, ForceEntry3D, Joint3D, JointKind3D, PhysicsBackend3D, PhysicsSettings3D, Rigidbody3D,
 };
 use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
@@ -41,18 +40,15 @@ fn step_world(world: &mut RapierBackend3D, steps: u32) {
     }
 }
 
-fn make_joint(body_a: Entity, body_b: Entity, joint_type: JointType3D) -> Joint3D {
-    Joint3D {
-        body_a,
-        body_b,
-        joint_type,
-        anchor_a: Vec3::ZERO,
-        anchor_b: Vec3::ZERO,
-        break_force: None,
-        break_torque: None,
-        enable_collision: false,
-        broken: false,
-    }
+fn make_joint(body_a: Entity, body_b: Entity, kind: JointKind3D) -> Joint3D {
+    Joint3D::default()
+        .with_body_a(body_a)
+        .with_body_b(body_b)
+        .with_kind(kind)
+}
+
+fn sphere_collider(radius: f32) -> Collider3D {
+    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius })
 }
 
 #[test]
@@ -143,15 +139,58 @@ fn wake_up_wakes_sleeping_body() {
 fn fixed_joint_creation() {
     let (mut world, ea, eb) = make_world_with_two_dynamic_bodies();
     let joint_entity = Entity::new(10, 1);
-    let joint = make_joint(ea, eb, JointType3D::Fixed);
+    let joint = make_joint(ea, eb, JointKind3D::Fixed);
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
 
     assert!(world.has_joint(joint_entity));
     assert_eq!(world.joint_count(), 1);
+}
+
+#[test]
+fn build_rapier_joint_locks_every_axis_only_for_the_fixed_kind() {
+    let ea = Entity::new(1, 1);
+    let eb = Entity::new(2, 1);
+    let fixed = build_rapier_joint(&make_joint(ea, eb, JointKind3D::Fixed));
+    assert_eq!(fixed.locked_axes, JointAxesMask::LOCKED_FIXED_AXES);
+
+    let other_kinds = [
+        JointKind3D::Revolute {
+            axis: Vec3::Y,
+            limits: None,
+            motor: None,
+        },
+        JointKind3D::Prismatic {
+            axis: Vec3::X,
+            limits: None,
+            motor: None,
+        },
+        JointKind3D::Spherical {
+            swing_limit: None,
+            twist_limits: None,
+        },
+        JointKind3D::Rope {
+            min_distance: 0.0,
+            max_distance: 5.0,
+        },
+        JointKind3D::Spring {
+            rest_length: 2.0,
+            stiffness: 100.0,
+            damping: 5.0,
+        },
+    ];
+    for kind in other_kinds {
+        let label = format!("{kind:?}");
+        let rapier_joint = build_rapier_joint(&make_joint(ea, eb, kind));
+        assert_ne!(
+            rapier_joint.locked_axes,
+            JointAxesMask::LOCKED_FIXED_AXES,
+            "{label} should not build a fixed joint"
+        );
+    }
 }
 
 #[test]
@@ -172,10 +211,10 @@ fn joint_between_nonexistent_bodies_is_skipped() {
 fn joint_removal() {
     let (mut world, ea, eb) = make_world_with_two_dynamic_bodies();
     let joint_entity = Entity::new(10, 1);
-    let joint = make_joint(ea, eb, JointType3D::Fixed);
+    let joint = make_joint(ea, eb, JointKind3D::Fixed);
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
     assert_eq!(world.joint_count(), 1);
@@ -192,15 +231,15 @@ fn revolute_joint_creation() {
     let joint = make_joint(
         ea,
         eb,
-        JointType3D::Revolute {
+        JointKind3D::Revolute {
             axis: Vec3::Y,
             limits: Some((-1.0, 1.0)),
             motor: None,
         },
     );
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
     assert!(world.has_joint(joint_entity));
@@ -213,15 +252,15 @@ fn prismatic_joint_creation() {
     let joint = make_joint(
         ea,
         eb,
-        JointType3D::Prismatic {
+        JointKind3D::Prismatic {
             axis: Vec3::X,
             limits: Some((0.0, 5.0)),
             motor: None,
         },
     );
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
     assert!(world.has_joint(joint_entity));
@@ -234,15 +273,15 @@ fn spring_joint_creation() {
     let joint = make_joint(
         ea,
         eb,
-        JointType3D::Spring {
+        JointKind3D::Spring {
             rest_length: 2.0,
             stiffness: 100.0,
             damping: 5.0,
         },
     );
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
     assert!(world.has_joint(joint_entity));
@@ -255,14 +294,14 @@ fn rope_joint_creation() {
     let joint = make_joint(
         ea,
         eb,
-        JointType3D::Rope {
+        JointKind3D::Rope {
             min_distance: 0.0,
             max_distance: 5.0,
         },
     );
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
     assert!(world.has_joint(joint_entity));
@@ -275,14 +314,14 @@ fn spherical_joint_creation() {
     let joint = make_joint(
         ea,
         eb,
-        JointType3D::Spherical {
+        JointKind3D::Spherical {
             swing_limit: Some(0.5),
             twist_limits: Some((-1.0, 1.0)),
         },
     );
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
     assert!(world.has_joint(joint_entity));
@@ -302,15 +341,15 @@ fn joint_with_motor() {
     let joint = make_joint(
         ea,
         eb,
-        JointType3D::Revolute {
+        JointKind3D::Revolute {
             axis: Vec3::Y,
             limits: None,
             motor: Some(motor),
         },
     );
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
     assert!(world.has_joint(joint_entity));
@@ -429,15 +468,15 @@ fn revolute_joint_limits_constrain_rotation() {
     let joint = make_joint(
         ea,
         eb,
-        JointType3D::Revolute {
+        JointKind3D::Revolute {
             axis: Vec3::Y,
             limits: Some((-0.1, 0.1)),
             motor: None,
         },
     );
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
 
@@ -454,15 +493,15 @@ fn prismatic_joint_limits_constrain_translation() {
     let joint = make_joint(
         ea,
         eb,
-        JointType3D::Prismatic {
+        JointKind3D::Prismatic {
             axis: Vec3::X,
             limits: Some((0.0, 3.0)),
             motor: None,
         },
     );
 
-    let body_a = world.lookup_body(joint.body_a).unwrap();
-    let body_b = world.lookup_body(joint.body_b).unwrap();
+    let body_a = world.lookup_body(joint.body_a()).unwrap();
+    let body_b = world.lookup_body(joint.body_b()).unwrap();
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
 
@@ -470,57 +509,6 @@ fn prismatic_joint_limits_constrain_translation() {
     step_world(&mut world, 60);
 
     assert!(world.has_joint(joint_entity));
-}
-
-#[test]
-fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
-    let mut world = RapierBackend3D::new();
-    let ea = Entity::new(1, 1);
-    let eb = Entity::new(2, 1);
-    let config = PhysicsSettings3D {
-        gravity: Vec3::ZERO,
-        ..PhysicsSettings3D::default()
-    };
-    let rb = Rigidbody3D::default().with_gravity_scale(0.0);
-    let tf_a = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
-    let tf_b = acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE);
-    let sphere = Collider3D::sphere(0.4);
-    world.sync_entity(ea, &rb, &tf_a, Some(&sphere), None, &config);
-    world.sync_entity(eb, &rb, &tf_b, Some(&sphere), None, &config);
-
-    let joint_entity = Entity::new(10, 1);
-    let locked = EcsJointAxesMask::LIN_X | EcsJointAxesMask::LIN_Y | EcsJointAxesMask::LIN_Z;
-    let mut joint = make_joint(
-        ea,
-        eb,
-        JointType3D::Generic {
-            locked_axes: locked,
-            linear_limits: [None; 3],
-            angular_limits: [None; 3],
-            motors: Default::default(),
-        },
-    );
-    joint.anchor_a = Vec3::new(1.0, 0.0, 0.0);
-    joint.anchor_b = Vec3::new(-1.0, 0.0, 0.0);
-    world.sync_joint(joint_entity, ea, eb, &joint);
-
-    let handle = world.lookup_joint(joint_entity).expect("joint inserted");
-    let rapier_joint = world.core.impulse_joint_set.get(handle).expect("rapier joint");
-    assert_eq!(
-        rapier_joint.data.locked_axes,
-        JointAxesMask::LIN_X | JointAxesMask::LIN_Y | JointAxesMask::LIN_Z
-    );
-
-    world.set_linear_velocity(ea, Vec3::new(10.0, 0.0, 0.0));
-    for _ in 0..10 {
-        world.step(&config);
-    }
-    let pos_b = world.body_pose(eb).expect("body b pose").0;
-    assert!(
-        pos_b.x > 2.1,
-        "locked linear axes should drag body_b along +X, got x={}",
-        pos_b.x
-    );
 }
 
 #[test]
@@ -535,8 +523,7 @@ fn get_mass_reflects_non_unit_mass_and_missing_entity() {
         entity,
         &rb,
         &tf,
-        Some(&Collider3D::sphere(1.0)),
-        None,
+        Some(&sphere_collider(1.0)),
         &PhysicsSettings3D::default(),
     );
     let mass = world.mass(entity).expect("synced body should report mass");
@@ -559,14 +546,14 @@ fn joint_break_magnitudes_scales_impulses_by_inv_dt_and_returns_none_for_missing
     let rb_dynamic = Rigidbody3D::default().with_gravity_scale(0.0);
     let tf_a = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
     let tf_b = acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE);
-    let sphere = Collider3D::sphere(0.5);
-    world.sync_entity(ea, &rb_static, &tf_a, Some(&sphere), None, &config);
-    world.sync_entity(eb, &rb_dynamic, &tf_b, Some(&sphere), None, &config);
+    let sphere = sphere_collider(0.5);
+    world.sync_entity(ea, &rb_static, &tf_a, Some(&sphere), &config);
+    world.sync_entity(eb, &rb_dynamic, &tf_b, Some(&sphere), &config);
 
     let joint_entity = Entity::new(10, 1);
-    let mut joint = make_joint(ea, eb, JointType3D::Fixed);
-    joint.anchor_a = Vec3::new(1.0, 0.0, 0.0);
-    joint.anchor_b = Vec3::new(-1.0, 0.0, 0.0);
+    let mut joint = make_joint(ea, eb, JointKind3D::Fixed);
+    joint.set_anchor_a(Vec3::new(1.0, 0.0, 0.0));
+    joint.set_anchor_b(Vec3::new(-1.0, 0.0, 0.0));
     world.sync_joint(joint_entity, ea, eb, &joint);
 
     for _ in 0..10 {
@@ -624,28 +611,21 @@ fn a_spherical_joint_carries_force_and_no_torque() {
     let rb_static = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
     let rb_dynamic = Rigidbody3D::default().with_gravity_scale(0.0);
     let at = |position| acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
-    let sphere = Collider3D::sphere(0.5);
-    world.sync_entity(ea, &rb_static, &at(Vec3::ZERO), Some(&sphere), None, &config);
-    world.sync_entity(
-        eb,
-        &rb_dynamic,
-        &at(Vec3::new(2.0, 0.0, 0.0)),
-        Some(&sphere),
-        None,
-        &config,
-    );
+    let sphere = sphere_collider(0.5);
+    world.sync_entity(ea, &rb_static, &at(Vec3::ZERO), Some(&sphere), &config);
+    world.sync_entity(eb, &rb_dynamic, &at(Vec3::new(2.0, 0.0, 0.0)), Some(&sphere), &config);
 
     let joint_entity = Entity::new(10, 1);
     let mut joint = make_joint(
         ea,
         eb,
-        JointType3D::Spherical {
+        JointKind3D::Spherical {
             swing_limit: None,
             twist_limits: None,
         },
     );
-    joint.anchor_a = Vec3::new(1.0, 0.0, 0.0);
-    joint.anchor_b = Vec3::new(-1.0, 0.0, 0.0);
+    joint.set_anchor_a(Vec3::new(1.0, 0.0, 0.0));
+    joint.set_anchor_b(Vec3::new(-1.0, 0.0, 0.0));
     world.sync_joint(joint_entity, ea, eb, &joint);
 
     for _ in 0..10 {

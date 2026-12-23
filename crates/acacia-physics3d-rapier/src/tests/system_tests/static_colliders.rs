@@ -2,7 +2,7 @@ use acacia_app::App;
 use acacia_core::BodyType;
 use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
-use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsWorld3D, Rigidbody3D};
 use glam::{Quat, Vec3};
 
 use crate::{PhysicsPlugin3D, RapierBackend3D};
@@ -22,11 +22,15 @@ fn global_transform(position: Vec3) -> WorldTransform3D {
     acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE)
 }
 
+fn box_collider(half_extents: Vec3) -> Collider3D {
+    Collider3D::default().with_shape(ColliderShape3D::Box { half_extents })
+}
+
 #[test]
 fn bare_static_box_remains_raycastable_across_cleanup_ticks() {
     let mut app = make_app();
     let floor = app.world.spawn();
-    app.world.insert(floor, Collider3D::cuboid(Vec3::new(4.0, 0.1, 4.0)));
+    app.world.insert(floor, box_collider(Vec3::new(4.0, 0.1, 4.0)));
     app.world.insert(floor, global_transform(Vec3::new(0.0, -0.1, 0.0)));
 
     app.update();
@@ -105,7 +109,7 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
     app.world.set_parent(middle, body);
 
     let grandchild = app.world.spawn();
-    app.world.insert(grandchild, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world.insert(grandchild, box_collider(Vec3::splat(0.5)));
     app.world.insert(grandchild, local_transform(Vec3::new(3.0, 0.0, 0.0)));
     app.world
         .insert(grandchild, global_transform(Vec3::new(15.0, 0.0, 0.0)));
@@ -162,7 +166,10 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
         "grandchild local position must not be treated as root-body-relative"
     );
 
-    app.world.insert(grandchild, Collider3D::sphere(0.75));
+    app.world.insert(
+        grandchild,
+        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.75 }),
+    );
     app.update();
 
     let rebuilt_hit = app
@@ -187,7 +194,7 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
 fn moved_bare_static_collider_updates_its_fixed_body_pose() {
     let mut app = make_app();
     let collider = app.world.spawn();
-    app.world.insert(collider, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world.insert(collider, box_collider(Vec3::splat(0.5)));
     app.world.insert(collider, global_transform(Vec3::ZERO));
 
     for _ in 0..3 {

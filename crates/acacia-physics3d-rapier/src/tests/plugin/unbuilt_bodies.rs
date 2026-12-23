@@ -62,9 +62,9 @@ fn a_velocity_set_on_a_disabled_body_waits_until_it_is_enabled() {
     let mut app = ticking_app();
     let bare = spawn_free(&mut app, Vec3::ZERO);
     let solid = spawn_free(&mut app, Vec3::new(5.0, 0.0, 0.0));
-    app.world.add_component(solid, Collider3D::sphere(0.5));
+    app.world.add_component(solid, sphere_collider(0.5));
     let built = spawn_free(&mut app, Vec3::new(-5.0, 0.0, 0.0));
-    app.world.add_component(built, Collider3D::sphere(0.5));
+    app.world.add_component(built, sphere_collider(0.5));
     for entity in [bare, solid] {
         app.world.set_component_enabled::<Rigidbody3D>(entity, false);
         physics(&mut app).set_linear_velocity(entity, Vec3::X);

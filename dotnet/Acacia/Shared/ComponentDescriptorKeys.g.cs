@@ -64,18 +64,11 @@ namespace Acacia.Shared
             "SkyCubemap" => "acacia.environment.SkyCubemap",
             "VolumetricClouds" => "acacia.environment.VolumetricClouds",
             "VolumetricFog" => "acacia.environment.VolumetricFog",
-            "BoxCollider3D" or "SphereCollider" or "CapsuleCollider3D" or
-                "CylinderCollider" or "ConeCollider" or "MeshCollider" or
-                "HeightfieldCollider" or "Collider3D" =>
-                "acacia.physics3d.Collider3D",
-            "ColliderProps3D" => "acacia.physics3d.ColliderProps3D",
+            "Collider3D" => "acacia.physics3d.Collider3D",
             "Rigidbody3D" => "acacia.physics3d.Rigidbody3D",
             "CharacterController3D" => "acacia.physics3d.CharacterController3D",
             "Rigidbody2D" => "acacia.physics2d.Rigidbody2D",
-            "CircleCollider" or "BoxCollider2D" or "CapsuleCollider2D" or
-                "PolygonCollider" or "EdgeCollider" or "Collider2D" =>
-                "acacia.physics2d.Collider2D",
-            "ColliderProps2D" => "acacia.physics2d.ColliderProps2D",
+            "Collider2D" => "acacia.physics2d.Collider2D",
             "CharacterController2D" => "acacia.physics2d.CharacterController2D",
             "PointLight2D" => "acacia.render2d.PointLight2D",
             "DirectionalLight2D" => "acacia.render2d.DirectionalLight2D",

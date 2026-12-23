@@ -3,9 +3,9 @@
 
 use acacia_app::App;
 use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
-use acacia_physics2d::{Collider2D, PhysicsWorlds2D, Rigidbody2D, WorldId2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, PhysicsWorlds2D, Rigidbody2D, WorldId2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
-use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::{Quat, Vec2, Vec3};
 
@@ -20,7 +20,10 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     // 3D ball at world (0, 10, 0).
     let e3d = app.world.spawn();
     app.world.insert(e3d, Rigidbody3D::default());
-    app.world.insert(e3d, Collider3D::sphere(0.5));
+    app.world.insert(
+        e3d,
+        Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 }),
+    );
     app.world.insert(
         e3d,
         Transform3D::identity()
@@ -40,7 +43,10 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     // 2D ball at world (0, 10).
     let e2d = app.world.spawn();
     app.world.insert(e2d, Rigidbody2D::default());
-    app.world.insert(e2d, Collider2D::circle(0.5));
+    app.world.insert(
+        e2d,
+        Collider2D::default().with_shape(ColliderShape2D::Circle { radius: 0.5 }),
+    );
     app.world.insert(
         e2d,
         Transform2D::identity()

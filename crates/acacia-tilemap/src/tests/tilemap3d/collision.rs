@@ -6,7 +6,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
-use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
@@ -77,8 +77,8 @@ fn child(world: &World, entity: Entity, chunk: IVec3) -> Option<Entity> {
 }
 
 fn trimesh(world: &World, child: Entity) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    match &*world.get_component::<Collider3D>(child).unwrap() {
-        Collider3D::Mesh { vertices, indices } => (vertices.clone(), indices.clone()),
+    match world.get_component::<Collider3D>(child).unwrap().shape() {
+        ColliderShape3D::Mesh { vertices, indices } => (vertices.clone(), indices.clone()),
         other => panic!("not a trimesh: {other:?}"),
     }
 }
@@ -225,7 +225,7 @@ fn part_meshes_give_box_none_its_bounds_and_mesh_none_its_triangles() {
 }
 
 #[test]
-fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
+fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_collider_settings() {
     let mut app = app();
     let world = &mut app.world;
     let entity = spawn_tilemap(world, vec![tile(0, AssetId::new(), UNIT_BOX)], &[IVec3::ZERO, IVec3::X]);
@@ -237,11 +237,10 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
             .with_local_scale(Vec3::new(-2.0, 1.0, 1.0))
             .to_world(),
     );
-    let trigger = ColliderProps3D {
-        is_trigger: true,
-        ..ColliderProps3D::default()
-    };
-    world.add_component(entity, trigger);
+    let trigger = Collider3D::default()
+        .with_shape(ColliderShape3D::Sphere { radius: 0.25 })
+        .with_is_trigger(true);
+    world.add_component(entity, trigger.clone());
     generate_tilemap_3d_colliders_system(world);
 
     let first = child(world, entity, IVec3::ZERO).unwrap();
@@ -254,12 +253,21 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
         "scale baked in, position left to the body"
     );
     assert!((signed_volume(&vertices, &indices) - 4.0).abs() < 1e-5);
-    assert_eq!(*world.get_component::<ColliderProps3D>(first).unwrap(), trigger);
+    let mesh = ColliderShape3D::Mesh { vertices, indices };
+    assert_eq!(
+        *world.get_component::<Collider3D>(first).unwrap(),
+        trigger.with_shape(mesh),
+        "the chunk copies every setting but the shape"
+    );
 
-    let solid = ColliderProps3D::default();
-    world.add_component(entity, solid);
+    let solid = Collider3D::default();
+    world.add_component(entity, solid.clone());
     generate_tilemap_3d_colliders_system(world);
     let second = child(world, entity, IVec3::ZERO).unwrap();
-    assert_ne!(second, first, "new props rebuild the chunk");
-    assert_eq!(*world.get_component::<ColliderProps3D>(second).unwrap(), solid);
+    assert_ne!(second, first, "new collider settings rebuild the chunk");
+    let (vertices, indices) = trimesh(world, second);
+    assert_eq!(
+        *world.get_component::<Collider3D>(second).unwrap(),
+        solid.with_shape(ColliderShape3D::Mesh { vertices, indices })
+    );
 }

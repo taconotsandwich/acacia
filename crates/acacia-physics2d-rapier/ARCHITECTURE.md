@@ -58,8 +58,12 @@ Package: `acacia-physics2d`. Zone: runtime.
 3. A polygon with fewer than three finite vertices, a self-intersecting
    outline or no area is skipped with a warning. A concave polygon is
    decomposed into convex parts; winding is normalized first.
-4. An edge collider is a polyline and must pass `is_valid_edge`.
-5. The Kani proofs check that collision layers map to Rapier groups as
+4. An edge collider is a polyline and must pass `is_valid_edge`. A
+   `ColliderShape2D` this backend does not know is skipped with a
+   warning. A query with a shape Rapier refuses hits nothing and pushes
+   by zero.
+5. A child collider sits at its collider offset plus its local pose.
+6. The Kani proofs check that collision layers map to Rapier groups as
    `CollisionFilter::allows` decides, and that query filtering matches
    the membership predicate.
 

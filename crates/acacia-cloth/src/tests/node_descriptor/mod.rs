@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 
 use crate::Cloth;
@@ -114,6 +114,101 @@ fn generated_geometry_never_reaches_the_authored_document() {
     assert!(
         !table.contains_key("generated_mesh"),
         "derived generation bookkeeping must not be serialized"
+    );
+}
+
+#[test]
+fn colliders_are_a_list_of_node_references() {
+    let mut registry = NodeComponentRegistry::new();
+    register_cloth_descriptor(&mut registry);
+
+    let descriptor = registry.get_by_name("Cloth").unwrap();
+    let colliders = descriptor
+        .component_descriptor
+        .fields
+        .iter()
+        .find(|field| field.name == "colliders")
+        .expect("Cloth lists the colliders it collides with");
+    assert_eq!(
+        colliders.ty,
+        desc::FieldType::Array {
+            element: Box::new(desc::FieldType::EntityRef),
+        }
+    );
+}
+
+/// Load `colliders` into a cloth on a fresh entity of `world`.
+fn load_colliders(world: &mut World, colliders: Vec<acacia_binary::Value>) -> Result<Entity, acacia_node::NodeError> {
+    let mut registry = NodeComponentRegistry::new();
+    register_cloth_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Cloth").unwrap();
+    let mut table = cloth_table();
+    table.insert("colliders".to_string(), acacia_binary::Value::Array(colliders));
+
+    let entity = world.spawn();
+    (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(table))?;
+    Ok(entity)
+}
+
+#[test]
+fn authored_collider_ids_load_as_the_entities_of_those_nodes() {
+    let mut world = World::new();
+    world.register_component::<Cloth>("Cloth");
+    let first = world.spawn();
+    let second = world.spawn();
+    let first_id = world.assign_id(first);
+    let second_id = world.assign_id(second);
+
+    let ids = [second_id, first_id].map(|id| acacia_binary::Value::String(id.to_string()));
+    let cloth = load_colliders(&mut world, ids.to_vec()).expect("both ids name a node");
+
+    assert_eq!(
+        world.get_component::<Cloth>(cloth).unwrap().colliders,
+        vec![second, first]
+    );
+}
+
+#[test]
+fn a_collider_id_naming_no_node_fails_the_cloth() {
+    let mut world = World::new();
+    world.register_component::<Cloth>("Cloth");
+    let unknown = acacia_binary::Value::String("00000000-0000-4000-8000-000000000001".to_string());
+
+    let error = load_colliders(&mut world, vec![unknown]).expect_err("the id names no node");
+
+    assert!(
+        error
+            .to_string()
+            .contains("field 'colliders' does not resolve to a node"),
+        "{error}"
+    );
+}
+
+#[cfg(feature = "authoring")]
+#[test]
+fn saved_colliders_are_the_node_ids_of_the_listed_entities() {
+    let mut world = World::new();
+    world.register_component::<Cloth>("Cloth");
+    let body = world.spawn();
+    let body_id = world.assign_id(body);
+    let cloth = world.spawn();
+    world.add_component(
+        cloth,
+        Cloth {
+            colliders: vec![body, body],
+            ..Cloth::default()
+        },
+    );
+    let mut registry = NodeComponentRegistry::new();
+    register_cloth_descriptor(&mut registry);
+    let serialize = registry.get_by_name("Cloth").unwrap().serialize_fn.clone().unwrap();
+
+    let saved = serialize(&world, cloth).unwrap().expect("the cloth saves");
+
+    let id = acacia_binary::Value::String(body_id.to_string());
+    assert_eq!(
+        saved.as_table().unwrap().get("colliders"),
+        Some(&acacia_binary::Value::Array(vec![id.clone(), id]))
     );
 }
 

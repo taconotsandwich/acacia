@@ -218,7 +218,6 @@ pub fn authoring_components() -> AuthoringComponents {
     #[cfg(feature = "acacia-physics3d")]
     register_owned(&mut registry, &mut owners, &["acacia-physics3d"], |registry| {
         acacia_physics3d::register_collider_descriptor_3d(registry);
-        acacia_physics3d::register_collider_props_descriptor_3d(registry);
         acacia_physics3d::register_rigidbody_descriptor_3d(registry);
         acacia_physics3d::register_character_controller_descriptor_3d(registry);
     });
@@ -226,7 +225,6 @@ pub fn authoring_components() -> AuthoringComponents {
     #[cfg(feature = "acacia-physics2d")]
     register_owned(&mut registry, &mut owners, &["acacia-physics2d"], |registry| {
         acacia_physics2d::register_rigidbody_descriptor_2d(registry);
-        acacia_physics2d::register_collider_props_descriptor_2d(registry);
         acacia_physics2d::register_character_controller_descriptor_2d(registry);
         acacia_physics2d::register_collider_descriptor_2d(registry);
     });
@@ -417,9 +415,10 @@ impl AuthoringComponents {
     /// file is as it was.
     ///
     /// A component field of a remaining node that names a removed node is
-    /// emptied, which is what saving the component writes when its target was
-    /// deleted. A script field keeps its id: it is looked up when a script
-    /// uses it, and finds no node.
+    /// emptied, and an entry of a component's list of node references that
+    /// names one is dropped, which is what saving the component writes when
+    /// its target was deleted. A script field keeps its id: it is looked up
+    /// when a script uses it, and finds no node.
     ///
     /// Fails, for either role and with the file as it was, with the message
     /// of each issue there is.
@@ -535,7 +534,9 @@ fn node_role(node: &NodeData) -> Result<RoleScope, String> {
 }
 
 /// Empties every node reference in `payload`, a component described by
-/// `descriptor`, that names a node in `removed`.
+/// `descriptor`, that names a node in `removed`, and drops each entry of a
+/// list of node references that does, as saving the list leaves out a
+/// deleted target.
 fn empty_references(descriptor: &ComponentDescriptor, payload: &mut Value, removed: &HashMap<Uuid, Uuid>) {
     let Some(fields) = payload
         .as_table_mut()
@@ -544,18 +545,28 @@ fn empty_references(descriptor: &ComponentDescriptor, payload: &mut Value, remov
     else {
         return;
     };
-    for field in descriptor
-        .fields
-        .iter()
-        .filter(|field| field.ty == FieldType::EntityRef)
-    {
+    for field in &descriptor.fields {
         let id = FieldId::from_component_field(&descriptor.key, &field.name);
-        if let Some(Value::String(target)) = fields.get_mut(&id.to_string())
-            && Uuid::parse_str(target.trim()).is_ok_and(|target| removed.contains_key(&target))
-        {
-            target.clear();
+        let Some(stored) = fields.get_mut(&id.to_string()) else {
+            continue;
+        };
+        match (&field.ty, stored) {
+            (FieldType::EntityRef, Value::String(target)) => {
+                if names_removed(target, removed) {
+                    target.clear();
+                }
+            }
+            (FieldType::Array { element }, Value::Array(targets)) if matches!(**element, FieldType::EntityRef) => {
+                targets.retain(|target| !target.as_str().is_some_and(|target| names_removed(target, removed)));
+            }
+            _ => {}
         }
     }
+}
+
+/// Whether the stored node id `target` names a node in `removed`.
+fn names_removed(target: &str, removed: &HashMap<Uuid, Uuid>) -> bool {
+    Uuid::parse_str(target.trim()).is_ok_and(|target| removed.contains_key(&target))
 }
 
 #[cfg(test)]

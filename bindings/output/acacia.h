@@ -141,16 +141,10 @@ typedef struct acacia_plane acacia_plane;
 typedef struct acacia_frustum acacia_frustum;
 typedef struct acacia_rect acacia_rect;
 typedef struct acacia_nearest_result2_d acacia_nearest_result2_d;
-typedef struct acacia_collider_props acacia_collider_props;
-typedef struct acacia_box_collider acacia_box_collider;
-typedef struct acacia_sphere_collider acacia_sphere_collider;
-typedef struct acacia_capsule_collider acacia_capsule_collider;
-typedef struct acacia_cylinder_collider acacia_cylinder_collider;
-typedef struct acacia_cone_collider acacia_cone_collider;
+typedef struct acacia_collider_props3_d acacia_collider_props3_d;
+typedef struct acacia_collider_shape3_d acacia_collider_shape3_d;
 typedef struct acacia_collider_props2_d acacia_collider_props2_d;
-typedef struct acacia_circle_collider2_d acacia_circle_collider2_d;
-typedef struct acacia_box_collider2_d acacia_box_collider2_d;
-typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
+typedef struct acacia_collider_shape2_d acacia_collider_shape2_d;
 typedef struct acacia_ffi_ease acacia_ffi_ease;
 typedef struct acacia_ffi_curve_value acacia_ffi_curve_value;
 typedef struct acacia_ffi_curve_key acacia_ffi_curve_key;
@@ -180,7 +174,7 @@ typedef struct acacia_input_rebind_state acacia_input_rebind_state;
 typedef struct acacia_input_provider_rumble acacia_input_provider_rumble;
 typedef struct acacia_fixed_action_sample acacia_fixed_action_sample;
 typedef struct acacia_input_touch acacia_input_touch;
-typedef struct acacia_joint acacia_joint;
+typedef struct acacia_joint3_d acacia_joint3_d;
 typedef struct acacia_joint2_d acacia_joint2_d;
 typedef struct acacia_light acacia_light;
 typedef struct acacia_light2_d acacia_light2_d;
@@ -219,10 +213,8 @@ typedef struct acacia_particle acacia_particle;
 typedef struct acacia_particle_parameter_value acacia_particle_parameter_value;
 typedef struct acacia_physics_query_ffi acacia_physics_query_ffi;
 typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
-typedef struct acacia_query_shape3_d_ffi acacia_query_shape3_d_ffi;
 typedef struct acacia_physics_query2_d_ffi acacia_physics_query2_d_ffi;
 typedef struct acacia_raycast_hit2_d_ffi acacia_raycast_hit2_d_ffi;
-typedef struct acacia_query_shape2_d_ffi acacia_query_shape2_d_ffi;
 typedef struct acacia_probe_volume acacia_probe_volume;
 typedef struct acacia_reflection_probe acacia_reflection_probe;
 typedef struct acacia_b_vec3 acacia_b_vec3;
@@ -339,6 +331,23 @@ typedef uint8_t acacia_exposure_metering;
 #define ACACIA_EXPOSURE_METERING_CENTER_WEIGHTED 1
 #define ACACIA_EXPOSURE_METERING_SPOT 2
 
+typedef uint8_t acacia_collider_shape_kind3_d;
+#define ACACIA_COLLIDER_SHAPE_KIND3_D_SPHERE 0
+#define ACACIA_COLLIDER_SHAPE_KIND3_D_BOX 1
+#define ACACIA_COLLIDER_SHAPE_KIND3_D_CAPSULE 2
+#define ACACIA_COLLIDER_SHAPE_KIND3_D_CYLINDER 3
+#define ACACIA_COLLIDER_SHAPE_KIND3_D_CONE 4
+#define ACACIA_COLLIDER_SHAPE_KIND3_D_CONVEX_HULL 5
+#define ACACIA_COLLIDER_SHAPE_KIND3_D_MESH 6
+#define ACACIA_COLLIDER_SHAPE_KIND3_D_HEIGHTFIELD 7
+
+typedef uint8_t acacia_collider_shape_kind2_d;
+#define ACACIA_COLLIDER_SHAPE_KIND2_D_CIRCLE 0
+#define ACACIA_COLLIDER_SHAPE_KIND2_D_BOX 1
+#define ACACIA_COLLIDER_SHAPE_KIND2_D_CAPSULE 2
+#define ACACIA_COLLIDER_SHAPE_KIND2_D_POLYGON 3
+#define ACACIA_COLLIDER_SHAPE_KIND2_D_EDGE 4
+
 typedef uint8_t acacia_step_position;
 #define ACACIA_STEP_POSITION_JUMP_START 0
 #define ACACIA_STEP_POSITION_JUMP_END 1
@@ -384,21 +393,20 @@ typedef uint8_t acacia_gesture_phase;
 #define ACACIA_GESTURE_PHASE_ENDED 2
 #define ACACIA_GESTURE_PHASE_CANCELED 3
 
-typedef uint8_t acacia_joint_type3_d;
-#define ACACIA_JOINT_TYPE3_D_FIXED 0
-#define ACACIA_JOINT_TYPE3_D_REVOLUTE 1
-#define ACACIA_JOINT_TYPE3_D_PRISMATIC 2
-#define ACACIA_JOINT_TYPE3_D_SPHERICAL 3
-#define ACACIA_JOINT_TYPE3_D_GENERIC 4
-#define ACACIA_JOINT_TYPE3_D_ROPE 5
-#define ACACIA_JOINT_TYPE3_D_SPRING 6
+typedef uint8_t acacia_joint_kind3_d;
+#define ACACIA_JOINT_KIND3_D_FIXED 0
+#define ACACIA_JOINT_KIND3_D_REVOLUTE 1
+#define ACACIA_JOINT_KIND3_D_PRISMATIC 2
+#define ACACIA_JOINT_KIND3_D_SPHERICAL 3
+#define ACACIA_JOINT_KIND3_D_ROPE 4
+#define ACACIA_JOINT_KIND3_D_SPRING 5
 
-typedef uint8_t acacia_joint_type2_d;
-#define ACACIA_JOINT_TYPE2_D_FIXED 0
-#define ACACIA_JOINT_TYPE2_D_REVOLUTE 1
-#define ACACIA_JOINT_TYPE2_D_PRISMATIC 2
-#define ACACIA_JOINT_TYPE2_D_DISTANCE 3
-#define ACACIA_JOINT_TYPE2_D_SPRING 4
+typedef uint8_t acacia_joint_kind2_d;
+#define ACACIA_JOINT_KIND2_D_FIXED 0
+#define ACACIA_JOINT_KIND2_D_REVOLUTE 1
+#define ACACIA_JOINT_KIND2_D_PRISMATIC 2
+#define ACACIA_JOINT_KIND2_D_DISTANCE 3
+#define ACACIA_JOINT_KIND2_D_SPRING 4
 
 typedef uint8_t acacia_atmosphere_light;
 #define ACACIA_ATMOSPHERE_LIGHT_NONE 0
@@ -494,34 +502,6 @@ struct acacia_midi_envelope {
     float release_seconds;
     float velocity_attack_cents;
     float key_decay_cents;
-};
-
-struct acacia_sphere_collider {
-    float radius;
-};
-
-struct acacia_capsule_collider {
-    float half_height;
-    float radius;
-};
-
-struct acacia_cylinder_collider {
-    float half_height;
-    float radius;
-};
-
-struct acacia_cone_collider {
-    float half_height;
-    float radius;
-};
-
-struct acacia_circle_collider2_d {
-    float radius;
-};
-
-struct acacia_capsule_collider2_d {
-    float half_height;
-    float radius;
 };
 
 struct acacia_ffi_curve_value {
@@ -644,25 +624,6 @@ typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_spatializer)(acacia_aud
 struct acacia_nav_mesh_bake_settings2_d_ffi {
     uint8_t max_verts_per_poly;
     uint8_t pad[3];
-};
-
-struct acacia_query_shape3_d_ffi {
-    uint8_t kind;
-    uint8_t pad0;
-    uint8_t pad1;
-    uint8_t pad2;
-    float a;
-    float b;
-    float c;
-};
-
-struct acacia_query_shape2_d_ffi {
-    uint8_t kind;
-    uint8_t pad0;
-    uint8_t pad1;
-    uint8_t pad2;
-    float a;
-    float b;
 };
 
 struct acacia_b_vec3 {
@@ -1073,8 +1034,8 @@ struct acacia_particle_system_status {
 struct acacia_terrain_physics {
     float friction;
     float restitution;
-    uint32_t collision_groups_membership;
-    uint32_t collision_groups_filter;
+    uint32_t collision_membership;
+    uint32_t collision_mask;
 };
 
 struct acacia_terrain_settings {
@@ -1826,51 +1787,6 @@ struct acacia_pinch_gesture {
     acacia_gesture_phase phase;
 };
 
-struct acacia_joint {
-    uint64_t connected_entity;
-    acacia_joint_type3_d joint_type;
-    float anchor_a_x;
-    float anchor_a_y;
-    float anchor_a_z;
-    float anchor_b_x;
-    float anchor_b_y;
-    float anchor_b_z;
-    float axis_x;
-    float axis_y;
-    float axis_z;
-    float min_limit;
-    float max_limit;
-    float stiffness;
-    float damping;
-    float max_force;
-    float break_force;
-    float break_torque;
-    uint8_t enable_collision;
-    uint8_t has_limits;
-    uint8_t has_motor;
-};
-
-struct acacia_joint2_d {
-    uint64_t connected_entity;
-    acacia_joint_type2_d joint_type;
-    float anchor_a_x;
-    float anchor_a_y;
-    float anchor_b_x;
-    float anchor_b_y;
-    float axis_x;
-    float axis_y;
-    float min_limit;
-    float max_limit;
-    float stiffness;
-    float damping;
-    float max_force;
-    float break_force;
-    float break_torque;
-    uint8_t enable_collision;
-    uint8_t has_limits;
-    uint8_t has_motor;
-};
-
 struct acacia_ffi_raw_incoming {
     uint64_t from;
     uint8_t channel;
@@ -2454,12 +2370,23 @@ struct acacia_collider_props2_d {
     uint32_t collision_membership;
     uint32_t collision_mask;
     acacia_vec2 offset;
+    float friction;
+    float restitution;
     float density;
     float contact_skin;
     uint8_t is_trigger;
+    uint8_t friction_combine;
+    uint8_t restitution_combine;
+    uint8_t pad0;
 };
 
-struct acacia_box_collider2_d {
+struct acacia_collider_shape2_d {
+    acacia_collider_shape_kind2_d kind;
+    uint8_t pad0;
+    uint8_t pad1;
+    uint8_t pad2;
+    float radius;
+    float half_height;
     acacia_vec2 half_extents;
 };
 
@@ -2473,6 +2400,34 @@ struct acacia_ffi_volumetric_clouds {
     acacia_vec2 wind;
     acacia_asset_ref_t weather_map;
     uint32_t casts_shadows;
+};
+
+struct acacia_joint2_d {
+    uint64_t body_a;
+    uint64_t body_b;
+    acacia_vec2 anchor_a;
+    acacia_vec2 anchor_b;
+    acacia_vec2 axis;
+    float min_limit;
+    float max_limit;
+    float motor_target_velocity;
+    float motor_target_position;
+    float motor_stiffness;
+    float motor_damping;
+    float motor_max_force;
+    float rest_length;
+    float stiffness;
+    float damping;
+    float break_force;
+    float break_torque;
+    acacia_joint_kind2_d kind;
+    uint8_t has_limits;
+    uint8_t has_motor;
+    uint8_t has_break_force;
+    uint8_t has_break_torque;
+    uint8_t enable_collision;
+    uint8_t broken;
+    uint8_t pad0;
 };
 
 struct acacia_nav_mesh_hit2_d_ffi {
@@ -2552,7 +2507,7 @@ struct acacia_frustum {
     acacia_plane far;
 };
 
-struct acacia_collider_props {
+struct acacia_collider_props3_d {
     uint32_t collision_membership;
     uint32_t collision_mask;
     acacia_vec3 offset;
@@ -2565,8 +2520,17 @@ struct acacia_collider_props {
     uint8_t restitution_combine;
 };
 
-struct acacia_box_collider {
+struct acacia_collider_shape3_d {
+    acacia_collider_shape_kind3_d kind;
+    uint8_t pad0;
+    uint8_t pad1;
+    uint8_t pad2;
+    float radius;
+    float half_height;
     acacia_vec3 half_extents;
+    acacia_vec3 scale;
+    int32_t rows;
+    int32_t cols;
 };
 
 struct acacia_ffi_atmosphere {
@@ -2578,6 +2542,36 @@ struct acacia_ffi_atmosphere {
     acacia_vec3 ozone;
     float haze;
     acacia_vec3 ground_albedo;
+};
+
+struct acacia_joint3_d {
+    uint64_t body_a;
+    uint64_t body_b;
+    acacia_vec3 anchor_a;
+    acacia_vec3 anchor_b;
+    acacia_vec3 axis;
+    float min_limit;
+    float max_limit;
+    float twist_min;
+    float twist_max;
+    float motor_target_velocity;
+    float motor_target_position;
+    float motor_stiffness;
+    float motor_damping;
+    float motor_max_force;
+    float rest_length;
+    float stiffness;
+    float damping;
+    float break_force;
+    float break_torque;
+    acacia_joint_kind3_d kind;
+    uint8_t has_limits;
+    uint8_t has_twist_limits;
+    uint8_t has_motor;
+    uint8_t has_break_force;
+    uint8_t has_break_torque;
+    uint8_t enable_collision;
+    uint8_t broken;
 };
 
 struct acacia_ffi_atmosphere_medium {
@@ -4024,10 +4018,6 @@ acacia_status_code acacia_cloth_set_friction(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_self_collision_distance(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_world_collision_distance(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_solver_frequency(acacia_entity entity, uint32_t freq);
-acacia_status_code acacia_cloth_add_capsule_collider(acacia_entity entity, acacia_entity collider, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius);
-acacia_status_code acacia_cloth_add_sphere_collider(acacia_entity entity, acacia_entity collider, float x, float y, float z, float radius);
-acacia_status_code acacia_cloth_remove_collider(acacia_entity entity, acacia_entity collider);
-acacia_status_code acacia_cloth_clear_colliders(acacia_entity entity);
 uint64_t acacia_collections_spatial_map3d_new(acacia_aabb3_d bounds, uint32_t max_leaf_elements, uint32_t max_depth);
 void acacia_collections_spatial_map3d_dispose(uint64_t map);
 uint8_t acacia_collections_spatial_map3d_insert(uint64_t map, acacia_aabb3_d aabb, uint64_t value, acacia_spatial_handle* out_handle);
@@ -4099,36 +4089,16 @@ int32_t acacia_collections_bvh_tree2d_raycast_all(uint64_t tree, acacia_vec2 ori
 int32_t acacia_collections_bvh_tree2d_query_point(uint64_t tree, acacia_vec2 point, uint64_t* out_buf, int32_t buf_len);
 uint8_t acacia_collections_bvh_tree2d_raycast(uint64_t tree, acacia_vec2 origin, acacia_vec2 direction, float max_distance, acacia_ray_hit* out_hit);
 uint8_t acacia_collections_bvh_tree2d_nearest(uint64_t tree, acacia_vec2 point, acacia_nearest_result2_d* out_result);
-acacia_status_code acacia_collider_props3d_get(acacia_entity entity, acacia_collider_props* out);
-acacia_status_code acacia_collider_props3d_set(acacia_entity entity, const acacia_collider_props* data);
-acacia_status_code acacia_collider3d_get_type(acacia_entity entity, uint8_t* out);
-acacia_status_code acacia_box_collider3d_get(acacia_entity entity, acacia_box_collider* out);
-acacia_status_code acacia_box_collider3d_set(acacia_entity entity, const acacia_box_collider* data);
-acacia_status_code acacia_sphere_collider_get(acacia_entity entity, acacia_sphere_collider* out);
-acacia_status_code acacia_sphere_collider_set(acacia_entity entity, const acacia_sphere_collider* data);
-acacia_status_code acacia_capsule_collider3d_get(acacia_entity entity, acacia_capsule_collider* out);
-acacia_status_code acacia_capsule_collider3d_set(acacia_entity entity, const acacia_capsule_collider* data);
-acacia_status_code acacia_cylinder_collider_get(acacia_entity entity, acacia_cylinder_collider* out);
-acacia_status_code acacia_cylinder_collider_set(acacia_entity entity, const acacia_cylinder_collider* data);
-acacia_status_code acacia_cone_collider_get(acacia_entity entity, acacia_cone_collider* out);
-acacia_status_code acacia_cone_collider_set(acacia_entity entity, const acacia_cone_collider* data);
-acacia_status_code acacia_mesh_collider_set(acacia_entity entity, const float* vertices_ptr, int32_t vertex_count, const uint32_t* indices_ptr, int32_t triangle_count);
-acacia_status_code acacia_heightfield_collider_set(acacia_entity entity, const float* heights_ptr, int32_t rows, int32_t cols, float scale_x, float scale_y, float scale_z);
-acacia_status_code acacia_collider2d_get_type(acacia_entity entity, uint8_t* out);
-acacia_status_code acacia_collider_props2d_get(acacia_entity entity, acacia_collider_props2_d* out);
-acacia_status_code acacia_collider_props2d_set(acacia_entity entity, const acacia_collider_props2_d* data);
-acacia_status_code acacia_circle_collider_get(acacia_entity entity, acacia_circle_collider2_d* out);
-acacia_status_code acacia_circle_collider_set(acacia_entity entity, const acacia_circle_collider2_d* data);
-acacia_status_code acacia_box_collider2d_get(acacia_entity entity, acacia_box_collider2_d* out);
-acacia_status_code acacia_box_collider2d_set(acacia_entity entity, const acacia_box_collider2_d* data);
-acacia_status_code acacia_capsule_collider2d_get(acacia_entity entity, acacia_capsule_collider2_d* out);
-acacia_status_code acacia_capsule_collider2d_set(acacia_entity entity, const acacia_capsule_collider2_d* data);
-acacia_status_code acacia_polygon_collider_set(acacia_entity entity, const float* vertices_ptr, int32_t vertex_count);
-acacia_status_code acacia_polygon_collider_get_vertex_count(acacia_entity entity, int32_t* out_count);
-int32_t acacia_polygon_collider_get_vertices(acacia_entity entity, float* out_buf, int32_t max_vertex_count);
-acacia_status_code acacia_edge_collider_set_points(acacia_entity entity, const float* points_ptr, int32_t point_count);
-acacia_status_code acacia_edge_collider_get_point_count(acacia_entity entity, int32_t* out_count);
-int32_t acacia_edge_collider_get_points(acacia_entity entity, float* out_buf, int32_t max_point_count);
+acacia_status_code acacia_collider3d_get_props(acacia_entity entity, acacia_collider_props3_d* out);
+acacia_status_code acacia_collider3d_set_props(acacia_entity entity, const acacia_collider_props3_d* data);
+acacia_status_code acacia_collider3d_get_shape(acacia_entity entity, acacia_collider_shape3_d* out_shape, int32_t* out_point_count, int32_t* out_index_count);
+acacia_status_code acacia_collider3d_get_shape_data(acacia_entity entity, acacia_vec3* out_points, int32_t point_count, uint32_t* out_indices, int32_t index_count, float* out_heights, int32_t height_count);
+acacia_status_code acacia_collider3d_set_shape(acacia_entity entity, const acacia_collider_shape3_d* shape, const acacia_vec3* points, int32_t point_count, const uint32_t* indices, int32_t index_count, const float* heights, int32_t height_count);
+acacia_status_code acacia_collider2d_get_props(acacia_entity entity, acacia_collider_props2_d* out);
+acacia_status_code acacia_collider2d_set_props(acacia_entity entity, const acacia_collider_props2_d* data);
+acacia_status_code acacia_collider2d_get_shape(acacia_entity entity, acacia_collider_shape2_d* out_shape, int32_t* out_point_count);
+acacia_status_code acacia_collider2d_get_shape_points(acacia_entity entity, acacia_vec2* out_points, int32_t point_count);
+acacia_status_code acacia_collider2d_set_shape(acacia_entity entity, const acacia_collider_shape2_d* shape, const acacia_vec2* points, int32_t point_count);
 acacia_status_code acacia_component_exists(acacia_entity entity, uint32_t kind);
 acacia_status_code acacia_component_first(acacia_entity entity, uint32_t category, uint32_t* out_kind);
 acacia_status_code acacia_component_count(acacia_entity entity, uint32_t category, uint32_t* out_count);
@@ -4365,8 +4335,8 @@ uint64_t acacia_input_user_platform_user(int32_t user_index);
 uint8_t acacia_input_touchscreen_available(void);
 int32_t acacia_input_touch_count(void);
 uint8_t acacia_input_get_touch(int32_t index, acacia_input_touch* out_touch);
-acacia_status_code acacia_joint3d_get(acacia_entity entity, acacia_joint* out);
-acacia_status_code acacia_joint3d_set(acacia_entity entity, const acacia_joint* data);
+acacia_status_code acacia_joint3d_get(acacia_entity entity, acacia_joint3_d* out);
+acacia_status_code acacia_joint3d_set(acacia_entity entity, const acacia_joint3_d* data);
 acacia_status_code acacia_joint3d_remove(acacia_entity entity);
 acacia_status_code acacia_joint2d_get(acacia_entity entity, acacia_joint2_d* out);
 acacia_status_code acacia_joint2d_set(acacia_entity entity, const acacia_joint2_d* data);
@@ -4752,8 +4722,8 @@ uint8_t acacia_physics3d_capsulecast(acacia_vec3 center, float half_height, floa
 int32_t acacia_physics3d_overlap_box(acacia_vec3 center, acacia_vec3 half_extents, acacia_quat rotation, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics3d_overlap_capsule(acacia_vec3 center, float half_height, float radius, acacia_quat rotation, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics3d_point_inside(acacia_vec3 point, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
-acacia_status_code acacia_physics3d_depenetration(acacia_query_shape3_d_ffi shape, acacia_vec3 origin, acacia_quat rotation, float skin_width, acacia_physics_query_ffi query, acacia_vec3* out_push);
-uint8_t acacia_physics3d_shapecast(acacia_query_shape3_d_ffi shape, acacia_vec3 origin, acacia_quat rotation, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
+acacia_status_code acacia_physics3d_depenetration(const acacia_collider_shape3_d* shape, const acacia_vec3* points, int32_t point_count, const uint32_t* indices, int32_t index_count, const float* heights, int32_t height_count, acacia_vec3 origin, acacia_quat rotation, float skin_width, acacia_physics_query_ffi query, acacia_vec3* out_push);
+uint8_t acacia_physics3d_shapecast(const acacia_collider_shape3_d* shape, const acacia_vec3* points, int32_t point_count, const uint32_t* indices, int32_t index_count, const float* heights, int32_t height_count, acacia_vec3 origin, acacia_quat rotation, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
 acacia_status_code acacia_physics2d_get_gravity(uint32_t world_id, acacia_vec2* out_gravity);
 acacia_status_code acacia_physics2d_set_gravity(uint32_t world_id, const acacia_vec2* gravity);
 uint8_t acacia_physics2d_raycast(uint32_t world_id, acacia_vec2 origin, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
@@ -4763,8 +4733,8 @@ uint8_t acacia_physics2d_boxcast(uint32_t world_id, acacia_vec2 center, acacia_v
 int32_t acacia_physics2d_overlap_circle(uint32_t world_id, acacia_vec2 center, float radius, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics2d_overlap_box(uint32_t world_id, acacia_vec2 center, acacia_vec2 half_extents, float angle, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics2d_point_inside(uint32_t world_id, acacia_vec2 point, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
-uint8_t acacia_physics2d_shapecast(uint32_t world_id, acacia_query_shape2_d_ffi shape, acacia_vec2 origin, float angle, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
-acacia_status_code acacia_physics2d_depenetration(uint32_t world_id, acacia_query_shape2_d_ffi shape, acacia_vec2 origin, float angle, float skin_width, acacia_physics_query2_d_ffi query, acacia_vec2* out_push);
+uint8_t acacia_physics2d_shapecast(uint32_t world_id, const acacia_collider_shape2_d* shape, const acacia_vec2* points, int32_t point_count, acacia_vec2 origin, float angle, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
+acacia_status_code acacia_physics2d_depenetration(uint32_t world_id, const acacia_collider_shape2_d* shape, const acacia_vec2* points, int32_t point_count, acacia_vec2 origin, float angle, float skin_width, acacia_physics_query2_d_ffi query, acacia_vec2* out_push);
 acacia_status_code acacia_physics_debug_set_enabled(uint8_t enabled);
 acacia_status_code acacia_physics_debug_set_flags(uint32_t flags);
 acacia_status_code acacia_probe_volume_get(acacia_entity entity, acacia_probe_volume* out);
@@ -5016,6 +4986,12 @@ int32_t acacia_terrain2d_compute_outline(const acacia_ffi_spline_point2_d* point
 acacia_status_code acacia_terrain2d_split_style(const acacia_ffi_spline_point2_d* points, const acacia_ffi_shape_point_style* styles, uint32_t count, uint8_t closed, float fraction, uint8_t* out_found, int32_t* out_index, acacia_ffi_shape_point_style* out_style);
 acacia_status_code acacia_terrain2d_test_world_attach(acacia_entity entity);
 acacia_status_code acacia_physics2d_test_world_register_components(void);
+acacia_status_code acacia_physics2d_test_world_attach_collider(acacia_entity entity);
+acacia_status_code acacia_physics2d_test_world_attach_joint(acacia_entity entity);
+acacia_status_code acacia_physics2d_test_world_break_joint(acacia_entity entity);
+acacia_status_code acacia_physics3d_test_world_attach_collider(acacia_entity entity);
+acacia_status_code acacia_physics3d_test_world_attach_joint(acacia_entity entity);
+acacia_status_code acacia_physics3d_test_world_break_joint(acacia_entity entity);
 acacia_status_code acacia_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);
 acacia_status_code acacia_text_renderer_set(acacia_entity entity, const acacia_ffi_text_renderer* data);
 acacia_status_code acacia_text_renderer_add(acacia_entity entity, const acacia_ffi_text_renderer* data, const uint8_t* text, int32_t text_len);

@@ -11,7 +11,7 @@ use acacia_node::{
     NodeComponentRegistry, NodeDimension, NodePlugin, create_node, is_node_entity, load_node_into_world,
     save_world_node, to_toml_string,
 };
-use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_render::{AcaciaRenderer, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
@@ -45,8 +45,7 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
             .with_global_illumination(acacia_render3d::GlobalIllumination::ProbeVolumes)
             .with_lightmap_scale(1.0),
     );
-    app.world.add_component(entity, Collider3D::sphere(0.5));
-    app.world.add_component(entity, ColliderProps3D::default());
+    app.world.add_component(entity, vertical_collider());
     app.world.add_component(entity, Rigidbody3D::default());
     app.world.add_component(
         entity,
@@ -60,6 +59,10 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
         },
     );
     entity
+}
+
+fn vertical_collider() -> Collider3D {
+    Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 0.5 })
 }
 
 fn spawn_camera(app: &mut App) -> Entity {
@@ -153,8 +156,10 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     assert_eq!(loaded_renderer.material().0, material_id);
     assert_eq!(loaded_renderer.sort_layer(), 1);
     assert_eq!(loaded_renderer.sort_order(), 2);
-    assert!(loaded_app.world.get_component::<Collider3D>(loaded).is_some());
-    assert!(loaded_app.world.get_component::<ColliderProps3D>(loaded).is_some());
+    assert_eq!(
+        loaded_app.world.get_component::<Collider3D>(loaded).as_deref(),
+        Some(&vertical_collider())
+    );
     assert!(loaded_app.world.get_component::<Rigidbody3D>(loaded).is_some());
     let loaded_audio = loaded_app
         .world
@@ -180,7 +185,6 @@ fn core_node_registry_contains_initial_authoring_components() {
         "PointLight3D",
         "SpotLight",
         "Collider3D",
-        "ColliderProps3D",
         "Rigidbody3D",
         "CharacterController3D",
         "AudioSource3D",

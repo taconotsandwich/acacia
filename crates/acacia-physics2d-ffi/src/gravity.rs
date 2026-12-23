@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, In, Out, required};
+use acacia_physics2d::engine::{apply_set_gravity_2d, apply_set_settings_gravity_2d, gravity_2d};
 use acacia_physics2d::{PhysicsSettings2D, PhysicsWorlds2D, WorldId2D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{with_world_status, write_world_status};
@@ -48,19 +49,12 @@ fn gravity(id: WorldId2D) -> Result<Vec2, StatusCode> {
         return Ok(gravity);
     }
     with_world_status(|world| {
-        if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>()
-            && let Some(physics) = worlds.get(id)
-        {
-            return Ok(physics.gravity);
-        }
-        // World 0 takes its gravity from the settings when it is created.
-        if id == WorldId2D::default()
-            && let Some(settings) = world.get_resource::<PhysicsSettings2D>()
-        {
-            return Ok(settings.gravity);
-        }
-        set_last_error("physics world not initialized for the given world id");
-        Err(StatusCode::ComponentNotFound)
+        let worlds = world.get_resource::<PhysicsWorlds2D>();
+        let settings = world.get_resource::<PhysicsSettings2D>();
+        gravity_2d(worlds.as_deref(), settings.as_deref(), id).ok_or_else(|| {
+            set_last_error("physics world not initialized for the given world id");
+            StatusCode::ComponentNotFound
+        })
     })
 }
 
@@ -108,14 +102,10 @@ fn write_gravity(id: WorldId2D, gravity: Vec2) -> Result<(), StatusCode> {
 }
 
 fn apply_gravity(world: &mut World, id: WorldId2D, gravity: Vec2) {
-    let is_default = id == WorldId2D::default();
-    if is_default && let Some(settings) = world.get_resource_mut::<PhysicsSettings2D>() {
-        settings.gravity = gravity;
+    if let Some(settings) = world.get_resource_mut::<PhysicsSettings2D>() {
+        apply_set_settings_gravity_2d(settings, id, gravity);
     }
     if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
-        if is_default {
-            worlds.default_gravity = gravity;
-        }
-        worlds.get_or_default(id).gravity = gravity;
+        apply_set_gravity_2d(worlds, id, gravity);
     }
 }

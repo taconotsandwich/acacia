@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, Component, World};
-use acacia_physics2d::Collider2D;
+use acacia_physics2d::{Collider2D, ColliderShape2D};
 use glam::Vec2;
 
 use super::mesh::{mitre, outer_normal};
@@ -16,20 +16,22 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
     let mut candidates = Vec::new();
     world.query_each::<(Entity, &Terrain2D, &Collider2D), Active, ()>(|(entity, terrain, collider)| {
         if terrain.update_collider && terrain.validate_fields().is_ok() {
-            candidates.push((entity, terrain.clone(), collider.clone()));
+            candidates.push((entity, terrain.clone(), collider.shape().clone()));
         }
     });
     for (entity, terrain, current) in candidates {
         let closed = terrain.spline().closed();
-        let supported =
-            matches!(current, Collider2D::Edge { .. }) || (closed && matches!(current, Collider2D::Polygon { .. }));
-        if !supported {
-            if world.get_component::<ShapeColliderWarning>(entity).is_none() {
-                tracing::warn!("Terrain2D requires a polygon collider for a closed shape or an edge collider");
-                world.add_component(entity, ShapeColliderWarning);
+        let edge = match current {
+            ColliderShape2D::Edge { .. } => true,
+            ColliderShape2D::Polygon { .. } if closed => false,
+            _ => {
+                if world.get_component::<ShapeColliderWarning>(entity).is_none() {
+                    tracing::warn!("Terrain2D requires a polygon collider for a closed shape or an edge collider");
+                    world.add_component(entity, ShapeColliderWarning);
+                }
+                continue;
             }
-            continue;
-        }
+        };
         let mut points = Vec::new();
         outline::compute(terrain.spline(), terrain.collider_detail, &mut points);
         points.dedup_by(|a, b| a.distance_squared(*b) <= 1e-12);
@@ -37,18 +39,20 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
             points.pop();
         }
         offset_outline(&mut points, closed, terrain.collider_offset);
-        let replacement = match current {
-            Collider2D::Polygon { .. } => Collider2D::polygon(points),
-            Collider2D::Edge { .. } => {
-                if closed && let Some(&first) = points.first() {
-                    points.push(first);
-                }
-                Collider2D::edge(points)
+        let replacement = if edge {
+            if closed && let Some(&first) = points.first() {
+                points.push(first);
             }
-            _ => unreachable!("unsupported collider handled above"),
+            ColliderShape2D::Edge { points }
+        } else {
+            ColliderShape2D::Polygon { vertices: points }
         };
-        if replacement != current {
-            world.add_component(entity, replacement);
+        // Only the shape follows the outline; the collider's trigger flag,
+        // surface, filter and other settings stay as authored.
+        if replacement != current
+            && let Some(collider) = world.get_component_mut::<Collider2D>(entity)
+        {
+            collider.set_shape(replacement);
         }
     }
 }

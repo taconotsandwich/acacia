@@ -35,7 +35,7 @@ fn writeback_scratch_reuses_snapshot_capacity() {
     let worlds = world.resource_mut::<PhysicsWorlds2D>();
     worlds
         .get_or_default(WorldId2D(rb.world_id()))
-        .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
+        .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None);
     worlds
         .get_mut(WorldId2D(rb.world_id()))
         .unwrap()
@@ -75,7 +75,7 @@ fn writeback_skips_a_disabled_body() {
         world
             .resource_mut::<PhysicsWorlds2D>()
             .get_or_default(WorldId2D(rb.world_id()))
-            .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
+            .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None);
         entity
     };
     let enabled = spawn(&mut world);

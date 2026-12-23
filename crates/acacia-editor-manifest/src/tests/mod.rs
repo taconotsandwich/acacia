@@ -158,7 +158,6 @@ fn builtin_manifest_contains_2d_components() {
         // 2D physics.
         ("Rigidbody2D", ComponentCategory::Physics),
         ("Collider2D", ComponentCategory::Physics),
-        ("ColliderProps2D", ComponentCategory::Physics),
         ("CharacterController2D", ComponentCategory::Physics),
         // 2D lighting (rendering).
         ("PointLight2D", ComponentCategory::Rendering),

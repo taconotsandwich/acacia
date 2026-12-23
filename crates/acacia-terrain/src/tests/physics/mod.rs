@@ -1,5 +1,6 @@
 use super::*;
 use crate::hole_mask::HoleMask;
+use acacia_ecs::CollisionFilter;
 
 fn build_tile(resolution: u32, format: HeightmapFormat) -> TerrainTileData {
     let bpt = format.bytes_per_texel();
@@ -43,7 +44,7 @@ fn flat_tile_produces_flat_heightfield() {
     // dedicated tests below.
     let collider = create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 5);
     match collider {
-        Collider3D::Heightfield { heights, scale } => {
+        ColliderShape3D::Heightfield { heights, scale } => {
             assert_eq!(heights.len(), 5);
             for row in &heights {
                 assert_eq!(row.len(), 5);
@@ -61,7 +62,7 @@ fn flat_tile_produces_flat_heightfield() {
 fn ramp_tile_produces_increasing_x_heights() {
     let tile = ramp_tile_r16(5);
     let collider = create_terrain_collider(&tile, 100.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 5);
-    let Collider3D::Heightfield { heights, .. } = collider else {
+    let ColliderShape3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
     // Each row should be strictly increasing in X.
@@ -82,7 +83,7 @@ fn hole_vertex_becomes_sentinel() {
     let mut tile = build_tile(4, HeightmapFormat::R16Unorm);
     tile.hole_mask.set_hole(2, 1, true).unwrap();
     let collider = create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 4);
-    let Collider3D::Heightfield { heights, .. } = collider else {
+    let ColliderShape3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
     assert_eq!(heights[1][2], HOLE_SENTINEL_HEIGHT);
@@ -93,7 +94,7 @@ fn hole_vertex_becomes_sentinel() {
 
 /// Failure-mode test: a tile with
 /// every vertex a hole produces an all-sentinel HeightField and
-/// Collider3D::heightfield does not panic.
+/// building the heightfield shape does not panic.
 #[test]
 fn all_holes_produces_all_sentinel_heights_without_panic() {
     let mut tile = build_tile(8, HeightmapFormat::R16Unorm);
@@ -103,7 +104,7 @@ fn all_holes_produces_all_sentinel_heights_without_panic() {
         }
     }
     let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 8);
-    let Collider3D::Heightfield { heights, scale } = collider else {
+    let ColliderShape3D::Heightfield { heights, scale } = collider else {
         panic!("expected Heightfield");
     };
     assert_eq!(heights.len(), 8);
@@ -138,7 +139,7 @@ fn r32_float_heightmap_decodes_raw_values() {
         HeightmapFormat::R32Float,
         resolution,
     );
-    let Collider3D::Heightfield { heights, .. } = collider else {
+    let ColliderShape3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
     // R32Float values pass through sample_height_nearest unmodified
@@ -163,7 +164,7 @@ fn minimum_one_by_one_tile_produces_single_height() {
         normal_map: Vec::new(),
     };
     let collider = create_terrain_collider(&tile, 64.0, (-10.0, 10.0), HeightmapFormat::R16Unorm, 1);
-    let Collider3D::Heightfield { heights, .. } = collider else {
+    let ColliderShape3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
     assert_eq!(heights.len(), 1);
@@ -201,7 +202,7 @@ fn terrain_collider_marker_is_zero_sized_and_eq() {
 // of the per-terrain `collision_resolution` field: `0` -> auto
 // half-res, explicit value passes through, oversized clamps down
 // to the source, and the world extent is independent of the grid
-// resolution. `Collider3D::Heightfield::heights` in this codebase
+// resolution. `ColliderShape3D::Heightfield::heights` in this codebase
 // stores VERTICES (not cells); a source resolution of 64 with
 // stride 2 produces a 32-vertex coarse grid. See the
 // `flat_tile_produces_flat_heightfield` test above for the same
@@ -218,7 +219,7 @@ fn terrain_collider_marker_is_zero_sized_and_eq() {
 fn collision_resolution_zero_uses_half_heightmap_res() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
     let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 0);
-    let Collider3D::Heightfield { heights, .. } = collider else {
+    let ColliderShape3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
     // 64 / 2 = 32 vertices per side.
@@ -232,7 +233,7 @@ fn collision_resolution_zero_uses_half_heightmap_res() {
 fn collision_resolution_uses_explicit_value() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
     let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
-    let Collider3D::Heightfield { heights, .. } = collider else {
+    let ColliderShape3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
     assert_eq!(heights.len(), 16);
@@ -246,7 +247,7 @@ fn collision_resolution_uses_explicit_value() {
 fn collision_resolution_clamped_to_heightmap_res() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
     let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 1024);
-    let Collider3D::Heightfield { heights, .. } = collider else {
+    let ColliderShape3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
     // Falls back to the source resolution (64), not the requested
@@ -263,7 +264,7 @@ fn collision_resolution_clamped_to_heightmap_res() {
 fn collision_resolution_preserves_world_extent() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
     let collider = create_terrain_collider(&tile, 64.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
-    let Collider3D::Heightfield { heights, scale } = collider else {
+    let ColliderShape3D::Heightfield { heights, scale } = collider else {
         panic!("expected Heightfield");
     };
     // Grid is coarser…
@@ -301,7 +302,7 @@ fn resolve_collision_resolution_covers_every_branch() {
 fn collision_resolution_downsample_keeps_origin_vertex() {
     let tile = ramp_tile_r16(64);
     let collider = create_terrain_collider(&tile, 256.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 16);
-    let Collider3D::Heightfield { heights, .. } = collider else {
+    let ColliderShape3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
     // ramp_tile_r16 sets v[(x, _)] = x / (resolution - 1) * u16::MAX
@@ -316,12 +317,12 @@ fn collision_resolution_downsample_keeps_origin_vertex() {
 // -----------------------------------------------------------------
 //
 // `create_terrain_physics_props` is the bridge between the
-// `TerrainData` asset and the [`ColliderProps3D`]
-// components the `physics_sync_3d` system reads. The tests below
+// `TerrainData` asset and the [`Collider3D`] settings the
+// `physics_sync_3d` system reads. The tests below
 // pin: (1) the default values
-// (`friction = 1.0`, `restitution = 0.0`, groups = `0xFFFFFFFF`),
+// (`friction = 1.0`, `restitution = 0.0`, every filter bit set),
 // and (2) custom values on the asset propagate through to the
-// components untouched.
+// collider untouched.
 
 fn terrain_data_fixture() -> TerrainData {
     TerrainData {
@@ -335,8 +336,10 @@ fn terrain_data_fixture() -> TerrainData {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
+        collision_filter: CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
         tile_path_prefix: String::new(),
     }
 }
@@ -346,9 +349,9 @@ fn friction_default_is_one() {
     let data = terrain_data_fixture();
     let props = create_terrain_physics_props(&data);
     assert!(
-        (props.material.friction - 1.0).abs() < f32::EPSILON,
+        (props.friction() - 1.0).abs() < f32::EPSILON,
         "default friction should be 1.0, got {}",
-        props.material.friction,
+        props.friction(),
     );
 }
 
@@ -358,9 +361,9 @@ fn friction_propagates_from_asset() {
     data.friction = 0.3;
     let props = create_terrain_physics_props(&data);
     assert!(
-        (props.material.friction - 0.3).abs() < f32::EPSILON,
+        (props.friction() - 0.3).abs() < f32::EPSILON,
         "expected friction 0.3, got {}",
-        props.material.friction,
+        props.friction(),
     );
 }
 
@@ -369,9 +372,9 @@ fn restitution_default_is_zero() {
     let data = terrain_data_fixture();
     let props = create_terrain_physics_props(&data);
     assert!(
-        props.material.restitution.abs() < f32::EPSILON,
+        props.restitution().abs() < f32::EPSILON,
         "default restitution should be 0.0, got {}",
-        props.material.restitution,
+        props.restitution(),
     );
 }
 
@@ -381,35 +384,35 @@ fn restitution_propagates_from_asset() {
     data.restitution = 0.7;
     let props = create_terrain_physics_props(&data);
     assert!(
-        (props.material.restitution - 0.7).abs() < f32::EPSILON,
+        (props.restitution() - 0.7).abs() < f32::EPSILON,
         "expected restitution 0.7, got {}",
-        props.material.restitution,
+        props.restitution(),
     );
 }
 
 #[test]
-fn collision_groups_default_is_all() {
+fn collision_filter_default_is_all() {
     let data = terrain_data_fixture();
     let props = create_terrain_physics_props(&data);
-    assert_eq!(props.filter.membership, u32::MAX);
-    assert_eq!(props.filter.mask, u32::MAX);
+    assert_eq!(
+        props.filter(),
+        CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        }
+    );
 }
 
 #[test]
-fn collision_groups_membership_propagates() {
+fn collision_filter_propagates_to_collider() {
     let mut data = terrain_data_fixture();
-    data.collision_groups_membership = 0b1010;
+    let filter = CollisionFilter {
+        membership: 0b1010,
+        mask: 0b0101,
+    };
+    data.collision_filter = filter;
     let props = create_terrain_physics_props(&data);
-    assert_eq!(props.filter.membership, 0b1010);
-}
-
-#[test]
-fn collision_groups_filter_propagates_to_collider() {
-    let mut data = terrain_data_fixture();
-    data.collision_groups_filter = 0b0101;
-    let props = create_terrain_physics_props(&data);
-    assert_eq!(props.filter.membership, u32::MAX);
-    assert_eq!(props.filter.mask, 0b0101);
+    assert_eq!(props.filter(), filter);
 }
 
 // ---------------------------------------------------------------
@@ -439,7 +442,6 @@ fn register_terrain_components(world: &mut World) {
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider3D");
-    world.register_component::<ColliderProps3D>("ColliderProps3D");
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Parent>("Parent");
 }
@@ -456,8 +458,10 @@ fn spawn_terrain_with_loaded_data(world: &mut World) -> Entity {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
+        collision_filter: CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
         tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());

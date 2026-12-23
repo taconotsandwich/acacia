@@ -4,13 +4,17 @@ use acacia_audio::*;
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia_node::{NodeDimension, NodePlugin, create_node};
-use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
-use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::{Vec2, Vec3};
 
 fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, trigger: bool) -> Entity {
+    let filter = acacia_ecs::CollisionFilter {
+        membership: 1 << layer,
+        ..Default::default()
+    };
     let entity = create_node(
         &mut app.world,
         if dimension == GeometryDimension::TwoD {
@@ -29,17 +33,12 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
             *wt = acacia_ecs::engine::world_transform_2d(position.truncate(), wt.rotation(), wt.scale());
             app.world
                 .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
-            app.world.add_component(entity, Collider2D::circle(0.2));
             app.world.add_component(
                 entity,
-                ColliderProps2D {
-                    is_trigger: trigger,
-                    filter: acacia_ecs::CollisionFilter {
-                        membership: 1 << layer,
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                },
+                Collider2D::default()
+                    .with_shape(ColliderShape2D::Circle { radius: 0.2 })
+                    .with_is_trigger(trigger)
+                    .with_filter(filter),
             );
         }
         GeometryDimension::ThreeD => {
@@ -51,17 +50,12 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
             *wt = acacia_ecs::engine::world_transform_3d(position, wt.rotation(), wt.scale());
             app.world
                 .add_component(entity, Rigidbody3D::default().with_body_type(BodyType::Static));
-            app.world.add_component(entity, Collider3D::sphere(0.2));
             app.world.add_component(
                 entity,
-                ColliderProps3D {
-                    is_trigger: trigger,
-                    filter: acacia_ecs::CollisionFilter {
-                        membership: 1 << layer,
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                },
+                Collider3D::default()
+                    .with_shape(ColliderShape3D::Sphere { radius: 0.2 })
+                    .with_is_trigger(trigger)
+                    .with_filter(filter),
             );
         }
     }

@@ -24,7 +24,11 @@ runtime = [
     "acacia-ecs/dimension-3d",
     "dep:acacia-app",
     "dep:acacia-node",
+    # `Collider3D`, the physics collider a cloth lists and collides with. The
+    # crate pulls no GPU crate, so it keeps this tier GPU-free.
+    "dep:acacia-physics3d",
     "dep:thiserror",
+    "dep:tracing",
 ]
 # GPU tile output plus the authored-mesh geometry source. `acacia-mesh` is what
 # forces the split: the `Mesh` asset a cloth is generated from pulls acacia-gpu
@@ -48,16 +52,20 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 glam.workspace = true
 hashbrown.workspace = true
 serde.workspace = true
 thiserror = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 proptest.workspace = true
 serde_json.workspace = true
+# Captures the warning a skipped collider logs, to test it is logged once.
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true

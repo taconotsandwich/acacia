@@ -8,16 +8,16 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Responsibilities
 
-- Holds the `Cloth` component: the authored mesh, solver parameters and
-  skinning coefficients, plus the particles, constraints and colliders
-  derived at runtime. Fields are crate-private; script accessors validate
-  through `engine`, as the C ABI does.
+- Holds the `Cloth` component: the authored mesh, collider list, solver
+  parameters and skinning coefficients, plus the particles, constraints
+  and world-space colliders derived at runtime. Fields are crate-private;
+  script accessors validate through `engine`, as the C ABI does.
 - Derives particles, stretch constraints (one per unique edge) and bend
   constraints (one per interior edge shared by two triangles) from
   triangle topology.
 - Advances active cloths on the fixed clock with position-based dynamics.
-- Places script-referenced capsule and sphere colliders in world space
-  each tick from the transform of the entity that carries them.
+- Places the sphere or capsule `Collider3D` of every listed entity in
+  world space each tick, from that entity's transform.
 - With `runtime-render`: resolves the authored `Mesh` asset and hands
   simulated positions to `SkinnedMeshGpuStore`, so the GPU rebuilds
   normals and tangents into the override vertex buffer the renderer draws.
@@ -27,15 +27,15 @@ Package: `acacia-cloth`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `cloth_data` | `Cloth` and its accessors, `ClothConfigError`, `ClothParticle`, `DistanceConstraint`, `BendConstraint`, `ClothSkinningCoefficient`, `ClothCapsuleCollider`, `ClothSphereCollider` and their world-space forms `CapsuleColliderDef`, `SphereColliderDef` |
+| `cloth_data` | `Cloth` and its accessors, `ClothConfigError`, `ClothParticle`, `DistanceConstraint`, `BendConstraint`, `ClothSkinningCoefficient`, and the world-space colliders `CapsuleColliderDef`, `SphereColliderDef` |
 | `constraint` | `generate_stretch_constraints`, `generate_bend_constraints`, dihedral measurement |
 | `engine` | Pure `check_*` / infallible `apply_*` write helpers for `Cloth`, and `cloth_particles_mut` |
 | `generate` | `ClothGeometry`, `vertex_inv_mass`, `clear_generated_geometry`; free of the asset layer |
 | `solver` | `simulate`: one fixed step in substeps; `src/solver/bend.rs` holds the dihedral gradients |
 | `collision` | `ContactParams`, `vertex_collision_radius`, capsule and sphere contacts with friction |
 | `self_collision` | `solve_self_collisions` over a uniform grid keyed at the self-collision distance |
-| `collider_sync` | `cloth_collider_sync_system`, `resolve_capsule`, `resolve_sphere` |
-| `node_descriptor` | `register_cloth_descriptor` |
+| `collider_sync` | `cloth_collider_sync_system`: places each listed `Collider3D`, warns on a skip |
+| `node_descriptor` | `register_cloth_descriptor`; `colliders` saves through `with_entity_ref_list` |
 | `simulation_plugin` | `ClothSimulationPlugin`, `cloth_fixed_update_system` |
 | `mesh_source` | `resolve_cloth_geometry`, `ClothGeometryCache`, `cloth_geometry_system`; built with `runtime-render` |
 | `mesh_output` | `ClothMeshOutput`, `cloth_mesh_output_sync_system`, `cloth_mesh_output_upload_system`; built with `runtime-render` |
@@ -51,8 +51,8 @@ Package: `acacia-cloth`. Zone: runtime.
   gravity on, 10 substeps, every contact feature off.
 - `ClothSkinningCoefficient`: per vertex; a `max_distance` of 0 pins the
   vertex, and `collision_sphere_distance` inflates it in contacts.
-- `ClothCapsuleCollider`, `ClothSphereCollider`: a shape in the local
-  space of the entity that carries it.
+- `colliders` on `Cloth`: entities whose sphere or capsule `Collider3D`,
+  trigger or not, the cloth collides with; authored as node references.
 - `ClothGeometry`: what one mesh yields, copied into every cloth using it.
 
 ## Flow
@@ -62,8 +62,8 @@ Package: `acacia-cloth`. Zone: runtime.
    generated from, through `ClothGeometryCache`. A mesh still loading
    leaves the cloth empty until it lands.
 2. `cloth_collider_sync_system` (`FixedUpdate`, set `ClothColliderSync`)
-   rebuilds each cloth's world-space colliders, keeping last tick's set
-   to derive collider velocity.
+   rebuilds each cloth's world-space colliders from the entities it
+   lists, keeping last tick's set to derive collider velocity.
 3. `cloth_fixed_update_system` (set `ClothSolve`, after the sync) runs
    `simulate` with the fixed delta. Each substep integrates gravity,
    external acceleration and damping, solves stretch then bend
@@ -81,18 +81,19 @@ Package: `acacia-cloth`. Zone: runtime.
    `acacia-mesh`, so a dedicated server runs `ClothSimulationPlugin` alone
    and keeps whatever particles were authored.
 2. `generated_mesh` (only under `runtime-render`) and every collider field
-   are skipped by serde, so bookkeeping and entity handles never reach a
-   document. The particle and constraint lists are hidden runtime fields
-   in the descriptor and default to empty.
+   skip serde, so no entity handle reaches a document; the descriptor saves
+   `colliders` as node ids, an id naming no node failing the load. Particle
+   and constraint lists are hidden runtime fields defaulting to empty.
 3. `vertex_inv_mass` is the one reader of `max_distance`: zero or below
    pins, `NaN` leaves the vertex free. Contacts and the solver never move
    a particle with inverse mass 0.
 4. A zero, negative or `NaN` collision radius, friction or self-collision
    distance turns that feature off rather than moving particles, and the
    self-collision pass allocates nothing until a distance is authored.
-5. The collider rebuild is total each tick: a removed reference or a
-   despawned entity drops out on the next tick. An entity without a
-   `WorldTransform3D` places its shape at identity, and a non-uniform
+5. The collider rebuild is total each tick: a removed reference, or an
+   entity despawned, inactive, without an enabled `Collider3D` or of another
+   shape, drops out next tick, with one `tracing` warning when a skip starts.
+   No `WorldTransform3D` places a collider at its offset, and a non-uniform
    scale grows the radius by the largest axis.
 6. After contact, a particle's velocity along the normal is clamped to
    the collider's own, so a moving collider imparts only its own speed
@@ -108,10 +109,9 @@ Package: `acacia-cloth`. Zone: runtime.
 ## Dependencies
 
 - Always `glam`, `hashbrown`, `serde`. `runtime`: `acacia-core`, `acacia-ecs`
-  (`dimension-3d`), `acacia-app`, `acacia-node`, `acacia-api-desc`, `thiserror`.
-  `runtime-render`: `acacia-gpu`, `acacia-loader`, `acacia-mesh`, `acacia-render3d`.
-- Links no physics; its colliders are its own. The package still requires
-  `acacia-rendering3d` and `acacia-physics3d` in `packages.toml`.
+  (`dimension-3d`), `acacia-app`, `acacia-node`, `acacia-api-desc`, `acacia-physics3d`, `thiserror`,
+  `tracing`. `runtime-render`: `acacia-gpu`, `acacia-loader`, `acacia-mesh`, `acacia-render3d`.
+- The package requires `acacia-rendering3d` and `acacia-physics3d` in `packages.toml`.
 - Dependents: `acacia` (re-exported as `cloth`) and `acacia-runtime`,
   both under the name `acacia-cloth-runtime`; `acacia-editor-manifest`,
   `acacia-build`, `acacia-cloth-ffi`.
@@ -145,6 +145,6 @@ Package: `acacia-cloth`. Zone: runtime.
 ## Entry points
 
 - `ClothPlugin` (`acacia-runtime`, `acacia-editor-manifest`); `ClothSimulationPlugin` under `internal-server-cloth`.
-- `register_cloth_descriptor` (`acacia-build`); `engine` write helpers and collider types (`acacia-cloth-ffi`);
+- `register_cloth_descriptor` (`acacia-build`); `engine` write helpers (`acacia-cloth-ffi`);
   `cloth_particles_mut` (the `acacia-render-integration` deform bench and the `cloth_output` GPU tests).
 - `script`: re-exports `Cloth`, `ClothConfigError` and `ClothSkinningCoefficient` under `runtime`.

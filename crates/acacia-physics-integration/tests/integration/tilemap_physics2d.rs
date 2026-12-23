@@ -4,7 +4,7 @@
 //! the render-prep path.
 //!
 //! The 32×32 mixed-pattern test is the coverage gate: every solid
-//! tile must be covered by at least one generated `Collider2D::Box` and no
+//! tile must be covered by at least one generated `ColliderShape2D::Box` and no
 //! collider may overlap an empty cell.
 //!
 //! The runtime-edit test is the re-generation gate: mutating a tile
@@ -15,7 +15,7 @@ use acacia_app::App;
 use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
-use acacia_physics2d::{Collider2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
@@ -79,8 +79,8 @@ fn collider_boxes(app: &App, tilemap_entity: Entity) -> Vec<(Transform2D, Vec2)>
                 return None;
             }
             let collider = app.world.get_component::<Collider2D>(child)?;
-            let half_extents = match &*collider {
-                Collider2D::Box { half_extents } => *half_extents,
+            let half_extents = match collider.shape() {
+                ColliderShape2D::Box { half_extents } => *half_extents,
                 _ => return None,
             };
             let lt = app
@@ -266,7 +266,10 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     // of width 0.16) and y = 2.0 (well above the top of the tiles at 0.16).
     let ball = app.world.spawn();
     app.world.add_component(ball, Rigidbody2D::default());
-    app.world.add_component(ball, Collider2D::circle(0.05));
+    app.world.add_component(
+        ball,
+        Collider2D::default().with_shape(ColliderShape2D::Circle { radius: 0.05 }),
+    );
     let ball_start = Vec2::new(0.32, 2.0);
     app.world
         .add_component(ball, Transform2D::identity().with_local_position(ball_start));

@@ -1,5 +1,6 @@
-//! Query API types — filter struct, hit / overlap result structs, and query
-//! shape enum. The query methods live on [`crate::resources::PhysicsWorld2D`].
+//! Query API types — filter struct and hit / overlap result structs. Shape
+//! queries take a [`crate::ColliderShape2D`]. The query methods live on
+//! [`crate::resources::PhysicsWorld2D`].
 //!
 //! Mirrors [`crates/acacia-physics3d/src/queries.rs`](crates/acacia-physics3d/src/queries.rs)
 //! with 2D types. `hit_backfaces` is omitted because 2D queries have no
@@ -39,14 +40,6 @@ pub struct PhysicsHit2D {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PhysicsOverlap2D {
     pub entity: Entity,
-}
-
-/// Shape used in shapecasts and overlap queries.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum QueryShape2D {
-    Circle { radius: f32 },
-    Box { half_extents: Vec2 },
-    Capsule { half_height: f32, radius: f32 },
 }
 
 #[cfg(test)]

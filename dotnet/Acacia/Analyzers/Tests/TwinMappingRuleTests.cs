@@ -485,39 +485,6 @@ public sealed class TwinMappingRuleTests
     }
 
     [Fact]
-    public async Task SubclassNamedVariantThenTypePairsWithTheVariant()
-    {
-        ImmutableArray<Diagnostic> diags = await RunAsync(
-            Tsv(Row("data_enum", "Body", ""), Row("variant", "Body", "Box", "data")),
-            """
-            namespace Acacia.Engine;
-            public abstract class Body { }
-            public sealed class BoxBody : Body { }
-            """
-        );
-
-        Assert.Empty(diags);
-    }
-
-    [Fact]
-    public async Task SubclassWithANearMissNameDoesNotPair()
-    {
-        ImmutableArray<Diagnostic> diags = await RunAsync(
-            Tsv(Row("data_enum", "Body", ""), Row("variant", "Body", "Box", "data")),
-            """
-            namespace Acacia.Engine;
-            public abstract class Body { }
-            public sealed class BodyBox : Body { }
-            public sealed class BoxedBody : Body { }
-            """
-        );
-
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Body::Box"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("BodyBox"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("BoxedBody"));
-    }
-
-    [Fact]
     public async Task ParameterlessConstructorPairsWithAStructWhoseFieldsAreAllInitializable()
     {
         string rustApi = Tsv(

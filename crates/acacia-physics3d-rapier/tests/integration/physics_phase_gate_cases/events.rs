@@ -6,12 +6,12 @@ fn collision_stay_fires_while_in_contact() {
 
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, box_collider(Vec3::new(10.0, 0.5, 10.0)));
     insert_transform(&mut app.world, floor, Vec3::new(0.0, 0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
-    app.world.insert(ball, Collider3D::sphere(0.5));
+    app.world.insert(ball, sphere_collider(0.5));
     insert_transform(&mut app.world, ball, Vec3::new(0.0, 3.0, 0.0));
 
     let mut enter_found = false;
@@ -47,19 +47,12 @@ fn trigger_stay_fires_while_overlapping() {
 
     let sensor = app.world.spawn();
     app.world.insert(sensor, make_static());
-    app.world.insert(sensor, Collider3D::sphere(2.0));
-    app.world.insert(
-        sensor,
-        ColliderProps3D {
-            is_trigger: true,
-            ..ColliderProps3D::default()
-        },
-    );
+    app.world.insert(sensor, sphere_collider(2.0).with_is_trigger(true));
     insert_transform(&mut app.world, sensor, Vec3::ZERO);
 
     let mover = app.world.spawn();
     app.world.insert(mover, make_dynamic(0.0));
-    app.world.insert(mover, Collider3D::sphere(0.5));
+    app.world.insert(mover, sphere_collider(0.5));
     insert_transform(&mut app.world, mover, Vec3::new(0.5, 0.0, 0.0));
 
     let mut enter_found = false;
@@ -102,12 +95,12 @@ fn contact_normal_direction() {
 
     let entity_a = app.world.spawn();
     app.world.insert(entity_a, make_dynamic(0.0));
-    app.world.insert(entity_a, Collider3D::sphere(0.6));
+    app.world.insert(entity_a, sphere_collider(0.6));
     insert_transform(&mut app.world, entity_a, Vec3::new(-0.5, 0.0, 0.0));
 
     let entity_b = app.world.spawn();
     app.world.insert(entity_b, make_dynamic(0.0));
-    app.world.insert(entity_b, Collider3D::sphere(0.6));
+    app.world.insert(entity_b, sphere_collider(0.6));
     insert_transform(&mut app.world, entity_b, Vec3::new(0.5, 0.0, 0.0));
 
     for _ in 0..5 {
@@ -147,7 +140,7 @@ fn gravity_trace_snapshot() {
 
     let entity = app.world.spawn();
     app.world.insert(entity, make_dynamic(1.0));
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     insert_transform(&mut app.world, entity, Vec3::new(0.0, 100.0, 0.0));
 
     let initial_y = 100.0_f32;
@@ -171,12 +164,12 @@ fn collision_event_sequence_snapshot() {
     let floor = app.world.spawn();
     app.world
         .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, box_collider(Vec3::new(10.0, 0.5, 10.0)));
     insert_transform(&mut app.world, floor, Vec3::new(0.0, 0.0, 0.0));
 
     let ball = app.world.spawn();
     app.world.insert(ball, make_dynamic(1.0));
-    app.world.insert(ball, Collider3D::sphere(0.5));
+    app.world.insert(ball, sphere_collider(0.5));
     insert_transform(&mut app.world, ball, Vec3::new(0.0, 5.0, 0.0));
 
     let mut sequence: Vec<(u32, &'static str)> = Vec::new();
@@ -213,7 +206,7 @@ fn collider_without_rigidbody_creates_fixed_body() {
     let mut app = new_app();
 
     let entity = app.world.spawn();
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     insert_transform(&mut app.world, entity, Vec3::new(0.0, 0.0, 0.0));
 
     for _ in 0..10 {
@@ -241,7 +234,7 @@ fn destroy_entity_no_dangling_handle() {
 
     let entity = app.world.spawn();
     app.world.insert(entity, make_dynamic(1.0));
-    app.world.insert(entity, Collider3D::sphere(0.5));
+    app.world.insert(entity, sphere_collider(0.5));
     insert_transform(&mut app.world, entity, Vec3::new(0.0, 10.0, 0.0));
 
     for _ in 0..10 {

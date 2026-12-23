@@ -5,10 +5,10 @@ use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::dim3::{
     body_type_to_rapier, isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier,
 };
-use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
+use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D};
 use acacia_physics3d::{
-    Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D,
-    PhysicsSettings3D, Rigidbody3D, TriggerEvent3D,
+    Collider3D, ColliderShape3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D, PhysicsSettings3D,
+    Rigidbody3D, TriggerEvent3D,
 };
 use glam::{Quat, Vec3};
 use smallvec::SmallVec;
@@ -20,18 +20,16 @@ use super::builders::{
 };
 
 impl PhysicsBackend3D for RapierBackend3D {
-    #[allow(clippy::too_many_arguments)]
     fn sync_entity(
         &mut self,
         entity: Entity,
         rb: &Rigidbody3D,
         global: &WorldTransform3D,
-        collider: Option<&EcsCollider>,
-        props: Option<&ColliderProps3D>,
+        collider: Option<&Collider3D>,
         config: &PhysicsSettings3D,
     ) {
         if let Some(body_handle) = self.lookup_body(entity) {
-            let groups = collider_interaction_groups(props);
+            let groups = collider_interaction_groups(collider);
             if let Some(handle) = self.lookup_collider(entity)
                 && self
                     .core
@@ -79,15 +77,16 @@ impl PhysicsBackend3D for RapierBackend3D {
             let rapier_body = build_rapier_body(rb, global, config);
             let body_handle = self.insert_body(entity, rapier_body);
 
-            if let Some(collider_shape) = collider {
-                let is_heightfield = matches!(collider_shape, EcsCollider::Heightfield { .. });
+            if let Some(collider) = collider {
+                let is_heightfield = matches!(collider.shape(), ColliderShape3D::Heightfield { .. });
                 let is_trimesh_on_dynamic =
-                    matches!(collider_shape, EcsCollider::Mesh { .. }) && rb.body_type() != BodyType::Static;
+                    matches!(collider.shape(), ColliderShape3D::Mesh { .. }) && rb.body_type() != BodyType::Static;
 
                 if is_heightfield && rb.body_type() != BodyType::Static {
                     tracing::error!("Heightfield colliders require a Static body (entity {:?})", entity);
                 } else {
-                    let rapier_collider = build_rapier_collider_inner(collider_shape, props, is_trimesh_on_dynamic);
+                    let rapier_collider =
+                        build_rapier_collider_inner(collider, collider.offset(), is_trimesh_on_dynamic);
                     self.insert_collider(entity, rapier_collider, body_handle);
                 }
             }
@@ -96,13 +95,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
 
-    fn rebuild_collider(
-        &mut self,
-        entity: Entity,
-        collider: &EcsCollider,
-        props: Option<&ColliderProps3D>,
-        enforce_heightfield_static: bool,
-    ) -> bool {
+    fn rebuild_collider(&mut self, entity: Entity, collider: &Collider3D, enforce_heightfield_static: bool) -> bool {
         if self.lookup_collider(entity).is_none() {
             return false;
         }
@@ -115,8 +108,8 @@ impl PhysicsBackend3D for RapierBackend3D {
         };
 
         let is_body_fixed = self.core.rigid_body_set.get(body_handle).is_some_and(|b| b.is_fixed());
-        let is_heightfield = matches!(collider, EcsCollider::Heightfield { .. });
-        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::Mesh { .. }) && !is_body_fixed;
+        let is_heightfield = matches!(collider.shape(), ColliderShape3D::Heightfield { .. });
+        let is_trimesh_on_dynamic = matches!(collider.shape(), ColliderShape3D::Mesh { .. }) && !is_body_fixed;
 
         if enforce_heightfield_static && is_heightfield && !is_body_fixed {
             tracing::error!("Heightfield colliders require a Static body (entity {:?})", entity);
@@ -124,18 +117,16 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
 
         self.remove_collider(entity);
-        let rapier_collider = build_rapier_collider_inner(collider, props, is_trimesh_on_dynamic);
+        let rapier_collider = build_rapier_collider_inner(collider, collider.offset(), is_trimesh_on_dynamic);
         self.insert_collider(entity, rapier_collider, body_handle);
         true
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn sync_child_collider(
         &mut self,
         child_entity: Entity,
         parent_entity: Entity,
-        collider: &EcsCollider,
-        props: Option<&ColliderProps3D>,
+        collider: &Collider3D,
         local_position: Option<Vec3>,
     ) {
         let Some(body_handle) = self.lookup_body(parent_entity) else {
@@ -143,8 +134,8 @@ impl PhysicsBackend3D for RapierBackend3D {
         };
 
         let is_body_fixed = self.core.rigid_body_set.get(body_handle).is_some_and(|b| b.is_fixed());
-        let is_heightfield = matches!(collider, EcsCollider::Heightfield { .. });
-        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::Mesh { .. }) && !is_body_fixed;
+        let is_heightfield = matches!(collider.shape(), ColliderShape3D::Heightfield { .. });
+        let is_trimesh_on_dynamic = matches!(collider.shape(), ColliderShape3D::Mesh { .. }) && !is_body_fixed;
 
         if is_heightfield && !is_body_fixed {
             tracing::error!(
@@ -154,32 +145,21 @@ impl PhysicsBackend3D for RapierBackend3D {
             return;
         }
 
-        let adjusted_props;
-        let effective_props = if let Some(local_position) = local_position {
-            let base_offset = props.map_or(Vec3::ZERO, |p| p.offset);
-            adjusted_props = ColliderProps3D {
-                offset: base_offset + local_position,
-                ..props.copied().unwrap_or_default()
-            };
-            Some(&adjusted_props)
-        } else {
-            props
-        };
+        let offset = collider.offset() + local_position.unwrap_or(Vec3::ZERO);
 
         if let Some(collider_handle) = self.lookup_collider(child_entity) {
             let current_parent = self.core.collider_set.get(collider_handle).and_then(|c| c.parent());
             if current_parent == Some(body_handle) {
-                if let Some(collider) = self.core.collider_set.get_mut(collider_handle) {
-                    collider.set_collision_groups(collider_interaction_groups(effective_props));
-                    let position = effective_props.map_or(Vec3::ZERO, |props| props.offset);
-                    collider.set_position_wrt_parent(isometry_to_rapier(position, Quat::IDENTITY));
+                if let Some(rapier_collider) = self.core.collider_set.get_mut(collider_handle) {
+                    rapier_collider.set_collision_groups(collider_interaction_groups(Some(collider)));
+                    rapier_collider.set_position_wrt_parent(isometry_to_rapier(offset, Quat::IDENTITY));
                 }
                 return;
             }
             self.remove_collider(child_entity);
         }
 
-        let rapier_collider = build_rapier_collider_inner(collider, effective_props, is_trimesh_on_dynamic);
+        let rapier_collider = build_rapier_collider_inner(collider, offset, is_trimesh_on_dynamic);
         self.insert_collider(child_entity, rapier_collider, body_handle);
     }
 
@@ -332,7 +312,7 @@ impl PhysicsBackend3D for RapierBackend3D {
             return;
         };
         let mut rapier_joint = build_rapier_joint(joint);
-        rapier_joint.contacts_enabled = joint.enable_collision;
+        rapier_joint.contacts_enabled = joint.enable_collision();
         self.insert_joint(joint_entity, body_a_handle, body_b_handle, rapier_joint);
     }
 
@@ -384,7 +364,7 @@ impl PhysicsBackend3D for RapierBackend3D {
     #[allow(clippy::too_many_arguments)]
     fn shape_cast(
         &self,
-        shape: QueryShape3D,
+        shape: &ColliderShape3D,
         origin: Vec3,
         rotation: Quat,
         direction: Vec3,
@@ -395,7 +375,7 @@ impl PhysicsBackend3D for RapierBackend3D {
     }
     fn depenetration(
         &self,
-        shape: QueryShape3D,
+        shape: &ColliderShape3D,
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,

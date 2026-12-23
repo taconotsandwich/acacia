@@ -18,11 +18,11 @@ pub fn joint_sync_3d(
         physics_world.remove_joint(entity);
     }
     for (entity, joint) in query.iter() {
-        if joint.broken || physics_world.has_joint(entity) {
+        if joint.broken() || physics_world.has_joint(entity) {
             continue;
         }
 
-        physics_world.sync_joint(entity, joint.body_a, joint.body_b, joint);
+        physics_world.sync_joint(entity, joint.body_a(), joint.body_b(), joint);
     }
 }
 
@@ -41,10 +41,10 @@ pub fn joint_break_check_3d(
     let inv_dt = 1.0 / dt;
 
     for (entity, joint) in query.iter_mut() {
-        if joint.broken {
+        if joint.broken() {
             continue;
         }
-        if joint.break_force.is_none() && joint.break_torque.is_none() {
+        if joint.break_force().is_none() && joint.break_torque().is_none() {
             continue;
         }
 
@@ -53,15 +53,15 @@ pub fn joint_break_check_3d(
         };
 
         let exceeded =
-            acacia_physics_core::evaluate_joint_break(joint.break_force, joint.break_torque, force_mag, torque_mag);
+            acacia_physics_core::evaluate_joint_break(joint.break_force(), joint.break_torque(), force_mag, torque_mag);
 
         if exceeded {
             physics_world.remove_joint(entity);
-            joint.broken = true;
+            acacia_physics_core::engine::break_joint(&mut *joint);
             physics_world.pending_joint_broken_events.push(JointBrokenEvent3D {
                 joint_entity: entity,
-                body_a: joint.body_a,
-                body_b: joint.body_b,
+                body_a: joint.body_a(),
+                body_b: joint.body_b(),
                 breaking_force: force_mag,
                 breaking_torque: torque_mag,
             });

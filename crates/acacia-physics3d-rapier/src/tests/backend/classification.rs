@@ -31,14 +31,14 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                     ..Default::default()
                 };
                 let expected = membership & layer_mask != 0;
-                let shape = QueryShape3D::Sphere { radius: 0.5 };
+                let shape = ColliderShape3D::Sphere { radius: 0.5 };
                 let found = [
                     backend.raycast(Vec3::ZERO, Vec3::X, 10.0, query).is_some(),
                     !backend.raycast_all(Vec3::ZERO, Vec3::X, 10.0, query).is_empty(),
                     backend
-                        .shape_cast(shape, Vec3::ZERO, Quat::IDENTITY, Vec3::X, 10.0, query)
+                        .shape_cast(&shape, Vec3::ZERO, Quat::IDENTITY, Vec3::X, 10.0, query)
                         .is_some(),
-                    backend.depenetration(shape, center + Vec3::X, Quat::IDENTITY, 0.01, query) != Vec3::ZERO,
+                    backend.depenetration(&shape, center + Vec3::X, Quat::IDENTITY, 0.01, query) != Vec3::ZERO,
                     !backend.overlap_sphere(center, 0.5, query).is_empty(),
                     !backend
                         .overlap_box(center, Vec3::splat(0.5), Quat::IDENTITY, query)

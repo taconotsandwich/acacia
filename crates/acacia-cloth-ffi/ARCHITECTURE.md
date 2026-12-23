@@ -1,16 +1,14 @@
 # acacia-cloth-ffi
 
-The C ABI that C# scripts use for cloth: tuning the solver of a `Cloth`
-and keeping the list of capsules and spheres it is skinned against.
+The C ABI that C# scripts use for cloth: tuning the solver of a `Cloth`.
 
 Package: `acacia-cloth`. Zone: runtime.
 
 ## Responsibilities
 
-- Sets the solver parameters of `Cloth`; the skinning coefficients are
-  authored on the component and have no export.
-- Adds colliders that reference the entity carrying them, removes them
-  by that entity, and clears them.
+- Sets the solver parameters of `Cloth`; the skinning coefficients and
+  the `Collider3D` entities a cloth collides with are authored on the
+  component and have no export.
 - Holds no cloth logic: each export validates and writes the component.
 
 ## Layout
@@ -19,12 +17,12 @@ Package: `acacia-cloth`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | The export table and `register` |
 | `config` | Solver parameters |
-| `colliders` | Add, remove and clear capsule and sphere colliders |
+| `common` | The checked component write and the argument-rejection status |
 | `component_probe` | `exists`: component kind `11` (cloth) |
 
 ## Key types
 
-- `DOMAIN_FFI_EXPORTS`: the `cloth` table, fourteen exports.
+- `DOMAIN_FFI_EXPORTS`: the `cloth` table, ten exports.
 
 ## Invariants and decisions
 
@@ -35,8 +33,6 @@ Package: `acacia-cloth`. Zone: runtime.
    `acacia_scripting_core::checked_write` and `acacia_cloth::engine`, so
    deferred dispatch records an overlay clone and queues the live write
    while immediate calls land at once.
-3. An add refuses a collider entity that is not alive, since it would
-   never collide; a remove accepts one, so a script can tidy up.
 
 ## Dependencies
 
@@ -46,8 +42,8 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Testing
 
-- `tests/integration/main.rs`: rejection before world access, collider
-  removal, dead colliders, a gravity write landing on the component, and
+- `tests/integration/main.rs`: rejection before world access, a gravity
+  write landing on the component, and
   `domain_table_registers_every_no_mangle_export`.
 - Steps: `breadth.acacia-cloth-ffi`, `fast.bindgen-consistency`.
 

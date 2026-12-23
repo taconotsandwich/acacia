@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_physics_core::CharacterMotionBuffer3D;
-use acacia_physics3d::{Joint3D, JointType3D};
+use acacia_physics3d::{Joint3D, JointKind3D};
 
 use super::*;
 
@@ -38,7 +38,7 @@ fn a_disabled_child_collider_leaves_the_simulation() {
     let mut app = ticking_app();
     let body = spawn_body(&mut app, Vec3::ZERO);
     let child = app.world.spawn();
-    app.world.add_component(child, Collider3D::sphere(0.25));
+    app.world.add_component(child, sphere_collider(0.25));
     app.world.add_component(child, make_transform(Vec3::X));
     app.world.add_component(child, make_global_transform(Vec3::X));
     app.world.set_parent(child, body);
@@ -62,17 +62,10 @@ fn a_disabled_joint_leaves_the_simulation_and_returns_on_enable() {
     let joint = app.world.spawn();
     app.world.add_component(
         joint,
-        Joint3D {
-            body_a,
-            body_b,
-            joint_type: JointType3D::Fixed,
-            anchor_a: Vec3::ZERO,
-            anchor_b: Vec3::ZERO,
-            break_force: None,
-            break_torque: None,
-            enable_collision: false,
-            broken: false,
-        },
+        Joint3D::default()
+            .with_body_a(body_a)
+            .with_body_b(body_b)
+            .with_kind(JointKind3D::Fixed),
     );
     app.update();
     app.update();
@@ -93,8 +86,7 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
     let floor = app.world.spawn();
     app.world
         .add_component(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
-    app.world
-        .add_component(floor, Collider3D::cuboid(Vec3::new(10.0, 1.0, 10.0)));
+    app.world.add_component(floor, box_collider(Vec3::new(10.0, 1.0, 10.0)));
     app.world
         .add_component(floor, make_transform(Vec3::new(0.0, -1.0, 0.0)));
     app.world

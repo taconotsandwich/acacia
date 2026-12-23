@@ -8,7 +8,7 @@ use acacia_navigation2d::{
     NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshSurface2D, NavigationPlugin2D, NavigationSettings2D,
     NavigationWorld2D, engine,
 };
-use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderShape2D, Rigidbody2D};
 use glam::Vec2;
 
 fn room() -> Vec<Vec2> {
@@ -26,7 +26,6 @@ fn app() -> App {
     app.add_resource(FixedTimestep::default());
     app.add_plugin(NavigationPlugin2D);
     app.world.register_component::<Collider2D>("Collider2D");
-    app.world.register_component::<ColliderProps2D>("ColliderProps2D");
     app.world.register_component::<Rigidbody2D>("Rigidbody2D");
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.register_component::<Parent>("Parent");
@@ -45,9 +44,9 @@ fn surface(app: &mut App) -> Entity {
     entity
 }
 
-fn collider(app: &mut App, shape: Collider2D, position: Vec2) -> Entity {
+fn collider(app: &mut App, shape: ColliderShape2D, position: Vec2) -> Entity {
     let entity = app.world.spawn();
-    app.world.add_component(entity, shape);
+    app.world.add_component(entity, Collider2D::default().with_shape(shape));
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()
@@ -72,27 +71,45 @@ fn bake(app: &mut App) {
 #[test]
 fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
     let cases = [
-        (Collider2D::circle(1.0), Vec2::new(0.7, 0.0), Vec2::new(0.9, 0.9)),
         (
-            Collider2D::rect(Vec2::new(2.0, 0.5)),
+            ColliderShape2D::Circle { radius: 1.0 },
+            Vec2::new(0.7, 0.0),
+            Vec2::new(0.9, 0.9),
+        ),
+        (
+            ColliderShape2D::Box {
+                half_extents: Vec2::new(2.0, 0.5),
+            },
             Vec2::new(1.8, 0.3),
             Vec2::new(0.0, 0.8),
         ),
         (
-            Collider2D::capsule(2.0, 0.5),
+            ColliderShape2D::Capsule {
+                half_height: 2.0,
+                radius: 0.5,
+            },
             Vec2::new(0.3, 2.3),
             Vec2::new(0.45, 2.45),
         ),
-        (Collider2D::capsule(0.0, 1.0), Vec2::new(0.7, 0.0), Vec2::new(0.9, 0.9)),
         (
-            Collider2D::polygon(vec![
-                Vec2::new(-1.0, -1.0),
-                Vec2::new(1.0, -1.0),
-                Vec2::new(1.0, 0.0),
-                Vec2::ZERO,
-                Vec2::new(0.0, 1.0),
-                Vec2::new(-1.0, 1.0),
-            ]),
+            ColliderShape2D::Capsule {
+                half_height: 0.0,
+                radius: 1.0,
+            },
+            Vec2::new(0.7, 0.0),
+            Vec2::new(0.9, 0.9),
+        ),
+        (
+            ColliderShape2D::Polygon {
+                vertices: vec![
+                    Vec2::new(-1.0, -1.0),
+                    Vec2::new(1.0, -1.0),
+                    Vec2::new(1.0, 0.0),
+                    Vec2::ZERO,
+                    Vec2::new(0.0, 1.0),
+                    Vec2::new(-1.0, 1.0),
+                ],
+            },
             Vec2::new(-0.5, 0.5),
             Vec2::splat(0.5),
         ),
@@ -108,13 +125,10 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
             .to_world();
         app.world.add_component(entity, transform);
         let offset = Vec2::new(0.75, -0.5);
-        app.world.add_component(
-            entity,
-            ColliderProps2D {
-                offset,
-                ..Default::default()
-            },
-        );
+        app.world
+            .get_component_mut::<Collider2D>(entity)
+            .unwrap()
+            .set_offset(offset);
         bake(&mut app);
         assert!(!contains(&app, transform.affine().transform_point2(inside + offset)));
         assert!(contains(&app, transform.affine().transform_point2(outside + offset)));
@@ -129,16 +143,15 @@ fn edge_colliders_are_open_barriers_grown_by_the_agent_radius() {
     app.world.resource_mut::<NavigationSettings>().agent_types[0].radius = 0.25;
     let entity = collider(
         &mut app,
-        Collider2D::edge(vec![Vec2::new(-2.0, 0.0), Vec2::ZERO, Vec2::new(0.0, 2.0)]),
+        ColliderShape2D::Edge {
+            points: vec![Vec2::new(-2.0, 0.0), Vec2::ZERO, Vec2::new(0.0, 2.0)],
+        },
         Vec2::new(3.0, 4.0),
     );
-    app.world.add_component(
-        entity,
-        ColliderProps2D {
-            offset: Vec2::new(0.0, 1.0),
-            ..Default::default()
-        },
-    );
+    app.world
+        .get_component_mut::<Collider2D>(entity)
+        .unwrap()
+        .set_offset(Vec2::new(0.0, 1.0));
     bake(&mut app);
     assert!(!contains(&app, Vec2::new(2.0, 5.1)));
     assert!(!contains(&app, Vec2::new(3.1, 6.0)));
@@ -160,15 +173,12 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
         .add_component(root, Rigidbody2D::default().with_body_type(BodyType::Static));
     let middle = app.world.spawn();
     app.world.set_parent(middle, root);
-    let entity = collider(&mut app, Collider2D::circle(1.0), Vec2::ZERO);
+    let entity = collider(&mut app, ColliderShape2D::Circle { radius: 1.0 }, Vec2::ZERO);
     app.world.set_parent(entity, middle);
-    app.world.add_component(
-        entity,
-        ColliderProps2D {
-            filter: CollisionFilter { membership: 2, mask: 0 },
-            ..Default::default()
-        },
-    );
+    app.world
+        .get_component_mut::<Collider2D>(entity)
+        .unwrap()
+        .set_filter(CollisionFilter { membership: 2, mask: 0 });
     app.world.resource_mut::<NavigationSettings2D>().obstacle_layers = 2;
     bake(&mut app);
     assert!(!contains(&app, Vec2::ZERO));
@@ -189,15 +199,15 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     assert!(contains(&app, Vec2::ZERO));
     app.world.resource_mut::<NavigationSettings2D>().obstacle_layers = 2;
     app.world
-        .get_component_mut::<ColliderProps2D>(entity)
+        .get_component_mut::<Collider2D>(entity)
         .unwrap()
-        .is_trigger = true;
+        .set_is_trigger(true);
     bake(&mut app);
     assert!(contains(&app, Vec2::ZERO));
     app.world
-        .get_component_mut::<ColliderProps2D>(entity)
+        .get_component_mut::<Collider2D>(entity)
         .unwrap()
-        .is_trigger = false;
+        .set_is_trigger(false);
     app.world.set_component_enabled::<Collider2D>(entity, false);
     bake(&mut app);
     assert!(contains(&app, Vec2::ZERO));
@@ -218,9 +228,9 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
 fn rooted_sources_exclude_outside_colliders_and_direct_collection_uses_its_mask() {
     let mut app = app();
     let root = surface(&mut app);
-    let entity = collider(&mut app, Collider2D::circle(1.0), Vec2::ZERO);
+    let entity = collider(&mut app, ColliderShape2D::Circle { radius: 1.0 }, Vec2::ZERO);
     app.world.set_parent(entity, root);
-    collider(&mut app, Collider2D::circle(1.0), Vec2::new(8.0, 0.0));
+    collider(&mut app, ColliderShape2D::Circle { radius: 1.0 }, Vec2::new(8.0, 0.0));
     let mut builder = NavMeshBuilder2D::new();
     engine::builder_add_sources(&mut builder, &app.world, root);
     let agent = AgentType {
@@ -251,7 +261,7 @@ fn tick(app: &mut App) {
 fn auto_bake_tracks_collider_changes_and_removal() {
     let mut app = app();
     surface(&mut app);
-    let entity = collider(&mut app, Collider2D::circle(1.0), Vec2::ZERO);
+    let entity = collider(&mut app, ColliderShape2D::Circle { radius: 1.0 }, Vec2::ZERO);
     tick(&mut app);
     assert!(!contains(&app, Vec2::ZERO));
     let generation = app
@@ -270,7 +280,12 @@ fn auto_bake_tracks_collider_changes_and_removal() {
     tick(&mut app);
     assert!(contains(&app, Vec2::ZERO));
     assert!(!contains(&app, Vec2::new(8.0, 0.0)));
-    app.world.add_component(entity, Collider2D::rect(Vec2::splat(2.0)));
+    app.world.add_component(
+        entity,
+        Collider2D::default().with_shape(ColliderShape2D::Box {
+            half_extents: Vec2::splat(2.0),
+        }),
+    );
     tick(&mut app);
     assert!(!contains(&app, Vec2::new(9.5, 0.0)));
     app.world.resource_mut::<NavigationSettings2D>().obstacle_layers = 0;

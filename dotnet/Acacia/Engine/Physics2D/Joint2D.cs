@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace Acacia.Engine.Physics2D;
 
-/// <summary>Base class for all 2D physics joints connecting two bodies. Mirrors <c>Joint3D</c>.</summary>
-public abstract partial class Joint2D : Component2D
+/// <summary>A 2D physics joint that constrains two bodies against each other.</summary>
+public sealed partial class Joint2D : Component2D
 {
     internal Joint2D(Entity entity)
     {
@@ -11,97 +11,126 @@ public abstract partial class Joint2D : Component2D
         Transform2D = Transform2D.For(entity);
     }
 
-    /// <summary>The entity connected to this joint.</summary>
-    public Entity ConnectedBody
+    /// <summary>The first body the joint connects.</summary>
+    public Entity BodyA
     {
-        get => new(ReadJoint().ConnectedEntity);
+        get => new(ReadJoint().BodyA);
+        set => UpdateJoint((ref FfiJoint2D data) => data.BodyA = value.Bits);
+    }
+
+    /// <summary>The second body the joint connects.</summary>
+    public Entity BodyB
+    {
+        get => new(ReadJoint().BodyB);
+        set => UpdateJoint((ref FfiJoint2D data) => data.BodyB = value.Bits);
+    }
+
+    /// <summary>What the joint constrains between the two bodies.</summary>
+    /// <exception cref="ArgumentNullException">The value is null.</exception>
+    /// <exception cref="ArgumentException">An axis, limit, motor or distance of the value is out of range.</exception>
+    public JointKind2D Kind
+    {
+        get => JointKind2D.FromNative(ReadJoint());
         set
         {
-            FfiJoint2D data = ReadJoint();
-            data.ConnectedEntity = value.Bits;
-            WriteJoint(data);
+            ArgumentNullException.ThrowIfNull(value);
+            // A write into a scratch struct checks the value before the joint is read, so an
+            // out-of-range kind fails without a native call.
+            FfiJoint2D scratch = default;
+            value.WriteTo(ref scratch, nameof(value));
+            UpdateJoint((ref FfiJoint2D data) => value.WriteTo(ref data, nameof(value)));
         }
     }
 
-    /// <summary>The anchor point on the local body in local space.</summary>
+    /// <summary>The anchor point on <see cref="BodyA"/>, in that body's local space.</summary>
     public Vector2 AnchorA
     {
-        get
-        {
-            FfiJoint2D data = ReadJoint();
-            var value = new Vector2(data.AnchorAX, data.AnchorAY);
-            PhysicsGuards.RequireFinite(value, nameof(AnchorA));
-            return value;
-        }
+        get => ToVector2(ReadJoint().AnchorA, nameof(AnchorA));
         set
         {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            FfiJoint2D data = ReadJoint();
-            data.AnchorAX = value.X;
-            data.AnchorAY = value.Y;
-            WriteJoint(data);
+            Vec2 anchor = ToVec2(value, nameof(value));
+            UpdateJoint((ref FfiJoint2D data) => data.AnchorA = anchor);
         }
     }
 
-    /// <summary>The anchor point on the connected body in local space.</summary>
+    /// <summary>The anchor point on <see cref="BodyB"/>, in that body's local space.</summary>
     public Vector2 AnchorB
     {
+        get => ToVector2(ReadJoint().AnchorB, nameof(AnchorB));
+        set
+        {
+            Vec2 anchor = ToVec2(value, nameof(value));
+            UpdateJoint((ref FfiJoint2D data) => data.AnchorB = anchor);
+        }
+    }
+
+    /// <summary>The positive force above which the joint breaks, or null for a joint that force never breaks.</summary>
+    public float? BreakForce
+    {
         get
         {
             FfiJoint2D data = ReadJoint();
-            var value = new Vector2(data.AnchorBX, data.AnchorBY);
-            PhysicsGuards.RequireFinite(value, nameof(AnchorB));
-            return value;
+            return PhysicsGuards.ReadBoolByte(data.HasBreakForce, nameof(BreakForce)) ? data.BreakForce : null;
         }
         set
         {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            FfiJoint2D data = ReadJoint();
-            data.AnchorBX = value.X;
-            data.AnchorBY = value.Y;
-            WriteJoint(data);
+            float limit = value is float force ? PhysicsGuards.RequirePositive(force, nameof(value)) : 0f;
+            UpdateJoint(
+                (ref FfiJoint2D data) =>
+                {
+                    data.HasBreakForce = value.HasValue ? (byte)1 : (byte)0;
+                    data.BreakForce = limit;
+                }
+            );
         }
     }
 
-    /// <summary>The force threshold at which this joint breaks. <c>float.MaxValue</c> means unbreakable.</summary>
-    public float BreakForce
+    /// <summary>
+    /// The positive torque above which the joint breaks, or null for a joint that torque never breaks.
+    /// </summary>
+    public float? BreakTorque
     {
-        get => PhysicsGuards.RequireNonNegative(ReadJoint().BreakForce, nameof(BreakForce));
+        get
+        {
+            FfiJoint2D data = ReadJoint();
+            return PhysicsGuards.ReadBoolByte(data.HasBreakTorque, nameof(BreakTorque)) ? data.BreakTorque : null;
+        }
         set
         {
-            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            FfiJoint2D data = ReadJoint();
-            data.BreakForce = value;
-            WriteJoint(data);
+            float limit = value is float torque ? PhysicsGuards.RequirePositive(torque, nameof(value)) : 0f;
+            UpdateJoint(
+                (ref FfiJoint2D data) =>
+                {
+                    data.HasBreakTorque = value.HasValue ? (byte)1 : (byte)0;
+                    data.BreakTorque = limit;
+                }
+            );
         }
     }
 
-    /// <summary>The torque threshold at which this joint breaks. <c>float.MaxValue</c> means unbreakable.</summary>
-    public float BreakTorque
+    /// <summary>Whether the two connected bodies collide with each other.</summary>
+    public bool EnableCollision
     {
-        get => PhysicsGuards.RequireNonNegative(ReadJoint().BreakTorque, nameof(BreakTorque));
-        set
-        {
-            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            FfiJoint2D data = ReadJoint();
-            data.BreakTorque = value;
-            WriteJoint(data);
-        }
+        get => PhysicsGuards.ReadBoolByte(ReadJoint().EnableCollision, nameof(EnableCollision));
+        set => UpdateJoint((ref FfiJoint2D data) => data.EnableCollision = value ? (byte)1 : (byte)0);
     }
 
-    /// <summary>Whether connected bodies should collide with each other.</summary>
-    public bool CollideConnected
+    /// <summary>
+    /// Whether force or torque exceeded a break limit. Only the physics step breaks a joint; writing any
+    /// other property of the joint keeps this state.
+    /// </summary>
+    public bool Broken => PhysicsGuards.ReadBoolByte(ReadJoint().Broken, nameof(Broken));
+
+    private static Vector2 ToVector2(Vec2 value, string name) =>
+        PhysicsGuards.RequireFinite(new Vector2(value.X, value.Y), name);
+
+    private static Vec2 ToVec2(Vector2 value, string name)
     {
-        get => PhysicsGuards.ReadBoolByte(ReadJoint().EnableCollision, nameof(CollideConnected));
-        set
-        {
-            FfiJoint2D data = ReadJoint();
-            data.EnableCollision = value ? (byte)1 : (byte)0;
-            WriteJoint(data);
-        }
+        value = PhysicsGuards.RequireFinite(value, name);
+        return new Vec2 { X = value.X, Y = value.Y };
     }
 
-    private protected void UpdateJoint(PhysicsGuards.NativeStructUpdate<FfiJoint2D> update) =>
+    private void UpdateJoint(PhysicsGuards.NativeStructUpdate<FfiJoint2D> update) =>
         PhysicsGuards.UpdateNativeStruct(
             Entity,
             NativeMethods.acacia_joint2d_get,
@@ -111,9 +140,6 @@ public abstract partial class Joint2D : Component2D
             update
         );
 
-    private protected FfiJoint2D ReadJoint() =>
+    private FfiJoint2D ReadJoint() =>
         PhysicsGuards.ReadNativeStruct<FfiJoint2D>(Entity, NativeMethods.acacia_joint2d_get, "Failed to read Joint2D");
-
-    private protected void WriteJoint(FfiJoint2D data) =>
-        PhysicsGuards.WriteNativeStruct(Entity, in data, NativeMethods.acacia_joint2d_set, "Failed to write Joint2D");
 }

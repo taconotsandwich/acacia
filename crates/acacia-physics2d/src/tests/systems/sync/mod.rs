@@ -16,7 +16,10 @@ fn sync_scratch_collectors_reuse_capacity() {
     world.add_component(body, WorldTransform2D::identity());
 
     let child = world.spawn();
-    world.add_component(child, Collider2D::circle(0.5));
+    world.add_component(
+        child,
+        Collider2D::default().with_shape(crate::components::ColliderShape2D::Circle { radius: 0.5 }),
+    );
     world.add_component(child, Transform2D::identity());
     world.set_parent(child, body);
 
@@ -74,7 +77,10 @@ fn exclusive_sync_observes_component_enable_changes() {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     let entity = world.spawn();
     world.add_component(entity, Rigidbody2D::default());
-    world.add_component(entity, Collider2D::circle(0.5));
+    world.add_component(
+        entity,
+        Collider2D::default().with_shape(crate::components::ColliderShape2D::Circle { radius: 0.5 }),
+    );
     world.add_component(
         entity,
         acacia_ecs::engine::world_transform_2d(Vec2::ONE, 0.0, glam::Vec2::ONE),

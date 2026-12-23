@@ -1,11 +1,13 @@
+use acacia_physics3d::{Collider3D, ColliderShape3D};
 use glam::Vec3;
 
 use super::*;
-use crate::cloth_data::{ClothParticle, ClothSphereCollider};
+use crate::cloth_data::ClothParticle;
 
 fn ticking_app() -> App {
     let mut app = App::new();
     app.add_plugin(ClothSimulationPlugin);
+    app.world.register_component::<Collider3D>("Collider3D");
     app.add_resource(FixedTimestep {
         fixed_delta_secs: 1.0 / 60.0,
         delta_secs: 1.0 / 60.0,
@@ -33,17 +35,17 @@ fn dropped_onto(app: &mut App, cloth: acacia_core::Entity, ticks: usize) -> f32 
     app.world.get::<Cloth>(cloth).unwrap().particles[0].position.y
 }
 
-fn cloth_over(body: acacia_core::Entity) -> Cloth {
+/// A cloth one particle above `body`, which carries a unit sphere collider
+/// the cloth lists.
+fn cloth_over(app: &mut App, body: acacia_core::Entity) -> Cloth {
+    let sphere = Collider3D::default().with_shape(ColliderShape3D::Sphere { radius: 1.0 });
+    app.world.insert(body, sphere);
     Cloth {
         solver_frequency: 10,
         use_gravity: true,
         gravity: Vec3::new(0.0, -9.81, 0.0),
         particles: vec![ClothParticle::new(Vec3::new(0.0, 3.0, 0.0), 1.0)],
-        sphere_colliders: vec![ClothSphereCollider {
-            entity: body,
-            center: Vec3::ZERO,
-            radius: 1.0,
-        }],
+        colliders: vec![body],
         ..Default::default()
     }
 }
@@ -58,7 +60,8 @@ fn a_resting_cloth_follows_the_collider_entity_that_carries_it() {
     let body = app.world.spawn();
     at(&mut app, body, 0.0);
     let cloth = app.world.spawn();
-    app.world.insert(cloth, cloth_over(body));
+    let over = cloth_over(&mut app, body);
+    app.world.insert(cloth, over);
 
     assert_eq!(dropped_onto(&mut app, cloth, 120), 1.0);
 
@@ -76,7 +79,8 @@ fn a_rising_collider_entity_pushes_the_cloth_it_carries() {
     let body = app.world.spawn();
     at(&mut app, body, 0.0);
     let cloth = app.world.spawn();
-    app.world.insert(cloth, cloth_over(body));
+    let over = cloth_over(&mut app, body);
+    app.world.insert(cloth, over);
 
     assert_eq!(dropped_onto(&mut app, cloth, 120), 1.0);
 
@@ -95,7 +99,8 @@ fn a_despawned_collider_entity_stops_holding_the_cloth_up() {
     let body = app.world.spawn();
     at(&mut app, body, 0.0);
     let cloth = app.world.spawn();
-    app.world.insert(cloth, cloth_over(body));
+    let over = cloth_over(&mut app, body);
+    app.world.insert(cloth, over);
 
     assert_eq!(dropped_onto(&mut app, cloth, 120), 1.0);
 
@@ -113,11 +118,12 @@ fn a_removed_reference_stops_holding_the_cloth_up() {
     let body = app.world.spawn();
     at(&mut app, body, 0.0);
     let cloth = app.world.spawn();
-    app.world.insert(cloth, cloth_over(body));
+    let over = cloth_over(&mut app, body);
+    app.world.insert(cloth, over);
 
     assert_eq!(dropped_onto(&mut app, cloth, 120), 1.0);
 
-    app.world.get_mut::<Cloth>(cloth).unwrap().sphere_colliders.clear();
+    app.world.get_mut::<Cloth>(cloth).unwrap().colliders.clear();
 
     assert!(
         dropped_onto(&mut app, cloth, 120) < -1.0,
