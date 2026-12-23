@@ -184,8 +184,8 @@ pub mod __private {
     pub use crate::gui::Surface;
     #[cfg(feature = "plugin")]
     pub use crate::inspectors::{
-        EDITOR_INSPECTOR_FACTORIES, FieldDrawerAttributeKey, InspectorFactory, InspectorFactoryKind,
-        OneFieldDrawerPerAttributeAtThisLevel, create_component_editor, create_field_drawer,
+        ComponentEditor, EDITOR_INSPECTOR_FACTORIES, FieldDrawer, FieldDrawerAttributeKey, InspectorFactory,
+        InspectorFactoryKind, OneFieldDrawerPerAttributeAtThisLevel, create_component_editor, create_field_drawer,
     };
     #[cfg(feature = "plugin")]
     pub use crate::package_assets::{EDITOR_PACKAGE_ASSETS, PackageAsset};
@@ -196,9 +196,11 @@ pub mod __private {
     #[cfg(feature = "plugin")]
     pub use crate::session::previews::{AssetPreviewFactory, EDITOR_ASSET_PREVIEW_FACTORIES};
     #[cfg(feature = "plugin")]
-    pub use crate::tool::{EDITOR_TOOL_FACTORIES, ToolFactory};
+    pub use crate::tool::{DeclaredEditorTool, EDITOR_TOOL_FACTORIES, ToolFactory};
     #[cfg(feature = "plugin")]
-    pub use crate::window::{EDITOR_WINDOW_FACTORIES, WindowFactory, create_window};
+    pub use crate::window::{
+        DeclaredEditorWindow, EDITOR_WINDOW_FACTORIES, EditorWindow, WindowFactory, create_window,
+    };
     #[cfg(feature = "plugin")]
     pub use crate::window_state::{capture_window, restore_window};
     #[cfg(feature = "plugin")]

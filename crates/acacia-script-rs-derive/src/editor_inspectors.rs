@@ -1,4 +1,4 @@
-use crate::paths::SCRIPT_API;
+use crate::paths::{EDITOR_API, SCRIPT_API};
 use proc_macro2::TokenStream;
 use quote::quote;
 
@@ -47,24 +47,24 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
                 attribute: #key,
                 drawer_type: #name
             })),
-            quote!(Drawer(::acacia_editor_rs::__private::create_field_drawer::<#ty>)),
-            quote!(::acacia_editor_rs::FieldDrawer),
+            quote!(Drawer(#EDITOR_API::create_field_drawer::<#ty>)),
+            quote!(#EDITOR_API::FieldDrawer),
         )
     } else {
         (
             quote!(ComponentEditor(#SCRIPT_API::EditorComponentEditor { component_type: #key, editor_type: #name })),
-            quote!(Component(::acacia_editor_rs::__private::create_component_editor::<#ty>)),
-            quote!(::acacia_editor_rs::ComponentEditor),
+            quote!(Component(#EDITOR_API::create_component_editor::<#ty>)),
+            quote!(#EDITOR_API::ComponentEditor),
         )
     };
     let guard = if drawer { unique_guard(&key, ty) } else { quote!() };
     let factory = quote! {
         #guard
-        #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_INSPECTOR_FACTORIES)]
-        #[linkme(crate = #SCRIPT_API::linkme)]
-        static FACTORY: ::acacia_editor_rs::__private::InspectorFactory = ::acacia_editor_rs::__private::InspectorFactory {
+        #[#EDITOR_API::linkme::distributed_slice(#EDITOR_API::EDITOR_INSPECTOR_FACTORIES)]
+        #[linkme(crate = #EDITOR_API::linkme)]
+        static FACTORY: #EDITOR_API::InspectorFactory = #EDITOR_API::InspectorFactory {
             declaration: &__ACACIA_EDITOR_DECLARATION,
-            create: ::acacia_editor_rs::__private::InspectorFactoryKind::#create,
+            create: #EDITOR_API::InspectorFactoryKind::#create,
             supports_multi_edit: || {
                 <#ty as #editor_trait>::supports_multi_edit(&<#ty as ::core::default::Default>::default())
             },
@@ -88,12 +88,12 @@ fn unique_guard(key: &TokenStream, ty: &syn::Type) -> TokenStream {
     )));
     quote! {
         const _: () = assert!(!(#key).is_empty(), "A field drawer attribute must have a name");
-        impl ::acacia_editor_rs::__private::OneFieldDrawerPerAttributeAtThisLevel<{#level}, #ty>
-            for ::acacia_editor_rs::__private::FieldDrawerAttributeKey<{#identity}> {}
+        impl #EDITOR_API::OneFieldDrawerPerAttributeAtThisLevel<{#level}, #ty>
+            for #EDITOR_API::FieldDrawerAttributeKey<{#identity}> {}
         const _: () = {
             fn require_one_field_drawer_for_this_attribute<Drawer>()
-            where ::acacia_editor_rs::__private::FieldDrawerAttributeKey<{#identity}>:
-                ::acacia_editor_rs::__private::OneFieldDrawerPerAttributeAtThisLevel<{#level}, Drawer>
+            where #EDITOR_API::FieldDrawerAttributeKey<{#identity}>:
+                #EDITOR_API::OneFieldDrawerPerAttributeAtThisLevel<{#level}, Drawer>
             {}
             let _ = require_one_field_drawer_for_this_attribute::<_>;
         };

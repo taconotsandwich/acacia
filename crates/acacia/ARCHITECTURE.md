@@ -131,7 +131,9 @@ Package: none. Zone: runtime.
   probe naming one script item per module. The core probe names no script API, and its closure must hold none of the
   optional crates, `acacia-script-rs` among them; the surface probe turns on `std` and `script` beside every package
   feature. The plugin API probe turns on `editor-assets` and `editor` without `script`, names an item of every
-  `editor` submodule and the plugin ABI, imports only `acacia`, and checks `script` stays off. The test harness probe
+  `editor` submodule and the plugin ABI, imports only `acacia`, and checks `script` stays off. The editor macro probe
+  turns on `editor` and `script` and expands every editor attribute that registers a window, panel, inspector, tool,
+  preview or processor through the facade alone. The test harness probe
   turns on `test-harness` alone and runs a script on `ScriptHarness`.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`, `acacia-physics3d` and `acacia-tweening`;
   `fast.rust-facade` runs `rust_facade::` with `--no-default-features` and `--ignored`;

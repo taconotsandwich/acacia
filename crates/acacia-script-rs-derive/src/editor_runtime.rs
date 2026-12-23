@@ -98,11 +98,11 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
     });
     Ok(quote! {
         #data
-        impl ::acacia_editor_rs::DeclaredEditorTool for #ty { const ID: &'static str = #id; }
+        impl #EDITOR_API::DeclaredEditorTool for #ty { const ID: &'static str = #id; }
         const _: () = {
-            #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_TOOL_FACTORIES)]
-            #[linkme(crate = #SCRIPT_API::linkme)]
-            static FACTORY: ::acacia_editor_rs::__private::ToolFactory = ::acacia_editor_rs::__private::ToolFactory {
+            #[#EDITOR_API::linkme::distributed_slice(#EDITOR_API::EDITOR_TOOL_FACTORIES)]
+            #[linkme(crate = #EDITOR_API::linkme)]
+            static FACTORY: #EDITOR_API::ToolFactory = #EDITOR_API::ToolFactory {
                 id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 type_name: ::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)),
                 create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
@@ -295,9 +295,9 @@ fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::
     Ok(quote! {
         #data
         const _: () = {
-            #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_ASSET_PREVIEW_FACTORIES)]
-            #[linkme(crate = #SCRIPT_API::linkme)]
-            static FACTORY: ::acacia_editor_rs::__private::AssetPreviewFactory = ::acacia_editor_rs::__private::AssetPreviewFactory {
+            #[#EDITOR_API::linkme::distributed_slice(#EDITOR_API::EDITOR_ASSET_PREVIEW_FACTORIES)]
+            #[linkme(crate = #EDITOR_API::linkme)]
+            static FACTORY: #EDITOR_API::AssetPreviewFactory = #EDITOR_API::AssetPreviewFactory {
                 id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
             };
@@ -336,7 +336,7 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
                     type_name.clone(),
                     method,
                     quote!(|arguments| {
-                        ::acacia_editor_rs::__private::#invoke::<#ty>(arguments)
+                        #EDITOR_API::#invoke::<#ty>(arguments)
                             .map_err(|error| error.to_string())
                     }),
                     order,

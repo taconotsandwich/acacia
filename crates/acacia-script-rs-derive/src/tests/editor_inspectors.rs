@@ -15,7 +15,9 @@ fn component_editor_and_field_drawer_expand_declarations() {
     assert!(component.contains("__ACACIA_EDITOR_DECLARATION"), "{component}");
     assert!(component.contains("\"acme::Health\""), "{component}");
     assert!(component.contains("EDITOR_INSPECTOR_FACTORIES"), "{component}");
-    let asks = |ty: &str, editor: &str| format!("< {ty} as :: acacia_editor_rs :: {editor} > :: supports_multi_edit");
+    let asks = |ty: &str, editor: &str| {
+        format!("< {ty} as :: acacia_editor_rs :: __private :: {editor} > :: supports_multi_edit")
+    };
     assert!(
         component.contains(&asks("HealthEditor", "ComponentEditor")),
         "{component}"

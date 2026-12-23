@@ -82,6 +82,19 @@ fn importer_and_editor_plugins_reach_their_api_through_the_facade() {
     execution.metadata.assert_facade_feature_off("script");
 }
 
+/// An editor plugin that turns on `script` declares its windows, panels,
+/// inspectors, tools, previews and processors with the editor macros, whose
+/// expansions name the facade alone.
+#[test]
+#[ignore = "compiles an editor macro probe crate offline; run by fast.rust-facade"]
+fn editor_plugin_macros_expand_through_the_facade() {
+    let execution = execute_probe(false, &["editor", "script"], "editor_macros.rs", CargoAction::Build);
+    assert_imports_only_acacia(&execution.source);
+    execution
+        .metadata
+        .assert_only_direct_first_party_dependency(&crates_root());
+}
+
 /// A game's tests drive its scripts through `acacia::test_harness`, which
 /// `test-harness` turns on with the script API it runs.
 #[test]
