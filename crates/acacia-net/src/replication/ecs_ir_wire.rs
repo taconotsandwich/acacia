@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::num::NonZeroU64;
+use std::ops::RangeInclusive;
 
 use acacia_binary::{BinaryError, binary_io::ByteReader};
 
@@ -95,6 +96,19 @@ impl EcsIrScriptKey {
 
     pub const fn script_type_id(self) -> u64 {
         self.script_type_id.get()
+    }
+
+    /// The keys of every script that `entity` can have.
+    pub(crate) const fn all_of(entity: NetworkEntityId) -> RangeInclusive<Self> {
+        let first = Self {
+            entity,
+            script_type_id: NonZeroU64::MIN,
+        };
+        let last = Self {
+            entity,
+            script_type_id: NonZeroU64::MAX,
+        };
+        first..=last
     }
 }
 

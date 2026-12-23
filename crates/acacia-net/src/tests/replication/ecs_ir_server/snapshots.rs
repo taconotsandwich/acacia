@@ -123,14 +123,17 @@ fn stale_attachment_mutations_do_not_dirty_replacement_storage() {
         )
         .unwrap();
 
-    let current = collect_current_scripts(&mut fixture.world, &fixture.catalog).unwrap();
+    let mut kept = KeptScripts::new(&fixture.world, &fixture.catalog).unwrap();
+    kept.update(&mut fixture.world, &fixture.catalog, &mut ServerEmitWork::default())
+        .unwrap();
+    let registry = fixture.world.resource::<NetworkEntityRegistry>();
     let stale = ScriptMutationBatch {
         full_resync_required: false,
         owner_resyncs: vec![stale_owner],
         fields: Vec::new(),
     };
     assert!(
-        collect_dirty_scripts(&stale, &fixture.catalog, &current)
+        collect_dirty_scripts(&stale, &fixture.catalog, &registry, &kept.current)
             .unwrap()
             .is_empty()
     );
@@ -141,7 +144,9 @@ fn stale_attachment_mutations_do_not_dirty_replacement_storage() {
         fields: Vec::new(),
     };
     assert_eq!(
-        collect_dirty_scripts(&live, &fixture.catalog, &current).unwrap().len(),
+        collect_dirty_scripts(&live, &fixture.catalog, &registry, &kept.current)
+            .unwrap()
+            .len(),
         1
     );
 }
@@ -243,7 +248,7 @@ fn removing_the_last_replicated_script_emits_only_a_stable_identity_despawn() {
 }
 
 #[test]
-fn unchanged_membership_is_compared_once_and_many_peers_take_constant_work() {
+fn an_unchanged_world_is_not_walked_and_many_peers_take_constant_work() {
     let script_count = 64;
     let mut fixture = fixture_with_count(script_count);
     let peers = (7..15).map(ConnectionId).collect::<Vec<_>>();
@@ -271,9 +276,10 @@ fn unchanged_membership_is_compared_once_and_many_peers_take_constant_work() {
         .unwrap();
 
     assert_eq!(unchanged.retained_chunks(), 0);
-    assert_eq!(server.last_emit_work.membership_rebuilds, 0);
-    assert_eq!(server.last_emit_work.membership_entity_keys_compared, script_count);
-    assert_eq!(server.last_emit_work.membership_script_keys_compared, script_count);
+    assert_eq!(server.last_emit_work.membership_changes, 0);
+    assert_eq!(server.last_emit_work.script_changes, 0);
+    assert_eq!(server.last_emit_work.managed_scripts_compared, 0);
+    assert_eq!(server.last_emit_work.column_holders_walked, 0);
     assert_eq!(server.last_emit_work.fast_path_peers, peers.len());
     assert_eq!(server.last_emit_work.peer_membership_keys_walked, 0);
     assert_eq!(server.last_emit_work.peer_snapshot_candidates_walked, 0);
@@ -311,7 +317,9 @@ fn dirty_subset_uses_cached_ranks_without_per_peer_full_order_scans() {
         .unwrap();
 
     assert_eq!(report.retained_chunks(), peers.len());
-    assert_eq!(server.last_emit_work.membership_script_keys_compared, script_count);
+    assert_eq!(server.last_emit_work.script_changes, 0);
+    assert_eq!(server.last_emit_work.managed_scripts_compared, 0);
+    assert_eq!(server.last_emit_work.column_holders_walked, 0);
     assert_eq!(server.last_emit_work.peer_membership_keys_walked, 0);
     assert_eq!(server.last_emit_work.peer_snapshot_candidates_walked, peers.len());
     assert_eq!(server.last_emit_work.snapshot_materializations, 1);
@@ -353,7 +361,7 @@ fn unchanged_new_peer_and_membership_change_reconcile_exactly() {
         )
         .unwrap();
     assert_eq!(joined.retained_chunks(), 1);
-    assert_eq!(server.last_emit_work.membership_rebuilds, 0);
+    assert_eq!(server.last_emit_work.membership_changes, 0);
     assert_eq!(server.last_emit_work.fast_path_peers, 1);
     assert!(server.last_emit_work.peer_membership_keys_walked > 0);
     let (joined_peer, EcsIrMessage::Snapshot(joined_batch)) = take_message(&bridge) else {
@@ -378,16 +386,13 @@ fn unchanged_new_peer_and_membership_change_reconcile_exactly() {
         )
         .unwrap();
     assert_eq!(changed.retained_chunks(), peers.len());
-    assert_eq!(server.last_emit_work.membership_rebuilds, 1);
+    assert_eq!(server.last_emit_work.membership_changes, 1);
     assert_eq!(server.last_emit_work.fast_path_peers, 0);
     let batches = drain_snapshot_batches(&bridge);
     assert_eq!(batches.len(), peers.len());
     assert!(batches.iter().all(|(_, batch)| batch.despawns().len() == 1));
     for peer in peers {
-        assert_eq!(
-            server.peers[&peer].fully_emitted_membership_revision,
-            server.membership.revision
-        );
+        assert_eq!(server.peers[&peer].fully_emitted_membership_revision, server.membership);
     }
 }
 
@@ -416,10 +421,7 @@ fn saturated_initial_and_dirty_scans_reach_every_suffix_for_every_peer() {
         let seen = &initial_seen[&peer];
         assert_eq!(seen.len(), script_count);
         assert!(seen.values().all(|count| *count == 1));
-        assert_eq!(
-            server.peers[&peer].fully_emitted_membership_revision,
-            server.membership.revision
-        );
+        assert_eq!(server.peers[&peer].fully_emitted_membership_revision, server.membership);
     }
 
     let entities = fixture.entities.clone();
@@ -441,10 +443,7 @@ fn saturated_initial_and_dirty_scans_reach_every_suffix_for_every_peer() {
         let highest = *seen.keys().max().unwrap();
         assert!(seen[&highest] >= 1);
         assert!(seen.values().all(|count| *count >= 1));
-        assert_eq!(
-            server.peers[&peer].fully_emitted_membership_revision,
-            server.membership.revision
-        );
+        assert_eq!(server.peers[&peer].fully_emitted_membership_revision, server.membership);
     }
 
     let unchanged_full_resync = server
@@ -497,7 +496,7 @@ fn reference_identities_reuse_across_scripts_and_reset_for_owner_or_despawn() {
     assert_eq!(identities.total_assignments, 1);
     assert!(state.assignments.contains_key(&(replacement_table.owner(), source)));
 
-    identities.retain_entities(&BTreeSet::new());
+    identities.retain_entities(|_| false);
     assert!(identities.entities.is_empty());
     assert_eq!(identities.total_assignments, 0);
 }

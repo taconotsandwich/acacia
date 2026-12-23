@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::num::NonZeroU64;
 
 use acacia_ecs::World;
@@ -7,29 +7,23 @@ use crate::core::net::ConnectionId;
 use crate::interest::InterestTracker;
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
-use super::super::entity::NetworkEntityId;
+use super::super::entity::{NetworkEntityId, NetworkEntityRegistry};
 use super::current::CurrentScripts;
 use super::errors::EcsIrServerError;
-use super::ordering::{ScriptDependencyDirection, order_script_keys, validate_current_script_dependencies};
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct ServerEmitWork {
-    pub(super) membership_rebuilds: usize,
-    pub(super) membership_entity_keys_compared: usize,
-    pub(super) membership_script_keys_compared: usize,
+    /// Scripts that were attached or removed.
+    pub(super) script_changes: usize,
+    /// Scripts of the managed store that were compared with the kept ones.
+    pub(super) managed_scripts_compared: usize,
+    /// Kept holders of a component that were looked up one by one.
+    pub(super) column_holders_walked: usize,
+    pub(super) membership_changes: usize,
     pub(super) fast_path_peers: usize,
     pub(super) peer_membership_keys_walked: usize,
     pub(super) peer_snapshot_candidates_walked: usize,
     pub(super) snapshot_materializations: usize,
-}
-
-#[derive(Default)]
-pub(super) struct ServerMembershipCache {
-    pub(super) node_groups: BTreeMap<NetworkEntityId, BTreeSet<NetworkEntityId>>,
-    pub(super) revision: Option<NonZeroU64>,
-    pub(super) entities: BTreeSet<NetworkEntityId>,
-    pub(super) snapshot_order: Vec<EcsIrScriptKey>,
-    pub(super) snapshot_ranks: BTreeMap<EcsIrScriptKey, usize>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -78,98 +72,41 @@ pub(super) fn desired_peer_membership(
 ) -> DesiredPeerMembership {
     match interest {
         InterestSourceRevision::AllEntities => DesiredPeerMembership {
-            entities: current.entities.clone(),
+            entities: current.entities.keys().copied().collect(),
             scripts: current.scripts.keys().copied().collect(),
         },
         InterestSourceRevision::Tracked { .. } => {
             let tracker = world
                 .get_resource::<InterestTracker>()
                 .expect("tracked interest source requires an interest tracker");
+            let registry = world.resource::<NetworkEntityRegistry>();
             let mut entities = BTreeSet::new();
-            let mut scripts = BTreeSet::new();
             for local_entity in tracker.client_set(peer) {
-                let Some(network_entity) = current.network_entities.get(&local_entity).copied() else {
+                let Some(network_entity) = registry.id_for(local_entity) else {
                     continue;
                 };
-                if let Some(root) = current.group_roots.get(&network_entity) {
-                    entities.extend(current.node_groups[root].iter().copied());
+                if let Some(root) = current.entities[&network_entity].group {
+                    entities.extend(current.node_groups[&root].iter().copied());
                 } else {
                     entities.insert(network_entity);
                 }
             }
-            scripts.extend(
-                current
-                    .scripts
-                    .keys()
-                    .filter(|key| entities.contains(&key.entity()))
-                    .copied(),
-            );
+            let scripts = current
+                .scripts
+                .keys()
+                .filter(|key| entities.contains(&key.entity()))
+                .copied()
+                .collect();
             DesiredPeerMembership { entities, scripts }
         }
     }
 }
 
-impl ServerMembershipCache {
-    pub(super) fn clear(&mut self) {
-        *self = Self::default();
-    }
-
-    pub(super) fn reconcile(
-        &mut self,
-        current: &CurrentScripts,
-        work: &mut ServerEmitWork,
-    ) -> Result<NonZeroU64, EcsIrServerError> {
-        if let Some(revision) = self.revision {
-            work.membership_entity_keys_compared = current.entities.len();
-            let entities_match = self.entities == current.entities;
-            let scripts_match = self.snapshot_order.len() == current.scripts.len()
-                && self.snapshot_ranks.len() == current.scripts.len()
-                && current
-                    .scripts
-                    .keys()
-                    .zip(self.snapshot_ranks.keys())
-                    .all(|(current, cached)| {
-                        work.membership_script_keys_compared += 1;
-                        current == cached
-                    });
-            if entities_match && scripts_match && self.node_groups == current.node_groups {
-                return Ok(revision);
-            }
-        }
-
-        let revision = self.revision.map_or(Ok(NonZeroU64::MIN), |revision| {
-            revision
-                .get()
-                .checked_add(1)
-                .and_then(NonZeroU64::new)
-                .ok_or(EcsIrServerError::MembershipRevisionExhausted)
-        })?;
-        validate_current_script_dependencies(&current.scripts, &current.dependencies)?;
-        let snapshot_order = order_script_keys(
-            current.scripts.keys().copied().collect(),
-            &current.dependencies,
-            ScriptDependencyDirection::PrerequisitesFirst,
-        )?;
-        let snapshot_ranks = snapshot_order
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(rank, key)| (key, rank))
-            .collect();
-
-        self.revision = Some(revision);
-        self.entities.clone_from(&current.entities);
-        self.node_groups.clone_from(&current.node_groups);
-        self.snapshot_order = snapshot_order;
-        self.snapshot_ranks = snapshot_ranks;
-        work.membership_rebuilds += 1;
-        Ok(revision)
-    }
-
-    pub(super) fn rank(&self, key: EcsIrScriptKey) -> usize {
-        *self
-            .snapshot_ranks
-            .get(&key)
-            .expect("current script membership has a cached dependency rank")
-    }
+/// The number of the membership that follows `revision`.
+pub(super) fn next_membership(revision: Option<NonZeroU64>) -> Result<NonZeroU64, EcsIrServerError> {
+    revision.map_or(Ok(NonZeroU64::MIN), |revision| {
+        revision
+            .checked_add(1)
+            .ok_or(EcsIrServerError::MembershipRevisionExhausted)
+    })
 }

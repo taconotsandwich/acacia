@@ -30,7 +30,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator` (covers components and Rust scripts, not C# script state), `AuthorityPlugin` (`net_validate`) |
 | `interest` | `InterestPlugin`, `InterestTracker`: the entities relevant to each client, from a spatial grid and visibility rules (`net_interest`) |
-| `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | Script replication in `src/replication`: server emission, client apply, wire types, the plugin; `src/replication/script/` holds the schema catalog and the snapshot codec |
+| `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | Script replication in `src/replication`: server emission from the scripts it keeps between ticks (`kept.rs`), client apply, wire types, the plugin; `src/replication/script/` holds the schema catalog and the snapshot codec |
 | `src/replication/entity.rs`, `src/replication/entity/` | `NetworkEntityId`, `NetworkEntityRegistry` (ids of the server's entities), `NetworkEntityMappings` (the local entity behind each peer's ids, reserved ahead of its snapshot or active) |
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
 | `interpolation`, `src/replication/script_interpolation.rs` | `InterpolationConfig` and the blend of one value (`Interpolate`); the samples and the pass that writes blended script fields |
@@ -97,12 +97,16 @@ Package: `acacia-networking`. Zone: runtime.
    `insecure-skip-verify` or in tests; the `smoke` example requires it.
 10. A launch value can be a secret: its error names the key, never the value.
 11. The `net.sim.*` launch keys are read once per session start and simulated in
-    the driver, for every transport and role. C# WebSocket clients do not use
-    this driver: only the server side of their connection simulates.
+    the driver, for every transport and role. C# WebSocket clients have no driver.
 12. A script snapshot names its type and fields by position in the agreed
     schema: only a catalog of that schema can read it. It holds the fields changed
     since the client's last one, or all of them after a full resync. The client
     refuses fewer for a script it lacks or beside an input acknowledgement.
+13. An emit does not walk the scripts when none was attached or removed: it keeps
+    the replicated entities, scripts, owners and node instances (`KeptScripts`)
+    and updates them from the change stamps of the ECS and the revisions of
+    `ManagedScriptStore`. It reads the world anew after an error, a full resync, a
+    new catalog, or another writer of `NetworkEntityRegistry`.
 
 ## Dependencies
 
@@ -115,8 +119,7 @@ Package: `acacia-networking`. Zone: runtime.
   `rcgen`, `webpki-roots`, `tokio`, `base64` with `quic`; `tokio-tungstenite`,
   `tokio-rustls` with `websocket`; `lz4_flex` with `compress`.
 - Dependents: `acacia-net-ffi`; `acacia` (`networking`); `acacia-runtime`
-  (`acacia-networking`), which adds `NetPlugin`, `InterestPlugin` and
-  `EcsIrReplicationPlugin` in its `src/plugins/base/domain.rs`.
+  (`acacia-networking`), whose `src/plugins/base/domain.rs` adds the plugins.
 
 ## Features
 
@@ -126,8 +129,7 @@ Package: `acacia-networking`. Zone: runtime.
 - `native-script-replication`: implies `replication`; adds Rust scripts through
   `acacia-script-host`, and `network_methods`, `server_rpc` and `client_rpc`
   (whose expansions name `acacia-script-rs`, a dev-dependency).
-- `script-bridge`: implies `replication`; adds the `engine` operations
-  `acacia-net-ffi` builds the C ABI on.
+- `script-bridge`: implies `replication`; adds `engine` items for `acacia-net-ffi`.
 - `quic`, `websocket`: the transports; without both only loopback is left.
 - `insecure-skip-verify`; `tap` (`RawTap`); `compress` (LZ4 payloads);
   `dimension-2d`, `dimension-3d` (transform validators); `server`, which gates
@@ -135,14 +137,12 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` per module; `tests/integration/main.rs` holds a module per area.
-  The shared layers use `script_support`: a replicated script over loopback.
-- `tests/native_script_rpc.rs` needs `native-script-replication`.
+- `src/tests/` per module; `tests/integration/main.rs` holds a module per area, and
+  `script_support` a replicated script; `tests/native_script_rpc.rs` needs its feature.
 - Benches `replication_sparse` and `replication_dense`, over the script path of
   `benches/support/`; `authority_validation`; the `smoke` example.
-- Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`; those of
-  `.config/just/verify/net.just` (`net.core`, `net.native-replication`, ...); the
-  `formal.reachability.net-smoke-example` and bench reachability steps.
+- Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`, those of
+  `.config/just/verify/net.just`, and the reachability of the example and benches.
 
 ## Entry points
 

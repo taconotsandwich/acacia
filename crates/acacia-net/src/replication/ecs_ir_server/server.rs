@@ -13,10 +13,11 @@ use super::super::script::ScriptReplicationCatalog;
 use super::baseline::PeerBaseline;
 #[cfg(feature = "native-script-replication")]
 use super::current::collect_native_dirty_scripts;
-use super::current::{collect_current_scripts, collect_dirty_scripts};
+use super::current::{CurrentScripts, collect_dirty_scripts};
 use super::emission::emit_peer;
 use super::errors::EcsIrServerError;
-use super::membership::{ServerEmitWork, ServerMembershipCache, desired_peer_membership, peer_interest_source};
+use super::kept::KeptScripts;
+use super::membership::{ServerEmitWork, desired_peer_membership, next_membership, peer_interest_source};
 use super::references::ServerReferenceIdentities;
 use super::report::{
     EcsIrServerEmission, EcsIrServerPeerFailure, PeerEmission, PeerEmissionErrorDisposition,
@@ -37,7 +38,12 @@ pub struct EcsIrServerReplication {
     pub(super) retained_scripts: usize,
     pub(super) ready_peer_cursor: Option<ConnectionId>,
     pub(super) reference_identities: ServerReferenceIdentities,
-    pub(super) membership: ServerMembershipCache,
+    /// The scripts of the world as the last emit saw them. There are none after
+    /// an emit that could not read them all, so the next one reads the world.
+    pub(super) kept: Option<KeptScripts>,
+    /// The number of the kept membership. It outlives the kept scripts, because
+    /// the clients remember which membership they have.
+    pub(super) membership: Option<NonZeroU64>,
     pub(super) snapshots: ScriptSnapshots,
     native_changes: ChangeReader,
     #[cfg(test)]
@@ -66,6 +72,12 @@ impl EcsIrServerReplication {
         self.peers.clear();
         self.retained_entities = 0;
         self.retained_scripts = 0;
+    }
+
+    /// Starts again with the scripts of the world, for clients that have none.
+    fn forget_scripts(&mut self) {
+        self.kept = None;
+        self.membership = None;
     }
 
     fn recompute_retained_counts(&mut self) {
@@ -135,16 +147,52 @@ impl EcsIrServerReplication {
             .ok_or(EcsIrServerError::MissingResource("NetworkEntityRegistry"))?
             .instance();
         let ready_peers = self.prepare_context(catalog, ready_peers, bridge, registry_instance)?;
-        let current = collect_current_scripts(world, catalog)?;
+        let mut kept = match self.take_kept(world, mutations) {
+            Some(kept) => kept,
+            None => KeptScripts::new(world, catalog)?,
+        };
+        let update = kept.update(world, catalog, &mut work)?;
         super::super::input_progress::synchronize_server(world, bridge);
-        let membership_revision = self.membership.reconcile(&current, &mut work)?;
-        self.reference_identities.reconcile(world, &current);
-        if ready_peers.is_empty() {
-            self.record_emit_work(work);
-            return Ok(EcsIrServerEmission::reconciled_empty());
+        if update.membership {
+            self.membership = Some(next_membership(self.membership)?);
+            work.membership_changes += 1;
         }
+        self.reference_identities.reconcile(world, &kept.current, &update);
+        let emission = if ready_peers.is_empty() {
+            self.record_emit_work(work);
+            Ok(EcsIrServerEmission::reconciled_empty())
+        } else {
+            self.emit_to_peers(world, catalog, ready_peers, bridge, mutations, &kept.current, work)
+        };
+        if emission.as_ref().is_ok_and(EcsIrServerEmission::journal_covered) {
+            kept.current.unsent_owners.clear();
+        }
+        self.kept = Some(kept);
+        emission
+    }
 
-        let mut dirty = collect_dirty_scripts(mutations, catalog, &current)?;
+    /// The kept scripts, unless something came between that no change tells of.
+    fn take_kept(&mut self, world: &World, mutations: &ScriptMutationBatch) -> Option<KeptScripts> {
+        let registry = world.get_resource::<NetworkEntityRegistry>()?;
+        self.kept
+            .take()
+            .filter(|kept| !mutations.full_resync_required && kept.follows(&registry))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_to_peers(
+        &mut self,
+        world: &World,
+        catalog: &ScriptReplicationCatalog,
+        ready_peers: Vec<ConnectionId>,
+        bridge: &ReplicationBridgeSession,
+        mutations: &ScriptMutationBatch,
+        current: &CurrentScripts,
+        mut work: ServerEmitWork,
+    ) -> Result<EcsIrServerEmission, EcsIrServerError> {
+        let membership_revision = self.membership.expect("the first update numbers the membership");
+        let registry = world.resource::<NetworkEntityRegistry>();
+        let mut dirty = collect_dirty_scripts(mutations, catalog, &registry, current)?;
         if let Some(inputs) = world.get_resource::<super::super::ScriptInputProgress>() {
             dirty.extend(
                 inputs
@@ -155,23 +203,22 @@ impl EcsIrServerReplication {
             );
         }
         for baseline in self.peers.values() {
-            dirty.extend(baseline.scripts.iter().filter_map(|(key, sent)| {
-                (sent.input_ack.is_some()
-                    && current.scripts.contains_key(key)
-                    && world
-                        .get_resource::<super::super::ScriptInputProgress>()
-                        .is_none_or(|inputs| !inputs.server.contains_key(key)))
-                .then_some(*key)
-            }));
+            dirty.extend(
+                baseline
+                    .acknowledging
+                    .iter()
+                    .filter(|key| current.scripts.contains_key(key))
+                    .copied(),
+            );
         }
         let native_read = world.change_read(&self.native_changes);
         #[cfg(feature = "native-script-replication")]
         let dirty = {
             let mut dirty = dirty;
-            collect_native_dirty_scripts(world, native_read, &current, &mut dirty);
+            collect_native_dirty_scripts(world, native_read, &registry, current, &mut dirty);
             dirty
         };
-        self.snapshots.begin_emit(&current, membership_revision)?;
+        self.snapshots.begin_emit(current, membership_revision)?;
         let mut retained_chunks = 0usize;
         let mut retained_bytes = 0usize;
         let mut blocked_peers = Vec::new();
@@ -189,10 +236,7 @@ impl EcsIrServerReplication {
                 && baseline.initialized
                 && dirty.is_empty()
                 && !mutations.full_resync_required
-                && baseline
-                    .known_entities
-                    .iter()
-                    .all(|id| baseline.owners.get(id) == current.owners.get(id))
+                && baseline.missing_owners(current).next().is_none()
             {
                 work.fast_path_peers += 1;
                 self.peers.insert(peer, baseline);
@@ -200,7 +244,7 @@ impl EcsIrServerReplication {
                 continue;
             }
 
-            let desired = (!peer_current).then(|| desired_peer_membership(world, peer, &current, interest_source));
+            let desired = (!peer_current).then(|| desired_peer_membership(world, peer, current, interest_source));
             let entities_before = baseline.known_entities.len();
             let scripts_before = baseline.scripts.len();
             let target_entities = desired
@@ -235,8 +279,7 @@ impl EcsIrServerReplication {
                 &mut baseline,
                 world,
                 catalog,
-                &current,
-                &self.membership,
+                current,
                 peer_current,
                 desired.as_ref(),
                 membership_revision,
@@ -347,7 +390,7 @@ impl EcsIrServerReplication {
         self.clear_peer_baselines();
         self.ready_peer_cursor = None;
         self.reference_identities.clear();
-        self.membership.clear();
+        self.forget_scripts();
         self.snapshots.clear();
         self.native_changes = ChangeReader::from_start();
     }
@@ -416,7 +459,7 @@ impl EcsIrServerReplication {
             self.clear_peer_baselines();
             self.ready_peer_cursor = None;
             self.reference_identities.clear();
-            self.membership.clear();
+            self.forget_scripts();
             self.bridge_generation = Some(status.generation);
             self.registration_revision = Some(revision);
             self.schema_digest = Some(digest);
@@ -430,7 +473,7 @@ impl EcsIrServerReplication {
                     });
                 }
                 self.reference_identities.clear();
-                self.membership.clear();
+                self.forget_scripts();
                 self.registry_instance = Some(registry_instance);
             }
         } else {

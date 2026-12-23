@@ -276,10 +276,14 @@ impl Served {
             owner_resyncs: vec![script_owner(&self.fixture, self.fixture.entity)],
             fields: Vec::new(),
         };
+        self.emit_with(ready, &mutations)
+    }
+
+    fn emit_with(&mut self, ready: &[ConnectionId], mutations: &ScriptMutationBatch) -> Sent {
         let Fixture { world, catalog, .. } = &mut self.fixture;
         let report = self
             .server
-            .emit(world, catalog, ready, &self.bridge, &mutations)
+            .emit(world, catalog, ready, &self.bridge, mutations)
             .unwrap();
         self.covered = report.journal_covered();
         let mut sent = drain_snapshot_batches(&self.bridge);
@@ -428,6 +432,38 @@ fn an_owner_gets_every_field_while_its_input_is_acknowledged_and_once_after() {
     served.write(ARMOR, 6i32.to_le_bytes());
     let sent = served.emit(&BOTH);
     assert_eq!(served.held(&sent), [(FIRST, vec![ARMOR]), (SECOND, vec![ARMOR])]);
+}
+
+#[test]
+fn a_script_is_read_until_its_last_acknowledgement_is_followed_by_none() {
+    let mut served = Served::new();
+    let entity = served.fixture.entity;
+    let quiet = ScriptMutationBatch::default();
+    served.fixture.world.add_component(entity, NetworkOwner(FIRST));
+    served.emit(&BOTH);
+    served.accept_input(1);
+    served.emit_with(&BOTH, &quiet);
+    let acknowledging = |served: &Served| BOTH.map(|peer| served.server.peers[&peer].acknowledging.len());
+    assert_eq!(acknowledging(&served), [1, 0]);
+
+    served.fixture.world.resource_mut::<ScriptInputProgress>().clear();
+    let sent = served.emit_with(&BOTH, &quiet);
+    assert_eq!(served.held(&sent), [(FIRST, EVERY_FIELD.to_vec())]);
+    assert_eq!(acknowledging(&served), [0, 0]);
+    assert!(served.emit_with(&BOTH, &quiet).is_empty());
+    assert_eq!(served.server.last_emit_work.fast_path_peers, 2);
+
+    served.accept_input(2);
+    served.emit_with(&BOTH, &quiet);
+    assert_eq!(acknowledging(&served), [1, 0]);
+    served
+        .fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .remove(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
+        .unwrap();
+    served.emit_with(&BOTH, &quiet);
+    assert_eq!(acknowledging(&served), [0, 0]);
 }
 
 #[test]
