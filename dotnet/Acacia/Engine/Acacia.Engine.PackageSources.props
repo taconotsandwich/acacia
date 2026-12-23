@@ -82,6 +82,13 @@
     <Compile Include="Curves/CurveExtensions.cs" />
     <Compile Include="Curves/CurveKey.cs" />
     <Compile Include="Curves/Ease.cs" />
+    <Compile Include="Curves/Spline2D.cs" />
+    <Compile Include="Curves/Spline3D.cs" />
+    <Compile Include="Curves/SplineData.cs" />
+    <Compile Include="Curves/SplineNearest2D.cs" />
+    <Compile Include="Curves/SplineNearest3D.cs" />
+    <Compile Include="Curves/SplinePoint2D.cs" />
+    <Compile Include="Curves/SplinePoint3D.cs" />
     <Compile Include="DataBridge.cs" />
     <Compile Include="Debug.cs" />
     <Compile Include="DirPathAttribute.cs" />

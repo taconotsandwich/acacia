@@ -12,7 +12,8 @@ Package: `acacia-core`. Zone: runtime.
   disable transitions and application signals.
 - Exports the core C ABI: script registration, attach, fields and packet
   exchange; nodes, node assets, assets, data assets, zones, curves,
-  layers, launch values, debug logging and profiler scopes and counters.
+  splines (stateless over managed points, plus a node's spline component
+  copied out), layers, launch values, debug logging and profiler scopes.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.
@@ -116,12 +117,11 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
 
 ## Features
 
-- `profiler` (default): links `acacia-profiler`; without it the profiler
-  exports return Ok and do nothing.
+- `profiler` (default): links `acacia-profiler`; off, its exports no-op.
 - `authoring`: zone schema encoding; without it those exports report
   unavailable content.
-- `dimension-2d`, `dimension-3d`: the zone exports, spawn placement and
-  2D or 3D component probes.
+- `dimension-2d`, `dimension-3d`: the zone exports, the spline component
+  reads, spawn placement and 2D or 3D component probes.
 - `test-support`: the `test_support` module.
 
 ## Testing
@@ -129,9 +129,9 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
 - `src/tests/` mirrors the modules; `tests/integration/main.rs` runs
   `production_script_invariants` and `script_spawn`; the
   `dispatch_index` bench drives the sequential runners.
-- Curve exports compare against `acacia-curve`. Asset tests register the
-  sole global `TextureInfo` query (first wins) and get a group error from
-  a catalog entry with no loader.
+- Curve and spline exports compare against `acacia-curve`. Asset tests
+  register the sole global `TextureInfo` query (first wins) and get a group
+  error from a catalog entry with no loader.
 - Steps: `breadth.acacia-scripting-ffi`,
   `animation.scheduling.feedback.after-managed` (runs
   `animation_runs_after_managed_callbacks_across_reconciliation`),

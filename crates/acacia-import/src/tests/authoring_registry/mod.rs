@@ -98,6 +98,8 @@ fn authoring_registry_resolves_authorable_component_names() {
         "WaterSurface",
         #[cfg(feature = "acacia-water")]
         "Buoyancy",
+        "Spline2D",
+        "Spline3D",
         "Zone2D",
         "Zone3D",
     ] {
@@ -228,14 +230,19 @@ fn spot_check_descriptor_attributions() {
     assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);
 }
 
-/// Zone2D ships in every game whose runtime has 2D and Zone3D in every game
-/// whose runtime has 3D, so each is owned by exactly the packages that turn
-/// that dimension of the runtime on, directly or through a package they
-/// require.
+/// Zone2D and Spline2D ship in every game whose runtime has 2D, and Zone3D and
+/// Spline3D in every game whose runtime has 3D, so each is owned by exactly the
+/// packages that turn that dimension of the runtime on, directly or through a
+/// package they require.
 #[test]
-fn zones_are_owned_by_the_packages_that_enable_their_dimension() {
+fn zones_and_splines_are_owned_by_the_packages_that_enable_their_dimension() {
     let authoring = authoring_components();
-    for (zone, dimension) in [("Zone2D", "dimension-2d"), ("Zone3D", "dimension-3d")] {
+    for (zone, dimension) in [
+        ("Zone2D", "dimension-2d"),
+        ("Zone3D", "dimension-3d"),
+        ("Spline2D", "dimension-2d"),
+        ("Spline3D", "dimension-3d"),
+    ] {
         let id = authoring
             .registry()
             .get_by_name(zone)

@@ -50,6 +50,13 @@ impl SegmentPoint for Vec4 {
     type Scalar = f32;
 }
 
+/// The outgoing Bezier handle a uniform Catmull-Rom curve gives the point between
+/// `previous` and `next`: a sixth of the step between its neighbours. The incoming handle
+/// is its negation.
+pub(crate) fn catmull_rom_handle<T: SegmentPoint>(previous: T, next: T) -> T {
+    (next - previous) / T::Scalar::SIX
+}
+
 /// One cubic Bezier segment over the parameter `0..=1`: it starts at `points[0]`, ends at
 /// `points[3]`, and `points[1]` and `points[2]` are its handles.
 ///
@@ -76,8 +83,12 @@ impl<T: SegmentPoint> CubicSegment<T> {
     /// The uniform Catmull-Rom segment from `start` to `end`, shaped by the points before
     /// and after them.
     pub fn catmull_rom(previous: T, start: T, end: T, next: T) -> Self {
-        let six = T::Scalar::SIX;
-        Self::new([start, start + (end - previous) / six, end - (next - start) / six, end])
+        Self::new([
+            start,
+            start + catmull_rom_handle(previous, end),
+            end - catmull_rom_handle(start, next),
+            end,
+        ])
     }
 
     /// The point at parameter `u`.

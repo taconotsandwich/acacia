@@ -14,6 +14,8 @@ mod ease;
 mod extrapolation;
 mod segment;
 mod slope;
+mod spline;
+mod spline3d;
 mod weights;
 
 #[test]

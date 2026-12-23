@@ -36,3 +36,11 @@ public enum CurveExtrapolation : byte
     Linear = 4,
 }
 
+public enum SplineTangentMode : byte
+{
+    Linear = 0,
+    Auto = 1,
+    Continuous = 2,
+    Broken = 3,
+}
+

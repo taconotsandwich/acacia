@@ -2348,6 +2348,63 @@ internal struct FfiRigidbody2D
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSplinePoint2D
+{
+    public Vec2 Position;
+    public Vec2 InTangent;
+    public Vec2 OutTangent;
+    public byte Mode;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSplinePoint3D
+{
+    public Vec3 Position;
+    public Vec3 InTangent;
+    public Vec3 OutTangent;
+    public float Roll;
+    public byte Mode;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSplineSample2D
+{
+    public Vec2 Position;
+    public Vec2 Tangent;
+    public float Rotation;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSplineSample3D
+{
+    public Vec3 Position;
+    public Vec3 Tangent;
+    public Quat Rotation;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSplineNearest2D
+{
+    public float Fraction;
+    public Vec2 Position;
+    public float Distance;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiSplineNearest3D
+{
+    public float Fraction;
+    public Vec3 Position;
+    public float Distance;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTerrainPhysics

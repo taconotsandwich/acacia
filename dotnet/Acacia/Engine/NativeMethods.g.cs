@@ -40763,6 +40763,270 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Check that 2D spline points are finite, carry known tangent modes and are few enough.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_validate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline2d_validate_native(IntPtr points, uint count);
+
+    internal static StatusCode acacia_spline2d_validate(IntPtr points, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline2d_validate_native(points, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline2d_validate_native(points, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline2d_validate", __ffiStart);
+        }
+    }
+
+    /// <summary>The length of a 2D spline.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_length")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline2d_length_native(IntPtr points, uint count, byte closed, IntPtr out_length);
+
+    internal static StatusCode acacia_spline2d_length(IntPtr points, uint count, byte closed, IntPtr out_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline2d_length_native(points, count, closed, out_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline2d_length_native(points, count, closed, out_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline2d_length", __ffiStart);
+        }
+    }
+
+    /// <summary>The position, unit tangent and rotation of a 2D spline at a fraction, or at a distance along it when by_distance is nonzero.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_sample")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline2d_sample_native(IntPtr points, uint count, byte closed, float at, byte by_distance, IntPtr out_sample);
+
+    internal static StatusCode acacia_spline2d_sample(IntPtr points, uint count, byte closed, float at, byte by_distance, IntPtr out_sample)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline2d_sample_native(points, count, closed, at, by_distance, out_sample);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline2d_sample_native(points, count, closed, at, by_distance, out_sample);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline2d_sample", __ffiStart);
+        }
+    }
+
+    /// <summary>The nearest place on a 2D spline to position; out_found is 0 for a spline without a segment.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_closest_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline2d_closest_point_native(IntPtr points, uint count, byte closed, Vec2 position, IntPtr out_found, IntPtr out_nearest);
+
+    internal static StatusCode acacia_spline2d_closest_point(IntPtr points, uint count, byte closed, Vec2 position, IntPtr out_found, IntPtr out_nearest)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline2d_closest_point_native(points, count, closed, position, out_found, out_nearest);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline2d_closest_point_native(points, count, closed, position, out_found, out_nearest);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline2d_closest_point", __ffiStart);
+        }
+    }
+
+    /// <summary>A 2D spline's points with one inserted at fraction that keeps its shape; out_count is 0 when it cannot split, and a null out_points only asks for the count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_split")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline2d_split_native(IntPtr points, uint count, byte closed, float fraction, IntPtr out_points, uint capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_spline2d_split(IntPtr points, uint count, byte closed, float fraction, IntPtr out_points, uint capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline2d_split_native(points, count, closed, fraction, out_points, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline2d_split_native(points, count, closed, fraction, out_points, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline2d_split", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy an entity's Spline2D component; a null out_points only asks for the point count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline2d_get_native(Entity entity, IntPtr out_points, uint capacity, IntPtr out_count, IntPtr out_closed);
+
+    internal static StatusCode acacia_spline2d_get(Entity entity, IntPtr out_points, uint capacity, IntPtr out_count, IntPtr out_closed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline2d_get_native(entity, out_points, capacity, out_count, out_closed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline2d_get_native(entity, out_points, capacity, out_count, out_closed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.SnapshotRead, "acacia_spline2d_get", __ffiStart);
+        }
+    }
+
+    /// <summary>Check that 3D spline points are finite, carry known tangent modes and are few enough.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline3d_validate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline3d_validate_native(IntPtr points, uint count);
+
+    internal static StatusCode acacia_spline3d_validate(IntPtr points, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline3d_validate_native(points, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline3d_validate_native(points, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline3d_validate", __ffiStart);
+        }
+    }
+
+    /// <summary>The length of a 3D spline.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline3d_length")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline3d_length_native(IntPtr points, uint count, byte closed, IntPtr out_length);
+
+    internal static StatusCode acacia_spline3d_length(IntPtr points, uint count, byte closed, IntPtr out_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline3d_length_native(points, count, closed, out_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline3d_length_native(points, count, closed, out_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline3d_length", __ffiStart);
+        }
+    }
+
+    /// <summary>The position, unit tangent and rotation of a 3D spline at a fraction, or at a distance along it when by_distance is nonzero.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline3d_sample")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline3d_sample_native(IntPtr points, uint count, byte closed, float at, byte by_distance, IntPtr out_sample);
+
+    internal static StatusCode acacia_spline3d_sample(IntPtr points, uint count, byte closed, float at, byte by_distance, IntPtr out_sample)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline3d_sample_native(points, count, closed, at, by_distance, out_sample);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline3d_sample_native(points, count, closed, at, by_distance, out_sample);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline3d_sample", __ffiStart);
+        }
+    }
+
+    /// <summary>The nearest place on a 3D spline to position; out_found is 0 for a spline without a segment.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline3d_closest_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline3d_closest_point_native(IntPtr points, uint count, byte closed, Vec3 position, IntPtr out_found, IntPtr out_nearest);
+
+    internal static StatusCode acacia_spline3d_closest_point(IntPtr points, uint count, byte closed, Vec3 position, IntPtr out_found, IntPtr out_nearest)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline3d_closest_point_native(points, count, closed, position, out_found, out_nearest);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline3d_closest_point_native(points, count, closed, position, out_found, out_nearest);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline3d_closest_point", __ffiStart);
+        }
+    }
+
+    /// <summary>A 3D spline's points with one inserted at fraction that keeps its shape; out_count is 0 when it cannot split, and a null out_points only asks for the count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline3d_split")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline3d_split_native(IntPtr points, uint count, byte closed, float fraction, IntPtr out_points, uint capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_spline3d_split(IntPtr points, uint count, byte closed, float fraction, IntPtr out_points, uint capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline3d_split_native(points, count, closed, fraction, out_points, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline3d_split_native(points, count, closed, fraction, out_points, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_spline3d_split", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy an entity's Spline3D component; a null out_points only asks for the point count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline3d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spline3d_get_native(Entity entity, IntPtr out_points, uint capacity, IntPtr out_count, IntPtr out_closed);
+
+    internal static StatusCode acacia_spline3d_get(Entity entity, IntPtr out_points, uint capacity, IntPtr out_count, IntPtr out_closed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spline3d_get_native(entity, out_points, capacity, out_count, out_closed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spline3d_get_native(entity, out_points, capacity, out_count, out_closed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.SnapshotRead, "acacia_spline3d_get", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_sprite")]
