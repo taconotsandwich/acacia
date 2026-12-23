@@ -97,7 +97,7 @@ impl EditorState {
         // The command has not run, so the world still shows what it finds.
         let mut held = HeldWorldCommand {
             command: *command,
-            before: self.expanded_nodes.clone(),
+            before: self.expanded_nodes.to_vec(),
             after: Vec::new(),
             expansion: HashMap::new(),
         };

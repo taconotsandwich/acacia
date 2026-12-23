@@ -113,6 +113,7 @@ pub fn skeleton_rows(
             issue_count: 0,
             issue_tooltip: String::new(),
             icon_token: "node".into(),
+            outside_role: None,
         });
         if expanded {
             stack.extend(children[index].iter().rev().map(|child| (*child, depth + 1)));

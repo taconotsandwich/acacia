@@ -207,6 +207,7 @@ pub struct EditorSession {
     log_view: crate::presentation::activity::LogView,
     animation_view: crate::presentation::animation::AnimationView,
     timeline_view: crate::presentation::timeline::TimelineView,
+    role_view: crate::presentation::role_view::RoleView,
     workspace: WorkspaceDomain,
     snapshots: SnapshotHandle,
     /// What the launcher's recents file stamped as when the session last read it, and
@@ -251,6 +252,7 @@ impl Default for EditorSession {
             log_view: crate::presentation::activity::LogView::default(),
             animation_view: crate::presentation::animation::AnimationView::default(),
             timeline_view: crate::presentation::timeline::TimelineView::default(),
+            role_view: crate::presentation::role_view::RoleView::default(),
             snapshots,
             recents_stamp: None,
             recent_projects: Vec::new(),

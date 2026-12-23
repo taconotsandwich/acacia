@@ -25,7 +25,7 @@ impl EditorState {
         self.node_asset_sources = sources;
         match expansion_result {
             Ok(expansion) => {
-                self.expanded_nodes = expansion.nodes;
+                self.expanded_nodes = expansion.nodes.into();
                 self.expansion = expansion.meta;
                 for failure in expansion.failures {
                     self.report_error_once(
@@ -50,6 +50,12 @@ impl EditorState {
     /// authored nodes when no instances are present.
     pub fn expanded_nodes(&self) -> &[Node] {
         &self.expanded_nodes
+    }
+
+    /// Changes whenever [`Self::expanded_nodes`] may have: with an edit of
+    /// the world, a node asset it places, or the component manifest.
+    pub(crate) fn expanded_revision(&self) -> u64 {
+        self.expanded_nodes.revision()
     }
 
     pub(super) fn validate_world_graph(&self) -> Result<(), EditorStateError> {

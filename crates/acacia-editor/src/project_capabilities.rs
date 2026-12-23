@@ -12,7 +12,9 @@ pub fn enabled_build_targets_for_project(
     Ok(enabled_platform_build_targets(&packages))
 }
 
-fn resolved_engine_packages_for_project(project_root: &Path) -> Result<ResolvedEnginePackages, ManifestError> {
+pub(crate) fn resolved_engine_packages_for_project(
+    project_root: &Path,
+) -> Result<ResolvedEnginePackages, ManifestError> {
     let manifest = ProjectManifest::load(project_root)?;
     manifest.resolve_engine_packages()
 }

@@ -338,6 +338,16 @@ impl EditorState {
     }
 
     pub fn to_node_file(&self) -> Result<NodeFile, EditorStateError> {
+        self.node_file_of(&self.nodes)
+    }
+
+    /// The world with its node instances expanded, as the Hierarchy shows it
+    /// and a build packs it, in the form [`Self::to_node_file`] saves.
+    pub(crate) fn to_expanded_node_file(&self) -> Result<NodeFile, EditorStateError> {
+        self.node_file_of(&self.expanded_nodes)
+    }
+
+    fn node_file_of(&self, nodes: &[Node]) -> Result<NodeFile, EditorStateError> {
         let Some(document) = &self.world_document else {
             return Err(EditorStateError::NoWorldDocument);
         };
@@ -352,8 +362,7 @@ impl EditorState {
                 format_version: NODE_FILE_FORMAT,
                 settings: document.settings.clone(),
             },
-            nodes: self
-                .nodes
+            nodes: nodes
                 .iter()
                 .map(|node| self.node_data_with_current_script_keys(node))
                 .collect::<Result<Vec<_>, _>>()?,

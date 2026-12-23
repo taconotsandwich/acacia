@@ -89,6 +89,9 @@ pub struct InspectorRow {
     /// What a diagnostic says about the field the row edits, such as an
     /// importer refusing its value; empty without one.
     pub diagnostic: String,
+    /// On a section header, why the role the Hierarchy is viewed as does not
+    /// load the section.
+    pub outside_role: Option<String>,
 }
 
 pub fn is_internal_node_section(section: &InspectorSection) -> bool {
@@ -335,6 +338,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         help_url: String::new(),
         hints: field.hints.clone(),
         diagnostic: String::new(),
+        outside_role: None,
     }
 }
 
@@ -392,6 +396,7 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
         help_url: String::from(section.help_url.as_deref().unwrap_or("")),
         hints: FieldHints::default(),
         diagnostic: String::new(),
+        outside_role: None,
     }
 }
 
@@ -455,6 +460,7 @@ pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
         help_url: String::new(),
         hints: FieldHints::default(),
         diagnostic: String::new(),
+        outside_role: None,
     }
 }
 

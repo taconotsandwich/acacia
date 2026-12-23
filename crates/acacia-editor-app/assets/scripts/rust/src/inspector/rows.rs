@@ -211,7 +211,15 @@ pub fn field_row(
                 },
             ),
         )
-        .text("title-tone", if section && !row.enabled { "dim" } else { "" })
+        .text(
+            "title-tone",
+            if section && (!row.enabled || row.outside_role.is_some()) {
+                "dim"
+            } else {
+                ""
+            },
+        )
+        .text("outside-role", row.outside_role.as_deref().unwrap_or_default())
         .text("fold-tooltip", fold_tooltip(shape.foldout, row.collapsed))
         .text("tooltip", field_tooltip(kind, row))
         .flag("component-gui", shape.gui)

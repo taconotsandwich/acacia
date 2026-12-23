@@ -753,3 +753,132 @@ fn a_script_field_keeps_the_id_of_a_removed_node() {
     assert_eq!(client.nodes, file.nodes[1..]);
     assert!(client.nodes.iter().all(|node| node.id != id(1)));
 }
+
+/// `authoring` with a `RenderLayers` that only a server has.
+fn with_server_only_layers(mut authoring: AuthoringComponents) -> AuthoringComponents {
+    let layers = authoring.registry.get_by_name("RenderLayers").unwrap();
+    let mut descriptor = layers.component_descriptor.clone();
+    descriptor.role = RoleScope::Server;
+    let server_only = NodeComponentDescriptor::with_component_descriptor(
+        layers.name,
+        descriptor,
+        layers.type_id,
+        layers.deserialize_fn.clone(),
+        Vec::new(),
+    );
+    authoring.registry.register_custom(server_only);
+    authoring
+}
+
+/// A world with a node of each role, a child that inherits one, a component
+/// of the server and one that [`PACKAGES_2D`] own.
+fn world_of_both_roles(authoring: &AuthoringComponents) -> NodeFile {
+    let all = |node| {
+        ["RenderLayers", "Tags", "Zone2D"]
+            .into_iter()
+            .fold(node, |node, name| with_component(node, name, &[]))
+    };
+    canonical(
+        authoring,
+        vec![
+            all(node(3, "Point", Some(2))),
+            all(node(1, "World", None)),
+            with_role(all(node(2, "Spawner", Some(1))), "server"),
+            with_role(all(node(4, "Hud", Some(1))), "client"),
+            node(5, "Ground", Some(1)),
+        ],
+    )
+}
+
+fn component_key(authoring: &AuthoringComponents, name: &str) -> String {
+    component_storage_key(authoring.registry.get_by_name(name).unwrap().descriptor.id)
+}
+
+#[test]
+fn the_nodes_and_components_outside_a_role_are_named_with_the_reason() {
+    let authoring = with_server_only_layers(authoring_components());
+    let file = world_of_both_roles(&authoring);
+    let before = file.clone();
+    let layers = (
+        component_key(&authoring, "RenderLayers"),
+        OutsideComponent {
+            name: "RenderLayers",
+            packages: None,
+        },
+    );
+    let zone = (
+        component_key(&authoring, "Zone2D"),
+        OutsideComponent {
+            name: "Zone2D",
+            packages: Some(PACKAGES_2D),
+        },
+    );
+
+    let client = authoring.outside_role(&file, RuntimeRole::Client, |package| package == "acacia-core");
+    assert_eq!(client.nodes, HashMap::from([(id(2), id(2)), (id(3), id(2))]));
+    let both = HashMap::from([layers, zone.clone()]);
+    assert_eq!(client.components, HashMap::from([(id(1), both.clone()), (id(4), both)]));
+    assert_eq!(client.issues, []);
+
+    let server = authoring.outside_role(&file, RuntimeRole::Server, |package| package == "acacia-core");
+    assert_eq!(server.nodes, HashMap::from([(id(4), id(4))]));
+    let zone = HashMap::from([zone]);
+    assert_eq!(
+        server.components,
+        HashMap::from([(id(1), zone.clone()), (id(2), zone.clone()), (id(3), zone)])
+    );
+    assert_eq!(server.issues, []);
+
+    let kept = authoring.outside_role(&file, RuntimeRole::Server, |_| true);
+    assert_eq!(kept.nodes, server.nodes);
+    assert_eq!(kept.components, HashMap::new());
+    assert_eq!(file, before);
+}
+
+#[test]
+fn what_a_game_leaves_out_is_what_is_outside_its_role() {
+    let authoring = with_server_only_layers(authoring_components());
+    let file = world_of_both_roles(&authoring);
+    let keeps = |package: &str| package == "acacia-core";
+    for (role, removed) in [
+        (RuntimeRole::Client, vec!["Point", "Spawner", "RenderLayers", "Zone2D"]),
+        (RuntimeRole::Server, vec!["Hud", "Zone2D"]),
+    ] {
+        let outside = authoring.outside_role(&file, role, keeps);
+        let mut expected = file.clone();
+        expected.nodes.retain(|node| !outside.nodes.contains_key(&node.id));
+        for node in &mut expected.nodes {
+            if let Some(components) = outside.components.get(&node.id) {
+                node.components.retain(|key, _| !components.contains_key(key));
+            }
+        }
+
+        let mut left = file.clone();
+        assert_eq!(authoring.filter_for_role(&mut left, role, keeps).unwrap(), removed);
+        assert_eq!(left, expected, "{role:?}");
+    }
+}
+
+#[test]
+fn a_wrong_role_is_an_issue_of_its_node_beside_the_answer() {
+    let authoring = authoring_components();
+    let file = canonical(
+        &authoring,
+        vec![
+            with_role(node(1, "Spawner", None), "server"),
+            with_role(node(2, "Banner", Some(1)), "client"),
+            with_role(node(3, "Odd", None), "host"),
+            node(4, "Under", Some(3)),
+        ],
+    );
+    let client = authoring.outside_role(&file, RuntimeRole::Client, |_| true);
+    let server = authoring.outside_role(&file, RuntimeRole::Server, |_| true);
+    assert_eq!(client.nodes, HashMap::from([(id(1), id(1)), (id(2), id(1))]));
+    assert_eq!(server.nodes, HashMap::new());
+    assert_eq!(client.issues, server.issues);
+
+    let nodes = client.issues.iter().map(|issue| issue.node).collect::<Vec<_>>();
+    assert_eq!(nodes, [id(3), id(2)]);
+    let messages = client.issues.into_iter().map(|issue| issue.message).collect::<Vec<_>>();
+    assert_eq!(messages, filtered(&authoring, &file, RuntimeRole::Client).unwrap_err());
+}

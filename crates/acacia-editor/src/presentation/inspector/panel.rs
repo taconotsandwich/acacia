@@ -1,11 +1,12 @@
 use super::{
-    InspectorOptions, InspectorRow, InspectorTarget, blank_inspector_row, inspector_section_rows_for_mode,
-    is_internal_node_section,
+    InspectorOptions, InspectorRow, InspectorTarget, blank_inspector_row, inspected_node_ids,
+    inspector_section_rows_for_mode, is_internal_node_section,
 };
 use crate::presentation::asset_inspector::node_asset_inspector_rows;
 use crate::presentation::{AssetElementSelection, asset_structure::AssetStructurePanel};
 use crate::session::{ComponentEditorGui, DefaultFields};
-use crate::state::{EditorPanelSnapshot, InspectorSection, SectionKind};
+use crate::state::{EditorPanelSnapshot, InspectorSection, SectionKind, component_descriptor_matches_name};
+use acacia_node::file::component_storage_key;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,11 +46,14 @@ impl InspectorPanel {
                 .iter()
                 .filter(|section| snapshot.inspector_debug || !is_internal_node_section(section))
             {
-                let rows = rows_with_drawers(
+                let mut rows = rows_with_drawers(
                     snapshot,
                     section,
                     inspector_section_rows_for_mode(section, &options, snapshot.inspector_debug),
                 );
+                if let Some(header) = rows.first_mut() {
+                    header.outside_role = section_outside_role(snapshot, section);
+                }
                 match section_gui(snapshot, section) {
                     Some(gui) => panel.rows.extend(rows_with_gui(section, gui, rows)),
                     None => panel.rows.extend(rows),
@@ -133,6 +137,28 @@ impl InspectorPanel {
         }
         panel
     }
+}
+
+/// Why the role the Hierarchy is viewed as does not load `section` of any
+/// node the Inspector shows, as the first of them has it: it does not load the
+/// node, or not this component. A script's own attributes say where it runs,
+/// so only its node takes it out.
+fn section_outside_role(snapshot: &EditorPanelSnapshot, section: &InspectorSection) -> Option<String> {
+    let outside = snapshot.outside_role.as_deref()?;
+    let key = (section.kind == SectionKind::Component)
+        .then(|| {
+            snapshot
+                .component_descriptors
+                .iter()
+                .find(|descriptor| component_descriptor_matches_name(descriptor, &section.component))
+        })
+        .flatten()
+        .map(|descriptor| component_storage_key(descriptor.id));
+    let reasons = inspected_node_ids(snapshot)
+        .into_iter()
+        .map(|node| outside.node(node).or_else(|| outside.component(node, key.as_deref()?)))
+        .collect::<Option<Vec<_>>>()?;
+    reasons.first().map(|reason| (*reason).to_owned())
 }
 
 /// What a diagnostic of the asset `asset_id` says about its field

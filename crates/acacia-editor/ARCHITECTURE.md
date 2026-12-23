@@ -37,7 +37,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, settings tables, the edit journal |
-| `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), panel descriptors and availability, viewport surface types |
+| `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), what the role the Hierarchy is viewed as does not load (`role_view`: asks `AuthoringComponents::outside_role`, the rule a build filters by, again only after the role, the world or the project's packages change), panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log (`SessionReplayError`) |

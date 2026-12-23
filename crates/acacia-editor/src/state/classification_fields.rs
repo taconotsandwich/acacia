@@ -145,7 +145,7 @@ impl super::EditorState {
                 }
                 node.refresh_inspector_fields();
             }
-            for node in &self.expanded_nodes {
+            for node in self.expanded_nodes.iter() {
                 rewrite_tags(&mut node.components.clone(), old, new)?;
             }
             let sources_before = self.node_asset_sources.clone();

@@ -149,6 +149,9 @@ pub struct EditorPanelSnapshot {
     /// The running world as the Hierarchy lists it while Play runs, as the
     /// editor last heard of it, or `None` while it holds none. Session-owned.
     pub play_nodes: Option<Arc<Vec<Node>>>,
+    /// What a game of the role the Hierarchy is viewed as would not load, or
+    /// `None` while it is viewed as both and while Play runs. Session-owned.
+    pub(crate) outside_role: Option<Arc<crate::presentation::role_view::OutsideWorld>>,
     /// The cursor the running game asks its window for, or `None` while no
     /// game runs. Session-owned.
     pub play_cursor: Option<PlayCursor>,

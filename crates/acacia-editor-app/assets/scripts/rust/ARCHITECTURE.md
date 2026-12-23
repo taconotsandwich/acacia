@@ -16,7 +16,8 @@ Package: `acacia-editor`. Zone: tooling.
   drags and floating windows through `EditorDock`. Tabs mark the focused
   panel and whether Play runs.
 - Presents the hierarchy, inspector, asset browser and preview, activity
-  log, build, profiler, notifications, menus and project panels.
+  log, build, profiler, notifications, menus and project panels. The
+  hierarchy's role switch dims what a server or a client would not load.
 - Presents the top bar: the project switcher (recent projects, create,
   open, Return to Launcher; opened through `WindowMenus::open_context` on
   native-menu hosts and as the authored popup elsewhere), the project name
