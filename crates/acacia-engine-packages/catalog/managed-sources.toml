@@ -1233,17 +1233,19 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-collections"]]
 files = [
-  "Collections/BvhTree.cs",
+  "Collections/BvhTree3D.cs",
   "Collections/CollectionsFfiExtensions.cs",
   "Collections/BvhHandle.cs",
   "Collections/SpatialHandle.cs",
-  "Collections/KdTree.cs",
-  "Collections/NearestResult.cs",
+  "Collections/KdTree3D.cs",
+  "Collections/NearestResult3D.cs",
   "Collections/OverflowPolicy.cs",
   "Collections/RayHit.cs",
   "Collections/RingBuffer.cs",
-  "Collections/SpatialMap.cs",
+  "Collections/SpatialMap3D.cs",
+  "Collections/SpatialMapConfig3D.cs",
   "Collections/NativeCollectionHandle.cs",
+  "Collections/NativeQuery.cs",
   "Collections/ValueMarshal.cs",
 ]
 

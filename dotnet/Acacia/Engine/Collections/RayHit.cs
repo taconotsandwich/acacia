@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Collections;
 
 /// <summary>
-/// A single hit from a <see cref="BvhTree{T}"/> raycast, ordered by ascending <see cref="Distance"/>.
+/// A single hit from a <see cref="BvhTree3D{T}"/> raycast, ordered by ascending <see cref="Distance"/>.
 /// </summary>
 public readonly struct RayHit<T>
     where T : unmanaged

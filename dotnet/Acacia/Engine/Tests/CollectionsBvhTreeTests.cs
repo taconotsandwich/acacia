@@ -7,7 +7,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Wrapper-level tests for <see cref="BvhTree{T}"/>. End-to-end FFI behavior is exercised
+/// Wrapper-level tests for <see cref="BvhTree3D{T}"/>. End-to-end FFI behavior is exercised
 /// by the cross-crate Phase 9 integration suite.
 /// </summary>
 public class CollectionsBvhTreeTests
@@ -44,14 +44,25 @@ public class CollectionsBvhTreeTests
     public void Build_OversizedValueType_Throws()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            BvhTree<Matrix4x4>.Build(ReadOnlySpan<(Aabb3D, Matrix4x4)>.Empty)
+            BvhTree3D<Matrix4x4>.Build(ReadOnlySpan<(Aabb3D, Matrix4x4)>.Empty)
         );
+    }
+
+    [Fact]
+    public void QuerySphere_RejectsInvalidInputsBeforeNativeCall()
+    {
+        var tree = BvhTree3D<int>.WrapBorrowed(123UL);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tree.QuerySphere(new Vector3(float.NaN, 0f, 0f), 1f, new int[1])
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.QuerySphere(Vector3.Zero, -0.01f, new List<int>()));
     }
 
     [Fact]
     public void Raycast_RejectsInvalidInputsBeforeNativeCall()
     {
-        var tree = BvhTree<int>.WrapBorrowed(123UL);
+        var tree = BvhTree3D<int>.WrapBorrowed(123UL);
         var results = new RayHit<int>[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -77,7 +88,7 @@ public class CollectionsBvhTreeTests
             (Aabb3D.FromCenterHalfExtents(new Vector3(6f, 0f, 0f), new Vector3(0.5f)), 3),
         };
 
-        var tree = BvhTree<long>.Build(elements);
+        var tree = BvhTree3D<long>.Build(elements);
         try
         {
             Assert.Equal(3, tree.Count);
@@ -102,11 +113,49 @@ public class CollectionsBvhTreeTests
             Assert.True(hits[0].Distance <= hits[1].Distance);
             Assert.True(hits[1].Distance <= hits[2].Distance);
 
+            // A span too short for every hit takes the nearest and still learns the total.
+            Span<RayHit<long>> nearest = stackalloc RayHit<long>[1];
+            Assert.Equal(3, tree.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, nearest));
+            Assert.Equal(1L, nearest[0].Value);
+
+            // A list is cleared and grown to hold every hit.
+            var hitList = new List<RayHit<long>> { new(99L, 0f) };
+            Assert.Equal(3, tree.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, hitList));
+            Assert.Equal([1L, 2L, 3L], hitList.Select(hit => hit.Value));
+
+            var overlapList = new List<long> { 99L };
+            Aabb3D everything = Aabb3D.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(10f));
+            Assert.Equal(3, tree.QueryAabb(everything, overlapList));
+            Assert.Equal([1L, 2L, 3L], overlapList.Order());
+            Assert.Equal(3, tree.QueryAabb(everything, Span<long>.Empty));
+
             // Insert grows the tree and triggers a native rebuild.
             BvhHandle h = tree.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(9f, 0f, 0f), new Vector3(0.5f)), 4L);
             Assert.Equal(4, tree.Count);
+
+            // Update moves an element: the sphere that found it no longer does.
+            var sphereHits = new List<long>();
+            Assert.Equal(1, tree.QuerySphere(new Vector3(9f, 0f, 0f), 0.25f, sphereHits));
+            Assert.Equal([4L], sphereHits);
+            tree.Update(h, Aabb3D.FromCenterHalfExtents(new Vector3(20f, 0f, 0f), new Vector3(0.5f)));
+            Assert.Equal(0, tree.QuerySphere(new Vector3(9f, 0f, 0f), 0.25f, sphereHits));
+            Assert.Empty(sphereHits);
+            Span<long> one = stackalloc long[1];
+            Assert.Equal(2, tree.QuerySphere(new Vector3(1.5f, 0f, 0f), 1.25f, one));
+
             Assert.True(tree.Remove(h));
             Assert.Equal(3, tree.Count);
+
+            using BvhTree3D<long> batch = BvhTree3D<long>.Empty();
+            Assert.True(batch.IsEmpty);
+            batch.InsertBatch([
+                (Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(0.5f)), 8L),
+                (Aabb3D.FromCenterHalfExtents(new Vector3(4f), new Vector3(0.5f)), 9L),
+            ]);
+            Assert.Equal(2, batch.Count);
+            Assert.False(batch.IsEmpty);
+            Assert.Equal(1, batch.QuerySphere(new Vector3(4f), 0.25f, sphereHits));
+            Assert.Equal([9L], sphereHits);
         }
         finally
         {

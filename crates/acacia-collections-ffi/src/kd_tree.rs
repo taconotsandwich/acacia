@@ -1,5 +1,5 @@
-use crate::ffi_types::FfiNearestResult;
-use acacia_collections::{KdTree, NearestResult};
+use crate::ffi_types::FfiNearestResult3D;
+use acacia_collections::{KdTree3D, NearestResult3D};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -8,19 +8,19 @@ use glam::Vec3;
 
 use super::{fill, validate_non_negative_radius, vec3_is_finite};
 
-static TREES: SyncHandleTable<KdTree<u64>> = SyncHandleTable::new();
+static TREES: SyncHandleTable<KdTree3D<u64>> = SyncHandleTable::new();
 
-fn nearest_to_ffi(r: NearestResult<'_, u64>) -> FfiNearestResult {
-    FfiNearestResult {
+fn nearest_to_ffi(r: NearestResult3D<'_, u64>) -> FfiNearestResult3D {
+    FfiNearestResult3D {
         value: *r.value,
         position: r.position,
         distance_sq: r.distance_sq,
     }
 }
 
-/// Build a `KdTree<u64>` from `count` (point, value) pairs given as parallel
+/// Build a `KdTree3D<u64>` from `count` (point, value) pairs given as parallel
 /// arrays. Returns its handle; dispose with
-/// [`acacia_collections_kd_tree_dispose`]. Returns `0` when `count` is
+/// [`acacia_collections_kd_tree3d_dispose`]. Returns `0` when `count` is
 /// negative, an input is null or misaligned while `count > 0`, or a point is
 /// not finite; the last error says which.
 ///
@@ -30,7 +30,11 @@ fn nearest_to_ffi(r: NearestResult<'_, u64>) -> FfiNearestResult {
 /// is null or points to `count` readable `u64` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, values: *const u64, count: i32) -> u64 {
+pub unsafe extern "C" fn acacia_collections_kd_tree3d_build(
+    points: *const Vec3,
+    values: *const u64,
+    count: i32,
+) -> u64 {
     acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `points` as `count` readable points.
         let points = match unsafe { slice(points, count) } {
@@ -53,16 +57,16 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, v
             return 0;
         }
         let iter = points.iter().copied().zip(values.iter().copied());
-        TREES.insert_or_error(KdTree::build(iter), "every container handle is in use")
+        TREES.insert_or_error(KdTree3D::build(iter), "every container handle is in use")
     })
 }
 
-/// Free a `KdTree<u64>` previously returned by
-/// [`acacia_collections_kd_tree_build`]. A handle that is not live, `0`
+/// Free a `KdTree3D<u64>` previously returned by
+/// [`acacia_collections_kd_tree3d_build`]. A handle that is not live, `0`
 /// included, is a no-op.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_kd_tree_dispose(tree: u64) {
+pub extern "C" fn acacia_collections_kd_tree3d_dispose(tree: u64) {
     acacia_ffi_abi::guard(|| {
         let _ = TREES.remove(tree);
     })
@@ -71,7 +75,7 @@ pub extern "C" fn acacia_collections_kd_tree_dispose(tree: u64) {
 /// Number of points stored in the tree. Returns `0` when `tree` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_kd_tree_len(tree: u64) -> i32 {
+pub extern "C" fn acacia_collections_kd_tree3d_len(tree: u64) -> i32 {
     acacia_ffi_abi::guard(|| {
         TREES
             .with_mut(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
@@ -84,10 +88,10 @@ pub extern "C" fn acacia_collections_kd_tree_len(tree: u64) -> i32 {
 /// the tree is empty.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_kd_tree_nearest(
+pub extern "C" fn acacia_collections_kd_tree3d_nearest(
     tree: u64,
     query: Vec3,
-    out_result: Out<'_, FfiNearestResult>,
+    out_result: Out<'_, FfiNearestResult3D>,
 ) -> bool {
     acacia_ffi_abi::guard(|| {
         TREES
@@ -113,21 +117,23 @@ pub extern "C" fn acacia_collections_kd_tree_nearest(
 }
 
 /// Find the `k` nearest points to `query`, ordered by ascending squared
-/// distance. Writes up to `min(k, buf_len)` results to `out_buf` and returns
-/// the number written. Returns `0` with the last error set when `buf_len` or
-/// `k` is negative or `out_buf` is null or misaligned while `buf_len > 0`.
+/// distance. Writes up to `buf_len` of them to `out_buf` and returns how many
+/// there are, `min(k, len)`, which exceeds `buf_len` when some did not fit.
+/// Returns `0` when `tree` is not live, and `0` with the last error set when
+/// `buf_len` or `k` is negative, `out_buf` is null or misaligned while
+/// `buf_len > 0`, or `query` is not finite.
 ///
 /// # Safety
 ///
-/// `out_buf` is null or points to `buf_len` writable `FfiNearestResult`
+/// `out_buf` is null or points to `buf_len` writable `FfiNearestResult3D`
 /// slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
+pub unsafe extern "C" fn acacia_collections_kd_tree3d_k_nearest(
     tree: u64,
     query: Vec3,
     k: i32,
-    out_buf: *mut FfiNearestResult,
+    out_buf: *mut FfiNearestResult3D,
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
@@ -143,39 +149,35 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
             set_last_error("k must be non-negative");
             return 0;
         }
-        if out.is_empty() || k == 0 {
-            return 0;
-        }
         TREES
             .with_mut(tree, |tree| {
                 if !vec3_is_finite(query) {
                     set_last_error("kd-tree query must contain only finite values");
                     return 0;
                 }
-                let results = tree.k_nearest(query, (k as usize).min(out.len()));
-                fill(out, results.into_iter().map(nearest_to_ffi))
+                fill(out, tree.k_nearest(query, k as usize).map(nearest_to_ffi))
             })
             .unwrap_or(0)
     })
 }
 
 /// Find all points within `radius` of `query`. Writes up to `buf_len` results
-/// to `out_buf` and returns the number written. Returns `0` when `tree` is
-/// not live or the buffer is empty, and `0` with the last error set when
-/// `buf_len` is negative or `out_buf` is null or misaligned while
-/// `buf_len > 0`.
+/// to `out_buf` and returns the total match count, which exceeds `buf_len`
+/// when some did not fit. Returns `0` when `tree` is not live, and `0` with
+/// the last error set when `buf_len` is negative, `out_buf` is null or
+/// misaligned while `buf_len > 0`, or the query or radius is invalid.
 ///
 /// # Safety
 ///
-/// `out_buf` is null or points to `buf_len` writable `FfiNearestResult`
+/// `out_buf` is null or points to `buf_len` writable `FfiNearestResult3D`
 /// slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
+pub unsafe extern "C" fn acacia_collections_kd_tree3d_within_radius(
     tree: u64,
     query: Vec3,
     radius: f32,
-    out_buf: *mut FfiNearestResult,
+    out_buf: *mut FfiNearestResult3D,
     buf_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
@@ -187,9 +189,6 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         TREES
             .with_mut(tree, |tree| {
                 if !vec3_is_finite(query) {

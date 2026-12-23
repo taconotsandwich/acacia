@@ -1,4 +1,4 @@
-use acacia_collections::KdTree;
+use acacia_collections::KdTree3D;
 use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -21,7 +21,7 @@ fn nearest_neighbor_snapshot_for_seeded_1000_points() {
     let points = random_points(&mut rng, 1_000, 100.0);
     let queries = random_points(&mut rng, 50, 120.0);
 
-    let tree = KdTree::build(points.iter().copied().enumerate().map(|(i, p)| (p, i)));
+    let tree = KdTree3D::build(points.iter().copied().enumerate().map(|(i, p)| (p, i)));
 
     let indices: Vec<usize> = queries
         .iter()

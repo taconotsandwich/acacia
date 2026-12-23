@@ -1,4 +1,4 @@
-use acacia_collections::BvhTree;
+use acacia_collections::BvhTree3D;
 use acacia_core::Aabb3D;
 use glam::Vec3;
 use rand::rngs::StdRng;
@@ -35,7 +35,7 @@ fn raycast_snapshot_for_seeded_100_aabbs_10_rays() {
     // origin pass through many of them.
     let entities = random_aabbs(&mut rng, 100, 10.0, 3.0);
 
-    let tree: BvhTree<usize> = BvhTree::build(entities.iter().copied().zip(0..));
+    let tree: BvhTree3D<usize> = BvhTree3D::build(entities.iter().copied().zip(0..));
 
     // 10 fixed rays — distinct origins and directions so we exercise every axis.
     let rays: Vec<(Vec3, Vec3, f32)> = vec![

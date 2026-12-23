@@ -1,15 +1,17 @@
 use crate::ffi_types::FfiAabb3D;
+use crate::ffi_types::FfiFrustum;
 use crate::ffi_types::FfiSpatialHandle;
-use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
+use acacia_collections::{SpatialHandle, SpatialMap3D, SpatialMapConfig3D};
+use acacia_core::{Frustum, Plane};
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 use glam::Vec3;
 
-use super::{aabb_from_ffi, fill, validate_aabb, validate_non_negative_radius, vec3_is_finite};
+use super::{aabb_from_ffi, fill, read_aabb_pairs, validate_aabb, validate_non_negative_radius, vec3_is_finite};
 
-static MAPS: SyncHandleTable<SpatialMap<u64>> = SyncHandleTable::new();
+static MAPS: SyncHandleTable<SpatialMap3D<u64>> = SyncHandleTable::new();
 
 fn spatial_handle_from_ffi(h: FfiSpatialHandle) -> SpatialHandle {
     acacia_collections::engine::spatial_handle_from_raw_parts(h.index, h.generation)
@@ -20,12 +22,16 @@ fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
     FfiSpatialHandle { index, generation }
 }
 
-/// Allocate a new `SpatialMap<u64>` with the given root bounds and
+/// Allocate a new `SpatialMap3D<u64>` with the given root bounds and
 /// subdivision configuration. Returns its handle, or `0` with the reason as
-/// the last error; dispose with [`acacia_collections_spatial_map_dispose`].
+/// the last error; dispose with [`acacia_collections_spatial_map3d_dispose`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf_elements: u32, max_depth: u32) -> u64 {
+pub extern "C" fn acacia_collections_spatial_map3d_new(
+    bounds: FfiAabb3D,
+    max_leaf_elements: u32,
+    max_depth: u32,
+) -> u64 {
     acacia_ffi_abi::guard(|| {
         if !validate_aabb(bounds) {
             return 0;
@@ -34,21 +40,21 @@ pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf
             set_last_error("max leaf elements must be positive");
             return 0;
         }
-        let config = SpatialMapConfig {
+        let config = SpatialMapConfig3D {
             bounds: aabb_from_ffi(bounds),
             max_leaf_elements,
             max_depth,
         };
-        MAPS.insert_or_error(SpatialMap::new(config), "every container handle is in use")
+        MAPS.insert_or_error(SpatialMap3D::new(config), "every container handle is in use")
     })
 }
 
-/// Free a `SpatialMap<u64>` previously returned by
-/// [`acacia_collections_spatial_map_new`]. A handle that is not live, `0`
+/// Free a `SpatialMap3D<u64>` previously returned by
+/// [`acacia_collections_spatial_map3d_new`]. A handle that is not live, `0`
 /// included, is a no-op.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_dispose(map: u64) {
+pub extern "C" fn acacia_collections_spatial_map3d_dispose(map: u64) {
     acacia_ffi_abi::guard(|| {
         let _ = MAPS.remove(map);
     })
@@ -59,7 +65,7 @@ pub extern "C" fn acacia_collections_spatial_map_dispose(map: u64) {
 /// `map` is not live or `out_handle` is null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_insert(
+pub extern "C" fn acacia_collections_spatial_map3d_insert(
     map: u64,
     aabb: FfiAabb3D,
     value: u64,
@@ -82,13 +88,43 @@ pub extern "C" fn acacia_collections_spatial_map_insert(
     })
 }
 
+/// Insert `count` (aabb, value) pairs given as parallel arrays. Returns
+/// `true` on success. Returns `false` and inserts nothing when `map` is not
+/// live, and with the last error set when `count` is negative, an input is
+/// null or misaligned while `count > 0`, or an AABB is invalid.
+///
+/// # Safety
+///
+/// `aabbs` is null or points to `count` readable `FfiAabb3D` values, and
+/// `values` is null or points to `count` readable `u64` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_collections_spatial_map3d_insert_batch(
+    map: u64,
+    aabbs: *const FfiAabb3D,
+    values: *const u64,
+    count: i32,
+) -> bool {
+    acacia_ffi_abi::guard(|| {
+        MAPS.with_mut(map, |map| {
+            // SAFETY: C# passes `aabbs` and `values` as `count` readable items each.
+            let Some(elements) = (unsafe { read_aabb_pairs(aabbs, values, count) }) else {
+                return false;
+            };
+            map.insert_batch(elements);
+            true
+        })
+        .unwrap_or(false)
+    })
+}
+
 /// Remove the element identified by `handle`. Returns `true` if an element was
 /// removed; writes the removed value to `out_value` when true. Returns `false`
 /// for stale element handles, a `map` that is not live, or a null
 /// `out_value`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_remove(
+pub extern "C" fn acacia_collections_spatial_map3d_remove(
     map: u64,
     handle: FfiSpatialHandle,
     out_value: Out<'_, u64>,
@@ -115,7 +151,7 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
 /// or a `map` that is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpatialHandle, new_aabb: FfiAabb3D) {
+pub extern "C" fn acacia_collections_spatial_map3d_update(map: u64, handle: FfiSpatialHandle, new_aabb: FfiAabb3D) {
     acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| {
             if validate_aabb(new_aabb) {
@@ -128,9 +164,9 @@ pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpa
 /// Remove all elements from the map. No-op when `map` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
+pub extern "C" fn acacia_collections_spatial_map3d_clear(map: u64) {
     acacia_ffi_abi::guard(|| {
-        MAPS.with_mut(map, SpatialMap::clear);
+        MAPS.with_mut(map, SpatialMap3D::clear);
     })
 }
 
@@ -138,9 +174,9 @@ pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
 /// outstanding element handles. No-op when `map` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
+pub extern "C" fn acacia_collections_spatial_map3d_rebuild(map: u64) {
     acacia_ffi_abi::guard(|| {
-        MAPS.with_mut(map, SpatialMap::rebuild);
+        MAPS.with_mut(map, SpatialMap3D::rebuild);
     })
 }
 
@@ -148,7 +184,7 @@ pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
 /// not live. Result is clamped to `i32::MAX` for absurdly large collections.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_len(map: u64) -> i32 {
+pub extern "C" fn acacia_collections_spatial_map3d_len(map: u64) -> i32 {
     acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| map.len().min(i32::MAX as usize) as i32)
             .unwrap_or(0)
@@ -156,17 +192,17 @@ pub extern "C" fn acacia_collections_spatial_map_len(map: u64) -> i32 {
 }
 
 /// Find all elements whose AABBs overlap `query`. Writes up to `buf_len`
-/// values to `out_buf`; returns the number written. Returns `0` when `map`
-/// is not live or the buffer is empty, and `0` with the last error set when
-/// `buf_len` is negative or `out_buf` is null or misaligned while
-/// `buf_len > 0`.
+/// values to `out_buf` and returns the total match count, which exceeds
+/// `buf_len` when some did not fit. Returns `0` when `map` is not live, and
+/// `0` with the last error set when `buf_len` is negative, `out_buf` is null
+/// or misaligned while `buf_len > 0`, or `query` is invalid.
 ///
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable `u64` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
+pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_aabb(
     map: u64,
     query: FfiAabb3D,
     out_buf: *mut u64,
@@ -181,9 +217,6 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         MAPS.with_mut(map, |map| {
             if !validate_aabb(query) {
                 return 0;
@@ -195,17 +228,17 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
 }
 
 /// Find all elements whose AABBs overlap a sphere. Writes up to `buf_len`
-/// values to `out_buf`; returns the number written. Returns `0` when `map`
-/// is not live or the buffer is empty, and `0` with the last error set when
-/// `buf_len` is negative or `out_buf` is null or misaligned while
-/// `buf_len > 0`.
+/// values to `out_buf` and returns the total match count, which exceeds
+/// `buf_len` when some did not fit. Returns `0` when `map` is not live, and
+/// `0` with the last error set when `buf_len` is negative, `out_buf` is null
+/// or misaligned while `buf_len > 0`, or the sphere is invalid.
 ///
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable `u64` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
+pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_sphere(
     map: u64,
     center: Vec3,
     radius: f32,
@@ -221,9 +254,6 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
                 return 0;
             }
         };
-        if out.is_empty() {
-            return 0;
-        }
         MAPS.with_mut(map, |map| {
             if !vec3_is_finite(center) {
                 set_last_error("sphere center must contain only finite values");
@@ -236,4 +266,51 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
         })
         .unwrap_or(0)
     })
+}
+
+/// Find all elements whose AABBs intersect a frustum of six inward-facing
+/// planes. Writes up to `buf_len` values to `out_buf` and returns the total
+/// match count, which exceeds `buf_len` when some did not fit. Returns `0`
+/// when `map` is not live, and `0` with the last error set when `buf_len` is
+/// negative, `out_buf` is null or misaligned while `buf_len > 0`, or a plane
+/// is not finite.
+///
+/// # Safety
+///
+/// `out_buf` is null or points to `buf_len` writable `u64` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_collections_spatial_map3d_query_frustum(
+    map: u64,
+    frustum: FfiFrustum,
+    out_buf: *mut u64,
+    buf_len: i32,
+) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable values.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        MAPS.with_mut(map, |map| {
+            let Some(frustum) = frustum_from_ffi(frustum) else {
+                set_last_error("frustum planes must contain only finite values");
+                return 0;
+            };
+            fill(out, map.query_frustum(&frustum).copied())
+        })
+        .unwrap_or(0)
+    })
+}
+
+/// The frustum the planes describe, or `None` when a plane is not finite.
+fn frustum_from_ffi(f: FfiFrustum) -> Option<Frustum> {
+    let planes = [f.left, f.right, f.bottom, f.top, f.near, f.far];
+    if !planes.iter().all(|p| vec3_is_finite(p.normal) && p.d.is_finite()) {
+        return None;
+    }
+    Some(Frustum::new(planes.map(|p| Plane::new(p.normal, p.d))))
 }

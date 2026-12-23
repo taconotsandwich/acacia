@@ -3,9 +3,9 @@ using System.Numerics;
 namespace Acacia.Engine.Collections;
 
 /// <summary>
-/// A single result from a <see cref="KdTree{T}"/> nearest-neighbor query.
+/// A single result from a <see cref="KdTree3D{T}"/> nearest-neighbor query.
 /// </summary>
-public readonly struct NearestResult<T>
+public readonly struct NearestResult3D<T>
     where T : unmanaged
 {
     /// <summary>The stored value at the matched point.</summary>
@@ -20,7 +20,7 @@ public readonly struct NearestResult<T>
     /// <summary>
     /// Construct a result. Intended for use by the wrapper layer; callers receive these from query methods.
     /// </summary>
-    public NearestResult(T value, Vector3 position, float distanceSq)
+    public NearestResult3D(T value, Vector3 position, float distanceSq)
     {
         Value = value;
         Position = position;

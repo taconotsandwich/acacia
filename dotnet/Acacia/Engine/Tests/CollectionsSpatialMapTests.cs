@@ -8,7 +8,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Wrapper-level tests for <see cref="SpatialMap{T}"/>. End-to-end FFI behavior is exercised
+/// Wrapper-level tests for <see cref="SpatialMap3D{T}"/>. End-to-end FFI behavior is exercised
 /// by the cross-crate Phase 9 integration suite. Tests here cover layout, marshaling, argument
 /// validation, and dispose semantics that do not require the native library to be loaded.
 /// </summary>
@@ -132,26 +132,55 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void Constructor_NegativeArguments_Throw()
+    public void Config_DefaultsMatchRustAndRefusesBadSubdivision()
     {
-        Aabb3D b = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxDepth: -1));
+        var config = new SpatialMapConfig3D();
+        Assert.Equal(new Vector3(-1024f), config.Bounds.Min);
+        Assert.Equal(new Vector3(1024f), config.Bounds.Max);
+        Assert.Equal(16, config.MaxLeafElements);
+        Assert.Equal(8, config.MaxDepth);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => config.MaxLeafElements = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => config.MaxLeafElements = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => config.MaxDepth = -1);
+        config.MaxLeafElements = 1;
+        config.MaxDepth = 0;
+        Assert.Equal(1, config.MaxLeafElements);
+        Assert.Equal(0, config.MaxDepth);
     }
 
     [Fact]
     public void Constructor_OversizedValueType_Throws()
     {
-        Aabb3D b = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
+        var config = new SpatialMapConfig3D { Bounds = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One) };
         // Vector3 is 12 bytes, exceeding the 8-byte u64 budget.
-        Assert.Throws<InvalidOperationException>(() => new SpatialMap<Vector3>(b));
+        Assert.Throws<InvalidOperationException>(() => new SpatialMap3D<Vector3>(config));
+        Assert.Throws<ArgumentNullException>(() => new SpatialMap3D<long>(null!));
+    }
+
+    [Fact]
+    public void QueryFrustum_RejectsPlanesThatAreNotFiniteBeforeNativeCall()
+    {
+        var map = SpatialMap3D<int>.WrapBorrowed(123UL);
+        var inside = new Plane(Vector3.UnitX, 1f);
+        var broken = new Frustum(inside, inside, inside, inside, inside, new Plane(Vector3.UnitZ, float.NaN));
+        var tilted = new Frustum(
+            new Plane(new Vector3(float.PositiveInfinity, 0f, 0f), 1f),
+            inside,
+            inside,
+            inside,
+            inside,
+            inside
+        );
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.QueryFrustum(broken, new int[1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.QueryFrustum(tilted, new List<int>()));
     }
 
     [Fact]
     public void QuerySphere_RejectsInvalidInputsBeforeNativeCall()
     {
-        var map = SpatialMap<int>.WrapBorrowed(123UL);
+        var map = SpatialMap3D<int>.WrapBorrowed(123UL);
         int[] results = new int[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(() => map.QuerySphere(new Vector3(float.NaN, 0f, 0f), 1f, results));
@@ -181,9 +210,16 @@ public class CollectionsSpatialMapTests
         if (!CollectionsFfiAvailability.SpatialMapIsAvailable)
             return;
 
-        var map = new SpatialMap<long>(Aabb3D.FromMinMax(new Vector3(-10f), new Vector3(10f)));
+        var config = new SpatialMapConfig3D
+        {
+            Bounds = Aabb3D.FromMinMax(new Vector3(-10f), new Vector3(10f)),
+            MaxLeafElements = 2,
+            MaxDepth = 3,
+        };
+        var map = new SpatialMap3D<long>(config);
         try
         {
+            Assert.True(map.IsEmpty);
             var unit = new Vector3(0.5f);
             SpatialHandle h1 = map.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(0f), unit), 1);
             SpatialHandle h2 = map.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(5f), unit), 2);
@@ -197,8 +233,50 @@ public class CollectionsSpatialMapTests
             Assert.Equal(1, n);
             Assert.Equal(1L, hits[0]);
 
+            // A span too short for every match fills up and still learns the total.
+            Aabb3D everything = Aabb3D.FromMinMax(new Vector3(-10f), new Vector3(10f));
+            Span<long> two = stackalloc long[2];
+            Assert.Equal(3, map.QueryAabb(everything, two));
+            Assert.Equal(3, map.QuerySphere(Vector3.Zero, 10f, two));
+
+            // A list is cleared and grown to hold every match.
+            var all = new List<long> { 99L };
+            Assert.Equal(3, map.QueryAabb(everything, all));
+            Assert.Equal([1L, 2L, 3L], all.Order());
+            Assert.Equal(1, map.QuerySphere(new Vector3(5f), 0.25f, all));
+            Assert.Equal([2L], all);
+
             Assert.True(map.Remove(h2));
             Assert.Equal(2, map.Count);
+            Assert.False(map.IsEmpty);
+
+            // A batch lands whole, and a frustum finds only what lies inside it.
+            map.InsertBatch([
+                (Aabb3D.FromCenterHalfExtents(new Vector3(8f), unit), 4L),
+                (Aabb3D.FromCenterHalfExtents(new Vector3(2f), unit), 5L),
+            ]);
+            Assert.Equal(4, map.Count);
+            var inside = new Frustum(
+                new Plane(Vector3.UnitX, 3f),
+                new Plane(-Vector3.UnitX, 3f),
+                new Plane(Vector3.UnitY, 3f),
+                new Plane(-Vector3.UnitY, 3f),
+                new Plane(Vector3.UnitZ, 3f),
+                new Plane(-Vector3.UnitZ, 3f)
+            );
+            var framed = new List<long>();
+            Assert.Equal(2, map.QueryFrustum(inside, framed));
+            Assert.Equal([1L, 5L], framed.Order());
+            Span<long> first = stackalloc long[1];
+            Assert.Equal(2, map.QueryFrustum(inside, first));
+
+            using var built = SpatialMap3D<long>.Build(
+                config,
+                [(Aabb3D.FromCenterHalfExtents(Vector3.Zero, unit), 7L)]
+            );
+            Assert.Equal(1, built.Count);
+            Assert.Equal(1, built.QueryFrustum(inside, framed));
+            Assert.Equal([7L], framed);
         }
         finally
         {

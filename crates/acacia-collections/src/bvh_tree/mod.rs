@@ -43,24 +43,24 @@ pub(crate) struct Slot<T> {
 /// so games can mutate the tree without juggling parry's internal indices.
 /// Mutating methods rebuild the underlying BVH eagerly; see the module-level
 /// docs for the rationale.
-pub struct BvhTree<T> {
+pub struct BvhTree3D<T> {
     bvh: Bvh,
     slots: Vec<Slot<T>>,
     free_slots: Vec<u32>,
     live: usize,
     /// Maps the compact leaf key handed to parry during the last rebuild back to
     /// the stable slot index. Index `k` (the parry leaf key) holds the slot that
-    /// the `k`-th live element occupies. See [`BvhTree::rebuild_bvh`].
+    /// the `k`-th live element occupies. See [`BvhTree3D::rebuild_bvh`].
     leaf_to_slot: Vec<u32>,
 }
 
-impl<T: Clone> Default for BvhTree<T> {
+impl<T: Clone> Default for BvhTree3D<T> {
     fn default() -> Self {
         Self::empty()
     }
 }
 
-impl<T: Clone> BvhTree<T> {
+impl<T: Clone> BvhTree3D<T> {
     /// Build a BVH from a set of AABB-tagged elements.
     pub fn build(elements: impl IntoIterator<Item = (Aabb3D, T)>) -> Self {
         let mut tree = Self::empty();
@@ -180,10 +180,33 @@ impl<T: Clone> BvhTree<T> {
         out.len() - before
     }
 
+    /// Append sphere-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_sphere_into<'a>(&'a self, center: Vec3, radius: f32, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        out.extend(query::collect_sphere_smallvec(self, center, radius));
+        out.len() - before
+    }
+
     /// Cast a ray through the BVH and return all elements whose AABBs the ray
     /// intersects, ordered by ascending entry distance.
     pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> impl Iterator<Item = RayHit<'_, T>> {
-        query::collect_raycast(self, origin, direction, max_distance).into_iter()
+        query::raycast_hits(self, origin, direction, max_distance)
+    }
+
+    /// Append every element whose AABB the ray intersects to `out`, ordered
+    /// by ascending entry distance, keeping what `out` already holds. Returns
+    /// the number of hits appended by this call.
+    pub fn raycast_into<'a>(
+        &'a self,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        out: &mut Vec<RayHit<'a, T>>,
+    ) -> usize {
+        let before = out.len();
+        out.extend(query::raycast_hits(self, origin, direction, max_distance));
+        out.len() - before
     }
 
     // ----- internal helpers shared with the query module -------------------

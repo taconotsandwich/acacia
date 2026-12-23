@@ -1,6 +1,6 @@
-//! Traversal helpers for `BvhTree`.
+//! Traversal helpers for `BvhTree3D`.
 //!
-//! Each free function consumes a `BvhTree<T>` reference, drives parry's
+//! Each free function consumes a `BvhTree3D<T>` reference, drives parry's
 //! depth-first traversal with a geometric predicate, fetches the live element
 //! behind each hit leaf via the slot table, and appends to a caller-owned
 //! buffer (or returns a `SmallVec` for the borrowing iterator helpers).
@@ -17,7 +17,7 @@ use smallvec::SmallVec;
 
 use acacia_core::Aabb3D;
 
-use super::BvhTree;
+use super::BvhTree3D;
 
 /// Result of a BVH raycast query.
 #[derive(Clone, Debug)]
@@ -43,7 +43,7 @@ fn vec3_to_parry(v: Vec3) -> Vector {
 /// Walk parry's BVH for every leaf whose AABB intersects `query`. Refuses dead
 /// leaves defensively even though the rebuild path should have already
 /// excluded them.
-pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a BvhTree<T>, query: Aabb3D, out: &mut Vec<&'a T>) {
+pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a BvhTree3D<T>, query: Aabb3D, out: &mut Vec<&'a T>) {
     if tree.is_empty() {
         return;
     }
@@ -57,7 +57,7 @@ pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a BvhTree<T>, query: Aabb3D, ou
     }
 }
 
-pub(super) fn collect_aabb_smallvec<'a, T: Clone>(tree: &'a BvhTree<T>, query: Aabb3D) -> SmallVec<[&'a T; 8]> {
+pub(super) fn collect_aabb_smallvec<'a, T: Clone>(tree: &'a BvhTree3D<T>, query: Aabb3D) -> SmallVec<[&'a T; 8]> {
     let mut out: SmallVec<[&'a T; 8]> = SmallVec::new();
     if tree.is_empty() {
         return out;
@@ -77,7 +77,7 @@ pub(super) fn collect_aabb_smallvec<'a, T: Clone>(tree: &'a BvhTree<T>, query: A
 /// sphere's bounding box) so we share the BVH's pruning; then per-leaf check
 /// the tighter sphere-vs-AABB predicate via our own `Aabb3D::intersects_sphere`.
 pub(super) fn collect_sphere_smallvec<'a, T: Clone>(
-    tree: &'a BvhTree<T>,
+    tree: &'a BvhTree3D<T>,
     center: Vec3,
     radius: f32,
 ) -> SmallVec<[&'a T; 8]> {
@@ -101,16 +101,27 @@ pub(super) fn collect_sphere_smallvec<'a, T: Clone>(
     out
 }
 
-/// Raycast: drive parry's traversal manually, prune by node AABB ray-hit,
-/// then for each live leaf compute the slab-method entry distance against
-/// **our** AABB (so we never depend on parry's leaf AABB rounding). Sort the
-/// hit list by ascending distance to satisfy the raycast-ordering property.
-pub(super) fn collect_raycast<'a, T: Clone>(
-    tree: &'a BvhTree<T>,
+/// Every element the ray hits, by ascending entry distance.
+pub(super) fn raycast_hits<'a, T: Clone>(
+    tree: &'a BvhTree3D<T>,
     origin: Vec3,
     direction: Vec3,
     max_distance: f32,
-) -> Vec<RayHit<'a, T>> {
+) -> impl Iterator<Item = RayHit<'a, T>> + 'a {
+    let hits = sorted_ray_hits(tree, origin, direction, max_distance);
+    hits.into_iter().filter_map(move |(d, idx)| {
+        tree.leaf_slot(idx)
+            .and_then(|s| s.value.as_ref())
+            .map(|v| RayHit { value: v, distance: d })
+    })
+}
+
+/// Every hit leaf as `(entry distance, leaf key)`, by ascending distance.
+///
+/// Drives parry's traversal manually, pruning by node AABB ray-hit, then for
+/// each live leaf computes the slab-method entry distance against **our**
+/// AABB (so we never depend on parry's leaf AABB rounding).
+fn sorted_ray_hits<T: Clone>(tree: &BvhTree3D<T>, origin: Vec3, direction: Vec3, max_distance: f32) -> Vec<(f32, u32)> {
     // Zero-length direction: empty result.
     if tree.is_empty() || direction.length_squared() == 0.0 || max_distance <= 0.0 {
         return Vec::new();
@@ -143,13 +154,7 @@ pub(super) fn collect_raycast<'a, T: Clone>(
     });
 
     hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(core::cmp::Ordering::Equal));
-    hits.into_iter()
-        .filter_map(|(d, idx)| {
-            tree.leaf_slot(idx)
-                .and_then(|s| s.value.as_ref())
-                .map(|v| RayHit { value: v, distance: d })
-        })
-        .collect()
+    hits
 }
 
 #[cfg(test)]

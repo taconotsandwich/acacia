@@ -1,12 +1,12 @@
 use alloc::vec::Vec;
 use glam::Vec3;
 
-use super::{KdTree, NIL, Node};
+use super::{KdTree3D, NIL, Node};
 
-pub(super) fn build<T: Clone>(points: impl IntoIterator<Item = (Vec3, T)>) -> KdTree<T> {
+pub(super) fn build<T: Clone>(points: impl IntoIterator<Item = (Vec3, T)>) -> KdTree3D<T> {
     let items: Vec<(Vec3, T)> = points.into_iter().collect();
     if items.is_empty() {
-        return KdTree::empty();
+        return KdTree3D::empty();
     }
 
     let n = items.len();
@@ -18,7 +18,7 @@ pub(super) fn build<T: Clone>(points: impl IntoIterator<Item = (Vec3, T)>) -> Kd
 
     let root = build_recursive(&mut nodes, &mut work, 0);
 
-    KdTree { nodes, root }
+    KdTree3D { nodes, root }
 }
 
 /// Build the subtree spanning `slice`, choose the median as the node, recurse

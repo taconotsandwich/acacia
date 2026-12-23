@@ -1,0 +1,286 @@
+using System.Numerics;
+using Acacia.Engine.Mathematics;
+
+namespace Acacia.Engine.Collections;
+
+/// <summary>
+/// Octree-backed spatial map. Insert entities with AABBs and query for elements overlapping
+/// a volume. Backed by a native handle from <c>acacia-collections</c>; release with <see cref="Dispose"/>.
+/// </summary>
+/// <typeparam name="T">
+/// Element value type. Must be <c>unmanaged</c> and at most 8 bytes (it is packed into a <c>ulong</c>
+/// before crossing the FFI boundary). Common choices: <see cref="long"/>, <see cref="ulong"/>,
+/// <see cref="int"/>, an entity-id wrapper struct.
+/// </typeparam>
+public sealed class SpatialMap3D<T> : IDisposable
+    where T : unmanaged
+{
+    private readonly NativeCollectionHandle _handle;
+
+    /// <summary>Create a map with the default <see cref="SpatialMapConfig3D"/>.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// </exception>
+    public SpatialMap3D()
+        : this(new SpatialMapConfig3D()) { }
+
+    /// <summary>Create a map whose octree subdivides as <paramref name="config"/> says.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// </exception>
+    public SpatialMap3D(SpatialMapConfig3D config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        ValueMarshal.EnsureValueSizeFits<T>();
+        ulong raw = NativeMethods.acacia_collections_spatial_map3d_new(
+            config.Bounds.AsFfi(),
+            (uint)config.MaxLeafElements,
+            (uint)config.MaxDepth
+        );
+        if (raw == 0)
+            throw new InvalidOperationException("Failed to allocate native SpatialMap3D.");
+        _handle = new NativeCollectionHandle(raw, static h =>
+            NativeMethods.acacia_collections_spatial_map3d_dispose(h)
+        );
+    }
+
+    private SpatialMap3D(ulong handle, bool ownsHandle) =>
+        _handle = new NativeCollectionHandle(
+            handle,
+            ownsHandle ? static h => NativeMethods.acacia_collections_spatial_map3d_dispose(h) : null
+        );
+
+    internal static SpatialMap3D<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
+
+    /// <summary>
+    /// Create a map whose octree subdivides as <paramref name="config"/> says, holding
+    /// <paramref name="elements"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, the native allocator returned null, or the native insert failed.
+    /// </exception>
+    public static SpatialMap3D<T> Build(SpatialMapConfig3D config, ReadOnlySpan<(Aabb3D Bounds, T Value)> elements)
+    {
+        var map = new SpatialMap3D<T>(config);
+        try
+        {
+            map.InsertBatch(elements);
+            return map;
+        }
+        catch
+        {
+            map.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Insert an element with its bounding box. Returns a stable handle for later mutation.</summary>
+    /// <exception cref="InvalidOperationException">The native insert call failed.</exception>
+    public SpatialHandle Insert(Aabb3D aabb, T value) => _handle.WithHandle(nameof(SpatialMap3D<T>), raw =>
+        {
+            unsafe
+            {
+                FfiSpatialHandle ffi;
+                byte ok = NativeMethods.acacia_collections_spatial_map3d_insert(
+                    raw,
+                    aabb.AsFfi(),
+                    ValueMarshal.PackValue(value),
+                    (IntPtr)(&ffi)
+                );
+                if (ok == 0)
+                    throw new InvalidOperationException("SpatialMap3D.Insert failed in native code.");
+                return new SpatialHandle(ffi.Index, ffi.Generation);
+            }
+        });
+
+    /// <summary>
+    /// Insert every element of <paramref name="elements"/>, or none of them when the native insert
+    /// fails. Handles are not returned; use <see cref="Insert"/> for elements that move or leave.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The native insert failed.</exception>
+    public void InsertBatch(ReadOnlySpan<(Aabb3D Bounds, T Value)> elements) =>
+        ValueMarshal.InsertBatch(_handle, nameof(SpatialMap3D<T>), elements, static (raw, aabbs, values, count) =>
+            NativeMethods.acacia_collections_spatial_map3d_insert_batch(raw, aabbs, values, count)
+        );
+
+    /// <summary>Remove an element by handle. Returns <c>true</c> if removed; <c>false</c> for stale handles.</summary>
+    public bool Remove(SpatialHandle handle) => _handle.WithHandle(nameof(SpatialMap3D<T>), raw =>
+        {
+            unsafe
+            {
+                ulong outValue;
+                var ffi = new FfiSpatialHandle { Index = handle.Index, Generation = handle.Generation };
+                return NativeMethods.acacia_collections_spatial_map3d_remove(raw, ffi, (IntPtr)(&outValue)) != 0;
+            }
+        });
+
+    /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
+    public void Update(SpatialHandle handle, Aabb3D newAabb) => _handle.WithHandle(nameof(SpatialMap3D<T>), raw =>
+        {
+            var ffi = new FfiSpatialHandle { Index = handle.Index, Generation = handle.Generation };
+            NativeMethods.acacia_collections_spatial_map3d_update(raw, ffi, newAabb.AsFfi());
+        });
+
+    /// <summary>
+    /// Find the elements whose AABBs overlap <paramref name="query"/>. Writes as many as fit into
+    /// <paramref name="results"/> and returns the total match count, which exceeds
+    /// <c>results.Length</c> when some did not fit.
+    /// </summary>
+    public int QueryAabb(Aabb3D query, Span<T> results)
+    {
+        FfiAabb3D state = query.AsFfi();
+        return NativeQuery.IntoSpan<FfiAabb3D, ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunAabb,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every element whose AABB overlaps
+    /// <paramref name="query"/>. Returns the match count.
+    /// </summary>
+    public int QueryAabb(Aabb3D query, List<T> results)
+    {
+        FfiAabb3D state = query.AsFfi();
+        return NativeQuery.IntoList<FfiAabb3D, ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunAabb,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Find the elements whose AABBs overlap the sphere at <paramref name="center"/> with
+    /// <paramref name="radius"/>. Writes as many as fit into <paramref name="results"/> and returns
+    /// the total match count, which exceeds <c>results.Length</c> when some did not fit.
+    /// </summary>
+    public int QuerySphere(Vector3 center, float radius, Span<T> results)
+    {
+        (Vec3 Center, float Radius) state = SphereState(center, radius);
+        return NativeQuery.IntoSpan<(Vec3 Center, float Radius), ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunSphere,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every element whose AABB overlaps the
+    /// sphere at <paramref name="center"/> with <paramref name="radius"/>. Returns the match count.
+    /// </summary>
+    public int QuerySphere(Vector3 center, float radius, List<T> results)
+    {
+        (Vec3 Center, float Radius) state = SphereState(center, radius);
+        return NativeQuery.IntoList<(Vec3 Center, float Radius), ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunSphere,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Find the elements whose AABBs intersect <paramref name="frustum"/>. Writes as many as fit
+    /// into <paramref name="results"/> and returns the total match count, which exceeds
+    /// <c>results.Length</c> when some did not fit.
+    /// </summary>
+    public int QueryFrustum(Frustum frustum, Span<T> results)
+    {
+        FfiFrustum state = FrustumState(frustum);
+        return NativeQuery.IntoSpan<FfiFrustum, ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunFrustum,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>
+    /// Clear <paramref name="results"/> and fill it with every element whose AABB intersects
+    /// <paramref name="frustum"/>. Returns the match count.
+    /// </summary>
+    public int QueryFrustum(Frustum frustum, List<T> results)
+    {
+        FfiFrustum state = FrustumState(frustum);
+        return NativeQuery.IntoList<FfiFrustum, ulong, T>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            in state,
+            results,
+            RunFrustum,
+            ValueMarshal.UnpackValue<T>
+        );
+    }
+
+    /// <summary>Rebuild the octree from the current live element set. Invalidates outstanding handles.</summary>
+    public void Rebuild() =>
+        _handle.WithHandle(nameof(SpatialMap3D<T>), static raw =>
+            NativeMethods.acacia_collections_spatial_map3d_rebuild(raw)
+        );
+
+    /// <summary>Remove all elements.</summary>
+    public void Clear() =>
+        _handle.WithHandle(nameof(SpatialMap3D<T>), static raw =>
+            NativeMethods.acacia_collections_spatial_map3d_clear(raw)
+        );
+
+    /// <summary>Number of elements currently stored.</summary>
+    public int Count =>
+        _handle.WithHandle(nameof(SpatialMap3D<T>), static raw =>
+            NativeMethods.acacia_collections_spatial_map3d_len(raw)
+        );
+
+    /// <summary>Whether the map holds no elements.</summary>
+    public bool IsEmpty => Count == 0;
+
+    /// <summary>Release the native handle.</summary>
+    public void Dispose() => _handle.Dispose();
+
+    private static int RunAabb(ulong raw, in FfiAabb3D query, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_spatial_map3d_query_aabb(raw, query, buffer, capacity);
+
+    private static (Vec3 Center, float Radius) SphereState(Vector3 center, float radius)
+    {
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        return (center.AsFfi(), RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius)));
+    }
+
+    private static FfiFrustum FrustumState(Frustum frustum)
+    {
+        ReadOnlySpan<Plane> planes =
+        [
+            frustum.Left,
+            frustum.Right,
+            frustum.Bottom,
+            frustum.Top,
+            frustum.Near,
+            frustum.Far,
+        ];
+        foreach (Plane plane in planes)
+        {
+            RuntimeReferenceGuards.RequireFinite(plane.Normal, nameof(frustum));
+            RuntimeReferenceGuards.RequireFinite(plane.D, nameof(frustum));
+        }
+        return frustum.AsFfi();
+    }
+
+    private static int RunFrustum(ulong raw, in FfiFrustum frustum, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_spatial_map3d_query_frustum(raw, frustum, buffer, capacity);
+
+    private static int RunSphere(ulong raw, in (Vec3 Center, float Radius) query, IntPtr buffer, int capacity) =>
+        NativeMethods.acacia_collections_spatial_map3d_query_sphere(raw, query.Center, query.Radius, buffer, capacity);
+}

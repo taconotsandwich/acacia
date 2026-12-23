@@ -1384,7 +1384,7 @@ internal struct FfiBvhHandle
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiNearestResult
+internal struct FfiNearestResult3D
 {
     public ulong Value;
     public Vec3 Position;
@@ -1398,6 +1398,28 @@ internal struct FfiRayHit
 {
     public ulong Value;
     public float Distance;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPlane
+{
+    public Vec3 Normal;
+    public float D;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiFrustum
+{
+    public FfiPlane Left;
+    public FfiPlane Right;
+    public FfiPlane Bottom;
+    public FfiPlane Top;
+    public FfiPlane Near;
+    public FfiPlane Far;
 }
 
 #endif

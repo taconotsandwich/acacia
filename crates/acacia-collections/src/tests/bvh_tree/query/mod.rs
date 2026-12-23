@@ -9,7 +9,7 @@ fn cube_at(min: Vec3, size: f32) -> Aabb3D {
 
 #[test]
 fn raycast_axis_aligned_hits_single_box() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let aabb = Aabb3D::from_min_max(Vec3::new(5.0, -0.5, -0.5), Vec3::new(6.0, 0.5, 0.5));
     tree.insert(aabb, 7);
     let hits: Vec<_> = tree.raycast(Vec3::ZERO, Vec3::X, 100.0).collect();
@@ -20,14 +20,14 @@ fn raycast_axis_aligned_hits_single_box() {
 
 #[test]
 fn raycast_zero_direction_is_empty() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.insert(cube_at(Vec3::ZERO, 1.0), 1);
     assert_eq!(tree.raycast(Vec3::ZERO, Vec3::ZERO, 10.0).count(), 0);
 }
 
 #[test]
 fn raycast_respects_max_distance() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let near = Aabb3D::from_min_max(Vec3::new(1.0, -0.5, -0.5), Vec3::new(2.0, 0.5, 0.5));
     let far = Aabb3D::from_min_max(Vec3::new(50.0, -0.5, -0.5), Vec3::new(51.0, 0.5, 0.5));
     tree.insert(near, 1);
@@ -37,8 +37,37 @@ fn raycast_respects_max_distance() {
 }
 
 #[test]
+fn raycast_into_appends_hits_by_distance() {
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
+    tree.insert(cube_at(Vec3::new(8.0, -0.5, -0.5), 1.0), 2);
+    tree.insert(cube_at(Vec3::new(3.0, -0.5, -0.5), 1.0), 1);
+    tree.insert(cube_at(Vec3::new(3.0, 10.0, -0.5), 1.0), 3);
+    let first = tree.raycast(Vec3::ZERO, Vec3::X, 100.0).next().expect("a hit");
+    let mut out = vec![first];
+    let n = tree.raycast_into(Vec3::ZERO, Vec3::X, 100.0, &mut out);
+    assert_eq!(n, 2);
+    assert_eq!(out.iter().map(|h| *h.value).collect::<Vec<_>>(), vec![1, 1, 2]);
+    assert_eq!(out.iter().map(|h| h.distance).collect::<Vec<_>>(), vec![3.0, 3.0, 8.0]);
+    assert_eq!(tree.raycast_into(Vec3::ZERO, Vec3::ZERO, 100.0, &mut out), 0);
+    assert_eq!(out.len(), 3);
+}
+
+#[test]
+fn query_sphere_into_appends_and_refuses_a_negative_radius() {
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
+    tree.insert(cube_at(Vec3::ZERO, 1.0), 5);
+    tree.insert(cube_at(Vec3::splat(20.0), 1.0), 6);
+    let sentinel = 999u32;
+    let mut out: Vec<&u32> = vec![&sentinel];
+    assert_eq!(tree.query_sphere_into(Vec3::splat(0.5), 0.25, &mut out), 1);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![999, 5]);
+    assert_eq!(tree.query_sphere_into(Vec3::splat(0.5), -1.0, &mut out), 0);
+    assert_eq!(out.len(), 2);
+}
+
+#[test]
 fn query_aabb_into_appends() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let aabb = cube_at(Vec3::ZERO, 1.0);
     tree.insert(aabb, 1);
     let sentinel = 999u32;
@@ -52,7 +81,7 @@ fn query_aabb_into_appends() {
 
 #[test]
 fn query_sphere_finds_containing_aabb() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let aabb = cube_at(Vec3::new(5.0, 0.0, 0.0), 1.0);
     tree.insert(aabb, 11);
     let hits: Vec<u32> = tree.query_sphere(Vec3::new(5.5, 0.5, 0.5), 0.1).copied().collect();
@@ -81,7 +110,7 @@ fn aabb_query_matches_brute_force_on_1000_entities() {
         .collect();
     // Use indices as values so we can compare brute-force vs tree-walk by
     // the same key.
-    let tree: BvhTree<usize> = BvhTree::build(entities.iter().copied().zip(0..));
+    let tree: BvhTree3D<usize> = BvhTree3D::build(entities.iter().copied().zip(0..));
 
     for _ in 0..200 {
         let center = Vec3::new(
@@ -113,7 +142,7 @@ fn aabb_query_matches_brute_force_on_1000_entities() {
 #[test]
 fn raycast_results_ordered_and_complete() {
     // 50 boxes along +X, every 2 units, centered on the X axis.
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let entities: Vec<Aabb3D> = (0..50u32)
         .map(|i| {
             let x = i as f32 * 2.0;

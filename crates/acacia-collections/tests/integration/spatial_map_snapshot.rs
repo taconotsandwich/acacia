@@ -1,4 +1,4 @@
-use acacia_collections::{SpatialMap, SpatialMapConfig};
+use acacia_collections::{SpatialMap3D, SpatialMapConfig3D};
 use acacia_core::Aabb3D;
 use glam::Vec3;
 use rand::rngs::StdRng;
@@ -28,7 +28,8 @@ fn aabb_query_snapshot_for_seeded_200_elements_20_queries() {
     let entities = random_aabbs(&mut rng, 200, 100.0, 6.0);
     let queries = random_aabbs(&mut rng, 20, 100.0, 30.0);
 
-    let map: SpatialMap<usize> = SpatialMap::from_iter(SpatialMapConfig::default(), entities.iter().copied().zip(0..));
+    let map: SpatialMap3D<usize> =
+        SpatialMap3D::build(SpatialMapConfig3D::default(), entities.iter().copied().zip(0..));
 
     let results: Vec<Vec<usize>> = queries
         .iter()

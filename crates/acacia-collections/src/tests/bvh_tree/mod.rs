@@ -6,7 +6,7 @@ fn cube_at(min: Vec3, size: f32) -> Aabb3D {
 
 #[test]
 fn empty_tree_is_empty() {
-    let tree: BvhTree<u32> = BvhTree::empty();
+    let tree: BvhTree3D<u32> = BvhTree3D::empty();
     assert_eq!(tree.len(), 0);
     assert!(tree.is_empty());
     let q = Aabb3D::from_min_max(Vec3::splat(-10.0), Vec3::splat(10.0));
@@ -21,31 +21,31 @@ fn empty_tree_is_empty() {
 
 #[test]
 fn build_with_no_elements_equals_empty() {
-    let tree: BvhTree<u32> = BvhTree::build(core::iter::empty());
+    let tree: BvhTree3D<u32> = BvhTree3D::build(core::iter::empty());
     assert!(tree.is_empty());
     assert_eq!(tree.len(), 0);
 }
 
 #[test]
 fn default_is_empty() {
-    let tree: BvhTree<u32> = BvhTree::default();
+    let tree: BvhTree3D<u32> = BvhTree3D::default();
     assert!(tree.is_empty());
 }
 
 #[test]
 fn update_out_of_range_handle_is_noop() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.update(BvhHandle::from_raw_parts(9999, 0), cube_at(Vec3::ZERO, 1.0));
     assert!(tree.is_empty());
 }
 
 #[test]
 fn query_aabb_into_empty_then_hit() {
-    let empty: BvhTree<u32> = BvhTree::empty();
+    let empty: BvhTree3D<u32> = BvhTree3D::empty();
     let mut out: Vec<&u32> = Vec::new();
     assert_eq!(empty.query_aabb_into(cube_at(Vec3::ZERO, 1.0), &mut out), 0);
 
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.insert(cube_at(Vec3::ZERO, 1.0), 7);
     let n = tree.query_aabb_into(cube_at(Vec3::splat(-1.0), 3.0), &mut out);
     assert_eq!(n, 1);
@@ -54,7 +54,7 @@ fn query_aabb_into_empty_then_hit() {
 
 #[test]
 fn query_sphere_includes_near_excludes_far_in_bbox() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.insert(cube_at(Vec3::ZERO, 1.0), 1);
     // Inside the sphere's bounding box [-2, 2]^3 but ~2.4 from the origin,
     // so the tighter sphere predicate rejects it (the per-leaf `continue`).
@@ -65,7 +65,7 @@ fn query_sphere_includes_near_excludes_far_in_bbox() {
 
 #[test]
 fn raycast_hits_box_in_path() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     tree.insert(
         Aabb3D::from_min_max(Vec3::new(4.0, -1.0, -1.0), Vec3::new(6.0, 1.0, 1.0)),
         1,
@@ -77,7 +77,7 @@ fn raycast_hits_box_in_path() {
 
 #[test]
 fn insert_then_query_finds_element() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let aabb = cube_at(Vec3::new(1.0, 2.0, 3.0), 0.5);
     let _h = tree.insert(aabb, 42);
     let hits: Vec<u32> = tree.query_aabb(aabb).copied().collect();
@@ -86,7 +86,7 @@ fn insert_then_query_finds_element() {
 
 #[test]
 fn insert_then_remove_clears_element() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let aabb = cube_at(Vec3::ZERO, 1.0);
     let h = tree.insert(aabb, 7);
     assert_eq!(tree.len(), 1);
@@ -97,7 +97,7 @@ fn insert_then_remove_clears_element() {
 
 #[test]
 fn remove_with_stale_handle_returns_none() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let aabb = cube_at(Vec3::ZERO, 1.0);
     let h = tree.insert(aabb, 7);
     assert_eq!(tree.remove(h), Some(7));
@@ -109,8 +109,8 @@ fn stale_handle_from_other_tree_does_not_panic() {
     // h_b refers to slot 0 in tree `b`. After populating + removing + reusing
     // slot 0 in `a`, the generation differs. The remove call on `a` with
     // h_b must return `None` and not panic.
-    let mut a: BvhTree<u32> = BvhTree::empty();
-    let mut b: BvhTree<u32> = BvhTree::empty();
+    let mut a: BvhTree3D<u32> = BvhTree3D::empty();
+    let mut b: BvhTree3D<u32> = BvhTree3D::empty();
     let h_b = b.insert(cube_at(Vec3::ZERO, 1.0), 2);
     let h_a0 = a.insert(cube_at(Vec3::ZERO, 1.0), 1);
     let _ = a.remove(h_a0);
@@ -120,7 +120,7 @@ fn stale_handle_from_other_tree_does_not_panic() {
 
 #[test]
 fn update_moves_element() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let old_aabb = cube_at(Vec3::new(-200.0, -200.0, -200.0), 1.0);
     let new_aabb = cube_at(Vec3::new(300.0, 300.0, 300.0), 1.0);
     let h = tree.insert(old_aabb, 4);
@@ -133,7 +133,7 @@ fn update_moves_element() {
 
 #[test]
 fn update_with_stale_handle_is_silent_noop() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let h = tree.insert(cube_at(Vec3::ZERO, 1.0), 11);
     let _ = tree.remove(h);
     // h is now stale. Update must not panic, must not resurrect.
@@ -143,7 +143,7 @@ fn update_with_stale_handle_is_silent_noop() {
 
 #[test]
 fn clear_drops_all_elements() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     for i in 0..50 {
         tree.insert(cube_at(Vec3::splat(i as f32), 0.5), i);
     }
@@ -156,7 +156,7 @@ fn clear_drops_all_elements() {
 
 #[test]
 fn rebuild_is_idempotent_after_inserts() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     for i in 0..30u32 {
         tree.insert(cube_at(Vec3::new(i as f32, 0.0, 0.0), 0.5), i);
     }
@@ -182,8 +182,8 @@ fn build_matches_repeated_insert() {
     let elements: Vec<(Aabb3D, u32)> = (0..10u32)
         .map(|i| (cube_at(Vec3::new(i as f32, 0.0, 0.0), 0.5), i))
         .collect();
-    let from_build: BvhTree<u32> = BvhTree::build(elements.iter().copied());
-    let mut from_insert: BvhTree<u32> = BvhTree::empty();
+    let from_build: BvhTree3D<u32> = BvhTree3D::build(elements.iter().copied());
+    let mut from_insert: BvhTree3D<u32> = BvhTree3D::empty();
     for (a, v) in &elements {
         from_insert.insert(*a, *v);
     }
@@ -203,7 +203,7 @@ fn build_matches_repeated_insert() {
 /// keeps queries correct while keeping parry's keys dense.
 #[test]
 fn remove_to_single_survivor_at_high_slot_rebuilds() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let h0 = tree.insert(cube_at(Vec3::splat(0.0), 1.0), 0);
     let h1 = tree.insert(cube_at(Vec3::splat(10.0), 1.0), 1);
     let _h2 = tree.insert(cube_at(Vec3::splat(20.0), 1.0), 2);
@@ -225,7 +225,7 @@ fn remove_to_single_survivor_at_high_slot_rebuilds() {
 /// slot indices must rebuild and remain individually addressable.
 #[test]
 fn remove_to_two_survivors_at_sparse_slots_rebuilds() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let h0 = tree.insert(cube_at(Vec3::splat(0.0), 1.0), 0);
     let h1 = tree.insert(cube_at(Vec3::splat(10.0), 1.0), 1);
     let _h2 = tree.insert(cube_at(Vec3::splat(20.0), 1.0), 2);
@@ -246,7 +246,7 @@ fn remove_to_two_survivors_at_sparse_slots_rebuilds() {
 /// the leaf_to_slot map going stale across the recycle).
 #[test]
 fn reinsert_after_remove_to_one_keeps_both_addressable() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let h0 = tree.insert(cube_at(Vec3::splat(0.0), 1.0), 0);
     let h1 = tree.insert(cube_at(Vec3::splat(10.0), 1.0), 1);
     let _h2 = tree.insert(cube_at(Vec3::splat(20.0), 1.0), 2);
@@ -263,7 +263,7 @@ fn reinsert_after_remove_to_one_keeps_both_addressable() {
 
 #[test]
 fn insert_batch_inserts_and_queries_correctly() {
-    let mut tree: BvhTree<u32> = BvhTree::empty();
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
     let elements: Vec<(Aabb3D, u32)> = (0..20u32)
         .map(|i| (cube_at(Vec3::new(i as f32 * 2.0, 0.0, 0.0), 1.0), i))
         .collect();

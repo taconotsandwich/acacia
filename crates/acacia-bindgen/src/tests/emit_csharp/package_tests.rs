@@ -511,7 +511,7 @@ fn collection_ffi_types_are_package_guarded() {
         "internal struct FfiAabb3D",
         "internal struct FfiSpatialHandle",
         "internal struct FfiBvhHandle",
-        "internal struct FfiNearestResult",
+        "internal struct FfiNearestResult3D",
         "internal struct FfiRayHit",
     ] {
         assert!(

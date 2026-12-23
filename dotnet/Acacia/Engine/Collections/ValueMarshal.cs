@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Collections;
 
@@ -47,46 +49,45 @@ internal static class ValueMarshal
     }
 
     /// <summary>
-    /// Unpack a span of <see cref="ulong"/> payloads into a destination span of <typeparamref name="T"/>.
-    /// Spans must be the same length.
+    /// A native batch insert: takes <paramref name="count"/> boxes and packed values as parallel
+    /// arrays and returns nonzero when it inserted them all.
     /// </summary>
-    public static void UnpackInto<T>(ReadOnlySpan<ulong> source, Span<T> destination)
-        where T : unmanaged
-    {
-        if (source.Length != destination.Length)
-            throw new ArgumentException("Span lengths must match.", nameof(destination));
+    internal delegate byte NativeBatchInsert(ulong handle, IntPtr aabbs, IntPtr values, int count);
 
-        for (int i = 0; i < source.Length; i++)
-            destination[i] = UnpackValue<T>(source[i]);
-    }
-
-    internal delegate int NativeIdsQuery<TState>(ulong nativeHandle, in TState state, IntPtr buffer, int capacity);
-
-    internal static unsafe int QueryIds<T, TState>(
+    /// <summary>
+    /// Packs <paramref name="elements"/> into parallel arrays and hands them to
+    /// <paramref name="insert"/>, which inserts all of them or none.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The native insert refused the batch.</exception>
+    internal static unsafe void InsertBatch<T>(
         NativeCollectionHandle handle,
         string ownerType,
-        in TState state,
-        Span<T> results,
-        NativeIdsQuery<TState> query
+        ReadOnlySpan<(Aabb3D Bounds, T Value)> elements,
+        NativeBatchInsert insert
     )
         where T : unmanaged
     {
         ulong raw = handle.Acquire(ownerType, out bool retained);
+        FfiAabb3D[] aabbs = ArrayPool<FfiAabb3D>.Shared.Rent(elements.Length);
+        ulong[] values = ArrayPool<ulong>.Shared.Rent(elements.Length);
         try
         {
-            if (results.IsEmpty)
-                return 0;
-            int len = results.Length;
-            Span<ulong> scratch = len <= 64 ? stackalloc ulong[len] : new ulong[len];
-            fixed (ulong* p = scratch)
+            for (int i = 0; i < elements.Length; i++)
             {
-                int written = query(raw, in state, (IntPtr)p, len);
-                UnpackInto(scratch[..written], results[..written]);
-                return written;
+                aabbs[i] = elements[i].Bounds.AsFfi();
+                values[i] = PackValue(elements[i].Value);
+            }
+            fixed (FfiAabb3D* pAabbs = aabbs)
+            fixed (ulong* pValues = values)
+            {
+                if (insert(raw, (IntPtr)pAabbs, (IntPtr)pValues, elements.Length) == 0)
+                    throw new InvalidOperationException($"{ownerType}.InsertBatch failed in native code.");
             }
         }
         finally
         {
+            ArrayPool<ulong>.Shared.Return(values);
+            ArrayPool<FfiAabb3D>.Shared.Return(aabbs);
             if (retained)
                 handle.DangerousRelease();
         }

@@ -207,16 +207,16 @@ public sealed class NativeFfiRequirementTests
 
         NativeFfiProbeResult capability = state.ProbeExports(
             "collections",
-            ["acacia_collections_spatial_map_new", "acacia_collections_spatial_map_insert"],
+            ["acacia_collections_spatial_map3d_new", "acacia_collections_spatial_map3d_insert"],
             fixture.NativeLibrary
         );
 
         Assert.False(capability.IsAvailable);
         Assert.Equal(NativeFfiProbeFailure.ExportMissing, capability.Failure);
-        Assert.Equal("acacia_collections_spatial_map_new", capability.ExportName);
+        Assert.Equal("acacia_collections_spatial_map3d_new", capability.ExportName);
         Assert.Equal(fixture.StagedPath, capability.SelectedPath);
         Assert.Contains(
-            "'acacia_collections_spatial_map_new', " + "'acacia_collections_spatial_map_insert'",
+            "'acacia_collections_spatial_map3d_new', " + "'acacia_collections_spatial_map3d_insert'",
             capability.Detail,
             StringComparison.Ordinal
         );
@@ -251,13 +251,13 @@ public sealed class NativeFfiRequirementTests
         ProbeFixture fixture = new();
         fixture.NativeLibrary.Exports.UnionWith([
             NativeFfiRuntimeProbe.BootstrapExport,
-            "acacia_collections_spatial_map_new",
+            "acacia_collections_spatial_map3d_new",
         ]);
         NativeFfiRuntimeState state = fixture.Probe();
 
         NativeFfiProbeResult capability = state.ProbeExports(
             "collections",
-            ["acacia_collections_spatial_map_new"],
+            ["acacia_collections_spatial_map3d_new"],
             fixture.NativeLibrary
         );
 
