@@ -81,8 +81,8 @@ fn finished(status: TestStatus, failures: Vec<TestFailure>) -> String {
 fn worker(passes: &str) -> String {
     [
         "id=1\ncase=$(printf '%s' \"$request\" | sed 's/.*\"id\":\"\\([^\"]*\\)\".*/\\1/')\n",
-        "world=${ACACIA_WORLD_STARTUP-its own world}\n",
-        "echo \"$case started with ${ACACIA_NET_CONNECT-nothing} in $world\" >> journal\n",
+        "world=${ACACIA_WORLD_STARTUP-its own world}\nview=${ACACIA_INSTANCE_VIEW-its own view}\n",
+        "echo \"$case started with ${ACACIA_NET_CONNECT-nothing} in $world and $view\" >> journal\n",
         "while :; do\ncase \"$request\" in\n",
         "*'\"op\":\"finish\",\"cancel\":true'*)\necho \"$case canceled\" >> journal\n",
         &finished(
@@ -171,7 +171,7 @@ fn a_test_starts_with_its_launch_values_once_they_are_published_and_its_games_en
             "games started",
             "values awaited",
             "values published",
-            "duel started with quic://127.0.0.1:7777 in its own world",
+            "duel started with quic://127.0.0.1:7777 in its own world and its own view",
             "duel ended",
             "games stopped",
         ]
@@ -207,7 +207,7 @@ fn two_tests_of_a_plan_share_its_builds_and_not_its_games() {
             "duel built without client".to_owned(),
             "games started".to_owned(),
             "values published".to_owned(),
-            format!("{id} started with quic://127.0.0.1:7777 in its own world"),
+            format!("{id} started with quic://127.0.0.1:7777 in its own world and its own view"),
             format!("{id} ended"),
             "games stopped".to_owned(),
         ]
@@ -315,7 +315,7 @@ fn games_that_end_before_the_test_starts_fail_it_without_a_worker() {
 fn a_canceled_run_ends_the_games_of_its_test_and_builds_none_for_the_next() {
     let waits = [print("server", "loads"), Step::Await("never")];
     let runs = [Step::Publish, Step::Await("running"), print("server", "loads")];
-    let started = "first started with quic://127.0.0.1:7777 in its own world";
+    let started = "first started with quic://127.0.0.1:7777 in its own world and its own view";
     for (steps, worked) in [
         (&waits[..], &[][..]),
         (&runs, &["values published", started, "first canceled", "first ended"]),
@@ -446,7 +446,7 @@ fn a_refused_test_fails_before_anything_is_built_and_the_others_run() {
         journal.lines(),
         [
             "plans opened",
-            "plain started with nothing in its own world",
+            "plain started with nothing in its own world and its own view",
             "plain ended"
         ]
     );

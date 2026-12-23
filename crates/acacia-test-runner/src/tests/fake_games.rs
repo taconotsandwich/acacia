@@ -119,6 +119,7 @@ impl State {
                     let environment = [
                         ("ACACIA_NET_CONNECT", "quic://127.0.0.1:7777"),
                         ("ACACIA_WORLD_STARTUP", "assets/worlds/arena.acacia"),
+                        ("ACACIA_INSTANCE_VIEW", "headless"),
                     ];
                     return Some(GameEvent::Ready {
                         environment: environment

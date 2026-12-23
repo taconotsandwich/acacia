@@ -26,9 +26,10 @@ const CANCELLATION_POLL: Duration = Duration::from_millis(100);
 /// whose streams stay open takes a second.
 const SETTLE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The variable of the launch value `world.startup`. A test runs in its own
-/// world, not in the one its plan names.
-const WORLD_STARTUP: &str = "ACACIA_WORLD_STARTUP";
+/// The variables of the launch values `world.startup` and `instance.view`. A
+/// test runs in its own world and is presented as its options say, not as its
+/// plan does.
+const TEST_DECIDES: [&str; 2] = ["ACACIA_WORLD_STARTUP", "ACACIA_INSTANCE_VIEW"];
 
 /// The games beside a case, none for a test without a plan.
 #[derive(Default)]
@@ -58,7 +59,9 @@ impl CaseGames {
                 return Err(phase.failure("a launch value of the test was not published", canceled));
             }
             if let Some(GameEvent::Ready { mut environment }) = self.next_event(left.min(CANCELLATION_POLL), 0, log) {
-                environment.remove(WORLD_STARTUP);
+                for variable in TEST_DECIDES {
+                    environment.remove(variable);
+                }
                 return Ok(Some(environment));
             }
         }

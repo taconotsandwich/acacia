@@ -101,7 +101,7 @@ Package: none. Zone: tooling.
 9. The builds of a plan's games are shared by a run, the games by nobody:
    each case starts its own and ends them after its worker. A game that ends
    first fails the case, before what the worker says, with its last lines.
-   The test's world stays its own, whatever world its instance names.
+   The test's world and presentation stay its own, whatever its instance says.
 
 ## Dependencies
 
