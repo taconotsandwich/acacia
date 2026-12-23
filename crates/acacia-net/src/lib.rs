@@ -8,7 +8,7 @@
 //!
 //! # How the modules compose
 //!
-//! `EcsIrReplicationPlugin` replicates the state of scripts over the session
+//! `ReplicationPlugin` replicates the state of scripts over the session
 //! that `NetPlugin` runs. `AuthorityPlugin` and `InterestPlugin` are optional
 //! and may be added before or after it:
 //!
@@ -120,7 +120,7 @@ pub use acacia_net_derive::{client_rpc, network_methods, server_rpc};
 pub use crate::rpc::RpcTarget;
 
 #[cfg(feature = "replication")]
-pub use crate::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
+pub use crate::replication::{ReplicationPlugin, ReplicationStatus};
 
 #[cfg(all(test, feature = "replication"))]
 #[path = "tests/node_assets.rs"]

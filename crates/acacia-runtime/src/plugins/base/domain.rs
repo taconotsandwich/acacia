@@ -15,7 +15,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
             acacia_net::interest::InterestTracker::new(Default::default()),
         ));
         #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
-        app.add_plugin(acacia_net::EcsIrReplicationPlugin);
+        app.add_plugin(acacia_net::ReplicationPlugin);
     }
     #[cfg(feature = "acacia-http-server")]
     if config.has_package("acacia-http-server") {

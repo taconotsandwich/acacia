@@ -3,8 +3,8 @@ use crate::core::error::NetError;
 use crate::core::net_serializable::{NetCodecError, NetReader, NetWriter};
 use crate::core::wire;
 use crate::replication::{
-    EcsIrReplicationStatus, NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands, NetworkScriptExt,
-    ReplicationBridgeSession, script::NativeScriptReplication,
+    NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands, NetworkScriptExt, ReplicationBridgeSession,
+    ReplicationStatus, script::NativeScriptReplication,
 };
 use acacia_ecs::Component;
 use acacia_script_host::{ctx::ScriptCtx, lifecycle::NativeScriptStates};
@@ -131,7 +131,7 @@ fn send_detailed<T: Component + ScriptRpcMethods>(
     let bridge = ctx
         .resource::<ReplicationBridgeSession>()
         .ok_or(ScriptRpcError::PeerNotReady)?;
-    let status = ctx.resource::<EcsIrReplicationStatus>();
+    let status = ctx.resource::<ReplicationStatus>();
     let interest = ctx.resource::<crate::interest::InterestTracker>();
     super::admission::SendState {
         bridge: &bridge,

@@ -3,7 +3,8 @@ use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 
 use super::{
-    ECS_IR_APPLY_SET, ECS_IR_EMIT_SET, MAX_REPLICATION_BRIDGE_BATCHES, ReplicationBridgeError, ReplicationBridgeSession,
+    MAX_REPLICATION_BRIDGE_BATCHES, REPLICATION_APPLY_SET, REPLICATION_EMIT_SET, ReplicationBridgeError,
+    ReplicationBridgeSession,
 };
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
@@ -35,11 +36,11 @@ pub(crate) fn install(app: &mut App) {
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, "net_drain", RECEIVE_SET);
     app.schedule
-        .configure_set_order(Phase::EarlyUpdate, RECEIVE_SET, ECS_IR_APPLY_SET);
+        .configure_set_order(Phase::EarlyUpdate, RECEIVE_SET, REPLICATION_APPLY_SET);
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, RECEIVE_SET, "script_network_pump");
     app.schedule
-        .configure_set_order(Phase::LateUpdate, ECS_IR_EMIT_SET, SEND_SET);
+        .configure_set_order(Phase::LateUpdate, REPLICATION_EMIT_SET, SEND_SET);
     app.schedule
         .configure_set_order(Phase::LateUpdate, SEND_SET, "net_flush");
 }

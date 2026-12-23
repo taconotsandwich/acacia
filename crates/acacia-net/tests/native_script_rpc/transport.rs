@@ -59,14 +59,8 @@ pub(super) fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
         client.app.world.resource::<NetSession>().authoritative_client_id(),
         Some(peer)
     );
-    assert!(server.app.world.resource::<EcsIrReplicationStatus>().peer_ready(peer));
-    assert!(
-        client
-            .app
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .peer_ready(upstream)
-    );
+    assert!(server.app.world.resource::<ReplicationStatus>().peer_ready(peer));
+    assert!(client.app.world.resource::<ReplicationStatus>().peer_ready(upstream));
     assert_eq!(
         client
             .app

@@ -3,14 +3,14 @@ use std::sync::Arc;
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_net::core::net::{ConnectionId, SessionRole};
 use acacia_net::replication::bridge::{MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, ReplicationBridgeSession};
-use acacia_net::replication::ecs_ir_client::EcsIrClientReplication;
-use acacia_net::replication::ecs_ir_server::EcsIrServerReplication;
-use acacia_net::replication::ecs_ir_wire::{EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message};
+use acacia_net::replication::client::ClientReplication;
 use acacia_net::replication::entity::{NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry};
 use acacia_net::replication::script::{
     ScriptFieldRecord, ScriptFieldStorage, ScriptSnapshot, decode_script_snapshot,
     discover_world_script_replication_catalog, encode_script_snapshot,
 };
+use acacia_net::replication::server::ServerReplication;
+use acacia_net::replication::wire::{ReplicationMessage, SnapshotBatch, decode_replication_message};
 use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, FieldEntry, FieldMapResource, ReplicationPolicy, reflection::seal_script_layout_fingerprint,
 };
@@ -59,14 +59,14 @@ fn take_bytes(bridge: &ReplicationBridgeSession) -> Vec<u8> {
     bytes
 }
 
-fn take_batch(bridge: &ReplicationBridgeSession) -> EcsIrSnapshotBatch {
-    match decode_ecs_ir_message(&take_bytes(bridge)).unwrap() {
-        EcsIrMessage::Snapshot(batch) => batch,
+fn take_batch(bridge: &ReplicationBridgeSession) -> SnapshotBatch {
+    match decode_replication_message(&take_bytes(bridge)).unwrap() {
+        ReplicationMessage::Snapshot(batch) => batch,
         other => panic!("unexpected message {other:?}"),
     }
 }
 
-fn emit(server: &mut EcsIrServerReplication, fixture: &mut Fixture, bridge: &ReplicationBridgeSession) {
+fn emit(server: &mut ServerReplication, fixture: &mut Fixture, bridge: &ReplicationBridgeSession) {
     let report = server
         .emit(
             &mut fixture.world,
@@ -88,8 +88,8 @@ fn typed_scripts_replicate_in_native_and_mixed_worlds() {
         assert_eq!(source.catalog.schema(), target.catalog.schema());
         let entity = source.spawn(120, mixed);
         let bridge = bridge();
-        let mut server = EcsIrServerReplication::new();
-        let mut client = EcsIrClientReplication::default();
+        let mut server = ServerReplication::new();
+        let mut client = ClientReplication::default();
         emit(&mut server, &mut source, &bridge);
         let network_id = source.world.resource::<NetworkEntityRegistry>().id_for(entity).unwrap();
         let first = take_batch(&bridge);
@@ -162,9 +162,9 @@ fn typed_scripts_replicate_in_native_and_mixed_worlds() {
 
         let mut late = Fixture::new(mixed);
         let late_bridge = self::bridge();
-        let mut late_server = EcsIrServerReplication::new();
+        let mut late_server = ServerReplication::new();
         emit(&mut late_server, &mut source, &late_bridge);
-        let mut late_client = EcsIrClientReplication::default();
+        let mut late_client = ClientReplication::default();
         late_client
             .apply_snapshot(&mut late.world, PEER, &late.catalog, &take_batch(&late_bridge))
             .unwrap();
@@ -189,7 +189,7 @@ fn native_changes_survive_bridge_backpressure() {
     let mut source = Fixture::new(false);
     let entity = source.spawn(120, false);
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
+    let mut server = ServerReplication::new();
     emit(&mut server, &mut source, &bridge);
     take_batch(&bridge);
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
@@ -228,8 +228,8 @@ fn removing_and_reattaching_a_native_script_preserves_its_managed_sibling() {
     let mut target = Fixture::new(true);
     let entity = source.spawn(120, true);
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
-    let mut client = EcsIrClientReplication::default();
+    let mut server = ServerReplication::new();
+    let mut client = ClientReplication::default();
     emit(&mut server, &mut source, &bridge);
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &take_batch(&bridge))
@@ -270,8 +270,8 @@ fn a_script_attached_again_in_one_tick_keeps_nothing_on_the_client() {
     let mut target = Fixture::new(true);
     let entity = source.spawn(120, true);
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
-    let mut client = EcsIrClientReplication::default();
+    let mut server = ServerReplication::new();
+    let mut client = ClientReplication::default();
     emit(&mut server, &mut source, &bridge);
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &take_batch(&bridge))
@@ -348,8 +348,8 @@ fn native_mutation_between_prepare_and_commit_rejects_the_whole_batch() {
     let mut target = Fixture::new(true);
     let entity = source.spawn(120, true);
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
-    let mut client = EcsIrClientReplication::default();
+    let mut server = ServerReplication::new();
+    let mut client = ClientReplication::default();
     emit(&mut server, &mut source, &bridge);
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &take_batch(&bridge))
@@ -388,8 +388,8 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
     let mut target = Fixture::new(true);
     source.spawn(120, true);
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
-    let mut client = EcsIrClientReplication::default();
+    let mut server = ServerReplication::new();
+    let mut client = ClientReplication::default();
     emit(&mut server, &mut source, &bridge);
     let batch = take_batch(&bridge);
     let native_id = source.registry.iter().next().unwrap().type_id().value();
@@ -428,7 +428,7 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
             .unwrap()
         })
         .collect();
-    let corrupt = EcsIrSnapshotBatch::new(
+    let corrupt = SnapshotBatch::new(
         batch.sequence(),
         batch.time(),
         batch.spawns().to_vec(),

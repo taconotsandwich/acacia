@@ -15,8 +15,7 @@ use crate::core::net::SessionRole;
 use crate::prediction::{InputBuffer, InputFrame, InputSeq};
 use crate::replication::script::LocalSnapshotBatch;
 use crate::replication::{
-    EcsIrReplicationStatus, EcsIrScriptKey, NetworkEntityId, ReplicationBridgeSession, network_identity,
-    network_input_ack,
+    NetworkEntityId, NetworkScriptKey, ReplicationBridgeSession, ReplicationStatus, network_identity, network_input_ack,
 };
 
 use crate::replication::script_state::{ScriptState, schema_identity};
@@ -53,7 +52,7 @@ impl Attachment {
             && session.generation == self.generation
             && session.local_client_id == Some(self.owner)
             && world
-                .get_resource::<EcsIrReplicationStatus>()
+                .get_resource::<ReplicationStatus>()
                 .is_some_and(|status| status.current_peer_ready(&bridge, self.upstream))
             && network_identity(world, self.entity).is_some_and(|identity| {
                 identity.network_entity_id() == Some(self.network) && identity.owner == Some(self.owner)
@@ -212,7 +211,7 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Lo
         if state.upstream != peer {
             return true;
         }
-        let key = EcsIrScriptKey::new(state.network, state.script).expect("live prediction identity");
+        let key = NetworkScriptKey::new(state.network, state.script).expect("live prediction identity");
         let replaced = batch.script_keys().binary_search(&key).is_ok();
         let removed = batch.despawns().binary_search(&state.network).is_ok()
             || batch.removed_scripts().binary_search(&key).is_ok()

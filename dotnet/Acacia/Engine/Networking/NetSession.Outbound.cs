@@ -214,49 +214,49 @@ public sealed partial class NetSession
                 _backend.RegisterRecv(inbox.TypeId, inbox.Channel);
         }
 
-        if (DrivesEcsIrBridge && _ecsIrMessageTypeId != 0)
-            _backend.RegisterRecv(_ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
+        if (DrivesReplicationBridge && _replicationMessageTypeId != 0)
+            _backend.RegisterRecv(_replicationMessageTypeId, ChannelKind.ReliableOrdered);
     }
 
-    private bool DrivesEcsIrBridge =>
-        _ecsIrBridge is not null
+    private bool DrivesReplicationBridge =>
+        _replicationBridge is not null
         && _backend is not NativeNetBackend
         && IsRuntimeWorldBridgeOwner(_allowsNativeQuic, _standaloneHandle);
 
     internal static bool IsRuntimeWorldBridgeOwner(bool allowsNativeQuic, ulong standaloneHandle) =>
         allowsNativeQuic && standaloneHandle == 0;
 
-    internal bool IsEcsIrBridgeActive => _ecsIrRole != EcsIrBridgeRole.Offline;
+    internal bool IsReplicationBridgeActive => _replicationRole != ReplicationBridgeRole.Offline;
 
-    private void PrepareEcsIrTransport()
+    private void PrepareReplicationTransport()
     {
-        if (DrivesEcsIrBridge)
-            BindEcsIrTransport();
+        if (DrivesReplicationBridge)
+            BindReplicationTransport();
     }
 
-    private void ActivateEcsIrBridge(EcsIrBridgeRole role)
+    private void ActivateReplicationBridge(ReplicationBridgeRole role)
     {
-        if (!DrivesEcsIrBridge)
+        if (!DrivesReplicationBridge)
             return;
 
-        _pendingEcsIrRole = role;
-        TryActivatePendingEcsIrBridge();
+        _pendingReplicationRole = role;
+        TryActivatePendingReplicationBridge();
     }
 
-    private void TryActivatePendingEcsIrBridge()
+    private void TryActivatePendingReplicationBridge()
     {
-        if (!DrivesEcsIrBridge || !_pendingEcsIrRole.HasValue || !_ecsIrBridge!.IsWorldAvailable)
+        if (!DrivesReplicationBridge || !_pendingReplicationRole.HasValue || !_replicationBridge!.IsWorldAvailable)
         {
             return;
         }
 
-        BindEcsIrTransport();
-        EcsIrBridgeRole role = _pendingEcsIrRole.Value;
-        uint status = _ecsIrBridge.SetSession(role);
-        NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_set_session");
-        _ecsIrRole = role;
-        _ecsIrDeactivationPending = false;
-        _pendingEcsIrRole = null;
+        BindReplicationTransport();
+        ReplicationBridgeRole role = _pendingReplicationRole.Value;
+        uint status = _replicationBridge.SetSession(role);
+        NetStatus.ThrowIfError(status, "acacia_net_replication_set_session");
+        _replicationRole = role;
+        _replicationDeactivationPending = false;
+        _pendingReplicationRole = null;
 
         ConnectionId[] established;
         lock (_stateLock)
@@ -265,185 +265,183 @@ public sealed partial class NetSession
             _connections.CopyTo(established);
         }
         foreach (ConnectionId peer in established)
-            NotifyEcsIrPeerConnected(peer);
+            NotifyReplicationPeerConnected(peer);
     }
 
-    private void DeactivateEcsIrBridge(bool abandonIfWorldUnavailable = false)
+    private void DeactivateReplicationBridge(bool abandonIfWorldUnavailable = false)
     {
-        ClearPendingEcsIrInbound();
-        _pendingEcsIrRole = null;
-        if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline)
+        ClearPendingReplicationInbound();
+        _pendingReplicationRole = null;
+        if (!DrivesReplicationBridge || _replicationRole == ReplicationBridgeRole.Offline)
         {
-            _ecsIrDeactivationPending = false;
+            _replicationDeactivationPending = false;
             return;
         }
 
-        _ecsIrDeactivationPending = true;
-        uint status = _ecsIrBridge!.SetSession(EcsIrBridgeRole.Offline);
+        _replicationDeactivationPending = true;
+        uint status = _replicationBridge!.SetSession(ReplicationBridgeRole.Offline);
         if (abandonIfWorldUnavailable && status == (uint)NetError.WorldUnavailable)
         {
             NetStatus.ConsumeAndIgnoreLastError();
-            _ecsIrRole = EcsIrBridgeRole.Offline;
-            _ecsIrDeactivationPending = false;
+            _replicationRole = ReplicationBridgeRole.Offline;
+            _replicationDeactivationPending = false;
             return;
         }
-        NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_set_session");
-        _ecsIrRole = EcsIrBridgeRole.Offline;
-        _ecsIrDeactivationPending = false;
+        NetStatus.ThrowIfError(status, "acacia_net_replication_set_session");
+        _replicationRole = ReplicationBridgeRole.Offline;
+        _replicationDeactivationPending = false;
     }
 
-    private void BindEcsIrTransport()
+    private void BindReplicationTransport()
     {
-        if (_ecsIrMessageTypeId == 0)
+        if (_replicationMessageTypeId == 0)
         {
-            _ecsIrMessageTypeId = _ecsIrBridge!.MessageTypeId;
-            if (_ecsIrMessageTypeId == 0)
+            _replicationMessageTypeId = _replicationBridge!.MessageTypeId;
+            if (_replicationMessageTypeId == 0)
             {
-                throw new BadImageFormatException("The ECS IR replication message type id must be non-zero.");
+                throw new BadImageFormatException("The replication message type id must be non-zero.");
             }
-            _ecsIrInbox = new RawInbox(this, _ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
+            _replicationInbox = new RawInbox(this, _replicationMessageTypeId, ChannelKind.ReliableOrdered);
         }
 
-        EnsureSendRegistered(_ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
-        _backend.RegisterRecv(_ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
+        EnsureSendRegistered(_replicationMessageTypeId, ChannelKind.ReliableOrdered);
+        _backend.RegisterRecv(_replicationMessageTypeId, ChannelKind.ReliableOrdered);
     }
 
-    private void NotifyEcsIrPeerConnected(ConnectionId peer)
+    private void NotifyReplicationPeerConnected(ConnectionId peer)
     {
-        if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline || !peer.IsValid)
+        if (!DrivesReplicationBridge || _replicationRole == ReplicationBridgeRole.Offline || !peer.IsValid)
         {
             return;
         }
-        uint status = _ecsIrBridge!.PeerConnected(
+        uint status = _replicationBridge!.PeerConnected(
             peer.Raw,
-            _ecsIrRole == EcsIrBridgeRole.Client ? LocalClientId.Raw : 0
+            _replicationRole == ReplicationBridgeRole.Client ? LocalClientId.Raw : 0
         );
-        NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_peer_connected");
+        NetStatus.ThrowIfError(status, "acacia_net_replication_peer_connected");
     }
 
-    private void NotifyEcsIrPeerDisconnected(ConnectionId peer)
+    private void NotifyReplicationPeerDisconnected(ConnectionId peer)
     {
-        if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline || !peer.IsValid)
+        if (!DrivesReplicationBridge || _replicationRole == ReplicationBridgeRole.Offline || !peer.IsValid)
         {
             return;
         }
-        uint status = _ecsIrBridge!.PeerDisconnected(peer.Raw);
-        NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_peer_disconnected");
+        uint status = _replicationBridge!.PeerDisconnected(peer.Raw);
+        NetStatus.ThrowIfError(status, "acacia_net_replication_peer_disconnected");
     }
 
-    private uint PushEcsIrInbound(ConnectionId peer, ReadOnlySpan<byte> payload)
+    private uint PushReplicationInbound(ConnectionId peer, ReadOnlySpan<byte> payload)
     {
-        if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline)
+        if (!DrivesReplicationBridge || _replicationRole == ReplicationBridgeRole.Offline)
             return (uint)NetError.NotConnected;
         if (!peer.IsValid)
             return (uint)NetError.NotConnected;
-        return _ecsIrBridge!.PushInbound(peer.Raw, payload);
+        return _replicationBridge!.PushInbound(peer.Raw, payload);
     }
 
-    private void DrainEcsIrInbound()
+    private void DrainReplicationInbound()
     {
-        if (_ecsIrInbox is null || !DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline)
+        if (_replicationInbox is null || !DrivesReplicationBridge || _replicationRole == ReplicationBridgeRole.Offline)
         {
             return;
         }
 
-        if (_pendingEcsIrInbound is not null)
+        if (_pendingReplicationInbound is not null)
         {
-            uint pendingStatus = PushEcsIrInbound(
-                _pendingEcsIrInbound.Peer,
-                _pendingEcsIrInbound.Payload.AsSpan(0, _pendingEcsIrInbound.Length)
+            uint pendingStatus = PushReplicationInbound(
+                _pendingReplicationInbound.Peer,
+                _pendingReplicationInbound.Payload.AsSpan(0, _pendingReplicationInbound.Length)
             );
-            if (IsEcsIrIngressBackpressure(pendingStatus))
+            if (IsReplicationIngressBackpressure(pendingStatus))
                 return;
-            PendingEcsIrInbound pending = _pendingEcsIrInbound;
-            _pendingEcsIrInbound = null;
+            PendingReplicationInbound pending = _pendingReplicationInbound;
+            _pendingReplicationInbound = null;
             ArrayPool<byte>.Shared.Return(pending.Payload);
             if (pendingStatus != (uint)NetError.None && pendingStatus != (uint)NetError.NotConnected)
             {
-                NetStatus.ThrowIfError(pendingStatus, "acacia_net_ecs_ir_push_inbound");
+                NetStatus.ThrowIfError(pendingStatus, "acacia_net_replication_push_inbound");
             }
         }
 
-        for (int record = 0; record < MaxEcsIrOutboundBatchesPerPump; record++)
+        for (int record = 0; record < MaxReplicationOutboundBatchesPerPump; record++)
         {
-            if (!_ecsIrInbox.TryDrainOne(out ConnectionId peer, out byte[]? payload, out int length))
+            if (!_replicationInbox.TryDrainOne(out ConnectionId peer, out byte[]? payload, out int length))
                 return;
             if (payload is null)
-                throw new BadImageFormatException("The ECS IR inbox returned a null payload.");
+                throw new BadImageFormatException("The replication inbox returned a null payload.");
 
             uint status;
             try
             {
-                status = PushEcsIrInbound(peer, payload.AsSpan(0, length));
+                status = PushReplicationInbound(peer, payload.AsSpan(0, length));
             }
             catch
             {
                 ArrayPool<byte>.Shared.Return(payload);
                 throw;
             }
-            if (IsEcsIrIngressBackpressure(status))
+            if (IsReplicationIngressBackpressure(status))
             {
-                _pendingEcsIrInbound = new PendingEcsIrInbound(peer, payload, length);
+                _pendingReplicationInbound = new PendingReplicationInbound(peer, payload, length);
                 return;
             }
             ArrayPool<byte>.Shared.Return(payload);
             if (status != (uint)NetError.None && status != (uint)NetError.NotConnected)
-                NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_push_inbound");
+                NetStatus.ThrowIfError(status, "acacia_net_replication_push_inbound");
         }
     }
 
-    private static bool IsEcsIrIngressBackpressure(uint status) =>
+    private static bool IsReplicationIngressBackpressure(uint status) =>
         status == (uint)NetError.Backpressure || status == (uint)NetError.WorldUnavailable;
 
-    private void ClearPendingEcsIrInbound()
+    private void ClearPendingReplicationInbound()
     {
-        PendingEcsIrInbound? pending = _pendingEcsIrInbound;
-        _pendingEcsIrInbound = null;
+        PendingReplicationInbound? pending = _pendingReplicationInbound;
+        _pendingReplicationInbound = null;
         if (pending is not null)
             ArrayPool<byte>.Shared.Return(pending.Payload);
     }
 
-    private void PumpEcsIrOutbound()
+    private void PumpReplicationOutbound()
     {
-        if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline)
+        if (!DrivesReplicationBridge || _replicationRole == ReplicationBridgeRole.Offline)
             return;
 
-        DrainEcsIrDisconnectRequests();
+        DrainReplicationDisconnectRequests();
 
-        for (int batch = 0; batch < MaxEcsIrOutboundBatchesPerPump; batch++)
+        for (int batch = 0; batch < MaxReplicationOutboundBatchesPerPump; batch++)
         {
-            uint nextStatus = _ecsIrBridge!.OutboundNextLength(out int payloadLength);
-            NetStatus.ThrowIfError(nextStatus, "acacia_net_ecs_ir_outbound_next_len");
+            uint nextStatus = _replicationBridge!.OutboundNextLength(out int payloadLength);
+            NetStatus.ThrowIfError(nextStatus, "acacia_net_replication_outbound_next_len");
             if (payloadLength == -1)
                 return;
             if (payloadLength < 0 || payloadLength > NetworkPayloadLimits.MaxApplicationPayloadBytes)
             {
                 throw new BadImageFormatException(
-                    "The ECS IR replication bridge returned an invalid outbound payload length."
+                    "The replication bridge returned an invalid outbound payload length."
                 );
             }
 
             byte[] payload = ArrayPool<byte>.Shared.Rent(Math.Max(1, payloadLength));
             try
             {
-                uint leaseStatus = _ecsIrBridge.LeaseOutbound(
+                uint leaseStatus = _replicationBridge.LeaseOutbound(
                     payload,
                     payloadLength,
                     out FfiReplicationBridgeLease lease
                 );
-                NetStatus.ThrowIfError(leaseStatus, "acacia_net_ecs_ir_outbound_lease");
+                NetStatus.ThrowIfError(leaseStatus, "acacia_net_replication_outbound_lease");
                 if (lease.LeaseId == 0 || lease.PayloadLen != payloadLength || lease.Reserved != 0)
                 {
                     if (lease.LeaseId != 0)
-                        CompleteEcsIrOutbound(lease.LeaseId, accepted: false);
-                    throw new BadImageFormatException(
-                        "The ECS IR replication bridge returned an invalid outbound lease."
-                    );
+                        CompleteReplicationOutbound(lease.LeaseId, accepted: false);
+                    throw new BadImageFormatException("The replication bridge returned an invalid outbound lease.");
                 }
 
                 if (lease.Peer == 0)
                 {
-                    CompleteEcsIrOutbound(lease.LeaseId, accepted: false);
+                    CompleteReplicationOutbound(lease.LeaseId, accepted: false);
                     return;
                 }
 
@@ -452,18 +450,18 @@ public sealed partial class NetSession
                 {
                     sendStatus = SendRaw(
                         new ConnectionId(lease.Peer),
-                        _ecsIrMessageTypeId,
+                        _replicationMessageTypeId,
                         ChannelKind.ReliableOrdered,
                         payload.AsSpan(0, payloadLength)
                     );
                 }
                 catch
                 {
-                    CompleteEcsIrOutbound(lease.LeaseId, accepted: false);
+                    CompleteReplicationOutbound(lease.LeaseId, accepted: false);
                     throw;
                 }
 
-                CompleteEcsIrOutbound(lease.LeaseId, sendStatus == (uint)NetError.None);
+                CompleteReplicationOutbound(lease.LeaseId, sendStatus == (uint)NetError.None);
                 if (sendStatus != (uint)NetError.None)
                     return;
             }
@@ -474,21 +472,19 @@ public sealed partial class NetSession
         }
     }
 
-    private void DrainEcsIrDisconnectRequests()
+    private void DrainReplicationDisconnectRequests()
     {
-        for (int request = 0; request < MaxEcsIrOutboundBatchesPerPump; request++)
+        for (int request = 0; request < MaxReplicationOutboundBatchesPerPump; request++)
         {
-            uint status = _ecsIrBridge!.LeaseDisconnect(out FfiReplicationBridgeDisconnectLease lease);
-            NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_disconnect_lease");
+            uint status = _replicationBridge!.LeaseDisconnect(out FfiReplicationBridgeDisconnectLease lease);
+            NetStatus.ThrowIfError(status, "acacia_net_replication_disconnect_lease");
             if (lease.RequestId == 0 && lease.Peer == 0)
                 return;
             if (lease.RequestId == 0 || lease.Peer == 0)
             {
                 if (lease.RequestId != 0)
-                    CompleteEcsIrDisconnect(lease.RequestId, accepted: false);
-                throw new BadImageFormatException(
-                    "The ECS IR replication bridge returned an invalid disconnect lease."
-                );
+                    CompleteReplicationDisconnect(lease.RequestId, accepted: false);
+                throw new BadImageFormatException("The replication bridge returned an invalid disconnect lease.");
             }
 
             try
@@ -497,34 +493,34 @@ public sealed partial class NetSession
             }
             catch (NetException exception) when (exception.Error == NetError.NotConnected)
             {
-                CompleteEcsIrDisconnect(lease.RequestId, accepted: true);
+                CompleteReplicationDisconnect(lease.RequestId, accepted: true);
                 continue;
             }
             catch (NetException exception) when (exception.Error == NetError.Backpressure)
             {
-                CompleteEcsIrDisconnect(lease.RequestId, accepted: false);
+                CompleteReplicationDisconnect(lease.RequestId, accepted: false);
                 return;
             }
             catch
             {
-                CompleteEcsIrDisconnect(lease.RequestId, accepted: false);
+                CompleteReplicationDisconnect(lease.RequestId, accepted: false);
                 throw;
             }
 
-            CompleteEcsIrDisconnect(lease.RequestId, accepted: true);
+            CompleteReplicationDisconnect(lease.RequestId, accepted: true);
         }
     }
 
-    private void CompleteEcsIrDisconnect(ulong requestId, bool accepted)
+    private void CompleteReplicationDisconnect(ulong requestId, bool accepted)
     {
-        uint status = _ecsIrBridge!.CompleteDisconnect(requestId, accepted);
-        NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_disconnect_complete");
+        uint status = _replicationBridge!.CompleteDisconnect(requestId, accepted);
+        NetStatus.ThrowIfError(status, "acacia_net_replication_disconnect_complete");
     }
 
-    private void CompleteEcsIrOutbound(ulong leaseId, bool accepted)
+    private void CompleteReplicationOutbound(ulong leaseId, bool accepted)
     {
-        uint status = _ecsIrBridge!.CompleteOutbound(leaseId, accepted);
-        NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_outbound_complete");
+        uint status = _replicationBridge!.CompleteOutbound(leaseId, accepted);
+        NetStatus.ThrowIfError(status, "acacia_net_replication_outbound_complete");
     }
 
     internal uint SendRaw(ConnectionId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)

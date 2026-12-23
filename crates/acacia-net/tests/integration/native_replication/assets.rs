@@ -58,7 +58,7 @@ fn asset_spawns_preserve_authored_fields_and_hierarchy_before_native_awake() {
             );
         }
         let bridge = bridge();
-        let mut server = EcsIrServerReplication::new();
+        let mut server = ServerReplication::new();
         emit(&mut server, &mut source, &bridge);
         let batch = take_batch(&bridge);
         assert_eq!(batch.spawns().len(), 2);
@@ -66,7 +66,7 @@ fn asset_spawns_preserve_authored_fields_and_hierarchy_before_native_awake() {
         let root_id = registry.id_for(root).unwrap();
         let child_id = registry.id_for(child).unwrap();
         drop(registry);
-        let mut client = EcsIrClientReplication::default();
+        let mut client = ClientReplication::default();
         client
             .apply_snapshot(&mut target.world, PEER, &target.catalog, &batch)
             .unwrap();
@@ -150,7 +150,7 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
     assert_eq!(source.world.get_component::<NetworkOwner>(root).unwrap().0, PEER);
     source.activate();
     let bridge = bridge();
-    emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
+    emit(&mut ServerReplication::new(), &mut source, &bridge);
     let batch = take_batch(&bridge);
     let root_id = source.world.resource::<NetworkEntityRegistry>().id_for(root).unwrap();
     assert_eq!(batch.spawns().len(), 2);
@@ -214,7 +214,7 @@ fn shared_instance() -> Shared {
     }
 }
 
-fn receive(bridge: &ReplicationBridgeSession, client: &mut EcsIrClientReplication, target: &mut Fixture) {
+fn receive(bridge: &ReplicationBridgeSession, client: &mut ClientReplication, target: &mut Fixture) {
     while bridge.next_outbound_len().unwrap().is_some() {
         client
             .apply_snapshot(&mut target.world, PEER, &target.catalog, &take_batch(bridge))
@@ -232,8 +232,8 @@ fn a_copy_of_a_node_reaches_a_client_that_has_the_instance_and_one_that_joins() 
         _asset,
     } = shared_instance();
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
-    let mut client = EcsIrClientReplication::default();
+    let mut server = ServerReplication::new();
+    let mut client = ClientReplication::default();
     emit(&mut server, &mut source, &bridge);
     receive(&bridge, &mut client, &mut target);
     assert_eq!(target.world.alive_count(), 2);
@@ -258,8 +258,8 @@ fn a_copy_of_a_node_reaches_a_client_that_has_the_instance_and_one_that_joins() 
     assert_same(&source, &target);
 
     assert_eq!(client.clear_peer(&mut target.world, PEER).unwrap(), 3);
-    emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
-    receive(&bridge, &mut EcsIrClientReplication::default(), &mut target);
+    emit(&mut ServerReplication::new(), &mut source, &bridge);
+    receive(&bridge, &mut ClientReplication::default(), &mut target);
     assert_same(&source, &target);
 }
 
@@ -273,8 +273,8 @@ fn a_node_that_outlives_its_root_stays_on_a_client_that_has_it_and_reaches_one_t
         _asset,
     } = shared_instance();
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
-    let mut client = EcsIrClientReplication::default();
+    let mut server = ServerReplication::new();
+    let mut client = ClientReplication::default();
     emit(&mut server, &mut source, &bridge);
     receive(&bridge, &mut client, &mut target);
     let id = source.world.resource::<NetworkEntityRegistry>().id_for(child).unwrap();
@@ -305,8 +305,8 @@ fn a_node_that_outlives_its_root_stays_on_a_client_that_has_it_and_reaches_one_t
     assert_eq!((state.health, state.local_counter), (77, 9));
 
     assert_eq!(client.clear_peer(&mut target.world, PEER).unwrap(), 1);
-    emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
-    receive(&bridge, &mut EcsIrClientReplication::default(), &mut target);
+    emit(&mut ServerReplication::new(), &mut source, &bridge);
+    receive(&bridge, &mut ClientReplication::default(), &mut target);
     assert_eq!(target.world.alive_count(), 1);
     let state = target.read(target.replica(id));
     assert_eq!((state.health, state.local_label.as_str()), (77, "asset-private"));

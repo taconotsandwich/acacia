@@ -33,8 +33,8 @@ tap = []
 compress = ["dep:lz4_flex"]
 
 # The engine plumbing `acacia-net-ffi` builds the C ABI for the C# bridge on.
-# The browser uses it for its ECS-IR bridge while its wire transport remains
-# managed WebSocket.
+# The browser uses it for its replication bridge while its wire transport
+# remains managed WebSocket.
 script-bridge = ["replication"]
 
 # Gates nothing: a server and a client build the same code. The `server`

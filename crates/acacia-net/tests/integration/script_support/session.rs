@@ -7,7 +7,7 @@ use acacia_core::Resource;
 use acacia_ecs::Phase;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::engine::loopback_transport;
-use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
+use acacia_net::replication::{ReplicationPlugin, ReplicationStatus};
 use acacia_net::{NetPlugin, NetSession};
 use acacia_script_host::runners::{run_native_late_update, run_native_update};
 use acacia_script_time::schedule_sets::{NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET};
@@ -69,7 +69,7 @@ impl Side {
                 .same_thread(),
         );
         install(&mut app);
-        app.add_plugin(EcsIrReplicationPlugin);
+        app.add_plugin(ReplicationPlugin);
         Self {
             app,
             registry,
@@ -136,7 +136,7 @@ impl Side {
     }
 
     fn peer_ready(&self, peer: ConnectionId) -> bool {
-        self.app.world.resource::<EcsIrReplicationStatus>().peer_ready(peer)
+        self.app.world.resource::<ReplicationStatus>().peer_ready(peer)
     }
 }
 

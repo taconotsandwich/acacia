@@ -11,7 +11,7 @@ public sealed partial class NetworkingIntegrationTests
     [InlineData(ulong.MaxValue)]
     public void ClientIdentity_PreservesHighBitThroughPublicationAndDisconnect(ulong identity)
     {
-        var backend = new EcsIrFakeBackend { LocalIdentity = new ConnectionId(identity) };
+        var backend = new ReplicationFakeBackend { LocalIdentity = new ConnectionId(identity) };
         using var session = new NetSession(backend);
         ConnectionId observed = ConnectionId.None;
         session.ClientConnected += _ => observed = session.LocalClientId;
@@ -49,8 +49,8 @@ public sealed partial class NetworkingIntegrationTests
         server.Invoke(session =>
         {
             session.ClientDisconnected += (id, _) => disconnected.Enqueue(id);
-            Assert.Equal(0u, NativeEcsIrBridge.Instance.SetSession(EcsIrBridgeRole.Server));
-            Assert.Equal(0u, NativeEcsIrBridge.Instance.PeerConnected(peer.Raw, 0));
+            Assert.Equal(0u, NativeReplicationBridge.Instance.SetSession(ReplicationBridgeRole.Server));
+            Assert.Equal(0u, NativeReplicationBridge.Instance.PeerConnected(peer.Raw, 0));
             Network.Disconnect(peer);
             return true;
         });

@@ -51,8 +51,8 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
         source
             .world
             .insert_resource(InterestTracker::new(InterestConfig::new(50.0)));
-        let mut server = EcsIrServerReplication::new();
-        let mut client = EcsIrClientReplication::default();
+        let mut server = ServerReplication::new();
+        let mut client = ClientReplication::default();
 
         // Even a peer not yet registered by the interest system receives no entities.
         emit(&mut server, &mut source, &bridge);

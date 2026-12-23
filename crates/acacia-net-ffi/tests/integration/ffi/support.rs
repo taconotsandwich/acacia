@@ -160,24 +160,24 @@ pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {
     ffi::acacia_net_standalone_destroy(Some(handle))
 }
 
-pub(super) fn call_ecs_ir_outbound_next_len(out: &mut i32) -> u32 {
-    ffi::acacia_net_ecs_ir_outbound_next_len(Out::from(out))
+pub(super) fn call_replication_outbound_next_len(out: &mut i32) -> u32 {
+    ffi::acacia_net_replication_outbound_next_len(Out::from(out))
 }
 
-pub(super) fn call_ecs_ir_outbound_lease(lease: &mut FfiReplicationBridgeLease, payload: &mut [u8]) -> u32 {
+pub(super) fn call_replication_outbound_lease(lease: &mut FfiReplicationBridgeLease, payload: &mut [u8]) -> u32 {
     // SAFETY: `payload` is writable for exactly its checked capacity and remains live through
     // the call.
-    unsafe { ffi::acacia_net_ecs_ir_outbound_lease(Out::from(lease), output_ptr(payload), ffi_len(payload.len())) }
+    unsafe { ffi::acacia_net_replication_outbound_lease(Out::from(lease), output_ptr(payload), ffi_len(payload.len())) }
 }
 
-pub(super) fn call_ecs_ir_push_inbound(peer: u64, payload: &[u8]) -> u32 {
+pub(super) fn call_replication_push_inbound(peer: u64, payload: &[u8]) -> u32 {
     // SAFETY: `payload` is either represented canonically as null plus zero or is readable
     // for exactly the checked length through the synchronous call.
-    unsafe { ffi::acacia_net_ecs_ir_push_inbound(peer, input_ptr(payload), ffi_len(payload.len())) }
+    unsafe { ffi::acacia_net_replication_push_inbound(peer, input_ptr(payload), ffi_len(payload.len())) }
 }
 
-pub(super) fn call_ecs_ir_disconnect_lease(lease: &mut FfiReplicationBridgeDisconnectLease) -> u32 {
-    ffi::acacia_net_ecs_ir_disconnect_lease(Out::from(lease))
+pub(super) fn call_replication_disconnect_lease(lease: &mut FfiReplicationBridgeDisconnectLease) -> u32 {
+    ffi::acacia_net_replication_disconnect_lease(Out::from(lease))
 }
 
 #[cfg(feature = "quic")]

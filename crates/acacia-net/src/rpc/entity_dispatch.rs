@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 
-use crate::replication::{EcsIrReplicationStatus, ReplicationBridgeSession, network_identity};
+use crate::replication::{ReplicationBridgeSession, ReplicationStatus, network_identity};
 
 use super::{ScriptRpcInbox, ScriptRpcInvocation};
 
@@ -15,7 +15,7 @@ pub fn take_script_rpc(world: &mut World) -> Option<ScriptRpcInvocation> {
     loop {
         let invocation = world.get_resource_mut::<ScriptRpcInbox>()?.pop()?;
         if !world
-            .get_resource::<EcsIrReplicationStatus>()
+            .get_resource::<ReplicationStatus>()
             .is_some_and(|status| status.current_peer_ready(&bridge, invocation.context.sender))
         {
             continue;

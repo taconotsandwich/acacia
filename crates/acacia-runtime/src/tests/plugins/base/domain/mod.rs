@@ -1,6 +1,6 @@
-#[cfg(any(feature = "scripting", feature = "scripting-rs"))]
-use acacia_net::EcsIrReplicationStatus;
 use acacia_net::NetSession;
+#[cfg(any(feature = "scripting", feature = "scripting-rs"))]
+use acacia_net::ReplicationStatus;
 
 use super::*;
 
@@ -22,7 +22,7 @@ fn network_package_installs_an_inert_world_session() {
         );
     }
     #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
-    assert!(app.world.get_resource::<EcsIrReplicationStatus>().is_some());
+    assert!(app.world.get_resource::<ReplicationStatus>().is_some());
     assert!(
         app.world
             .get_resource::<acacia_net::interest::InterestTracker>()

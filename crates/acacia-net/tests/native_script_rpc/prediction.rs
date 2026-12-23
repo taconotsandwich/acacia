@@ -137,7 +137,9 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
     use acacia_net::replication::script::{
         ScriptSnapshot, decode_script_snapshot, discover_world_script_replication_catalog, encode_script_snapshot,
     };
-    use acacia_net::replication::{EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message, encode_ecs_ir_message};
+    use acacia_net::replication::{
+        ReplicationMessage, SnapshotBatch, decode_replication_message, encode_replication_message,
+    };
     let (mut server, mut client, _, replica) = ready_pair();
     client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
     client.app.update();
@@ -150,7 +152,7 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
         let mut bytes = vec![0; length];
         let lease = bridge.lease_outbound_into(&mut bytes).unwrap().unwrap();
         bridge.complete_outbound(lease.id, true).unwrap();
-        let EcsIrMessage::Snapshot(batch) = decode_ecs_ir_message(&bytes).unwrap() else {
+        let ReplicationMessage::Snapshot(batch) = decode_replication_message(&bytes).unwrap() else {
             continue;
         };
         let full = decode_script_snapshot(&catalog, &batch.scripts()[0]).unwrap();
@@ -164,7 +166,7 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
             None,
         )
         .unwrap();
-        let partial = EcsIrSnapshotBatch::new(
+        let partial = SnapshotBatch::new(
             batch.sequence(),
             batch.time(),
             vec![],
@@ -180,7 +182,10 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
             .app
             .world
             .resource::<ReplicationBridgeSession>()
-            .push_inbound(PEER, &encode_ecs_ir_message(&EcsIrMessage::Snapshot(partial)).unwrap())
+            .push_inbound(
+                PEER,
+                &encode_replication_message(&ReplicationMessage::Snapshot(partial)).unwrap(),
+            )
             .unwrap();
         found = true;
     }

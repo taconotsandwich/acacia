@@ -6,7 +6,7 @@ use acacia_app::App;
 use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::engine::loopback_transport;
-use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry};
+use acacia_net::replication::{NetworkEntityRegistry, ReplicationPlugin, ReplicationStatus};
 use acacia_net::{NetPlugin, NetSession};
 use acacia_script_host::registry::NativeScriptRegistry;
 use acacia_script_host::rpc::ScriptRpcMethods;
@@ -71,7 +71,7 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
     client
         .world
         .insert_resource(acacia_net::replication::script::NativeScriptReplication::new(registry.clone()).unwrap());
-    client.add_plugin(EcsIrReplicationPlugin);
+    client.add_plugin(ReplicationPlugin);
     (client, registry)
 }
 
@@ -106,7 +106,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     let mut server = App::new();
     server.world = std::mem::take(source);
     server.add_exclusive_system(acacia_ecs::Phase::Update, |world| script_update(world, 0.016));
-    server.add_plugin(EcsIrReplicationPlugin);
+    server.add_plugin(ReplicationPlugin);
     server
         .world
         .resource::<ReplicationBridgeSession>()
@@ -128,7 +128,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     let peer = server.world.resource::<NetSession>().connections()[0];
     let upstream = client.world.resource::<NetSession>().connections()[0];
     for (app, peer) in [(&server, peer), (&client, upstream)] {
-        let status = app.world.resource::<EcsIrReplicationStatus>();
+        let status = app.world.resource::<ReplicationStatus>();
         assert!(status.peer_ready(peer), "{status:?}");
     }
     acacia_net::replication::set_network_owner(&mut server.world, entity, Some(peer)).unwrap();

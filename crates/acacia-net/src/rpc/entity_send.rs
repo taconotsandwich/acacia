@@ -9,8 +9,8 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 use crate::replication::{
-    EcsIrMessage, EcsIrServerReplication, NetworkEntityId, NetworkScriptCommands, ReplicationBridgeSession,
-    encode_ecs_ir_message, network_identity,
+    NetworkEntityId, NetworkScriptCommands, ReplicationBridgeSession, ReplicationMessage, ServerReplication,
+    encode_replication_message, network_identity,
 };
 
 use super::RpcTarget;
@@ -125,7 +125,7 @@ pub(crate) fn queue_reserved_rpc(
     let network_entity = identity.network_entity_id().ok_or(ScriptRpcError::UnknownEntity)?;
     let call = ScriptRpcCall::new(network_entity, method, sequence, input_tick, payload.to_vec())
         .map_err(|_| ScriptRpcError::Capacity)?;
-    let bytes = encode_ecs_ir_message(&EcsIrMessage::Rpc(call)).map_err(|_| ScriptRpcError::Capacity)?;
+    let bytes = encode_replication_message(&ReplicationMessage::Rpc(call)).map_err(|_| ScriptRpcError::Capacity)?;
     let permit = Arc::new(permit);
     let prediction_cancelled = if method_info.predict {
         Some(super::prediction::queue(
@@ -198,7 +198,7 @@ pub(crate) fn flush_script_rpcs(world: &mut World) {
             }
             let awaiting_spawn = pending.target.is_some()
                 && !world
-                    .get_resource::<EcsIrServerReplication>()
+                    .get_resource::<ServerReplication>()
                     .is_some_and(|server| server.peer_knows_entity(peer, pending.network_entity));
             if blocked.contains(&peer) || awaiting_spawn {
                 blocked.insert(peer);

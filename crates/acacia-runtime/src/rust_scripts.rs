@@ -445,7 +445,7 @@ mod wiring {
             resources.register::<acacia_net::replication::ReplicationBridgeSession>();
             resources.register::<acacia_net::replication::NetworkEntityRegistry>();
             resources.register::<acacia_net::replication::NetworkEntityMappings>();
-            resources.register::<acacia_net::replication::EcsIrReplicationStatus>();
+            resources.register::<acacia_net::replication::ReplicationStatus>();
             resources.register::<acacia_net::replication::NetworkScriptCommands>();
             resources.register::<acacia_net::replication::NetworkClock>();
             resources.register::<acacia_net::replication::ScriptInputProgress>();

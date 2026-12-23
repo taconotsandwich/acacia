@@ -1,8 +1,8 @@
 use super::{RpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod};
 use crate::core::net::SessionRole;
 use crate::prediction::InputSeq;
-use crate::replication::ecs_ir_wire::EcsIrScriptKey;
 use crate::replication::input_progress::{AcceptedInput, ScriptInputProgress};
+use crate::replication::wire::NetworkScriptKey;
 use crate::replication::{ReplicationBridgeSession, network_identity};
 use acacia_core::Resource;
 use acacia_ecs::World;
@@ -117,8 +117,8 @@ impl ScriptRpcExecution {
         {
             return Err(ScriptRpcError::UnknownEntity);
         }
-        let key =
-            EcsIrScriptKey::new(network_entity, self.method.script_type).map_err(|_| ScriptRpcError::UnknownMethod)?;
+        let key = NetworkScriptKey::new(network_entity, self.method.script_type)
+            .map_err(|_| ScriptRpcError::UnknownMethod)?;
         let progress = world
             .get_resource::<ScriptInputProgress>()
             .ok_or(ScriptRpcError::CommandsUnavailable)?;
@@ -131,7 +131,7 @@ impl ScriptRpcExecution {
             {
                 return Err(ScriptRpcError::Replay);
             }
-        } else if progress.server.len() >= crate::replication::MAX_ECS_IR_SERVER_SCRIPTS {
+        } else if progress.server.len() >= crate::replication::MAX_REPLICATION_SERVER_SCRIPTS {
             return Err(ScriptRpcError::Capacity);
         }
         Ok(())
@@ -139,7 +139,7 @@ impl ScriptRpcExecution {
 
     pub(crate) fn apply(self, world: &mut World) -> Result<(), ScriptRpcError> {
         self.validate(world)?;
-        let key = EcsIrScriptKey::new(self.context.network_entity, self.method.script_type)
+        let key = NetworkScriptKey::new(self.context.network_entity, self.method.script_type)
             .map_err(|_| ScriptRpcError::UnknownMethod)?;
         let sequence = InputSeq(self.context.input_tick);
         let progress = world

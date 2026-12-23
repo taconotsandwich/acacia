@@ -10,8 +10,8 @@ use acacia_net::SessionRole;
 use acacia_net::core::net::ConnectionId;
 use acacia_net::replication::script::discover_world_script_replication_catalog;
 use acacia_net::replication::{
-    EcsIrClientReplication, EcsIrMessage, EcsIrServerReplication, EcsIrSnapshotBatch, NetworkEntityMappings,
-    NetworkEntityRegistry, ReplicationBridgeSession, ScriptReplicationCatalog, decode_ecs_ir_message,
+    ClientReplication, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeSession, ReplicationMessage,
+    ScriptReplicationCatalog, ServerReplication, SnapshotBatch, decode_replication_message,
 };
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 use acacia_node::{NodeAsset, NodeFile, NodeInstanceSource, NodeInstantiationOptions};
@@ -201,9 +201,9 @@ fn attach(world: &mut World, entity: Entity, probe: &Probe) -> u64 {
 fn emit(
     world: &mut World,
     catalog: &ScriptReplicationCatalog,
-    server: &mut EcsIrServerReplication,
+    server: &mut ServerReplication,
     bridge: &ReplicationBridgeSession,
-) -> EcsIrSnapshotBatch {
+) -> SnapshotBatch {
     let mutations = world.resource_mut::<ScriptMutationJournal>().drain();
     assert!(
         !mutations.is_empty(),
@@ -214,8 +214,8 @@ fn emit(
     let mut bytes = vec![0; bridge.next_outbound_len().unwrap().unwrap()];
     let lease = bridge.lease_outbound_into(&mut bytes).unwrap().unwrap();
     bridge.complete_outbound(lease.id, true).unwrap();
-    match decode_ecs_ir_message(&bytes).unwrap() {
-        EcsIrMessage::Snapshot(batch) => batch,
+    match decode_replication_message(&bytes).unwrap() {
+        ReplicationMessage::Snapshot(batch) => batch,
         other => panic!("unexpected message {other:?}"),
     }
 }
@@ -269,7 +269,7 @@ fn source_process(directory: &Path) {
         })
         .expect("no world is bound");
     }
-    let mut server = EcsIrServerReplication::new();
+    let mut server = ServerReplication::new();
     for (name, health) in [("initial", 120), ("update", 70)] {
         {
             enter_world(&mut source, |_| {
@@ -278,7 +278,7 @@ fn source_process(directory: &Path) {
             .expect("no world is bound");
         }
         let batch = emit(&mut source, &catalog, &mut server, &bridge);
-        let bytes = acacia_net::replication::encode_ecs_ir_message(&EcsIrMessage::Snapshot(batch)).unwrap();
+        let bytes = acacia_net::replication::encode_replication_message(&ReplicationMessage::Snapshot(batch)).unwrap();
         std::fs::write(directory.join(name), bytes).unwrap();
     }
     {
@@ -291,10 +291,10 @@ fn source_process(directory: &Path) {
     input::verify_compiled_input_rpc(&mut source, &probe);
 }
 
-fn read_batch(directory: &Path, name: &str) -> EcsIrSnapshotBatch {
+fn read_batch(directory: &Path, name: &str) -> SnapshotBatch {
     let bytes = std::fs::read(directory.join(name)).unwrap();
-    match decode_ecs_ir_message(&bytes).unwrap() {
-        EcsIrMessage::Snapshot(batch) => batch,
+    match decode_replication_message(&bytes).unwrap() {
+        ReplicationMessage::Snapshot(batch) => batch,
         other => panic!("unexpected message {other:?}"),
     }
 }
@@ -358,7 +358,7 @@ dimension = "general"
         .find(|node| node.source.unwrap().source_node == root)
         .unwrap()
         .entity;
-    let mut client = EcsIrClientReplication::default();
+    let mut client = ClientReplication::default();
     client.apply_snapshot(&mut target, PEER, &catalog, &initial).unwrap();
     let replica = target.resource::<NetworkEntityMappings>().resolve(PEER, id).unwrap();
     assert_eq!(target.alive_count(), 2);

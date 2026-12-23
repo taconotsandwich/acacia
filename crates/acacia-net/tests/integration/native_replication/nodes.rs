@@ -18,7 +18,7 @@ fn replicated_nodes_hydrate_new_and_reserved_entities_before_scripts() {
                 .set_local_position(glam::Vec2::new(12.0, -8.0));
             source.world.propagate_transforms_2d();
             let bridge = bridge();
-            emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
+            emit(&mut ServerReplication::new(), &mut source, &bridge);
             let batch = take_batch(&bridge);
             let id = batch.spawns()[0];
             assert_eq!(batch.nodes()[0].dimension, NodeDimension::D2);
@@ -36,7 +36,7 @@ fn replicated_nodes_hydrate_new_and_reserved_entities_before_scripts() {
                     .unwrap();
                 entity
             });
-            let mut client = EcsIrClientReplication::default();
+            let mut client = ClientReplication::default();
             client
                 .apply_snapshot(&mut target.world, PEER, &target.catalog, &batch)
                 .unwrap();
@@ -76,7 +76,7 @@ fn conflicting_node_dimension_rejects_the_whole_snapshot_without_mutation() {
     let entity = source.spawn(120, false);
     initialize_node(&mut source.world, entity, NodeDimension::D2).unwrap();
     let bridge = bridge();
-    emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
+    emit(&mut ServerReplication::new(), &mut source, &bridge);
     let batch = take_batch(&bridge);
     let id = batch.spawns()[0];
     let existing = acacia_node::create_node(&mut target.world, NodeDimension::General);
@@ -85,10 +85,10 @@ fn conflicting_node_dimension_rejects_the_whole_snapshot_without_mutation() {
         .resource_mut::<NetworkEntityMappings>()
         .reserve(PEER, id, existing)
         .unwrap();
-    let mut client = EcsIrClientReplication::default();
+    let mut client = ClientReplication::default();
     assert!(matches!(
         client.apply_snapshot(&mut target.world, PEER, &target.catalog, &batch),
-        Err(acacia_net::replication::EcsIrClientApplyError::NodeInitialization(_))
+        Err(acacia_net::replication::ClientApplyError::NodeInitialization(_))
     ));
     assert_eq!(target.world.alive_count(), 1);
     assert_eq!(

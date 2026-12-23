@@ -8,8 +8,8 @@ use acacia_net::{
     core::net::ConnectionId,
     network_methods,
     replication::{
-        EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityMappings, NetworkScriptCommands,
-        ReplicationBridgeSession, script::NativeScriptReplication,
+        NetworkEntityMappings, NetworkScriptCommands, ReplicationBridgeSession, ReplicationPlugin, ReplicationStatus,
+        script::NativeScriptReplication,
     },
     rpc::{RpcContext, ScriptRpcInbox, generated::method_id},
 };
@@ -153,7 +153,7 @@ impl Fixture {
         resources.register::<RpcContext>();
         resources.register::<acacia_net::rpc::ScriptRpcExecution>();
         resources.register::<acacia_net::replication::ScriptInputProgress>();
-        resources.register::<EcsIrReplicationStatus>();
+        resources.register::<ReplicationStatus>();
         resources.register::<acacia_net::replication::NetworkEntityRegistry>();
         resources.register::<NetworkEntityMappings>();
         resources.register::<acacia_net::interest::InterestTracker>();
@@ -171,7 +171,7 @@ impl Fixture {
         world.insert_resource(NativeScriptReplication::new(registry.clone()).unwrap());
         let mut app = App::new();
         app.world = world;
-        app.add_plugin(EcsIrReplicationPlugin);
+        app.add_plugin(ReplicationPlugin);
         let mut time = acacia_app::Time::new();
         let state = acacia_app::engine::TimeState::of_mut(&mut time);
         state.set_fixed_tick_count(300);
@@ -283,7 +283,7 @@ fn ready_pair() -> (Fixture, Fixture, Entity, Entity) {
     let entity = server.spawn();
     pump(&mut server, &mut client);
     for side in [&server, &client] {
-        assert!(side.app.world.resource::<EcsIrReplicationStatus>().peer_ready(PEER));
+        assert!(side.app.world.resource::<ReplicationStatus>().peer_ready(PEER));
     }
     let replica = client.app.world.resource::<NetworkEntityMappings>().pairs(PEER)[0].1;
     (server, client, entity, replica)
@@ -383,7 +383,7 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
     let attached = attach_pending_native_scripts(&mut server.app.world, &server.registry);
     assert_eq!(attached.attached, 1);
     pump(&mut server, &mut client);
-    assert!(client.app.world.resource::<EcsIrReplicationStatus>().peer_ready(PEER));
+    assert!(client.app.world.resource::<ReplicationStatus>().peer_ready(PEER));
     let replica = client.app.world.resource::<NetworkEntityMappings>().pairs(PEER)[0].1;
     client.send(replica, true, |ctx| RpcOnly::send_ping(ctx, 55).unwrap());
     pump(&mut server, &mut client);
@@ -408,7 +408,7 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
     server.send(entity, true, |ctx| {
         assert_eq!(Player::send_apply(ctx, 1, vec![], vec![]), Err(NetError::Conflict));
     });
-    client.app.world.insert_resource(EcsIrReplicationStatus::default());
+    client.app.world.insert_resource(ReplicationStatus::default());
     client.send(replica, true, |ctx| {
         assert_eq!(Player::send_apply(ctx, 1, vec![], vec![]), Err(NetError::NotConnected));
     });

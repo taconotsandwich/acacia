@@ -5,9 +5,7 @@ use acacia_app::App;
 use acacia_core::Entity;
 use acacia_net::authority::NetworkOwner;
 use acacia_net::core::net::{ConnectionId, SessionRole};
-use acacia_net::replication::{
-    EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry, ReplicationBridgeSession,
-};
+use acacia_net::replication::{NetworkEntityRegistry, ReplicationBridgeSession, ReplicationPlugin, ReplicationStatus};
 use acacia_net::rpc::{ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod};
 use acacia_script_fields::GCHandle;
 use acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint;
@@ -44,7 +42,7 @@ impl ReadyPair {
             pair.client_to_server();
         }
         for app in [&pair.server, &pair.client] {
-            let status = app.world.resource::<EcsIrReplicationStatus>();
+            let status = app.world.resource::<ReplicationStatus>();
             assert!(status.peer_ready(PEER), "{status:?}");
         }
         pair
@@ -102,7 +100,7 @@ fn app(role: SessionRole) -> App {
     );
 
     let mut app = App::new();
-    app.add_plugin(EcsIrReplicationPlugin);
+    app.add_plugin(ReplicationPlugin);
     app.add_resource(types);
     app.add_resource(FieldMapResource::from_entries(vec![entry]));
     app.world

@@ -1,6 +1,6 @@
-use super::ecs_ir_wire::{EcsIrInputAck, EcsIrScriptKey};
 use super::script::LocalSnapshotBatch;
-use super::{EcsIrReplicationStatus, ReplicationBridgeSession, network_identity};
+use super::wire::{InputAck, NetworkScriptKey};
+use super::{ReplicationBridgeSession, ReplicationStatus, network_identity};
 use crate::core::net::ConnectionId;
 use crate::core::net::SessionRole;
 use crate::prediction::InputSeq;
@@ -31,14 +31,14 @@ struct AppliedInput {
     generation: u64,
     snapshot_sequence: u64,
     server_tick: u64,
-    ack: EcsIrInputAck,
+    ack: InputAck,
 }
 
 /// Shared input progress for the two script hosts.
 #[derive(Default)]
 pub struct ScriptInputProgress {
-    pub(crate) server: BTreeMap<EcsIrScriptKey, AcceptedInput>,
-    client: BTreeMap<(u64, EcsIrScriptKey), AppliedInput>,
+    pub(crate) server: BTreeMap<NetworkScriptKey, AcceptedInput>,
+    client: BTreeMap<(u64, NetworkScriptKey), AppliedInput>,
 }
 
 impl Resource for ScriptInputProgress {}
@@ -103,7 +103,7 @@ impl ScriptInputProgress {
     pub(crate) fn read(
         &self,
         bridge: &ReplicationBridgeSession,
-        status: &EcsIrReplicationStatus,
+        status: &ReplicationStatus,
         identity: super::NetworkIdentity,
         script_type: u64,
         attachment: Option<(Entity, u64)>,
@@ -111,7 +111,7 @@ impl ScriptInputProgress {
         if bridge.status().role != SessionRole::Client {
             return None;
         }
-        let key = EcsIrScriptKey::new(identity.network_entity_id()?, script_type).ok()?;
+        let key = NetworkScriptKey::new(identity.network_entity_id()?, script_type).ok()?;
         self.client.iter().find_map(|((peer, candidate), input)| {
             (*candidate == key
                 && attachment == Some(input.attachment)
@@ -130,7 +130,7 @@ impl ScriptInputProgress {
 pub fn network_input_ack(world: &World, entity: Entity, script_type: u64) -> Option<NetworkInputAck> {
     world.get_resource::<ScriptInputProgress>()?.read(
         world.get_resource::<ReplicationBridgeSession>().as_deref()?,
-        world.get_resource::<EcsIrReplicationStatus>().as_deref()?,
+        world.get_resource::<ReplicationStatus>().as_deref()?,
         network_identity(world, entity)?,
         script_type,
         crate::rpc::dispatch::attachment_identity(world, entity, script_type).map(|attachment| (entity, attachment)),
@@ -156,20 +156,20 @@ pub(crate) fn synchronize_server(world: &mut World, bridge: &ReplicationBridgeSe
     world.insert_resource(progress);
 }
 
-pub(crate) fn server_ack(world: &World, key: EcsIrScriptKey, peer: ConnectionId) -> Option<EcsIrInputAck> {
+pub(crate) fn server_ack(world: &World, key: NetworkScriptKey, peer: ConnectionId) -> Option<InputAck> {
     let progress = world.get_resource::<ScriptInputProgress>()?;
     let input = progress.server.get(&key)?;
     if input.owner != peer {
         return None;
     }
-    EcsIrInputAck::new(key, peer, input.sequence).ok()
+    InputAck::new(key, peer, input.sequence).ok()
 }
 
 pub(crate) fn validate_client(
     world: &World,
     peer: ConnectionId,
     batch: &LocalSnapshotBatch<'_>,
-) -> Result<(), super::EcsIrClientApplyError> {
+) -> Result<(), super::ClientApplyError> {
     for ack in batch.input_acks() {
         let owner = batch
             .owners()
@@ -183,7 +183,7 @@ pub(crate) fn validate_client(
                 network_identity(world, entity)?.owner
             });
         if owner != Some(ack.owner()) {
-            return Err(super::EcsIrClientApplyError::CommitInvariant(
+            return Err(super::ClientApplyError::CommitInvariant(
                 "input acknowledgment owner mismatch",
             ));
         }

@@ -3,8 +3,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use super::script::LocalSnapshotBatch;
 use super::script_state::{ScriptState, interpolate_fields, schema_identity};
 use super::{
-    EcsIrReplicationStatus, NetworkEntityId, NetworkEntityMappings, ReplicationBridgeSession, network_identity,
-    network_time,
+    NetworkEntityId, NetworkEntityMappings, ReplicationBridgeSession, ReplicationStatus, network_identity, network_time,
 };
 use crate::core::net::{ConnectionId, SessionRole};
 use crate::interpolation::InterpolationConfig;
@@ -296,7 +295,7 @@ pub(crate) fn run(world: &mut World) {
             return false;
         }
         if world
-            .get_resource::<EcsIrReplicationStatus>()
+            .get_resource::<ReplicationStatus>()
             .is_none_or(|status| !status.current_peer_ready(&bridge, track.peer))
         {
             return true;

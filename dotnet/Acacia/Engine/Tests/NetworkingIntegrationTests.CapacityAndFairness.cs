@@ -177,7 +177,7 @@ public sealed partial class NetworkingIntegrationTests
     [Fact]
     public void StateMachine_ClientIdentityPublishesWithConnectedEvent()
     {
-        var backend = new EcsIrFakeBackend();
+        var backend = new ReplicationFakeBackend();
         using var session = new NetSession(backend);
 
         session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
@@ -195,7 +195,7 @@ public sealed partial class NetworkingIntegrationTests
     [Fact]
     public void StateMachine_IdentityLossBeforePumpRecoversTerminally()
     {
-        var backend = new EcsIrFakeBackend { LocalIdentity = ConnectionId.None };
+        var backend = new ReplicationFakeBackend { LocalIdentity = ConnectionId.None };
         using var session = new NetSession(backend);
 
         session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
@@ -216,7 +216,7 @@ public sealed partial class NetworkingIntegrationTests
     [Fact]
     public void StateMachine_DroppedConnectedEventReconcilesClientIdentity()
     {
-        var backend = new EcsIrFakeBackend();
+        var backend = new ReplicationFakeBackend();
         using var session = new NetSession(backend);
 
         session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
@@ -233,7 +233,7 @@ public sealed partial class NetworkingIntegrationTests
     [Fact]
     public void StateMachine_DroppedDisconnectEventClearsClientIdentity()
     {
-        var backend = new EcsIrFakeBackend();
+        var backend = new ReplicationFakeBackend();
         using var session = new NetSession(backend);
 
         session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
@@ -253,16 +253,16 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     [Fact]
-    public void EcsIrBridge_DefaultWorldSessionSynchronizesTransportLifecycleAndBatches()
+    public void ReplicationBridge_DefaultWorldSessionSynchronizesTransportLifecycleAndBatches()
     {
-        var backend = new EcsIrFakeBackend();
-        var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
+        var backend = new ReplicationFakeBackend();
+        var bridge = new FakeReplicationBridge();
+        using var session = new NetSession(backend, allowsNativeQuic: true, replicationBridge: bridge);
 
         session.StartServer(WebSocketServer(7777));
 
-        (EcsIrBridgeRole role, ulong firstGeneration) = Assert.Single(bridge.Transitions);
-        Assert.Equal(EcsIrBridgeRole.Server, role);
+        (ReplicationBridgeRole role, ulong firstGeneration) = Assert.Single(bridge.Transitions);
+        Assert.Equal(ReplicationBridgeRole.Server, role);
         Assert.NotEqual(0UL, firstGeneration);
         Assert.Contains((bridge.MessageTypeId, ChannelKind.ReliableOrdered), backend.RegisteredSendTypes);
         Assert.Contains((bridge.MessageTypeId, ChannelKind.ReliableOrdered), backend.RegisteredReceiveTypes);
@@ -296,20 +296,20 @@ public sealed partial class NetworkingIntegrationTests
 
         session.Stop();
         Assert.Equal(2, bridge.Transitions.Count);
-        Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[1].Role);
+        Assert.Equal(ReplicationBridgeRole.Offline, bridge.Transitions[1].Role);
         Assert.True(bridge.Transitions[1].Generation > firstGeneration);
 
         session.StartServer(WebSocketServer(7778));
-        Assert.Equal(EcsIrBridgeRole.Server, bridge.Transitions[^1].Role);
+        Assert.Equal(ReplicationBridgeRole.Server, bridge.Transitions[^1].Role);
         Assert.True(bridge.Transitions[^1].Generation > bridge.Transitions[^2].Generation);
     }
 
     [Fact]
-    public void EcsIrBridge_BackpressureRetriesTheHeadBatchInOrder()
+    public void ReplicationBridge_BackpressureRetriesTheHeadBatchInOrder()
     {
-        var backend = new EcsIrFakeBackend();
-        var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
+        var backend = new ReplicationFakeBackend();
+        var bridge = new FakeReplicationBridge();
+        using var session = new NetSession(backend, allowsNativeQuic: true, replicationBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -337,11 +337,11 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     [Fact]
-    public void EcsIrBridge_DisconnectBackpressureRetainsTheRequest()
+    public void ReplicationBridge_DisconnectBackpressureRetainsTheRequest()
     {
-        var backend = new EcsIrFakeBackend();
-        var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
+        var backend = new ReplicationFakeBackend();
+        var bridge = new FakeReplicationBridge();
+        using var session = new NetSession(backend, allowsNativeQuic: true, replicationBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -360,11 +360,11 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     [Fact]
-    public void EcsIrBridge_InboundBackpressureRetainsCurrentAndLaterRecords()
+    public void ReplicationBridge_InboundBackpressureRetainsCurrentAndLaterRecords()
     {
-        var backend = new EcsIrFakeBackend();
-        var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
+        var backend = new ReplicationFakeBackend();
+        var bridge = new FakeReplicationBridge();
+        using var session = new NetSession(backend, allowsNativeQuic: true, replicationBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -396,11 +396,11 @@ public sealed partial class NetworkingIntegrationTests
     }
 
     [Fact]
-    public void EcsIrBridge_SaturatedInboundPeerDoesNotBlockHealthyPeer()
+    public void ReplicationBridge_SaturatedInboundPeerDoesNotBlockHealthyPeer()
     {
-        var backend = new EcsIrFakeBackend();
-        var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
+        var backend = new ReplicationFakeBackend();
+        var bridge = new FakeReplicationBridge();
+        using var session = new NetSession(backend, allowsNativeQuic: true, replicationBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(7);
         backend.QueueConnected(8);

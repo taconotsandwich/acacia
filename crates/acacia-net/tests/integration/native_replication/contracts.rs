@@ -53,11 +53,11 @@ fn shared_contract_replicates_between_native_and_managed_storage_with_different_
 
     let entity = native.spawn(120, false);
     let transport = bridge();
-    let mut server = EcsIrServerReplication::new();
+    let mut server = ServerReplication::new();
     emit(&mut server, &mut native, &transport);
     let batch = take_batch(&transport);
     let network_entity = native.world.resource::<NetworkEntityRegistry>().id_for(entity).unwrap();
-    let mut client = EcsIrClientReplication::default();
+    let mut client = ClientReplication::default();
     client.apply_snapshot(&mut managed, PEER, &catalog, &batch).unwrap();
     let replica = managed
         .resource::<NetworkEntityMappings>()
@@ -72,7 +72,7 @@ fn shared_contract_replicates_between_native_and_managed_storage_with_different_
 
     let mut target = Fixture::new(false);
     let reverse_transport = bridge();
-    let mut reverse_server = EcsIrServerReplication::new();
+    let mut reverse_server = ServerReplication::new();
     let report = reverse_server
         .emit(
             &mut managed,
@@ -85,7 +85,7 @@ fn shared_contract_replicates_between_native_and_managed_storage_with_different_
     assert!(report.terminal_failures().is_empty(), "{report:?}");
     let reverse_batch = take_batch(&reverse_transport);
     let reverse_id = managed.resource::<NetworkEntityRegistry>().id_for(replica).unwrap();
-    let mut reverse_client = EcsIrClientReplication::default();
+    let mut reverse_client = ClientReplication::default();
     reverse_client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &reverse_batch)
         .unwrap();

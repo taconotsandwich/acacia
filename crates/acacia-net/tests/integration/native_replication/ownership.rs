@@ -1,6 +1,6 @@
 use super::*;
 use acacia_net::authority::NetworkOwner;
-use acacia_net::replication::EcsIrEntityOwner;
+use acacia_net::replication::NetworkEntityOwner;
 use std::num::NonZeroU64;
 
 fn owner(world: &World, entity: Entity) -> Option<ConnectionId> {
@@ -58,8 +58,8 @@ fn native_and_mixed_worlds_replicate_owner_transfers_without_script_mutations() 
         let mut target = Fixture::new(mixed);
         let entity = source.spawn(100, mixed);
         let bridge = bridge();
-        let mut server = EcsIrServerReplication::new();
-        let mut client = EcsIrClientReplication::default();
+        let mut server = ServerReplication::new();
+        let mut client = ClientReplication::default();
         source.world.add_component(entity, NetworkOwner(ConnectionId(u64::MAX)));
         emit(&mut server, &mut source, &bridge);
         let initial = take_batch(&bridge);
@@ -80,7 +80,7 @@ fn native_and_mixed_worlds_replicate_owner_transfers_without_script_mutations() 
             let update = take_batch(&bridge);
             assert!(update.scripts().is_empty());
             assert!(update.spawns().is_empty());
-            assert_eq!(update.owners(), &[EcsIrEntityOwner::new(id, next).unwrap()]);
+            assert_eq!(update.owners(), &[NetworkEntityOwner::new(id, next).unwrap()]);
             client
                 .apply_snapshot(&mut target.world, PEER, &target.catalog, &update)
                 .unwrap();
@@ -97,7 +97,7 @@ fn ownership_backpressure_retries_and_late_join_observes_current_owner() {
     let mut source = Fixture::new(false);
     let entity = source.spawn(100, false);
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
+    let mut server = ServerReplication::new();
     emit(&mut server, &mut source, &bridge);
     let initial = take_batch(&bridge);
     let id = initial.spawns()[0];
@@ -122,7 +122,7 @@ fn ownership_backpressure_retries_and_late_join_observes_current_owner() {
     let update = take_batch(&bridge);
     assert_eq!(
         update.owners(),
-        &[EcsIrEntityOwner::new(id, Some(ConnectionId(u64::MAX))).unwrap()]
+        &[NetworkEntityOwner::new(id, Some(ConnectionId(u64::MAX))).unwrap()]
     );
 
     let late = ConnectionId(8);
@@ -140,11 +140,11 @@ fn ownership_backpressure_retries_and_late_join_observes_current_owner() {
     let lease = bridge.lease_outbound_into(&mut bytes).unwrap().unwrap();
     assert_eq!(lease.peer, late);
     bridge.complete_outbound(lease.id, true).unwrap();
-    let EcsIrMessage::Snapshot(batch) = decode_ecs_ir_message(&bytes).unwrap() else {
+    let ReplicationMessage::Snapshot(batch) = decode_replication_message(&bytes).unwrap() else {
         panic!("expected snapshot")
     };
     let mut target = Fixture::new(false);
-    let mut client = EcsIrClientReplication::default();
+    let mut client = ClientReplication::default();
     client
         .apply_snapshot(&mut target.world, late, &target.catalog, &batch)
         .unwrap();
@@ -162,8 +162,8 @@ fn unknown_ownership_target_rejects_the_whole_script_batch() {
     let mut target = Fixture::new(false);
     let entity = source.spawn(100, false);
     let bridge = bridge();
-    let mut server = EcsIrServerReplication::new();
-    let mut client = EcsIrClientReplication::default();
+    let mut server = ServerReplication::new();
+    let mut client = ClientReplication::default();
     emit(&mut server, &mut source, &bridge);
     let initial = take_batch(&bridge);
     let id = initial.spawns()[0];
@@ -177,7 +177,7 @@ fn unknown_ownership_target_rejects_the_whole_script_batch() {
     emit(&mut server, &mut source, &bridge);
     let update = take_batch(&bridge)
         .with_owners(vec![
-            EcsIrEntityOwner::new(NetworkEntityId::new(u64::MAX).unwrap(), Some(PEER)).unwrap(),
+            NetworkEntityOwner::new(NetworkEntityId::new(u64::MAX).unwrap(), Some(PEER)).unwrap(),
         ])
         .unwrap();
     assert!(
@@ -201,11 +201,11 @@ fn a_reserved_entity_takes_the_owner_of_the_snapshot_that_spawns_it() {
         .resource_mut::<NetworkEntityMappings>()
         .reserve(PEER, id, entity)
         .unwrap();
-    let batch = EcsIrSnapshotBatch::new(NonZeroU64::MIN, Default::default(), vec![id], vec![], vec![], vec![])
+    let batch = SnapshotBatch::new(NonZeroU64::MIN, Default::default(), vec![id], vec![], vec![], vec![])
         .unwrap()
-        .with_owners(vec![EcsIrEntityOwner::new(id, Some(PEER)).unwrap()])
+        .with_owners(vec![NetworkEntityOwner::new(id, Some(PEER)).unwrap()])
         .unwrap();
-    let mut client = EcsIrClientReplication::default();
+    let mut client = ClientReplication::default();
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &batch)
         .unwrap();
