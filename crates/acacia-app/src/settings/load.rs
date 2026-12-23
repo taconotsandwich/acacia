@@ -8,10 +8,10 @@ use std::path::Path;
 
 use super::SettingsRegistry;
 use super::files::SettingsScope;
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-use super::files::scan_authored_settings_dir_report;
 #[cfg(feature = "std")]
-use super::files::scan_settings_dir_report;
+use super::files::{SettingsFile, SettingsScan, scan_settings_dir_report};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::files::{is_authoring_only_settings, scan_authored_settings_dir_report};
 use acacia_binary::Table;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -32,11 +32,6 @@ impl SettingsLoadReport {
         self.errors.join("; ")
     }
 
-    #[cfg(feature = "std")]
-    fn extend(&mut self, other: Self) {
-        self.errors.extend(other.errors);
-    }
-
     fn log_errors(&self) {
         for error in &self.errors {
             tracing::warn!("{error}");
@@ -49,31 +44,46 @@ impl SettingsLoadReport {
 #[cfg(feature = "std")]
 pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) -> SettingsLoadReport {
     let scan = scan_settings_dir_report(project_path);
-    load_scanned_settings(world, scan)
+    load_scanned_settings(world, scan).err().unwrap_or_default()
 }
 
-/// Load authored project settings for editor play and inspection.
+/// Load the authored settings of the project at `project_path` into a game's
+/// world, as a built player loads the ones its build staged: every file of
+/// a runtime scope but those only authoring tools read
+/// ([`is_authoring_only_settings`]), each by the provider of its scope.
+/// Returns the files it applied, or, when it applied none, why.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub fn load_all_authored_settings(world: &mut acacia_ecs::World, project_path: &Path) -> SettingsLoadReport {
-    let scan = scan_authored_settings_dir_report(project_path);
+pub fn load_authored_runtime_settings(
+    world: &mut acacia_ecs::World,
+    project_path: &Path,
+) -> Result<Vec<SettingsFile>, SettingsLoadReport> {
+    let mut scan = scan_authored_settings_dir_report(project_path);
+    scan.files
+        .retain(|file| !is_authoring_only_settings(file.scope, &file.key));
     load_scanned_settings(world, scan)
 }
 
 #[cfg(feature = "std")]
-fn load_scanned_settings(world: &mut acacia_ecs::World, scan: super::files::SettingsScan) -> SettingsLoadReport {
-    let mut report = SettingsLoadReport { errors: scan.errors };
-    if !report.is_success() {
-        report.log_errors();
-        return report;
-    }
-    report.extend(load_matching_settings_tables(
-        world,
-        scan.files
-            .into_iter()
-            .map(|file| (Some(file.scope), file.key, file.data)),
-    ));
+fn load_scanned_settings(
+    world: &mut acacia_ecs::World,
+    scan: SettingsScan,
+) -> Result<Vec<SettingsFile>, SettingsLoadReport> {
+    let report = if scan.errors.is_empty() {
+        load_matching_settings_tables(
+            world,
+            scan.files
+                .iter()
+                .map(|file| (Some(file.scope), file.key.clone(), file.data.clone())),
+        )
+    } else {
+        SettingsLoadReport { errors: scan.errors }
+    };
     report.log_errors();
-    report
+    if report.is_success() {
+        Ok(scan.files)
+    } else {
+        Err(report)
+    }
 }
 
 /// Load parsed settings tables and apply them to the world using the

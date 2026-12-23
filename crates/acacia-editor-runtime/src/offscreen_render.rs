@@ -75,7 +75,8 @@ fn load_world(
     }
     project_config::mount_project_imports(app, project_root)?;
     failed_loads::collect_each_frame(app);
-    acacia_app::load_all_authored_settings(&mut app.world, project_root);
+    acacia_app::load_authored_runtime_settings(&mut app.world, project_root)
+        .map_err(|report| PlayError::backend(format!("failed to load settings: {}", report.summary())))?;
     composition
         .apply_renderers(app)
         .map_err(|error| PlayError::backend(format!("failed to merge the project's camera renderers: {error}")))?;

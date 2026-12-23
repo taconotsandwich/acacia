@@ -19,10 +19,10 @@ pub use files::{SettingsDecodeError, SettingsScope, decode_settings_table};
 pub use files::{SettingsFile, SettingsScanError, scan_settings_dir};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use files::{is_authoring_only_settings, scan_authored_settings_dir};
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use load::load_all_authored_settings;
 #[cfg(feature = "std")]
 pub use load::load_all_settings;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use load::load_authored_runtime_settings;
 pub use load::{SettingsLoadReport, load_scoped_settings_tables, load_settings_tables};
 
 /// Field type used by the settings UI to select the appropriate widget.

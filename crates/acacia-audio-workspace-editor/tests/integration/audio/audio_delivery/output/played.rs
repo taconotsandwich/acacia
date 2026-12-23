@@ -23,8 +23,8 @@ fn booted(project: &Path) -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
-    let report = acacia_app::load_all_authored_settings(&mut app.world, project);
-    assert!(report.is_success(), "{}", report.summary());
+    acacia_app::load_authored_runtime_settings(&mut app.world, project)
+        .unwrap_or_else(|report| panic!("{}", report.summary()));
     app.world.resource_mut::<AudioMixerSettings>().output_mode = AudioOutputMode::Manual;
     app.add_plugin(AudioPlugin);
     app

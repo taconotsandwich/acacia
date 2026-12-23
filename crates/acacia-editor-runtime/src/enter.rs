@@ -188,31 +188,8 @@ impl RuntimePlayBackend {
             // `settings/project/*.acaciadata` picks the edits up at play start. This
             // publishes registered tags, separate render and physics layer names,
             // collision presets, input action maps, and physics configuration.
-            let mut settings = acacia_app::scan_authored_settings_dir(project_root)
-                .map_err(|error| PlayError::backend(format!("failed to scan settings: {error}")))?;
-            // Persistence is consumed by the persistence package's play setup,
-            // just as the player build consumes it into runtime.bin instead of
-            // staging it. The testing settings are the test runner's alone, and
-            // the build does not stage them either.
-            settings.retain(|file| {
-                !matches!(
-                    (file.scope, file.key.as_str()),
-                    (acacia_app::SettingsScope::Player, "persistence")
-                        | (acacia_app::SettingsScope::Project, "testing")
-                )
-            });
-            let loaded = acacia_app::load_scoped_settings_tables(
-                &mut app.world,
-                settings
-                    .iter()
-                    .map(|file| (file.scope, file.key.clone(), file.data.clone())),
-            );
-            if !loaded.is_success() {
-                return Err(PlayError::backend(format!(
-                    "failed to load settings: {}",
-                    loaded.summary()
-                )));
-            }
+            let settings = acacia_app::load_authored_runtime_settings(&mut app.world, project_root)
+                .map_err(|report| PlayError::backend(format!("failed to load settings: {}", report.summary())))?;
             // The packages start here, as they do in the built player: the
             // game's audio output opens once the authored settings are in,
             // because the output configuration is fixed when the device opens.

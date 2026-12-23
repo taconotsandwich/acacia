@@ -68,7 +68,7 @@ pub use settings::{
 #[cfg(feature = "std")]
 pub use settings::{SettingsScanError, load_all_settings, scan_settings_dir};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use settings::{load_all_authored_settings, scan_authored_settings_dir};
+pub use settings::{load_authored_runtime_settings, scan_authored_settings_dir};
 pub use time::{ClockError, ClockId, ClockIdError, ClockState, Time};
 
 fn update_time_system(mut time: ResMut<Time>) {

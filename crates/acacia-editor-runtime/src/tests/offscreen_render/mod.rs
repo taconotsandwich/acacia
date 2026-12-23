@@ -4,6 +4,70 @@ use std::sync::{
 };
 
 use super::*;
+use crate::test_support::{write_test_manifest, write_test_setting};
+
+/// A project whose player settings ask for 30 frames a second, beside the
+/// persistence and testing settings only authoring tools read.
+fn project_with_authoring_only_settings() -> tempfile::TempDir {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &[], "");
+    for (path, content) in [
+        ("settings/player/player.acaciadata", "target_frame_rate = 30\n"),
+        ("settings/player/persistence.acaciadata", "max_save_slots = 3\n"),
+        (
+            "settings/project/testing.acaciadata",
+            "json_report = \"ci/results.json\"\n",
+        ),
+    ] {
+        write_test_setting(project.path(), path, content);
+    }
+    project
+}
+
+/// The app a world of the project at `project` is drawn in, loaded as
+/// offscreen render loads it.
+fn offscreen_world(project: &Path) -> Result<App, PlayError> {
+    crate::initialize_editor_registry();
+    let mut app = crate::RuntimePlayBackend::build_app();
+    let composition = PlayerComposition::new(
+        Vec::new(),
+        acacia_loader::RendererManifest::default(),
+        acacia_runtime::PlayerOutput::Headless,
+    );
+    load_world(
+        &mut app,
+        &composition,
+        &acacia_editor_play::backend_contract::minimal_world(),
+        project,
+    )?;
+    Ok(app)
+}
+
+#[test]
+fn offscreen_world_loads_the_projects_settings_beside_authoring_only_ones() {
+    let project = project_with_authoring_only_settings();
+
+    let app = offscreen_world(project.path()).unwrap();
+
+    assert_eq!(app.world.resource::<acacia_app::PlayerSettings>().target_frame_rate, 30);
+}
+
+/// Settings that do not load fail the frame, as they fail Play, instead of
+/// drawing the world with none of them.
+#[test]
+fn offscreen_world_refuses_settings_that_do_not_load() {
+    let project = project_with_authoring_only_settings();
+    write_test_setting(project.path(), "settings/project/unowned.acaciadata", "value = 1\n");
+
+    let error = offscreen_world(project.path())
+        .err()
+        .expect("settings without a provider fail the frame");
+
+    assert_eq!(
+        error.to_string(),
+        "failed to load settings: Cannot load settings 'unowned': no registered settings provider owns that key"
+    );
+}
 
 fn app_with_shutdown_counter(counter: Arc<AtomicUsize>) -> App {
     let mut app = App::new();

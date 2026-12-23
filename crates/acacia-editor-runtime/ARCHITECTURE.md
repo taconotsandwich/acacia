@@ -30,7 +30,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | `RuntimePlayBackend`, its builders and test accessors |
-| `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application (without the `persistence` and `testing` files a build does not stage), and staging `[bundle]` plus `[build.native.<id>]` host outputs |
+| `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application (`acacia_app::load_authored_runtime_settings`, which the world of `offscreen_render` loads through too; both fail when the settings do not load), and staging `[bundle]` plus `[build.native.<id>]` host outputs |
 | `host_inspection` | The host's inspection providers and each session's registry |
 | `session`, `live_world`, `world_node`, `node_hierarchy` | `PlaySession`, the running world as the editor reads it, live edits |
 | `app_stack`, `logs`, `script_command`, `script_reload` | Scripting install, console capture, field commands, reloads |
