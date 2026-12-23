@@ -113,8 +113,6 @@ struct SpanEntry {
     name: SpanName,
     start: Instant,
     depth: u32,
-    #[cfg(feature = "profiler-tracy")]
-    tracy: Option<tracy_client::Span>,
 }
 
 struct BufferedSpan {
@@ -376,8 +374,6 @@ pub fn begin(name: &str) -> u32 {
         return 0;
     }
     let started = Instant::now();
-    #[cfg(feature = "profiler-tracy")]
-    let tracy = crate::tracy::begin(name);
     THREAD_STATE.with(|state| {
         let mut state = state.borrow_mut();
         let stored = SpanName::from_str(&mut state.interner, name);
@@ -386,8 +382,6 @@ pub fn begin(name: &str) -> u32 {
             name: stored,
             start: started,
             depth,
-            #[cfg(feature = "profiler-tracy")]
-            tracy,
         });
         depth
     })
@@ -399,8 +393,6 @@ pub fn begin_static(name: &'static str) -> u32 {
         return 0;
     }
     let started = Instant::now();
-    #[cfg(feature = "profiler-tracy")]
-    let tracy = crate::tracy::begin(name);
     THREAD_STATE.with(|state| {
         let mut state = state.borrow_mut();
         let stored = SpanName::from_static(&mut state.interner, name);
@@ -409,8 +401,6 @@ pub fn begin_static(name: &'static str) -> u32 {
             name: stored,
             start: started,
             depth,
-            #[cfg(feature = "profiler-tracy")]
-            tracy,
         });
         depth
     })
@@ -429,8 +419,6 @@ pub fn end() {
             return;
         };
         let elapsed = completed.duration_since(entry.start);
-        #[cfg(feature = "profiler-tracy")]
-        drop(entry.tracy);
         let start_us = state
             .frame_origin
             .map(|origin| entry.start.saturating_duration_since(origin).as_secs_f64() * 1_000_000.0)

@@ -381,8 +381,6 @@ impl PipelineCache {
     ) -> Result<T, GpuError> {
         let wait = gpu.wait_for_pipelines || WARMING.with(Cell::get);
         let start = Instant::now();
-        #[cfg(feature = "profiler-tracy")]
-        let _span = acacia_profiler::tracy::scope("pipeline readiness lookup");
         let result = compilation.get(wait);
         let mut data = core.lock().expect("pipeline cache poisoned");
         if matches!(result, Err(GpuError::PipelineNotReady)) {

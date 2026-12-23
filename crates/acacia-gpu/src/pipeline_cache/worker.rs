@@ -16,8 +16,6 @@ fn queue() -> &'static mpsc::Sender<Job> {
             .name("pipeline-compiler".into())
             .spawn(move || {
                 for job in receiver {
-                    #[cfg(feature = "profiler-tracy")]
-                    let _span = acacia_profiler::tracy::scope("background pipeline compile queue");
                     job();
                 }
             })

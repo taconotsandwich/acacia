@@ -160,8 +160,6 @@ pub fn warm_scene(world: &mut World) -> Result<(), SceneWarmupError> {
     if world.get_resource::<GpuDevice>().is_none() {
         return Ok(());
     }
-    #[cfg(feature = "profiler-tracy")]
-    let _span = acacia_profiler::tracy::scope("scene pipeline warm-up");
     let start = Instant::now();
     let before = world.resource::<GpuDevice>().pipeline_cache().statistics();
     let mut synchronize = crate::systems::sync_referenced_material_assets.into_system();

@@ -126,8 +126,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `RENDER3D_VARIANT_SETS`) and the `shader_source` helpers; on in the
   `-shader-aot` crates and dev-dependency edges.
 - `profiler-gpu` turns on `acacia-render/profiler-gpu` (on through the
-  rendering editors); `profiler-tracy` adds a Tracy scope around
-  `warm_scene`, and no workspace crate turns it on.
+  rendering editors).
 
 ## Testing
 

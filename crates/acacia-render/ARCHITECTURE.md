@@ -128,7 +128,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `parallel`: `acacia-ecs/parallel` for concurrent pass recording through `ReadyExecutor`.
 - `authoring`: TOML and project renderer compilation; tooling only.
 - `shader-authoring`: `shader_registry`, for the `-shader-aot` crates.
-- `profiler`, `profiler-gpu`, `profiler-tracy`, `profiler-tracy-gpu`: per-pass GPU timing, Tracy zones.
+- `profiler`, `profiler-gpu`: per-pass GPU timing.
 - `server` to `acacia-gpu` and `acacia-gizmos`; `dimension-2d`, `dimension-3d` to `acacia-ecs` and `acacia-zone`.
 
 ## Testing

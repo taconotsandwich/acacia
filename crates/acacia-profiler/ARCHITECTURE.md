@@ -2,7 +2,7 @@
 
 The engine's CPU and GPU frame profiler data model: per-thread scopes,
 counters and gauges, the per-frame record and its ring buffer, the
-editor snapshot, and optional bridges to Chrome Trace JSON, Tracy and
+editor snapshot, and optional bridges to Chrome Trace JSON and
 `tracing`.
 
 Package: `acacia-core`. Zone: runtime.
@@ -32,8 +32,6 @@ Package: `acacia-core`. Zone: runtime.
 | `state` | `FrameCollector`, `ProfilerState` |
 | `trace_export` (`export`) | `export_chrome_trace` |
 | `gpu` (`profiler-gpu`) | `GpuFrameTimings`, `timestamp_delta` |
-| `tracy` (`profiler-tracy`) | Tracy switch, `frame_mark`, `scope`, `TracyScope` |
-| `tracy_gpu` (`profiler-tracy-gpu`) | `TracyGpuContext`, `TracyGpuFrame`, `TracyGpuSpan` |
 | `tracing_layer` (`tracing-layer`) | `ProfilerTracingLayer` |
 | `src/script.rs` | Empty opt-in script surface (scripts use `Profiler` through `acacia-script-rs`) |
 
@@ -79,42 +77,37 @@ attached by frame number. The editor reads `snapshot` or
 5. `timestamp_delta` honours the reported counter width and returns
    `None` for a delta of half the range or more, or a backwards counter
    of unknown width, so a wrap or reset never becomes invented time.
-6. The Tracy switch is separate from the recording switch; a live Tracy
-   scope ends even when Tracy reporting is turned off inside it.
-7. No `unsafe` code (`forbid(unsafe_code)`).
+6. No `unsafe` code (`forbid(unsafe_code)`).
 
 ## Dependencies
 
 - No workspace crates. External: `serde`; `serde_json` with `export`;
-  `tracing` and `tracing-subscriber` with `tracing-layer`;
-  `tracy-client` with `profiler-tracy`; `web-time` on `wasm32`.
+  `tracing` and `tracing-subscriber` with `tracing-layer`; `web-time`
+  on `wasm32`.
 - `acacia-ui-api` reaches it through `acacia-ecs`, and
   `dependency_contract` (`ui_api_depends_only_on_shared_descriptors`)
   limits that crate's first-party closure to a set that includes this
   crate, so a first-party dependency here breaks that check.
 - Dependents: `acacia-ecs` and `acacia-app` behind their `profiler`
-  features, `acacia-render` (which forwards the GPU and Tracy features),
-  `acacia-gpu`, `acacia-material`, `acacia-tween`, `acacia-inspection`
-  (whose `profiler` feature turns on `export`), `acacia-runtime`,
-  `acacia-script-host`, `acacia-scripting-ffi`, the editor crates and
-  `acacia`.
+  features, `acacia-render` (which forwards the GPU feature),
+  `acacia-tween`, `acacia-inspection` (whose `profiler` feature turns on
+  `export`), `acacia-runtime`, `acacia-script-host`,
+  `acacia-scripting-ffi`, the editor crates and `acacia`.
 
 ## Features
 
-- `profiler` (default): gates no code here; the GPU and Tracy features
-  imply it, and dependents key their own `profiler` features on it.
-- `profiler-gpu`, `profiler-tracy`, `profiler-tracy-gpu`: the `gpu`,
-  `tracy` and `tracy_gpu` modules; with `profiler-tracy` every recorded
-  scope also opens a Tracy span.
+- `profiler` (default): gates no code here; `profiler-gpu` implies it,
+  and dependents key their own `profiler` features on it.
+- `profiler-gpu`: the `gpu` module.
 - `export`: `trace_export`. `tracing-layer`: `tracing_layer`.
 
 ## Testing
 
 - `src/tests/`: one directory per module (`config`, `data`, `gpu`,
-  `scope`, `snapshot`, `state`, `trace_export`, `tracy_gpu`); `snapshot`
-  and `trace_export` pin their output with `insta` snapshots.
+  `scope`, `snapshot`, `state`, `trace_export`); `snapshot` and
+  `trace_export` pin their output with `insta` snapshots.
 - `breadth.acacia-profiler` runs the default features.
-- `isolation.profiler-tracy-tests` runs the library tests with every
+- `isolation.profiler-feature-tests` runs the library tests with every
   feature.
 
 ## Entry points

@@ -106,9 +106,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-rhi` and one or two backends per target; `acacia-core`, `acacia-ecs`, `acacia-app`;
-  `acacia-profiler` with `profiler-tracy`. External: `bytemuck`, `thiserror`, `pollster`; `web-time` and
-  `web-sys` on wasm32.
+- `acacia-rhi` and one or two backends per target; `acacia-core`, `acacia-ecs`, `acacia-app`.
+  External: `bytemuck`, `thiserror`, `pollster`; `web-time` and `web-sys` on wasm32.
 - `dependency_contract` keeps `acacia-zone` off it (`zone_core_forbids`).
 - Dependents: about fifty crates, among them `acacia-render`,
   `acacia-render3d`, `acacia-shader`, `acacia-material`, `acacia-ui`,
@@ -126,7 +125,6 @@ Package: `acacia-rendering`. Zone: runtime.
   that `acacia-video-vulkan` never turns it on.
 - `editor-backend`: `wgpu-alternative` plus `new_with_backend_factory`,
   so editor renderers and their Play children select the same backend set.
-- `profiler-tracy`: spans around pipeline compilation and readiness.
 
 ## Testing
 

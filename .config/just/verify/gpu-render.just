@@ -25,14 +25,14 @@ gpu-render-execute:
 gpu-render-phase-gate:
     cargo test -p acacia-render --test integration --locked -- render_graph_phase_gate::
 
-# native timestamp collector and optional Tracy reporting
+# native timestamp collector
 [private, group("gpu")]
 [metadata("id=gpu.render-timestamps", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render-timestamps:
-    cargo test --locked -p acacia-render --lib --features profiler-tracy-gpu,parallel -j2 gpu_profiler::native_tests:: --
+    cargo test --locked -p acacia-render --lib --features profiler-gpu,parallel -j2 gpu_profiler::native_tests:: --
 
 # Passes sampling the depth a multisampled pass drew
 [private, group("gpu")]

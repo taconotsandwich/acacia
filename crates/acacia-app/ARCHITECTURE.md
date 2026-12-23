@@ -127,9 +127,9 @@ host calls `shutdown`.
 - `std` (default): file settings, wall-clock time, guarded frames,
   `LaunchValuesState::read_env`.
 - `authoring`: authored settings files and schema types, with `toml`.
-- `console`: `ConsolePlugin`. `profiler`, `profiler-gpu`,
-  `profiler-tracy`, `profiler-tracy-gpu`: `ProfilerPlugin` and the
-  matching `acacia-profiler` and `acacia-ecs` features.
+- `console`: `ConsolePlugin`. `profiler`, `profiler-gpu`:
+  `ProfilerPlugin` and the matching `acacia-profiler` and `acacia-ecs`
+  features.
 - `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`.
 - `native-plugin-dylib`, `native-plugin-embedded`, `hot-reload`: native
   plugin loading through `acacia-dylib`, off `wasm32`.

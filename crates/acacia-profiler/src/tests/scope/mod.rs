@@ -261,24 +261,3 @@ fn worker_samples_reach_the_thread_that_appends_them() {
         }]
     );
 }
-
-#[cfg(feature = "profiler-tracy")]
-#[test]
-fn live_tracy_scopes_do_not_accumulate_completed_worker_spans() {
-    let _guard = EnabledGuard::new(true);
-    crate::tracy::set_enabled(true);
-    std::thread::spawn(|| {
-        for _ in 0..10 {
-            let _span = crate::tracy::scope("record pass");
-        }
-        assert!(take_spans().is_empty());
-        begin("nested live scope");
-        crate::tracy::set_enabled(false);
-        end();
-        assert_eq!(take_spans().len(), 1);
-        THREAD_STATE.with(|state| assert!(state.borrow().span_stack.is_empty()));
-    })
-    .join()
-    .unwrap();
-    crate::tracy::set_enabled(false);
-}
