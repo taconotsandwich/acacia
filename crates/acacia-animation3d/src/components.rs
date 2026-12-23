@@ -37,6 +37,21 @@ pub use parameter_overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter};
 pub use playback::{MAX_OUTGOING_MONTAGES_PER_SLOT, MontageAssetState, OutgoingMontage};
 pub use state::{AnimationStateError, AnimatorState};
 
+/// Why a script could not bind an animation graph to a node's animator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum GraphInstanceError {
+    /// The node is dead or carries no [`Animator3D`].
+    #[error("the node has no Animator3D")]
+    MissingAnimator,
+    /// The graph reference is empty.
+    #[error("the animation graph reference is empty")]
+    EmptyGraph,
+    /// The asset table could not resolve the graph: there is no asset server,
+    /// the catalog has no such id, or it files the id under another type.
+    #[error("the animation graph could not be resolved")]
+    UnresolvedGraph,
+}
+
 // ---------------------------------------------------------------------------
 // SkeletonRef
 // ---------------------------------------------------------------------------

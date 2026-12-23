@@ -41,6 +41,7 @@ acacia-animation3d	Acacia.Engine	enum	AnimationSeekEvents			script
 acacia-animation3d	Acacia.Engine	enum	AnimationSync			script
 acacia-animation3d	Acacia.Engine	enum	AnimationUpdateMode			script
 acacia-animation3d	Acacia.Engine	enum	ChainIKSolver			script
+acacia-animation3d	Acacia.Engine	enum	GraphInstanceError			script
 acacia-animation3d	Acacia.Engine	enum	MontageSectionError			script
 acacia-animation3d	Acacia.Engine	enum	RagdollPhase			script
 acacia-animation3d	Acacia.Engine	enum	RagdollTransitionError			script
@@ -106,6 +107,7 @@ acacia-animation3d	Acacia.Engine	method	Animator3D	seek_state	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_bool	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_clock	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_float	self	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	set_graph_instance	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_int	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_lod_level	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_lod_mode	self	script
@@ -163,6 +165,9 @@ acacia-animation3d	Acacia.Engine	variant	AnimationUpdateMode	Fixed	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationUpdateMode	Frame	unit	script
 acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Ccd	unit	script
 acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Fabrik	unit	script
+acacia-animation3d	Acacia.Engine	variant	GraphInstanceError	EmptyGraph	unit	script
+acacia-animation3d	Acacia.Engine	variant	GraphInstanceError	MissingAnimator	unit	script
+acacia-animation3d	Acacia.Engine	variant	GraphInstanceError	UnresolvedGraph	unit	script
 acacia-animation3d	Acacia.Engine	variant	MontageSectionError	NotActive	unit	script
 acacia-animation3d	Acacia.Engine	variant	MontageSectionError	UnknownSection	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Animated	unit	script

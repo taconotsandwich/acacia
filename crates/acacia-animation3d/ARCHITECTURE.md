@@ -14,7 +14,7 @@ Package: `acacia-animation3d`. Zone: runtime.
   motion, IK, inertialization, motion matching, retargeting, bone LOD, clip streaming, rollback snapshots and inspection
   readings.
 - With `native-scripts`, gives Rust scripts the `Animator3D` calls that read past the animator (skeleton bones, root
-  motion, montage assets, ragdoll state) through `ScriptCtx`, running the engine code the C ABI runs.
+  motion, graph and montage assets, ragdoll state) through `ScriptCtx`, running the engine code the C ABI runs.
 - Holds no C ABI (`acacia-animation3d-ffi`), no source-file importer (`acacia-animation3d-import`,
   `acacia-model-import`) and no editor UI.
 
@@ -104,7 +104,8 @@ Package: `acacia-animation3d`. Zone: runtime.
     `SkinnedMeshGpuStore::prepare_static_morph` into one persistent buffer,
     published as a vertex override until weights clear.
 12. A script call reaches the world only through `ScriptCtx` and `AssetHandle`, which a plugin image may call: it reads
-    a loader handle's id, never its payload, and borrows the asset through the host's asset table.
+    a loader handle's id, never its payload, and borrows the asset through the host's asset table. `set_graph_instance`
+    binds the graph with `acacia_script_host::engine::store_loader_handle`, so the host makes and drops the handle.
 
 ## Dependencies
 
