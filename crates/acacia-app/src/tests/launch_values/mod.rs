@@ -150,6 +150,24 @@ fn set_if_unset_keeps_the_value_a_key_has() {
     }
 }
 
+#[test]
+fn set_all_if_unset_puts_every_value_under_the_ones_that_are_set() {
+    let mut values = LaunchValues::default();
+    set(&mut values, "net.listen", "from --set");
+    set(&mut values, "inspect.listen", "");
+
+    LaunchValuesState::of_mut(&mut values).set_all_if_unset(
+        ["data.dir", "inspect.listen", "net.connect", "net.listen"]
+            .map(|name| (key(name), format!("{name} from acacia.toml"))),
+    );
+
+    assert_eq!(values.get("data.dir"), Some("data.dir from acacia.toml"));
+    assert_eq!(values.get("inspect.listen"), Some(""));
+    assert_eq!(values.get("net.connect"), Some("net.connect from acacia.toml"));
+    assert_eq!(values.get("net.listen"), Some("from --set"));
+    assert!(drained(&mut values).is_empty());
+}
+
 #[cfg(feature = "std")]
 fn vars(vars: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
     vars.iter()
@@ -269,6 +287,35 @@ fn published_values_are_readable_and_drain_once_in_order() {
     assert!(!LaunchValuesState::of(&values).has_published());
     assert!(drained(&mut values).is_empty());
     assert_eq!(values.get("net.port"), Some("4001"));
+}
+
+#[test]
+fn published_values_are_taken_once_in_publish_order() {
+    let mut world = World::new();
+    assert!(LaunchValuesState::take_published(&mut world).is_empty());
+
+    world.insert_resource(LaunchValues::default());
+    assert!(LaunchValuesState::take_published(&mut world).is_empty());
+
+    let values = world.resource_mut::<LaunchValues>();
+    values.publish("net.bound.ws", "127.0.0.1:2").unwrap();
+    values.publish("net.bound.quic", "127.0.0.1:1").unwrap();
+    let lines: Vec<String> = LaunchValuesState::take_published(&mut world)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "acacia:published net.bound.ws=127.0.0.1:2",
+            "acacia:published net.bound.quic=127.0.0.1:1",
+        ]
+    );
+    assert!(LaunchValuesState::take_published(&mut world).is_empty());
+    assert_eq!(
+        world.resource::<LaunchValues>().get("net.bound.ws"),
+        Some("127.0.0.1:2")
+    );
 }
 
 #[test]

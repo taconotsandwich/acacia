@@ -1,4 +1,4 @@
-use acacia_app::{App, LaunchValues};
+use acacia_app::{App, LaunchValues, engine::LaunchValuesState};
 use acacia_loader::StartupWorldPaths;
 
 use crate::StartupError;
@@ -13,7 +13,7 @@ use crate::persistence::configure_persistence;
 use crate::{
     RuntimeConfig,
     asset_data::{discover_data_dir, mount_asset_data},
-    launch::{DATA_DIR, WORLD_STARTUP, add_packed_launch_values, launch_value},
+    launch::{DATA_DIR, WORLD_STARTUP, launch_value},
     project_time::configure_fixed_timestep,
     world_boot::load_startup_node,
 };
@@ -29,7 +29,7 @@ pub(crate) fn load_project(
         discover_data_dir(launch_value(&values, DATA_DIR).map(std::path::Path::new))
     });
     let (data_dir, mut config) = load_discovered_project(app, data_dir)?;
-    add_packed_launch_values(app.world.resource_mut::<LaunchValues>(), &config.launch);
+    LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>()).set_all_if_unset(config.launch.iter().cloned());
     // A dedicated server has no view, so it leaves the key that names one alone.
     #[cfg(not(feature = "server"))]
     {

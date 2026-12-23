@@ -167,7 +167,7 @@ fn an_argument_after_a_bare_inspect_is_still_read() {
 /// `net.listen=packed`, is under them.
 fn over_packed(mut values: LaunchValues) -> Option<String> {
     let packed = [(LaunchKey::new("net.listen").unwrap(), "packed".to_owned())];
-    add_packed_launch_values(&mut values, &packed);
+    LaunchValuesState::of_mut(&mut values).set_all_if_unset(packed);
     values.get("net.listen").map(str::to_owned)
 }
 
@@ -183,7 +183,7 @@ fn a_packed_value_counts_when_the_process_says_nothing_about_its_key() {
     let packed =
         [("net.listen", "a"), ("test.mode", "b")].map(|(key, value)| (LaunchKey::new(key).unwrap(), value.to_owned()));
     let mut both = values;
-    add_packed_launch_values(&mut both, &packed);
+    LaunchValuesState::of_mut(&mut both).set_all_if_unset(packed);
     for (key, value) in [
         ("net.listen", "a"),
         ("test.mode", "b"),
@@ -396,32 +396,6 @@ fn a_setting_is_trimmed_and_blank_means_unset() {
     assert_eq!(launch_value(&values, DATA_DIR), Some("/packed/data"));
     assert_eq!(launch_value(&values, "inspect.token"), None);
     assert_eq!(launch_value(&values, "inspect.listen"), None);
-}
-
-#[test]
-fn published_values_are_taken_once_in_publish_order() {
-    let mut world = World::new();
-    assert!(take_published(&mut world).is_empty());
-
-    world.insert_resource(LaunchValues::default());
-    assert!(take_published(&mut world).is_empty());
-
-    let values = world.resource_mut::<LaunchValues>();
-    values.publish("net.bound.ws", "127.0.0.1:2").unwrap();
-    values.publish("net.bound.quic", "127.0.0.1:1").unwrap();
-    let lines: Vec<String> = take_published(&mut world).iter().map(ToString::to_string).collect();
-    assert_eq!(
-        lines,
-        [
-            "acacia:published net.bound.ws=127.0.0.1:2",
-            "acacia:published net.bound.quic=127.0.0.1:1",
-        ]
-    );
-    assert!(take_published(&mut world).is_empty());
-    assert_eq!(
-        world.resource::<LaunchValues>().get("net.bound.ws"),
-        Some("127.0.0.1:2")
-    );
 }
 
 #[cfg(not(feature = "server"))]

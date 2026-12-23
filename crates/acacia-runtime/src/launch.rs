@@ -184,19 +184,6 @@ fn decode_query_component(raw: &str) -> Option<String> {
     String::from_utf8(decoded).ok()
 }
 
-/// Put the launch values a build packed, `[launch]` in acacia.toml, under the
-/// ones the process already has. A key that is set keeps its value, also a
-/// blank one, which is how a start turns a packed value off.
-///
-/// Every player calls this as soon as it has its config, before anything but
-/// [`DATA_DIR`] is read.
-pub(crate) fn add_packed_launch_values(values: &mut LaunchValues, packed: &[(LaunchKey, String)]) {
-    let state = LaunchValuesState::of_mut(values);
-    for (key, value) in packed {
-        state.set_if_unset(key.clone(), value.as_str());
-    }
-}
-
 /// The value of `key`, trimmed. A blank value means unset.
 #[cfg(any(not(target_arch = "wasm32"), feature = "remote-inspection"))]
 pub(crate) fn launch_value<'a>(values: &'a LaunchValues, key: &str) -> Option<&'a str> {
@@ -226,23 +213,9 @@ pub(crate) fn player_output(values: &LaunchValues, runs_headless: bool) -> Resul
 
 /// Print the values published since the last call, one line each.
 pub(crate) fn print_published(world: &mut World) {
-    for published in take_published(world) {
+    for published in LaunchValuesState::take_published(world) {
         print_line(&published);
     }
-}
-
-/// The values published since the last call, in publish order. A frame that
-/// published nothing only reads the resource.
-fn take_published(world: &mut World) -> Vec<PublishedValue> {
-    if !world
-        .get_resource::<LaunchValues>()
-        .is_some_and(|values| LaunchValuesState::of(&values).has_published())
-    {
-        return Vec::new();
-    }
-    LaunchValuesState::of_mut(world.resource_mut::<LaunchValues>())
-        .drain_published()
-        .collect()
 }
 
 /// A supervisor may close the stream while the process runs on, and `println!`

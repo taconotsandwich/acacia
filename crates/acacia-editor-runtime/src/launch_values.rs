@@ -28,10 +28,11 @@ pub(super) fn of_session(
         arguments.push(format!("--set={key}={}", given.value).into());
     }
     let mut values = acacia_runtime::launch_values(vars, arguments).map_err(refused)?;
-    let state = LaunchValuesState::of_mut(&mut values);
-    for (key, value) in project_config::launch_defaults(start.project_root)? {
-        state.set_if_unset(LaunchKey::new(&key).map_err(refused)?, value);
-    }
+    let defaults = project_config::launch_defaults(start.project_root)?
+        .into_iter()
+        .map(|(key, value)| Ok((LaunchKey::new(&key).map_err(refused)?, value)))
+        .collect::<Result<Vec<_>, PlayError>>()?;
+    LaunchValuesState::of_mut(&mut values).set_all_if_unset(defaults);
     Ok(values)
 }
 
@@ -39,17 +40,11 @@ fn refused(error: LaunchValueError) -> PlayError {
     PlayError::backend(error.to_string())
 }
 
-/// The values the game published since the last call, in publish order. A
-/// frame that published nothing only reads the resource.
+/// The values the game published since the last call, in publish order, as the
+/// editor takes them.
 pub(super) fn take_published(world: &mut World) -> Vec<PlayLaunchValue> {
-    if !world
-        .get_resource::<LaunchValues>()
-        .is_some_and(|values| LaunchValuesState::of(&values).has_published())
-    {
-        return Vec::new();
-    }
-    LaunchValuesState::of_mut(world.resource_mut::<LaunchValues>())
-        .drain_published()
+    LaunchValuesState::take_published(world)
+        .into_iter()
         .map(|published| PlayLaunchValue::new(published.key.as_str(), published.value))
         .collect()
 }
