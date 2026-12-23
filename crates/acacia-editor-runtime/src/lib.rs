@@ -32,6 +32,7 @@ mod enter;
 mod failed_loads;
 mod host_inspection;
 pub mod imported_assets;
+mod launch_values;
 mod live_world;
 mod logs;
 // In-process plugin loading: the only path that needs the script ABI.

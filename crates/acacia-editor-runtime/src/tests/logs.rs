@@ -7,7 +7,9 @@ use super::*;
 fn logging_session() -> (tempfile::TempDir, RuntimePlayBackend, LogCollectorSender) {
     let project = no_package_project();
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&node_world_at(10.0), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&node_world_at(10.0), project.path()))
+        .unwrap();
     let (sender, receiver) = LogCollector::channel();
     let session = backend.session.as_mut().unwrap();
     session.app.add_plugin(ConsolePlugin);

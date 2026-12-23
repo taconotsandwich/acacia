@@ -3,13 +3,12 @@ use crate::test_support::world_view::TestWorldView;
 use crate::world_view::extensions::WorldViewImportStore;
 use acacia_asset::{FailedLoad, ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
-use acacia_editor::play::{PlayError, PlayFailedLoad, PlayModeBackend, PlayStepResult, PlayViewport};
+use acacia_editor::play::{PlayError, PlayFailedLoad, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus};
 use acacia_loader::{ArtifactReader, AssetError, AssetEvent};
 use acacia_node::NodeFile;
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::path::Path;
 use std::sync::Arc;
 
 impl Fixture {
@@ -220,7 +219,8 @@ impl PlayModeBackend for FailingGame {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.active = true;
         self.world = Some(world.clone());
         Ok(PlayStepResult::default())
@@ -229,8 +229,8 @@ impl PlayModeBackend for FailingGame {
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
             failed_loads: std::mem::take(&mut self.failed),
+            ..PlayStepResult::default()
         })
     }
 

@@ -40,7 +40,7 @@ fn active_session_updates_screen_rejects_late_present_and_commands_without_scrip
     let project = no_package_project();
     let world = node_world_at(1.0);
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     assert!(!backend.scripts_loaded());
 
@@ -109,7 +109,7 @@ fn reentering_after_mutated_play_discards_prior_session_state() {
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let first_entered = backend
-        .enter_with(&authored, project.path(), |app| {
+        .enter_with(PlaySessionStart::new(&authored, project.path()), |app| {
             app.add_exclusive_system(Phase::FixedUpdate, advance_height_system);
             Ok(())
         })
@@ -133,7 +133,7 @@ fn reentering_after_mutated_play_discards_prior_session_state() {
     backend.exit().unwrap();
     assert!(!backend.is_active());
 
-    let fresh_entered = backend.enter(&authored, project.path()).unwrap();
+    let fresh_entered = backend.enter(PlaySessionStart::new(&authored, project.path())).unwrap();
     assert_eq!(fresh_entered.frame, 0);
     assert!(backend.is_active());
     let fresh_snapshot = backend.snapshot().unwrap();
@@ -162,7 +162,7 @@ fn five_frame_session_preserves_authored_world_name_and_root_nodes() {
     world.nodes[0].name = "Root".into();
 
     let mut backend = RuntimePlayBackend::new(&[]);
-    let entered = backend.enter(&world, project.path()).unwrap();
+    let entered = backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     assert_eq!(entered.frame, 0);
 
     let stepped = backend.step(5).unwrap();

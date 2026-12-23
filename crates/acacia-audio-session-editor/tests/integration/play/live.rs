@@ -7,7 +7,7 @@ use acacia_audio::{
     decode_audio_command_records, decode_audio_inspection_record, encode_scoped_audio_edit, engine::AudioState,
     is_stale_audio_runtime_error,
 };
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::{RuntimePlayBackend, test_support::write_test_manifest};
 use acacia_inspection::{InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId};
 
@@ -105,7 +105,7 @@ fn each_play_is_a_new_session_and_refuses_stale_session_or_runtime() {
     let (first_runtime, _) = capture(&mut backend, first_session).unwrap();
     backend.exit().unwrap();
 
-    backend.enter(&world(), project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world(), project.path())).unwrap();
     let second_session = backend.inspection_session().unwrap();
     assert_ne!(second_session, first_session);
     let (second_runtime, _) = capture(&mut backend, second_session).unwrap();
@@ -143,7 +143,7 @@ fn a_project_without_the_audio_package_serves_no_audio_domain() {
     write_test_manifest(project.path(), &[], "");
     crate::initialize_editor_registry();
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world(), project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world(), project.path())).unwrap();
     let session = backend.inspection_session().unwrap();
     let reply = backend.capture(InspectionRequest {
         session,

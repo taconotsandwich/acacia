@@ -218,7 +218,7 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let err = backend
-        .enter(&node_world_at(10.0), project.path())
+        .enter(PlaySessionStart::new(&node_world_at(10.0), project.path()))
         .expect_err("an unbuilt native plugin must block entering play");
     assert!(
         matches!(
@@ -259,7 +259,7 @@ fn enter_without_native_play_refuses_a_project_that_declares_plugins() {
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let err = backend
-        .enter(&node_world_at(10.0), project.path())
+        .enter(PlaySessionStart::new(&node_world_at(10.0), project.path()))
         .expect_err("a build without native-play must refuse a project with native plugins");
     let message = err.to_string();
     assert!(
@@ -297,7 +297,7 @@ fn native_plugin_dylib_path_uses_library_name() {
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let err = backend
-        .enter(&node_world_at(10.0), project.path())
+        .enter(PlaySessionStart::new(&node_world_at(10.0), project.path()))
         .expect_err("an unbuilt native plugin must block entering play");
     let expected_dylib = acacia_dylib::dylib_filename("phantom");
     assert!(
@@ -332,7 +332,7 @@ fn enter_loads_built_native_plugin_and_replays() {
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let result = backend
-        .enter(&node_world_at(10.0), project.path())
+        .enter(PlaySessionStart::new(&node_world_at(10.0), project.path()))
         .expect("a project with a built native plugin should enter play");
     assert!(backend.is_active());
     assert!(
@@ -361,7 +361,7 @@ fn enter_loads_built_native_plugin_and_replays() {
     backend.exit().unwrap();
     assert!(!backend.is_active());
     backend
-        .enter(&node_world_at(10.0), project.path())
+        .enter(PlaySessionStart::new(&node_world_at(10.0), project.path()))
         .expect("replaying should load the native plugin again");
     let session = backend.session.as_ref().unwrap();
     assert!(

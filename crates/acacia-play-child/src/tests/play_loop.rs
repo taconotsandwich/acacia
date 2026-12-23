@@ -1,8 +1,11 @@
+use crate::play_loop::PlayLoop;
 use crate::workloads::play_loop::*;
 use acacia_core::CursorLockMode;
 use acacia_editor_play::backend_contract::ROOT_NODE_NAME;
 use acacia_editor_play::ipc::{Request, Response};
-use acacia_editor_play::{PlayCursor, PlayError, PlayInput, PlayRunMode, PlayTextInput, PlayWorldQuery};
+use acacia_editor_play::{
+    PlayCursor, PlayError, PlayInput, PlayLaunchValue, PlayRunMode, PlayTextInput, PlayWorldQuery,
+};
 use std::{thread, time::Duration};
 
 #[test]
@@ -72,11 +75,12 @@ fn a_step_answer_carries_what_the_loop_failed_to_decode_before_it() {
         fail_to_decode_on_frame: Some(1),
         ..TickingBackend::default()
     };
-    let mut play_loop = crate::play_loop::PlayLoop::new(None);
+    let mut play_loop = PlayLoop::new(None);
     let entered = play_loop.handle(
         Request::Enter {
             world: acacia_editor_play::backend_contract::minimal_world(),
             project_root: "/projects/demo".into(),
+            launch_values: Vec::new(),
         },
         &mut backend,
     );
@@ -105,6 +109,95 @@ fn a_step_answer_carries_what_the_loop_failed_to_decode_before_it() {
         ),
         other => panic!("expected the step result, got {other:?}"),
     }
+}
+
+#[test]
+fn polls_carry_each_value_the_running_game_publishes_once_and_in_order() {
+    let mut served = Served::start(TickingBackend {
+        frame_rate: Some(1000),
+        publishes: true,
+        ..TickingBackend::default()
+    });
+    served.enter();
+
+    served.set_run_mode(PlayRunMode::Running);
+    let seen = served.poll_until(|progress| progress.frame >= 3);
+    served.set_run_mode(PlayRunMode::Paused);
+    let after = served.poll();
+
+    let published: Vec<_> = seen
+        .iter()
+        .chain([&after])
+        .flat_map(|progress| progress.published_values.clone())
+        .collect();
+    let expected: Vec<_> = (1..=after.frame).map(published_frame).collect();
+    assert_eq!(values(&published), values(&expected));
+    served.finish();
+}
+
+/// The text of `published`, which the values' own `Debug` leaves out.
+fn values(published: &[PlayLaunchValue]) -> Vec<(&str, &str)> {
+    published
+        .iter()
+        .map(|published| (published.key.as_str(), published.value.as_str()))
+        .collect()
+}
+
+/// Enter a session on `play_loop`, and answer with what the game published
+/// while it entered.
+fn enter(play_loop: &mut PlayLoop, backend: &mut TickingBackend) -> Vec<PlayLaunchValue> {
+    let request = Request::Enter {
+        world: acacia_editor_play::backend_contract::minimal_world(),
+        project_root: "/projects/demo".into(),
+        launch_values: Vec::new(),
+    };
+    match play_loop.handle(request, backend) {
+        Response::Step(Ok(result)) => result.published_values,
+        other => panic!("expected the enter result, got {other:?}"),
+    }
+}
+
+/// Run the game for one frame of its own loop.
+fn run_one_frame(play_loop: &mut PlayLoop, backend: &mut TickingBackend) {
+    let set_mode = |play_loop: &mut PlayLoop, mode| {
+        play_loop.handle(Request::SetRunMode { mode }, &mut TickingBackend::default());
+    };
+    set_mode(play_loop, PlayRunMode::Running);
+    play_loop.tick_if_due(backend);
+    set_mode(play_loop, PlayRunMode::Paused);
+}
+
+#[test]
+fn a_step_answer_carries_what_the_loop_published_before_it() {
+    let mut backend = TickingBackend {
+        publishes: true,
+        ..TickingBackend::default()
+    };
+    let mut play_loop = PlayLoop::new(None);
+    assert_eq!(values(&enter(&mut play_loop, &mut backend)), [("game.frame", "0")]);
+    run_one_frame(&mut play_loop, &mut backend);
+
+    match play_loop.handle(Request::Step { frames: 1 }, &mut backend) {
+        Response::Step(Ok(result)) => assert_eq!(
+            values(&result.published_values),
+            [("game.frame", "1"), ("game.frame", "2")],
+            "the tick's value comes first, then the step's own"
+        ),
+        other => panic!("expected the step result, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_session_is_not_answered_with_the_values_of_the_one_before_it() {
+    let mut backend = TickingBackend {
+        publishes: true,
+        ..TickingBackend::default()
+    };
+    let mut play_loop = PlayLoop::new(None);
+    enter(&mut play_loop, &mut backend);
+    run_one_frame(&mut play_loop, &mut backend);
+
+    assert_eq!(values(&enter(&mut play_loop, &mut backend)), [("game.frame", "0")]);
 }
 
 #[test]

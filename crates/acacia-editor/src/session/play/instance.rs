@@ -4,17 +4,19 @@
 
 use std::path::Path;
 
+use acacia_project::play_plan::InstanceView;
+
 use crate::play::frame_ring::FrameRing;
 use crate::play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayFailedLoad, PlayLog, PlayLogLevel, PlayModeBackend,
-    PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayFailedLoad, PlayLaunchValue, PlayLog, PlayLogLevel,
+    PlayModeBackend, PlayRunMode, PlaySessionStart, PlaySessionState, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
 use super::game_window::GameWindow;
 use super::input::{HeldInput, PlayInputView};
 use super::world::PlayWorld;
-use super::{GameStart, GameViewSetup, PlayInstanceStatus, SessionPlayError, overlay_live_transforms};
+use super::{GameStart, GameViewSetup, InstanceLog, PlayInstanceStatus, SessionPlayError, overlay_live_transforms};
 
 /// One running game of Play. The first one is there outside Play too, since
 /// its backend also renders frames and bakes navmeshes for the editor.
@@ -23,6 +25,8 @@ pub(super) struct PlayInstance {
     name: String,
     /// Whether Play ends when this game does.
     essential: bool,
+    /// Whether the game has no window, so it hears nothing of the Game View.
+    pub(super) headless: bool,
     pub(super) state: PlaySessionState,
     pub(super) backend: Option<Box<dyn PlayModeBackend + Send>>,
     /// The mode last sent to a backend that runs the game on a loop of its
@@ -49,6 +53,12 @@ pub(super) struct PlayInstance {
     /// Imported assets the game failed to decode, taken after each step and
     /// held until the host hands them to its import service.
     failed_loads: Vec<PlayFailedLoad>,
+    /// What the game said and what its process wrote to its stderr, until the
+    /// domain takes it.
+    logs: Vec<PlayLog>,
+    /// The newest value of each key the game published, in the order the keys
+    /// came. A value can be a secret: only another game is given it.
+    published_values: Vec<PlayLaunchValue>,
 }
 
 impl PlayInstance {
@@ -123,6 +133,8 @@ impl PlayInstance {
     pub(super) fn start_over(&mut self, game: &GameStart) {
         self.name.clone_from(&game.name);
         self.essential = game.essential;
+        self.headless = game.view == InstanceView::Headless;
+        self.published_values = Vec::new();
         self.state = PlaySessionState::Starting;
         self.held = HeldInput::default();
         self.key_labels_sent = false;
@@ -134,14 +146,32 @@ impl PlayInstance {
         self.reset_world();
     }
 
-    /// Start the game in `world`. A refusal comes back as the backend raised
-    /// it.
+    /// Hold nothing more of the game once Play has ended. The first instance
+    /// stays, and its backend then serves the editor, with the Game View's size.
+    pub(super) fn leave_play(&mut self) {
+        self.headless = false;
+        self.published_values = Vec::new();
+    }
+
+    /// Start `game`. A refusal comes back as the backend raised it.
     pub(super) fn enter(
         &mut self,
-        world: &acacia_node::NodeFile,
+        game: &GameStart,
         project_root: &Path,
         game_view: &GameViewSetup,
-    ) -> Result<Vec<PlayLog>, PlayError> {
+    ) -> Result<(), PlayError> {
+        let entered = self.start(game, project_root, game_view);
+        self.hear_stderr();
+        entered
+    }
+
+    fn start(&mut self, game: &GameStart, project_root: &Path, game_view: &GameViewSetup) -> Result<(), PlayError> {
+        let start = PlaySessionStart {
+            world: &game.world,
+            project_root,
+            launch_values: &game.launch_values,
+            view: game.view,
+        };
         let backend = self
             .backend
             .as_mut()
@@ -149,17 +179,19 @@ impl PlayInstance {
         // The session learns its ring before it enters, so its first frame
         // already reaches the Game View. The Game View shows Play only as the
         // session draws it, so without a ring it stays empty.
-        let mut logs = Vec::new();
-        self.frames = present_frames(&mut self.sharing, backend.as_mut(), game_view, &mut logs);
-        let mut outcome = backend.enter(world, project_root);
+        if !self.headless {
+            self.frames = present_frames(&mut self.sharing, backend.as_mut(), game_view, &mut self.logs);
+        }
+        let mut outcome = backend.enter(start);
         // A session that cannot use the textures shared with it enters once
         // more, presenting through memory.
         if let Err(PlayError::FramesNotShared(reason)) = &outcome
             && self.frames.as_ref().is_some_and(PlayFrames::on_gpu)
         {
             self.sharing.refuse(reason.clone());
-            self.frames = present_frames(&mut self.sharing, backend.as_mut(), game_view, &mut logs);
-            outcome = backend.enter(world, project_root);
+            self.logs.extend(backend.take_stderr_logs());
+            self.frames = present_frames(&mut self.sharing, backend.as_mut(), game_view, &mut self.logs);
+            outcome = backend.enter(start);
         }
         let outcome = outcome.and_then(|result| {
             self.send_key_labels(game_view)?;
@@ -173,9 +205,10 @@ impl PlayInstance {
             }
         };
         self.frame = result.frame;
-        logs.extend(self.sharing.take_report());
-        logs.extend(result.logs);
+        self.logs.extend(self.sharing.take_report());
+        self.logs.extend(result.logs);
         self.failed_loads.extend(result.failed_loads);
+        keep_newest(&mut self.published_values, result.published_values);
         // The session mapped its ring as it entered.
         self.unlink_ring();
         // A backend with a loop of its own enters paused, and the next step
@@ -186,7 +219,7 @@ impl PlayInstance {
             .set_run_mode(PlayRunMode::Paused)
             .ok()
             .map(|()| PlayRunMode::Paused);
-        Ok(logs)
+        Ok(())
     }
 
     pub(super) fn pause(&mut self) -> Result<(), SessionPlayError> {
@@ -209,7 +242,7 @@ impl PlayInstance {
         viewport: PlayViewport,
         exporter: Option<&dyn FrameSlotExporter>,
     ) -> Result<(), SessionPlayError> {
-        if self.viewport_sent == Some(viewport) {
+        if self.headless || self.viewport_sent == Some(viewport) {
             return Ok(());
         }
         // A session that took a size before and refuses this one says so
@@ -285,20 +318,20 @@ impl PlayInstance {
 
     /// Advance the session by `frames` frames, or, while Play runs on the
     /// backend's own loop, collect what that loop did since the last call.
-    /// The world travels with the step while a panel shows it. The logs come
-    /// back even when the session failed, so the console shows what the game
-    /// said before it stopped.
-    pub(super) fn step(
-        &mut self,
-        frames: u32,
-        game_view: &GameViewSetup,
-    ) -> (Vec<PlayLog>, Result<(), SessionPlayError>) {
+    /// The world travels with the step while a panel shows it.
+    pub(super) fn step(&mut self, frames: u32, game_view: &GameViewSetup) -> Result<(), SessionPlayError> {
+        let stepped = self.advance(frames, game_view);
+        self.hear_stderr();
+        stepped
+    }
+
+    fn advance(&mut self, frames: u32, game_view: &GameViewSetup) -> Result<(), SessionPlayError> {
         let resume_state = match self.state {
             PlaySessionState::Playing => PlaySessionState::Playing,
             _ => PlaySessionState::Paused,
         };
         if let Err(error) = self.send_key_labels(game_view).and_then(|()| self.sync_loop()) {
-            return (Vec::new(), Err(SessionPlayError::StepFailed(Box::new(error))));
+            return Err(SessionPlayError::StepFailed(Box::new(error)));
         }
         self.state = PlaySessionState::Stepping;
         let query = self.world_query();
@@ -309,6 +342,7 @@ impl PlayInstance {
                     self.frame = progress.frame;
                     self.game_window.report(&progress);
                     self.failed_loads.extend(progress.failed_loads);
+                    keep_newest(&mut self.published_values, progress.published_values);
                     let outcome = progress
                         .runtime_error
                         .map_or(Ok(()), |error| Err(PlayError::backend(error)));
@@ -321,6 +355,7 @@ impl PlayInstance {
                 Ok(result) => {
                     self.frame = result.frame;
                     self.failed_loads.extend(result.failed_loads);
+                    keep_newest(&mut self.published_values, result.published_values);
                     // A backend with a loop of its own reports what its game
                     // asks its window for in its polls, as it changes.
                     if self.own_loop.is_none() {
@@ -345,8 +380,9 @@ impl PlayInstance {
             Ok(())
         };
         // A resize the session refused the textures for says so here.
-        let logs = self.sharing.take_report().into_iter().chain(logs).collect();
-        (logs, outcome.and(world))
+        self.logs.extend(self.sharing.take_report());
+        self.logs.extend(logs);
+        outcome.and(world)
     }
 
     /// Bring a backend's own loop in line with the session: it runs while
@@ -379,6 +415,7 @@ impl PlayInstance {
         self.state = PlaySessionState::Stopping;
         self.own_loop = None;
         let outcome = self.backend.as_mut().expect("backend checked above").exit();
+        self.hear_stderr();
         self.frames = None;
         self.frame = 0;
         self.viewport_sent = None;
@@ -483,6 +520,7 @@ impl PlayInstance {
             .expect("backend checked above")
             .reload_scripts(project_root)
             .map_err(|error| SessionPlayError::Backend(Box::new(error)));
+        self.hear_stderr();
         self.unlink_ring();
         // A reload may restart the session, which then holds neither the
         // Game View's size nor a record of the world it sent, and the game
@@ -505,6 +543,29 @@ impl PlayInstance {
 
     pub(super) fn keep_failed_loads(&mut self, loads: Vec<PlayFailedLoad>) {
         self.failed_loads.extend(loads);
+    }
+
+    /// Keep what the game's process wrote to its stderr since the last call,
+    /// the last lines of one that is gone among them.
+    fn hear_stderr(&mut self) {
+        if let Some(backend) = &mut self.backend {
+            self.logs.extend(backend.take_stderr_logs());
+        }
+    }
+
+    pub(super) fn take_logs(&mut self) -> Vec<InstanceLog> {
+        let name = &self.name;
+        self.logs
+            .drain(..)
+            .map(|log| InstanceLog {
+                instance: name.clone(),
+                log,
+            })
+            .collect()
+    }
+
+    pub(super) fn published_values(&self) -> &[PlayLaunchValue] {
+        &self.published_values
     }
 
     /// Hand what the panels asked of this game to `next`, which they show
@@ -564,6 +625,16 @@ pub(super) fn state_after_failure(backend_active: bool) -> PlaySessionState {
         PlaySessionState::Stopping
     } else {
         PlaySessionState::Failed
+    }
+}
+
+/// Take each of `newer` in the place of the value of the same key.
+fn keep_newest(values: &mut Vec<PlayLaunchValue>, newer: Vec<PlayLaunchValue>) {
+    for newer in newer {
+        match values.iter_mut().find(|value| value.key == newer.key) {
+            Some(value) => *value = newer,
+            None => values.push(newer),
+        }
     }
 }
 

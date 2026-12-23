@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
@@ -11,7 +10,7 @@ use acacia_core::CursorLockMode;
 use crate::{
     play::{
         LiveNodeEdit, PlayCursor, PlayError, PlayFailedLoad, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
-        PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
+        PlaySessionStart, PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
@@ -55,13 +54,14 @@ impl PlayModeBackend for LifecycleBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.active = true;
         self.world = Some(world.clone());
         Ok(PlayStepResult {
             frame: 0,
             logs: std::mem::take(&mut self.enter_logs),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -71,8 +71,7 @@ impl PlayModeBackend for LifecycleBackend {
         }
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -160,14 +159,14 @@ impl PlayModeBackend for LoopingBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.record("enter");
         self.active = true;
         self.world = Some(world.clone());
         Ok(PlayStepResult {
             frame: 0,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -175,8 +174,8 @@ impl PlayModeBackend for LoopingBackend {
         self.record(format!("step({frames})"));
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
             failed_loads: std::mem::take(&mut *self.failed_loads.lock().unwrap()),
+            ..PlayStepResult::default()
         })
     }
 
@@ -281,7 +280,7 @@ impl PlayModeBackend for UndecodableWorld {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         Err(PlayError::Undecodable {
             message: "node instance expansion failed: the packed node does not decode".to_owned(),
             load: self.0.clone(),

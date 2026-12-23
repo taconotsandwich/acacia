@@ -264,7 +264,7 @@ pub(crate) mod pickers {
 }
 
 pub(crate) mod transport {
-    use acacia_editor::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+    use acacia_editor::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
     use acacia_node::NodeFile;
 
     /// A play backend that keeps the world it entered with and steps nothing.
@@ -278,7 +278,8 @@ pub(crate) mod transport {
             Ok(())
         }
 
-        fn enter(&mut self, world: &NodeFile, _project_root: &std::path::Path) -> Result<PlayStepResult, PlayError> {
+        fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+            let PlaySessionStart { world, .. } = start;
             self.world = Some(world.clone());
             Ok(PlayStepResult::default())
         }

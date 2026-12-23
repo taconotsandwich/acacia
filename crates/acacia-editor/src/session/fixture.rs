@@ -1,13 +1,13 @@
 //! A Play backend and a project to run it in, and the session events a
 //! test raises by hand, for tests here and in the package editors.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use acacia_core::AssetId;
 
 use acacia_node::NodeFile;
 
-use crate::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use crate::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 use crate::session::EditorSession;
 
 /// A Play backend whose enter or step can be told to fail.
@@ -24,7 +24,8 @@ impl PlayModeBackend for FixtureBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         if self.fail_enter {
             return Err(PlayError::backend("fixture enter failed"));
         }
@@ -32,8 +33,7 @@ impl PlayModeBackend for FixtureBackend {
         self.world = Some(world.clone());
         Ok(PlayStepResult {
             frame: 0,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -44,8 +44,7 @@ impl PlayModeBackend for FixtureBackend {
         }
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 

@@ -13,7 +13,7 @@ use acacia_audio::{
 };
 use acacia_editor::play::backend_contract::minimal_world;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
-use acacia_editor::play::{PlayModeBackend, PlayRunMode};
+use acacia_editor::play::{PlayModeBackend, PlayRunMode, PlaySessionStart};
 use acacia_editor_runtime::test_support::write_test_manifest;
 use acacia_inspection::InspectionRequest;
 
@@ -53,7 +53,7 @@ fn a_live_edit_reaches_the_audio_of_a_real_play_child() {
     // Owned here so that a failure anywhere below unwinds through its drop,
     // which asks the child to leave and kills it if it does not.
     let mut play = IpcPlayBackend::from_env().expect("the compiled play child must spawn");
-    play.enter(&minimal_world(), project.path())
+    play.enter(PlaySessionStart::new(&minimal_world(), project.path()))
         .expect("the play child must enter an audio project");
     play.set_run_mode(PlayRunMode::Running)
         .expect("the play child runs the game on its own loop");

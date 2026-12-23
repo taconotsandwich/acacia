@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 
 use crate::backend_contract::{self, Transcript};
 use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend};
-use crate::{PlayModeBackend, PlayRunMode};
+use crate::{PlayModeBackend, PlayRunMode, PlaySessionStart};
 
 use super::backend_contract_suite::StatefulFakeBackend;
 
@@ -72,7 +72,7 @@ fn the_play_child_runs_the_game_on_its_own_loop() {
     let project = scratch_project("own-loop");
     let mut backend = spawn_child();
     backend
-        .enter(&backend_contract::minimal_world(), &project)
+        .enter(PlaySessionStart::new(&backend_contract::minimal_world(), &project))
         .expect("the contract world must enter");
 
     backend

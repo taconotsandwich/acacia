@@ -81,7 +81,7 @@ pub fn enter_with(
     project: &Path,
     install: impl FnOnce(&mut App) -> Result<(), acacia_editor_play::PlayError>,
 ) -> Result<acacia_editor_play::PlayStepResult, acacia_editor_play::PlayError> {
-    backend.enter_with(world, project, install)
+    backend.enter_with(acacia_editor_play::PlaySessionStart::new(world, project), install)
 }
 
 /// The graphics adapter a project test asks Play to use.

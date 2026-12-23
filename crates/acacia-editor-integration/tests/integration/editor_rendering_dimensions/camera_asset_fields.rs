@@ -1,9 +1,8 @@
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_api_desc::{ComponentDimension, FieldType};
 use acacia_editor::{
-    play::{LiveNodeEdit, PlayError, PlayModeBackend, PlayStepResult, PlayViewport},
+    play::{LiveNodeEdit, PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport},
     presentation::{
         asset_structure::AssetStructurePanel,
         inspector::{InspectorPanel, InspectorRow},
@@ -41,13 +40,13 @@ impl PlayModeBackend for RecordingBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.active = true;
         self.world = Some(world.clone());
         Ok(PlayStepResult {
             frame: 0,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -57,8 +56,7 @@ impl PlayModeBackend for RecordingBackend {
         }
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 

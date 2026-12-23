@@ -6,8 +6,8 @@ use acacia_behavior::{
     BtNodeKind, ParallelPolicy,
 };
 use acacia_binary::typed_payload;
-use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::{RuntimePlayBackend, test_support::TestProjectDir};
 use acacia_inspection::{InspectionRequest, InspectionTransport, InspectionUnavailable};
 
@@ -44,7 +44,7 @@ fn editor_play_consumes_runtime_behavior_provider_through_transport_port() {
     let mut backend =
         RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_behavior::inspection::BehaviorInspectionProvider);
     backend
-        .enter(&minimal_world(), project.path())
+        .enter(PlaySessionStart::new(&minimal_world(), project.path()))
         .expect("enter play session");
 
     let play_session = backend.play_session_mut().expect("active play session");

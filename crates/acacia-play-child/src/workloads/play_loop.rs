@@ -2,7 +2,6 @@
 //! thread, as it does in the child, and the case plays the host.
 
 use std::io::{self, BufRead, BufReader, PipeWriter, Write};
-use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -10,8 +9,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
-    PlayStepResult, PlayTextInput, PlayViewport,
+    PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayLaunchValue, PlayLog, PlayModeBackend, PlayProgress,
+    PlayRunMode, PlaySessionStart, PlayStepResult, PlayTextInput, PlayViewport,
 };
 use acacia_node::NodeFile;
 use acacia_script_host::editor::AssetId;
@@ -39,6 +38,15 @@ pub(crate) struct TickingBackend {
     pub(crate) text_input: PlayTextInput,
     /// The frame that fails to decode an imported asset.
     pub(crate) fail_to_decode_on_frame: Option<u64>,
+    /// Whether the game publishes the number of each frame, the one it enters
+    /// with included.
+    pub(crate) publishes: bool,
+}
+
+impl TickingBackend {
+    fn published(&self, frame: u64) -> Option<PlayLaunchValue> {
+        self.publishes.then(|| published_frame(frame))
+    }
 }
 
 impl PlayModeBackend for TickingBackend {
@@ -46,13 +54,12 @@ impl PlayModeBackend for TickingBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         self.active = true;
         self.frame = 0;
         Ok(PlayStepResult {
-            frame: 0,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            published_values: self.published(0).into_iter().collect(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -63,6 +70,7 @@ impl PlayModeBackend for TickingBackend {
         self.steps.push(frames);
         let mut logs = Vec::new();
         let mut failed_loads = Vec::new();
+        let mut published_values = Vec::new();
         for _ in 0..frames {
             let frame = self.frame + 1;
             if self.panic_on_frame == Some(frame) {
@@ -71,6 +79,7 @@ impl PlayModeBackend for TickingBackend {
             }
             self.frame = frame;
             logs.push(PlayLog::info(format!("frame {frame}")));
+            published_values.extend(self.published(frame));
             if self.fail_to_decode_on_frame == Some(frame) {
                 failed_loads.push(failed_load(frame));
             }
@@ -79,6 +88,7 @@ impl PlayModeBackend for TickingBackend {
             frame: self.frame,
             logs,
             failed_loads,
+            published_values,
         })
     }
 
@@ -129,6 +139,11 @@ pub(crate) fn failed_load(frame: u64) -> PlayFailedLoad {
         object_sha256: "ab".repeat(32),
         message: format!("the document does not decode on frame {frame}"),
     }
+}
+
+/// What a [`TickingBackend`] publishes on `frame`.
+pub(crate) fn published_frame(frame: u64) -> PlayLaunchValue {
+    PlayLaunchValue::new("game.frame", frame.to_string())
 }
 
 /// The service loop on its own thread, with the case holding the host's ends
@@ -190,6 +205,7 @@ impl Served {
         let response = self.call(Request::Enter {
             world: minimal_world(),
             project_root: PROJECT_ROOT.into(),
+            launch_values: Vec::new(),
         });
         assert!(matches!(response, Response::Step(Ok(_))), "{response:?}");
     }

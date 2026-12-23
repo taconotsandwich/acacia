@@ -2,7 +2,6 @@
 
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_animation3d::inspection::{
@@ -16,7 +15,7 @@ use acacia_graph::NodeId;
 use acacia_node::NodeFile;
 use uuid::Uuid;
 
-use acacia_editor::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use acacia_editor::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 use acacia_inspection::{
     InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
     InspectionUnavailable, PlaySessionId,
@@ -43,7 +42,7 @@ impl PlayModeBackend for RunningGame {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         self.0.lock().unwrap().running = Some(PlaySessionId::fresh());
         Ok(PlayStepResult::default())
     }

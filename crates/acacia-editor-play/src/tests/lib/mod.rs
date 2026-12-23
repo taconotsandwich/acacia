@@ -152,7 +152,7 @@ impl PlayModeBackend for DefaultOnlyBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         Err(PlayError::NotActive)
     }
 
@@ -224,6 +224,11 @@ fn default_backend_ui_snapshot_capability_is_empty() {
 #[test]
 fn default_backend_runs_one_game_only() {
     assert!(DefaultOnlyBackend.new_instance().is_none());
+}
+
+#[test]
+fn default_backend_has_no_process_whose_stderr_it_answers_with() {
+    assert!(DefaultOnlyBackend.take_stderr_logs().is_empty());
 }
 
 #[test]

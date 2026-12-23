@@ -17,7 +17,7 @@ use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 use acacia_paths::AcaciaPaths;
@@ -123,7 +123,7 @@ fn play_publishes_the_directory_it_staged_the_payload_into() {
 
     let mut backend = RuntimePlayBackend::new(&[]).with_user_paths(user_paths);
     backend
-        .enter(&authored_world(), &project)
+        .enter(PlaySessionStart::new(&authored_world(), &project))
         .expect("entering play on a project declaring a bundle payload must succeed");
 
     assert!(

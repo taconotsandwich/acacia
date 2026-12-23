@@ -12,7 +12,7 @@ use acacia_core::PackCompression;
 use acacia_core::{Asset, AssetId};
 use acacia_editor_play::FrameDescriptor;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
-use acacia_editor_play::{PlayModeBackend, PresentTarget};
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart, PresentTarget};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
@@ -448,7 +448,7 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
         })
         .expect("set present");
     backend
-        .enter(world, project)
+        .enter(PlaySessionStart::new(world, project))
         .unwrap_or_else(|error| panic!("enter play: {error}"));
     let pixels = settle("the play child", shows_the_fixture, |_| {
         backend.step(1).expect("step");

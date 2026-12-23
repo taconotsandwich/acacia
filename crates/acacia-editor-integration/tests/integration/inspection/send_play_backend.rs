@@ -1,7 +1,7 @@
 //! `RuntimePlayBackend` driven from its own thread, for the suites that hand
 //! an `EditorSession` an in-process play backend.
 
-use acacia_editor::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use acacia_editor::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_inspection::{InspectionReply, InspectionRequest, PlaySessionId};
 use acacia_node::NodeFile;
@@ -72,10 +72,13 @@ impl PlayModeBackend for SendRuntimePlayBackend {
         self.call(move |inner| inner.set_viewport(viewport))
     }
 
-    fn enter(&mut self, world: &NodeFile, project_root: &std::path::Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart {
+            world, project_root, ..
+        } = start;
         let world = world.clone();
         let project_root = project_root.to_path_buf();
-        self.call(move |inner| inner.enter(&world, &project_root))
+        self.call(move |inner| inner.enter(PlaySessionStart::new(&world, &project_root)))
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {

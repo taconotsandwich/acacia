@@ -15,7 +15,10 @@ use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::play::{FrameDescriptor, PlayError, SharedFrameSlots};
 use acacia_editor::{
     dock::controller::DockState,
-    play::{PlayModeBackend, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PresentTarget, RenderedFrame},
+    play::{
+        PlayModeBackend, PlaySessionStart, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PresentTarget,
+        RenderedFrame,
+    },
     session::EditorSession,
 };
 use acacia_gpu::GpuDevice;
@@ -234,7 +237,8 @@ impl PlayModeBackend for PresentingBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.world = Some(world.clone());
         Ok(PlayStepResult::default())
     }
@@ -246,8 +250,7 @@ impl PlayModeBackend for PresentingBackend {
         }
         Ok(PlayStepResult {
             frame: u64::from(self.frame),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 

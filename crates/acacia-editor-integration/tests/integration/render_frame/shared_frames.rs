@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 
 use acacia_editor_play::frame_handles::FRAME_SLOT_USAGE;
 use acacia_editor_play::frame_ring::{FRAME_RING_SLOTS, FrameRing, FrameStorage};
-use acacia_editor_play::{FrameDescriptor, PlayError, PlayModeBackend, PresentTarget, SharedFrameSlots};
+use acacia_editor_play::{
+    FrameDescriptor, PlayError, PlayModeBackend, PlaySessionStart, PresentTarget, SharedFrameSlots,
+};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_gpu::api::Texture;
 use acacia_gpu::{GpuDevice, read_texture_rgba8};
@@ -56,7 +58,7 @@ fn a_ring_on_the_gpu_holds_the_frame_the_built_player_renders() {
     let textures = share_slots(&mut backend, &editor, 1);
     backend.set_present(present).expect("set present");
     backend
-        .enter(&world, &project)
+        .enter(PlaySessionStart::new(&world, &project))
         .unwrap_or_else(|error| panic!("enter play: {error}"));
 
     let mut shown = 0;
@@ -102,7 +104,7 @@ fn a_session_redraws_into_a_new_ring_on_the_gpu_before_it_answers() {
     let first_textures = share_slots(&mut backend, &editor, 1);
     backend.set_present(present).expect("set present");
     backend
-        .enter(&world, &project)
+        .enter(PlaySessionStart::new(&world, &project))
         .unwrap_or_else(|error| panic!("enter play: {error}"));
     let mut shown = 0;
     settle("the first ring", shows_the_fixture, |_| {
@@ -152,7 +154,7 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
     let mut backend = backend(temp.path());
     backend.set_present(unshared).expect("set present");
 
-    match backend.enter(&world, &project) {
+    match backend.enter(PlaySessionStart::new(&world, &project)) {
         Err(PlayError::FramesNotShared(message)) => assert!(
             message.contains("generation 1"),
             "the refusal names the ring it has no textures for: {message}"
@@ -164,7 +166,7 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
     let (ring, present) = new_ring(temp.path(), 2, FrameStorage::Memory);
     backend.set_present(present).expect("set present");
     backend
-        .enter(&world, &project)
+        .enter(PlaySessionStart::new(&world, &project))
         .unwrap_or_else(|error| panic!("enter play: {error}"));
     let presented = settle("the ring in memory", shows_the_fixture, |_| {
         backend.step(1).expect("step");

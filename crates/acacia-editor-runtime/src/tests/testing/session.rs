@@ -32,9 +32,30 @@ impl ScriptTest for WaitingCase {
     }
 }
 
+/// Keeps what the launch values hold in the game it runs in.
+#[acacia_test]
+#[derive(Default)]
+struct LaunchValuesCase;
+impl ScriptTest for LaunchValuesCase {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
+        let values = cx
+            .resource::<acacia_app::LaunchValues>()
+            .ok_or_else(|| TestFailure::assertion("the game has no launch values"))?;
+        for key in ["net.connect", "game.difficulty"] {
+            test.observe(key, values.get(key).unwrap_or("none").to_owned())?;
+        }
+        Ok(TestStep::Complete)
+    }
+}
+
 pub(super) fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile::TempDir, RuntimePlayBackend) {
+    start_with(name, max_frames, packages, "")
+}
+
+/// As [`start`], in a project whose manifest also holds `extra`.
+fn start_with(name: &str, max_frames: u64, packages: &[&str], extra: &str) -> (tempfile::TempDir, RuntimePlayBackend) {
     let directory = tempfile::tempdir().unwrap();
-    crate::test_support::write_test_manifest(directory.path(), packages, "");
+    crate::test_support::write_test_manifest(directory.path(), packages, extra);
     let descriptor = native::discover()
         .unwrap()
         .into_iter()
@@ -297,4 +318,50 @@ fn missing_managed_host_rejects_csharp_capability_and_releases_the_started_app()
     assert!(!backend.is_active());
     assert!(backend.test_session.is_none());
     assert!(native::snapshot().is_none());
+}
+
+/// The values `LaunchValuesCase` is to find, in the process the test below
+/// starts for it. The name has no `ACACIA_` prefix, so it is no launch value.
+const EXPECTED_VALUES: &str = "PROJECT_TEST_EXPECTED_VALUES";
+
+#[test]
+fn a_host_app_test_reads_its_process_environment_and_project() {
+    if let Ok(expected) = std::env::var(EXPECTED_VALUES) {
+        let (_directory, mut backend) = start_with(
+            "LaunchValuesCase",
+            10,
+            &["acacia-script-rs"],
+            "[launch]\n\"game.difficulty\" = \"project\"\n",
+        );
+        backend.test_session(TestSessionRequest::Advance).unwrap();
+        let result = finish(&mut backend);
+        assert!(result.passed(), "{result:?}");
+        let found: Vec<_> = result
+            .observations
+            .iter()
+            .map(|seen| seen.value.as_str().unwrap())
+            .collect();
+        assert_eq!(found.join(" "), expected);
+        return;
+    }
+
+    let run = |environment: &[(&str, &str)], expected: &str| {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "testing::tests::session_tests::a_host_app_test_reads_its_process_environment_and_project",
+                "--exact",
+            ])
+            .env_remove("ACACIA_NET_CONNECT")
+            .env_remove("ACACIA_GAME_DIFFICULTY")
+            .env(EXPECTED_VALUES, expected)
+            .envs(environment.iter().copied())
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{expected}: {said}");
+        assert!(said.contains("1 passed"), "the case did not run: {said}");
+    };
+    run(&[], "none project");
+    run(&[("ACACIA_NET_CONNECT", "127.0.0.1:7777")], "127.0.0.1:7777 project");
+    run(&[("ACACIA_GAME_DIFFICULTY", "environment")], "none environment");
 }

@@ -1,14 +1,13 @@
 //! A tick reads the running world only for a panel that shows it, and
 //! reads it again for one once a game on a loop of its own moved on unread.
 
-use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use acacia_editor::panels::{ASSET_PREVIEW, ASSET_STRUCTURE};
 use acacia_editor::play::{
-    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionState, PlayStepResult,
-    PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionStart, PlaySessionState,
+    PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
 };
 use acacia_editor::presentation::hierarchy::world_hierarchy_rows;
 use acacia_node::{NodeData, NodeFile};
@@ -109,7 +108,8 @@ impl PlayModeBackend for Looping {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.active = true;
         *self.world.lock().unwrap() = world.nodes.clone();
         Ok(PlayStepResult::default())
@@ -118,8 +118,7 @@ impl PlayModeBackend for Looping {
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 

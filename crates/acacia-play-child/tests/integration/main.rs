@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor_play::{PlayChild, PlayModeBackend};
+use acacia_editor_play::{PlayChild, PlayLaunchValue, PlayModeBackend, PlaySessionStart};
 use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins};
 
 fn initialize_editor_registry() {
@@ -26,6 +26,7 @@ fn play_child() -> PathBuf {
 // the same package features as this test.
 #[cfg(feature = "editor-package-acacia-behavior")]
 mod behavior_inspection;
+mod launch_values;
 mod native_snapshots;
 #[cfg(feature = "editor-package-acacia-persistence")]
 mod persistence_saves;
@@ -150,7 +151,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     }
     let world = acacia_node::parse_node_file(&world()).unwrap();
     let mut backend = PlayChild::new();
-    backend.enter(&world, &first).unwrap();
+    backend.enter(PlaySessionStart::new(&world, &first)).unwrap();
     assert!(
         backend
             .snapshot()
@@ -183,13 +184,13 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
 
     std::fs::write(first.join("script_first/src/lib.rs"), script_source(1)).unwrap();
     build(&first);
-    backend.enter(&world, &first).unwrap();
+    backend.enter(PlaySessionStart::new(&world, &first)).unwrap();
     backend.step(1).unwrap();
     assert!(!has(&backend, "First"), "rebuild must execute the new callback");
     backend.exit().unwrap();
 
     build(&second);
-    backend.enter(&world, &second).unwrap();
+    backend.enter(PlaySessionStart::new(&world, &second)).unwrap();
     backend.step(2).unwrap();
     assert!(has(&backend, "First"), "switching project must select its own code");
     assert!(has(&backend, "Second"));
@@ -220,12 +221,13 @@ fn managed_and_native_scripts_run_in_one_session() {
     }
     // The crate holding a Rust script also exports a C function for the C# script.
     // What the function returns depends on the plugin's `load` having run.
-    let first_crate = root.join("script_first");
+    let first_source = root.join("script_first/src/lib.rs");
     std::fs::write(
-        first_crate.join("src/lib.rs"),
+        &first_source,
         format!(
-            "{}{}",
+            "{}{}{}",
             script_source(2),
+            launch_values::RUST_PROBE,
             r#"
 static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn on_load(_host: &acacia::plugin::PluginHost) -> Result<(), String> {
@@ -281,6 +283,11 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
 "#,
     )
     .unwrap();
+    std::fs::write(
+        root.join("assets/scripts/csharp/ManagedLaunchProbe.cs"),
+        launch_values::MANAGED_PROBE,
+    )
+    .unwrap();
     let params = acacia_editor::project::prepare_build_scripts_params(root.to_str().unwrap()).unwrap();
     acacia_editor::project::run_build_scripts_blocking(
         &params,
@@ -289,14 +296,29 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     )
     .unwrap();
     build(&root);
-    let world = acacia_node::parse_node_file(&world().replace(
-        "[node.scripts.\"script_first::Countdown\"]",
-        "[node.scripts.\"script_first::Countdown\"]\n[node.scripts.ManagedMover]",
-    ))
+    let world = acacia_node::parse_node_file(
+        &world()
+            .replace(
+                "[node.scripts.\"script_first::Countdown\"]",
+                "[node.scripts.\"script_first::Countdown\"]\n[node.scripts.ManagedMover]",
+            )
+            .replace(
+                "[node.scripts.\"script_second::Countdown\"]",
+                "[node.scripts.\"script_second::Countdown\"]\n\
+                 [node.scripts.\"script_first::LaunchProbe\"]\n[node.scripts.ManagedLaunchProbe]",
+            ),
+    )
     .unwrap();
+    let given = [PlayLaunchValue::new("net.connect", "127.0.0.1:7777")];
     let mut backend = PlayChild::new();
-    backend.enter(&world, &root).unwrap();
-    backend.step(1).unwrap();
+    let mut said = backend
+        .enter(PlaySessionStart {
+            launch_values: &given,
+            ..PlaySessionStart::new(&world, &root)
+        })
+        .unwrap();
+    launch_values::add(&mut said, backend.step(1).unwrap());
+    launch_values::assert_both_probes_read(&said, "127.0.0.1:7777");
     let snapshot = backend.snapshot().unwrap();
     let first = snapshot
         .nodes
@@ -325,7 +347,18 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
         "Rust and C# must both execute on the same entity"
     );
     assert!(has(&backend, "Second"));
+
+    // New Rust code starts the child again, and the game in it is given the
+    // values the first one was.
+    let source = std::fs::read_to_string(&first_source).unwrap();
+    std::fs::write(&first_source, source.replace("a Rust line", "a rebuilt Rust line")).unwrap();
+    build(&root);
+    let reload = backend.reload_scripts(&root).unwrap();
+    assert!(reload.message.contains("Restarted"), "{}", reload.message);
+    launch_values::assert_both_probes_read(&backend.step(1).unwrap(), "127.0.0.1:7777");
+
     backend.exit().unwrap();
+    launch_values::assert_stderr_has_each_line_once(&backend.take_stderr_logs());
 }
 
 #[test]
@@ -401,6 +434,7 @@ dimension = "3d"
         Request::Enter {
             world: world.clone(),
             project_root: root.clone(),
+            launch_values: Vec::new(),
         },
     );
     assert!(matches!(warned.response, Response::Step(Err(_))), "{warned:?}");
@@ -413,6 +447,7 @@ dimension = "3d"
         Request::Enter {
             world,
             project_root: root,
+            launch_values: Vec::new(),
         },
     );
     assert!(matches!(entered.response, Response::Step(Ok(_))), "{entered:?}");

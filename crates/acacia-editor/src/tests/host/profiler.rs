@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, ProfilerStateRes};
@@ -11,7 +10,7 @@ use acacia_node::NodeFile;
 use acacia_profiler::{CounterRecord, GaugeRecord, PhaseTimings, ProfilerFrame, ProfilerTarget, SystemTiming};
 
 use crate::{
-    play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport},
+    play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport},
     presentation::ProfilerView,
     session::EditorSession,
 };
@@ -82,7 +81,7 @@ impl PlayModeBackend for MockPlayBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         let mut guard = self.0.lock().unwrap();
         guard.active = true;
         guard.session = Some(PlaySessionId::fresh());

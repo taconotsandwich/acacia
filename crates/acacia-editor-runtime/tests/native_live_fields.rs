@@ -1,7 +1,7 @@
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use acacia_ecs::Transform3D;
-use acacia_editor_play::{LiveNodeEdit, PlayModeBackend};
+use acacia_editor_play::{LiveNodeEdit, PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_node::NodeFile;
 use acacia_script_rs::script::{Awake, ScriptCtx, Start, Update, script};
@@ -90,7 +90,7 @@ width = 3.2
             fixed_delta: None,
         })
         .unwrap();
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     backend.step(1).unwrap();
     assert_eq!(position(&backend), [3.2, 1.0, 0.0]);
     (project, world, backend)

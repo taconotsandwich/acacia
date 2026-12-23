@@ -91,6 +91,7 @@ fn asset_source_logs_name_the_project_path() {
                 level,
                 message: message.into(),
                 source: "assets".into(),
+                instance: None,
             }
         );
     }
@@ -106,6 +107,7 @@ fn a_page_the_browser_does_not_open_is_logged() {
             level: ConsoleLevel::Error,
             message: "Failed to open https://docs.example.com/health: no browser".into(),
             source: "editor".into(),
+            instance: None,
         }
     );
 }

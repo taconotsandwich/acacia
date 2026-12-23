@@ -2,14 +2,13 @@
 //! component by its canonical UUID. Each component comes with its own package,
 //! so each test selects the one package it exercises.
 
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_binary::{Table, Value};
 use acacia_editor::{
     play::{
-        LiveNodeEdit, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
-        PlayWorldTracker, PlayWorldView,
+        LiveNodeEdit, PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport, PlayWorldDiff,
+        PlayWorldQuery, PlayWorldTracker, PlayWorldView,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     session::{EditorSession, InspectorNodeAction},
@@ -50,22 +49,21 @@ impl PlayModeBackend for RunningGame {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.active = true;
         self.sent = PlayWorldTracker::default();
         self.game.lock().unwrap().nodes = world.nodes.clone();
         Ok(PlayStepResult {
             frame: 0,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 

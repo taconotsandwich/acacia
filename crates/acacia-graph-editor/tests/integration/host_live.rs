@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_core::{PortCapacity, PortDirection};
 use acacia_editor::host::EditorHost;
-use acacia_editor::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use acacia_editor::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
 use acacia_graph::{
@@ -95,7 +94,7 @@ impl PlayModeBackend for MockPlayBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).session = Some(PlaySessionId::fresh());
         Ok(PlayStepResult::default())
     }

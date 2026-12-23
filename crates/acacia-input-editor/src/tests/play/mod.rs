@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor_play::{PlayComposition, PlayGamepadValue, PlayInput, PlayModeBackend};
+use acacia_editor_play::{PlayComposition, PlayGamepadValue, PlayInput, PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_input::{Input, InputDeviceId};
 
@@ -20,7 +20,10 @@ fn input_backend() -> RuntimePlayBackend {
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = RuntimePlayBackend::new(&[]);
     backend
-        .enter(&acacia_editor_runtime::test_support::two_root_world(), project.path())
+        .enter(PlaySessionStart::new(
+            &acacia_editor_runtime::test_support::two_root_world(),
+            project.path(),
+        ))
         .unwrap();
     let app = backend.play_session_mut().unwrap().app_mut();
     app.add_plugin(acacia_input::InputPlugin);

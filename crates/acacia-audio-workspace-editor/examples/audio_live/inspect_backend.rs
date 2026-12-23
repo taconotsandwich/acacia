@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputDiff, PlayInputQuery,
-    PlayInputState, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot,
-    PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    PlayInputState, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionStart, PlayStepResult, PlayTextInput,
+    PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_inspection::{
     ConnectionStatus, InspectToken, InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable,
@@ -130,10 +131,10 @@ impl<B: PlayModeBackend> PlayModeBackend for InspectingBackend<B> {
         self.inner.share_frame_slots(slots)
     }
 
-    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
-        let result = self.inner.enter(world, project_root)?;
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let result = self.inner.enter(start)?;
         self.placeholder_session = PlaySessionId::fresh();
-        self.active_root = Some(canonical_root(project_root));
+        self.active_root = Some(canonical_root(start.project_root));
         self.last_target = None;
         self.pending_capture = None;
         self.client = None;

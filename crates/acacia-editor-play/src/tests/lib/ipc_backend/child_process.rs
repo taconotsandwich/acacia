@@ -35,6 +35,68 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
 }
 
 #[test]
+fn the_last_lines_of_a_child_that_died_are_there_when_the_call_reports_it() {
+    let mut child = child_command("read request; echo 'thread panicked' >&2; echo 'at game.rs' >&2; exit 101");
+    let mut backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a stand-in child must spawn");
+    let world = minimal_world();
+
+    backend
+        .enter(PlaySessionStart::new(&world, Path::new("/projects/demo")))
+        .expect_err("a child that dies must fail the enter");
+
+    let lines: Vec<_> = backend.take_stderr_logs().into_iter().map(|log| log.message).collect();
+    assert_eq!(lines, ["thread panicked", "at game.rs"]);
+    assert!(
+        backend.take_stderr_logs().is_empty(),
+        "each line must be answered with once"
+    );
+}
+
+/// The child writes three script logs and answers each of a step and a poll
+/// with one of them, so the last is the one its end takes with it.
+#[test]
+fn a_script_log_an_answer_brought_is_not_among_the_lines_of_stderr() {
+    let event = |message: &str| {
+        format!(
+            "echo '2026-01-02T03:04:05Z  WARN acacia_scripting_ffi::ffi::debug::log: \
+             [General] {message} category=\"General\"' >&2"
+        )
+    };
+    let answer = |id, response| ipc::encode(&ResponseEnvelope::to(id, response)).expect("an answer must encode");
+    let stepped = answer(
+        1,
+        Response::Step(Ok(PlayStepResult {
+            logs: vec![PlayLog::new(PlayLogLevel::Warn, "stepped", "csharp:Game.cs:7")],
+            ..PlayStepResult::default()
+        })),
+    );
+    let polled = answer(
+        2,
+        Response::Progress(Ok(PlayProgress {
+            logs: vec![PlayLog::new(PlayLogLevel::Warn, "polled", "csharp:Game.cs:8")],
+            ..PlayProgress::default()
+        })),
+    );
+    let script = format!(
+        "read request; {}; printf '%s' '{stepped}'; read request; {}; printf '%s' '{polled}'; \
+         read request; {}; echo done >&2",
+        event("stepped"),
+        event("polled"),
+        event("unsent"),
+    );
+    let mut backend =
+        IpcPlayBackend::spawn_command(&mut child_command(&script), REQUEST_TIMEOUT).expect("a stand-in must spawn");
+
+    assert_eq!(backend.step(1).expect("a scripted step").logs[0].message, "stepped");
+    assert_eq!(backend.poll(None).expect("a scripted poll").logs[0].message, "polled");
+    let last: Vec<_> = backend.retire().into_iter().map(|log| log.message).collect();
+
+    assert_eq!(last.len(), 2, "{last:?}");
+    assert!(last[0].contains("[General] unsent"), "{last:?}");
+    assert_eq!(last[1], "done");
+}
+
+#[test]
 fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
     // The child reads the request first, so the answer -- not a broken pipe --
     // is what fails the call.

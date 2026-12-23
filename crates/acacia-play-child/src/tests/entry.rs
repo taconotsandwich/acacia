@@ -100,7 +100,7 @@ fn play_only_backend_refuses_project_tests_without_starting_play() {
 #[test]
 #[cfg(feature = "play-backend")]
 fn the_backend_plays_the_role_and_packages_of_its_image() {
-    use acacia_editor_play::PlayModeBackend;
+    use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -119,12 +119,12 @@ fn the_backend_plays_the_role_and_packages_of_its_image() {
     ] {
         let mut backend = served_backend(image);
         backend
-            .enter(&world, project.path())
+            .enter(PlaySessionStart::new(&world, project.path()))
             .unwrap_or_else(|error| panic!("{image:?}: {error}"));
         backend.exit().unwrap();
     }
     let error = served_backend(PlayImage::Server(&["acacia-core"]))
-        .enter(&world, project.path())
+        .enter(PlaySessionStart::new(&world, project.path()))
         .expect_err("a server image must link the server's packages")
         .to_string();
     assert!(error.contains("`acacia-http-server`"), "{error}");

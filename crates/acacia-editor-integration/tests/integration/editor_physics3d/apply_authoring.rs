@@ -11,7 +11,7 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new(LINKED);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     backend.step(30).unwrap();
     let fallen = body_y(&backend.snapshot().unwrap());
     assert!(fallen < 4.0, "the body falls during play, y = {fallen}");
@@ -49,7 +49,7 @@ fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new(LINKED);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     backend.step(30).unwrap();
     let fallen = body_y(&backend.snapshot().unwrap());
     let live_collider = |backend: &RuntimePlayBackend| {
@@ -85,7 +85,7 @@ fn apply_node_removes_the_named_component_from_the_live_node() {
     let node_id = world.nodes[0].id;
     let entered = || {
         let mut backend = RuntimePlayBackend::new(LINKED);
-        backend.enter(&world, project.path()).unwrap();
+        backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
         backend
     };
     let stored = {

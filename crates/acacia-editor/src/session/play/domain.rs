@@ -3,11 +3,11 @@ use std::sync::Arc;
 
 use acacia_scripting_core::ScriptReloadMode;
 
-use crate::play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayViewport, ScriptReloadResult};
+use crate::play::{PlayError, PlayModeBackend, PlaySessionState, PlayViewport, ScriptReloadResult};
 
 use super::frames::FrameSlotExporter;
 use super::instance::PlayInstance;
-use super::{GameStart, PlayDomain, PlayStatus, SessionPlayError};
+use super::{GameStart, InstanceLog, PlayDomain, PlayStatus, SessionPlayError};
 
 impl PlayDomain {
     pub(super) fn install_backend<B>(&mut self, backend: B) -> Result<(), SessionPlayError>
@@ -82,7 +82,7 @@ impl PlayDomain {
     /// Enter reports the backend's own error, unflattened: the editor shell
     /// recovers from one of its variants (a native plugin that was never
     /// built), and a message cannot be matched on without pinning its wording.
-    pub(super) fn enter(&mut self, games: &[GameStart], project_root: &Path) -> Result<Vec<PlayLog>, PlayError> {
+    pub(super) fn enter(&mut self, games: &[GameStart], project_root: &Path) -> Result<(), PlayError> {
         if games.is_empty() {
             return Err(PlayError::backend("Play has no game to start."));
         }
@@ -143,21 +143,16 @@ impl PlayDomain {
     }
 
     /// Advance the games by `frames` frames, or collect what they did on
-    /// their own loops. The logs come back even when a game failed.
-    pub(super) fn step(&mut self, frames: u32) -> (Vec<PlayLog>, Result<(), SessionPlayError>) {
-        if let Err(error) = self.can_step() {
-            return (Vec::new(), Err(error));
-        }
-        let mut logs = Vec::new();
+    /// their own loops.
+    pub(super) fn step(&mut self, frames: u32) -> Result<(), SessionPlayError> {
+        self.can_step()?;
         let mut failures = self.each(PlayInstance::is_running, |_, game, game_view| {
-            let (said, outcome) = game.step(frames, game_view);
-            logs.extend(said);
-            outcome
+            game.step(frames, game_view)
         });
         failures.extend(self.follow_ended_games());
         let outcome = self.outcome(failures);
         self.drop_extras();
-        (logs, outcome)
+        outcome
     }
 
     fn can_step(&self) -> Result<(), SessionPlayError> {
@@ -228,6 +223,11 @@ impl PlayDomain {
     pub(super) fn refresh_imports(&mut self) -> Result<(), SessionPlayError> {
         let failures = self.each(PlayInstance::has_active_backend, |_, game, _| game.refresh_imports());
         self.outcome(failures)
+    }
+
+    /// What the games said since the last call, also in an action that failed.
+    pub(super) fn take_logs(&mut self) -> Vec<InstanceLog> {
+        std::mem::take(&mut self.logs)
     }
 
     pub(super) fn accept_logs(&mut self, contains_error: bool) {

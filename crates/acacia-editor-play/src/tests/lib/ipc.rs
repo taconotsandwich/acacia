@@ -11,8 +11,8 @@ use crate::backend_contract::{ROOT_NODE_NAME, WORLD_NAME, minimal_node, minimal_
 use crate::ipc::{Request, RequestEnvelope, Response, ResponseEnvelope, decode, encode};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayError, PlayGamepadValue, PlayInput,
-    PlayInputState, PlayLog, PlayLogLevel, PlayProgress, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot,
-    PlayViewport, RenderedFrame, ScriptReloadResult,
+    PlayInputState, PlayLaunchValue, PlayLog, PlayLogLevel, PlayProgress, PlayStepResult, PlayTextInput,
+    PlayUICanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 use acacia_scripting_core::ScriptReloadMode;
 
@@ -213,11 +213,27 @@ fn world_bearing_requests_round_trip() {
     match round_trip_request(Request::Enter {
         world: minimal_world(),
         project_root: "/projects/demo".into(),
+        launch_values: vec![
+            PlayLaunchValue::new("net.role", "client"),
+            PlayLaunchValue::new("net.ticket", "a=b\n\"c\""),
+        ],
     }) {
-        Request::Enter { world, project_root } => {
+        Request::Enter {
+            world,
+            project_root,
+            launch_values,
+        } => {
             assert_eq!(world, minimal_world(), "the world must survive framing");
             assert_eq!(world.header.name, WORLD_NAME);
             assert_eq!(project_root.as_os_str(), "/projects/demo");
+            assert_eq!(
+                launch_values,
+                [
+                    PlayLaunchValue::new("net.role", "client"),
+                    PlayLaunchValue::new("net.ticket", "a=b\n\"c\""),
+                ],
+                "every launch value must arrive as it was given, in order"
+            );
         }
         other => panic!("expected an enter request, got {other:?}"),
     }
@@ -407,6 +423,18 @@ fn failed_load() -> crate::PlayFailedLoad {
     }
 }
 
+/// A value a game published for the games that start after it.
+fn published_value() -> PlayLaunchValue {
+    PlayLaunchValue::new("net.address", "127.0.0.1:4433")
+}
+
+#[test]
+fn a_launch_value_is_formatted_without_its_value() {
+    let text = format!("{:?}", PlayLaunchValue::new("net.ticket", "hunter2"));
+
+    assert_eq!(text, "PlayLaunchValue { key: \"net.ticket\", .. }");
+}
+
 #[test]
 fn successful_ack_and_step_responses_round_trip() {
     match round_trip_response(Response::Ack(Ok(()))) {
@@ -422,6 +450,7 @@ fn successful_ack_and_step_responses_round_trip() {
             PlayLog::new(PlayLogLevel::Error, "script failed", "scripts"),
         ],
         failed_loads: vec![failed_load()],
+        published_values: vec![published_value()],
     };
     match round_trip_response(Response::Step(Ok(result))) {
         Response::Step(Ok(decoded)) => {
@@ -430,6 +459,11 @@ fn successful_ack_and_step_responses_round_trip() {
                 decoded.failed_loads,
                 [failed_load()],
                 "what the frames failed to decode rides the step"
+            );
+            assert_eq!(
+                decoded.published_values,
+                [published_value()],
+                "what the game published rides the step"
             );
             let levels: Vec<PlayLogLevel> = decoded.logs.iter().map(|log| log.level).collect();
             assert_eq!(levels, [PlayLogLevel::Info, PlayLogLevel::Warn, PlayLogLevel::Error]);
@@ -481,6 +515,7 @@ fn observation_responses_round_trip() {
     let progress = PlayProgress {
         cursor: Some(cursor),
         failed_loads: vec![failed_load()],
+        published_values: vec![published_value()],
         ..PlayProgress::default()
     };
     match round_trip_response(Response::Progress(Ok(progress))) {
@@ -494,6 +529,11 @@ fn observation_responses_round_trip() {
                 decoded.failed_loads,
                 [failed_load()],
                 "what the loop failed to decode rides the poll"
+            );
+            assert_eq!(
+                decoded.published_values,
+                [published_value()],
+                "what the game published rides the poll"
             );
         }
         other => panic!("expected progress, got {other:?}"),

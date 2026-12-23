@@ -2,7 +2,6 @@
 //! pipe, so all the editor has is what the backend answers, and an answer from
 //! the wrong session stops here.
 
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_node::NodeFile;
@@ -16,7 +15,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use uuid::Uuid;
 
 use crate::host::EditorHost;
-use crate::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use crate::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 
 use super::EditorSession;
 use super::play::lamp_session;
@@ -46,7 +45,7 @@ impl PlayModeBackend for RunningGame {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         self.0.lock().unwrap().running = Some(PlaySessionId::fresh());
         Ok(PlayStepResult::default())
     }

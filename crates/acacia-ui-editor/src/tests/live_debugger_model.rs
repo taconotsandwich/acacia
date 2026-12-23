@@ -5,7 +5,7 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_play::backend_contract::minimal_world;
-use acacia_editor_play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use acacia_editor_play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_inspection::{
@@ -100,7 +100,7 @@ fn enter_headless_ui(
     if settings_dir.exists() {
         let _ = std::fs::remove_dir_all(&settings_dir);
     }
-    let step_res = inner.enter(&minimal_world(), project_root);
+    let step_res = inner.enter(PlaySessionStart::new(&minimal_world(), project_root));
     let _ = std::fs::write(&manifest_path, orig_manifest);
     let step = step_res?;
     let play = inner.play_session_mut().ok_or(PlayError::NotActive)?;
@@ -156,7 +156,8 @@ impl PlayModeBackend for HeadlessUIPlayBackend {
         self.call(move |inner, _| inner.set_viewport(viewport))
     }
 
-    fn enter(&mut self, _world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { project_root, .. } = start;
         let project_root = project_root.to_path_buf();
         self.call(move |inner, hud_asset_id| enter_headless_ui(inner, hud_asset_id, &project_root))
     }

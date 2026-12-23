@@ -5,7 +5,9 @@ use std::sync::{Mutex, OnceLock};
 use acacia_app::App;
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_ecs::World;
-use acacia_editor_play::{PlayError, PlayModeBackend, PresentTarget, RenderedFrame, SharedFrameSlots};
+use acacia_editor_play::{
+    PlayError, PlayModeBackend, PlaySessionStart, PresentTarget, RenderedFrame, SharedFrameSlots,
+};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::presenter::{PlayAdapter, PlayPresenter};
 use acacia_loader::RendererManifest;
@@ -186,7 +188,7 @@ fn mount_project_imports_syncs_project_shaders_on_enter_refresh_and_render_frame
 
     assert_eq!(sync_call_count(project.path()), 0);
 
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     assert_eq!(
         sync_call_count(project.path()),
         1,

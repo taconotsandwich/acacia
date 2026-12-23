@@ -1,5 +1,4 @@
 use std::cell::RefCell;
-use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -7,7 +6,7 @@ use std::time::Instant;
 use acacia_app::{App, ProfilerPlugin, ProfilerStateRes};
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::panels::PROFILER;
-use acacia_editor::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use acacia_editor::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use acacia_inspection::{InspectionRegistry, InspectionReply, InspectionRequest, InspectionTransport, PlaySessionId};
@@ -67,7 +66,7 @@ impl PlayModeBackend for PlayBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         let mut guard = self.0.lock().unwrap();
         guard.active = true;
         guard.session = Some(PlaySessionId::fresh());

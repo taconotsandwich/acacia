@@ -1,8 +1,6 @@
-use std::path::Path;
-
-use acacia_editor_play::{PlayError, PlayLog, PlayStepResult};
+use acacia_editor_play::{PlayError, PlayLog, PlaySessionStart, PlayStepResult};
 use acacia_inspection::PlaySessionId;
-use acacia_node::{NodeComponentRegistry, NodeFile, load_registered_node_file};
+use acacia_node::{NodeComponentRegistry, load_registered_node_file};
 use acacia_paths::AcaciaPaths;
 use acacia_runtime::PlayerComposition;
 use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
@@ -11,24 +9,29 @@ use acacia_scripting_ffi::ffi::application::install_editor_play_native_payload_p
 use super::play_setup::{self, PlaySetup};
 use super::presenter::{self, PlayAdapter};
 use super::project_config::scripts_dir_has_runtime_config;
-use super::{OwnedApp, PlaySession, RuntimePlayBackend, logs, play_ui, project_config, session_extension, world_node};
+use super::{
+    OwnedApp, PlaySession, RuntimePlayBackend, launch_values, logs, play_ui, project_config, session_extension,
+    world_node,
+};
 
 impl RuntimePlayBackend {
+    /// Build `app` for the session `start` asks for, with its launch values in
+    /// the world before the first plugin is added, as in the player.
     fn build_session_app(
         &self,
+        app: &mut acacia_app::App,
         managed: bool,
-        root: &Path,
-    ) -> Result<(acacia_app::App, Option<PlayerComposition>), PlayError> {
+        start: &PlaySessionStart<'_>,
+    ) -> Result<Option<PlayerComposition>, PlayError> {
+        app.add_resource(launch_values::of_session(start, std::env::vars_os())?);
         if let Some(presenter) = presenter::linked()
             && let Some(adapter) = self.player_adapter()
         {
-            let (app, composition) =
-                presenter::build_player_app(presenter, root, managed, self.game_screen(), adapter)?;
-            return Ok((app, Some(composition)));
+            let screen = self.game_screen();
+            return presenter::build_player_app(app, presenter, start.project_root, managed, screen, adapter).map(Some);
         }
-        let mut app = acacia_app::App::new();
         app.add_plugins(acacia_app::MinimalPlugins);
-        Ok((app, None))
+        Ok(None)
     }
 
     /// The adapter of a session that draws the game through the player's
@@ -63,14 +66,18 @@ impl RuntimePlayBackend {
 
     pub(super) fn enter_with(
         &mut self,
-        node_file: &NodeFile,
-        project_root: &Path,
+        start: PlaySessionStart<'_>,
         install: impl FnOnce(&mut acacia_app::App) -> Result<(), PlayError>,
     ) -> Result<PlayStepResult, PlayError> {
         self.ensure_drivable()?;
         if self.session.is_some() {
             return Err(PlayError::AlreadyActive);
         }
+        let PlaySessionStart {
+            world: node_file,
+            project_root,
+            ..
+        } = start;
 
         // Scripts run only when the project has already been built (the editor's
         // BuildScripts route writes here). If the authored world contains script
@@ -128,8 +135,11 @@ impl RuntimePlayBackend {
             )));
         }
 
-        let (session_app, player) = self.build_session_app(want_scripts, project_root)?;
-        let mut app = OwnedApp::new(session_app);
+        let mut app = OwnedApp::new(acacia_app::App::new());
+        let player = match self.build_session_app(&mut app, want_scripts, &start) {
+            Ok(player) => player,
+            Err(error) => return Err(self.finish_failed_enter(app, false, error)),
+        };
         let mut scripts_loaded = false;
         let preparation = (|| {
             if let Some(field_map) = field_map {
@@ -365,6 +375,7 @@ impl RuntimePlayBackend {
             frame: 0,
             logs,
             failed_loads: super::failed_loads::take(&mut session.app.world),
+            published_values: launch_values::take_published(&mut session.app.world),
         })
     }
 }

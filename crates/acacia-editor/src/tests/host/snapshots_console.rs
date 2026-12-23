@@ -1,4 +1,5 @@
 use super::*;
+use crate::state::ConsoleEntry;
 
 #[test]
 fn host_routes_session_snapshot() {
@@ -170,6 +171,28 @@ fn console_route_collapses_duplicate_entries_when_enabled() {
         panic!("expected expanded console entry list");
     };
     assert_eq!(expanded.len(), 3);
+}
+
+#[test]
+fn collapse_keeps_what_two_games_of_play_said_apart() {
+    let mut state = EditorState::default();
+    let said_by = |instance: Option<&str>| ConsoleEntry {
+        instance: instance.map(str::to_owned),
+        ..ConsoleEntry::info("ready", "play")
+    };
+    for instance in [Some("client"), Some("server"), Some("client"), None, None] {
+        state.push_console_entry(said_by(instance));
+    }
+    let mut session = EditorSession::from_state(state);
+    session.set_console_collapse_enabled(true);
+    let mut host = EditorFixture::with_session(session);
+
+    let collapsed = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries"));
+
+    let Some(EditorHostValue::List(collapsed)) = collapsed.value else {
+        panic!("expected collapsed console entry list");
+    };
+    assert_eq!(collapsed.len(), 3);
 }
 
 #[test]

@@ -169,7 +169,7 @@ fn missing_scripts_are_reported_for_the_role_and_its_folder() {
 
         let mut backend = new_backend(&[]);
         let error = backend
-            .enter(&authored_script_world(), project.path())
+            .enter(PlaySessionStart::new(&authored_script_world(), project.path()))
             .expect_err("a scripted world must not enter without the scripts of its role")
             .to_string();
         assert!(
@@ -183,7 +183,7 @@ fn missing_scripts_are_reported_for_the_role_and_its_folder() {
         std::fs::create_dir_all(&own).unwrap();
         std::fs::write(own.join("Game.runtimeconfig.json"), "{}").unwrap();
         let error = backend
-            .enter(&authored_script_world(), project.path())
+            .enter(PlaySessionStart::new(&authored_script_world(), project.path()))
             .expect_err("the scripts of the role carry no field map")
             .to_string();
         assert!(error.contains("missing script field map"), "{error}");
@@ -321,7 +321,9 @@ fn a_server_session_has_no_window_graphics_audio_or_input() {
         "acacia-window",
     ]);
     let mut server = RuntimePlayBackend::new_server(&["acacia-core", "acacia-http-server", "acacia-networking"]);
-    server.enter(&node_world_at(1.0), project.path()).unwrap();
+    server
+        .enter(PlaySessionStart::new(&node_world_at(1.0), project.path()))
+        .unwrap();
     assert_eq!(window_resources(server.play_session().unwrap().world()), [""; 0]);
     assert_eq!(device_systems(&mut server), [""; 0]);
 
@@ -345,7 +347,9 @@ fn a_server_session_has_no_window_graphics_audio_or_input() {
 fn a_client_session_has_the_game_view_as_its_window() {
     let project = no_package_project();
     let mut client = RuntimePlayBackend::new(&[]);
-    client.enter(&node_world_at(1.0), project.path()).unwrap();
+    client
+        .enter(PlaySessionStart::new(&node_world_at(1.0), project.path()))
+        .unwrap();
     let held = window_resources(client.play_session().unwrap().world());
     assert!(
         held.contains(&std::any::type_name::<acacia_window::WindowState>()),

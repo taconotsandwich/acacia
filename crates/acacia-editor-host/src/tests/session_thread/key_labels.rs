@@ -46,10 +46,9 @@ impl acacia_editor::play::PlayModeBackend for ReloadBackend {
     }
     fn enter(
         &mut self,
-        world: &acacia_node::NodeFile,
-        root: &std::path::Path,
+        start: acacia_editor::play::PlaySessionStart<'_>,
     ) -> Result<acacia_editor::play::PlayStepResult, acacia_editor::play::PlayError> {
-        self.backend.enter(world, root)
+        self.backend.enter(start)
     }
     fn step(&mut self, frames: u32) -> Result<acacia_editor::play::PlayStepResult, acacia_editor::play::PlayError> {
         self.backend.step(frames)

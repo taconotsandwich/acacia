@@ -35,7 +35,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `session`, `live_world`, `world_node`, `node_hierarchy` | `PlaySession`, the running world as the editor reads it, live edits |
 | `app_stack`, `logs`, `script_command`, `script_reload` | Scripting install, console capture, field commands, reloads |
 | `native_play` | Plugin dylib loading and Rust script registration (`native-play`) |
-| `clock` | `ControlledClock` |
+| `clock`, `launch_values` | `ControlledClock`; a session's launch values and the ones it publishes |
 | `offscreen_render`, `imported_assets` | Screenshots outside Play and `ImportedAssetHydrator`, which hydrates through an `ArtifactReader` |
 | `failed_loads` | `ServedImports`, the import generation a world is served, and the imported assets a world failed to decode |
 | `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `nav_mesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUIProvider`, `CameraDescriber`, `NavMeshBaker` |
@@ -61,10 +61,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. Extension points are entries in the editor registry, read with
-   `entries`: a package editor crate registers its presenter, setup,
-   session extension, UI provider, camera describer or baker, and
-   carrying the package is all the runtime does about it.
+1. Extension points are entries in the editor registry, read with `entries`: a package
+   editor crate registers its presenter, setup, session extension, UI provider, camera
+   describer or baker, and carrying the package is all the runtime does about it.
 2. A session runs the enabled packages that
    `acacia_engine_packages::engine_package_runs_in_role` gives its role,
    and Play refuses one of them the host does not link. A client host's
@@ -75,11 +74,12 @@ Package: `acacia-editor`. Zone: tooling.
    Its scripts are in `acacia_paths::editor_server_scripts_native_dir`.
 3. With no presenter linked, Play runs the game headless and draws
    nothing; a bake with no baker registered is refused.
-4. Entry keeps a built player's boot order: authored settings, packages,
-   native plugins, the game's window as the player settings describe it
-   on the Game View's screen, C# scripts, the world, then the scripts its
-   nodes carry. A world is checked against the script names and data
-   asset types the loaded scripts register.
+4. Entry keeps a built player's boot order: launch values, authored
+   settings, packages, native plugins, the game's window as the player settings
+   describe it on the Game View's screen, C# scripts, the world, then its nodes'
+   scripts. A world is checked against the script names and data asset types the
+   loaded scripts register. `acacia_runtime::launch_values` orders a given launch
+   value before the process environment; `[launch]` of the project comes last.
 5. Each tick runs through `update_guarded`: a panicking script ends the
    session with a reason instead of taking the editor down.
 6. Built C# scripts load into a fresh collectible managed context, which
@@ -88,14 +88,14 @@ Package: `acacia-editor`. Zone: tooling.
    puts the script ABI and `acacia-script-host` in the dependency closure;
    the play child enables it.
 8. A controlled clock is installed only while play is inactive.
-9. After each frame a world notes the served assets whose load failed
-   to decode, with the object it read, once per object, as it notes the
-   imported assets a hydrator found undecodable; the enter or step that
-   ran the frame (`PlayStepResult::failed_loads`), or the offscreen frame
-   (`RenderedFrame::failed_loads`), hands them to the editor to import
-   them again from source; a `PlayUIProvider` adds the documents it
-   could not decode. An instance that does not decode refuses the load
-   with `PlayError::Undecodable`, which names it.
+9. After each frame a world notes the served assets whose load failed to decode,
+   with the object it read, once per object, as it notes the imported assets a
+   hydrator found undecodable; the enter or step that ran the frame
+   (`PlayStepResult::failed_loads`), or the offscreen frame
+   (`RenderedFrame::failed_loads`), hands them to the editor to import them again
+   from source; a `PlayUIProvider` adds the documents it could not decode. An
+   instance that does not decode refuses the load with `PlayError::Undecodable`,
+   which names it.
 10. The world loads through `load_registered_node_file`, as a built
     player's startup node does: its nodes carry the file's
     `LoadedNodeOwner`, and it unloads like any loaded file.
@@ -130,8 +130,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: the backend contract and backend equivalence, entry hydration and hooks, the role
-  a host plays, the loaded world's ownership, stepping, world diffs, live authoring, script
-  reloads, native plugins, offscreen render, camera status, inspection and logs.
+  a host plays, the loaded world's ownership, stepping, world diffs, live authoring, script reloads,
+  native plugins, offscreen render, camera status, inspection, logs and launch values.
 - The test project that hosts the script scheduler carries a published editor-target import
   manifest, including when an authoring case edits a separate copy of its fixture project.
 - `tests/scripted_play.rs`, `tests/native_live_fields.rs`, `tests/editor_play_native_payload.rs`,

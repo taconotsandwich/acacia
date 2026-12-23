@@ -18,8 +18,8 @@ Package: `acacia-editor`. Zone: tooling.
 - Serves play mode: decodes each request, runs it against the backend
   (`protocol::handle`) and writes one answer per line (`serve::run`).
 - Ticks a running game at the player's frame rate between host calls
-  (`PlayLoop`), holding logs and failed loads until the next answer that
-  carries them.
+  (`PlayLoop`), holding logs, failed loads and published launch values
+  until the next answer that carries them.
 - Links the package editor runtime crates into the backend through
   `package_editors`, and adds the editor-owned inspection providers
   (`acacia-zone-editor`) to it.
@@ -33,7 +33,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `emit` | `emit_script_manifests`, `emit_editor_declarations`, `EmitError`; `src/emit/editor_declarations.rs` |
 | `serve` | The service loop and its reader thread |
 | `protocol` | `handle`: the exhaustive dispatch from `Request` to the backend |
-| `play_loop` | `PlayLoop`: run mode, progress, pending logs and failed loads |
+| `play_loop` | `PlayLoop`: run mode, progress, pending logs, failed loads and published launch values |
 | `package_editors` | Generated `register` calls and `LINKED_PACKAGES` |
 | `workloads` | Benchmark workloads and the Play loop fixture shared with unit tests |
 | `src/main.rs` | The binary: calls `main` as a client with `LINKED_PACKAGES` |
@@ -110,7 +110,9 @@ The Play input extension forwards a text-bearing key as one IPC request.
   service loop and its input, the play loop, backends and inspection.
 - `tests/integration/`: native snapshots, stderr warning delivery with
   intact stdout IPC through the staged child (`ACACIA_PLAY_CHILD_PATH`),
-  mixed C# and Rust playback with a native export through `acacia::plugin`,
+  mixed C# and Rust playback with a native export through `acacia::plugin`
+  and launch values both languages read, also after a reload that starts
+  the child again, standard error lines (`launch_values.rs`),
   behavior and UI inspection, and persistence save protection through the
   staged child. Each of those tests builds only with its package's `editor-package-<id>` feature, since
   its project enables that package and the staged child is built with the

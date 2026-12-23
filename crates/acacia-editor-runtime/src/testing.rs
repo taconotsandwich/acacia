@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::RuntimeRole;
-use acacia_editor_play::{PlayError, PlayModeBackend};
+use acacia_editor_play::{PlayError, PlayModeBackend, PlaySessionStart};
 use acacia_paths::AcaciaPaths;
 use acacia_test::{
     FailureKind, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation, TestSessionRequest,
@@ -74,7 +74,7 @@ impl RuntimePlayBackend {
                     self.test_host = Some(TestHost::App);
                     self.test_gpu_adapter = gpu_adapter;
                     let operation = (|| {
-                        self.enter(&fixture::empty(), &project_root)?;
+                        self.enter(PlaySessionStart::new(&fixture::empty(), &project_root))?;
                         tests.extend(managed::discover(self)?);
                         Ok(())
                     })();
@@ -208,7 +208,7 @@ impl RuntimePlayBackend {
         self.test_host = Some(options.host);
         self.test_gpu_adapter = options.gpu_adapter;
         let (width, height) = self.viewport_size();
-        self.enter_with(&world, root, |app| {
+        self.enter_with(PlaySessionStart::new(&world, root), |app| {
             evidence.install(app);
             if offscreen {
                 rendering::install(app, root, width, height)?;

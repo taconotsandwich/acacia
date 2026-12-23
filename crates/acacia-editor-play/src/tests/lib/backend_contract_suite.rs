@@ -5,8 +5,8 @@ use acacia_node::NodeFile;
 
 use crate::backend_contract::{self, Recording, Steps};
 use crate::{
-    FrameDescriptor, PlayError, PlayLog, PlayModeBackend, PlayRunMode, PlayStepResult, PlayUICanvasSnapshot,
-    PlayViewport, PlayWorldDiff, PlayWorldQuery, PlayWorldTracker, PresentTarget,
+    FrameDescriptor, PlayError, PlayLog, PlayModeBackend, PlayRunMode, PlaySessionStart, PlayStepResult,
+    PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PlayWorldTracker, PresentTarget,
 };
 
 /// A backend that implements only the required trait methods and leaves every
@@ -19,7 +19,7 @@ impl PlayModeBackend for DefaultOnlyBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         Err(PlayError::NotActive)
     }
 
@@ -77,7 +77,10 @@ impl PlayModeBackend for StatefulFakeBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart {
+            world, project_root, ..
+        } = start;
         if self.session.is_some() {
             return Err(PlayError::AlreadyActive);
         }
@@ -96,7 +99,7 @@ impl PlayModeBackend for StatefulFakeBackend {
                 world.nodes.len(),
                 project_root.display(),
             ))],
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -105,8 +108,7 @@ impl PlayModeBackend for StatefulFakeBackend {
         session.frame += u64::from(frames);
         Ok(PlayStepResult {
             frame: session.frame,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -176,15 +178,14 @@ fn stepping_contract_rejects_a_backend_whose_frame_counter_stalls() {
             self.0.set_viewport(viewport)
         }
 
-        fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
-            self.0.enter(world, project_root)
+        fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+            self.0.enter(start)
         }
 
         fn step(&mut self, _frames: u32) -> Result<PlayStepResult, PlayError> {
             Ok(PlayStepResult {
                 frame: 0,
-                logs: Vec::new(),
-                failed_loads: Vec::new(),
+                ..PlayStepResult::default()
             })
         }
 
@@ -221,19 +222,17 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
             Ok(())
         }
 
-        fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+        fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
             Ok(PlayStepResult {
                 frame: 0,
-                logs: Vec::new(),
-                failed_loads: Vec::new(),
+                ..PlayStepResult::default()
             })
         }
 
         fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
             Ok(PlayStepResult {
                 frame: u64::from(frames),
-                logs: Vec::new(),
-                failed_loads: Vec::new(),
+                ..PlayStepResult::default()
             })
         }
 
@@ -255,6 +254,10 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
 
         fn set_present(&mut self, _present: PresentTarget) -> Result<(), PlayError> {
             Err(PlayError::NotActive)
+        }
+
+        fn take_stderr_logs(&mut self) -> Vec<PlayLog> {
+            vec![PlayLog::info("a line")]
         }
 
         fn is_active(&self) -> bool {
@@ -290,8 +293,9 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
     assert!(matches!(recording.set_present(present), Err(PlayError::NotActive)));
     assert!(recording.snapshot().is_ok());
     assert!(recording.scripts_loaded());
+    assert_eq!(recording.take_stderr_logs().len(), 1);
     let recorded = steps.borrow();
-    assert_eq!(recorded.len(), 6);
+    assert_eq!(recorded.len(), 6, "the lines of a process are no part of the contract");
     assert_eq!(recorded[1].call, "ui_canvas_snapshots()");
     assert!(recorded[2].call.starts_with("delete_nodes("));
     assert_eq!(recorded[3].call, "set_present(32x16 @ 1)");
@@ -314,7 +318,7 @@ fn recording_forwards_set_run_mode_and_records_payload_outcomes() {
             Ok(())
         }
 
-        fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+        fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
             Err(PlayError::NotActive)
         }
 

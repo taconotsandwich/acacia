@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use acacia_editor::session::EditorSession;
-use acacia_editor_play::{PlayLogLevel, PlayModeBackend};
+use acacia_editor_play::{PlayLogLevel, PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 
 fn copy_dir_all(src: &Path, dst: &Path) {
@@ -210,7 +210,9 @@ order = 0
     );
     let mut backend = RuntimePlayBackend::new(&[]);
     let lines = LogLines::default();
-    let enter = tracing::subscriber::with_default(lines.clone(), || backend.enter(&world, &project)).unwrap();
+    let enter =
+        tracing::subscriber::with_default(lines.clone(), || backend.enter(PlaySessionStart::new(&world, &project)))
+            .unwrap();
     // The scripts load before the world, so the load knows the script the node
     // names and the data asset type the script refers to.
     let lines = lines.0.lock().unwrap().clone();
@@ -245,7 +247,7 @@ order = 0
     backend.exit().unwrap();
     assert!(!backend.is_active());
 
-    let second_enter = backend.enter(&world, &project).unwrap();
+    let second_enter = backend.enter(PlaySessionStart::new(&world, &project)).unwrap();
     assert!(
         second_enter
             .logs

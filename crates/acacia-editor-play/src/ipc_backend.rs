@@ -38,14 +38,16 @@ use acacia_process_supervisor::LineChannel;
 use crate::frame_handles::FrameHandleSender;
 use crate::ipc::{Request, Response};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
-    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog, PlayModeBackend,
+    PlayProgress, PlayRunMode, PlaySessionStart, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 use channel::Channel;
+use child_stderr::ChildStderr;
 
 mod channel;
+mod child_stderr;
 #[cfg(all(unix, any(test, feature = "benchmarks")))]
 #[doc(hidden)]
 pub mod workloads;
@@ -83,15 +85,17 @@ pub struct IpcPlayBackend {
     /// The channel the child takes frame slot memory over, when this platform
     /// has one and the child was spawned with it.
     frames: Option<FrameHandleSender>,
+    stderr: ChildStderr,
     timeout: Duration,
 }
 
 impl IpcPlayBackend {
     /// Spawn `child` and speak the protocol to it over its standard streams.
     ///
-    /// Standard error is inherited rather than captured: a child's diagnostics
-    /// belong on the host's console, and reading a second pipe would be one more
-    /// thing to drain before the child can exit.
+    /// Its standard error is read on a thread of its own. Every line goes on to
+    /// this process's standard error, and [`take_stderr_logs`] answers with it.
+    ///
+    /// [`take_stderr_logs`]: PlayModeBackend::take_stderr_logs
     pub fn spawn(child: &Path) -> Result<Self, PlayError> {
         Self::spawn_with_timeout(child, REQUEST_TIMEOUT)
     }
@@ -118,14 +122,16 @@ impl IpcPlayBackend {
                 None
             }
         };
-        let channel =
-            Channel::new(LineChannel::spawn(command, timeout).map_err(|error| PlayError::backend(error.to_string()))?);
+        let transport = LineChannel::spawn_reading_stderr(command, timeout)
+            .map_err(|error| PlayError::backend(error.to_string()))?;
+        let channel = Channel::new(transport);
         if let (Some(frames), Some(pid)) = (frames.as_mut(), channel.child_id()) {
             frames.spawned(pid);
         }
         Ok(Self {
             channel: RefCell::new(channel),
             frames,
+            stderr: ChildStderr::default(),
             timeout,
         })
     }
@@ -154,6 +160,7 @@ impl IpcPlayBackend {
         Self {
             channel: RefCell::new(Channel::new(LineChannel::over_transport(answers, requests, timeout))),
             frames: None,
+            stderr: ChildStderr::default(),
             timeout,
         }
     }
@@ -175,6 +182,15 @@ impl IpcPlayBackend {
     /// running, above all -- shuts it down by hand instead.
     pub fn shutdown(mut self) -> Result<Option<ExitStatus>, PlayError> {
         self.channel.get_mut().close()
+    }
+
+    /// Retire the child as dropping the backend does, and answer with the last
+    /// lines it wrote.
+    pub(crate) fn retire(&mut self) -> Vec<PlayLog> {
+        if let Err(error) = self.channel.get_mut().close() {
+            tracing::warn!("play child cleanup failed: {error}");
+        }
+        self.take_stderr_logs()
     }
 
     pub fn set_cancellation(&mut self, canceled: Arc<AtomicBool>) {
@@ -203,11 +219,13 @@ impl IpcPlayBackend {
     }
 
     /// Forward a request whose method reports advanced frames.
-    fn step_result(&self, request: Request) -> Result<PlayStepResult, PlayError> {
-        match self.call(request)? {
-            Response::Step(result) => result,
-            other => Err(mismatch("Step", &other)),
-        }
+    fn step_result(&mut self, request: Request) -> Result<PlayStepResult, PlayError> {
+        let result = match self.call(request)? {
+            Response::Step(result) => result?,
+            other => return Err(mismatch("Step", &other)),
+        };
+        self.stderr.answered(&result.logs);
+        Ok(result)
     }
 
     /// Forward one of the trait's infallible predicates.
@@ -228,9 +246,7 @@ impl IpcPlayBackend {
 
 impl Drop for IpcPlayBackend {
     fn drop(&mut self) {
-        if let Err(error) = self.channel.get_mut().close() {
-            tracing::warn!("play child cleanup failed: {error}");
-        }
+        self.retire();
     }
 }
 
@@ -239,10 +255,11 @@ impl PlayModeBackend for IpcPlayBackend {
         self.ack(Request::SetViewport { viewport })
     }
 
-    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         self.step_result(Request::Enter {
-            world: world.clone(),
-            project_root: project_root.to_path_buf(),
+            world: start.world.clone(),
+            project_root: start.project_root.to_path_buf(),
+            launch_values: start.launch_values.to_vec(),
         })
     }
 
@@ -412,10 +429,17 @@ impl PlayModeBackend for IpcPlayBackend {
     }
 
     fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
-        match self.call(Request::Poll { world })? {
-            Response::Progress(result) => result,
-            other => Err(mismatch("Progress", &other)),
-        }
+        let progress = match self.call(Request::Poll { world })? {
+            Response::Progress(result) => result?,
+            other => return Err(mismatch("Progress", &other)),
+        };
+        self.stderr.answered(&progress.logs);
+        Ok(progress)
+    }
+
+    fn take_stderr_logs(&mut self) -> Vec<PlayLog> {
+        let (lines, ended) = self.channel.get_mut().take_stderr_lines();
+        self.stderr.read(lines, ended)
     }
 
     /// The child's frame rate, `None` when it cannot be reached -- see

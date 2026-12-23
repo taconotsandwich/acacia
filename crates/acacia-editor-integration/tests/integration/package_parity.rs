@@ -12,7 +12,7 @@ mod scaffolded_settings;
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::{two_root_world, write_test_manifest};
 use acacia_node::NodeComponentRegistry;
@@ -95,7 +95,8 @@ fn every_engine_package_installs_the_players_descriptors_in_play() {
         let mut player = player(&packages, graphics());
         let mut play = RuntimePlayBackend::new(&ALL_PACKAGES)
             .with_user_paths(acacia_paths::AcaciaPaths::from_root(project.path().join("user")));
-        play.enter(&two_root_world(), project.path()).unwrap();
+        play.enter(PlaySessionStart::new(&two_root_world(), project.path()))
+            .unwrap();
         if !rendering {
             assert!(player.world.get_resource::<acacia_gpu::GpuDevice>().is_none());
             assert!(
@@ -196,7 +197,7 @@ fn selected_navigation_obstacles_survive_play_hydration_in_both_dimensions() {
             )).unwrap(),
         ));
         let mut play = RuntimePlayBackend::new(&["acacia-navigation", "acacia-navigation2d", "acacia-navigation3d"]);
-        let entered = play.enter(&world, project.path()).unwrap();
+        let entered = play.enter(PlaySessionStart::new(&world, project.path())).unwrap();
         assert!(
             !entered.logs.iter().any(|log| log.message.contains("Skipped component")),
             "{name}: {:?}",

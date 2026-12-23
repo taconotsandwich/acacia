@@ -13,12 +13,13 @@ use acacia_inspection::{
 use acacia_node::{NodeData, NodeFile};
 use acacia_paths::install::{InstallLayout, Tool};
 use acacia_project::native_plugins::image_store::ImageLease;
+use acacia_project::play_plan::InstanceView;
 
 use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
-    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLaunchValue, PlayLog,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionStart, PlayStepResult, PlayUICanvasSnapshot, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -32,6 +33,9 @@ pub struct PlayChild {
     /// The memory of the GPU slots of a ring, which a restarted child gets
     /// again ahead of the target naming that ring.
     frame_slots: Option<SharedFrameSlots>,
+    /// Whether the running game is a headless one, whose child is told none of
+    /// the three above.
+    headless: bool,
     project_root: Option<PathBuf>,
     /// The executable the child is running, to compare with the project's current
     /// one when scripts reload.
@@ -41,6 +45,14 @@ pub struct PlayChild {
     /// The mode the host last set, so a session restarted under it -- a Rust
     /// script reload -- keeps running the way the host left it.
     run_mode: PlayRunMode,
+    /// The launch values of the running game, which a session restarted for a
+    /// Rust script reload is given again.
+    launch_values: Vec<PlayLaunchValue>,
+    /// What a restarted session answered to its entry, until the next answer
+    /// carries it to the host: a reload has no room for it in its own.
+    reentered: PlayStepResult,
+    /// The last lines of the children this session no longer has.
+    stderr_logs: Vec<PlayLog>,
 }
 
 impl PlayChild {
@@ -56,12 +68,30 @@ impl PlayChild {
         self.child.as_mut().ok_or(PlayError::NotActive)
     }
 
+    /// Start a child for the project in the place of the one there is.
     fn start_project(&mut self, project_root: &Path) -> Result<(), PlayError> {
-        if let Err(error) = self.stop_child() {
-            tracing::warn!("previous Play session ended with an error: {error}");
-        }
+        self.stop_previous_child();
         let (executable, lease) = project_executable(project_root, false)?;
+        let project_root = project_root
+            .canonicalize()
+            .map_err(|error| PlayError::backend(error.to_string()))?;
         let mut child = IpcPlayBackend::spawn(&executable)?;
+        if let Err(error) = self.prepare_view(&mut child) {
+            self.stderr_logs.append(&mut child.retire());
+            return Err(error);
+        }
+        self.child = Some(child);
+        self.executable = Some(executable);
+        self.lease = lease;
+        self.project_root = Some(project_root);
+        Ok(())
+    }
+
+    /// Tell a child that has just started what the host set for its view.
+    fn prepare_view(&self, child: &mut IpcPlayBackend) -> Result<(), PlayError> {
+        if self.headless {
+            return Ok(());
+        }
         if let Some(viewport) = self.viewport {
             child.set_viewport(viewport)?;
         }
@@ -71,25 +101,41 @@ impl PlayChild {
         if let Some(present) = &self.present {
             child.set_present(present.clone())?;
         }
-        self.child = Some(child);
-        self.executable = Some(executable);
-        self.lease = lease;
-        self.project_root = Some(
-            project_root
-                .canonicalize()
-                .map_err(|error| PlayError::backend(error.to_string()))?,
-        );
         Ok(())
     }
 
+    /// Start a child and the game in it. A game that does not enter leaves no
+    /// child behind.
+    fn start_game(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        self.start_project(start.project_root)?;
+        self.run_mode = PlayRunMode::Paused;
+        let result = self.proxy_mut()?.enter(start);
+        if result.is_err() {
+            self.drop_child();
+        }
+        result
+    }
+
     fn stop_child(&mut self) -> Result<(), PlayError> {
+        let stopped = self.child.as_mut().map_or(Ok(()), |child| child.exit());
+        self.drop_child();
+        stopped
+    }
+
+    fn stop_previous_child(&mut self) {
+        if let Err(error) = self.stop_child() {
+            tracing::warn!("previous Play session ended with an error: {error}");
+        }
+    }
+
+    /// Retire the child and keep its last lines.
+    fn drop_child(&mut self) {
         self.project_root = None;
         self.executable = None;
-        self.lease = None;
-        match self.child.take() {
-            Some(mut child) => child.exit(),
-            None => Ok(()),
+        if let Some(mut child) = self.child.take() {
+            self.stderr_logs.append(&mut child.retire());
         }
+        self.lease = None;
     }
 }
 
@@ -102,27 +148,40 @@ impl PlayModeBackend for PlayChild {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
-        self.start_project(project_root)?;
-        self.run_mode = PlayRunMode::Paused;
-        let result = self.proxy_mut()?.enter(world, project_root);
-        if result.is_err() {
-            self.child.take();
-            self.project_root = None;
-            self.executable = None;
-            self.lease = None;
-        }
-        result
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        self.stop_previous_child();
+        // An earlier child, as one that rendered a preview, wrote these: they
+        // are not this game's.
+        self.stderr_logs.clear();
+        self.reentered = PlayStepResult::default();
+        self.launch_values = start.launch_values.to_vec();
+        self.headless = start.view == InstanceView::Headless;
+        self.start_game(start)
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
-        self.proxy_mut()?.step(frames)
+        let mut result = self.proxy_mut()?.step(frames)?;
+        put_in_front(&mut self.reentered.logs, &mut result.logs);
+        put_in_front(&mut self.reentered.failed_loads, &mut result.failed_loads);
+        put_in_front(&mut self.reentered.published_values, &mut result.published_values);
+        Ok(result)
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
         self.present = None;
         self.frame_slots = None;
+        self.launch_values = Vec::new();
+        self.headless = false;
+        self.reentered = PlayStepResult::default();
         self.stop_child()
+    }
+
+    fn take_stderr_logs(&mut self) -> Vec<PlayLog> {
+        let mut logs = std::mem::take(&mut self.stderr_logs);
+        if let Some(child) = &mut self.child {
+            logs.append(&mut child.take_stderr_logs());
+        }
+        logs
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
@@ -220,7 +279,11 @@ impl PlayModeBackend for PlayChild {
         if reload_needs_restart(self.executable.as_deref(), &current) {
             let world = self.proxy()?.snapshot()?;
             let run_mode = self.run_mode;
-            self.enter(&world, project_root)?;
+            let launch_values = self.launch_values.clone();
+            self.reentered = self.start_game(PlaySessionStart {
+                launch_values: &launch_values,
+                ..PlaySessionStart::new(&world, project_root)
+            })?;
             self.set_run_mode(run_mode)?;
             Ok(ScriptReloadResult {
                 mode: acacia_scripting_core::ScriptReloadMode::Full,
@@ -258,7 +321,11 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
-        self.proxy_mut()?.poll(world)
+        let mut progress = self.proxy_mut()?.poll(world)?;
+        put_in_front(&mut self.reentered.logs, &mut progress.logs);
+        put_in_front(&mut self.reentered.failed_loads, &mut progress.failed_loads);
+        put_in_front(&mut self.reentered.published_values, &mut progress.published_values);
+        Ok(progress)
     }
 
     fn target_frame_rate(&self) -> Option<u32> {
@@ -387,6 +454,12 @@ pub(crate) fn project_executable(
         return Ok((PathBuf::from(path), None));
     }
     installed_child().map(|child| (child, None))
+}
+
+/// Move all of `earlier` to the front of `later`.
+fn put_in_front<T>(earlier: &mut Vec<T>, later: &mut Vec<T>) {
+    earlier.append(later);
+    std::mem::swap(earlier, later);
 }
 
 fn clone_slots(slots: &SharedFrameSlots) -> Result<SharedFrameSlots, PlayError> {

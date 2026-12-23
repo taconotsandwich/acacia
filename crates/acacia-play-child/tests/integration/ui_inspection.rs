@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_inspection::{InspectionRequest, InspectionUnavailable};
 
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -28,7 +28,7 @@ fn the_compiled_child_answers_for_the_ui_domain() {
     let mut backend =
         IpcPlayBackend::spawn_with_timeout(&crate::play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
     backend
-        .enter(&minimal_world(), project.path())
+        .enter(PlaySessionStart::new(&minimal_world(), project.path()))
         .expect("the compiled child must enter the world");
     let session = backend
         .inspection_session()

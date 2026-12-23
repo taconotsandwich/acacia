@@ -26,6 +26,9 @@ pub struct ConsoleEntry {
     pub level: ConsoleLevel,
     pub message: String,
     pub source: String,
+    /// The name of the game of Play that said it, and `None` for what did not
+    /// come from a game.
+    pub instance: Option<String>,
 }
 
 impl ConsoleEntry {
@@ -34,6 +37,7 @@ impl ConsoleEntry {
             level: ConsoleLevel::Info,
             message: message.into(),
             source: source.into(),
+            instance: None,
         }
     }
 
@@ -42,6 +46,7 @@ impl ConsoleEntry {
             level: ConsoleLevel::Warn,
             message: message.into(),
             source: source.into(),
+            instance: None,
         }
     }
 
@@ -50,6 +55,7 @@ impl ConsoleEntry {
             level: ConsoleLevel::Error,
             message: message.into(),
             source: source.into(),
+            instance: None,
         }
     }
 }
@@ -312,6 +318,7 @@ impl EditorDiagnostic {
             level: self.severity.console_level(),
             message,
             source: self.source.clone(),
+            instance: None,
         }
     }
 }

@@ -1,4 +1,5 @@
 use acacia_ecs::Name;
+use acacia_editor_play::PlaySessionStart;
 
 use super::*;
 
@@ -154,7 +155,9 @@ fn backend_duplicates_and_deletes_a_node_loaded_after_entering_play() {
 
     let project = crate::test_support::TestProjectDir::new();
     let mut backend = crate::RuntimePlayBackend::new(&[]);
-    backend.enter(&minimal_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&minimal_world(), project.path()))
+        .unwrap();
     let mut spawned = minimal_world();
     spawned.header.id = Uuid::new_v4();
     spawned.nodes[0].id = Uuid::new_v4();

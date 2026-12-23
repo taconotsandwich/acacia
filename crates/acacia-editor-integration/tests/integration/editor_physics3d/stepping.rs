@@ -7,7 +7,7 @@ fn stepping_advances_simulation_observably() {
     write_test_manifest(project.path(), LINKED, "");
     let world = falling_body_world(10.0);
     let mut backend = RuntimePlayBackend::new(LINKED);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     let stepped = backend.step(60).unwrap();
     assert_eq!(stepped.frame, 60);
@@ -28,7 +28,7 @@ fn play_is_deterministic_across_runs() {
     let run = || {
         let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new(LINKED);
-        backend.enter(&world, project.path()).unwrap();
+        backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
         backend.step(120).unwrap();
         body_y(&backend.snapshot().unwrap())
     };
@@ -67,7 +67,7 @@ fn editor_play_stack_steps_physics_once_per_fixed_tick() {
         let project = tempfile::tempdir().unwrap();
         write_test_manifest(project.path(), LINKED, "");
         let mut backend = RuntimePlayBackend::new(LINKED);
-        backend.enter(&world, project.path()).unwrap();
+        backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
         backend.step(30).unwrap();
         body_y(&backend.snapshot().unwrap())
     };
@@ -97,7 +97,7 @@ fn controlled_timestep_changes_the_observed_physics_trajectory() {
                 fixed_delta: Some(timestep_secs),
             })
             .unwrap();
-        backend.enter(&world, project.path()).unwrap();
+        backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
         backend.step(60).unwrap();
         body_y(&backend.snapshot().unwrap())
     };
