@@ -222,6 +222,11 @@ fn default_backend_ui_snapshot_capability_is_empty() {
 }
 
 #[test]
+fn default_backend_runs_one_game_only() {
+    assert!(DefaultOnlyBackend.new_instance().is_none());
+}
+
+#[test]
 fn default_backend_optional_capabilities_report_specific_errors() {
     let mut backend = DefaultOnlyBackend;
     let world = empty_world();

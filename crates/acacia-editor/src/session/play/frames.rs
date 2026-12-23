@@ -1,5 +1,4 @@
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::play::frame_handles::SharedTextureMemory;
@@ -105,26 +104,22 @@ fn has_frame(ring: &FrameRing) -> bool {
 /// map the memory -- stays, and the console says so once.
 #[derive(Debug, Default)]
 pub(super) struct FrameSharing {
-    exporter: Option<Arc<dyn FrameSlotExporter>>,
     refused: bool,
     /// Why sharing went off, until the console says so.
     unreported: Option<String>,
 }
 
 impl FrameSharing {
-    pub(super) fn set_exporter(&mut self, exporter: Arc<dyn FrameSlotExporter>) {
-        self.exporter = Some(exporter);
-    }
-
     /// Make a ring of `viewport`'s size and tell `backend` to present into
-    /// it: on the GPU while the editor can share textures with the session,
+    /// it: on the GPU while `exporter` can share textures with the session,
     /// and in memory otherwise.
     pub(super) fn present(
         &mut self,
         backend: &mut (dyn PlayModeBackend + Send),
+        exporter: Option<&dyn FrameSlotExporter>,
         viewport: PlayViewport,
     ) -> Result<FrameRing, PlayError> {
-        if let Some(exporter) = self.exporter.as_deref().filter(|_| !self.refused) {
+        if let Some(exporter) = exporter.filter(|_| !self.refused) {
             match present_on_gpu(backend, exporter, viewport) {
                 Err(PlayError::FramesNotShared(reason)) => self.refuse(reason),
                 presented => return presented,
@@ -142,6 +137,11 @@ impl FrameSharing {
             self.refused = true;
             self.unreported = Some(reason);
         }
+    }
+
+    /// Whether the session could not use the textures shared with it.
+    pub(super) fn refused(&self) -> bool {
+        self.refused
     }
 
     /// The console line saying why frames go through memory, once.

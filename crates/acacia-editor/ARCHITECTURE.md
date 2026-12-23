@@ -9,10 +9,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Owns one authoring session (`EditorSession`): project open and
-  replacement, world and node edits, asset create, import, rename and
-  delete, settings, scripts, builds, jobs, previews, play and remote
-  inspection.
+- Owns one authoring session (`EditorSession`): project open and replacement,
+  world and node edits, asset create, import, rename and delete, settings,
+  scripts, builds, jobs, previews, play and remote inspection.
 - Reports Project, Import (each asset as an item) and World steps while
   opening a project (`project::open_project_into_state_with_progress`);
   `EditorSession::from_project` wraps the opened state. Opening takes the
@@ -27,15 +26,14 @@ Package: `acacia-editor`. Zone: tooling.
   file rewrites so undo and redo restore exact bytes.
 - Holds editor view state apart from widgets (`EditorPresentation`) and
   the dock layout tree, solver and persistence (`dock`).
-- Defines the seams a package editor crate registers into (`package`)
-  and the package routes it serves (`PackageRouteHandler`). The C ABI
-  exports live in `acacia-editor-ffi`.
+- Defines the seams package editor crates register into (`package`) and serves
+  their routes (`PackageRouteHandler`). `acacia-editor-ffi` exports the C ABI.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, domain errors (`SessionPlayError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
+| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, the games of Play (`PlayInstanceStatus`), domain errors (`SessionPlayError`, `PlayInstanceError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, settings tables, the edit journal |
@@ -84,10 +82,12 @@ Package: `acacia-editor`. Zone: tooling.
 7. Previews have owners, and the session tears them down when a document
    closes, an asset is replaced, the project switches or Play starts or
    stops. Preview ids are never reused.
-8. `PlaySessionState` belongs to the session alone. Play builds run outside
-   IPC deadlines and include feature-specific images for projects without Rust
-   scripts. The loads Play failed to decode, from each enter, step, poll, frame
-   and refusal, and those editor code reports (`EditorState::report_failed_load`)
+8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play as
+   a whole, each `PlayInstance` one game and its backend. Every game pauses,
+   steps, reloads and stops; input and edits go to the focused one. Play ends
+   with an essential game or the last. Play builds run outside IPC deadlines
+   and include feature-specific images for projects without Rust scripts. Loads
+   a game or editor code (`EditorState::report_failed_load`) reports as failed
    reach the host's import service through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or
    packed local NuGet source) with the source generator and weaver of

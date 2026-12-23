@@ -33,6 +33,18 @@ fn editor_defers_child_selection_until_a_project_is_known() {
 }
 
 #[test]
+fn a_new_instance_runs_one_more_game_and_starts_with_none() {
+    let backend = PlayChild::new();
+
+    let mut instance = backend.new_instance().expect("every game has a child of its own");
+
+    assert!(!instance.is_active());
+    assert!(!instance.scripts_loaded());
+    assert!(matches!(instance.step(1), Err(PlayError::NotActive)));
+    assert!(instance.new_instance().is_some());
+}
+
+#[test]
 fn a_reload_restarts_the_child_only_for_a_new_executable() {
     let running = Path::new("/project/images/first/acacia-project-play");
     let rebuilt = Path::new("/project/images/second/acacia-project-play");

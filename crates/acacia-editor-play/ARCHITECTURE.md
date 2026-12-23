@@ -61,9 +61,11 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. Every trait method, defaulted ones included, has a request variant, so
-   a backend reached over the wire is the same backend as one reached
-   directly; refusals travel as ordinary `PlayError` values.
+1. Every trait method that acts on a session, defaulted ones included, has a
+   request variant, so a backend reached over the wire is the same backend as
+   one reached directly; refusals travel as ordinary `PlayError` values.
+   `new_instance` acts on none: a child runs one game, and `PlayChild` answers
+   with a backend that starts a child of its own.
 2. Input is the one one-way message: it carries no id and is never
    answered, so a busy game never holds up the editor.
 3. Pixels never cross the control wire. The ring has `FRAME_RING_SLOTS`

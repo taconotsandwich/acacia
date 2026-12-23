@@ -141,6 +141,10 @@ impl PlayModeBackend for PlayChild {
         self.child.as_ref().and_then(|child| child.camera_status())
     }
 
+    fn new_instance(&self) -> Option<Box<dyn PlayModeBackend + Send>> {
+        Some(Box::new(Self::new()))
+    }
+
     fn input_state_since(&mut self, query: crate::PlayInputQuery) -> Result<crate::PlayInputDiff, PlayError> {
         self.proxy_mut()?.input_state_since(query)
     }

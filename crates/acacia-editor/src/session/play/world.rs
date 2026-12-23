@@ -13,7 +13,8 @@ use std::sync::Arc;
 use crate::play::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldView};
 use crate::state::Node;
 
-use super::{PlayDomain, PlayFrame, SessionPlayError};
+use super::instance::PlayInstance;
+use super::{PlayFrame, SessionPlayError};
 
 /// The editor's copy of the running world.
 #[derive(Debug, Default)]
@@ -80,9 +81,16 @@ impl PlayWorld {
             self.generation += 1;
         }
     }
+
+    /// Hand what the panels read of this world to `next`, the world they show
+    /// from now on, whose generation is one that no surface drew yet.
+    pub(super) fn hand_panels_to(&mut self, next: &mut Self) {
+        next.view = self.view.take();
+        next.generation = next.generation.max(self.generation) + 1;
+    }
 }
 
-impl PlayDomain {
+impl PlayInstance {
     /// Say what of the running world the panels shown now read.
     pub(super) fn set_world_view(&mut self, view: Option<PlayWorldView>) {
         self.world.view = view;
@@ -93,11 +101,7 @@ impl PlayDomain {
     /// changed. A session that advances, its own loop running included, does
     /// this as it steps.
     pub(super) fn sync_world(&mut self) -> Result<bool, SessionPlayError> {
-        if !matches!(
-            self.session_state,
-            crate::play::PlaySessionState::Playing | crate::play::PlaySessionState::Paused
-        ) || !self.world.wants_fetch()
-        {
+        if !self.is_running() || !self.world.wants_fetch() {
             return Ok(false);
         }
         let query = self.world.query().expect("a view wants the world");
@@ -109,7 +113,7 @@ impl PlayDomain {
     }
 
     pub(super) fn read_world(&mut self, view: PlayWorldView) -> Result<bool, SessionPlayError> {
-        if !self.session_state.is_active() {
+        if !self.state.is_active() {
             return Err(SessionPlayError::NoActiveSession);
         }
         let query = PlayWorldQuery {
@@ -187,7 +191,7 @@ impl PlayDomain {
     /// surface that draws it outside a tick; and whether the world the
     /// editor holds changed.
     pub(super) fn fetch_frame(&mut self) -> Result<(PlayFrame, bool), SessionPlayError> {
-        if !self.session_state.is_active() {
+        if !self.state.is_active() {
             return Err(SessionPlayError::NoActiveSession);
         }
         let view = PlayWorldView {
@@ -210,7 +214,7 @@ impl PlayDomain {
     /// The running world for a surface that draws it, once the editor holds
     /// one.
     pub(super) fn live_frame(&self) -> Option<PlayFrame> {
-        (self.session_state.is_active() && self.world.mirror.revision() != 0).then(|| PlayFrame {
+        (self.state.is_active() && self.world.mirror.revision() != 0).then(|| PlayFrame {
             generation: self.world.generation,
             live: Arc::clone(self.world.mirror.nodes()),
             ui_canvases: Arc::clone(self.world.mirror.ui_canvases()),
@@ -220,22 +224,19 @@ impl PlayDomain {
     /// The running world as the Hierarchy lists it, once the editor holds
     /// one.
     pub(super) fn live_nodes(&self) -> Option<Arc<Vec<Node>>> {
-        (self.session_state.is_active() && self.world.mirror.revision() != 0).then(|| Arc::clone(&self.world.nodes))
+        (self.state.is_active() && self.world.mirror.revision() != 0).then(|| Arc::clone(&self.world.nodes))
     }
 
     /// The running node `id`, with every field, while the Inspector shows it.
     pub(super) fn inspected_live_node(&self, id: &str) -> Option<&Node> {
         let inspected = self.world.fetched?.inspect?;
-        if !self.session_state.is_active() || inspected.to_string() != id {
+        if !self.state.is_active() || inspected.to_string() != id {
             return None;
         }
         self.world.nodes.iter().find(|node| node.id == id)
     }
 
     pub(super) fn camera_status(&self) -> Option<&str> {
-        self.world
-            .camera_status
-            .as_deref()
-            .filter(|_| self.session_state.is_active())
+        self.world.camera_status.as_deref().filter(|_| self.state.is_active())
     }
 }
