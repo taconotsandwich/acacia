@@ -33,7 +33,7 @@ Package: `acacia-input`. Zone: runtime.
 | `context`, `accessibility`, `users`, `user_reads`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state, and what a script reads and pushes for a user (account, scheme, devices, contexts, trace, binding names and glyphs); the `IntentLog`; `FrameInput` capture and inject |
 | `rebind`, `fixed`, `controls`, `action_reads` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits, each naming one user (the primary one when generated), and what a script reads from them: value, phase, history and bindings |
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
-| `gesture`, `multi_tap`, `ui_bridge`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition (a cancelled contact ends without a tap) and per-window gameplay pan/pinch queues; click counts within the platform's double-click limits; UI context claims, cursor resolution, keyboard arbitration, intent polling and prompt lookup; the default "UI" map; keys a text claim keeps |
+| `gesture`, `multi_tap`, `ui_bridge`, `ui_actions`, `text_edit_keys`, `text_session` | Tap, pan and pinch recognition (a cancelled contact ends without a tap) and per-window gameplay pan/pinch queues; click counts within the platform's double-click limits; UI context claims, cursor resolution, keyboard arbitration, intent polling and prompt lookup; the default "UI" map; keys a text claim keeps; the text input sessions both script languages open, which claim text, block gameplay keys and give the window claim (`text_input_claim`) |
 | `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |
 | `src/engine.rs`, `src/script.rs` | Cross-crate engine plumbing (`InputState`, context/scheme/rebind/override helpers); explicit opt-in script API re-exports |
 
@@ -146,5 +146,5 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 
 - `InputPlugin`, which `acacia-runtime` installs, `INPUT_POLL_SET`, and `input_poll`.
 - `InputQueue::install` for injection; `INPUT_ACTION_MAP_ASSET_TYPE`, the type name of an input map asset, which the catalog lists.
-- `script`: opt-in script surface re-exporting the `controls` attribute macro, `Input`, input action, map, context, rebind, override, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`), error and settings types, `ActionId`, `MapId`, `ControlId`, `InputDeviceId`, `InputUser` and `Key`.
+- `script`: opt-in script surface re-exporting the `controls` attribute macro, `Input`, input action, map, context, rebind, override, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`), text input session, error and settings types, `ActionId`, `MapId`, `ControlId`, `InputDeviceId`, `InputUser` and `Key`.
 - `engine`: cross-crate engine plumbing (`InputState`, context/scheme/rebind/override accessors); `__private`: every item `#[controls]` expands to, which the facade re-exports as `acacia::__private::input`.

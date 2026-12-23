@@ -26,6 +26,7 @@ impl InputState {
         self.rebind_suppression = Default::default();
         self.gameplay_keys_blocked = false;
         self.text_input_claimed = false;
+        self.clear_text_sessions();
         self.prev_ui_nav_direction = None;
     }
 

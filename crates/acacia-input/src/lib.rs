@@ -37,6 +37,7 @@ pub mod plugin;
 #[cfg(feature = "action-maps")]
 pub mod processor;
 pub mod text_edit_keys;
+mod text_session;
 pub mod ui_bridge;
 // `test-support` implies `action-maps`; the bare-`test` arm has to say so
 // too, or `--no-default-features` would compile this against a missing layer.
@@ -87,6 +88,7 @@ pub use provider::{
 };
 #[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
+pub use text_session::{TextInputError, TextInputOptions, TextInputSession};
 pub use types::{
     AccessibilityMode, ActionPhase, ActionType, ActionValueParts, CustomValueActuation, CustomValueActuationMode,
     CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, InputControlBindingKind, InputValue,

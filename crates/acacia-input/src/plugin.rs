@@ -174,6 +174,8 @@ pub struct InputState {
     /// Whether a text session holds the game's text input; injected text
     /// reaches the keyboard only while one does.
     text_input_claimed: bool,
+    /// The scripts' open text sessions, which set the two fields above.
+    pub(crate) text_sessions: crate::text_session::TextSessions,
     pub gestures: std::sync::Arc<std::sync::Mutex<crate::gesture::GestureRecognizer>>,
     pub(crate) multi_tap: crate::multi_tap::PointerMultiTapTracker,
     pub(crate) ui_actions_enabled: bool,
@@ -498,6 +500,7 @@ impl InputState {
             #[cfg(feature = "action-maps")]
             gameplay_keys_blocked: false,
             text_input_claimed: false,
+            text_sessions: Default::default(),
             gestures: std::sync::Arc::new(std::sync::Mutex::new(crate::gesture::GestureRecognizer::new())),
             multi_tap: crate::multi_tap::PointerMultiTapTracker::default(),
             ui_actions_enabled: false,

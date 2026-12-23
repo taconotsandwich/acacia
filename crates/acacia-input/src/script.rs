@@ -51,6 +51,7 @@ pub use crate::plugin::ControlSchemeChanged;
 pub use crate::plugin::{ActionEvent, InputActionEvent};
 #[cfg(feature = "action-maps")]
 pub use crate::rebind::{InputBindingOverrides, InputRebindStatus};
+pub use crate::text_session::{TextInputError, TextInputOptions, TextInputSession};
 pub use crate::touchscreen::{Touch, Touchscreen, TouchscreenDevice};
 pub use acacia_input_core::script::{
     ActionId, ActionPhase, ControlId, GamepadStick, InputControlBindingKind, InputDeviceId, InputUser, InputValue,
