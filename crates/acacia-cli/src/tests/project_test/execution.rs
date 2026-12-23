@@ -45,12 +45,6 @@ fn call(project: &std::path::Path, cancelled: bool) -> RouteCall<'_> {
     }
 }
 
-const NO_REPORTS: ReportPaths = ReportPaths {
-    json: None,
-    junit: None,
-    coverage: None,
-};
-
 #[test]
 fn interrupted_cli_run_emits_one_terminal_failure_without_losing_cancellation() {
     use std::sync::atomic::Ordering;
@@ -66,7 +60,6 @@ fn interrupted_cli_run_emits_one_terminal_failure_without_losing_cancellation() 
             &call(project.path(), true),
             &TestRunRequest::new(project.path()),
             format,
-            &NO_REPORTS,
             &mut bytes,
         )
         .unwrap_err();
@@ -111,7 +104,6 @@ fn a_cancellation_that_arrives_during_a_run_cancels_its_build() {
         &call,
         &TestRunRequest::new(project.path()),
         OutputFormat::Jsonl,
-        &NO_REPORTS,
         &mut bytes,
     )
     .unwrap_err();
@@ -139,7 +131,6 @@ fn a_broken_output_pipe_cancels_work_and_releases_the_active_run() {
         &call(project.path(), false),
         &TestRunRequest::new(project.path()),
         OutputFormat::Jsonl,
-        &NO_REPORTS,
         &mut BrokenPipe,
     )
     .unwrap_err();
@@ -166,4 +157,35 @@ fn interrupted_cli_list_reports_cancellation_without_starting_a_build() {
     let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let failure: TestFailure = serde_json::from_value(value["error"].clone()).unwrap();
     assert_eq!(failure.kind, FailureKind::Canceled);
+}
+
+#[test]
+fn a_testing_setting_outside_the_project_fails_the_run_before_it_builds() {
+    let project = tempfile::tempdir().unwrap();
+    let settings = project.path().join("settings/project");
+    std::fs::create_dir_all(&settings).unwrap();
+    std::fs::write(
+        settings.join("testing.acaciadata"),
+        "junit_report = \"/tmp/results.xml\"\n",
+    )
+    .unwrap();
+    let runner = TestRunner::with_builder(|_, _, _| panic!("a refused setting must fail before build"));
+    let mut bytes = Vec::new();
+    let error = run(
+        &runner,
+        &call(project.path(), false),
+        &TestRunRequest::new(project.path()),
+        OutputFormat::Json,
+        &mut bytes,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            CliError::ProjectTest(ref inner)
+                if inner.kind == FailureKind::Setup && inner.message.contains("invalid value for 'junit_report'")
+        ),
+        "{error}"
+    );
+    assert!(!project.path().join("caches").exists());
 }

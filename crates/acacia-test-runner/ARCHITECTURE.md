@@ -40,8 +40,8 @@ Package: none. Zone: tooling.
   `TestRunner::with_builder` takes any builder, which the unit tests and
   the CLI's tests use.
 - `TestRunRequest`: project, suite (`all`, `cargo`, `engine`), filter, tags, ids, host, target,
-  runtime, device, presentation, GPU adapter, baseline update, and an artifact root and contract
-  catalog that take the place of the testing settings' ones.
+  runtime, device, presentation, GPU adapter and baseline update; the project's testing settings
+  name where results go.
 - `TestImage`: a built image: target, artifact, executable and bundle id.
 - `TestRunReport`: run id, discovered count, every `TestResult`, the
   artifact root and optional `ContractCoverageReport`.

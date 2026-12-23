@@ -1,13 +1,9 @@
-use super::{
-    OutputFormat, output,
-    reports::{prepare_report_path, report_failure, write_reports},
-};
+use super::{OutputFormat, output, reports::report_failure};
 use crate::{error::CliError, routes::RouteCall};
 use acacia_test::{FailureKind, TestDescriptor, TestEvent, TestFailure};
 use acacia_test_runner::{TestRunReport, TestRunRequest, TestRunner};
 use std::{
     io::Write,
-    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -27,13 +23,6 @@ impl Drop for SetOnDrop<'_> {
     }
 }
 
-/// The files a run saves its results to.
-pub(super) struct ReportPaths<'a> {
-    pub json: Option<&'a Path>,
-    pub junit: Option<&'a Path>,
-    pub coverage: Option<&'a Path>,
-}
-
 pub(super) fn list(
     runner: &TestRunner,
     canceled: Arc<AtomicBool>,
@@ -48,13 +37,13 @@ pub(super) fn list(
 }
 
 /// Run the selected tests, streaming their events to `output` as they happen,
-/// until they end or `call` is cancelled.
+/// until they end or `call` is cancelled. The runner saves the reports the
+/// project's testing settings name.
 pub(super) fn run(
     runner: &TestRunner,
     call: &RouteCall,
     request: &TestRunRequest,
     format: OutputFormat,
-    paths: &ReportPaths,
     output: &mut impl Write,
 ) -> Result<TestRunReport, CliError> {
     let mut output_error = None;
@@ -92,23 +81,13 @@ pub(super) fn run(
     if let Some(error) = output_error {
         return Err(error.into());
     }
-    let report = outcome.map_err(|failure| {
+    outcome.map_err(|failure| {
         if failure_emitted && format != OutputFormat::Json {
             CliError::from(failure)
         } else {
             report_failure(output, format, failure)
         }
-    })?;
-    if let Some(path) = paths.coverage {
-        let coverage = report
-            .contract_coverage
-            .as_ref()
-            .ok_or(CliError::MissingContractCoverageReport)?;
-        prepare_report_path(path)?;
-        acacia_test_runner::write_coverage_json(coverage, path)?;
-    }
-    write_reports(&report, paths.json, paths.junit)?;
-    Ok(report)
+    })
 }
 
 fn select_tests(request: &TestRunRequest, tests: Vec<TestDescriptor>) -> Result<Vec<TestDescriptor>, TestFailure> {

@@ -308,10 +308,6 @@ pub enum CliError {
     },
 
     #[cfg(feature = "test")]
-    #[error("runner omitted the requested contract coverage report")]
-    MissingContractCoverageReport,
-
-    #[cfg(feature = "test")]
     #[error("project tests failed: {passed} of {total} passed (run {run_id})")]
     ProjectTestsFailed {
         passed: usize,

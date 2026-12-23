@@ -2,7 +2,7 @@
 
 use std::{
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
     time::Duration,
 };
 
@@ -45,16 +45,6 @@ pub struct TestArguments {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gpu_adapter: Option<TestGpuAdapter>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub artifact_root: Option<PathBuf>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub contracts: Option<PathBuf>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub coverage_report: Option<PathBuf>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub json_report: Option<PathBuf>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub junit_report: Option<PathBuf>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub update_baselines: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
@@ -83,26 +73,18 @@ impl TestArguments {
             grant_microphone: self.grant_microphone.unwrap_or_default(),
             presentation: self.presentation,
             gpu_adapter: self.gpu_adapter,
-            artifact_root: self.artifact_root.clone(),
-            contracts: self.contracts.clone(),
             update_baselines: self.update_baselines.unwrap_or_default(),
             ..TestRunRequest::new(project)
         }
     }
 
-    /// These arguments for an editor. It finds every path from any working
-    /// directory, and prints nothing: a format would print to its Console.
-    pub(super) fn for_editor(&self) -> io::Result<Self> {
-        let absolute = |path: &Option<PathBuf>| path.as_ref().map(std::path::absolute).transpose();
-        Ok(Self {
-            artifact_root: absolute(&self.artifact_root)?,
-            contracts: absolute(&self.contracts)?,
-            coverage_report: absolute(&self.coverage_report)?,
-            json_report: absolute(&self.json_report)?,
-            junit_report: absolute(&self.junit_report)?,
+    /// These arguments for an editor, which prints nothing: a format would
+    /// print to its Console.
+    pub(super) fn for_editor(&self) -> Self {
+        Self {
             format: None,
             ..self.clone()
-        })
+        }
     }
 
     /// What the call prints as it goes: standard output when it names a format,
@@ -145,11 +127,6 @@ impl RunArgs {
             grant_microphone: Some(self.grant_microphone),
             presentation: self.presentation,
             gpu_adapter: self.gpu_adapter,
-            artifact_root: self.artifact_root.clone(),
-            contracts: self.contracts.clone(),
-            coverage_report: self.coverage_report.clone(),
-            json_report: self.json_report.clone(),
-            junit_report: self.junit_report.clone(),
             update_baselines: Some(self.update_baselines),
             ..self.selection.arguments(self.format)
         }

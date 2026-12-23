@@ -207,6 +207,11 @@ fn a_test_call_the_spec_refuses_leaves_no_job() {
         (api::PROJECT_TEST_RUN, json!({"format":"xml"})),
         (api::PROJECT_TEST_LIST, json!({"host":"app"})),
         (api::PROJECT_TEST_LIST, json!({"tags":"smoke"})),
+        (api::PROJECT_TEST_RUN, json!({"artifactRoot":"/tmp/results"})),
+        (api::PROJECT_TEST_RUN, json!({"contracts":"/tmp/contracts.json"})),
+        (api::PROJECT_TEST_RUN, json!({"coverageReport":"/tmp/coverage.json"})),
+        (api::PROJECT_TEST_RUN, json!({"jsonReport":"/tmp/results.json"})),
+        (api::PROJECT_TEST_RUN, json!({"junitReport":"/tmp/results.xml"})),
     ] {
         assert!(
             call(api, Some(project.path()), arguments.clone()).is_err(),

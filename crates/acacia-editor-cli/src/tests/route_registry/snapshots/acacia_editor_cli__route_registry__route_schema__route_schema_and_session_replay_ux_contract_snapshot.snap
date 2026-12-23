@@ -5192,31 +5192,6 @@ expression: value
           "type": "string: hardware | software"
         },
         {
-          "name": "artifactRoot",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "contracts",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "coverageReport",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "jsonReport",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "junitReport",
-          "required": false,
-          "type": "string"
-        },
-        {
           "name": "updateBaselines",
           "required": false,
           "type": "bool"
