@@ -102,6 +102,24 @@ fn generate_lods_handles_non_indexed_mesh() {
 }
 
 #[test]
+fn generate_lods_leaves_a_mesh_with_non_finite_positions_at_full_detail() {
+    for value in [f32::NAN, f32::INFINITY] {
+        let mut base = grid_mesh(16);
+        base.positions[40][1] = value;
+        let group = generate_lods(&base, &LodGenConfig::default()).unwrap();
+        assert!(group.levels.is_empty(), "{value}");
+    }
+}
+
+#[test]
+fn generate_lods_leaves_a_mesh_with_an_index_past_its_vertices_at_full_detail() {
+    let mut base = grid_mesh(16);
+    base.indices[7] = base.positions.len() as u32;
+    let group = generate_lods(&base, &LodGenConfig::default()).unwrap();
+    assert!(group.levels.is_empty());
+}
+
+#[test]
 fn generate_lods_disabled_returns_empty() {
     let base = grid_mesh(8);
     let cfg = LodGenConfig {
