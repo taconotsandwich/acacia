@@ -375,6 +375,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-binary",
  "acacia-core",
+ "acacia-derive",
  "acacia-ecs",
  "acacia-loader",
  "acacia-node",
