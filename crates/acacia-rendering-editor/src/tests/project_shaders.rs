@@ -530,10 +530,11 @@ fn prepare_world_after_hydration_prepares_for_hydrated_materials_or_loading_auth
         &[("assets/shader_dep.bin", Bytes::TYPE_NAME, b"dep", &[])],
     );
     let dep_id = dep_ids[0];
-    let shader_bytes =
-        acacia_shader::engine::new_shader(VariantKey::new("project://hydration-shader", BTreeSet::new()))
-            .encode()
-            .unwrap();
+    let shader_bytes = acacia_shader::engine::encode_shader(&acacia_shader::engine::new_shader(VariantKey::new(
+        "project://hydration-shader",
+        BTreeSet::new(),
+    )))
+    .unwrap();
     let shader_ids = publish_test_records(
         project.path(),
         &target,
