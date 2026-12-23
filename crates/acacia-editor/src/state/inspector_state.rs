@@ -200,6 +200,8 @@ impl EditorState {
             // policy or package refresh recovery;
             // the session overrides all of these in `EditorSession::snapshot`.
             play_session_state: crate::play::PlaySessionState::Stopped,
+            play_instances: Vec::new(),
+            play_focus: None,
             script_reload_locked: false,
             console_collapse_enabled: false,
             package_refresh_recovery_pending: false,

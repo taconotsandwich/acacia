@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use acacia_asset::RuntimeRole;
 use acacia_node::{NodeData, NodeFile};
-use acacia_project::play_plan::InstanceView;
+use acacia_project::play_plan::{InstanceView, ResolvedInstance};
 
-use crate::play::{PlayLaunchValue, PlayLog, PlaySessionState, PlayUICanvasSnapshot, PlayViewport};
+use crate::play::{PlayLog, PlaySessionState, PlayUICanvasSnapshot, PlayViewport};
 
 mod commands;
 mod domain;
@@ -17,12 +18,16 @@ mod inspection;
 mod instance;
 mod instances;
 mod live_edits;
+mod plan_choice;
+mod plans;
 mod running_node;
+mod waiting;
 mod world;
 
-pub use error::{FrameSlotExportError, PlayInstanceError, PlayKeyError, SessionPlayError};
+pub use error::{FrameSlotExportError, PlayInstanceError, PlayKeyError, SessionPlanError, SessionPlayError};
 pub use frames::FrameSlotExporter;
 pub use input::PlayKeyCheck;
+pub use plans::{CLIENT_PLAN, PlayPlanCount, PlayPlanOption, PlayPlanSource};
 
 /// The running world as the editor last heard of it, for a surface that
 /// draws it.
@@ -49,24 +54,34 @@ pub struct PlayStatus {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PlayInstanceStatus {
     pub name: String,
-    /// The state of this game. One that ended keeps its last until Play ends.
+    pub role: RuntimeRole,
+    /// The state of this game. One that waits is starting, and one that ended
+    /// keeps its last until Play ends.
     pub state: PlaySessionState,
     /// The frame the game last reported it reached.
     pub frame: u64,
+    /// Whether the game has a window. A headless one hears nothing of the Game
+    /// View and shows no frames.
+    pub view: InstanceView,
+    /// What the game waits for before it starts.
+    pub waits_for: Vec<PlayAwaitedValue>,
+}
+
+/// A value one game of Play waits for until another publishes it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlayAwaitedValue {
+    /// The name of the game that publishes it.
+    pub instance: String,
+    pub key: String,
 }
 
 /// One game for Play to start.
 #[derive(Debug)]
 struct GameStart {
-    /// What tells the game from the others of Play.
-    name: String,
-    /// Whether Play ends when this game does.
-    essential: bool,
-    world: NodeFile,
-    launch_values: Vec<PlayLaunchValue>,
-    /// Whether the game has a window. A headless one hears nothing of the Game
-    /// View and shows no frames.
-    view: InstanceView,
+    /// The game as its plan has it.
+    instance: ResolvedInstance,
+    /// The world the game starts in, which other games can start in too.
+    world: Arc<NodeFile>,
 }
 
 /// What one game said, with the name of the game.
@@ -89,12 +104,16 @@ struct GameViewSetup {
 pub(super) struct PlayDomain {
     /// The state of Play as a whole.
     session_state: PlaySessionState,
-    /// The games of Play in the order they start, and outside Play the first
-    /// one's alone. It is never empty.
+    /// How long the games that wait have waited.
+    playing_time: waiting::PlayingTime,
+    /// The games of Play in the order of their plan, and outside Play the
+    /// first one's alone. It is never empty.
     instances: Vec<instance::PlayInstance>,
     /// The index of the game the Game View and the panels show.
     focused: usize,
     game_view: GameViewSetup,
+    /// The plan Play starts for the open project.
+    plan_choice: plan_choice::PlanChoice,
     /// What the games said, until the Console is told of it.
     logs: Vec<InstanceLog>,
     console_error_pause_enabled: bool,

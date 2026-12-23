@@ -144,8 +144,13 @@ fn asset_preview_target_asset<'a>(
 mod worlds;
 use worlds::asset_preview_world;
 
-pub(crate) fn empty_authoring_world() -> NodeFile {
-    empty_viewport_preview_world("world").world
+/// The world the scene view shows outside Play: the open one, or an empty one
+/// when none is open.
+pub(crate) fn authoring_world(session: &EditorSession) -> Result<NodeFile, EditorStateError> {
+    match session.to_node_file() {
+        Err(EditorStateError::NoWorldDocument) => Ok(empty_viewport_preview_world("world").world),
+        world => world,
+    }
 }
 
 /// The preview a package draws for the selection, when one claims it: an

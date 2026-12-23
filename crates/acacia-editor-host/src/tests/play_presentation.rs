@@ -1,6 +1,7 @@
 use super::*;
 use crate::editor_events::EditorEvent;
 use crate::render_coordinator::VisibleRenderers;
+use crate::test_support::arena_project::ArenaProject;
 use crate::test_support::editor_events::Recorder;
 use crate::test_support::world_view::TestWorldView;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, VIEWPORT};
@@ -12,6 +13,10 @@ fn controller(backend: Backend) -> PlayPresentation {
 }
 
 fn controller_with(backend: Backend, events: &Rc<EditorEvents>) -> PlayPresentation {
+    controller_of(session(backend), events)
+}
+
+fn controller_of(session: EditorSession, events: &Rc<EditorEvents>) -> PlayPresentation {
     crate::initialize_editor_registry();
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
@@ -23,7 +28,7 @@ fn controller_with(backend: Backend, events: &Rc<EditorEvents>) -> PlayPresentat
     );
     let dock = Rc::new(RefCell::new(DockState::new()));
     dock.borrow_mut().select_panel(VIEWPORT);
-    PlayPresentation::new(&Rc::new(RefCell::new(session(backend))), &render, &dock, events)
+    PlayPresentation::new(&Rc::new(RefCell::new(session)), &render, &dock, events)
 }
 
 /// Code that hears the play-mode hooks and events of a fresh controller.
@@ -306,5 +311,42 @@ fn retrying_an_incomplete_stop_delivers_each_stop_hook_once() {
     play.exit().unwrap();
     events.deliver(&play.session);
     assert!(code.take().is_empty());
+    play.render.shutdown();
+}
+
+#[test]
+fn the_route_that_enters_play_starts_the_plan_it_names() {
+    use acacia_editor_protocol::{
+        EditorHostRequest,
+        routes::{ApplicationRoute, api},
+    };
+    let ArenaProject {
+        folder: _folder,
+        session,
+        ..
+    } = ArenaProject::playing_through(Backend::default());
+    let play = controller_of(session, &Rc::default());
+    let enter = |request: EditorHostRequest| {
+        crate::live_routes::dispatch_play_application_route(
+            &play,
+            None,
+            ApplicationRoute::EditorApplicationEnterPlayMode,
+            &request,
+        )
+        .unwrap()
+    };
+    let request = || EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE);
+
+    let client = enter(request());
+    assert_eq!(client.error.unwrap().message, "No world document is loaded to play.");
+    let unknown = enter(request().with_argument("plan", "nowhere".into()));
+    assert!(unknown.error.unwrap().message.contains("'nowhere'"));
+    assert_eq!(play.status().state, PlaySessionState::Stopped);
+
+    let arena = enter(request().with_argument("plan", "arena".into()));
+    assert!(arena.is_success(), "{arena:?}");
+    let games = play.session.borrow().play_instances();
+    assert_eq!(games.iter().map(|game| game.name.as_str()).collect::<Vec<_>>(), ["red"]);
+    assert!(play.exit().unwrap().is_success());
     play.render.shutdown();
 }

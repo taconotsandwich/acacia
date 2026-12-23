@@ -1,8 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use acacia_project::play_plan::InstanceView;
-
 use crate::{
     play::{
         LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayError, PlayGamepadValue,
@@ -55,32 +53,8 @@ impl EditorSession {
         self.play.clears_console_on_enter()
     }
 
-    /// Enter play, reporting a refusal as the [`PlayError`] it was raised as.
-    /// A host that recovers from one kind of refusal - the editor shell offers
-    /// to build a native plugin that was never built - reads the variant, so
-    /// this path must not flatten it into a message on the way out.
-    pub fn enter_play_mode(&mut self) -> Result<EditorCommandResult, PlayError> {
-        let clear_console = self.play.validate_enter().map_err(PlayError::backend)?;
-        if !self.has_world() {
-            return Err(PlayError::backend("No world document is loaded to play."));
-        }
-        if clear_console {
-            let _ = self.clear_console();
-        }
-        let world = self
-            .to_node_file()
-            .map_err(|error| PlayError::backend(format!("Failed to serialize world document for play: {error}")))?;
-        self.enter_games(&[GameStart {
-            name: "client".to_owned(),
-            essential: true,
-            world,
-            launch_values: Vec::new(),
-            view: InstanceView::Window,
-        }])
-    }
-
     /// Enter Play with `games`, in their order.
-    pub(super) fn enter_games(&mut self, games: &[GameStart]) -> Result<EditorCommandResult, PlayError> {
+    pub(super) fn enter_games(&mut self, games: Vec<GameStart>) -> Result<EditorCommandResult, PlayError> {
         let project_root = PathBuf::from(self.project_path());
         let entered = self.play.enter(games, &project_root);
         self.forward_play_logs();
@@ -114,13 +88,14 @@ impl EditorSession {
 
     pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, SessionPlayError> {
         let shown = self.play.focused_index();
-        let outcome = self.play.step(frames);
+        let project_root = PathBuf::from(self.project_path());
+        let outcome = self.play.step(frames, &project_root);
         self.forward_play_logs();
         self.show_focused_game(shown);
         self.sync_previews_with_play();
         self.sync_profiler_target_with_play();
-        outcome?;
         self.publish_snapshot();
+        outcome?;
         Ok(project_console_command(&format!("Stepped {frames} frame(s).")))
     }
 
@@ -134,8 +109,8 @@ impl EditorSession {
         result
     }
 
-    /// The games of Play in the order they started, those that ended
-    /// included. There is none outside Play.
+    /// The games of Play in the order of their plan, those that wait and
+    /// those that ended included. There is none outside Play.
     pub fn play_instances(&self) -> Vec<PlayInstanceStatus> {
         self.play.instance_statuses()
     }
@@ -515,7 +490,7 @@ impl EditorSession {
     }
 }
 
-fn project_command(message: &str) -> EditorCommandResult {
+pub(super) fn project_command(message: &str) -> EditorCommandResult {
     EditorCommandResult::succeeded(message, "editor", vec![EditorRefreshHint::Project])
 }
 

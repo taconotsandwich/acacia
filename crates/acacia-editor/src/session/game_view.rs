@@ -6,14 +6,7 @@ use crate::presentation::{
 
 impl EditorSession {
     fn game_view_state_path(&self) -> Option<std::path::PathBuf> {
-        if self.project_path().is_empty() {
-            return None;
-        }
-        self.workspace.state.user_paths().map(|paths| {
-            paths
-                .scene_view_file(std::path::Path::new(self.project_path()))
-                .with_file_name("game-view.toml")
-        })
+        self.project_state_file("game-view.toml")
     }
 
     pub(super) fn load_game_view_settings(&mut self) {

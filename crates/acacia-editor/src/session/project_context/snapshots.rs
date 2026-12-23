@@ -82,6 +82,8 @@ impl EditorSession {
         // Query routes are answered from the published snapshot alone, so every
         // session-owned fact a query reads has to travel with it.
         snapshot.play_session_state = self.play_session_state();
+        snapshot.play_instances = self.play_instances();
+        snapshot.play_focus = self.focused_play_instance();
         snapshot.play_cursor = self.play_cursor();
         snapshot.play_text_input = self.play_text_input();
         snapshot.play_input_state = self.play_input_snapshot();

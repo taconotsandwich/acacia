@@ -33,13 +33,13 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, the games of Play (`PlayInstanceStatus`), domain errors (`SessionPlayError`, `PlayInstanceError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
+| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, the games of Play (`PlayInstanceStatus`, `PlayAwaitedValue`), the plans it can start (`PlayPlanOption`), domain errors (`SessionPlayError`, `SessionPlanError`, `PlayInstanceError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, whether a role's compiled scripts and plugins are out of date (`script_build_state`, `native_plugin_build_state`), settings tables, the edit journal; a path a project's files name (startup world, world document, asset write, move or rename target) passes `acacia_paths::project_relative` before it is read or written (`EditorProjectError::InvalidProjectRelativePath`) |
 | `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), what the role the Hierarchy is viewed as does not load (`role_view`: asks `AuthoringComponents::outside_role`, the rule a build filters by, again only after the role, the world or the project's packages change), panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
-| `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
+| `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, Play presets (`PlayPreset`, with `PresetCounts` of servers, clients and bots), lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log (`SessionReplayError`) |
 | `launcher` | `SessionLauncher`, `RecentProjectEntry`, and the session's pruning and clearing of the recent projects |
 | `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (`SettingsValueError`, including provider defaults resolved under authored files) and preferences |
@@ -77,18 +77,16 @@ Package: `acacia-editor`. Zone: tooling.
    left, so an edit made outside the editor is never overwritten.
 6. Package seams and package routes are editor registry entries; core
    code names no package, and lookups keep package order.
-7. Previews have owners, and the session tears them down when a document
-   closes, an asset is replaced, the project switches or Play starts or
-   stops. Preview ids are never reused.
-8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play as a whole, each
-   `PlayInstance` one game and its backend, started from a `GameStart`. Every game pauses, steps,
-   reloads and stops; input and edits go to the focused one. A headless game hears nothing of the Game
-   View. Play ends with an essential game or the last. A `ConsoleEntry` of a game names its instance.
-   `play_published_values` holds the newest launch values a game published until Play ends; they can be
-   secrets, so nothing logs or shows them. Play builds run outside IPC deadlines and include
-   feature-specific images for projects without Rust scripts. Loads a game or editor code
-   (`EditorState::report_failed_load`) reports as failed reach the host's import service through
-   `take_failed_loads`.
+7. Previews have owners, and the session tears them down when a document closes, an asset is replaced,
+   the project switches or Play starts or stops. Preview ids are never reused.
+8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play, each `PlayInstance` one
+   game and its backend, started from a `GameStart`. Every game pauses, steps, reloads and stops;
+   input and edits go to the focused one. A headless game hears nothing of the Game View. Play ends
+   with an essential game or the last. A game's `ConsoleEntry` names it. `play_published_values` holds
+   the newest values a game published until Play ends; they can be secrets, so nothing logs or shows
+   them. Play builds run outside IPC deadlines and include feature-specific images for projects
+   without Rust scripts. Loads a game or editor code (`EditorState::report_failed_load`) reports as
+   failed reach the host's import service through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or
    packed local NuGet source) with the source generator and weaver of
    `acacia_paths::ManagedToolSource`, which only a checkout builds, against the
@@ -103,14 +101,16 @@ Package: `acacia-editor`. Zone: tooling.
    Each role has the assembly list and metadata folder `acacia-paths` names. The
    editor, its managed importer loader and App-host project test builds read the
    client's; a server's build changes no editor state and builds no editor plugin.
-10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
-    intersects shared components and scripts by descriptor identity,
-    collapses differing field values to `"-"`, and commits multi-target
-    field edits, node actions (including Add Component) and `SetValue`
-    on `nodes` as one undo step that preserves the multi-selection.
-    Custom component editors and field drawers that support multi-edit
-    get a section listing every selected node; the others get none, and
-    their rows stay read-only under multi-selection.
+10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`) intersects shared components and
+    scripts by descriptor identity, collapses differing field values to `"-"`, and commits
+    multi-target field edits, node actions (including Add Component) and `SetValue` on `nodes` as one
+    undo step that preserves the multi-selection. Custom component editors and field drawers that
+    support multi-edit get a section listing every selected node; the others get none, and their rows
+    stay read-only under multi-selection.
+11. Play starts a plan: the editor's own, the project's or a package's `PlayPreset`, and the first of
+    them to use a name has it. A plan is refused before any of its games starts. A game that refers to
+    a published value starts in the step that finds it, and 30 seconds of unpaused Play without it end
+    Play. The chosen plan and the presets' numbers are the editor's own state for the project.
 
 ## Dependencies
 

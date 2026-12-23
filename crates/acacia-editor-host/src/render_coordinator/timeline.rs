@@ -47,13 +47,8 @@ impl RenderCoordinator {
             }
             return Ok(());
         }
-        let world = match session.to_node_file() {
-            Ok(world) => world,
-            Err(acacia_editor::state::EditorStateError::NoWorldDocument) => {
-                crate::viewport_preview::empty_authoring_world()
-            }
-            Err(error) => return Err(RenderCoordinatorError::ReflectSerialize(error)),
-        };
+        let world =
+            crate::viewport_preview::authoring_world(session).map_err(RenderCoordinatorError::ReflectSerialize)?;
         self.reload_authoring_world(&world)?;
         if !session.has_world() {
             self.state_mut().active_viewport_preview =

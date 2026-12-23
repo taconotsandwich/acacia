@@ -297,10 +297,20 @@ impl PlayPresentation {
         Ok(self.status())
     }
 
-    /// Enter through the canonical session command and apply its visible side
-    /// effects. The returned command is unchanged, including its message and
-    /// refresh hints, so a visible host-route adapter can encode it directly.
+    /// Enter with the chosen plan, as [`enter_plan`](Self::enter_plan) does.
     pub fn enter(&self, surface: Option<RenderBufferMetrics>) -> Result<EditorCommandResult, PlayActionError> {
+        self.enter_plan(surface, None)
+    }
+
+    /// Enter through the canonical session command, with `plan` or the chosen
+    /// one, and apply its visible side effects. The returned command is
+    /// unchanged, including its message and refresh hints, so a visible
+    /// host-route adapter can encode it directly.
+    pub fn enter_plan(
+        &self,
+        surface: Option<RenderBufferMetrics>,
+        plan: Option<&str>,
+    ) -> Result<EditorCommandResult, PlayActionError> {
         self.cancel_build_check();
         let entering = self.session.borrow().play_session_state().can_enter();
         if entering {
@@ -317,7 +327,7 @@ impl PlayPresentation {
             },
             |surface| surface.play_viewport(current),
         );
-        let result = enter_play(&mut self.session.borrow_mut(), viewport, |world| {
+        let result = enter_play(&mut self.session.borrow_mut(), viewport, plan, |world| {
             self.render.seed_play_world(world)
         });
         // Play did not start, so the code that left edit mode is back in it,

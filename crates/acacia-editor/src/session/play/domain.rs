@@ -7,6 +7,7 @@ use crate::play::{PlayError, PlayModeBackend, PlaySessionState, PlayViewport, Sc
 
 use super::frames::FrameSlotExporter;
 use super::instance::PlayInstance;
+use super::waiting::PlayingTime;
 use super::{GameStart, InstanceLog, PlayDomain, PlayStatus, SessionPlayError};
 
 impl PlayDomain {
@@ -77,12 +78,19 @@ impl PlayDomain {
         Ok(self.console_clear_on_play)
     }
 
-    /// Start `games` in their order, all of them or none.
+    /// Go to `state`, and give the games that wait only the time Play plays.
+    pub(super) fn set_state(&mut self, state: PlaySessionState) {
+        self.session_state = state;
+        self.playing_time.follow(state);
+    }
+
+    /// Enter Play with `games`. Those that wait for no value start now, in
+    /// their order and all or none, and the others in the steps of Play.
     ///
     /// Enter reports the backend's own error, unflattened: the editor shell
     /// recovers from one of its variants (a native plugin that was never
     /// built), and a message cannot be matched on without pinning its wording.
-    pub(super) fn enter(&mut self, games: &[GameStart], project_root: &Path) -> Result<(), PlayError> {
+    pub(super) fn enter(&mut self, games: Vec<GameStart>, project_root: &Path) -> Result<(), PlayError> {
         if games.is_empty() {
             return Err(PlayError::backend("Play has no game to start."));
         }
@@ -90,14 +98,23 @@ impl PlayDomain {
         for (instance, game) in self.instances.iter_mut().zip(games) {
             instance.start_over(game);
         }
-        let entered = run_play_native_build_steps(project_root).and_then(|()| self.enter_in_order(games, project_root));
-        if entered.is_ok() {
-            self.session_state = PlaySessionState::Playing;
-            self.move_focus(self.first_to_show());
-        } else {
-            self.abandon_enter();
+        self.playing_time = PlayingTime::default();
+        let entered = run_play_native_build_steps(project_root)
+            .and_then(|()| self.start_ready_games(project_root).map_err(|refused| refused.error));
+        match entered {
+            Ok(_) => {
+                self.set_state(PlaySessionState::Playing);
+                self.move_focus(self.first_to_show());
+                Ok(())
+            }
+            Err(error) => {
+                // The refusal is what the caller hears. A game that does not
+                // stop says why when it is stopped again.
+                let _ = self.end_failed();
+                self.drop_extras();
+                Err(error)
+            }
         }
-        entered
     }
 
     pub(super) fn pause(&mut self) -> Result<(), SessionPlayError> {
@@ -107,7 +124,7 @@ impl PlayDomain {
         if !self.session_state.can_toggle_pause() {
             return Err(SessionPlayError::CannotPause);
         }
-        self.session_state = PlaySessionState::Paused;
+        self.set_state(PlaySessionState::Paused);
         let failures = self.each(PlayInstance::is_running, |_, game, _| game.pause());
         self.outcome(failures)
     }
@@ -119,7 +136,7 @@ impl PlayDomain {
         if self.session_state != PlaySessionState::Paused {
             return Err(SessionPlayError::CannotResume);
         }
-        self.session_state = PlaySessionState::Playing;
+        self.set_state(PlaySessionState::Playing);
         let failures = self.each(PlayInstance::is_running, |_, game, _| game.resume());
         self.outcome(failures)
     }
@@ -143,13 +160,13 @@ impl PlayDomain {
     }
 
     /// Advance the games by `frames` frames, or collect what they did on
-    /// their own loops.
-    pub(super) fn step(&mut self, frames: u32) -> Result<(), SessionPlayError> {
+    /// their own loops, and start those whose values are there.
+    pub(super) fn step(&mut self, frames: u32, project_root: &Path) -> Result<(), SessionPlayError> {
         self.can_step()?;
         let mut failures = self.each(PlayInstance::is_running, |_, game, game_view| {
             game.step(frames, game_view)
         });
-        failures.extend(self.follow_ended_games());
+        failures.extend(self.follow_games(project_root));
         let outcome = self.outcome(failures);
         self.drop_extras();
         outcome
@@ -170,8 +187,9 @@ impl PlayDomain {
             return Ok("Play mode is already stopped.");
         }
         let failures = self.each(PlayInstance::can_stop, |_, game, _| game.exit());
+        self.stop_waiting(PlaySessionState::Stopped);
         if failures.is_empty() {
-            self.session_state = PlaySessionState::Stopped;
+            self.set_state(PlaySessionState::Stopped);
         } else {
             self.fail();
         }
@@ -187,13 +205,10 @@ impl PlayDomain {
                 game.key_labels_sent = false;
             }
         }
-        let failures = self.each(
-            |game| game.state.is_active(),
-            |_, game, game_view| {
-                game.send_key_labels(game_view)
-                    .map_err(|error| SessionPlayError::Backend(Box::new(error)))
-            },
-        );
+        let failures = self.each(PlayInstance::has_entered, |_, game, game_view| {
+            game.send_key_labels(game_view)
+                .map_err(|error| SessionPlayError::Backend(Box::new(error)))
+        });
         self.outcome(failures)
     }
 
@@ -232,7 +247,7 @@ impl PlayDomain {
 
     pub(super) fn accept_logs(&mut self, contains_error: bool) {
         if contains_error && self.console_error_pause_enabled && self.session_state == PlaySessionState::Playing {
-            self.session_state = PlaySessionState::Paused;
+            self.set_state(PlaySessionState::Paused);
             // Only a backend that lost its process fails to take a run
             // mode, and its next answer reports that loss on its own.
             let _ = self.each(PlayInstance::is_running, |_, game, _| game.pause());

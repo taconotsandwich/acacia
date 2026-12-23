@@ -1,4 +1,12 @@
+use acacia_project::manifest::ManifestError;
+use acacia_project::play_plan::PlayPlanError;
+
 use crate::play::PlayError;
+use crate::project::EditorProjectError;
+use crate::state::EditorStateError;
+
+use super::PlayAwaitedValue;
+use super::waiting::LONGEST_WAIT;
 
 /// Failure exporting GPU frame slot textures for a play session.
 #[derive(Debug, thiserror::Error)]
@@ -36,6 +44,66 @@ pub struct PlayInstanceError {
     pub source: SessionPlayError,
 }
 
+/// Why Play does not list, choose or start a plan.
+#[derive(Debug, thiserror::Error)]
+pub enum SessionPlanError {
+    #[error("The project's plans cannot be read: {0}")]
+    Manifest(#[source] Box<ManifestError>),
+    #[error("Play has no plan '{plan}'; its plans are: {}", plans.join(", "))]
+    UnknownPlan { plan: String, plans: Vec<String> },
+    #[error("Plan '{plan}' is no preset, so it takes no number of servers, clients or bots.")]
+    TakesNoCounts { plan: String },
+    #[error("Plan '{plan}' starts at most {limit} {kind}, not {count}.")]
+    AboveLimit {
+        plan: String,
+        kind: &'static str,
+        count: u16,
+        limit: u16,
+    },
+    #[error("Plan '{plan}' cannot be made: {source}")]
+    Preset {
+        plan: String,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+    #[error("Plan '{plan}': {source}")]
+    Unresolved {
+        plan: String,
+        #[source]
+        source: PlayPlanError,
+    },
+    #[error("Plan '{plan}': instance '{instance}' runs on the web; run it with acacia run --plan {plan}")]
+    WebInstance { plan: String, instance: String },
+    #[error("Plan '{plan}': instance '{instance}' is a server, and Play cannot start a server yet.")]
+    ServerInstance { plan: String, instance: String },
+    #[error(
+        "Plan '{plan}': instance '{instance}' refers to '{{session:{key}}}', which Play has no value for; \
+         run it with acacia run --plan {plan}"
+    )]
+    SessionValue {
+        plan: String,
+        instance: String,
+        key: String,
+    },
+    #[error(
+        "Plan '{plan}': instance '{instance}' sets the launch value 'world.startup', which Play does not read; \
+         name its world with `world`"
+    )]
+    WorldLaunchValue { plan: String, instance: String },
+    #[error("Plan '{plan}': instance '{instance}' cannot start in '{world}': {source}")]
+    World {
+        plan: String,
+        instance: String,
+        world: String,
+        #[source]
+        source: Box<EditorProjectError>,
+    },
+    #[error("No world document is loaded to play.")]
+    NoOpenWorld,
+    #[error("Failed to serialize world document for play: {0}")]
+    SerializeOpenWorld(#[source] Box<EditorStateError>),
+}
+
 /// Failure controlling or interacting with a play session from [`EditorSession`](crate::session::EditorSession).
 #[derive(Debug, thiserror::Error)]
 pub enum SessionPlayError {
@@ -64,6 +132,22 @@ pub enum SessionPlayError {
     /// Some of the games of Play failed. The others did what was asked.
     #[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))]
     InstancesFailed(Vec<PlayInstanceError>),
+    /// A game that waited for a value refused to start once it was there.
+    #[error("Start failed: {0}")]
+    StartFailed(#[source] Box<PlayError>),
+    #[error(
+        "Start failed: waits for '{}' of '{}', which ended before it published it",
+        .0.key,
+        .0.instance
+    )]
+    AwaitedGameEnded(PlayAwaitedValue),
+    #[error(
+        "Start failed: waits for '{}' of '{}', which did not publish it within {} seconds",
+        .0.key,
+        .0.instance,
+        LONGEST_WAIT.as_secs()
+    )]
+    AwaitedValueLate(PlayAwaitedValue),
     #[error("Pause failed: {0}")]
     PauseFailed(#[source] Box<PlayError>),
     #[error("Resume failed: {0}")]
@@ -87,13 +171,13 @@ pub enum SessionPlayError {
     #[error("{0}")]
     InvalidKey(#[from] PlayKeyError),
     #[error("Failed to serialize world document for render: {0}")]
-    SerializeWorldForRender(#[source] Box<crate::state::EditorStateError>),
+    SerializeWorldForRender(#[source] Box<EditorStateError>),
     #[error("Render failed: {0}")]
     RenderFailed(#[source] Box<PlayError>),
     #[error("Navmesh bake failed: {0}")]
     NavMeshBakeFailed(#[source] Box<PlayError>),
     #[error("Live edit skipped: {0}")]
-    LiveEditNodeLookup(#[source] Box<crate::state::EditorStateError>),
+    LiveEditNodeLookup(#[source] Box<EditorStateError>),
     #[error("Live edit skipped: {0}")]
     LiveEditApplyFailed(#[source] Box<PlayError>),
     #[error("The running game did not take the new imports: {0}")]

@@ -2,6 +2,7 @@ use acacia_editor::test_play_backend::{Backend, session};
 use std::path::PathBuf;
 
 use super::*;
+use crate::test_support::arena_project::ArenaProject;
 
 /// The refusal over an unbuilt native plugin is a variant, so the recovery is
 /// offered for that refusal and nothing else: a backend refusal that merely
@@ -77,7 +78,7 @@ fn viewport() -> PlayViewport {
 #[test]
 fn renderer_seed_failure_cleans_up_the_running_backend() {
     let mut session = session(Backend::default());
-    let error = enter_play(&mut session, viewport(), |_| {
+    let error = enter_play(&mut session, viewport(), None, |_| {
         Err(crate::render_coordinator::RenderCoordinatorError::WorldView(
             crate::world_view::WorldViewError::renderer(std::io::Error::other("seed failed")),
         ))
@@ -97,7 +98,7 @@ fn failed_entry_callback_cleans_up_before_any_renderer_seed() {
         fail_enter: true,
         ..Default::default()
     });
-    let error = enter_play(&mut session, viewport(), |_| {
+    let error = enter_play(&mut session, viewport(), None, |_| {
         panic!("failed entry cannot seed a renderer")
     })
     .unwrap_err();
@@ -111,7 +112,7 @@ fn failed_entry_callback_cleans_up_before_any_renderer_seed() {
 #[test]
 fn restore_failure_keeps_the_backend_stopped_and_clears_scrub() {
     let mut session = session(Backend::default());
-    enter_play(&mut session, viewport(), |_| Ok(())).unwrap();
+    enter_play(&mut session, viewport(), None, |_| Ok(())).unwrap();
     let scrub = std::cell::Cell::new(true);
     let error = exit_play(
         &mut session,
@@ -143,7 +144,7 @@ fn restore_failure_keeps_the_backend_stopped_and_clears_scrub() {
 fn locked_reload_stays_pending_and_unlock_allows_reload() {
     use acacia_editor::session::ScriptReloadState;
     let mut session = session(Backend::default());
-    enter_play(&mut session, viewport(), |_| Ok(())).unwrap();
+    enter_play(&mut session, viewport(), None, |_| Ok(())).unwrap();
     session.lock_script_reload();
     assert!(crate::script_build::reload_play_scripts(&mut session).is_err());
     assert_eq!(session.script_reload_state(), ScriptReloadState::ReloadPending);
@@ -152,4 +153,47 @@ fn locked_reload_stays_pending_and_unlock_allows_reload() {
     assert_eq!(session.script_reload_state(), ScriptReloadState::Idle);
     assert!(session.play_backend_active());
     exit_play(&mut session, || {}, |_| Ok(())).unwrap();
+}
+
+/// The games of a plan can all name worlds of their own, so Play needs no open
+/// one: the scene view is empty before the running world and after it.
+#[test]
+fn play_starts_and_ends_with_no_world_open() {
+    let ArenaProject {
+        folder: _folder,
+        arena,
+        mut session,
+    } = ArenaProject::playing_through(Backend::default());
+    let shown = std::cell::RefCell::new(Vec::new());
+    let show = |world: &NodeFile| {
+        shown.borrow_mut().push(world.header.name.clone());
+        Ok(())
+    };
+
+    let refused = enter_play(&mut session, viewport(), None, show).unwrap_err();
+    assert_eq!(refused.to_string(), "No world document is loaded to play.");
+    assert!(shown.borrow().is_empty(), "the refused plan reached the scene view");
+
+    enter_play(&mut session, viewport(), Some("arena"), show).unwrap();
+    assert_eq!(session.play_snapshot().unwrap().nodes, arena.nodes);
+    exit_play(&mut session, || {}, show).unwrap();
+
+    assert_eq!(*shown.borrow(), ["Empty Viewport Preview", "Empty Viewport Preview"]);
+    assert!(session.play_session_state().can_enter());
+}
+
+#[test]
+fn the_scene_view_is_seeded_with_the_open_world_whatever_the_games_run() {
+    let mut project = ArenaProject::playing_through(Backend::default());
+    project.session.new_world(Some("assets/worlds/open.acacia".to_owned()));
+    let open = project.session.to_node_file().unwrap();
+    let mut seeded = None;
+
+    enter_play(&mut project.session, viewport(), Some("arena"), |world| {
+        seeded = Some(world.clone());
+        Ok(())
+    })
+    .unwrap();
+
+    assert_eq!(seeded, Some(open));
 }

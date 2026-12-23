@@ -22,7 +22,9 @@ pub(in crate::host) fn dispatch(
         ApplicationRoute::EditorApplicationPlayInspectionSession => inspection_routes::running_session(session),
         ApplicationRoute::EditorApplicationPlayInspect => inspection_routes::inspect(session, request),
         ApplicationRoute::EditorApplicationPlayInspectionCommand => inspection_routes::command(session, request),
-        ApplicationRoute::EditorApplicationEnterPlayMode => play_routes::enter(session),
+        ApplicationRoute::EditorApplicationEnterPlayMode => play_routes::enter(session, request),
+        ApplicationRoute::EditorApplicationPlayPlans => play_routes::plans(session),
+        ApplicationRoute::EditorApplicationChoosePlayPlan => play_routes::choose_plan(session, request),
         ApplicationRoute::EditorApplicationPausePlayMode => play_routes::pause(session),
         ApplicationRoute::EditorApplicationStepFrame => {
             let frames = request

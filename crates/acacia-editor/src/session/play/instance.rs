@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use acacia_asset::RuntimeRole;
 use acacia_project::play_plan::InstanceView;
 
 use crate::play::frame_ring::FrameRing;
@@ -15,19 +16,26 @@ use crate::play::{
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
 use super::game_window::GameWindow;
 use super::input::{HeldInput, PlayInputView};
+use super::waiting::WaitingGame;
 use super::world::PlayWorld;
-use super::{GameStart, GameViewSetup, InstanceLog, PlayInstanceStatus, SessionPlayError, overlay_live_transforms};
+use super::{
+    GameStart, GameViewSetup, InstanceLog, PlayAwaitedValue, PlayInstanceStatus, SessionPlayError,
+    overlay_live_transforms,
+};
 
-/// One running game of Play. The first one is there outside Play too, since
-/// its backend also renders frames and bakes navmeshes for the editor.
+/// One game of Play. The first one is there outside Play too, since its
+/// backend also renders frames and bakes navmeshes for the editor.
 #[derive(Debug, Default)]
 pub(super) struct PlayInstance {
     name: String,
+    role: RuntimeRole,
     /// Whether Play ends when this game does.
     essential: bool,
     /// Whether the game has no window, so it hears nothing of the Game View.
     pub(super) headless: bool,
     pub(super) state: PlaySessionState,
+    /// The game to start, until its backend is told to.
+    pub(super) waiting: Option<WaitingGame>,
     pub(super) backend: Option<Box<dyn PlayModeBackend + Send>>,
     /// The mode last sent to a backend that runs the game on a loop of its
     /// own, or `None` while the session is advanced by stepping it.
@@ -80,9 +88,26 @@ impl PlayInstance {
     pub(super) fn status(&self) -> PlayInstanceStatus {
         PlayInstanceStatus {
             name: self.name.clone(),
+            role: self.role,
             state: self.state,
             frame: self.frame,
+            view: if self.headless {
+                InstanceView::Headless
+            } else {
+                InstanceView::Window
+            },
+            waits_for: self.missing_values().to_vec(),
         }
+    }
+
+    /// Whether the game is still to start.
+    pub(super) fn is_waiting(&self) -> bool {
+        self.waiting.is_some()
+    }
+
+    /// What the game waits for before it starts.
+    pub(super) fn missing_values(&self) -> &[PlayAwaitedValue] {
+        self.waiting.as_ref().map_or(&[], WaitingGame::missing)
     }
 
     /// Whether the game runs, held still by a pause included.
@@ -90,9 +115,19 @@ impl PlayInstance {
         matches!(self.state, PlaySessionState::Playing | PlaySessionState::Paused)
     }
 
+    /// Whether the game started once and runs no more.
+    pub(super) fn has_ended(&self) -> bool {
+        !self.is_waiting() && !self.is_running()
+    }
+
+    /// Whether the game started and is not known to be gone.
+    pub(super) fn has_entered(&self) -> bool {
+        !self.is_waiting() && self.state.is_active()
+    }
+
     /// Whether there is anything of the game to stop.
     pub(super) fn can_stop(&self) -> bool {
-        self.state.can_stop() || self.has_active_backend()
+        self.has_entered() || self.has_active_backend()
     }
 
     pub(super) fn presents_frames(&self) -> bool {
@@ -129,11 +164,13 @@ impl PlayInstance {
         }
     }
 
-    /// Hold nothing of the game before, as one that is about to enter.
-    pub(super) fn start_over(&mut self, game: &GameStart) {
-        self.name.clone_from(&game.name);
-        self.essential = game.essential;
-        self.headless = game.view == InstanceView::Headless;
+    /// Hold nothing of the game before, and wait to start `game`.
+    pub(super) fn start_over(&mut self, game: GameStart) {
+        self.name = game.instance.name().to_owned();
+        self.role = game.instance.role();
+        self.essential = game.instance.essential();
+        self.headless = game.instance.view() == InstanceView::Headless;
+        self.waiting = Some(WaitingGame::new(game));
         self.published_values = Vec::new();
         self.state = PlaySessionState::Starting;
         self.held = HeldInput::default();
@@ -156,7 +193,7 @@ impl PlayInstance {
     /// Start `game`. A refusal comes back as the backend raised it.
     pub(super) fn enter(
         &mut self,
-        game: &GameStart,
+        game: &WaitingGame,
         project_root: &Path,
         game_view: &GameViewSetup,
     ) -> Result<(), PlayError> {
@@ -165,12 +202,12 @@ impl PlayInstance {
         entered
     }
 
-    fn start(&mut self, game: &GameStart, project_root: &Path, game_view: &GameViewSetup) -> Result<(), PlayError> {
+    fn start(&mut self, game: &WaitingGame, project_root: &Path, game_view: &GameViewSetup) -> Result<(), PlayError> {
         let start = PlaySessionStart {
-            world: &game.world,
+            world: game.world(),
             project_root,
-            launch_values: &game.launch_values,
-            view: game.view,
+            launch_values: game.launch_values(),
+            view: game.view(),
         };
         let backend = self
             .backend
@@ -599,10 +636,10 @@ impl PlayInstance {
         outcome
     }
 
-    /// Give up on a game that was to enter and did not get to.
-    pub(super) fn fail_unless_entered(&mut self) {
-        if self.state == PlaySessionState::Starting {
-            self.state = self.failed_state();
+    /// Leave a game that is still to start unstarted, in `state`.
+    pub(super) fn stop_waiting(&mut self, state: PlaySessionState) {
+        if self.waiting.take().is_some() {
+            self.state = state;
         }
     }
 

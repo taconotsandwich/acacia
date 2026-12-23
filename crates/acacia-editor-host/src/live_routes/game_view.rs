@@ -39,7 +39,10 @@ pub fn dispatch_play_application_route(
     }
     let result = match route {
         ApplicationRoute::EditorApplicationEnterPlayMode => {
-            presentation.enter(surface).map_err(|error| error.to_string())
+            let plan = request.arguments.get("plan").and_then(EditorHostValue::as_str);
+            presentation
+                .enter_plan(surface, plan)
+                .map_err(|error| error.to_string())
         }
         ApplicationRoute::EditorApplicationPausePlayMode => presentation.pause().map_err(|error| error.to_string()),
         ApplicationRoute::EditorApplicationStepFrame => {

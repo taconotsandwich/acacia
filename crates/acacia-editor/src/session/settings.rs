@@ -30,7 +30,20 @@ impl EditorSession {
     pub fn set_user_paths(&mut self, paths: Option<acacia_paths::AcaciaPaths>) {
         self.workspace.state.set_user_paths(paths);
         self.load_game_view_settings();
+        self.load_play_plan_choice();
         self.publish_snapshot();
+    }
+
+    /// The file `name` among what the editor keeps for the open project
+    /// outside it. There is none without a project or without the user's
+    /// directories.
+    pub(super) fn project_state_file(&self, name: &str) -> Option<std::path::PathBuf> {
+        if self.project_path().is_empty() {
+            return None;
+        }
+        let paths = self.workspace.state.user_paths()?;
+        let project = std::path::Path::new(self.project_path());
+        Some(paths.scene_view_file(project).with_file_name(name))
     }
 
     /// Edit one project-settings field, identified by the qualified `field_key`

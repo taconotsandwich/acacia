@@ -239,6 +239,7 @@ impl EditorSession {
         self.extensions
             .set_manifest_fallback(replacement.resolved_component_manifest);
         self.load_game_view_settings();
+        self.load_play_plan_choice();
         if let Err(error) = self.project_lock.hold(replacement.claim) {
             self.workspace.state.report_error(
                 format!("Other programs cannot reach this editor: its record could not be written: {error}"),

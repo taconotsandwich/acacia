@@ -12,6 +12,7 @@ use super::{
 };
 use crate::launcher::RecentProjectEntry;
 use crate::play::{PlayCursor, PlaySessionState, PlayTextInput};
+use crate::session::PlayInstanceStatus;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorPanelSnapshot {
@@ -136,6 +137,12 @@ pub struct EditorPanelSnapshot {
     /// Play-mode lifecycle. Empty authoring snapshots default this to `Stopped`;
     /// the session snapshot overrides it with the live play session's state.
     pub play_session_state: PlaySessionState,
+    /// The games of Play in the order of their plan, with what those that wait
+    /// wait for. Empty outside Play. Session-owned.
+    pub play_instances: Vec<PlayInstanceStatus>,
+    /// The index in `play_instances` of the game the Game View and the panels
+    /// show. `None` outside Play. Session-owned.
+    pub play_focus: Option<usize>,
     /// Whether script reload is currently held by a lock. Session-owned.
     pub script_reload_locked: bool,
     /// Whether the console collapses repeated entries. Session-owned.
