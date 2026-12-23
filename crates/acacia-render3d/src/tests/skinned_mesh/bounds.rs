@@ -19,10 +19,14 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
     ];
     renderer.set_skinning(
         matrices.clone(),
-        vec![acacia_core::engine::skin_influence_from_arrays(
-            [0, 1, 0, 0],
-            [0.3, 0.7, 0.0, 0.0],
-        )],
+        SkinInfluences::new(
+            vec![2],
+            vec![
+                SkinInfluence { joint: 0, weight: 0.3 },
+                SkinInfluence { joint: 1, weight: 0.7 },
+            ],
+        )
+        .expect("two influences"),
     );
     let deltas: Vec<_> = (0..64)
         .map(|index| [0.5 * (index as f32).sin(), 0.8 * (index as f32).cos(), -0.3])

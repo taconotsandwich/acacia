@@ -105,7 +105,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         }
     }
 
-    /// <summary>Number of per-vertex skin influences currently uploaded to this renderer.</summary>
+    /// <summary>Number of joint influences, over every vertex, currently uploaded to this renderer.</summary>
     public uint SkinInfluenceCount
     {
         get
@@ -314,8 +314,9 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     }
 
     /// <summary>Upload bone matrices and matching per-vertex influences.</summary>
-    public void SetSkinData(ReadOnlySpan<Matrix4x4> skinMatrices, ReadOnlySpan<SkinInfluence> influences)
+    public void SetSkinData(ReadOnlySpan<Matrix4x4> skinMatrices, SkinInfluences influences)
     {
+        ArgumentNullException.ThrowIfNull(influences);
         SetSkinMatrices(skinMatrices);
         SetSkinInfluences(influences);
     }
@@ -350,29 +351,28 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     }
 
     /// <summary>Upload per-vertex joint indices and weights used to skin this renderer's mesh.</summary>
-    public void SetSkinInfluences(ReadOnlySpan<SkinInfluence> influences)
+    public void SetSkinInfluences(SkinInfluences influences)
     {
-        FfiSkinInfluence[] ffiInfluences = new FfiSkinInfluence[influences.Length];
-        for (int i = 0; i < influences.Length; i++)
+        ArgumentNullException.ThrowIfNull(influences);
+        ReadOnlySpan<SkinInfluence> all = influences.All;
+        FfiSkinInfluence[] ffiInfluences = new FfiSkinInfluence[all.Length];
+        for (int i = 0; i < all.Length; i++)
         {
-            RequireSkinInfluence(influences[i], $"influences[{i}]");
-            ffiInfluences[i] = ToFfi(influences[i]);
+            RequireSkinInfluence(all[i], $"influences[{i}]");
+            ffiInfluences[i] = ToFfi(all[i]);
         }
 
         unsafe
         {
-            if (ffiInfluences.Length == 0)
-            {
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(Entity, nint.Zero, 0));
-                return;
-            }
-
+            fixed (byte* counts = influences.Counts)
             fixed (FfiSkinInfluence* ptr = ffiInfluences)
                 ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(
                         Entity,
+                        (nint)counts,
+                        checked((uint)influences.Counts.Length),
                         (nint)ptr,
-                        checked((uint)influences.Length)
+                        checked((uint)ffiInfluences.Length)
                     )
                 );
         }
@@ -411,17 +411,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     }
 
     private static FfiSkinInfluence ToFfi(SkinInfluence influence) =>
-        new()
-        {
-            Joint0 = influence.Joint0,
-            Joint1 = influence.Joint1,
-            Joint2 = influence.Joint2,
-            Joint3 = influence.Joint3,
-            Weight0 = influence.Weight0,
-            Weight1 = influence.Weight1,
-            Weight2 = influence.Weight2,
-            Weight3 = influence.Weight3,
-        };
+        new() { Joint = influence.Joint, Weight = influence.Weight };
 
     private static void RequireBlendShapeIndex(int index)
     {
@@ -485,9 +475,6 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
 
     private static void RequireSkinInfluence(SkinInfluence influence, string name)
     {
-        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight0, $"{name}.{nameof(SkinInfluence.Weight0)}");
-        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight1, $"{name}.{nameof(SkinInfluence.Weight1)}");
-        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight2, $"{name}.{nameof(SkinInfluence.Weight2)}");
-        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight3, $"{name}.{nameof(SkinInfluence.Weight3)}");
+        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight, $"{name}.{nameof(SkinInfluence.Weight)}");
     }
 }

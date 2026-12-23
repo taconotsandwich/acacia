@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop, PlaybackTable};
-use acacia_core::{AssetId, ClockId, SkinInfluence};
+use acacia_core::{AssetId, ClockId, SkinInfluences};
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
 use glam::{Mat4, Vec3};
@@ -967,7 +967,7 @@ pub fn skeleton_validate(skeleton: &Skeleton) -> Result<(), SkeletonError> {
 // Skin
 // ---------------------------------------------------------------------------
 
-pub fn skin_new(skeleton_id: AssetId, influences: Vec<SkinInfluence>, bind_correction: Vec<Mat4>) -> Skin {
+pub fn skin_new(skeleton_id: AssetId, influences: SkinInfluences, bind_correction: Vec<Mat4>) -> Skin {
     Skin {
         skeleton_id,
         influences,
@@ -979,7 +979,7 @@ pub fn skin_skeleton_id(skin: &Skin) -> AssetId {
     skin.skeleton_id
 }
 
-pub fn skin_influences(skin: &Skin) -> &[SkinInfluence] {
+pub fn skin_influences(skin: &Skin) -> &SkinInfluences {
     &skin.influences
 }
 

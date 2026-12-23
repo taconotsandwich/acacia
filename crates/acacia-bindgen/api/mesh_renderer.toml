@@ -40,14 +40,8 @@ generate_ffi = true
 rust_module = "rendering3d"
 csharp_name = "FfiSkinInfluence"
 fields = [
-    { name = "joint0", type = "u16" },
-    { name = "joint1", type = "u16" },
-    { name = "joint2", type = "u16" },
-    { name = "joint3", type = "u16" },
-    { name = "weight0", type = "f32" },
-    { name = "weight1", type = "f32" },
-    { name = "weight2", type = "f32" },
-    { name = "weight3", type = "f32" },
+    { name = "joint", type = "u16" },
+    { name = "weight", type = "f32" },
 ]
 
 [[types]]
@@ -131,10 +125,12 @@ name = "acacia_skinned_mesh_renderer_set_skin_influences"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
+    { name = "counts", type = "*const u8" },
+    { name = "vertex_count", type = "u32" },
     { name = "influences", type = "*const SkinInfluence" },
     { name = "influence_count", type = "u32" },
 ]
-doc = "Set per-vertex skin influences on a SkinnedMeshRenderer."
+doc = "Set per-vertex skin influences on a SkinnedMeshRenderer: counts[v] of the influences belong to vertex v, in order."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_skin_influence_count"
@@ -143,7 +139,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_count", type = "*mut u32" },
 ]
-doc = "Read the skin influence count from a SkinnedMeshRenderer."
+doc = "Read how many skin influences, over every vertex, a SkinnedMeshRenderer holds."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_set_blend_shape_weight"

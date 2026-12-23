@@ -227,7 +227,7 @@ impl SkinnedMeshGpuStore {
         let deformer = self.deformer.clone()?;
 
         let vertex_count = mesh.positions().len();
-        let layout = renderer_layout(renderer, vertex_count);
+        let layout = renderer_layout(renderer, vertex_count, source_vertices);
         let output_size = skinned_output_bytes(vertex_count)?;
         let needs_recreate = self.buffers.get(&entity).is_none_or(|entry| {
             needs_skinned_recreate(
@@ -592,10 +592,26 @@ fn same_targets(entry: Option<&Arc<MorphTargetSet>>, renderer: Option<&Arc<Morph
     }
 }
 
-fn renderer_layout(renderer: &SkinnedMeshRenderer, vertex_count: usize) -> DeformationInputLayout {
-    let skinned = is_skinned(renderer);
+/// The input layout of `renderer` deforming `vertex_count` vertices, which
+/// read its inputs through `source_vertices`.
+fn renderer_layout(
+    renderer: &SkinnedMeshRenderer,
+    vertex_count: usize,
+    source_vertices: Option<&[u32]>,
+) -> DeformationInputLayout {
+    let influence_section = if is_skinned(renderer) {
+        let deform = DeformInputs {
+            renderer,
+            vertex_count,
+            source_vertices,
+            morph_targets: None,
+        };
+        deform.influence_section_words()
+    } else {
+        0
+    };
     DeformationInputLayout::new(
-        if skinned { vertex_count } else { 0 },
+        influence_section,
         renderer
             .morph_targets_internal()
             .map_or(0, |targets| targets.target_count()),
@@ -872,7 +888,7 @@ fn update_skinned_input_state(
             buffers,
             state.deformation_inputs,
             state.layout.influence_words,
-            &pack_influences(&deform.influences()),
+            &pack_influences(deform),
         )?;
         state.influences_revision = renderer.influences_revision();
     }
@@ -924,7 +940,7 @@ fn pack_deformation_inputs(deform: &DeformInputs<'_>, layout: DeformationInputLa
     let renderer = deform.renderer;
     let mut words = vec![0; layout.total_words];
     if is_skinned(renderer) {
-        let influences = pack_influences(&deform.influences());
+        let influences = pack_influences(deform);
         words[layout.influence_words..layout.morph_words].copy_from_slice(&influences);
     }
     let weights = pack_weights(renderer.morph_weights_internal());

@@ -1,6 +1,6 @@
-use super::super::tests::{morph_set, triangle_mesh, weight};
+use super::super::tests::{morph_set, rigid_influences, triangle_mesh, weight};
 use super::*;
-use acacia_core::SkinInfluence;
+use acacia_core::{SkinInfluence, SkinInfluences};
 use acacia_mesh::MeshVertexAttributes;
 use glam::Vec3;
 
@@ -8,9 +8,18 @@ fn test_renderer() -> SkinnedMeshRenderer {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![glam::Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
+        rigid_influences(3),
     );
     renderer
+}
+
+fn influence(joint: u16, weight: f32) -> SkinInfluence {
+    SkinInfluence { joint, weight }
+}
+
+/// Influences with `counts[v]` of `list` on vertex `v`.
+fn influences(counts: Vec<u8>, list: Vec<SkinInfluence>) -> SkinInfluences {
+    SkinInfluences::new(counts, list).expect("valid influences")
 }
 
 /// The renderer's inputs as the base mesh's `vertex_count` vertices read
@@ -36,11 +45,11 @@ fn two_targets() -> Arc<MorphTargetSet> {
 
 #[test]
 fn packed_layout_is_tightly_partitioned() {
-    let layout = DeformationInputLayout::new(2, 4, 3);
+    let layout = DeformationInputLayout::new(7, 4, 3);
     assert_eq!(layout.influence_words, 0);
-    assert_eq!(layout.morph_words, 12);
-    assert_eq!(layout.matrix_words, 20);
-    assert_eq!(layout.total_words, 68);
+    assert_eq!(layout.morph_words, 7);
+    assert_eq!(layout.matrix_words, 15);
+    assert_eq!(layout.total_words, 63);
 
     let unskinned = DeformationInputLayout::new(0, 2, 0);
     assert_eq!(unskinned.morph_words, 0);
@@ -48,16 +57,46 @@ fn packed_layout_is_tightly_partitioned() {
     assert_eq!(DeformationInputLayout::new(0, 0, 0).total_words, 1);
 }
 
+/// Six influences on one vertex, none on the next and one on the last.
+fn six_none_one() -> SkinInfluences {
+    let mut list: Vec<_> = (0..6).map(|joint| influence(joint, 1.0)).collect();
+    list.push(influence(65_535, 0.5));
+    influences(vec![6, 0, 1], list)
+}
+
 #[test]
-fn influence_packing_preserves_joint_and_weight_bits() {
-    let influence = acacia_core::engine::skin_influence_from_arrays([1, 2, 65_534, 65_535], [0.1, 0.2, 0.3, 0.4]);
-    let words = pack_influences(&[influence]);
-    assert_eq!(words[0], 1 | (2 << 16));
-    assert_eq!(words[1], 65_534 | (65_535 << 16));
-    assert_eq!(
-        &words[2..],
-        &acacia_core::engine::skin_influence_weights(&influence).map(f32::to_bits)
-    );
+fn influence_packing_runs_each_vertex_from_its_start_word_to_the_next() {
+    let mut renderer = SkinnedMeshRenderer::default();
+    renderer.set_skin_influences(six_none_one());
+    let deform = base_inputs(&renderer, 3);
+    let words = pack_influences(&deform);
+
+    assert_eq!(words.len(), deform.influence_section_words());
+    assert_eq!(&words[..4], &[4, 16, 16, 18]);
+    let sixth = (1.0_f32 / 6.0).to_bits();
+    for (pair, joint) in words[4..16].chunks(2).zip(0_u32..) {
+        assert_eq!(pair, [joint, sixth]);
+    }
+    assert_eq!(&words[16..], &[65_535, 1.0_f32.to_bits()]);
+}
+
+#[test]
+fn level_influence_packing_reads_each_vertex_through_its_source() {
+    let mut renderer = SkinnedMeshRenderer::default();
+    renderer.set_skin_influences(six_none_one());
+    let level = DeformInputs {
+        renderer: &renderer,
+        vertex_count: 3,
+        source_vertices: Some(&[2, 1, 0]),
+        morph_targets: None,
+    };
+    let words = pack_influences(&level);
+
+    assert_eq!(words.len(), level.influence_section_words());
+    assert_eq!(&words[..6], &[4, 6, 6, 18, 65_535, 1.0_f32.to_bits()]);
+    assert_eq!(&words[6..8], &[0, (1.0_f32 / 6.0).to_bits()]);
+    assert_eq!(words.len(), 18);
+    assert!(level.vertex_influences(1).is_empty());
 }
 
 #[test]
@@ -70,7 +109,7 @@ fn weight_packing_preserves_target_and_weight_bits() {
 fn packed_inputs_preserve_weights_and_column_major_skin_matrices() {
     let mut renderer = test_renderer();
     renderer.set_morphs_internal(two_targets(), vec![weight(1, 0.75)]);
-    let layout = renderer_layout(&renderer, 3);
+    let layout = renderer_layout(&renderer, 3, None);
     let words = pack_deformation_inputs(&base_inputs(&renderer, 3), layout);
 
     assert_eq!(words.len(), layout.total_words);
@@ -85,7 +124,7 @@ fn packed_inputs_preserve_weights_and_column_major_skin_matrices() {
 fn deformation_params_match_packed_word_offsets() {
     let mut renderer = test_renderer();
     renderer.set_morphs_internal(two_targets(), vec![weight(0, 1.0), weight(1, 0.5)]);
-    let layout = renderer_layout(&renderer, 3);
+    let layout = renderer_layout(&renderer, 3, None);
     let params = deformation_params(&base_inputs(&renderer, 3), layout);
     assert_eq!(size_of::<DeformationParams>(), 32);
     assert_eq!(params.vertex_count, 3);
@@ -98,7 +137,7 @@ fn deformation_params_match_packed_word_offsets() {
     assert_eq!(params.flags, FLAG_HISTORY | FLAG_SKINNED);
 
     renderer.clear_skinning();
-    let layout = renderer_layout(&renderer, 3);
+    let layout = renderer_layout(&renderer, 3, None);
     let params = deformation_params(&base_inputs(&renderer, 3), layout);
     assert_eq!(layout.morph_words, 0);
     assert_eq!(params.flags, FLAG_HISTORY);
@@ -110,11 +149,16 @@ fn deformation_validation_rejects_mismatched_or_invalid_inputs() {
     let mut renderer = test_renderer();
     assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
-    renderer.set_skin_influences(vec![SkinInfluence::default(); 3]);
+    renderer.set_skin_influences(influences(vec![1; 3], vec![SkinInfluence::default(); 3]));
     assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
+    renderer.set_skin_influences(influences(vec![1, 0, 1], vec![influence(0, 1.0); 2]));
+    assert!(
+        !valid_deformation_inputs(&mesh, &mesh, &renderer, None),
+        "a vertex without influences has nothing to blend"
+    );
 
     let mut renderer = test_renderer();
-    renderer.set_skin_influences(renderer.influences()[..2].to_vec());
+    renderer.set_skin_influences(rigid_influences(2));
     assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     let mut renderer = test_renderer();
@@ -142,12 +186,12 @@ fn mesh_of(vertex_count: usize) -> Arc<Mesh> {
     }))
 }
 
-/// One influence per vertex of a `vertex_count`-vertex base mesh, each
-/// weight telling the vertices apart.
-fn numbered_influences(vertex_count: usize) -> Vec<SkinInfluence> {
-    (0..vertex_count)
-        .map(|vertex| acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0 + vertex as f32, 0.0, 0.0, 0.0]))
-        .collect()
+/// Influences for a `vertex_count`-vertex base mesh: vertex `v` has `v + 1`,
+/// all on joint 0, so their count tells the vertices apart.
+fn numbered_influences(vertex_count: usize) -> SkinInfluences {
+    let counts: Vec<u8> = (1..=vertex_count as u8).collect();
+    let total = counts.iter().map(|&count| usize::from(count)).sum();
+    influences(counts, vec![influence(0, 1.0); total])
 }
 
 #[test]
@@ -211,24 +255,23 @@ fn level_inputs_gather_influences_and_take_the_level_vertex_count() {
     renderer.set_morphs_internal(base_targets, vec![weight(0, 1.0)]);
 
     let base = base_inputs(&renderer, 5);
-    assert_eq!(base.influences().as_ref(), influences.as_slice());
+    for vertex in 0..5 {
+        assert_eq!(Some(base.vertex_influences(vertex)), influences.vertex(vertex));
+    }
     let level = DeformInputs {
         renderer: &renderer,
         vertex_count: 3,
         source_vertices: Some(&[4, 0, 2]),
         morph_targets: Some(&level_targets),
     };
-    assert_eq!(
-        level.influences().as_ref(),
-        [influences[4], influences[0], influences[2]]
-    );
+    for (vertex, source) in [4, 0, 2].into_iter().enumerate() {
+        assert_eq!(Some(level.vertex_influences(vertex)), influences.vertex(source));
+    }
 
-    let layout = renderer_layout(&renderer, 3);
+    let layout = renderer_layout(&renderer, 3, Some(&[4, 0, 2]));
+    assert_eq!(layout.morph_words, 3 + 1 + (5 + 1 + 3) * 2);
     let words = pack_deformation_inputs(&level, layout);
-    assert_eq!(
-        &words[..layout.morph_words],
-        pack_influences(&level.influences()).as_slice()
-    );
+    assert_eq!(&words[..layout.morph_words], pack_influences(&level).as_slice());
     let params = deformation_params(&level, layout);
     assert_eq!(params.vertex_count, 3);
     assert_eq!(
@@ -371,17 +414,35 @@ fn layout_bytes_and_input_validation_boundaries() {
     renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.25), weight(1, 0.75)]);
     assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
-    // Zero-weight influence slots may carry an out-of-range joint index safely.
-    renderer.set_skinning(
-        vec![glam::Mat4::IDENTITY],
-        vec![acacia_core::engine::skin_influence_from_arrays([0, 99, 99, 99], [1.0, 0.0, 0.0, 0.0]); 3],
-    );
+    // Zero-weight influences may carry an out-of-range joint index safely.
+    let zero_tail = [influence(0, 1.0), influence(99, 0.0), influence(99, 0.0)];
+    renderer.set_skinning(vec![glam::Mat4::IDENTITY], influences(vec![3; 3], zero_tail.repeat(3)));
     assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
-    // Total influence weight must be strictly greater than f32::EPSILON.
+    // A weighted influence names a joint the matrices hold.
     renderer.set_skinning(
         vec![glam::Mat4::IDENTITY],
-        vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [f32::EPSILON, 0.0, 0.0, 0.0]); 3],
+        influences(
+            vec![2, 1, 1],
+            vec![
+                influence(0, 1.0),
+                influence(1, 0.5),
+                influence(0, 1.0),
+                influence(0, 1.0),
+            ],
+        ),
+    );
+    assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
+    renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY; 2]);
+    assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
+
+    // Every vertex needs some weight.
+    renderer.set_skinning(
+        vec![glam::Mat4::IDENTITY],
+        influences(
+            vec![1; 3],
+            vec![influence(0, 1.0), influence(0, 0.0), influence(0, 1.0)],
+        ),
     );
     assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 }
@@ -504,7 +565,7 @@ fn skinned_update_plan_detects_each_changed_input_independently() {
     let mut renderer = test_renderer();
     let targets = two_targets();
     renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.5)]);
-    let layout = renderer_layout(&renderer, 3);
+    let layout = renderer_layout(&renderer, 3, None);
     let params = deformation_params(&base_inputs(&renderer, 3), layout);
 
     let idle = plan_skinned_update(
@@ -554,7 +615,7 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
     let mut renderer = test_renderer();
     let targets = two_targets();
     renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.5)]);
-    let layout = renderer_layout(&renderer, 3);
+    let layout = renderer_layout(&renderer, 3, None);
     let params = deformation_params(&base_inputs(&renderer, 3), layout);
     let mut state = SkinnedInputState::new(
         GpuBufferId::PLACEHOLDER,
@@ -580,13 +641,7 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
         layout,
         &renderer,
     );
-    renderer.set_skin_influences(vec![
-        acacia_core::engine::skin_influence_from_arrays(
-            [0, 0, 0, 0],
-            [0.5, 0.5, 0.0, 0.0]
-        );
-        3
-    ]);
+    renderer.set_skin_influences(influences(vec![2; 3], vec![influence(0, 0.5); 6]));
     assert!(
         update_skinned_input_state(&mut influence_state, &base_inputs(&renderer, 3), &buffers, &mut uploads).is_err()
     );

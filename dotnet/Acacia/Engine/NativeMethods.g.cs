@@ -29408,21 +29408,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer.</summary>
+    /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer: counts[v] of the influences belong to vertex v, in order.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_influences")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_influences_native(Entity entity, IntPtr influences, uint influence_count);
+    private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_influences_native(Entity entity, IntPtr counts, uint vertex_count, IntPtr influences, uint influence_count);
 
-    internal static StatusCode acacia_skinned_mesh_renderer_set_skin_influences(Entity entity, IntPtr influences, uint influence_count)
+    internal static StatusCode acacia_skinned_mesh_renderer_set_skin_influences(Entity entity, IntPtr counts, uint vertex_count, IntPtr influences, uint influence_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_skinned_mesh_renderer_set_skin_influences_native(entity, influences, influence_count);
+            return acacia_skinned_mesh_renderer_set_skin_influences_native(entity, counts, vertex_count, influences, influence_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_skinned_mesh_renderer_set_skin_influences_native(entity, influences, influence_count);
+            return acacia_skinned_mesh_renderer_set_skin_influences_native(entity, counts, vertex_count, influences, influence_count);
         }
         finally
         {
@@ -29432,7 +29432,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the skin influence count from a SkinnedMeshRenderer.</summary>
+    /// <summary>Read how many skin influences, over every vertex, a SkinnedMeshRenderer holds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_influence_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_influence_count_native(Entity entity, IntPtr out_count);

@@ -401,6 +401,7 @@
     <Compile Include="Serialization/UuidConvert.cs" />
     <Compile Include="SerializeFieldAttribute.cs" />
     <Compile Include="Rendering3D/SkinInfluence.cs" />
+    <Compile Include="Rendering3D/SkinInfluences.cs" />
     <Compile Include="SpawnOptions.cs" />
     <Compile Include="StoredFields.cs" />
     <Compile Include="ActivityPolicy.cs" />

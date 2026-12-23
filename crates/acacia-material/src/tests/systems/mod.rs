@@ -742,10 +742,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     let mut skinned_renderer = SkinnedMeshRenderer::default();
     skinned_renderer.set_skinning(
         vec![Mat4::IDENTITY],
-        vec![acacia_core::engine::skin_influence_from_arrays(
-            [0; 4],
-            [1.0, 0.0, 0.0, 0.0],
-        )],
+        acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }]).unwrap(),
     );
     world.add_component(skinned, skinned_renderer.clone());
 
@@ -788,7 +785,13 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     let unloaded = spawn_leveled(&mut world, 1, vec![0], pending, &skinned_renderer);
     let close = spawn_leveled(&mut world, 0, vec![0], six(), &skinned_renderer);
     let mut foreign_renderer = skinned_renderer.clone();
-    foreign_renderer.set_skin_influences(vec![skinned_renderer.influences()[0]; 2]);
+    foreign_renderer.set_skin_influences(
+        acacia_core::SkinInfluences::new(
+            vec![1; 2],
+            vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; 2],
+        )
+        .unwrap(),
+    );
     let foreign_skin = spawn_leveled(&mut world, 1, vec![0], six(), &foreign_renderer);
     let foreign_skin_close = spawn_leveled(&mut world, 0, vec![0], six(), &foreign_renderer);
     let leveled_entities = [

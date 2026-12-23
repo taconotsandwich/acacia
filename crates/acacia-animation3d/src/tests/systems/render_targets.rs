@@ -34,7 +34,10 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
         },
     );
     let mut renderer = SkinnedMeshRenderer::default();
-    renderer.set_skinning(vec![Mat4::IDENTITY], vec![Default::default()]);
+    renderer.set_skinning(
+        vec![Mat4::IDENTITY],
+        acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence::default()]).unwrap(),
+    );
     world.add_component(entity, renderer);
 
     let mut sync = sync_skinned_mesh_renderers.into_system();
@@ -47,7 +50,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
 
         .unwrap();
     assert!(renderer.skin_matrices().is_empty());
-    assert!(renderer.influences().is_empty());
+    assert_eq!(renderer.influences().vertex_count(), 0);
 }
 
 #[test]

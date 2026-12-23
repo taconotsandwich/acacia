@@ -6,7 +6,7 @@ use crate::morph::{MorphTarget, MorphTargetData};
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::skinning::Skin;
 use acacia_binary::{BinaryError, typed_payload};
-use acacia_core::SkinInfluence;
+use acacia_core::{SkinInfluence, SkinInfluences};
 use glam::Mat4;
 use serde::Serialize;
 use std::cell::RefCell;
@@ -71,7 +71,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     let first_skeleton = skeleton(&["root"]);
     let skin = Skin {
         skeleton_id,
-        influences: vec![SkinInfluence::default()],
+        influences: SkinInfluences::new(vec![1], vec![SkinInfluence::default()]).unwrap(),
         bind_correction: Vec::new(),
     };
     let morph = MorphTargetData {

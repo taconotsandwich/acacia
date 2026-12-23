@@ -418,6 +418,7 @@ files = [
   "Serialization/UuidConvert.cs",
   "SerializeFieldAttribute.cs",
   "Rendering3D/SkinInfluence.cs",
+  "Rendering3D/SkinInfluences.cs",
   "SpawnOptions.cs",
   "StoredFields.cs",
   "ActivityPolicy.cs",

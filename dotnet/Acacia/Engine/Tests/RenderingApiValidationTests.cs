@@ -585,8 +585,74 @@ public class RenderingApiValidationTests
         invalidMatrix.M33 = float.NaN;
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetSkinMatrices(new[] { invalidMatrix }));
 
-        var invalidInfluence = new SkinInfluence(0, 1, 2, 3, 1.0f, 0.0f, 0.0f, 1.1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetSkinInfluences(new[] { invalidInfluence }));
+        Assert.Throws<ArgumentNullException>(() => renderer.SetSkinInfluences(null!));
+        Assert.Throws<ArgumentNullException>(() => renderer.SetSkinData(ReadOnlySpan<Matrix4x4>.Empty, null!));
+    }
+
+    [Fact]
+    public void SkinInfluences_SortsEachVertexStrongestFirstAndNormalizesIt()
+    {
+        var influences = new SkinInfluences(
+            new byte[] { 3, 0, 1 },
+            new[]
+            {
+                new SkinInfluence(4, 1.0f),
+                new SkinInfluence(7, 2.0f),
+                new SkinInfluence(9, 1.0f),
+                new SkinInfluence(2, 0.5f),
+            }
+        );
+
+        Assert.Equal(3, influences.VertexCount);
+        Assert.Equal(3, influences.MaxPerVertex);
+        Assert.Equal(
+            new[] { new SkinInfluence(7, 0.5f), new SkinInfluence(4, 0.25f), new SkinInfluence(9, 0.25f) },
+            influences.Vertex(0).ToArray()
+        );
+        Assert.True(influences.Vertex(1).IsEmpty);
+        Assert.Equal(new[] { new SkinInfluence(2, 1.0f) }, influences.Vertex(2).ToArray());
+        Assert.Throws<ArgumentOutOfRangeException>(() => influences.Vertex(3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => influences.Vertex(-1));
+    }
+
+    [Fact]
+    public void SkinInfluences_TakesMoreThanFourInfluencesAndKeepsWeightlessVertices()
+    {
+        var list = new SkinInfluence[8];
+        for (int joint = 0; joint < 6; joint++)
+            list[joint] = new SkinInfluence((ushort)joint, joint + 1);
+        list[6] = new SkinInfluence(3, 0.0f);
+        list[7] = new SkinInfluence(1, 0.0f);
+        var influences = new SkinInfluences(new byte[] { 6, 2 }, list);
+
+        Assert.Equal(6, influences.MaxPerVertex);
+        ReadOnlySpan<SkinInfluence> first = influences.Vertex(0);
+        Assert.Equal(6, first.Length);
+        for (int slot = 0; slot < first.Length; slot++)
+            Assert.Equal(new SkinInfluence((ushort)(5 - slot), (6 - slot) / 21.0f), first[slot]);
+        Assert.Equal(new[] { new SkinInfluence(3, 0.0f), new SkinInfluence(1, 0.0f) }, influences.Vertex(1).ToArray());
+        Assert.Equal(0, new SkinInfluences(ReadOnlySpan<byte>.Empty, ReadOnlySpan<SkinInfluence>.Empty).MaxPerVertex);
+    }
+
+    [Fact]
+    public void SkinInfluences_RejectsCountsAndWeightsRustRefuses()
+    {
+        Assert.Throws<ArgumentException>(() => new SkinInfluences(new byte[] { 2 }, new[] { new SkinInfluence(0, 1) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new SkinInfluences(new byte[] { 1 }, new[] { new SkinInfluence(0, float.NaN) })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new SkinInfluences(new byte[] { 1 }, new[] { new SkinInfluence(0, float.PositiveInfinity) })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new SkinInfluences(new byte[] { 2 }, new[] { new SkinInfluence(0, 1), new SkinInfluence(1, -0.5f) })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new SkinInfluences(
+                new byte[] { 2 },
+                new[] { new SkinInfluence(0, float.MaxValue), new SkinInfluence(1, float.MaxValue) }
+            )
+        );
     }
 
     private static Entity TestEntity(ulong bits) => new Entity(bits);

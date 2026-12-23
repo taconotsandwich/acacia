@@ -4,7 +4,7 @@ fn loaded_skin(skeleton_id: AssetId, bind_correction: Vec<Mat4>) -> Handle<Skin>
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(acacia_loader::engine::handle_set_loaded(&handle, Skin {
         skeleton_id,
-        influences: vec![acacia_core::SkinInfluence::default()],
+        influences: acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence::default()]).unwrap(),
         bind_correction,
     }));
     handle
@@ -93,7 +93,7 @@ fn unchanged_render_skinning_reuses_component_allocations() {
             .unwrap();
         (
             renderer.skin_matrices().as_ptr(),
-            renderer.influences().as_ptr(),
+            renderer.influences().vertex(0).unwrap().as_ptr(),
         )
     };
 
@@ -104,7 +104,7 @@ fn unchanged_render_skinning_reuses_component_allocations() {
             .unwrap();
         (
             renderer.skin_matrices().as_ptr(),
-            renderer.influences().as_ptr(),
+            renderer.influences().vertex(0).unwrap().as_ptr(),
         )
     };
 

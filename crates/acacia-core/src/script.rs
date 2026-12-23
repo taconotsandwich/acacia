@@ -54,6 +54,8 @@ pub use crate::SettingSchema;
 pub use crate::SettingValue;
 pub use crate::SettingValueKind;
 pub use crate::SkinInfluence;
+pub use crate::SkinInfluences;
+pub use crate::SkinInfluencesError;
 pub use crate::Sphere;
 pub use crate::TextureWrapMode;
 pub use crate::Triangle;

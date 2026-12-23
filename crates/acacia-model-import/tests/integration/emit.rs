@@ -479,13 +479,53 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
     let bytes = std::fs::read(&skin_output.output_path).unwrap();
     let skin: Skin = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
 
-    let influence = &acacia_animation3d::engine::skin_influences(&skin)[0];
+    let influences = acacia_animation3d::engine::skin_influences(&skin);
+    assert_eq!(influences.vertex_count(), 1);
+    let influence = influences.vertex(0).expect("one vertex");
     // Top four weights by magnitude: 0.30, 0.25, 0.20, 0.10 (from joints
     // 1, 2, 4, 3), renormalized against their 0.85 sum.
-    assert_eq!(acacia_core::engine::skin_influence_joints(influence), [1, 2, 4, 3]);
-    let weights = acacia_core::engine::skin_influence_weights(influence);
+    let joints: Vec<u16> = influence.iter().map(|influence| influence.joint).collect();
+    assert_eq!(joints, [1, 2, 4, 3]);
+    let weights: Vec<f32> = influence.iter().map(|influence| influence.weight).collect();
     let sum: f32 = weights.iter().sum();
     assert!((sum - 1.0).abs() < 1e-5, "weights must renormalize to 1: {sum}");
     assert!((weights[0] - 0.30 / 0.85).abs() < 1e-5);
     assert!((weights[3] - 0.10 / 0.85).abs() < 1e-5);
+}
+
+#[test]
+fn skin_influences_keep_only_weighted_joints_of_each_vertex() {
+    let mut doc = rigged_document();
+    doc.skins = vec![ModelSkin {
+        influences: vec![
+            ModelInfluence {
+                joints: vec![3, 1],
+                weights: vec![0.0, 2.0],
+            },
+            ModelInfluence {
+                joints: vec![2, 4],
+                weights: vec![0.0, f32::NAN],
+            },
+            ModelInfluence::default(),
+        ],
+        ..Default::default()
+    }];
+
+    let Emitted { _output, result, .. } = emit(&doc, &no_lod_settings());
+    let skin_output = result
+        .outputs
+        .iter()
+        .find(|output| output.subasset.as_deref() == Some("skin/0.acaciadata"))
+        .expect("skin output");
+    let bytes = std::fs::read(&skin_output.output_path).unwrap();
+    let skin: Skin = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+
+    let influences = acacia_animation3d::engine::skin_influences(&skin);
+    assert_eq!(influences.vertex_count(), 3);
+    assert_eq!(
+        influences.vertex(0),
+        Some(&[acacia_core::SkinInfluence { joint: 1, weight: 1.0 }][..])
+    );
+    assert_eq!(influences.vertex(1), Some(&[][..]));
+    assert_eq!(influences.vertex(2), Some(&[][..]));
 }

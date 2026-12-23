@@ -207,7 +207,7 @@
     fn skinned_mesh_renderer_skin_data_round_trip() {
     crate::register();
         let mut world = setup_world();
-        enter_world(&mut world, |_| {
+        enter_world(&mut world, |scope| {
             let entity = acacia_entity_create();
             let matrices = [
                 1.0f32, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 3.0, 4.0, 1.0,
@@ -219,33 +219,33 @@
             };
             assert_eq!(status, StatusCode::Ok);
 
-            let influences = [
-                FfiSkinInfluence {
-                    joint0: 0,
-                    joint1: 1,
-                    joint2: 2,
-                    joint3: 3,
-                    weight0: 0.4,
-                    weight1: 0.3,
-                    weight2: 0.2,
-                    weight3: 0.1,
-                },
-                FfiSkinInfluence {
-                    joint0: 4,
-                    joint1: 5,
-                    joint2: 6,
-                    joint3: 7,
-                    weight0: 1.0,
-                    weight1: 0.0,
-                    weight2: 0.0,
-                    weight3: 0.0,
-                },
-            ];
-            // SAFETY: `influences` holds two influences.
+            let counts = [6_u8, 1];
+            let influences: Vec<FfiSkinInfluence> = (0..6)
+                .map(|joint| FfiSkinInfluence { joint, weight: 1.0 })
+                .chain([FfiSkinInfluence { joint: 7, weight: 0.5 }])
+                .collect();
+            // SAFETY: `counts` holds two counts and `influences` seven influences.
             let status = unsafe {
-                acacia_skinned_mesh_renderer_set_skin_influences(entity, influences.as_ptr(), 2)
+                acacia_skinned_mesh_renderer_set_skin_influences(
+                    entity,
+                    counts.as_ptr(),
+                    2,
+                    influences.as_ptr(),
+                    7,
+                )
             };
             assert_eq!(status, StatusCode::Ok);
+            let e = acacia_core::Entity::from(entity);
+            scope.with_mut(|world| {
+                let renderer = world.get_component::<SkinnedMeshRenderer>(e).expect("renderer");
+                let skin = renderer.influences();
+                assert_eq!(skin.vertex_count(), 2);
+                assert_eq!(skin.max_per_vertex(), 6);
+                assert_eq!(
+                    skin.vertex(1),
+                    Some(&[acacia_core::SkinInfluence { joint: 7, weight: 1.0 }][..])
+                );
+            });
 
             let mut matrix_count = 0_u32;
             let status = acacia_skinned_mesh_renderer_get_skin_matrix_count(
@@ -258,7 +258,44 @@
             let (status, influence_count) =
                 out_value(|out| acacia_skinned_mesh_renderer_get_skin_influence_count(entity, out));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(influence_count, 2);
+            assert_eq!(influence_count, 7);
+        })
+        .expect("no world is bound");
+    }
+
+    #[test]
+    fn skinned_mesh_renderer_refuses_influences_before_mutation() {
+    crate::register();
+        let mut world = setup_world();
+        enter_world(&mut world, |scope| {
+            let entity = acacia_entity_create();
+            let counts = [2_u8];
+            let mismatched = [FfiSkinInfluence { joint: 0, weight: 1.0 }];
+            // SAFETY: `counts` holds one count and `mismatched` one influence.
+            let status = unsafe {
+                acacia_skinned_mesh_renderer_set_skin_influences(entity, counts.as_ptr(), 1, mismatched.as_ptr(), 1)
+            };
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert_eq!(
+                peek_last_error(),
+                "influences: the vertex counts sum to 2 influences but the list holds 1"
+            );
+
+            let negative = [
+                FfiSkinInfluence { joint: 0, weight: 1.0 },
+                FfiSkinInfluence { joint: 1, weight: -1.0 },
+            ];
+            // SAFETY: `counts` holds one count and `negative` two influences.
+            let status = unsafe {
+                acacia_skinned_mesh_renderer_set_skin_influences(entity, counts.as_ptr(), 1, negative.as_ptr(), 2)
+            };
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert_eq!(peek_last_error(), "influences: influence 1 of vertex 0 has a negative weight");
+
+            let e = acacia_core::Entity::from(entity);
+            scope.with_mut(|world| {
+                assert!(world.get_component::<SkinnedMeshRenderer>(e).is_none());
+            });
         })
         .expect("no world is bound");
     }
