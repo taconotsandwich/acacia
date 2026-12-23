@@ -348,17 +348,39 @@ pub(super) fn resolve_mesh_buffers(
     Some((vb, ib, mesh.index_count() as u32))
 }
 
+/// The number of `InstanceData` records a single-mesh draw of `count`
+/// instances binds, or [`RenderGraphError::InvalidInstanceCount`] when that
+/// many records would not fit the device's largest storage binding. Scripts
+/// choose the count, so it is checked before anything is allocated for it.
+pub(super) fn draw_mesh_instance_records(limits: &GraphicsLimits, count: u32) -> Result<usize, RenderGraphError> {
+    let bindable = limits.max_storage_buffer_binding_size / size_of::<InstanceData>() as u64;
+    if u64::from(count) > bindable {
+        return Err(RenderGraphError::InvalidInstanceCount { count });
+    }
+    Ok(count.max(1) as usize)
+}
+
+/// The model bind group of `count` copies of one instance at `transform`, or
+/// `None` when its records or GPU objects cannot be made.
 pub(super) fn create_draw_mesh_instance_group(
     gpu: &GpuDevice,
     model_layout: &acacia_gpu::api::BindGroupLayout,
     transform: Mat4,
-    instance_count: u32,
+    count: usize,
 ) -> Option<BindGroup> {
     let mut record = InstanceData::zeroed();
     record.model_matrix = transform.to_cols_array_2d();
     record.previous_model_matrix = transform.to_cols_array_2d();
     record.layer_mask = u32::MAX;
-    let records = vec![record; instance_count.max(1) as usize];
+    let mut records = Vec::new();
+    if records.try_reserve_exact(count).is_err() {
+        tracing::warn!(
+            count,
+            "draw_mesh: the instance records need more memory than could be allocated"
+        );
+        return None;
+    }
+    records.resize(count, record);
     let buffer = gpu
         .create_buffer_init(&BufferInitDescriptor {
             label: Some("render_graph_draw_mesh_instance"),

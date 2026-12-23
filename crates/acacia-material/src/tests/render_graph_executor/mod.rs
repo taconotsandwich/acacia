@@ -15,8 +15,8 @@ use acacia_value::Value;
 use glam::{Mat4, Vec3, Vec4};
 
 use super::{
-    GeometryCandidate, MaterialRenderGraphExecutor, collect_override_candidates, is_default_opaque_list,
-    matches_culling_mask, patch_authored_uniforms, sort_geometry_candidates,
+    GeometryCandidate, MaterialRenderGraphExecutor, collect_override_candidates, draw_mesh_instance_records,
+    is_default_opaque_list, matches_culling_mask, patch_authored_uniforms, sort_geometry_candidates,
 };
 use crate::draw::{AuthoredDrawCommand, DrawCommand, DrawLists, MaterialPassBindGroups};
 use crate::features::AcaciaOpaqueFeature;
@@ -290,4 +290,31 @@ fn custom_pass_tag_draws_route_to_authored_custom_and_respect_culling_and_sortin
     assert_eq!(sorted[0].instance_range, 1..2);
     sort_geometry_candidates(&mut sorted, RenderSortCriteria::BackToFront, Vec3::ZERO);
     assert_eq!(sorted[0].instance_range, 0..1);
+}
+
+#[test]
+fn draw_mesh_instance_counts_past_the_device_storage_binding_are_rejected() {
+    use acacia_render::RenderGraphError;
+    use acacia_render3d::InstanceData;
+    use acacia_rhi::GraphicsLimits;
+
+    let limits = GraphicsLimits::default();
+    let bindable = u32::try_from(limits.max_storage_buffer_binding_size / size_of::<InstanceData>() as u64).unwrap();
+    assert_eq!(draw_mesh_instance_records(&limits, 1), Ok(1));
+    assert_eq!(draw_mesh_instance_records(&limits, 64), Ok(64));
+    assert_eq!(draw_mesh_instance_records(&limits, bindable), Ok(bindable as usize));
+    assert_eq!(
+        draw_mesh_instance_records(&limits, bindable + 1),
+        Err(RenderGraphError::InvalidInstanceCount { count: bindable + 1 })
+    );
+    assert_eq!(
+        draw_mesh_instance_records(&limits, u32::MAX),
+        Err(RenderGraphError::InvalidInstanceCount { count: u32::MAX })
+    );
+
+    let wide = GraphicsLimits {
+        max_storage_buffer_binding_size: u64::MAX,
+        ..GraphicsLimits::default()
+    };
+    assert_eq!(draw_mesh_instance_records(&wide, u32::MAX), Ok(u32::MAX as usize));
 }

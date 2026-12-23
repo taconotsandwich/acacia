@@ -23,12 +23,13 @@ use acacia_render::filters::{
 };
 use acacia_render::material::{MaterialPass, MaterialPassTag, MaterialPropertyKind};
 use acacia_render::{
-    CullingResults, PrimitiveTopology, RenderSortCriteria, RenderStateBlock, RenderTargetSettings, RendererListDesc,
+    CullingResults, PrimitiveTopology, RenderGraphError, RenderSortCriteria, RenderStateBlock, RenderTargetSettings,
+    RendererListDesc,
 };
 use acacia_render3d::{InstanceData, InstanceTable, MaterialId, MeshGpuStore};
 use acacia_rhi::{
-    BlendState, BufferUsages, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, Face, IndexFormat,
-    MultisampleState, PrimitiveState, PrimitiveTopology as RhiPrimitiveTopology, StencilState,
+    BlendState, BufferUsages, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, Face, GraphicsLimits,
+    IndexFormat, MultisampleState, PrimitiveState, PrimitiveTopology as RhiPrimitiveTopology, StencilState,
     TextureFormat as RhiTextureFormat,
 };
 use acacia_shader::ShaderVariantCache;
@@ -395,6 +396,16 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             );
             return;
         }
+        let records = match draw_mesh_instance_records(res.gpu.limits(), desc.instance_count()) {
+            Ok(records) => records,
+            Err(error) => {
+                tracing::warn!(
+                    max_storage_buffer_binding_size = res.gpu.limits().max_storage_buffer_binding_size,
+                    "draw_mesh: {error}: more instances than one storage binding holds"
+                );
+                return;
+            }
+        };
         let Some((vertex_buf, index_buf, index_count)) = resolve_mesh_buffers(world, res, desc.mesh()) else {
             tracing::warn!(mesh = %desc.mesh(), "draw_mesh: mesh asset is not uploaded or loaded");
             return;
@@ -415,8 +426,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         let Ok(model_layout) = res.bind_groups.get_layout(lit_res.model_bg_layout) else {
             return;
         };
-        let Some(instance_bg) =
-            create_draw_mesh_instance_group(res.gpu, model_layout, desc.transform(), desc.instance_count())
+        let Some(instance_bg) = create_draw_mesh_instance_group(res.gpu, model_layout, desc.transform(), records)
         else {
             return;
         };
