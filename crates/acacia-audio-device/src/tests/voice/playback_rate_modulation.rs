@@ -176,9 +176,9 @@ fn source_position_and_markers_follow_integrated_playback_rate_and_pause_preserv
         mixer.advance_clock(24);
         let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
         assert!(((voice.playback_position as f64 + voice.resample_phase) - 71.5).abs() < 1e-5);
-        assert!(monitor.poll_marker().is_none());
+        assert!(monitor.read_marker().is_none());
         mixer.render(&mut output, 48, 1, 48_000);
-        let marker = monitor.poll_marker().unwrap();
+        let marker = monitor.read_marker().unwrap();
         assert_eq!(marker.dsp_sample, 97);
         let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
         assert!(((voice.playback_position as f64 + voice.resample_phase) - 143.0).abs() < 1e-5);

@@ -71,8 +71,8 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
         assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Finished);
         assert!((monitor.position_seconds() - 0.25).abs() < 1e-8);
         assert!(output[expected + 1..].iter().all(|value| *value == 0.0));
-        assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
-        let marker = monitor.poll_marker().unwrap();
+        assert_eq!(monitor.read_marker().unwrap().dsp_sample, 0);
+        let marker = monitor.read_marker().unwrap();
         assert!((marker.dsp_sample as f64 - 4_800.0 / f64::from(tempo * playback)).abs() <= 1.0);
         let clean = &output[1000..expected - 100];
         let crossings = clean.windows(2).filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0).count();
@@ -98,7 +98,7 @@ fn loop_markers_follow_emitted_source_time_instead_of_fft_lookahead() {
     start.loop_region = Some(1000..2000);
     play_ramp(&mut engine, &tone(3000, 440.0), start);
     render_mono(&mut engine, 3201);
-    let markers: Vec<_> = std::iter::from_fn(|| monitor.poll_marker())
+    let markers: Vec<_> = std::iter::from_fn(|| monitor.read_marker())
         .map(|marker| (marker.index, marker.dsp_sample))
         .collect();
     assert_eq!(
@@ -130,12 +130,12 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
     .unwrap();
     play_ramp(&mut engine, &tone(48_000, 440.0), start(options(0.5, 0.0), &monitor));
     render_mono(&mut engine, 256);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 0);
     seek(&mut engine, 10_000);
     let output = render_mono(&mut engine, 512);
     assert_eq!(output[95], 0.0);
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 1,
             dsp_sample: 352
@@ -266,7 +266,7 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
     render_mono(&mut engine, 128);
     assert_eq!(feed.cursor().unwrap().consumed_frames, 0);
     assert_eq!(monitor.position_seconds(), 0.0);
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
     let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| batch.consume(0, 64));
@@ -277,8 +277,8 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
     batch.consume(64, 128);
     batch.finish();
     assert_eq!(feed.cursor().unwrap().consumed_frames, 160);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 64);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 0);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 64);
 }
 
 #[test]
@@ -305,7 +305,7 @@ fn replacing_a_processed_stream_retires_its_routes_and_rebases_its_timeline() {
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(output[95], 0.0);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 352);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 352);
     assert!((monitor.position_seconds() * 48_000.0 - 2_208.0).abs() < 1e-6);
     assert_eq!(feed.cursor().unwrap().consumed_frames, 208);
     assert_eq!(engine.drain_reclaims(), 2);
@@ -352,7 +352,7 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Finished);
     assert!((monitor.position_seconds() * 48_000.0 - 3000.0).abs() < 1e-6);
     assert_eq!(public_tail.cursor().unwrap().consumed_frames, 1000);
-    assert!(monitor.poll_marker().unwrap().dsp_sample >= 2000);
+    assert!(monitor.read_marker().unwrap().dsp_sample >= 2000);
 }
 
 #[test]
@@ -372,7 +372,7 @@ fn enabling_a_buffered_loop_after_prefetch_reached_eof_keeps_the_voice_alive() {
     render_mono(&mut engine, 2000);
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Playing);
     assert!((monitor.position_seconds() * 48_000.0 - 32.0).abs() < 1e-6);
-    let markers: Vec<_> = std::iter::from_fn(|| monitor.poll_marker())
+    let markers: Vec<_> = std::iter::from_fn(|| monitor.read_marker())
         .map(|marker| (marker.index, marker.dsp_sample))
         .collect();
     assert_eq!(markers, [(0, 0), (1, 500), (0, 1000), (1, 1500), (0, 2000)]);

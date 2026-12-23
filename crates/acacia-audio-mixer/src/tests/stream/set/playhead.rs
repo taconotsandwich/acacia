@@ -173,20 +173,20 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
     }
     assert!((monitor.position_seconds() - 2.062).abs() < 1e-9);
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 0,
             dsp_sample: 66
         })
     );
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 1,
             dsp_sample: 76
         })
     );
-    assert_eq!(monitor.poll_marker(), None);
+    assert_eq!(monitor.read_marker(), None);
     assert_eq!(engine.drain_reclaims(), 1);
     set.pump(0, false);
     assert_eq!(count.load(Ordering::Acquire), 1);

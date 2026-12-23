@@ -130,8 +130,8 @@ fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consu
     assert_eq!(output, [0.25; 8]);
     producer.pump();
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 4);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 0);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 4);
     consumer.render(&mut output);
     assert_eq!(monitor.read().state, AudioRenderState::Finished);
     producer.pump();
@@ -337,9 +337,9 @@ fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_l
     assert_eq!(monitor.position_seconds(), 16.0 / 48_000.0);
     assert_eq!(monitor.played_seconds(), 8.0 / 48_000.0);
     producer.pump();
-    assert_eq!(monitor.poll_marker().unwrap().index, 1);
+    assert_eq!(monitor.read_marker().unwrap().index, 1);
     assert!(
-        monitor.poll_marker().is_none(),
+        monitor.read_marker().is_none(),
         "the discarded initial marker must not fire"
     );
 }

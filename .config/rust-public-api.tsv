@@ -1398,9 +1398,9 @@ acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	peak	self|fallible	scrip
 acacia-audio	Acacia.Engine	method	AudioTimeStretchOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	dropped_markers	self	script
 acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	played_seconds	self	script
-acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	poll_marker	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	position_seconds	self	script
 acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	read	self	script
+acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	read_marker	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	sustaining	self	script
 acacia-audio	Acacia.Engine	method	FadeShape	sample	self	script
 acacia-audio	Acacia.Engine	method	MidiArticulation	validate	self|fallible	script

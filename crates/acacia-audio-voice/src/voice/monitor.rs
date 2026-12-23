@@ -138,8 +138,8 @@ impl AudioVoiceMonitor {
     pub fn sustaining(&self) -> bool {
         self.0.timeline.sustaining()
     }
-    pub fn poll_marker(&self) -> Option<AudioVoiceMarker> {
-        self.0.timeline.poll_marker()
+    pub fn read_marker(&self) -> Option<AudioVoiceMarker> {
+        self.0.timeline.read_marker()
     }
     pub fn dropped_markers(&self) -> u64 {
         self.0.timeline.dropped()

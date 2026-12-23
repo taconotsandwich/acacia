@@ -42,7 +42,7 @@ fn a_slowed_tape_late_in_its_clip_reports_progress_frame_by_frame() {
     engine.render(&mut output, 64, 2, 1_000);
     assert_eq!(monitor.position_seconds(), 1.532);
     assert!((monitor.played_seconds() - 0.032).abs() < 1e-12);
-    let marker = monitor.poll_marker().unwrap();
+    let marker = monitor.read_marker().unwrap();
     assert_eq!((marker.index, marker.dsp_sample), (1, 20));
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
 }

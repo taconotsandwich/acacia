@@ -226,7 +226,7 @@ fn rate_conversion_preserves_frequency_clock_and_publications_without_callback_a
             assert_eq!(clock.current_samples(), consumed);
             assert!((monitor.played_seconds() - consumed as f64 / source_rate as f64).abs() < 1e-9);
             if consumed <= 500 {
-                assert!(monitor.poll_marker().is_none(), "lookahead published a marker early");
+                assert!(monitor.read_marker().is_none(), "lookahead published a marker early");
             }
             for (frame, pair) in output.as_chunks::<2>().0.iter().enumerate() {
                 assert_eq!(pair[0], pair[1]);

@@ -45,13 +45,13 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
     assert_eq!(monitor.position_seconds(), 120.0 / 48_000.0);
     assert_eq!(monitor.played_seconds(), 120.0 / 48_000.0);
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 0,
             dsp_sample: 0
         })
     );
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
     producer.write_interleaved(&[0.5; 480]);
     producer.finish();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -60,20 +60,20 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 1,
             dsp_sample: 1080
         })
     );
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 2,
             dsp_sample: 1320
         })
     );
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
     assert_eq!(monitor.read().state, AudioRenderState::Finished);
 }
 
@@ -103,7 +103,7 @@ fn marker_backpressure_is_bounded_without_callback_allocations() {
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(monitor.dropped_markers(), 449);
-    assert_eq!(std::iter::from_fn(|| monitor.poll_marker()).count(), 64);
+    assert_eq!(std::iter::from_fn(|| monitor.read_marker()).count(), 64);
     assert!(monitor.sustaining());
 }
 
@@ -134,12 +134,12 @@ fn markers_crossed_on_the_last_pitched_stride_arrive_at_the_callback_boundary_on
         .unwrap();
     engine.render(&mut [0.0], 1, 1, 48_000);
     assert_eq!(
-        std::iter::from_fn(|| monitor.poll_marker())
+        std::iter::from_fn(|| monitor.read_marker())
             .map(|marker| (marker.index, marker.dsp_sample))
             .collect::<Vec<_>>(),
         [(0, 0), (1, 1), (2, 1)]
     );
     engine.advance_clock(1);
     engine.render(&mut [0.0], 1, 1, 48_000);
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
 }

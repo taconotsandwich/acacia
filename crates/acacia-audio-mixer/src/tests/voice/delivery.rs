@@ -53,7 +53,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     delivery.take(&mut batch);
     assert_eq!(monitor.read().state, AudioRenderState::Pending);
     assert_eq!(monitor.position_seconds(), 0.0);
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
     batch.consume(0, 3);
     assert_eq!(monitor.read().state, AudioRenderState::Scheduled);
     batch.consume(3, 4);
@@ -70,9 +70,9 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
         }
     );
     assert_eq!(monitor.position_seconds(), 8.0 / 48_000.0);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 4);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 8);
-    assert!(monitor.poll_marker().is_none());
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 4);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 8);
+    assert!(monitor.read_marker().is_none());
 }
 
 #[test]
@@ -129,11 +129,11 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
     mixer.drain_reclaims();
     let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
-    assert!(monitor.poll_marker().is_none());
+    assert!(monitor.read_marker().is_none());
     batch.consume(0, 16);
     batch.finish();
     let mut samples = Vec::new();
-    while let Some(marker) = monitor.poll_marker() {
+    while let Some(marker) = monitor.read_marker() {
         samples.push(marker.dsp_sample);
     }
     assert_eq!(samples, [0, 4]);
@@ -171,6 +171,6 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
         }
     );
     delivery.set_consumed(512);
-    assert!(public.poll_marker().is_none());
+    assert!(public.read_marker().is_none());
     assert_eq!(public.read().state, AudioRenderState::Stopped);
 }

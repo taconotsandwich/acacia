@@ -183,30 +183,30 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
     );
     render_mono(&mut mixer, 256);
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 0,
             dsp_sample: 0
         })
     );
-    assert_eq!(monitor.poll_marker(), None);
+    assert_eq!(monitor.read_marker(), None);
 
     seek(&mut mixer, 2_000);
     render_mono(&mut mixer, 512);
 
     // The marker sitting on the landing frame fires at the jump sample.
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 1,
             dsp_sample: 352
         })
     );
-    assert_eq!(monitor.poll_marker(), None);
+    assert_eq!(monitor.read_marker(), None);
 
     render_mono(&mut mixer, 1_024);
     assert_eq!(
-        monitor.poll_marker(),
+        monitor.read_marker(),
         Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
             index: 2,
             dsp_sample: 1_352

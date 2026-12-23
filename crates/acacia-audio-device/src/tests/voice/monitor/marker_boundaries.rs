@@ -74,7 +74,7 @@ fn render_markers(
     if let Some(producer) = producer {
         assert_eq!(producer.underrun_frames(), 0);
     }
-    std::iter::from_fn(|| monitor.poll_marker()).collect()
+    std::iter::from_fn(|| monitor.read_marker()).collect()
 }
 
 fn expected_markers(rate: u32, playback_rate: f32) -> Vec<acacia_audio_voice::voice::monitor::AudioVoiceMarker> {

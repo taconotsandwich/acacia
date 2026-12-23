@@ -127,8 +127,8 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
     h.render(8);
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), 4.0 / 48_000.0);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 3);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 7);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 3);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 7);
     h.audio.pause(low).unwrap();
     h.render(5);
     assert_eq!(monitor.read().state, AudioRenderState::Paused);

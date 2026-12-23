@@ -59,7 +59,7 @@ fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
         };
         render(&mut mixer);
         let markers = || {
-            std::iter::from_fn(|| monitor.poll_marker())
+            std::iter::from_fn(|| monitor.read_marker())
                 .map(|m| (m.index, m.dsp_sample))
                 .collect::<Vec<_>>()
         };
@@ -110,13 +110,13 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
             Some(&mut writer),
         );
         assert_eq!(
-            monitor.poll_marker(),
+            monitor.read_marker(),
             Some(acacia_audio_voice::voice::monitor::AudioVoiceMarker {
                 index: 0,
                 dsp_sample: 102
             })
         );
-        assert_eq!(monitor.poll_marker(), None);
+        assert_eq!(monitor.read_marker(), None);
     }
 }
 

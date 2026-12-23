@@ -135,7 +135,7 @@ fn manual_completion_and_markers_are_published_before_the_call_returns() {
     let mut renderer = ManualRenderer { producer, consumer };
     renderer.render_into(&mut [0.0; 3]);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
-    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 2);
+    assert_eq!(monitor.read_marker().unwrap().dsp_sample, 2);
     renderer.render_into(&mut [0.0; 8]);
     assert_eq!(monitor.read().state, AudioRenderState::Finished);
     assert_eq!(monitor.position_seconds(), 11.0 / 48_000.0);

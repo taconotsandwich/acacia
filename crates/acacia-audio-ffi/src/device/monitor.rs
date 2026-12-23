@@ -79,7 +79,7 @@ pub extern "C" fn acacia_audio_voice_monitor_poll_marker(handle: u64, out: Out<'
             Err(_) => return -1,
         };
         let result = monitor(handle).map(|monitor| {
-            monitor.poll_marker().map(|marker| FfiAudioVoiceMarker {
+            monitor.read_marker().map(|marker| FfiAudioVoiceMarker {
                 dsp_sample: marker.dsp_sample,
                 index: marker.index,
             })

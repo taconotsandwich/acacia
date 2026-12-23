@@ -151,7 +151,7 @@ impl PlaybackTimeline {
     pub(super) fn sustaining(&self) -> bool {
         self.sustaining.load(Ordering::Acquire)
     }
-    pub(super) fn poll_marker(&self) -> Option<AudioVoiceMarker> {
+    pub(super) fn read_marker(&self) -> Option<AudioVoiceMarker> {
         self.markers.as_ref()?.receiver.try_lock().ok()?.pop().ok()
     }
     pub(super) fn take_marker_writer(&self) -> Option<MarkerWriter> {

@@ -197,7 +197,7 @@ impl AudioEvents {
                     instance.timeline = voice.monitor.position_seconds();
                 }
                 played = voice.monitor.played_seconds();
-                while let Some(marker) = voice.monitor.poll_marker() {
+                while let Some(marker) = voice.monitor.read_marker() {
                     if instance
                         .timeline_actions
                         .before_sample

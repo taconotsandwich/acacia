@@ -59,7 +59,7 @@ fn marker_reader_keeps_ring_admitted_after_writer_is_reclaimed() {
     drop(writer);
     let reader_bytes = memory.usage(None).reserved_bytes;
     assert!(reader_bytes > 0 && reader_bytes < retained);
-    assert_eq!(monitor.poll_marker(), Some(marker));
+    assert_eq!(monitor.read_marker(), Some(marker));
     assert_eq!(memory.usage(None).reserved_bytes, reader_bytes);
     drop(monitor);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

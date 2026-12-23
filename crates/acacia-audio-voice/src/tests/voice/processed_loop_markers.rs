@@ -35,7 +35,7 @@ fn processed_loop_markers_use_audible_source_time_at_fractional_tempo() {
         }
     }
     let mut iteration = 0;
-    while let Some(marker) = monitor.poll_marker() {
+    while let Some(marker) = monitor.read_marker() {
         let expected = 100 + ((2400.0 + iteration as f64 * 4800.0) / 0.7).ceil() as u64;
         assert_eq!(marker.dsp_sample, expected);
         iteration += 1;
