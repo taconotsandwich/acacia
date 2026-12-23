@@ -145,22 +145,31 @@ fn project_renderers(
 /// renderer the build bakes can name.
 #[cfg(feature = "acacia-rendering")]
 pub(super) fn render_features(ctx: &BuildContext) -> acacia_render::config::RenderFeatureConstructorRegistry {
-    let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
-    #[cfg(feature = "acacia-post")]
-    if ctx.runtime_includes("acacia-post") {
-        acacia_post::register_authored_feature_constructors(&mut registry);
-    }
-    #[cfg(feature = "acacia-rendering3d")]
-    if ctx.runtime_includes("acacia-rendering3d") {
-        acacia_material::register_authored_feature_constructors(&mut registry);
-    }
-    #[cfg(feature = "acacia-rendering2d")]
-    if ctx.runtime_includes("acacia-rendering2d") {
-        acacia_render2d::register_authored_feature_constructors(&mut registry);
-    }
-    #[cfg(feature = "acacia-ui")]
-    if ctx.runtime_includes("acacia-ui") {
-        acacia_ui_paint::register_authored_feature_constructors(&mut registry);
+    use acacia_render::config::RenderFeatureConstructorRegistry;
+
+    type Register = fn(&mut RenderFeatureConstructorRegistry);
+
+    let packages: &[(&str, Register)] = &[
+        #[cfg(feature = "acacia-post")]
+        ("acacia-post", acacia_post::register_authored_feature_constructors),
+        #[cfg(feature = "acacia-rendering3d")]
+        (
+            "acacia-rendering3d",
+            acacia_material::register_authored_feature_constructors,
+        ),
+        #[cfg(feature = "acacia-rendering2d")]
+        (
+            "acacia-rendering2d",
+            acacia_render2d::register_authored_feature_constructors,
+        ),
+        #[cfg(feature = "acacia-ui")]
+        ("acacia-ui", acacia_ui_paint::register_authored_feature_constructors),
+    ];
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    for (package, register) in packages {
+        if ctx.runtime_includes(package) {
+            register(&mut registry);
+        }
     }
     registry
 }
