@@ -191,12 +191,12 @@ public class GizmosApiTests
         Gizmos3D.ResetForTests();
         try
         {
-            var asset2 = new RetainedGizmo2D();
-            Assert.True(asset2.IsEmpty);
-            asset2.Circle(Vector2.Zero, 2f, Color.White);
-            Assert.False(asset2.IsEmpty);
+            var gizmo2 = new RetainedGizmo2D();
+            Assert.True(gizmo2.IsEmpty);
+            gizmo2.Circle(Vector2.Zero, 2f, Color.White);
+            Assert.False(gizmo2.IsEmpty);
 
-            var renderer2 = new GizmoRenderer2D { Asset = asset2, Enabled = false };
+            var renderer2 = new GizmoRenderer2D { Gizmo = gizmo2, Enabled = false };
             renderer2.Draw(NodePose2D.Identity);
             Assert.Equal(8, Gizmos2D.CaptureAndResetForTests().Length);
 
@@ -216,15 +216,15 @@ public class GizmosApiTests
             Assert.Equal(0x02, bytes2[off2++]);
             Assert.Equal(bytes2.Length, off2);
 
-            asset2.Clear();
-            Assert.True(asset2.IsEmpty);
+            gizmo2.Clear();
+            Assert.True(gizmo2.IsEmpty);
 
-            var asset3 = new RetainedGizmo3D();
-            using (asset3.WithColor(Color.Green))
+            var gizmo3 = new RetainedGizmo3D();
+            using (gizmo3.WithColor(Color.Green))
             {
-                asset3.WireSphere(Vector3.Zero, 1.5f, Color.White);
+                gizmo3.WireSphere(Vector3.Zero, 1.5f, Color.White);
             }
-            var renderer3 = new GizmoRenderer3D { Asset = asset3, Group = GizmoGroup.Navigation };
+            var renderer3 = new GizmoRenderer3D { Gizmo = gizmo3, Group = GizmoGroup.Navigation };
             renderer3.Draw(NodePose3D.Identity);
             byte[] bytes3 = Gizmos3D.CaptureAndResetForTests();
             AssertHeader(bytes3, expectedIs2D: false);
@@ -280,7 +280,7 @@ public class GizmosApiTests
             Assert.Throws<ArgumentNullException>(() => Gizmos3D.Label(Vector3.Zero, null!, Color.White));
             Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos3D.Label(Vector3.Zero, "x", Color.White, 0f));
             Assert.Throws<EncoderFallbackException>(() => Gizmos3D.Label(Vector3.Zero, "\uD800", Color.White));
-            Assert.Throws<ArgumentNullException>(() => Gizmos2D.Asset(NodePose2D.Identity, null!));
+            Assert.Throws<ArgumentNullException>(() => Gizmos2D.Stamp(NodePose2D.Identity, null!));
             Assert.Throws<ArgumentOutOfRangeException>(() => GizmoStyle.Default.WithLineWidth(0f));
             Assert.Throws<ArgumentOutOfRangeException>(() => GizmoConfig.SetGroupStyle(GizmoGroup.General, 0f, 1f));
             Assert.Throws<ArgumentOutOfRangeException>(() => GizmoConfig.SetGroupStyle(GizmoGroup.General, 1f, 1.5f));

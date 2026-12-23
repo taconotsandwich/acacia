@@ -120,11 +120,11 @@ fn collect_gizmos_system(world: &mut World) {
 #[cfg(all(not(feature = "server"), feature = "dimension-2d"))]
 fn collect_renderers_2d(world: &mut World, config: &GizmoConfigStore, out: &mut crate::stream::GizmoPrimitiveBatch) {
     world.query_each::<(&acacia_ecs::transform2d::WorldTransform2D, &GizmoRenderer2D), Active, ()>(|(tf, renderer)| {
-        if !renderer.enabled || renderer.asset.is_empty() {
+        if !renderer.enabled || renderer.gizmo.is_empty() {
             return;
         }
         out.extend_filtered(
-            &renderer.asset.batch,
+            &renderer.gizmo.batch,
             &crate::stream::GizmoBatchTransform {
                 matrix: affine2_to_mat4(tf.affine()),
                 tint: Some(renderer.tint),
@@ -140,12 +140,12 @@ fn collect_renderers_2d(world: &mut World, config: &GizmoConfigStore, out: &mut 
 #[cfg(all(not(feature = "server"), feature = "dimension-3d"))]
 fn collect_renderers_3d(world: &mut World, config: &GizmoConfigStore, out: &mut crate::stream::GizmoPrimitiveBatch) {
     world.query_each::<(&acacia_ecs::transform3d::WorldTransform3D, &GizmoRenderer3D), Active, ()>(|(tf, renderer)| {
-        if !renderer.enabled || renderer.asset.is_empty() {
+        if !renderer.enabled || renderer.gizmo.is_empty() {
             return;
         }
         let matrix = glam::Mat4::from_scale_rotation_translation(tf.scale(), tf.rotation(), tf.position());
         out.extend_filtered(
-            &renderer.asset.batch,
+            &renderer.gizmo.batch,
             &crate::stream::GizmoBatchTransform {
                 matrix,
                 tint: Some(renderer.tint),

@@ -9,7 +9,7 @@ namespace Acacia.Engine.Gizmos;
 /// </summary>
 public sealed class GizmoRenderer2D
 {
-    public RetainedGizmo2D Asset { get; set; } = new();
+    public RetainedGizmo2D Gizmo { get; set; } = new();
     public Color Tint { get; set; } = Color.White;
     public bool Enabled { get; set; } = true;
     public GizmoGroup Group { get; set; } = GizmoGroup.General;
@@ -17,11 +17,11 @@ public sealed class GizmoRenderer2D
 
     public void Draw(NodePose2D pose)
     {
-        if (!Enabled || Asset.IsEmpty)
+        if (!Enabled || Gizmo.IsEmpty)
             return;
         using GizmoScope2D styleScope = Gizmos2D.WithStyle(
             GizmoStyle.Default.WithColor(Tint).WithGroup(Group).WithLayerMask(LayerMask)
         );
-        Gizmos2D.Asset(pose, Asset);
+        Gizmos2D.Stamp(pose, Gizmo);
     }
 }
