@@ -23,7 +23,8 @@ const KEY: &str = "acacia.test.DerivedProbe";
     key = "acacia.test.DerivedProbe",
     name = "DerivedProbe",
     category = Core,
-    dimension = Requires2D
+    dimension = Requires2D,
+    role = Server
 )]
 struct DerivedProbe {
     #[node_component(rename = "Clip")]
@@ -103,6 +104,7 @@ fn hand_written_registration() -> NodeComponentDescriptor {
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,
     );
+    component_descriptor.role = desc::RoleScope::Server;
     component_descriptor.fields.push(desc::field_descriptor!(
         "Clip",
         "Clip",
@@ -180,6 +182,23 @@ fn derived_registration_matches_the_hand_written_one() {
         &mut world,
         entity,
     );
+}
+
+#[test]
+fn a_derived_descriptor_has_the_role_the_component_spells() {
+    #[derive(Clone, crate::NodeComponent, acacia_ecs::Component)]
+    #[node_component(key = "acacia.test.Everywhere", category = Core)]
+    struct Everywhere {
+        value: f32,
+    }
+
+    let server = DerivedProbe::component_descriptor();
+    assert_eq!(server.role, desc::RoleScope::Server);
+    assert!(descriptor_report(&server).contains("\nrole Server\n"));
+
+    let everywhere = Everywhere::component_descriptor();
+    assert_eq!(everywhere.role, desc::RoleScope::Any);
+    assert!(descriptor_report(&everywhere).contains("\nrole Any\n"));
 }
 
 #[test]

@@ -1,5 +1,8 @@
 use super::*;
 
+const ROLES: [RuntimeRole; 2] = [RuntimeRole::Client, RuntimeRole::Server];
+const NOTHING: [&str; 0] = [];
+
 #[test]
 fn every_registered_authoring_component_declares_an_editor_icon() {
     let authoring = authoring_components();
@@ -30,6 +33,7 @@ fn authoring_registry_resolves_authorable_component_names() {
     for name in [
         "RenderLayers",
         "Tags",
+        "NodeRole",
         #[cfg(feature = "acacia-rendering3d")]
         "Camera3D",
         #[cfg(feature = "acacia-rendering3d")]
@@ -228,6 +232,7 @@ fn spot_check_descriptor_attributions() {
     #[cfg(feature = "acacia-environment3d")]
     assert_eq!(owner_of("VolumetricFog"), &["acacia-environment3d"][..]);
     assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);
+    assert_eq!(owner_of("NodeRole"), &["acacia-core"][..]);
 }
 
 /// Zone2D and Spline2D ship in every game whose runtime has 2D, and Zone3D and
@@ -329,7 +334,7 @@ Priority = 0
 
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
-fn strip_components_outside_removes_components_no_owner_keeps() {
+fn the_role_filter_removes_components_no_owner_keeps() {
     use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
     let authoring = authoring_components();
@@ -363,20 +368,22 @@ Priority = 0
     let (canonical, issues) = acacia_node::canonicalize_node_components(&node_file, authoring.registry());
     assert!(issues.is_empty(), "unexpected canonicalize issues: {issues:?}");
 
-    let mut kept = canonical.clone();
-    let none = authoring.strip_components_outside(&mut kept, |package| package == "acacia-rendering2d");
-    assert!(none.is_empty(), "{none:?}");
-    assert_eq!(kept, canonical);
+    for role in ROLES {
+        let mut kept = canonical.clone();
+        let none = authoring.filter_for_role(&mut kept, role, |package| package == "acacia-rendering2d");
+        assert_eq!(none.unwrap(), NOTHING);
+        assert_eq!(kept, canonical);
 
-    let mut stripped = canonical.clone();
-    let removed = authoring.strip_components_outside(&mut stripped, |package| package == "acacia-physics2d");
-    assert_eq!(removed, ["Camera2D"]);
-    assert!(stripped.nodes[0].components.len() < canonical.nodes[0].components.len());
-    assert!(
-        authoring
-            .validate_enabled_packages(&stripped, |package| package == "acacia-physics2d")
-            .is_empty()
-    );
+        let mut stripped = canonical.clone();
+        let removed = authoring.filter_for_role(&mut stripped, role, |package| package == "acacia-physics2d");
+        assert_eq!(removed.unwrap(), ["Camera2D"]);
+        assert!(stripped.nodes[0].components.len() < canonical.nodes[0].components.len());
+        assert!(
+            authoring
+                .validate_enabled_packages(&stripped, |package| package == "acacia-physics2d")
+                .is_empty()
+        );
+    }
 }
 
 #[cfg(feature = "acacia-rendering2d")]
@@ -429,8 +436,320 @@ Priority = 0
         "acacia-animation2d",
     ] {
         let mut stripped = canonical.clone();
-        let removed = authoring.strip_components_outside(&mut stripped, |package| package == only);
-        assert_eq!(removed, ["Camera2D"], "{only}");
+        let removed = authoring.filter_for_role(&mut stripped, RuntimeRole::Server, |package| package == only);
+        assert_eq!(removed.unwrap(), ["Camera2D"], "{only}");
         assert_eq!(stripped.nodes[0].components.len(), 2, "{only}");
     }
+}
+
+fn id(number: u128) -> Uuid {
+    Uuid::from_u128(number)
+}
+
+fn node(number: u128, name: &str, parent: Option<u128>) -> NodeData {
+    NodeData {
+        parent: parent.map(id),
+        ..NodeData::general(id(number), name)
+    }
+}
+
+fn with_component(mut node: NodeData, name: &str, fields: &[(&str, Value)]) -> NodeData {
+    let fields = fields.iter().map(|(field, value)| (field.to_string(), value.clone()));
+    node.components.insert(name.to_owned(), Value::Table(fields.collect()));
+    node
+}
+
+fn with_role(node: NodeData, role: &str) -> NodeData {
+    with_component(node, "NodeRole", &[("role", Value::String(role.to_owned()))])
+}
+
+/// A file of `nodes` with its components in the form a build filters.
+fn canonical(authoring: &AuthoringComponents, nodes: Vec<NodeData>) -> NodeFile {
+    let file = NodeFile {
+        header: acacia_node::NodeHeader {
+            id: id(1000),
+            name: "world".to_owned(),
+            format_version: acacia_node::NODE_FILE_FORMAT,
+            settings: Default::default(),
+        },
+        nodes,
+    };
+    let (file, issues) = acacia_node::canonicalize_node_components(&file, authoring.registry());
+    assert!(issues.is_empty(), "{issues:?}");
+    file
+}
+
+fn filtered(
+    authoring: &AuthoringComponents,
+    file: &NodeFile,
+    role: RuntimeRole,
+) -> Result<(NodeFile, Vec<String>), Vec<String>> {
+    let mut file = file.clone();
+    let removed = authoring.filter_for_role(&mut file, role, |_| true)?;
+    Ok((file, removed))
+}
+
+fn names(file: &NodeFile) -> Vec<&str> {
+    file.nodes.iter().map(|node| &*node.name).collect()
+}
+
+#[test]
+fn a_game_leaves_out_the_nodes_of_the_other_role_with_their_children() {
+    let authoring = authoring_components();
+    let file = canonical(
+        &authoring,
+        vec![
+            node(5, "Point", Some(4)),
+            with_role(node(1, "World", None), "any"),
+            with_role(node(2, "Hud", Some(1)), "client"),
+            node(3, "Health", Some(2)),
+            with_role(node(4, "Spawner", Some(1)), "server"),
+            with_role(node(6, "Marker", Some(5)), "any"),
+            with_role(node(7, "Timer", Some(5)), "server"),
+            node(8, "Ground", Some(1)),
+            with_role(node(9, "Director", None), "server"),
+        ],
+    );
+
+    let (client, removed) = filtered(&authoring, &file, RuntimeRole::Client).unwrap();
+    assert_eq!(removed, ["Point", "Spawner", "Marker", "Timer", "Director"]);
+    assert_eq!(names(&client), ["World", "Hud", "Health", "Ground"]);
+
+    let (server, removed) = filtered(&authoring, &file, RuntimeRole::Server).unwrap();
+    assert_eq!(removed, ["Hud", "Health"]);
+    assert_eq!(
+        names(&server),
+        ["Point", "World", "Spawner", "Marker", "Timer", "Ground", "Director"]
+    );
+
+    for kept in client.nodes.iter().chain(&server.nodes) {
+        let before = file.nodes.iter().find(|node| node.id == kept.id).unwrap();
+        assert_eq!(kept, before);
+    }
+}
+
+#[test]
+fn a_node_in_the_other_role_than_a_node_above_it_is_an_error_that_names_both() {
+    let authoring = authoring_components();
+    let file = canonical(
+        &authoring,
+        vec![
+            with_role(node(1, "Spawner", None), "server"),
+            with_role(node(2, "Wave", Some(1)), "any"),
+            with_role(node(3, "Banner", Some(2)), "client"),
+            with_role(node(4, "Hud", None), "client"),
+            with_role(node(5, "Ledger", Some(4)), "server"),
+            with_role(node(6, "Icon", Some(4)), "client"),
+        ],
+    );
+    for role in ROLES {
+        let mut attempted = file.clone();
+        let issues = authoring.filter_for_role(&mut attempted, role, |_| true).unwrap_err();
+        assert_eq!(
+            issues,
+            [
+                "node 'Ledger' is only in the server, but node 'Hud' above it is only in the client with all its \
+                 children, so no game would hold 'Ledger'; give both one role, or move 'Ledger' out",
+                "node 'Banner' is only in the client, but node 'Spawner' above it is only in the server with all \
+                 its children, so no game would hold 'Banner'; give both one role, or move 'Banner' out",
+            ]
+        );
+        assert_eq!(attempted, file);
+    }
+}
+
+#[test]
+fn a_role_that_does_not_decode_is_an_error_that_names_its_node() {
+    let authoring = authoring_components();
+    let role_key = component_storage_key(NodeRole::component_descriptor().id);
+    let unknown = with_role(node(1, "Spawner", None), "host");
+    let mut file = canonical(&authoring, vec![unknown, node(2, "Mute", None), node(3, "Odd", None)]);
+    file.nodes[1].components.insert(role_key.clone(), Value::Boolean(true));
+    let mut fields = acacia_binary::Table::new();
+    fields.insert("role".to_owned(), Value::String("server".to_owned()));
+    let mut payload = acacia_binary::Table::new();
+    payload.insert(COMPONENT_FIELDS_FIELD.to_owned(), Value::Table(fields));
+    file.nodes[2].components.insert(role_key, Value::Table(payload));
+
+    let issues = filtered(&authoring, &file, RuntimeRole::Client).unwrap_err();
+    assert_eq!(issues.len(), 3, "{issues:?}");
+    for (issue, node) in issues.iter().zip(["Spawner", "Mute", "Odd"]) {
+        assert!(issue.starts_with(&format!("node '{node}': NodeRole: ")), "{issue}");
+    }
+    assert!(issues[0].contains("must be any, client or server"), "{}", issues[0]);
+}
+
+#[test]
+fn a_game_leaves_out_the_components_of_the_other_role() {
+    let mut authoring = authoring_components();
+    let layers = authoring.registry.get_by_name("RenderLayers").unwrap();
+    let mut descriptor = layers.component_descriptor.clone();
+    descriptor.role = RoleScope::Server;
+    let server_only = acacia_node::NodeComponentDescriptor::with_component_descriptor(
+        layers.name,
+        descriptor,
+        layers.type_id,
+        layers.deserialize_fn.clone(),
+        Vec::new(),
+    );
+    authoring.registry.register_custom(server_only);
+    let both = |node| with_component(with_component(node, "RenderLayers", &[]), "Tags", &[]);
+    let file = canonical(
+        &authoring,
+        vec![
+            both(node(1, "First", None)),
+            both(node(2, "Second", None)),
+            with_role(both(node(3, "Hud", None)), "client"),
+            with_role(both(node(4, "Spawner", None)), "server"),
+        ],
+    );
+
+    let (client, removed) = filtered(&authoring, &file, RuntimeRole::Client).unwrap();
+    assert_eq!(removed, ["Spawner", "RenderLayers"]);
+    let tags = component_storage_key(authoring.registry.get_by_name("Tags").unwrap().descriptor.id);
+    for kept in &client.nodes[..2] {
+        assert_eq!(kept.components.keys().collect::<Vec<_>>(), [&tags]);
+    }
+
+    let (server, removed) = filtered(&authoring, &file, RuntimeRole::Server).unwrap();
+    assert_eq!(removed, ["Hud"]);
+    assert_eq!(server.nodes[..2], file.nodes[..2]);
+}
+
+/// Script and native-plugin components have no engine package that could be
+/// left out.
+#[test]
+fn a_component_without_an_owner_stays_whatever_packages_are_kept() {
+    let mut authoring = authoring_components();
+    let layers = authoring.registry.get_by_name("RenderLayers").unwrap();
+    let key = acacia_api_desc::DescriptorKey::new("acacia.test.Plugin").unwrap();
+    let plugin = acacia_node::NodeComponentDescriptor::with_component_descriptor(
+        "Plugin",
+        ComponentDescriptor::new(key, "Plugin", layers.component_descriptor.dimension),
+        layers.type_id,
+        layers.deserialize_fn.clone(),
+        Vec::new(),
+    );
+    authoring.registry.register_custom(plugin);
+    let mut file = canonical(&authoring, vec![with_component(node(1, "World", None), "Plugin", &[])]);
+    let unregistered = acacia_api_desc::DescriptorKey::new("acacia.test.Unregistered").unwrap();
+    let unregistered = component_storage_key(unregistered.descriptor_id());
+    file.nodes[0].components.insert(unregistered, Value::Boolean(true));
+
+    let mut kept = file.clone();
+    let removed = authoring.filter_for_role(&mut kept, RuntimeRole::Server, |_| false);
+    assert_eq!(removed.unwrap(), NOTHING);
+    assert_eq!(kept, file);
+}
+
+#[test]
+fn a_file_without_roles_is_left_byte_for_byte_as_it_was() {
+    let authoring = authoring_components();
+    let mut placed = with_component(node(2, "Placed", Some(1)), "Tags", &[]);
+    placed.instance = Some("assets/lamp.acacia".into());
+    placed.overrides = Some([("Lamp".to_owned(), Value::Table(Default::default()))].into());
+    placed
+        .components
+        .insert("Game.Unknown".to_owned(), Value::Table(Default::default()));
+    let lamp = with_component(node(3, "Lamp", Some(1)), "RenderLayers", &[]);
+    let mut file = canonical(&authoring, vec![node(1, "World", None), lamp]);
+    file.nodes.push(placed);
+    let bytes = acacia_node::binary::write::write_binary(&file).unwrap();
+    for role in ROLES {
+        let (kept, removed) = filtered(&authoring, &file, role).unwrap();
+        assert_eq!(removed, NOTHING);
+        assert_eq!(acacia_node::binary::write::write_binary(&kept).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn a_file_whose_every_node_is_of_the_other_role_is_left_with_none() {
+    let authoring = authoring_components();
+    let root = with_role(node(1, "Spawner", None), "server");
+    let file = canonical(&authoring, vec![root, node(2, "Point", Some(1))]);
+    let (client, removed) = filtered(&authoring, &file, RuntimeRole::Client).unwrap();
+    assert_eq!(removed, ["Spawner", "Point"]);
+    assert_eq!(names(&client), NOTHING);
+}
+
+#[test]
+fn a_removed_instance_node_takes_its_overrides_with_it() {
+    let authoring = authoring_components();
+    let mut placed = with_role(node(2, "Placed", Some(1)), "server");
+    placed.instance = Some("assets/lamp.acacia".into());
+    placed.overrides = Some([("Lamp".to_owned(), Value::Table(Default::default()))].into());
+    let file = canonical(&authoring, vec![node(1, "World", None), placed]);
+    let (client, removed) = filtered(&authoring, &file, RuntimeRole::Client).unwrap();
+    assert_eq!(removed, ["Placed"]);
+    assert_eq!(names(&client), ["World"]);
+}
+
+/// A component's node reference that names a removed node is emptied, the value
+/// a save writes when the target was deleted; any other reference keeps its
+/// target.
+#[cfg(feature = "acacia-rendering2d")]
+#[test]
+fn a_component_reference_to_a_removed_node_is_emptied() {
+    let authoring = authoring_components();
+    let camera = |number, name, anchor: &str| {
+        let camera = NodeData {
+            dimension: Some("2d".into()),
+            ..node(number, name, None)
+        };
+        let anchor = Value::String(anchor.to_owned());
+        with_component(camera, "Camera2D", &[("ZoneAnchor", anchor)])
+    };
+    let removed_id = id(0xabcdef);
+    let file = canonical(
+        &authoring,
+        vec![
+            with_role(node(0xabcdef, "Spawner", None), "server"),
+            node(1, "Ground", None),
+            camera(2, "Lost", &removed_id.to_string()),
+            camera(
+                3,
+                "LostToo",
+                &format!(" {} ", removed_id.simple().to_string().to_uppercase()),
+            ),
+            camera(4, "Kept", &id(1).to_string()),
+            camera(5, "Unset", ""),
+        ],
+    );
+    let descriptor = &authoring.registry.get_by_name("Camera2D").unwrap().component_descriptor;
+    let anchors = |file: &NodeFile| -> Vec<String> {
+        file.nodes
+            .iter()
+            .filter_map(|node| node.components.get(&component_storage_key(descriptor.id)))
+            .map(|payload| {
+                let fields = decode_component_fields(descriptor, &payload.as_table().unwrap()[COMPONENT_FIELDS_FIELD]);
+                fields.unwrap()["ZoneAnchor"].as_str().unwrap().to_owned()
+            })
+            .collect()
+    };
+
+    let (client, removed) = filtered(&authoring, &file, RuntimeRole::Client).unwrap();
+    assert_eq!(removed, ["Spawner"]);
+    assert_eq!(anchors(&client), ["", "", &id(1).to_string(), ""]);
+
+    let (server, removed) = filtered(&authoring, &file, RuntimeRole::Server).unwrap();
+    assert_eq!(removed, NOTHING);
+    assert_eq!(server, file);
+}
+
+/// A script field holds the id of its target and looks it up when a script uses
+/// it, so the id of a removed node finds nothing, as a destroyed node's does.
+#[test]
+fn a_script_field_keeps_the_id_of_a_removed_node() {
+    let authoring = authoring_components();
+    let mut follower = node(2, "Follower", None);
+    let fields = [("target".to_owned(), Value::String(id(1).to_string()))];
+    follower
+        .scripts
+        .insert("Game.Follower".to_owned(), Value::Table(fields.into()));
+    let spawner = with_role(node(1, "Spawner", None), "server");
+    let file = canonical(&authoring, vec![spawner, follower]);
+
+    let (client, _) = filtered(&authoring, &file, RuntimeRole::Client).unwrap();
+    assert_eq!(client.nodes, file.nodes[1..]);
+    assert!(client.nodes.iter().all(|node| node.id != id(1)));
 }

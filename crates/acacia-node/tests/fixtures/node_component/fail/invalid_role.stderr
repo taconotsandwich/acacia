@@ -1,0 +1,5 @@
+error: unsupported role 'Host'; expected Any, Client or Server
+ --> tests/fixtures/node_component/fail/invalid_role.rs:4:71
+  |
+4 | #[node_component(key = "diagnostics.role", category = Physics, role = Host)]
+  |                                                                       ^^^^

@@ -49,6 +49,37 @@ pub enum ComponentDimension {
     Requires3D,
 }
 
+/// The roles of a game, client and server, that something belongs to.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "authoring", serde(rename_all = "camelCase"))]
+pub enum RoleScope {
+    /// Belongs to both roles.
+    #[default]
+    Any,
+    /// Belongs to the client only.
+    Client,
+    /// Belongs to the server only.
+    Server,
+}
+
+impl RoleScope {
+    /// Whether what has this scope belongs to all of `role`: `Any` includes
+    /// every scope, and one role includes only itself.
+    pub fn includes(self, role: Self) -> bool {
+        self == Self::Any || self == role
+    }
+
+    /// The scope as node files and descriptors write it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Any => "any",
+            Self::Client => "client",
+            Self::Server => "server",
+        }
+    }
+}
+
 #[cfg(feature = "authoring")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -134,6 +165,10 @@ pub struct ComponentDescriptor {
     /// The node dimension this component requires. Builtin descriptors classify
     /// this explicitly at construction so omitting it is a compile error.
     pub dimension: ComponentDimension,
+    /// The roles whose games this component belongs to. A build for another
+    /// role leaves it off the nodes that carry it.
+    #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "is_any_role"))]
+    pub role: RoleScope,
     #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "Vec::is_empty"))]
     pub required: Vec<DescriptorRef>,
     /// The component groups this component is a member of. A group is a key
@@ -174,6 +209,7 @@ impl ComponentDescriptor {
             #[cfg(feature = "authoring")]
             selection_base: false,
             dimension,
+            role: RoleScope::Any,
             required: Vec::new(),
             groups: Vec::new(),
             layout_hash: None,
@@ -280,6 +316,11 @@ fn is_zero(value: &i32) -> bool {
     *value == 0
 }
 
+#[cfg(feature = "authoring")]
+fn is_any_role(role: &RoleScope) -> bool {
+    *role == RoleScope::Any
+}
+
 /// Why `path` is not a normalized project asset path (`assets/` then one or
 /// more segments, forward slashes, no `.` or `..`), or `None` when it is one.
 pub fn project_asset_path_error(path: &str) -> Option<&'static str> {
@@ -326,6 +367,7 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("Name", "acacia.core.Name"),
     ("Tags", "acacia.core.Tags"),
     ("Disabled", "acacia.core.Disabled"),
+    ("NodeRole", "acacia.core.NodeRole"),
     ("Camera3D", "acacia.render3d.Camera3D"),
     ("MeshFilter", "acacia.render3d.MeshFilter"),
     ("MeshRenderer", "acacia.render3d.MeshRenderer"),

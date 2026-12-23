@@ -158,6 +158,34 @@ public partial class Node : IEquatable<Node>
         }
     }
 
+    /// <summary>
+    /// The role this node names for itself, which its children are in too. A node that names none
+    /// answers <see cref="RoleScope.Any"/>, also below a node that names one: this is the node's own
+    /// setting, not its parent's.
+    /// </summary>
+    /// <remarks>
+    /// Builds and Play leave out the nodes of the other role before a world runs, so changing the role
+    /// in a running world would do nothing, and there is no setter.
+    /// </remarks>
+    public RoleScope Role
+    {
+        get
+        {
+            EnsureAlive();
+            unsafe
+            {
+                byte code;
+                var status = NativeMethods.acacia_node_get_role(Inner, (IntPtr)(&code));
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(NativeErrors.Describe("Node role lookup failed", status));
+                return RoleFromCode(code);
+            }
+        }
+    }
+
+    /// <summary>The role the native code <paramref name="code"/> stands for.</summary>
+    internal static RoleScope RoleFromCode(byte code) => EnumGuards.RequireDefined((RoleScope)code, nameof(code));
+
     /// <summary>The parent node, or null if this is a world root.</summary>
     public Node? Parent
     {

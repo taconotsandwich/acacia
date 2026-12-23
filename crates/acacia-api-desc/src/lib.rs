@@ -32,8 +32,9 @@ mod type_name;
 #[cfg(feature = "authoring")]
 pub use component::{ComponentCategory, ComponentClassification};
 pub use component::{
-    ComponentDescriptor, ComponentDimension, DEFAULT_COMPONENT_DESCRIPTOR_KEYS, default_descriptor_key_for_component,
-    default_descriptor_ref_for_component, is_absolute_http_url, project_asset_path_error,
+    ComponentDescriptor, ComponentDimension, DEFAULT_COMPONENT_DESCRIPTOR_KEYS, RoleScope,
+    default_descriptor_key_for_component, default_descriptor_ref_for_component, is_absolute_http_url,
+    project_asset_path_error,
 };
 pub use editor_icons::EditorIcons;
 #[cfg(feature = "authoring")]

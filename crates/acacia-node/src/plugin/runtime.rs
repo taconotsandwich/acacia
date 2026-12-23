@@ -42,6 +42,7 @@ pub fn register_node_runtime_components(world: &mut World) {
         world.register_component::<acacia_curve::Spline2D>("Spline2D");
     }
     world.register_component::<RenderLayers>("RenderLayers");
+    world.register_component::<super::role::NodeRole>("NodeRole");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     Name::register(world);
@@ -145,6 +146,7 @@ pub fn ensure_node_runtime(world: &mut World) {
     }
     register_render_layers_node_descriptor(&mut registry);
     super::tags::register_tags_descriptor(&mut registry);
+    super::role::register_node_role_descriptor(&mut registry);
     #[cfg(feature = "dimension-2d")]
     super::splines::register_spline2d_node_descriptor(&mut registry);
     #[cfg(feature = "dimension-3d")]

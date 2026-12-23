@@ -26,14 +26,14 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `identity` | `DescriptorKey` (validated ASCII key), `DescriptorId`, `FieldId`, `DescriptorRef`, `DescriptorError` |
-| `component` | `ComponentDescriptor` and `validate`, `ComponentCategory`, `ComponentClassification`, `ComponentDimension`, `DEFAULT_COMPONENT_DESCRIPTOR_KEYS`, `component_descriptor!`, asset-path and URL checks |
+| `component` | `ComponentDescriptor` and `validate`, `ComponentCategory`, `ComponentClassification`, `ComponentDimension`, `RoleScope`, `DEFAULT_COMPONENT_DESCRIPTOR_KEYS`, `component_descriptor!`, asset-path and URL checks |
 | `field` | `FieldDescriptor`, `FieldType`, `ReferenceContract` and `ReferenceImplementer`, `FieldVisibility`, `DescriptorValue`, `FieldAttribute` |
 | `type_name` | `is_canonical_type_name`: dotted segments, type arguments, array suffixes, bounded nesting |
 | `editor_icons` | `EditorIcons`: the `editor:` icon names a descriptor may use |
 
 ## Key types
 
-- `ComponentDescriptor`: a component's id, key, name, dimension,
+- `ComponentDescriptor`: a component's id, key, name, dimension, role,
   required components, groups, layout hash, fields and enablement. With
   `authoring` it adds presentation: display name, category,
   classification, menu order, help URL, icon, selection base.
@@ -42,6 +42,8 @@ Package: `acacia-core`. Zone: runtime.
   `Bytes` and `Custom`.
 - `ComponentDimension`: `Any`, `Requires2D` or `Requires3D`; only `Any`
   attaches to a general node.
+- `RoleScope`: `Any`, `Client` or `Server`, the roles of a game that a
+  node or a component belongs to; `includes` answers for one role.
 
 ## Invariants and decisions
 
@@ -87,7 +89,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Testing
 
 - `src/tests/lib/` covers id derivation, key padding, groups, JSON round
-  trips, the dimension field, reference contracts (ordering against
+  trips, the dimension field, role scopes, reference contracts (ordering against
   .NET ordinal order, closed generics, malformed names, contracts nested
   in arrays and tables) and presentation checks.
 - Steps: `breadth.acacia-api-desc`.

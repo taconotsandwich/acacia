@@ -17,6 +17,7 @@ pub(crate) mod preparation;
 pub(crate) mod readiness;
 #[path = "plugin/registry.rs"]
 mod registry;
+mod role;
 #[path = "plugin/runtime.rs"]
 mod runtime;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -89,4 +90,5 @@ impl Plugin for NodePlugin {
 #[path = "tests/plugin/mod.rs"]
 mod tests;
 
+pub use role::{NodeRole, register_node_role_descriptor};
 pub use tags::register_tags_descriptor;

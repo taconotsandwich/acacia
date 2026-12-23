@@ -69,6 +69,44 @@ pub extern "C" fn acacia_node_get_dimension(entity: FfiEntity, out_dimension: Ou
     })
 }
 
+/// Return the role a node names for itself as a wire code.
+///
+/// Writes the code of the node's [`acacia_node::NodeRole`] (`0` any, `1`
+/// client, `2` server) to `out_role`. A node without one is written as any,
+/// whatever the nodes above it name. Fails if the entity is dead or not a
+/// node.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_node_get_role(entity: FfiEntity, out_role: Out<'_, u8>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_role.is_null() {
+            return report("out_role", ArgError::Null { len: None });
+        }
+
+        match with_world(|world| {
+            let entity = acacia_core::Entity::from(entity);
+            if !world.is_alive(entity) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if !acacia_node::is_node_entity(world, entity) {
+                set_last_error("entity is not a node");
+                return StatusCode::InvalidArgument;
+            }
+
+            let role = world.get_component::<acacia_node::NodeRole>(entity);
+            out_role.write(role.map_or(0, |node| node.role as u8));
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
+    })
+}
+
 /// Return whether an entity is a valid user-facing Node.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

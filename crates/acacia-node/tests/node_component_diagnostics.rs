@@ -6,6 +6,7 @@ fn node_component_diagnostics() {
     cases.compile_fail("tests/fixtures/node_component/fail/group_default.rs");
     cases.compile_fail("tests/fixtures/node_component/fail/invalid_classification.rs");
     cases.compile_fail("tests/fixtures/node_component/fail/invalid_dimension.rs");
+    cases.compile_fail("tests/fixtures/node_component/fail/invalid_role.rs");
     cases.compile_fail("tests/fixtures/node_component/fail/malformed_field.rs");
     cases.compile_fail("tests/fixtures/node_component/fail/missing_category.rs");
     cases.compile_fail("tests/fixtures/node_component/fail/missing_default.rs");

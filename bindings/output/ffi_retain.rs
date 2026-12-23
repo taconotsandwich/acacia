@@ -2832,6 +2832,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_get_loaded_count();
         fn acacia_node_get_loaded_ids();
         fn acacia_node_get_loaded_root_id();
+        fn acacia_node_get_role();
         fn acacia_node_get_root_count();
         fn acacia_node_get_roots();
         fn acacia_node_is_loaded_root();
@@ -7109,6 +7110,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_get_loaded_count as *const () as usize);
     black_box(acacia_node_get_loaded_ids as *const () as usize);
     black_box(acacia_node_get_loaded_root_id as *const () as usize);
+    black_box(acacia_node_get_role as *const () as usize);
     black_box(acacia_node_get_root_count as *const () as usize);
     black_box(acacia_node_get_roots as *const () as usize);
     black_box(acacia_node_is_loaded_root as *const () as usize);

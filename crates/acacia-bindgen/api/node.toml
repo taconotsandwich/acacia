@@ -16,6 +16,15 @@ params = [
 doc = "Get the dimension marker of a node entity as a wire code (0 general, 1 2D, 2 3D)."
 
 [[functions]]
+name = "acacia_node_get_role"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_role", type = "*mut u8" },
+]
+doc = "Get the role a node names for itself as a wire code (0 any, 1 client, 2 server). A node that names none is any."
+
+[[functions]]
 name = "acacia_node_is_node"
 returns = "bool"
 params = [

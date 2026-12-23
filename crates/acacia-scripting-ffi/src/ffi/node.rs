@@ -28,7 +28,7 @@ mod tags;
 pub use clone::acacia_node_clone;
 pub use identity::{
     acacia_node_create_with_dimension, acacia_node_get_dimension, acacia_node_get_id, acacia_node_get_loaded_root_id,
-    acacia_node_is_loaded_root, acacia_node_is_node,
+    acacia_node_get_role, acacia_node_is_loaded_root, acacia_node_is_node,
 };
 pub use lifecycle::{acacia_node_destroy, acacia_node_destroy_batch, acacia_node_destroy_deferred};
 pub use load::{

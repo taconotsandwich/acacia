@@ -46,6 +46,30 @@ fn invalid_file_reports_the_requested_path_label() {
     assert!(matches!(error, CliError::NodeParse { ref label, .. } if label == "assets/world.acacia"));
 }
 
+#[test]
+fn a_node_role_and_its_field_are_known_in_every_build() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("world.acacia");
+    let with_field = |field: &str| {
+        format!(
+            "{}\n[node.components.NodeRole]\n{field} = \"server\"\n",
+            valid_node_file()
+        )
+    };
+
+    std::fs::write(&path, with_field("role")).unwrap();
+    cmd_validate_node(&path, None).unwrap();
+
+    std::fs::write(&path, with_field("team")).unwrap();
+    let CliError::ValidationIssues { issues } = cmd_validate_node(&path, None).unwrap_err() else {
+        panic!("expected ValidationIssues");
+    };
+    let issues = issues.join("\n");
+    for named in ["Root", "NodeRole", "team"] {
+        assert!(issues.contains(named), "{named}: {issues}");
+    }
+}
+
 fn check_args(path: Option<PathBuf>, project: PathBuf) -> crate::check::CheckArgs {
     crate::check::CheckArgs {
         path,

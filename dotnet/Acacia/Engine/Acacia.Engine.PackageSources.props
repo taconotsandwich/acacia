@@ -216,6 +216,7 @@
     <Compile Include="Node3D.cs" />
     <Compile Include="Node.cs" />
     <Compile Include="ReparentMode.cs" />
+    <Compile Include="RoleScope.cs" />
     <Compile Include="NodeAsset.cs" />
     <Compile Include="NodeDimension.cs" />
     <Compile Include="NodeId.cs" />

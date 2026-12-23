@@ -36,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
 | `load` | `format`, `validation`, `node_name`, `components`, `common`, `tree`, `instantiate`, `remap`, `transforms` |
 | `node_instance` | Instance expansion, override merging, script layer normalization |
-| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, console, the `Spline2D`/`Spline3D` descriptors and, in `plugin::splines`, the public 2D point table codec (`spline_point2d_fields`, `encode_spline_point2d`, `decode_spline_point2d`) for a component that saves points as a `Spline2D` does |
+| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, `NodeRole` (the roles a node and its children are in), console, the `Spline2D`/`Spline3D` descriptors and, in `plugin::splines`, the public 2D point table codec (`spline_point2d_fields`, `encode_spline_point2d`, `decode_spline_point2d`) for a component that saves points as a `Spline2D` does |
 | `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy`; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
 | `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, three-way merge, descriptor-id form, skeleton reads |

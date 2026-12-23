@@ -9,7 +9,7 @@ use acacia_project::manifest::BuildReleaseSection;
 
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
-use super::role_asset_types::{RoleAssetType, RoleAssetTypes, strip_components_outside_role};
+use super::role_asset_types::{RoleAssetType, RoleAssetTypes, filter_nodes_for_role};
 use super::zone_validation::{
     PackedZoneProfile, build_zone_registry, validate_zone_profile_dependencies, validate_zone_profile_payload,
 };
@@ -431,7 +431,8 @@ fn ensure_dependencies_are_packed(entries: &[CatalogEntry], target_cache_key: &s
 
 /// Validate an imported node's staged bytes before they enter a content group.
 /// The node importer already wrote every component in the descriptor-id form
-/// players decode, so the bytes ship verbatim. The build still fails with the
+/// players decode, so the bytes ship verbatim unless the role leaves a node or
+/// component out ([`filter_nodes_for_role`]). The build still fails with the
 /// asset path on a component whose owning engine package the project disabled,
 /// or one the runtime would refuse to decode (a name-form key among them).
 /// Every non-node type passes through unchecked.
@@ -475,7 +476,12 @@ fn staged_node_data(
         }
         .into());
     }
-    let stripped = strip_components_outside_role(ctx, components, &mut node_file);
+    let removed = filter_nodes_for_role(ctx, components, &mut node_file).map_err(|issues| {
+        ContentGroupBuildError::UnpackableImportedNode {
+            asset_path: asset_path.to_owned(),
+            issues,
+        }
+    })?;
     let decode_issues =
         super::node_validation::validate_canonical_components(components, &node_file, Some(&ctx.project_dir));
     if !decode_issues.is_empty() {
@@ -485,7 +491,7 @@ fn staged_node_data(
         }
         .into());
     }
-    if stripped.is_empty() {
+    if removed.is_empty() {
         return Ok(data);
     }
     acacia_node::binary::write::write_binary(&node_file).map_err(|source| {

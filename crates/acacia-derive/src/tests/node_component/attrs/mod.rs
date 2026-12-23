@@ -31,6 +31,7 @@ fn container_defaults_and_dimensioned_names_are_preserved() {
     assert_eq!(attrs.display_name, "Probe");
     assert_eq!(attrs.classification, "authoring");
     assert_eq!(attrs.dimension, "Any");
+    assert_eq!(attrs.role, "Any");
 
     let attrs = parse_container(&container(quote!(
         key = "probe",
@@ -46,10 +47,10 @@ fn container_scalars_take_the_last_value_across_blocks() {
     let input = parse_quote! {
         #[allow(dead_code)]
         #[node_component(key = "old", name = "Old", display = "Old display",
-            category = Core, classification = unknown, dimension = Unknown)]
+            category = Core, classification = unknown, dimension = Unknown, role = Unknown)]
         #[node_component(key = "middle", key = "final", name = "NewName",
             display = "New display", category = Custom("terrain".to_string()),
-            classification = hidden_serializable, dimension = Requires3D)]
+            classification = hidden_serializable, dimension = Requires3D, role = Server)]
         struct Probe {}
     };
     let attrs = parse_container(&input).unwrap();
@@ -59,6 +60,7 @@ fn container_scalars_take_the_last_value_across_blocks() {
     assert_eq!(tokens(attrs.category), tokens(quote!(Custom("terrain".to_string()))));
     assert_eq!(attrs.classification, "hidden_serializable");
     assert_eq!(attrs.dimension, "Requires3D");
+    assert_eq!(attrs.role, "Server");
 }
 
 #[test]
@@ -191,6 +193,7 @@ fn malformed_earlier_scalar_values_are_not_hidden_by_overrides() {
             classification = authoring
         ),
         quote!(key = "valid", category = Core, dimension = module::Any, dimension = Any),
+        quote!(key = "valid", category = Core, role = module::Any, role = Any),
     ] {
         assert!(parse_container(&container(options)).is_err());
     }
@@ -213,6 +216,7 @@ fn option_value_syntax_is_strict() {
         quote!(key = "probe", category = Core, classification = (authoring)),
         quote!(key = "probe", category = Core, classification = r#authoring),
         quote!(key = "probe", category = Core, dimension = "Any"),
+        quote!(key = "probe", category = Core, role = "Any"),
         quote!(key = "probe", category = Core, unknown = "value"),
         quote!(r#key = "probe", category = Core),
     ] {
@@ -231,6 +235,22 @@ fn option_value_syntax_is_strict() {
     ] {
         assert!(parse_fields(&field(options)).is_err());
     }
+}
+
+#[test]
+fn a_role_is_one_of_the_role_scopes() {
+    for role in ["Any", "Client", "Server"] {
+        let ident = syn::Ident::new(role, proc_macro2::Span::call_site());
+        let attrs = parse_container(&container(quote!(key = "probe", category = Core, role = #ident))).unwrap();
+        assert_eq!(attrs.role, role);
+    }
+    let error = parse_container(&container(quote!(key = "probe", category = Core, role = Host)))
+        .err()
+        .unwrap();
+    assert_eq!(
+        error.to_string(),
+        "unsupported role 'Host'; expected Any, Client or Server"
+    );
 }
 
 #[test]
