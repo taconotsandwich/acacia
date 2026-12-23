@@ -279,17 +279,21 @@ impl EditorServices {
     }
 
     pub(super) fn connect_extension_events(&self) {
+        let invocations = self.extension_invocations.borrow().clone();
         let code = ExtensionEditorCode {
-            coreclr: self.extension_invocations.borrow().uses_coreclr(),
+            managed: invocations
+                .uses_coreclr()
+                .then(|| Rc::new(crate::editor_events::ManagedEditorCode) as Rc<dyn EditorCode>),
             rust: self
                 .rust_providers()
                 .into_iter()
                 .filter_map(|provider| self.rust_editor(provider))
                 .collect(),
+            invocations,
             native: self.native_plugins.borrow().callbacks(),
             session: Rc::downgrade(&self.session),
         };
-        if code.coreclr || !code.rust.is_empty() || code.native.has_subscriptions() {
+        if code.managed.is_some() || !code.rust.is_empty() || code.native.has_subscriptions() {
             self.editor_events.connect(Rc::new(code), &self.session.borrow());
         } else {
             self.editor_events.disconnect();
@@ -298,9 +302,13 @@ impl EditorServices {
 }
 
 struct ExtensionEditorCode {
-    coreclr: bool,
+    /// The managed session's code, when the session runs C# editor code.
+    managed: Option<Rc<dyn EditorCode>>,
     /// The running Rust code, package editors first.
     rust: Vec<RustEditor>,
+    /// The provider of each command, for the commands of a provider whose
+    /// validators cannot be read.
+    invocations: crate::managed_editor::ExtensionInvocations,
     native: super::native_plugins::PluginCallbacks,
     session: Weak<RefCell<acacia_editor::session::EditorSession>>,
 }
@@ -331,7 +339,37 @@ fn strings(
     Ok(serde_json::from_value(value?)?)
 }
 
+/// The commands a Rust editor's validators disable, and the validators
+/// that failed.
+fn validators(editor: &RustEditor) -> Result<(Vec<String>, Vec<String>), crate::editor_events::EditorCodeError> {
+    let state = editor.call("disabledCommands", Value::Null)?;
+    Ok((
+        strings(Ok(state["disabled"].clone()))?,
+        strings(Ok(state["failures"].clone()))?,
+    ))
+}
+
 impl ExtensionEditorCode {
+    /// Disable every command of `provider`, whose validators could not be
+    /// read, and the Console entry that says why.
+    fn unreadable(
+        &self,
+        provider: ExtensionProvider,
+        error: &crate::editor_events::EditorCodeError,
+        disabled: &mut Vec<String>,
+    ) -> acacia_editor::state::ConsoleEntry {
+        disabled.extend(self.invocations.commands_of(provider).map(str::to_owned));
+        let source = if provider == ExtensionProvider::CoreClr {
+            "editor extensions"
+        } else {
+            "Rust editor extensions"
+        };
+        acacia_editor::state::ConsoleEntry::error(
+            format!("Editor menu validators could not be read, so their commands are disabled: {error}"),
+            source,
+        )
+    }
+
     fn rust(&self, operation: &str, arguments: &Value, stop_on_failure: bool) -> Vec<String> {
         let mut failures = Vec::new();
         for editor in &self.rust {
@@ -347,14 +385,14 @@ impl ExtensionEditorCode {
 
     fn collect(
         &self,
-        managed: impl FnOnce() -> Result<Vec<String>, crate::editor_events::EditorCodeError>,
+        managed: impl FnOnce(&dyn EditorCode) -> Result<Vec<String>, crate::editor_events::EditorCodeError>,
         operation: &str,
         arguments: Value,
         stop_on_failure: bool,
     ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         let mut values = Vec::new();
-        if self.coreclr {
-            values.extend(managed().unwrap_or_else(|error| vec![error.to_string()]));
+        if let Some(code) = &self.managed {
+            values.extend(managed(code.as_ref()).unwrap_or_else(|error| vec![error.to_string()]));
         }
 
         if stop_on_failure && !values.is_empty() {
@@ -368,11 +406,7 @@ impl ExtensionEditorCode {
 impl EditorCode for ExtensionEditorCode {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), crate::editor_events::EditorCodeError> {
         let failures = self.collect(
-            || {
-                crate::editor_events::ManagedEditorCode
-                    .run_hooks(hook)
-                    .map(|()| Vec::new())
-            },
+            |code| code.run_hooks(hook).map(|()| Vec::new()),
             "hooks",
             hook.name().into(),
             false,
@@ -383,11 +417,7 @@ impl EditorCode for ExtensionEditorCode {
     fn raise(&self, event: &EditorEvent) -> Result<(), crate::editor_events::EditorCodeError> {
         self.native.raise(event);
         let failures = self.collect(
-            || {
-                crate::editor_events::ManagedEditorCode
-                    .raise(event)
-                    .map(|()| Vec::new())
-            },
+            |code| code.raise(event).map(|()| Vec::new()),
             "event",
             serde_json::from_str(&event.to_json())?,
             false,
@@ -395,33 +425,41 @@ impl EditorCode for ExtensionEditorCode {
         Ok(acacia_editor_protocol::join_failures(failures)?)
     }
 
+    /// Each provider answers on its own: one whose validators cannot be read
+    /// has all of its commands disabled, and the others still answer.
     fn disabled_commands(&self) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         let mut disabled = Vec::new();
-        if self.coreclr {
-            disabled.extend(crate::editor_events::ManagedEditorCode.disabled_commands()?);
+        let mut failures = Vec::new();
+        if let Some(code) = &self.managed {
+            match code.disabled_commands() {
+                Ok(commands) => disabled.extend(commands),
+                Err(error) => failures.push(self.unreadable(ExtensionProvider::CoreClr, &error, &mut disabled)),
+            }
         }
         for editor in &self.rust {
-            let state = editor.call("disabledCommands", Value::Null)?;
-            let commands = strings(Ok(state["disabled"].clone()))?;
-            let failures = strings(Ok(state["failures"].clone()))?;
-            if let Some(session) = self.session.upgrade() {
-                for failure in failures {
-                    session
-                        .borrow_mut()
-                        .push_console_entry(acacia_editor::state::ConsoleEntry::error(
-                            failure,
-                            "Rust editor extensions",
-                        ));
+            match validators(editor) {
+                Ok((commands, validator_failures)) => {
+                    disabled.extend(commands);
+                    failures.extend(
+                        validator_failures.into_iter().map(|failure| {
+                            acacia_editor::state::ConsoleEntry::error(failure, "Rust editor extensions")
+                        }),
+                    );
                 }
+                Err(error) => failures.push(self.unreadable(editor.provider(), &error, &mut disabled)),
             }
-            disabled.extend(commands);
+        }
+        if let Some(session) = self.session.upgrade() {
+            for failure in failures {
+                session.borrow_mut().push_console_entry(failure);
+            }
         }
         Ok(disabled)
     }
 
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         self.collect(
-            || crate::editor_events::ManagedEditorCode.run_build_processors(stage),
+            |code| code.run_build_processors(stage),
             "buildProcessors",
             serde_json::from_str(&stage.to_json())?,
             matches!(stage, BuildStage::Preprocess(_)),
@@ -433,7 +471,7 @@ impl EditorCode for ExtensionEditorCode {
         changes: &ImportedAssetChanges,
     ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         self.collect(
-            || crate::editor_events::ManagedEditorCode.run_asset_postprocessors(changes),
+            |code| code.run_asset_postprocessors(changes),
             "assetPostprocessors",
             crate::editor_events::asset_changes_json(changes),
             false,

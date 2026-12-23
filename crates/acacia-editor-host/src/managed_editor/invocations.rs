@@ -225,6 +225,14 @@ impl ExtensionInvocations {
         resolve(&self.commands, id, "command")
     }
 
+    /// The commands `provider` runs. An ambiguous command is no provider's.
+    pub(crate) fn commands_of(&self, provider: ExtensionProvider) -> impl Iterator<Item = &str> {
+        self.commands
+            .iter()
+            .filter(move |(_, owner)| **owner == Ok(provider))
+            .map(|(id, _)| id.as_str())
+    }
+
     pub fn window(&self, id: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.windows, id, "window")
     }
