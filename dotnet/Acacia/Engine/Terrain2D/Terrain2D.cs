@@ -210,9 +210,7 @@ public sealed partial class Terrain2D : Component2D
         RequireIndex(index, true);
         var nativePoint = ToNative(point);
         var nativeStyle = style.ToNative();
-        Check(
-            NativeMethods.acacia_terrain2d_insert_point(Entity, index, (nint)(&nativePoint), (nint)(&nativeStyle))
-        );
+        Check(NativeMethods.acacia_terrain2d_insert_point(Entity, index, (nint)(&nativePoint), (nint)(&nativeStyle)));
     }
 
     public void RemovePoint(int index)
@@ -228,9 +226,7 @@ public sealed partial class Terrain2D : Component2D
         var outline = new Vector2[count];
         fixed (Vector2* pointer = outline)
         {
-            int written = RequireCount(
-                NativeMethods.acacia_terrain2d_get_outline(Entity, (nint)pointer, count)
-            );
+            int written = RequireCount(NativeMethods.acacia_terrain2d_get_outline(Entity, (nint)pointer, count));
             results.Clear();
             for (int index = 0; index < written; index++)
                 results.Add(outline[index]);
@@ -360,10 +356,7 @@ public sealed partial class Terrain2D : Component2D
         return value;
     }
 
-    private unsafe (SplinePoint2D[] Points, ShapePointStyle[] Styles, bool Closed) ReadSpline(
-        bool points,
-        bool styles
-    )
+    private unsafe (SplinePoint2D[] Points, ShapePointStyle[] Styles, bool Closed) ReadSpline(bool points, bool styles)
     {
         uint count = 0;
         byte closed = 0;

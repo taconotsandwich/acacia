@@ -54,9 +54,11 @@ public sealed partial class EditorApiSurfaceTests
         using var scope = EditorApi.InstallNativeHost(transport);
         SplinePoint2D[] line = [new(new Vector2(-2, 0)), new(new Vector2(2, 0)), new(new Vector2(2, 2))];
         var open = new Spline2D { Points = line };
-        var styles = new SplineData<ShapePointStyle>(
-            [new ShapePointStyle(2f, 3, false), new ShapePointStyle(1f, 5, true), new ShapePointStyle()]
-        );
+        var styles = new SplineData<ShapePointStyle>([
+            new ShapePointStyle(2f, 3, false),
+            new ShapePointStyle(1f, 5, true),
+            new ShapePointStyle(),
+        ]);
         switch (operation)
         {
             case "outline":
@@ -85,9 +87,11 @@ public sealed partial class EditorApiSurfaceTests
                 );
                 break;
             case "refused":
-                var invalid = new SplineData<ShapePointStyle>(
-                    [new ShapePointStyle { Height = -1f }, new ShapePointStyle(), new ShapePointStyle()]
-                );
+                var invalid = new SplineData<ShapePointStyle>([
+                    new ShapePointStyle { Height = -1f },
+                    new ShapePointStyle(),
+                    new ShapePointStyle(),
+                ]);
                 Assert.ThrowsAny<ArgumentException>(() =>
                     TerrainComponent.TrySplitStyle(open, invalid, 0.5f, out _, out _)
                 );

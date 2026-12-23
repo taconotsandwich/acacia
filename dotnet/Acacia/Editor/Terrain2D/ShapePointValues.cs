@@ -22,14 +22,14 @@ internal static class ShapePointValues
 
     internal static (SplinePoint2D[] Points, ShapePointStyle[] Styles) Read(NodeRef node)
     {
-        var tables =
-            Get(node, "Points").Items ?? throw new InvalidOperationException("Terrain points must be an array.");
+        var tables = Get(node, "Points").Items
+            ?? throw new InvalidOperationException("Terrain points must be an array.");
         var points = new SplinePoint2D[tables.Count];
         var styles = new ShapePointStyle[tables.Count];
         for (int index = 0; index < tables.Count; index++)
         {
-            var fields =
-                tables[index].Fields ?? throw new InvalidOperationException("A terrain point must be a table.");
+            var fields = tables[index].Fields
+                ?? throw new InvalidOperationException("A terrain point must be a table.");
             points[index] = new SplinePoint2D(
                 fields["Position"].Vector2Value,
                 fields["InTangent"].Vector2Value,
