@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 
 use acacia_core::{CompareFunction, FilterMode};
 use acacia_ecs::{Resource, World};
@@ -15,7 +15,7 @@ use acacia_rhi::{
     SamplerDescriptor, ShaderStages, StencilState, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
     TextureSampleType, TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
-use acacia_shader::{ShaderLibrary, ShaderVariantCache, VariantKey};
+use acacia_shader::{PipelineBatch, ShaderError, ShaderLibrary, ShaderVariantCache, TargetPipelines, VariantKey};
 use acacia_text::GlyphAtlas;
 use bytemuck::{bytes_of, cast_slice};
 
@@ -42,9 +42,79 @@ fn align_to(value: u64, alignment: u64) -> u64 {
     }
 }
 
+#[derive(Clone)]
 struct FormatPipelines {
     no_depth: RenderPipeline,
     with_depth: RenderPipeline,
+}
+
+impl FormatPipelines {
+    fn new(
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        layout: &PipelineLayout,
+        format: TextureFormat,
+        depth_format: TextureFormat,
+    ) -> Result<Self, ShaderError> {
+        let defines: BTreeSet<String> = if format.is_srgb() {
+            BTreeSet::new()
+        } else {
+            ["TARGET_NEEDS_SRGB_ENCODE".to_string()].into_iter().collect()
+        };
+        let package = shaders.package(&VariantKey::new(WORLD_TEXT_SHADER, defines))?;
+        let module = gpu.create_shader_module(&ShaderModuleDescriptor {
+            label: Some("world_text_shader"),
+            package,
+        })?;
+        let make =
+            |label: &'static str, depth_stencil: Option<DepthStencilState>| -> Result<RenderPipeline, GpuError> {
+                gpu.create_render_pipeline(&RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(layout),
+                    vertex: VertexState {
+                        module: &module,
+                        entry_point: Some("vs_main"),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(FragmentState {
+                        module: &module,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(ColorTargetState {
+                            format,
+                            blend: Some(BlendState::ALPHA_BLENDING),
+                            write_mask: ColorWrites::ALL,
+                        })],
+                        compilation_options: PipelineCompilationOptions::default(),
+                    }),
+                    primitive: PrimitiveState {
+                        topology: PrimitiveTopology::TriangleList,
+                        ..Default::default()
+                    },
+                    depth_stencil,
+                    multisample: MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
+        let mut batch = PipelineBatch::default();
+        let no_depth = batch.take(make("world_text_pipeline", None));
+        let with_depth = batch.take(make(
+            "world_text_depth_pipeline",
+            Some(DepthStencilState {
+                format: depth_format,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(CompareFunction::Always),
+                stencil: StencilState::default(),
+                bias: DepthBiasState::default(),
+            }),
+        ));
+        batch.finish()?;
+        Ok(Self {
+            no_depth: no_depth.expect("a finished batch built the pipeline without depth"),
+            with_depth: with_depth.expect("a finished batch built the pipeline with depth"),
+        })
+    }
 }
 
 /// GPU pipelines, streamed buffers, and glyph atlas texture for world-space [`super::TextRenderer`].
@@ -56,7 +126,7 @@ pub struct WorldTextGpu {
     atlas_bg_layout: BindGroupLayout,
     pipeline_layout: PipelineLayout,
     sampler: Sampler,
-    pipelines: HashMap<TextureFormat, FormatPipelines>,
+    pipelines: TargetPipelines<TextureFormat, FormatPipelines>,
     view_buffer: Buffer,
     view_capacity: usize,
     instance_buffer: Buffer,
@@ -238,7 +308,7 @@ impl WorldTextGpu {
             atlas_bg_layout,
             pipeline_layout,
             sampler,
-            pipelines: HashMap::new(),
+            pipelines: TargetPipelines::default(),
             view_buffer,
             view_capacity,
             instance_buffer,
@@ -251,69 +321,12 @@ impl WorldTextGpu {
         })
     }
 
-    fn ensure_format(&mut self, gpu: &GpuDevice, shaders: &ShaderLibrary, format: TextureFormat) -> Result<(), String> {
-        if self.pipelines.contains_key(&format) {
-            return Ok(());
-        }
-        let defines: BTreeSet<String> = if format.is_srgb() {
-            BTreeSet::new()
-        } else {
-            ["TARGET_NEEDS_SRGB_ENCODE".to_string()].into_iter().collect()
-        };
-        let package = shaders
-            .package(&VariantKey::new(WORLD_TEXT_SHADER, defines))
-            .map_err(|error| error.to_string())?;
-        let module = gpu
-            .create_shader_module(&ShaderModuleDescriptor {
-                label: Some("world_text_shader"),
-                package,
-            })
-            .map_err(|error| error.to_string())?;
-        let make =
-            |label: &'static str, depth_stencil: Option<DepthStencilState>| -> Result<RenderPipeline, GpuError> {
-                gpu.create_render_pipeline(&RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&self.pipeline_layout),
-                    vertex: VertexState {
-                        module: &module,
-                        entry_point: Some("vs_main"),
-                        buffers: &[],
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(FragmentState {
-                        module: &module,
-                        entry_point: Some("fs_main"),
-                        targets: &[Some(ColorTargetState {
-                            format,
-                            blend: Some(BlendState::ALPHA_BLENDING),
-                            write_mask: ColorWrites::ALL,
-                        })],
-                        compilation_options: PipelineCompilationOptions::default(),
-                    }),
-                    primitive: PrimitiveState {
-                        topology: PrimitiveTopology::TriangleList,
-                        ..Default::default()
-                    },
-                    depth_stencil,
-                    multisample: MultisampleState::default(),
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
-        let no_depth = make("world_text_pipeline", None).map_err(|error| error.to_string())?;
-        let with_depth = make(
-            "world_text_depth_pipeline",
-            Some(DepthStencilState {
-                format: self.depth_format,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(CompareFunction::Always),
-                stencil: StencilState::default(),
-                bias: DepthBiasState::default(),
-            }),
-        )
-        .map_err(|error| error.to_string())?;
-        self.pipelines.insert(format, FormatPipelines { no_depth, with_depth });
-        Ok(())
+    fn ensure_format(&mut self, gpu: &GpuDevice, shaders: &ShaderLibrary, format: TextureFormat) {
+        self.pipelines.get_or_build(
+            format,
+            || FormatPipelines::new(gpu, shaders, &self.pipeline_layout, format, self.depth_format),
+            |error| tracing::warn!(%error, ?format, "world text pipeline creation failed"),
+        );
     }
 
     fn upload_frame(
@@ -446,7 +459,7 @@ fn world_text_target_formats(world: &World, ldr_format: TextureFormat) -> Vec<Te
     formats
 }
 
-/// Ensures [`WorldTextGpu`] pipelines exist for active target formats and uploads
+/// Asks for the [`WorldTextGpu`] pipelines of the active target formats and uploads
 /// world-space text instances and the shared [`GlyphAtlas`] texture before rendering.
 pub fn world_text_gpu_upload_system(world: &mut World) {
     let has_entries = world
@@ -495,10 +508,7 @@ pub fn world_text_gpu_upload_system(world: &mut World) {
     draw_list.refresh_uvs(&atlas);
     let library = shaders.library();
     for format in formats {
-        if let Err(error) = state.ensure_format(&gpu, library, format) {
-            tracing::warn!(%error, ?format, "world text pipeline creation failed");
-            return;
-        }
+        state.ensure_format(&gpu, library, format);
     }
     if let Err(error) = state.upload_frame(&gpu, &draw_list, &atlas) {
         tracing::warn!(%error, "world text GPU upload failed");

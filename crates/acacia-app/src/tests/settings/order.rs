@@ -6,6 +6,7 @@ struct StrictOrderSettings {
 impl Resource for StrictOrderSettings {}
 impl SettingsProvider for StrictOrderSettings {
     const KEY: &'static str = "strict-order";
+    const TYPE_NAME: Option<&'static str> = Some("StrictOrderSettingsAsset");
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         acacia_binary::from_value(Value::Table(table.clone())).map_err(Into::into)
     }
@@ -40,6 +41,52 @@ fn settings_order_metadata_does_not_reach_strict_provider_fields() {
     assert_eq!(world.resource::<StrictOrderSettings>().count, 7);
     let table = decode_authored_settings_table(b"count=7\nunexpected=1\n").unwrap();
     assert!(prepare(&world, &table).is_err());
+}
+
+#[test]
+fn a_settings_file_may_name_the_class_that_reads_it() {
+    let table =
+        decode_authored_settings_table(b"type=\"StrictOrderSettingsAsset\"\ncount=7\n").unwrap();
+    assert_eq!(StrictOrderSettings::from_settings_table(&table).unwrap().count, 7);
+}
+
+#[test]
+fn a_settings_file_naming_another_class_is_rejected() {
+    for (authored, message) in [
+        (
+            "type=\"PlayerSettingsAsset\"\ncount=7\n",
+            "expected 'StrictOrderSettingsAsset', found 'PlayerSettingsAsset'",
+        ),
+        ("type=3\ncount=7\n", "expected a string"),
+    ] {
+        let table = decode_authored_settings_table(authored.as_bytes()).unwrap();
+        let Err(error) = StrictOrderSettings::from_settings_table(&table) else {
+            panic!("{authored} must be rejected");
+        };
+        assert!(
+            matches!(
+                &error,
+                SettingsError::InvalidValue { field, message: found } if field == "type" && found == message
+            ),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn settings_no_class_reads_reject_a_class_name() {
+    let mut table = Table::new();
+    take_settings_type(&mut table, None).unwrap();
+    table.insert("type".into(), Value::String("OtherSettingsAsset".into()));
+    let error = OtherConfig::from_settings_table(&table).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            SettingsError::InvalidValue { field, message }
+                if field == "type" && message == "no C# class reads these settings, found 'OtherSettingsAsset'"
+        ),
+        "{error}"
+    );
 }
 
 #[test]

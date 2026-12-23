@@ -1,4 +1,8 @@
-use crate::{TestImage, TestTarget, worker::WorkerClient};
+use super::phase::Phase;
+use crate::{
+    TestImage, TestTarget,
+    worker::{STARTUP_TIMEOUT, WorkerClient},
+};
 use acacia_test::{
     FailureKind, TestDescriptor, TestEvent, TestFailure, TestHost, TestResult, TestSessionRequest, TestSessionResponse,
     TestStatus,
@@ -11,6 +15,11 @@ use std::{
     },
     time::{Duration, Instant},
 };
+
+/// How long past a case's own limit the runner waits for the worker, which
+/// ends the case between two frames and reports it with its evidence. Only a
+/// frame that never ends takes the runner's limit.
+const REPORT_GRACE: Duration = Duration::from_secs(2);
 
 /// Runs one case from a packaged Android or iOS simulator image on the named
 /// device. The device lease is taken and released by the case's worker.
@@ -84,36 +93,32 @@ pub(super) fn run_case(
         std::fs::create_dir_all(artifacts).map_err(infrastructure)?;
         let user_data = tempfile::tempdir().map_err(infrastructure)?;
         let timeout = Duration::from_millis(descriptor.options.timeout_ms);
-        let transport_failure = |error: String| {
-            let kind = if canceled.load(Ordering::Acquire) {
-                FailureKind::Canceled
-            } else if started.elapsed() >= timeout {
-                FailureKind::Timeout
-            } else {
-                FailureKind::Infrastructure
-            };
-            TestFailure::new(kind, error.to_string())
-        };
+        let mut phase = Phase::begin("starting the test worker", STARTUP_TIMEOUT);
         let mut backend = WorkerClient::spawn(
             image,
             request.device.as_deref(),
             request.grant_microphone,
-            timeout,
+            STARTUP_TIMEOUT.max(timeout + REPORT_GRACE),
             Arc::clone(&canceled),
-            started + timeout,
+            phase.deadline(),
         )
-        .map_err(transport_failure)?;
-        let session_failure = |failure: TestFailure| {
-            if failure.kind == FailureKind::Infrastructure {
-                let mut mapped = transport_failure(failure.message.clone());
-                mapped.source = failure.source;
-                mapped
-            } else {
-                failure
+        .map_err(|error| phase.failure(error, &canceled))?;
+        let worker_failure = |phase: &Phase, result: &TestResult, failure: TestFailure| {
+            if failure.kind != FailureKind::Infrastructure {
+                return failure;
             }
+            let source = failure.source.clone().unwrap_or_else(|| descriptor.source.clone());
+            let mut failure = phase.failure(failure, &canceled);
+            failure.source = Some(source);
+            failure.frame = Some(result.frames);
+            failure.fixed_tick = Some(result.fixed_ticks);
+            failure
         };
         let exchange = (|| {
-            backend.upload_baselines(project).map_err(infrastructure)?;
+            phase.continue_as("loading the project and starting the test");
+            backend
+                .upload_baselines(project)
+                .map_err(|error| worker_failure(&phase, &result, infrastructure(error)))?;
             let remote = backend.is_remote();
             let import_worker = (!remote && descriptor.options.host == TestHost::Editor)
                 .then(crate::import_worker::installed)
@@ -137,7 +142,9 @@ pub(super) fn run_case(
                     update_baselines: request.update_baselines,
                     import_worker,
                 })
-                .map_err(session_failure)?;
+                .map_err(|failure| worker_failure(&phase, &result, failure))?;
+            phase = Phase::begin("running the test", timeout).with_grace(REPORT_GRACE);
+            backend.set_deadline(phase.deadline());
             let mut cancel_case = false;
             loop {
                 match response {
@@ -171,7 +178,7 @@ pub(super) fn run_case(
                 }
                 response = backend
                     .test_session(TestSessionRequest::Advance)
-                    .map_err(session_failure)?;
+                    .map_err(|failure| worker_failure(&phase, &result, failure))?;
             }
             backend.begin_cleanup();
             match backend
@@ -179,6 +186,7 @@ pub(super) fn run_case(
                 .map_err(|mut failure| {
                     if failure.kind == FailureKind::Infrastructure {
                         failure.kind = FailureKind::Teardown;
+                        failure.message = format!("finishing the test failed: {}", failure.message);
                     }
                     failure
                 })? {

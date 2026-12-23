@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use acacia_editor_protocol::routes::api::EDITOR_SESSION_PLAY_SESSION;
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
-use acacia_editor_rs::ui::{UIBindingId, UICollectionId, UIValue};
+use acacia_editor_rs::ui::{UIBindingId, UICollectionId, UICommandError, UIValue};
 use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
 
 use super::UILiveDebuggerWindow;
@@ -46,7 +46,7 @@ fn window_update_paints_bindings_and_collections() {
                 }
                 _ => {}
             }
-            Ok(json!(true))
+            Ok(json!(Ok::<(), UICommandError>(())))
         }
         HostRequest::Presentation {
             operation: PresentationOperation::GetElement { .. },

@@ -19,8 +19,10 @@ pub struct DiskPipelineCache {
 
 impl DiskPipelineCache {
     pub fn for_device(backend: &str, device: &[u8]) -> Option<Self> {
-        static APP: OnceLock<Option<[u8; 32]>> = OnceLock::new();
-        let app = APP.get_or_init(executable_digest).as_ref()?;
+        static APP: OnceLock<Option<[u8; 24]>> = OnceLock::new();
+        let app = APP
+            .get_or_init(|| executable_identity(&std::env::current_exe().ok()?).ok())
+            .as_ref()?;
         let directory = std::env::var_os("ACACIA_PIPELINE_CACHE_DIR")
             .map(PathBuf::from)
             .or_else(|| {
@@ -139,18 +141,20 @@ impl DiskPipelineCache {
     }
 }
 
-fn executable_digest() -> Option<[u8; 32]> {
-    let mut executable = File::open(std::env::current_exe().ok()?).ok()?;
-    let mut hash = Sha256::new();
-    let mut buffer = [0u8; 65536];
-    loop {
-        let length = executable.read(&mut buffer).ok()?;
-        if length == 0 {
-            break;
-        }
-        hash.update(&buffer[..length]);
-    }
-    Some(hash.finalize().into())
+/// What tells one build of an executable from another: its length and the time
+/// it was written. Reading the file instead would cost every start a pass over
+/// the whole executable. Two builds that share both share a cache file, which
+/// is safe: the driver looks a pipeline up by its content.
+fn executable_identity(executable: &Path) -> io::Result<[u8; 24]> {
+    let metadata = fs::metadata(executable)?;
+    let written = metadata
+        .modified()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    let mut identity = [0; 24];
+    identity[..8].copy_from_slice(&metadata.len().to_le_bytes());
+    identity[8..].copy_from_slice(&written.as_nanos().to_le_bytes());
+    Ok(identity)
 }
 
 #[cfg(test)]

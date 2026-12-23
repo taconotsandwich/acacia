@@ -44,7 +44,7 @@ fn refusal(project: &tempfile::TempDir, manifest: &ProjectManifest) -> (String, 
         plugin,
         manifest,
         dependency,
-        use_instead,
+        replacement,
     } = error
     else {
         panic!("expected an internal engine dependency refusal: {message}")
@@ -52,8 +52,8 @@ fn refusal(project: &tempfile::TempDir, manifest: &ProjectManifest) -> (String, 
     let root = std::fs::canonicalize(project.path()).unwrap();
     let manifest = manifest.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
     assert!(message.contains(&dependency), "{message}");
-    assert!(message.contains(&use_instead), "{message}");
-    (plugin, manifest, dependency, use_instead)
+    assert!(message.contains(&replacement), "{message}");
+    (plugin, manifest, dependency, replacement)
 }
 
 fn accepted(project: &tempfile::TempDir, manifest: &ProjectManifest) {
@@ -88,11 +88,14 @@ fn an_internal_engine_crate_is_refused_with_its_facade_module() {
             "[dependencies]\nacacia = { path = \"x\" }\nacacia-audio-core = { path = \"x\" }\n",
         )],
     );
-    let (plugin, manifest_path, dependency, use_instead) = refusal(&project, &manifest);
+    let (plugin, manifest_path, dependency, replacement) = refusal(&project, &manifest);
     assert_eq!(plugin, "game");
     assert_eq!(manifest_path, "game/Cargo.toml");
     assert_eq!(dependency, "acacia-audio-core");
-    assert_eq!(use_instead, "`acacia::audio` with feature `acacia-audio`");
+    assert_eq!(
+        replacement,
+        "nothing of it is public, and the public part of its package is in `acacia::audio` (feature `acacia-audio`)"
+    );
 }
 
 #[test]
@@ -103,11 +106,12 @@ fn the_script_crate_is_refused_in_favour_of_acacia_script() {
         "",
         &[("game", "[dependencies]\nacacia-script-rs = { path = \"x\" }\n")],
     );
-    let (_, _, dependency, use_instead) = refusal(&project, &manifest);
+    let (_, _, dependency, replacement) = refusal(&project, &manifest);
     assert_eq!(dependency, "acacia-script-rs");
     assert_eq!(
-        use_instead,
-        "`acacia::script` with feature `script` or `acacia::persistence` with feature `script`"
+        replacement,
+        "the public part of it is in `acacia::script` (feature `script`), \
+         `acacia::persistence` (feature `script` and `acacia-persistence`)"
     );
 }
 
@@ -123,11 +127,12 @@ fn the_first_refusal_follows_table_and_name_order() {
              [build-dependencies]\nacacia-core = { path = \"x\" }\n",
         )],
     );
-    let (_, _, dependency, use_instead) = refusal(&project, &manifest);
+    let (_, _, dependency, replacement) = refusal(&project, &manifest);
     assert_eq!(dependency, "acacia-ecs");
     assert_eq!(
-        use_instead,
-        "`acacia::ecs` or `acacia::physics` with one of the features `acacia-physics2d`, `acacia-physics3d`"
+        replacement,
+        "the public part of it is in `acacia::ecs`, `acacia::physics` \
+         (feature `acacia-physics2d` or `acacia-physics3d`)"
     );
 }
 
@@ -139,9 +144,12 @@ fn build_and_per_target_dependencies_are_checked() {
         "",
         &[("game", "[build-dependencies]\nacacia-text = { path = \"x\" }\n")],
     );
-    let (_, _, dependency, use_instead) = refusal(&build, &build_manifest);
+    let (_, _, dependency, replacement) = refusal(&build, &build_manifest);
     assert_eq!(dependency, "acacia-text");
-    assert_eq!(use_instead, "`acacia::rendering` with feature `acacia-rendering`");
+    assert_eq!(
+        replacement,
+        "the public part of it is in `acacia::rendering` (feature `acacia-rendering`)"
+    );
 
     let (target, target_manifest) = project(
         "runtime",
@@ -152,11 +160,12 @@ fn build_and_per_target_dependencies_are_checked() {
             "[target.'cfg(target_os = \"linux\")'.dependencies]\nacacia-physics2d-rapier = { path = \"x\" }\n",
         )],
     );
-    let (_, _, dependency, use_instead) = refusal(&target, &target_manifest);
+    let (_, _, dependency, replacement) = refusal(&target, &target_manifest);
     assert_eq!(dependency, "acacia-physics2d-rapier");
     assert_eq!(
-        use_instead,
-        "`acacia::physics` with feature `acacia-physics2d` or `acacia::physics2d` with feature `acacia-physics2d`"
+        replacement,
+        "nothing of it is public, and the public part of its package is in `acacia::physics` \
+         (feature `acacia-physics2d`), `acacia::physics2d` (feature `acacia-physics2d`)"
     );
 }
 
@@ -171,9 +180,12 @@ fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
             "[dependencies]\nnet = { package = \"acacia-net\", path = \"x\" }\n",
         )],
     );
-    let (_, _, dependency, use_instead) = refusal(&renamed, &renamed_manifest);
+    let (_, _, dependency, replacement) = refusal(&renamed, &renamed_manifest);
     assert_eq!(dependency, "acacia-net");
-    assert_eq!(use_instead, "`acacia::networking` with feature `acacia-networking`");
+    assert_eq!(
+        replacement,
+        "the public part of it is in `acacia::networking` (feature `acacia-networking`)"
+    );
 
     let (inherited, inherited_manifest) = project(
         "runtime",
@@ -181,9 +193,13 @@ fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
         "[workspace.dependencies]\nstore = { package = \"acacia-storage\", path = \"x\" }\n",
         &[("game", "[dependencies]\nstore = { workspace = true }\n")],
     );
-    let (_, _, dependency, use_instead) = refusal(&inherited, &inherited_manifest);
+    let (_, _, dependency, replacement) = refusal(&inherited, &inherited_manifest);
     assert_eq!(dependency, "acacia-storage");
-    assert_eq!(use_instead, "`acacia` with feature `acacia-persistence`");
+    assert_eq!(
+        replacement,
+        "nothing of it is public, and the public part of its package is in `acacia::persistence` \
+         (feature `acacia-persistence`)"
+    );
 
     let (facade_renamed, facade_renamed_manifest) = project(
         "runtime",
@@ -191,9 +207,12 @@ fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
         "",
         &[("game", "[dependencies]\nacacia-cloth = { path = \"x\" }\n")],
     );
-    let (_, _, dependency, use_instead) = refusal(&facade_renamed, &facade_renamed_manifest);
+    let (_, _, dependency, replacement) = refusal(&facade_renamed, &facade_renamed_manifest);
     assert_eq!(dependency, "acacia-cloth");
-    assert_eq!(use_instead, "`acacia::cloth` with feature `acacia-cloth`");
+    assert_eq!(
+        replacement,
+        "the public part of it is in `acacia::cloth` (feature `acacia-cloth`)"
+    );
 }
 
 #[test]
@@ -216,10 +235,13 @@ fn a_crate_reached_through_a_game_crate_is_refused_at_that_crate() {
             ),
         ],
     );
-    let (_, manifest_path, dependency, use_instead) = refusal(&project, &manifest);
+    let (_, manifest_path, dependency, replacement) = refusal(&project, &manifest);
     assert_eq!(manifest_path, "crates/shared/Cargo.toml");
     assert_eq!(dependency, "acacia-boot");
-    assert!(use_instead.starts_with("`acacia"), "{use_instead}");
+    assert_eq!(
+        replacement,
+        "nothing of it is public, so no part of `acacia` replaces it"
+    );
 }
 
 #[test]
@@ -295,27 +317,39 @@ fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
 
 #[test]
 fn importer_and_editor_plugins_name_only_acacia_too() {
-    for (kind, dependency, use_instead) in [
+    for (kind, dependency, replacement) in [
         (
             ", importers = true",
             "acacia-asset",
-            "`acacia::editor::assets` with feature `editor-assets`",
+            "the public part of it is in `acacia::editor::assets` (feature `editor-assets`)",
         ),
-        (", importers = true", "acacia-dylib", "`acacia::plugin`"),
+        (
+            ", importers = true",
+            "acacia-dylib",
+            "the public part of it is in `acacia::plugin`",
+        ),
         (
             ", importers = false, editor = true",
             "acacia-editor-rs",
-            "`acacia::editor` with feature `editor`",
+            "the public part of it is in `acacia::editor` (feature `editor`)",
         ),
-        (", importers = false, editor = true", "acacia-dylib", "`acacia::plugin`"),
-        (", importers = false", "acacia-dylib", "`acacia::plugin`"),
+        (
+            ", importers = false, editor = true",
+            "acacia-dylib",
+            "the public part of it is in `acacia::plugin`",
+        ),
+        (
+            ", importers = false",
+            "acacia-dylib",
+            "the public part of it is in `acacia::plugin`",
+        ),
     ] {
         let body = format!("[dependencies]\n{dependency} = {{ path = \"x\" }}\n");
         let (project, manifest) = project("runtime", kind, "", &[("game", &body)]);
         let (_, _, refused, instead) = refusal(&project, &manifest);
         assert_eq!(
             (refused.as_str(), instead.as_str()),
-            (dependency, use_instead),
+            (dependency, replacement),
             "{kind}"
         );
     }
@@ -344,16 +378,54 @@ fn a_tool_project_names_any_engine_crate() {
 }
 
 #[test]
-fn a_package_without_a_module_names_its_feature() {
+fn a_crate_without_public_items_names_the_modules_of_its_package() {
     let (project, manifest) = project(
         "runtime",
         ", importers = false",
         "",
         &[("game", "[dependencies]\nacacia-compute-ffi = { path = \"x\" }\n")],
     );
-    let (_, _, dependency, use_instead) = refusal(&project, &manifest);
+    let (_, _, dependency, replacement) = refusal(&project, &manifest);
     assert_eq!(dependency, "acacia-compute-ffi");
-    assert_eq!(use_instead, "`acacia` with feature `acacia-compute`");
+    assert_eq!(
+        replacement,
+        "nothing of it is public, and the public part of its package is in `acacia::compute` (feature `acacia-compute`)"
+    );
+}
+
+#[test]
+fn a_crate_the_facade_shares_out_is_never_said_to_be_replaced() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-app = { path = \"x\" }\n")],
+    );
+    let (_, _, dependency, replacement) = refusal(&project, &manifest);
+    assert_eq!(dependency, "acacia-app");
+    assert_eq!(
+        replacement,
+        "the public part of it is in `acacia::app`, \
+         `acacia::physics` (feature `acacia-physics2d` or `acacia-physics3d`), \
+         `acacia::rendering` (feature `acacia-rendering`), `acacia::window` (feature `acacia-window`)"
+    );
+}
+
+#[test]
+fn an_item_behind_a_second_feature_does_not_make_its_module_need_it() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-post = { path = \"x\" }\n")],
+    );
+    let (_, _, dependency, replacement) = refusal(&project, &manifest);
+    assert_eq!(dependency, "acacia-post");
+    assert_eq!(
+        replacement,
+        "the public part of it is in `acacia::post` (feature `acacia-post`), \
+         `acacia::rendering3d` (feature `acacia-rendering3d`)"
+    );
 }
 
 #[test]
@@ -364,9 +436,12 @@ fn a_crate_the_facade_exposes_whole_names_its_module() {
         "",
         &[("game", "[dependencies]\nacacia-ui = { path = \"x\" }\n")],
     );
-    let (_, _, dependency, use_instead) = refusal(&project, &manifest);
+    let (_, _, dependency, replacement) = refusal(&project, &manifest);
     assert_eq!(dependency, "acacia-ui");
-    assert_eq!(use_instead, "`acacia::ui` with feature `acacia-ui`");
+    assert_eq!(
+        replacement,
+        "the public part of it is in `acacia::ui` (feature `acacia-ui`)"
+    );
 }
 
 #[test]
@@ -377,10 +452,10 @@ fn a_module_behind_more_than_one_facade_feature_names_them_all() {
         "",
         &[("game", "[dependencies]\nacacia-vfx = { path = \"x\" }\n")],
     );
-    let (_, _, _, use_instead) = refusal(&project, &manifest);
+    let (_, _, _, replacement) = refusal(&project, &manifest);
     assert_eq!(
-        use_instead,
-        "`acacia::particles` with one of the features `acacia-particles2d`, `acacia-particles3d`"
+        replacement,
+        "the public part of it is in `acacia::particles` (feature `acacia-particles2d` or `acacia-particles3d`)"
     );
 }
 
@@ -392,10 +467,11 @@ fn a_crate_with_a_module_per_dimension_names_each() {
         "",
         &[("game", "[dependencies]\nacacia-tilemap = { path = \"x\" }\n")],
     );
-    let (_, _, _, use_instead) = refusal(&project, &manifest);
+    let (_, _, _, replacement) = refusal(&project, &manifest);
     assert_eq!(
-        use_instead,
-        "`acacia::tilemap2d` with feature `acacia-tilemap` or `acacia::tilemap3d` with feature `acacia-tilemap3d`"
+        replacement,
+        "the public part of it is in `acacia::tilemap2d` (feature `acacia-tilemap`), \
+         `acacia::tilemap3d` (feature `acacia-tilemap3d`)"
     );
 }
 
@@ -439,7 +515,7 @@ fn every_facade_module_is_read_from_the_facade_source() {
     assert!(
         modules
             .iter()
-            .any(|module| module.name == "script" && module.features == ["script"])
+            .any(|module| module.name == "script" && module.needs == [["script"]])
     );
     assert!(
         modules
@@ -449,10 +525,10 @@ fn every_facade_module_is_read_from_the_facade_source() {
     assert!(modules.iter().all(|module| module.name != "net"));
     assert!(modules.iter().any(|module| module.crate_name == "acacia-asset"
         && module.name == "editor::assets"
-        && module.features == ["editor-assets"]));
+        && module.needs == [["editor-assets"]]));
     assert!(modules.iter().any(|module| module.crate_name == "acacia-editor-rs"
         && module.name == "editor::authoring"
-        && module.features == ["editor"]));
+        && module.needs == [["editor"]]));
 }
 
 fn editor_project(kind: &str, plugin: &str, crates: &[(&str, &str)]) -> (tempfile::TempDir, ProjectManifest) {
@@ -518,7 +594,7 @@ fn editor_plugins_in_runtime_projects_must_depend_only_on_acacia() {
         NativePluginError::InternalEngineDependency {
             plugin,
             dependency,
-            use_instead,
+            replacement,
             ..
         },
     ) = error
@@ -527,7 +603,10 @@ fn editor_plugins_in_runtime_projects_must_depend_only_on_acacia() {
     };
     assert_eq!(plugin, "panel");
     assert_eq!(dependency, "acacia-editor-rs");
-    assert_eq!(use_instead, "`acacia::editor` with feature `editor`");
+    assert_eq!(
+        replacement,
+        "the public part of it is in `acacia::editor` (feature `editor`)"
+    );
 
     let (transitive_project, transitive_manifest) = editor_project(
         "runtime",

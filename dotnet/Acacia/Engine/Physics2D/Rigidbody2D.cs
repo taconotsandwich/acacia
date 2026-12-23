@@ -9,6 +9,11 @@ namespace Acacia.Engine.Physics2D;
 /// 2D rigid body component. Wraps the native <c>Rigidbody2D</c> backed by rapier2d.
 /// Mirrors <c>Rigidbody3D</c> for the 2D physics world.
 /// </summary>
+/// <remarks>
+/// Every member throws <see cref="InvalidOperationException"/> when the entity is gone or has no rigidbody. The
+/// physics body is created by the next physics step after the component is added; the settings and the velocities
+/// work before that.
+/// </remarks>
 public sealed partial class Rigidbody2D : Component2D
 {
     internal Rigidbody2D(Entity entity)
@@ -27,25 +32,13 @@ public sealed partial class Rigidbody2D : Component2D
     [Range(0f, 10f)]
     public float GravityScale
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.GravityScale;
-            }
-        }
+        get => ReadData().GravityScale;
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.GravityScale = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.GravityScale = value;
+            WriteData(in data);
         }
     }
 
@@ -53,25 +46,13 @@ public sealed partial class Rigidbody2D : Component2D
     [Range(0f, 100f)]
     public float LinearDamping
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.LinearDamping;
-            }
-        }
+        get => ReadData().LinearDamping;
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.LinearDamping = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.LinearDamping = value;
+            WriteData(in data);
         }
     }
 
@@ -79,25 +60,13 @@ public sealed partial class Rigidbody2D : Component2D
     [Range(0f, 100f)]
     public float AngularDamping
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.AngularDamping;
-            }
-        }
+        get => ReadData().AngularDamping;
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.AngularDamping = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.AngularDamping = value;
+            WriteData(in data);
         }
     }
 
@@ -106,107 +75,55 @@ public sealed partial class Rigidbody2D : Component2D
     {
         get
         {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.HasMassOverride != 0 ? data.MassOverride : null;
-            }
+            FfiRigidbody2D data = ReadData();
+            return data.HasMassOverride != 0 ? data.MassOverride : null;
         }
         set
         {
             float? checkedMassOverride = value is { } massOverride
                 ? PhysicsGuards.RequirePositive(massOverride, nameof(value))
                 : null;
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                if (checkedMassOverride is { } mass)
-                {
-                    data.HasMassOverride = 1;
-                    data.MassOverride = mass;
-                }
-                else
-                {
-                    data.HasMassOverride = 0;
-                    data.MassOverride = 0f;
-                }
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.HasMassOverride = checkedMassOverride.HasValue ? (byte)1 : (byte)0;
+            data.MassOverride = checkedMassOverride.GetValueOrDefault();
+            WriteData(in data);
         }
     }
 
     /// <summary>Lock rotation around Z. (2D bodies only rotate around Z.)</summary>
     public bool FreezeRotation
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.FreezeRotation != 0;
-            }
-        }
+        get => ReadData().FreezeRotation != 0;
         set
         {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.FreezeRotation = value ? (byte)1 : (byte)0;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.FreezeRotation = value ? (byte)1 : (byte)0;
+            WriteData(in data);
         }
     }
 
     /// <summary>Per-axis position lock for the X and Y components.</summary>
     public BVec2 FreezePosition
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.FreezePosition;
-            }
-        }
+        get => ReadData().FreezePosition;
         set
         {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.FreezePosition = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.FreezePosition = value;
+            WriteData(in data);
         }
     }
 
     /// <summary>Body type controls how the body responds to forces and constraints.</summary>
     public BodyType BodyType
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.BodyType;
-            }
-        }
+        get => ReadData().BodyType;
         set
         {
             value = PhysicsGuards.RequireBodyType(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.BodyType = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.BodyType = value;
+            WriteData(in data);
         }
     }
 
@@ -216,24 +133,12 @@ public sealed partial class Rigidbody2D : Component2D
     [Tooltip("Continuous collision detection")]
     public bool CcdEnabled
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.CcdEnabled != 0;
-            }
-        }
+        get => ReadData().CcdEnabled != 0;
         set
         {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.CcdEnabled = value ? (byte)1 : (byte)0;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.CcdEnabled = value ? (byte)1 : (byte)0;
+            WriteData(in data);
         }
     }
 
@@ -243,155 +148,159 @@ public sealed partial class Rigidbody2D : Component2D
     /// </summary>
     public uint WorldId
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return data.WorldId;
-            }
-        }
+        get => ReadData().WorldId;
         set
         {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.WorldId = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.WorldId = value;
+            WriteData(in data);
         }
     }
 
     /// <summary>Render-rate interpolation mode for this body.</summary>
     public Interpolation Interpolation
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                return (Interpolation)data.Interpolation;
-            }
-        }
+        get => (Interpolation)ReadData().Interpolation;
         set
         {
             value = PhysicsGuards.RequireInterpolation(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
-                data.Interpolation = (byte)value;
-                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody2D data = ReadData();
+            data.Interpolation = (byte)value;
+            WriteData(in data);
         }
     }
 
-    /// <summary>Linear velocity of the rigid body, read live from the rapier body.</summary>
+    /// <summary>
+    /// Linear velocity of the rigid body. A velocity set before the physics body exists is kept and applied when the
+    /// body is created; until then this reads the kept velocity, or zero when none was set.
+    /// </summary>
     [HideInInspector]
-    public Vector2 LinearVelocity
+    public unsafe Vector2 LinearVelocity
     {
-        get
-        {
-            unsafe
-            {
-                Vec2 v;
-                NativeMethods.acacia_rigidbody2d_get_linear_velocity(Entity, (nint)(&v));
-                return new Vector2(v.X, v.Y);
-            }
-        }
+        get =>
+            PhysicsGuards.ReadNativeVector2(
+                Entity,
+                NativeMethods.acacia_rigidbody2d_get_linear_velocity,
+                "Failed to read Rigidbody2D.LinearVelocity",
+                nameof(LinearVelocity)
+            );
         set
         {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            unsafe
-            {
-                var v = new Vec2 { X = value.X, Y = value.Y };
-                NativeMethods.acacia_rigidbody2d_set_linear_velocity(Entity, (nint)(&v));
-            }
+            Vec2 velocity = ToVec2(PhysicsGuards.RequireFinite(value, nameof(value)));
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_rigidbody2d_set_linear_velocity(Entity, (nint)(&velocity)),
+                "Failed to set Rigidbody2D.LinearVelocity"
+            );
         }
     }
 
-    /// <summary>Angular velocity (scalar, radians/sec). Read live from the rapier body.</summary>
+    /// <summary>
+    /// Angular velocity (scalar, radians/sec). A velocity set before the physics body exists is kept and applied when
+    /// the body is created; until then this reads the kept velocity, or zero when none was set.
+    /// </summary>
     [HideInInspector]
-    public float AngularVelocity
+    public unsafe float AngularVelocity
     {
         get
         {
-            unsafe
-            {
-                float v;
-                NativeMethods.acacia_rigidbody2d_get_angular_velocity(Entity, (nint)(&v));
-                return v;
-            }
+            float velocity;
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_rigidbody2d_get_angular_velocity(Entity, (nint)(&velocity)),
+                "Failed to read Rigidbody2D.AngularVelocity"
+            );
+            return velocity;
         }
         set =>
-            NativeMethods.acacia_rigidbody2d_set_angular_velocity(
-                Entity,
-                PhysicsGuards.RequireFinite(value, nameof(value))
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_rigidbody2d_set_angular_velocity(
+                    Entity,
+                    PhysicsGuards.RequireFinite(value, nameof(value))
+                ),
+                "Failed to set Rigidbody2D.AngularVelocity"
             );
     }
 
     /// <summary>Queue a continuous force for the next physics step.</summary>
-    public void AddForce(Vector2 force)
+    public unsafe void AddForce(Vector2 force)
     {
-        force = PhysicsGuards.RequireFinite(force, nameof(force));
-        unsafe
-        {
-            var f = new Vec2 { X = force.X, Y = force.Y };
-            NativeMethods.acacia_rigidbody2d_add_force(Entity, (nint)(&f));
-        }
+        Vec2 nativeForce = ToVec2(PhysicsGuards.RequireFinite(force, nameof(force)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody2d_add_force(Entity, (nint)(&nativeForce)),
+            "Failed to add a force to Rigidbody2D"
+        );
     }
 
     /// <summary>Queue an instant impulse for the next physics step.</summary>
-    public void AddImpulse(Vector2 impulse)
+    public unsafe void AddImpulse(Vector2 impulse)
     {
-        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
-        unsafe
-        {
-            var i = new Vec2 { X = impulse.X, Y = impulse.Y };
-            NativeMethods.acacia_rigidbody2d_add_impulse(Entity, (nint)(&i));
-        }
+        Vec2 nativeImpulse = ToVec2(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody2d_add_impulse(Entity, (nint)(&nativeImpulse)),
+            "Failed to add an impulse to Rigidbody2D"
+        );
     }
 
     /// <summary>Queue a continuous torque (scalar) for the next physics step.</summary>
     public void AddTorque(float torque) =>
-        NativeMethods.acacia_rigidbody2d_add_torque(Entity, PhysicsGuards.RequireFinite(torque, nameof(torque)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody2d_add_torque(Entity, PhysicsGuards.RequireFinite(torque, nameof(torque))),
+            "Failed to add a torque to Rigidbody2D"
+        );
 
     /// <summary>Queue an instant torque impulse (scalar) for the next physics step.</summary>
     public void AddTorqueImpulse(float impulse) =>
-        NativeMethods.acacia_rigidbody2d_add_torque_impulse(
-            Entity,
-            PhysicsGuards.RequireFinite(impulse, nameof(impulse))
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody2d_add_torque_impulse(
+                Entity,
+                PhysicsGuards.RequireFinite(impulse, nameof(impulse))
+            ),
+            "Failed to add a torque impulse to Rigidbody2D"
         );
 
     /// <summary>Queue a continuous force at a world-space position for the next physics step.</summary>
-    public void AddForceAtPosition(Vector2 force, Vector2 position)
+    public unsafe void AddForceAtPosition(Vector2 force, Vector2 position)
     {
-        force = PhysicsGuards.RequireFinite(force, nameof(force));
-        position = PhysicsGuards.RequireFinite(position, nameof(position));
-        unsafe
-        {
-            var f = new Vec2 { X = force.X, Y = force.Y };
-            var p = new Vec2 { X = position.X, Y = position.Y };
-            NativeMethods.acacia_rigidbody2d_add_force_at_point(Entity, (nint)(&f), (nint)(&p));
-        }
+        Vec2 nativeForce = ToVec2(PhysicsGuards.RequireFinite(force, nameof(force)));
+        Vec2 nativePosition = ToVec2(PhysicsGuards.RequireFinite(position, nameof(position)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody2d_add_force_at_point(Entity, (nint)(&nativeForce), (nint)(&nativePosition)),
+            "Failed to add a force at a position to Rigidbody2D"
+        );
     }
 
     /// <summary>Queue an instant impulse at a world-space position for the next physics step.</summary>
-    public void AddImpulseAtPosition(Vector2 impulse, Vector2 position)
+    public unsafe void AddImpulseAtPosition(Vector2 impulse, Vector2 position)
     {
-        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
-        position = PhysicsGuards.RequireFinite(position, nameof(position));
-        unsafe
-        {
-            var i = new Vec2 { X = impulse.X, Y = impulse.Y };
-            var p = new Vec2 { X = position.X, Y = position.Y };
-            NativeMethods.acacia_rigidbody2d_add_impulse_at_point(Entity, (nint)(&i), (nint)(&p));
-        }
+        Vec2 nativeImpulse = ToVec2(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
+        Vec2 nativePosition = ToVec2(PhysicsGuards.RequireFinite(position, nameof(position)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody2d_add_impulse_at_point(
+                Entity,
+                (nint)(&nativeImpulse),
+                (nint)(&nativePosition)
+            ),
+            "Failed to add an impulse at a position to Rigidbody2D"
+        );
     }
 
     /// <summary>Wake up a sleeping body so it participates in physics again.</summary>
-    public void WakeUp() => NativeMethods.acacia_rigidbody2d_wake_up(Entity);
+    public void WakeUp() =>
+        PhysicsGuards.ThrowIfFailed(NativeMethods.acacia_rigidbody2d_wake_up(Entity), "Failed to wake up Rigidbody2D");
+
+    private FfiRigidbody2D ReadData() =>
+        PhysicsGuards.ReadNativeStruct<FfiRigidbody2D>(
+            Entity,
+            NativeMethods.acacia_rigidbody2d_get,
+            "Failed to read Rigidbody2D"
+        );
+
+    private void WriteData(in FfiRigidbody2D data) =>
+        PhysicsGuards.WriteNativeStruct(
+            Entity,
+            in data,
+            NativeMethods.acacia_rigidbody2d_set,
+            "Failed to write Rigidbody2D"
+        );
+
+    private static Vec2 ToVec2(Vector2 value) => new() { X = value.X, Y = value.Y };
 }

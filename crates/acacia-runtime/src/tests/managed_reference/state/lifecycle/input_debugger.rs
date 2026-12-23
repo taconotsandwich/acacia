@@ -15,7 +15,7 @@ fn input_handler_inspection_follows_the_owned_session_across_reload_and_exit() {
     let registry = acacia_node::NodeComponentRegistry::new();
     acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
         .unwrap();
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).unwrap());
+    crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
     let first = crate::managed_input_handlers(&app.world).unwrap();
     assert_eq!(first.len(), 1);
     assert_eq!(first[0].owner, SCRIPT_NAME);

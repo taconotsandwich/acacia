@@ -10,7 +10,8 @@ use crate::{Host, evidence::Evidence, managed};
 
 pub struct TestSession {
     descriptor: TestDescriptor,
-    started: Instant,
+    /// When the first frame began, so loading doesn't count against the case's time limit.
+    started: Option<Instant>,
     frames: u64,
     fixed_ticks: u64,
     status: TestStatus,
@@ -23,7 +24,7 @@ impl TestSession {
     pub fn new(descriptor: TestDescriptor, evidence: Evidence, aliases: BTreeMap<String, NodeRef>) -> Self {
         Self {
             descriptor,
-            started: Instant::now(),
+            started: None,
             frames: 0,
             fixed_ticks: 0,
             status: TestStatus::Running,
@@ -69,10 +70,18 @@ impl TestSession {
 
     pub async fn advance(&mut self, host: &mut dyn Host) -> TestProgress {
         if self.status == TestStatus::Running {
-            if self.frames >= self.descriptor.options.max_frames {
-                self.fail(TestFailure::new(FailureKind::Timeout, "test exceeded its frame budget"));
-            } else if self.started.elapsed() >= Duration::from_millis(self.descriptor.options.timeout_ms) {
-                self.fail(TestFailure::new(FailureKind::Timeout, "test exceeded its time budget"));
+            let elapsed = self.started.get_or_insert_with(Instant::now).elapsed();
+            let (max_frames, timeout_ms) = (self.descriptor.options.max_frames, self.descriptor.options.timeout_ms);
+            if self.frames >= max_frames {
+                self.fail(TestFailure::new(
+                    FailureKind::Timeout,
+                    format!("test exceeded its budget of {max_frames} frames"),
+                ));
+            } else if elapsed >= Duration::from_millis(timeout_ms) {
+                self.fail(TestFailure::new(
+                    FailureKind::Timeout,
+                    format!("test exceeded its time budget of {timeout_ms} ms"),
+                ));
             } else {
                 let outcome = host.step();
                 self.collect(host);
@@ -188,7 +197,9 @@ impl TestSession {
             status,
             frames: self.frames,
             fixed_ticks: self.fixed_ticks,
-            elapsed_ms: self.started.elapsed().as_millis().min(u64::MAX as u128) as u64,
+            elapsed_ms: self
+                .started
+                .map_or(0, |started| started.elapsed().as_millis().min(u64::MAX as u128) as u64),
             failures: self.failures,
             observations: self.evidence.observations,
             artifacts: self.evidence.artifacts,

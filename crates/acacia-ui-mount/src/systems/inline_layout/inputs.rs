@@ -70,8 +70,13 @@ pub(super) fn refresh_order(world: &World, state: &mut MountedUIInstance) {
     state.inline_layout.order = roots;
 }
 
-pub(crate) fn style_changed(world: &World, state: &mut MountedUIInstance, node: Entity, old: &ComputedStyle) {
-    let new = state.style(world, node);
+pub(crate) fn style_changed(
+    views: &UIWorldViews<'_>,
+    state: &mut MountedUIInstance,
+    node: Entity,
+    old: &ComputedStyle,
+) {
+    let new = state.style(views.world, node);
     let text_changed = old.font_family != new.font_family
         || old.font_size != new.font_size
         || old.font_weight != new.font_weight
@@ -106,16 +111,15 @@ pub(crate) fn style_changed(world: &World, state: &mut MountedUIInstance, node: 
             || old.inset != new.inset
             || old.display != new.display);
     let flow_role_changed = old.display != new.display || old.float != new.float || old.position != new.position;
-    if (old.display == acacia_ui_style::Display::Contents) != (new.display == acacia_ui_style::Display::Contents) {
-        let views = UIWorldViews::new(world);
-        if let Some(owner) = nearest_layout_ancestor(views.tree(state), node) {
-            state.pending_layout_structure.insert(owner);
-            state.inline_layout.pending_contents_structure = true;
-        }
+    if (old.display == acacia_ui_style::Display::Contents) != (new.display == acacia_ui_style::Display::Contents)
+        && let Some(owner) = nearest_layout_ancestor(views.tree(state), node)
+    {
+        state.pending_layout_structure.insert(owner);
+        state.inline_layout.pending_contents_structure = true;
     }
     if text_changed || edges_changed || box_changed || flow_role_changed {
         state.inline_layout.invalidate_inputs(node);
-        if flow_role_changed && let Some(parent) = ui_parent(world, state.root(), node) {
+        if flow_role_changed && let Some(parent) = ui_parent(views.world, state.root(), node) {
             state.inline_layout.invalidate_inputs(parent);
         }
     }

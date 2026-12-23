@@ -55,6 +55,9 @@ fn all_blocking_context_suppresses_default_maps_until_popped() {
     input.resolve_current_raw_state(0.125);
     assert!(!input.primary().intent_log.is_pressed(action));
     input.primary_mut().context_stack.pop(menu.id).unwrap();
+    input.drive_keyboard_held::<&str>(&[]);
+    input.resolve_current_raw_state(0.125);
+    input.drive_keyboard_held(&["Space"]);
     input.resolve_current_raw_state(0.125);
     assert!(input.primary().intent_log.is_pressed(action));
 }

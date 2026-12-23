@@ -47,6 +47,24 @@ fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
     }
 }
 
+/// A player of `packages` with every plugin the runtime adds around its
+/// graphics device, and no device.
+fn composed_without_device(packages: &[&str]) -> App {
+    let config = runtime_config_with_packages(packages);
+    let mut app = App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    crate::plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
+    #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
+    if config.is_2d_only() {
+        crate::plugins::render::add_post_plugins(&mut app, &config);
+        crate::plugins::packages::apply_runtime_config(&mut app, &config);
+        crate::plugins::tail::add_2d_tail_plugins(&mut app, &config);
+        return app;
+    }
+    crate::plugins::render::add_platform_plugins_after_gpu(&mut app, &config);
+    app
+}
+
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 fn runtime_2d_config() -> RuntimeConfig {
     runtime_config_with_packages(&[

@@ -62,6 +62,10 @@ pub fn run_cases(runner: &TestRunner, project: &Path, host: TestHost, runtime: T
             .iter()
             .any(|item| item.name == "gameplay_events" && item.value.as_u64().is_some_and(|count| count >= 2))
     );
+    let errors: Vec<_> = passing.logs.iter().filter(|log| log.level == "error").collect();
+    assert_eq!(errors.len(), 1, "what the C# case logged: {:#?}", passing.logs);
+    assert_eq!(errors[0].message, "the managed case logged this error");
+    assert!(errors[0].frame > 0, "{:?}", errors[0]);
     let recording_path = passing
         .artifacts
         .iter()

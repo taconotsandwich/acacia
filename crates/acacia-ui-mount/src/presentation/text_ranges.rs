@@ -29,15 +29,11 @@ pub fn set_presentation_text_ranges(
     if !is_field {
         return Err(UICommandError::PropertyNotWritable);
     }
+    super::check::text_ranges(ranges.iter().map(|(source, _)| source))?;
     let value = state.direct_text_content(world, node).unwrap_or_default();
-    let mut reached = 0;
     let mut classed = Vec::with_capacity(ranges.len());
     for (source, class) in ranges {
-        if source.start < reached
-            || source.end < source.start
-            || !value.is_char_boundary(source.start)
-            || !value.is_char_boundary(source.end)
-        {
+        if !value.is_char_boundary(source.start) || !value.is_char_boundary(source.end) {
             return Err(UICommandError::WrongValueKind);
         }
         let class = resolve_range_class(&state.stylesheets, class).map_err(|error| {
@@ -48,7 +44,6 @@ pub fn set_presentation_text_ranges(
             source: source.clone(),
             class,
         });
-        reached = source.end;
     }
     let changed = {
         let Some(control) = world.get_component_mut::<UIControlState>(node) else {

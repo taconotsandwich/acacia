@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
+use acacia_shader::{PipelineBatch, ShaderError, ShaderLibrary, VariantKey};
 use glam::Vec3;
 
 use crate::effect::BlendMode;
@@ -68,53 +68,6 @@ pub(crate) fn gpu_emitter_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gp
     gpu.create_bind_group_layout(&desc)
 }
 
-/// True when `error` reports async background pipeline compilation is still
-/// in flight rather than a device/shader failure.
-pub(crate) fn is_pipeline_not_ready(error: &ShaderError) -> bool {
-    matches!(error, ShaderError::Gpu(GpuError::PipelineNotReady))
-}
-
-/// Collects a batch of pipeline creations so every pipeline gets queued on
-/// the same frame while preserving any fatal error ahead of
-/// [`GpuError::PipelineNotReady`].
-pub(crate) struct PipelineBatch {
-    pending: bool,
-    error: Option<ShaderError>,
-}
-
-impl PipelineBatch {
-    pub(crate) fn new() -> Self {
-        Self {
-            pending: false,
-            error: None,
-        }
-    }
-
-    pub(crate) fn take<T, E: Into<ShaderError>>(&mut self, result: Result<T, E>) -> Option<T> {
-        match result.map_err(Into::into) {
-            Ok(value) => Some(value),
-            Err(error) if is_pipeline_not_ready(&error) => {
-                self.pending = true;
-                None
-            }
-            Err(error) => {
-                self.error.get_or_insert(error);
-                None
-            }
-        }
-    }
-
-    pub(crate) fn finish(self) -> Result<(), ShaderError> {
-        if let Some(error) = self.error {
-            return Err(error);
-        }
-        if self.pending {
-            return Err(ShaderError::Gpu(GpuError::PipelineNotReady));
-        }
-        Ok(())
-    }
-}
-
 /// The GPU particle draw pipelines: each draw shape once per blend mode.
 /// Built the first frame a GPU emitter draws.
 pub(crate) struct GpuDrawPipelines {
@@ -154,7 +107,7 @@ impl GpuDrawPipelines {
             std::mem::size_of::<VfxQuadVertex>() as u64,
         )];
         let mesh = [geometry_vertex_buffer_layout()];
-        let mut batch = PipelineBatch::new();
+        let mut batch = PipelineBatch::default();
         let mut build = |label, vertex_entry, buffers| -> Vec<_> {
             let stage = ParticleStage {
                 label,
@@ -294,7 +247,7 @@ impl VfxRenderResources {
         };
         self.gpu_pipelines = match GpuDrawPipelines::new(gpu, shaders, &inputs, emitter_layout) {
             Ok(pipelines) => GpuPipelinesState::Built(pipelines),
-            Err(ref error) if is_pipeline_not_ready(error) => GpuPipelinesState::Unbuilt,
+            Err(error) if error.is_pipeline_not_ready() => GpuPipelinesState::Unbuilt,
             Err(error) => {
                 tracing::warn!(%error, "GPU particle draws are unavailable on this device");
                 GpuPipelinesState::Failed(emitter_layout.clone())

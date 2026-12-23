@@ -41,6 +41,8 @@ pub(super) struct EmbeddedNativePlugin {
     pub(super) package_name: String,
     /// Absolute path to the plugin crate directory.
     pub(super) crate_dir: PathBuf,
+    /// The build's engine source, spelled as the plugin's workspace spells it.
+    pub(super) engine_root: PathBuf,
     /// Whether the dedicated-server graph selects the plugin's `server` feature.
     pub(super) server_feature: bool,
     pub(super) tests_feature: bool,
@@ -52,6 +54,15 @@ mod entry;
 
 #[path = "embedded_host/testing.rs"]
 mod testing;
+
+/// The engine source root as the host that links `plugins` names it: Cargo
+/// takes two spellings of one path for two engines, so a host follows its
+/// plugins' spelling.
+pub(super) fn host_engine_root<'a>(ctx: &'a BuildContext, plugins: &'a [EmbeddedNativePlugin]) -> &'a Path {
+    plugins
+        .first()
+        .map_or(&ctx.engine_source_root, |plugin| &plugin.engine_root)
+}
 
 pub(super) fn plugin_declares_server_feature(manifest: &toml::Value) -> bool {
     manifest
@@ -169,7 +180,7 @@ fn write_host_crate(
     features.extend(content_compression_cargo_features(ctx)?);
     generate_embedded_host_crate(
         &HostCrate {
-            engine_root: &ctx.engine_source_root,
+            engine_root: host_engine_root(ctx, plugins),
             plugins,
             features: &features,
             profiles: &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)?,

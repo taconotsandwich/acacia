@@ -45,6 +45,7 @@ fn plugin(root: &Path, rest: &str) -> ResolvedNativePlugin {
         workspace_root: root.canonicalize().unwrap(),
         target_directory: root.canonicalize().unwrap().join("target"),
         links_script_api: true,
+        engine_root: acacia_paths::engine_source_root(),
     }
 }
 
@@ -248,4 +249,36 @@ fn generated_host_preserves_the_scripts_cargo_engine_path_through_a_symlink() {
         .manifest_path(host.join("Cargo.toml"))
         .exec()
         .expect("the host and script must resolve the same engine packages");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_engine_root_is_spelled_as_the_workspace_crates_spell_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = engine(&temp.path().join("engine"), 'a', true);
+    let other = engine(&temp.path().join("other"), 'a', true);
+    let link = temp.path().canonicalize().unwrap().join("linked-engine");
+    std::os::unix::fs::symlink(&source.root, &link).unwrap();
+    let spelled = |name: &str, engine_root: &Path| {
+        let game = plugin(
+            &temp.path().join(name),
+            &format!(
+                "[dependencies]\nacacia-ecs = {{ path = {} }}\n[workspace]\n",
+                toml::Value::String(engine_root.join("crates/acacia-ecs").display().to_string()),
+            ),
+        );
+        let metadata = cargo_metadata::MetadataCommand::new()
+            .manifest_path(game.declared.crate_dir.join("Cargo.toml"))
+            .no_deps()
+            .exec()
+            .unwrap();
+        spelled_root(&metadata.packages, &source.root)
+    };
+    assert_eq!(spelled("linked", &link), link);
+    assert_eq!(spelled("direct", &source.root), source.root);
+    assert_eq!(
+        spelled("foreign", &other.root),
+        source.root,
+        "a crate on another engine does not choose this engine's spelling"
+    );
 }

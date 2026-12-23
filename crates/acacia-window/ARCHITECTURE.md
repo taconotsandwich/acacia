@@ -35,10 +35,11 @@ Package: `acacia-window`. Zone: runtime.
 | `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`, `WindowFileDialogError`) |
 | `close`, `preparation` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows |
 | `coordinates` | `WindowState::point_to`, a point from one window into another |
+| `player` | The window a project's `PlayerSettings` describe: `player_window_descriptor`; `apply_player_settings`, which every host calls once the settings are loaded, so a game reads the same window whether or not one opens for it; `reset_player_cursor`; `record_primary_pointer` |
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
-| `engine`, `script` | `engine`: cross-crate validation plumbing (`validate_window_descriptor_pointer`); `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: what other engine crates need, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
 
 ## Key types
 

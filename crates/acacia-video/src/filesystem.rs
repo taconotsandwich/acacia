@@ -200,6 +200,7 @@ impl Resource for VideoFilesystemSettings {}
 
 impl SettingsProvider for VideoFilesystemSettings {
     const KEY: &'static str = "video_filesystem";
+    const TYPE_NAME: Option<&'static str> = None;
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let mut roots = Vec::new();

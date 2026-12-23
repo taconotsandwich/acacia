@@ -1,7 +1,8 @@
 use super::blocking::MapResolution;
 use super::cancel::cancel_action;
 use super::candidates::{BindingInput, ControlValues, DeviceView};
-use super::source::{capture_source, evaluate_sources};
+use super::held::HeldButtons;
+use super::source::{binding_value, capture_source, evaluate_sources};
 use super::*;
 use crate::accessibility::AccessibilityState;
 use crate::control_path::ControlPathInterner;
@@ -9,7 +10,6 @@ use crate::hash::HashSet;
 use crate::intent_log::{InputIntent, IntentLog};
 use crate::interaction::Interaction;
 use crate::plugin::ActionPhaseEvent;
-use crate::processor::apply_chain;
 use crate::raw::RawDeviceState;
 
 pub(super) fn record_intent(
@@ -54,6 +54,7 @@ pub fn resolve_bindings(
         active_map_names.iter().map(|name| (*name, &blocked, false, false)),
         None,
         &HashMap::default(),
+        &mut HeldButtons::default(),
         raw_state,
         interner,
         intent_log,
@@ -75,6 +76,7 @@ pub(crate) fn resolve_bindings_for_maps(
     device_views: &[DeviceView<'_>],
     maps: &[MapResolution],
     provided: &HashMap<ActionId, crate::users::ProvidedAction>,
+    held: &mut HeldButtons,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
     intent_log: &mut IntentLog,
@@ -100,6 +102,7 @@ pub(crate) fn resolve_bindings_for_maps(
         }),
         Some(device_views),
         provided,
+        held,
         raw_state,
         interner,
         intent_log,
@@ -121,6 +124,7 @@ fn resolve_bindings_impl<'a>(
     active_map_names: impl IntoIterator<Item = (&'a str, &'a HashSet<String>, bool, bool)>,
     device_views: Option<&[DeviceView<'_>]>,
     provided: &HashMap<ActionId, crate::users::ProvidedAction>,
+    held: &mut HeldButtons,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
     intent_log: &mut IntentLog,
@@ -161,7 +165,10 @@ fn resolve_bindings_impl<'a>(
 
             // An action-mode provider's value competes with the bindings,
             // as one more binding would.
-            let provided = provided.get(&action_id).map(|provided| &provided.value);
+            let provided = provided
+                .get(&action_id)
+                .map(|provided| &provided.value)
+                .filter(|value| !held.masks_provided(action_id, value));
             let Some(binding_list) = map
                 .bindings
                 .get(&action_id)
@@ -193,8 +200,15 @@ fn resolve_bindings_impl<'a>(
                 continue;
             }
 
-            let (mut processed, mut winning_binding) =
-                resolve_best_binding_with_interaction(action_maps, &matching_bindings, &controls, dt);
+            let (mut processed, mut winning_binding) = resolve_best_binding_with_interaction(
+                action_maps,
+                action_id,
+                binding_list,
+                &matching_bindings,
+                held,
+                &controls,
+                dt,
+            );
             if let Some(value) = provided
                 && (winning_binding.is_none() || preferred_value(value, &processed))
             {
@@ -437,11 +451,7 @@ fn resolve_passthrough(
             .position(|candidate| std::ptr::eq(candidate, *binding))
             .expect("matching bindings belong to the action");
         for input in controls.inputs(&binding.source) {
-            let processed = action_maps.normalize_action_value(apply_chain(
-                &binding.processors,
-                action_maps.normalize_action_value(input.source(&binding.source)),
-                frame_delta,
-            ));
+            let processed = binding_value(action_maps, binding, &input, frame_delta);
             if !action_maps.validate_action_value(value_type, &processed) {
                 continue;
             }
@@ -478,20 +488,23 @@ fn preferred_value(candidate: &InputValue, current: &InputValue) -> bool {
         || (is_active(candidate) == is_active(current) && candidate.as_f32().abs() > current.as_f32().abs())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn resolve_best_binding_with_interaction<'a>(
     action_maps: &ActionMapSet,
+    action_id: ActionId,
+    binding_list: &[Binding],
     bindings: &[&'a Binding],
+    held: &mut HeldButtons,
     controls: &ControlValues<'_>,
     frame_delta: f64,
 ) -> (InputValue, Option<(&'a Binding, BindingInput)>) {
     let mut best: Option<(InputValue, Option<(&Binding, BindingInput)>)> = None;
     for binding in bindings {
         for input in controls.inputs(&binding.source) {
-            let processed = action_maps.normalize_action_value(apply_chain(
-                &binding.processors,
-                action_maps.normalize_action_value(input.source(&binding.source)),
-                frame_delta,
-            ));
+            let mut processed = binding_value(action_maps, binding, &input, frame_delta);
+            if held.masks(action_id, binding_list, binding, &input, &processed) {
+                processed = neutral_value(&processed);
+            }
             if best
                 .as_ref()
                 .is_none_or(|(value, _)| preferred_value(&processed, value))

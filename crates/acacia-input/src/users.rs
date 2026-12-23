@@ -3,7 +3,7 @@ use crate::context::ContextStack;
 use crate::hash::{HashMap, HashSet};
 use crate::intent_log::IntentLog;
 use crate::interaction::{Interaction, InteractionDescriptor};
-use crate::mapping::{ActionMapSet, MapResolution};
+use crate::mapping::{ActionMapSet, HeldButtons, MapResolution};
 use crate::plugin::{ActionPhaseEvent, ControlSchemeChanged};
 use crate::rebind::{InputBindingOverrides, InputRebindStatus, RebindState};
 use crate::snapshot::FrameInput;
@@ -49,6 +49,7 @@ pub struct UserState {
     pub binding_overrides: InputBindingOverrides,
     pub prev_values: HashMap<ActionId, InputValue>,
     pub interaction_states: HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
+    pub(crate) held_buttons: HeldButtons,
     pub injected_frame: Option<FrameInput>,
     pub snapshot_history: VecDeque<FrameInput>,
     pub(crate) fixed_history: VecDeque<crate::fixed::FixedFrameRecord>,
@@ -76,6 +77,7 @@ impl UserState {
             binding_overrides: InputBindingOverrides::default(),
             prev_values: HashMap::default(),
             interaction_states: HashMap::default(),
+            held_buttons: HeldButtons::default(),
             injected_frame: None,
             snapshot_history: VecDeque::with_capacity(SNAPSHOT_HISTORY_CAPACITY),
             fixed_history: VecDeque::with_capacity(SNAPSHOT_HISTORY_CAPACITY),

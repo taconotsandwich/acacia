@@ -1,0 +1,17 @@
+use acacia::plugin::{export_plugin, PluginHost};
+
+#[unsafe(no_mangle)]
+pub extern "C" fn answer() -> i32 {
+    42
+}
+
+fn on_load(_host: &PluginHost) -> std::io::Result<()> {
+    std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/../library-loaded"), "yes")
+}
+
+export_plugin! {
+    name: "native-library",
+    version: "0.1.0",
+    exports: [answer],
+    load: on_load,
+}

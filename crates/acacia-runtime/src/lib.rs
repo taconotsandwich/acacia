@@ -72,7 +72,7 @@ mod offscreen_screen;
 pub mod package_ffi;
 #[cfg(any(feature = "scripting", all(not(target_arch = "wasm32"), feature = "scripting-rs")))]
 mod scene_assets;
-pub use offscreen_screen::{OffscreenScreen, OffscreenScreenPlugin, set_offscreen_screen};
+pub use offscreen_screen::{OffscreenScreen, OffscreenScreenPlugin, apply_window_settings, set_offscreen_screen};
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),
     all(
@@ -319,7 +319,8 @@ impl From<AppPreparationError> for HeadlessRunError {
 pub use managed_scripts::{
     InputHandlerInfo, ManagedInputHandlersError, ManagedPlayError, ManagedPlayOwnerError, ManagedPlayReloadError,
     ManagedPlayScriptReloadReport, ManagedPlayShutdownError, ManagedScriptDetachError, abort_managed_play,
-    managed_input_handlers, managed_play_is_loaded, reload_managed_play, setup_managed_play, teardown_managed_play,
+    attach_managed_play, load_managed_play, managed_input_handlers, managed_play_is_loaded, reload_managed_play,
+    teardown_managed_play,
 };
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),

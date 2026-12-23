@@ -11,6 +11,7 @@ use acacia_asset::RuntimeRole;
 use acacia_project::{
     manifest::ProjectManifest,
     native_plugins::{
+        build_plugin_library,
         play_image::{ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode},
         resolve_native_plugins,
     },
@@ -95,6 +96,11 @@ pub fn project_image(
     }
     let plugins = resolve_native_plugins(project, &manifest, Some(deadline), &should_cancel)
         .map_err(|error| build_failure(error.into()))?;
+    // The image loads these when it starts, as Play does.
+    for plugin in plugins.iter().filter(|plugin| !plugin.links_script_api) {
+        build_plugin_library(project, plugin, Some(deadline), &should_cancel)
+            .map_err(|error| build_failure(error.into()))?;
+    }
     let plugins = plugins
         .into_iter()
         .filter(|plugin| plugin.needs_script_host(true))

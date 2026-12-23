@@ -10,8 +10,9 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Responsibilities
 
-- Runtime: decodes a baked `ShaderLibrary`, loads `Shader` assets and
-  creates GPU shader modules per `VariantKey` on demand.
+- Runtime: decodes a baked `ShaderLibrary`, loads `Shader` assets,
+  creates GPU shader modules per `VariantKey` and keeps the pipelines
+  renderers build per target.
 - Authoring (`authoring`): resolves `#import`, `#ifdef`, `#else`,
   `#endif` and `#define`, composes and validates variant sets with naga,
   maps diagnostics back to source files, and encodes libraries and
@@ -27,7 +28,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `src/lib.rs` | `ShaderPlugin` and the public surface |
 | `asset` | `Shader`, `ShaderLoader`, `ShaderCodecError`; the `ACSA` asset codec in `src/asset/codec.rs` and its `SHADER_ASSET_VERSION` |
 | `engine`, `src/script.rs` | Building and reading a `Shader` (`new_shader`, `shader_key`, `shader_compute`, `shader_compute_package`, `encode_shader`, `decode_shader`); the script re-export of `Shader` |
-| `variant_cache` | `VariantKey`, `ShaderLibrary`, `ShaderLibraryError`, `ShaderVariantCache` |
+| `variant_cache`, `target_pipelines` | `VariantKey`, `ShaderLibrary`, `ShaderLibraryError`, `ShaderVariantCache`; `TargetPipelines`, `PipelineBatch` |
 | `library_codec` | The `ACSL` library codec and `EMPTY_SHADER_LIBRARY` |
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
@@ -50,6 +51,8 @@ Package: `acacia-rendering`. Zone: runtime.
   `ShaderModuleStore` and rebuilds one whose handle went stale; `clear`
   destroys them all; `replace_library` swaps the library and destroys
   only entries whose baked package changed or disappeared.
+- `TargetPipelines`: a renderer's pipelines by target, built on first
+  use; a compiling target is asked for again, a failed one never.
 - `ShaderVariantSet`: a root source, its includes and its define sets;
   `validate_variant_set` yields one `ComposedVariant` per define set.
 - `SourceMap`: composed-output lines back to file and line, so
@@ -110,12 +113,9 @@ Package: `acacia-rendering`. Zone: runtime.
 - Optional: `naga` and `xxhash-rust` (`authoring`), `acacia-graph`
   (`graph-authoring`).
 - Must not depend on `acacia-material` (cycle).
-- Dependents: `acacia-runtime`, `acacia`, `acacia-compute`, the renderer crates
-  (`acacia-render`, `acacia-render2d`, `acacia-render3d`,
-  `acacia-material`, `acacia-post`, `acacia-light2d`, `acacia-light3d`
-  and others), `acacia-shader-aot` and every `-shader-aot` crate,
-  `acacia-build`, `acacia-editor-shaders`, `acacia-graph-import`,
-  `acacia-graph-editor` and the rendering FFI crates.
+- Dependents: `acacia-runtime`, `acacia`, `acacia-compute`, the renderer
+  crates, every `-shader-aot` crate, `acacia-build`, `acacia-editor-shaders`,
+  `acacia-graph-import`, `acacia-graph-editor` and the rendering FFI crates.
 
 ## Features
 

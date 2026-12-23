@@ -122,6 +122,10 @@ public sealed class TextInputSessionTests
 
             session.Dispose();
             world.HoldKeys("Space");
+            Assert.False(JumpIsPressed());
+
+            world.HoldKeys();
+            world.HoldKeys("Space");
             Assert.True(JumpIsPressed());
         });
     }

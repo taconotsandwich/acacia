@@ -20,7 +20,7 @@ impl ProjectSettingsMetadata {
             scope: T::SCOPE,
             schema: T::schema(),
             defaults,
-            type_name: None,
+            type_name: T::TYPE_NAME,
         }
     }
 }
@@ -30,15 +30,9 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
     let mut categories = vec![
         ProjectSettingsMetadata::provider::<acacia_app::PlayerSettings>(),
         #[cfg(feature = "editor-package-acacia-rendering")]
-        ProjectSettingsMetadata {
-            type_name: Some(acacia_render::AcaciaRenderPipelineAsset::ASSET_TYPE),
-            ..ProjectSettingsMetadata::provider::<acacia_render::AcaciaRenderPipelineAsset>()
-        },
+        ProjectSettingsMetadata::provider::<acacia_render::AcaciaRenderPipelineAsset>(),
         #[cfg(feature = "editor-package-acacia-rendering")]
-        ProjectSettingsMetadata {
-            type_name: Some(acacia_render::engine::SORT_LAYER_SETTINGS_ASSET_TYPE),
-            ..ProjectSettingsMetadata::provider::<acacia_render::SortLayerSettings>()
-        },
+        ProjectSettingsMetadata::provider::<acacia_render::SortLayerSettings>(),
         ProjectSettingsMetadata::provider::<acacia_app::RenderLayerSettings>(),
         ProjectSettingsMetadata::provider::<acacia_app::CollisionSettings>(),
         ProjectSettingsMetadata::provider::<acacia_app::TagSettings>(),

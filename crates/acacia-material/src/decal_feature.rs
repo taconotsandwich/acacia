@@ -7,6 +7,7 @@ use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
 use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId};
+use acacia_shader::PipelineBatch;
 use glam::{Mat4, Vec3};
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -195,6 +196,7 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
                         return;
                     };
 
+                    let mut batch = PipelineBatch::default();
                     let mut pipelines = BTreeMap::new();
                     for &bits in decals
                         .iter()
@@ -202,7 +204,7 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
                         .collect::<BTreeSet<_>>()
                         .iter()
                     {
-                        let Ok(pipeline) = create_decal_pipeline(
+                        let pipeline = batch.take(create_decal_pipeline(
                             device,
                             &shader_module,
                             camera_layout,
@@ -210,11 +212,14 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
                             &decal_layout,
                             sample_count,
                             DecalChannels::from_bits(bits),
-                        ) else {
-                            tracing::warn!("decals: pipeline creation failed");
-                            return;
-                        };
-                        pipelines.insert(bits, pipeline);
+                        ));
+                        pipelines.extend(pipeline.map(|pipeline| (bits, pipeline)));
+                    }
+                    if let Err(error) = batch.finish() {
+                        if !error.is_pipeline_not_ready() {
+                            tracing::warn!(%error, "decals: pipeline creation failed");
+                        }
+                        return;
                     }
 
                     let mut prepared = Vec::with_capacity(decals.len());

@@ -81,13 +81,23 @@ impl UICollectionRows {
 
     /// Publish `rows` into collection `name` when they differ from what was
     /// last published, returning `true` if updated.
+    ///
+    /// Rows the document refuses are logged and count as published, so that a
+    /// caller that offers them again every frame hears of them once. Rows for
+    /// a canvas that mounts no document wait for one.
     pub fn publish(&mut self, document: &Document<'_>, name: &'static str, rows: Vec<UICollectionRow>) -> bool {
         if self.published.get(name) == Some(&rows) {
             return false;
         }
         let records: Vec<UICollectionRecord> = rows.iter().map(UICollectionRow::to_record).collect();
-        let _ = document.replace_collection(UICollectionId::from_name(name), &records);
+        let published = document.replace_collection(UICollectionId::from_name(name), &records);
+        if let Err(error) = published {
+            if !document.is_mounted() {
+                return false;
+            }
+            tracing::error!(target: "acacia_ui::dom", "publishing the rows of collection {name:?} failed: {error}");
+        }
         self.published.insert(name, rows);
-        true
+        published.is_ok()
     }
 }

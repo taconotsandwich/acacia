@@ -5,7 +5,7 @@ use acacia_node::{NodeAsset, NodeFile};
 use cssparser::{Parser, Token};
 
 use acacia_ui_core::CascadingStyleSheets;
-use acacia_ui_core::node_document::{UINodeDocument, UINodeKind, is_ui_node_file};
+use acacia_ui_core::node_document::{UINodeDocument, UINodeKind};
 
 /// Dependency metadata only: loading and activation belong to the node barrier.
 pub(crate) fn collect(
@@ -21,7 +21,7 @@ pub(crate) fn collect(
     let mut uses_fonts = false;
     for &id in ids {
         if let Some(node_asset) = server.get_handle::<NodeAsset>(id).and_then(|handle| handle.get())
-            && is_ui_node_file(&node_asset.0)
+            && node_asset.0.is_ui_document()
             && let Ok(document) = UINodeDocument::from_node_asset(&node_asset)
         {
             uses_fonts = true;

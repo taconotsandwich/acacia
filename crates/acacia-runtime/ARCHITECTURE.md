@@ -28,10 +28,8 @@ Package: `acacia-core`. Zone: runtime.
 - `AppBoot`: boot inputs (`at` data dir, `launch_values`, `graphics`,
   `prepare` hook after packages, assets and startup world, before scripts);
   `RuntimeConfig` is the decoded runtime manifest.
-- `StartupError` collects boot errors; run, loop, composition and
-  scripting host failures have their own errors (`HeadlessRunError`,
-  `NativeRunError`, `ServerRunError`, `NativeScriptHostError`,
-  `ManagedPlayError`, ...).
+- `StartupError` collects boot errors; run, loop, composition and scripting host failures have their own errors
+  (`HeadlessRunError`, `NativeRunError`, `ServerRunError`, `NativeScriptHostError`, `ManagedPlayError`, ...).
 - `PlayerComposition`: the plugins a packed player of the same project
   adds, in the same order, plus its renderer assembly, for an unpacked one.
   `PlayerGraphics` is `Open` from settings or a host-opened `Device`;
@@ -42,10 +40,11 @@ Package: `acacia-core`. Zone: runtime.
 `build_app`, or `boot_web_app` in a browser, puts the `LaunchValues` in the world before `DefaultPlugins` (or
 `ServerPlugins`); `load_project` loads `RuntimeConfig`, with the world `world.startup` names if set (not on the web),
 and `add_platform_plugins_for_config` adds the plugins before the GPU, the device, then render, package and tail
-plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, fixed timestep, color space,
-audio output, application services, native plugins, C# scripts, Rust scripts, data pre-cache, renderer assembly,
-startup node, `prepare`, script routing and the attach pass. Once per process `install_video_backends` puts Vulkan
-Video (Linux, Windows; needs the device) or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
+plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, window
+(`apply_window_settings`), fixed timestep, color space, audio output, application services, native plugins, C#
+scripts, Rust scripts, data pre-cache, renderer assembly, startup node, `prepare`, script routing and the attach
+pass. Once per process `install_video_backends` puts Vulkan Video (Linux, Windows; needs the device) or
+VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 
 ## Invariants and decisions
 
@@ -83,10 +82,10 @@ Video (Linux, Windows; needs the device) or VideoToolbox (macOS; imports onto th
     the web drains queued writes each frame (4 ms) and on `pagehide`.
 12. Managed play's administrative reset, on every exit and reload path, first removes every managed UI
     listener slot (under `acacia-ui`), then runs the package resets, and only then does C#'s play exit free
-    the GC handles it holds: no slot outlives the handle it owns.
-13. A scene never waits on a data asset: the data store, filled by the data pre-cache at boot, is its one
-    owner, and no loader serves it. The script reference collector in `scene_assets` leaves out every
-    reference whose catalog type is a registered data type (managed or native); others stay.
+    the GC handles it holds: no slot outlives the handle it owns. A host starts managed play in boot order:
+    `load_managed_play`, its world, then `attach_managed_play`.
+13. A scene never waits on a data asset: the data store the boot pre-cache fills is its one owner, and no
+    loader serves it. The collector in `scene_assets` leaves out references to registered data types.
 14. `build_app` and `boot_web_app` print published launch values as the last end-of-frame system and, for what is
     left, the last shutdown hook. A test host never does (`build_test_app`, `build_web_test_app`): standard output
     is the native test protocol, and the test reads the world.

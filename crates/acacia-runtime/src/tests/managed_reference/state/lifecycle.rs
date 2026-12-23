@@ -43,7 +43,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let load = acacia_node::load::components::load_node_file(&mut app.world, &registry, &file)
         .expect("load managed reference lifecycle node");
     let source = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
+    crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
 
     let source_state = managed_reference_script_state(&app.world, source, &script_layout);
     assert_eq!(source_state.root, 1);
@@ -240,7 +240,7 @@ fn managed_two_frame_self_destroy_lifecycle_fires_exact_sequence_and_tears_down(
     acacia_script_fields::PendingScriptFields::register(&mut app.world);
     app.world.add_component(entity, pending);
 
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("setup managed play"));
+    crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
     assert!(crate::managed_play_is_loaded(&app.world));
     assert!(
         app.world

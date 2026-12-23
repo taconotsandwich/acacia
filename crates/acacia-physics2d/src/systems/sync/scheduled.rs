@@ -1,12 +1,10 @@
-use acacia_core::BodyType;
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
-    PhysicsSyncQueries, PhysicsSyncScratch2D, Rigidbody2D, WorldId2D, remove_entity_from_other_worlds,
-    resolve_owning_body,
+    PhysicsSyncQueries, PhysicsSyncScratch2D, WorldId2D, remove_entity_from_other_worlds, resolve_owning_body,
 };
 
 pub fn physics_sync_2d(
@@ -78,7 +76,6 @@ pub fn physics_sync_2d(
         .body_world_map
         .extend(rigidbodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
 
-    let static_rigidbody = Rigidbody2D::default().with_body_type(BodyType::Static);
     for (entity, collider, props, immediate_parent, lt, gt) in &scratch.child_colliders {
         let owning_body = immediate_parent
             .and_then(|parent| resolve_owning_body(parent, &scratch.parent_map, &scratch.body_world_map));
@@ -104,12 +101,11 @@ pub fn physics_sync_2d(
             );
         } else {
             remove_entity_from_other_worlds(&mut worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
-            worlds.get_or_default(WorldId2D(0)).sync_entity(
+            worlds.get_or_default(WorldId2D(0)).sync_bare_collider(
                 *entity,
-                &static_rigidbody,
                 gt.position(),
                 gt.rotation(),
-                Some(collider),
+                collider,
                 props.as_ref(),
             );
         }

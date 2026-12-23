@@ -33,8 +33,6 @@ impl Default for InputSettings {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputSettingsFields {
-    #[serde(rename = "type")]
-    _type_name: Option<String>,
     log_capacity: Option<usize>,
     input: Option<Value>,
 }
@@ -92,10 +90,8 @@ impl InputSettings {
 
 impl SettingsProvider for InputSettings {
     const KEY: &'static str = "input";
+    const TYPE_NAME: Option<&'static str> = Some("InputSettingsAsset");
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        Self::from_settings_table(table)
-    }
-    fn from_settings_table(table: &Table) -> Result<Self, SettingsError> {
         let mut fields = table.clone();
         let table_order = fields.remove(acacia_app::settings::SETTINGS_TABLE_ORDER_KEY);
         let fields: InputSettingsFields = acacia_binary::from_value(Value::Table(fields))?;
@@ -126,6 +122,13 @@ impl SettingsProvider for InputSettings {
         #[cfg(feature = "action-maps")]
         settings.runtime_config()?;
         Ok(settings)
+    }
+    /// Keeps the authored key order, which decides the order of the control
+    /// schemes.
+    fn from_settings_table(table: &Table) -> Result<Self, SettingsError> {
+        let mut fields = table.clone();
+        acacia_app::settings::take_settings_type(&mut fields, Self::TYPE_NAME)?;
+        Self::from_value_table(&fields)
     }
     #[cfg(not(feature = "action-maps"))]
     fn prepare_apply(self, _world: &acacia_ecs::World) -> Result<PreparedSettingsApply, SettingsError> {

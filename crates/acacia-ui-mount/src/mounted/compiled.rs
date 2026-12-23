@@ -2,14 +2,16 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
-use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UINodeDocument, UINodeKind};
+use acacia_ui_api::UICollectionId;
+use acacia_ui_core::node_document::{UIBindingTarget, UINodeDocument, UINodeKind};
 use acacia_ui_style::Stylesheet;
 use uuid::Uuid;
 
 mod collection;
+mod declarations;
 mod table;
 pub use collection::{UICollectionField, UICollectionView, UIItemBinding, UIItemTemplate, UITemplateTextSlot};
+pub use declarations::{UIBindingSlot, UIDeclarations, UIDeclaredCollection};
 pub use table::{UITable, UITableColumn};
 
 use crate::components::{
@@ -25,13 +27,11 @@ pub(crate) struct MountSeed {
     /// holds them, with an empty sheet at each link's place.
     pub stylesheets: Vec<Stylesheet>,
     pub text_slots: Vec<UITextSlot>,
-    pub binding_slots: Vec<UIBindingSlot>,
     pub bindings: Vec<UIBinding>,
     pub item_templates: Vec<UIItemTemplate>,
     pub collection_views: Vec<UICollectionView>,
     pub tables: Vec<UITable>,
-    /// Every record field the templates read, in the order first read.
-    pub collection_fields: Vec<UICollectionField>,
+    pub declarations: UIDeclarations,
 }
 
 /// One element of a mounted document whose text may be replaced.
@@ -45,17 +45,6 @@ pub struct UITextSlot {
     /// The authored text entity the slot writes, or `None` when the element
     /// was authored empty.
     pub text: Option<Entity>,
-}
-
-/// One named binding slot a mounted document declares.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UIBindingSlot {
-    /// The identity derived from the slot's name.
-    pub id: UIBindingId,
-    /// The authored binding name.
-    pub name: String,
-    /// The kind of value the slot carries.
-    pub kind: UIBindingKind,
 }
 
 /// One mounted element entity a binding slot drives.
@@ -129,15 +118,6 @@ impl MountSeed {
                     })
                 })
                 .collect(),
-            binding_slots: document
-                .binding_slots
-                .iter()
-                .map(|slot| UIBindingSlot {
-                    id: slot.id,
-                    name: slot.name.clone(),
-                    kind: slot.kind,
-                })
-                .collect(),
             bindings: document
                 .bindings
                 .iter()
@@ -151,17 +131,9 @@ impl MountSeed {
                 })
                 .collect(),
             tables: table::tables(document, &mounted, &item_templates),
+            declarations: UIDeclarations::of(document, &collection_views, &item_templates),
             item_templates,
             collection_views,
-            collection_fields: document
-                .collection_fields
-                .iter()
-                .map(|field| UICollectionField {
-                    id: field.id,
-                    name: field.name.clone(),
-                    kind: field.kind,
-                })
-                .collect(),
             stylesheets: node_document_stylesheets(document, base),
         }
     }
@@ -174,32 +146,14 @@ impl super::MountedUIInstance {
         self.text_slots.iter().find(|slot| slot.element == element).copied()
     }
 
-    /// The binding slot `id` names, and where it stands in the slot table.
-    pub fn binding_slot(&self, id: UIBindingId) -> Option<(u32, &UIBindingSlot)> {
-        self.binding_slots
-            .iter()
-            .position(|slot| slot.id == id)
-            .map(|index| (index as u32, &self.binding_slots[index]))
-    }
-
     /// The item template at `index`.
     pub(crate) fn item_template(&self, index: u32) -> Option<&UIItemTemplate> {
         self.item_templates.get(index as usize)
     }
 
-    /// The record field `id` names, when a template reads one.
-    pub(crate) fn collection_field(&self, id: UICollectionFieldId) -> Option<&UICollectionField> {
-        self.collection_fields.iter().find(|field| field.id == id)
-    }
-
     /// Every element that projects the collection `id`, in document order.
     pub(crate) fn collection_views_of(&self, id: UICollectionId) -> impl Iterator<Item = &UICollectionView> {
         self.collection_views.iter().filter(move |view| view.collection == id)
-    }
-
-    /// Whether this document projects the collection `id` anywhere.
-    pub fn declares_collection(&self, id: UICollectionId) -> bool {
-        self.collection_views_of(id).next().is_some()
     }
 
     /// Every element the slot at `slot` drives, in document order.

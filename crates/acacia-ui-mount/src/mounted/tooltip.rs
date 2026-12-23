@@ -10,7 +10,6 @@ use acacia_ui_layout::DirtyFlags;
 
 use super::MountedUIInstance;
 use crate::components::{UIElement, UIGeneratedChild, UILayoutState, spawn_ui_element};
-use crate::ecs_dom::UIWorldViews;
 use crate::popup::authored::{POPOVER, TITLE};
 
 impl MountedUIInstance {
@@ -21,23 +20,15 @@ impl MountedUIInstance {
 
     /// Bring `owner`'s internal hint popover in line with its `title`.
     pub(crate) fn sync_tooltip_node(&mut self, world: &mut World, owner: Entity) {
-        let Some((existing, is_tooltip)) = world
-            .get::<UIElement>(owner)
-            .map(|el| (el.tooltip_node, el.tooltip_owner.is_some()))
-        else {
+        let Some((existing, is_tooltip, text)) = world.get::<UIElement>(owner).map(|el| {
+            let text = el.own_attribute(TITLE).filter(|text| !text.trim().is_empty());
+            (el.tooltip_node, el.tooltip_owner.is_some(), text.map(str::to_owned))
+        }) else {
             return;
         };
         if is_tooltip {
             return;
         }
-        let text = {
-            let views = UIWorldViews::new(world);
-            views
-                .tree(self)
-                .value(owner, TITLE)
-                .filter(|text| !text.trim().is_empty())
-                .map(str::to_owned)
-        };
         match (text, existing) {
             (Some(text), Some(hint)) => self.write_tooltip_text(world, hint, Some(text)),
             (Some(text), None) => self.create_tooltip_node(world, owner, text),

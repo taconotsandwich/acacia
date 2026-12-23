@@ -38,3 +38,19 @@ fn project_settings_metadata_carries_provider_defaults() {
     );
     assert!(!render_layers.defaults.is_empty());
 }
+
+#[test]
+fn project_settings_metadata_names_the_class_that_reads_each_category() {
+    let categories = project_settings_metadata();
+    for (key, type_name) in [
+        ("player", Some("PlayerSettingsAsset")),
+        ("render_layers", Some("RenderLayerSettingsAsset")),
+        ("zone_layers", None),
+    ] {
+        let category = categories
+            .iter()
+            .find(|category| category.key == key)
+            .unwrap_or_else(|| panic!("{key} settings metadata"));
+        assert_eq!(category.type_name, type_name, "{key}");
+    }
+}

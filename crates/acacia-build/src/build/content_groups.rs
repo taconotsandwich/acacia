@@ -451,11 +451,7 @@ fn staged_node_data(
             asset_path: asset_path.to_owned(),
             source,
         })?;
-    if node_file
-        .nodes
-        .iter()
-        .any(|node| node.components.contains_key("acacia.ui.Document"))
-    {
+    if node_file.is_ui_document() {
         if !ctx.engine_packages.contains("acacia-ui") {
             return Err(ContentGroupBuildError::AssetTypeNeedsPackage {
                 path: asset_path.to_owned(),

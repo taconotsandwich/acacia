@@ -4,10 +4,10 @@ use uuid::Uuid;
 
 use crate::authoring::core_authoring_fragment;
 use crate::node_document::{
-    UI_DOCUMENT_COMPONENT, UI_NODE_NAMESPACE, UIBindingKind, UIBindingSlotDef, UIBindingTarget, UICollectionFieldDef,
-    UICollectionViewDef, UIComponentInstanceMeta, UIElementBinding, UIElementNode, UIItemBindingDef, UIItemSource,
-    UIItemTemplateDef, UINode, UINodeDocument, UINodeDocumentError, UINodeInstanceRef, UINodeKind,
-    UIPackageRequirement, UISourceLocation, UIStyleEntry, UITableColumnDef, UITableDef, is_ui_node_file,
+    UI_NODE_NAMESPACE, UIBindingKind, UIBindingSlotDef, UIBindingTarget, UICollectionFieldDef, UICollectionViewDef,
+    UIComponentInstanceMeta, UIElementBinding, UIElementNode, UIItemBindingDef, UIItemSource, UIItemTemplateDef,
+    UINode, UINodeDocument, UINodeDocumentError, UINodeInstanceRef, UINodeKind, UIPackageRequirement, UISourceLocation,
+    UIStyleEntry, UITableColumnDef, UITableDef,
 };
 
 fn test_digest() -> acacia_ui_api::UIAuthoringDigest {
@@ -140,7 +140,7 @@ fn node_file_and_binary_round_trip_preserve_document() {
     let doc = sample_document();
     let node_file = doc.to_node_file().expect("document encodes to NodeFile");
     assert_eq!(node_file.header.format_version, NODE_FILE_FORMAT);
-    assert!(is_ui_node_file(&node_file));
+    assert!(node_file.is_ui_document());
 
     let decoded_from_file = UINodeDocument::from_node_file(&node_file).expect("decodes from NodeFile");
     assert_eq!(decoded_from_file, doc);
@@ -169,11 +169,11 @@ fn non_ui_node_file_is_rejected_with_missing_document_root() {
         },
         nodes: vec![NodeData::general(id("n0"), "Plain")],
     };
-    assert!(!is_ui_node_file(&plain));
+    assert!(!plain.is_ui_document());
     assert_eq!(
         UINodeDocument::from_node_file(&plain),
         Err(UINodeDocumentError::MissingDocumentRoot {
-            component: UI_DOCUMENT_COMPONENT
+            component: acacia_node::UI_DOCUMENT_COMPONENT
         })
     );
 }

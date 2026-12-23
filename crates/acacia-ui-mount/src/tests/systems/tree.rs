@@ -62,14 +62,17 @@ fn tree_rejects_missing_parents_and_cycles_without_mutation() {
     fill(&mut world, &mut state);
     let original = crate::presentation_collection(&state, collection()).unwrap();
     let nodes = state.node_count(&world);
-    for records in [
-        vec![record(1, Some(9))],
-        vec![record(1, Some(1))],
-        vec![record(1, Some(2)), record(2, Some(3)), record(3, Some(1))],
+    for (records, refusal) in [
+        (vec![record(1, Some(9))], UICommandError::MissingKey),
+        (vec![record(1, Some(1))], UICommandError::ParentCycle),
+        (
+            vec![record(1, Some(2)), record(2, Some(3)), record(3, Some(1))],
+            UICommandError::ParentCycle,
+        ),
     ] {
         assert_eq!(
             crate::replace_presentation_collection(&mut world, &mut state, collection(), records),
-            Err(UICommandError::TransactionRejected)
+            Err(refusal)
         );
         assert_eq!(
             crate::presentation_collection(&state, collection()),
@@ -84,7 +87,8 @@ fn tree_rejects_missing_parents_and_cycles_without_mutation() {
             collection(),
             &[crate::UICollectionChange::Remove { key: key(1) }]
         ),
-        Err(UICommandError::TransactionRejected)
+        Err(UICommandError::MissingKey),
+        "a record left behind has no parent"
     );
     assert_eq!(
         crate::apply_presentation_collection_diff(
@@ -96,7 +100,26 @@ fn tree_rejects_missing_parents_and_cycles_without_mutation() {
                 after: Some(key(4))
             }]
         ),
-        Err(UICommandError::TransactionRejected)
+        Err(UICommandError::MissingKey),
+        "a record goes after one of its siblings"
+    );
+    assert_eq!(
+        crate::apply_presentation_collection_diff(
+            &mut world,
+            &mut state,
+            collection(),
+            &[crate::UICollectionChange::Move {
+                key: key(2),
+                after: Some(key(2))
+            }]
+        ),
+        Err(UICommandError::MissingKey),
+        "a record is no sibling of itself"
+    );
+    let tree = state.element_handle(&world, "tree").unwrap();
+    assert_eq!(
+        crate::presentation_tree_expanded(&world, &state, tree, &key(9)),
+        Err(UICommandError::MissingKey)
     );
     crate::apply_presentation_collection_diff(
         &mut world,

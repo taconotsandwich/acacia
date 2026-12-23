@@ -109,6 +109,10 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) {
         .collect();
     state.placements.dirty = dirty;
 
+    // Placing a node writes only to `state`, so one set of views serves the
+    // whole pass and the moved nodes are marked in the world after it.
+    let mut moved: Vec<Entity> = Vec::new();
+    let views = UIWorldViews::new(world);
     while let Some((node_depth, node)) = pending.pop_first() {
         if !world.is_alive(node) {
             continue;
@@ -134,7 +138,6 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) {
                 })
         };
         let (new, child_links, hoisted_children, clips) = {
-            let views = UIWorldViews::new(world);
             let view = views.tree(state);
             let new = space.and_then(|(space, parent_revision)| {
                 if view.style(node).display == acacia_ui_style::Display::Contents {
@@ -233,10 +236,7 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) {
                 .checked_add(1)
                 .expect("box move count exhausted");
             state.geometry_cache.remove(node);
-            state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
-            if world.get::<UIElement>(node).is_some_and(|el| el.tag == "svg") {
-                state.mark_svg_descendants_paint_dirty(world, node);
-            }
+            moved.push(node);
         }
         let mut new = new;
         if let Some(new) = &mut new {
@@ -260,9 +260,15 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) {
                 pending.insert((depth(world, root, hoisted), hoisted));
             }
             if clips {
-                let views = UIWorldViews::new(world);
                 enqueue_sticky_descendants(world, root, views.tree(state), node, &mut pending);
             }
+        }
+    }
+    drop(views);
+    for node in moved {
+        state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
+        if world.get::<UIElement>(node).is_some_and(|el| el.tag == "svg") {
+            state.mark_svg_descendants_paint_dirty(world, node);
         }
     }
 }

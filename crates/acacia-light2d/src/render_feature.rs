@@ -6,7 +6,7 @@
 //! the 2D sprite pipeline.
 
 use acacia_ecs::World;
-use acacia_gpu::StreamedBuffer;
+use acacia_gpu::{GpuError, StreamedBuffer};
 use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
 use acacia_render::engine::RhiRenderGraph;
@@ -194,7 +194,7 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
                         tracing::warn!("light2d: view uniform buffer creation failed");
                         return;
                     };
-                    let Ok(draw) = build_draw_resources(
+                    let draw = match build_draw_resources(
                         res.gpu,
                         shader_package,
                         light_buffer.layout(),
@@ -205,9 +205,13 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
                         background,
                         format,
                         &mut resources.lock().expect("light pipeline cache poisoned"),
-                    ) else {
-                        tracing::warn!("light2d: failed to build draw resources");
-                        return;
+                    ) {
+                        Ok(draw) => draw,
+                        Err(GpuError::PipelineNotReady) => return,
+                        Err(error) => {
+                            tracing::warn!(%error, "light2d: failed to build draw resources");
+                            return;
+                        }
                     };
 
                     let pass = ctx.pass();

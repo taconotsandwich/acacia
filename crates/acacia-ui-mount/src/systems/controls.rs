@@ -213,6 +213,31 @@ pub fn control_kind(view: UITreeView<'_, '_>, idx: Entity) -> Option<ControlKind
     }
 }
 
+/// Give each select and picking input among `nodes` its first value and face.
+pub(crate) fn initialize_values(world: &mut World, state: &mut MountedUIInstance, nodes: &[Entity]) {
+    let (selects, inputs) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let selects: Vec<Entity> = nodes
+            .iter()
+            .copied()
+            .filter(|&node| select::is_select(view, node))
+            .collect();
+        let inputs: Vec<Entity> = nodes
+            .iter()
+            .copied()
+            .filter(|&node| picker::needs_initializing(view, node))
+            .collect();
+        (selects, inputs)
+    };
+    for select in selects {
+        select::initialize(world, state, select);
+    }
+    for input in inputs {
+        picker::initialize(world, state, input);
+    }
+}
+
 /// What a text input's authored attributes let an edit do to it.
 ///
 /// `readonly` follows the same rule as `disabled` and `checked`: any value but
@@ -223,9 +248,7 @@ pub fn control_kind(view: UITreeView<'_, '_>, idx: Entity) -> Option<ControlKind
 /// A control the document gives no text slot is read-only for the same reason:
 /// there is nowhere to put a new value. Saying so here is what keeps a cut from
 /// handing text over that the field then fails to remove.
-pub fn text_field_policy(world: &World, state: &MountedUIInstance, idx: Entity) -> TextFieldPolicy {
-    let views = UIWorldViews::new(world);
-    let view = views.tree(state);
+pub fn text_field_policy(view: UITreeView<'_, '_>, state: &MountedUIInstance, idx: Entity) -> TextFieldPolicy {
     TextFieldPolicy {
         read_only: state.text_slot_of(idx).is_none()
             || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),

@@ -308,6 +308,23 @@ fn runtime_plugin_build_writes_the_dylib_play_mode_loads() {
 }
 
 #[test]
+fn a_plugin_library_build_stops_at_its_deadline() {
+    let project = tempfile::tempdir().unwrap();
+    write_importer_plugin(project.path(), "sample", "sample-runtime");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
+    let plugins = resolve_native_plugins(project.path(), &manifest, None, &|| false).unwrap();
+
+    let error =
+        build_plugin_library(project.path(), &plugins[0], Some(std::time::Instant::now()), &|| false).unwrap_err();
+
+    let NativePluginError::Process(error) = error else {
+        panic!("a deadline must stay a process error: {error}");
+    };
+    assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
+    assert!(!plugins[0].dylib_path().exists());
+}
+
+#[test]
 fn runtime_plugin_build_reports_cancellation() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-runtime");

@@ -214,12 +214,23 @@ impl MountedUIInstance {
             root = parent;
         }
         let nodes: HashSet<Entity> = collect_pre_order(world, root).into_iter().collect();
-        let discovery = {
+        let (discovery, moved_depths) = {
             let views = UIWorldViews::new(world);
             let view = views.tree(self);
             let mut discovery = super::discovery_for(view, self, nodes.iter().copied());
             discover_subtree(view, root, &mut discovery);
-            discovery
+            let moved_depths: HashSet<Entity> = discovery
+                .roots
+                .iter()
+                .copied()
+                .filter(|node| {
+                    self.inline_layout
+                        .contexts
+                        .get(node)
+                        .is_some_and(|context| context.depth != super::node_depth(view, *node))
+                })
+                .collect();
+            (discovery, moved_depths)
         };
         let obsolete: Vec<Entity> = self
             .inline_layout
@@ -271,14 +282,8 @@ impl MountedUIInstance {
                     .unwrap_or_else(|| context_box(&mut self.layout_tree, node));
                 self.inline_layout.contexts.insert(node, context);
                 self.inline_layout.pending_order.insert(node);
-            } else {
-                let current_depth = {
-                    let views = UIWorldViews::new(world);
-                    super::node_depth(views.tree(self), node)
-                };
-                if self.inline_layout.contexts[&node].depth != current_depth {
-                    self.inline_layout.pending_order.insert(node);
-                }
+            } else if moved_depths.contains(&node) {
+                self.inline_layout.pending_order.insert(node);
             }
             self.inline_layout.invalidate_inputs(node);
         }
@@ -329,34 +334,38 @@ impl MountedUIInstance {
             .retain(|node, owner| (*node == root || !nodes.contains(node)) && !nodes.contains(owner));
         self.inline_layout.managed_by.extend(discovery.managed_by);
         self.inline_layout.box_owner.extend(discovery.box_owner);
-        for &node in &nodes {
-            if !self.inline_layout.manages(node)
-                && world.get::<UILayoutState>(node).is_some_and(|l| l.taffy_node.is_some())
-            {
-                crate::systems::layout::replaced::sync_node_taffy_style(world, self, node);
+        let inline_pseudos: Vec<(Entity, acacia_ui_style::PseudoElement, acacia_ui_style::ComputedStyle)> = {
+            let views = UIWorldViews::new(world);
+            for &node in &nodes {
+                if !self.inline_layout.manages(node) {
+                    crate::systems::layout::replaced::sync_node_taffy_style(&views, self, node);
+                }
             }
-        }
-        for &node in &nodes {
-            if self.inline_layout.formats(node) {
-                let owner_in_flex_grid = {
-                    let views = UIWorldViews::new(world);
-                    crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(views.tree(self), node)
-                };
+            let view = views.tree(self);
+            let mut inline_pseudos = Vec::new();
+            for &node in nodes.iter().filter(|&&node| self.inline_layout.formats(node)) {
+                let owner_in_flex_grid =
+                    crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(view, node);
                 for slot in acacia_ui_style::PseudoElement::BOXES {
-                    let migrate = self.generated.get(node, slot).and_then(|boxed| {
-                        crate::systems::geometry::stacking::pseudo_fits_inline_text_only(
+                    if let Some(boxed) = self.generated.get(node, slot)
+                        && crate::systems::geometry::stacking::pseudo_fits_inline_text_only(
                             &boxed.computed_style,
                             owner_in_flex_grid,
                         )
-                        .then(|| boxed.computed_style.clone())
-                    });
-                    if let Some(style) = migrate {
-                        self.reconcile_generated_box(world, node, slot, None);
-                        self.inline_layout.inline_pseudos.insert((node, slot), style);
-                        self.inline_layout.invalidate_inputs(node);
+                    {
+                        inline_pseudos.push((node, slot, boxed.computed_style.clone()));
                     }
                 }
-            } else {
+            }
+            inline_pseudos
+        };
+        for (node, slot, style) in inline_pseudos {
+            self.reconcile_generated_box(world, node, slot, None);
+            self.inline_layout.inline_pseudos.insert((node, slot), style);
+            self.inline_layout.invalidate_inputs(node);
+        }
+        for &node in &nodes {
+            if !self.inline_layout.formats(node) {
                 for slot in acacia_ui_style::PseudoElement::BOXES {
                     if self.inline_layout.inline_pseudos.remove(&(node, slot)).is_some() {
                         self.mark_local(world, node, DirtyFlags::STYLE_DIRTY);
@@ -366,68 +375,57 @@ impl MountedUIInstance {
         }
 
         let mut lists = HashMap::new();
+        let views = UIWorldViews::new(world);
         for &node in &nodes {
             let mut children = Vec::new();
-            let (is_contents, taffy_node, dom_children) = {
-                let views = UIWorldViews::new(world);
-                let view = views.tree(self);
-                let is_contents = view.style(node).display == acacia_ui_style::Display::Contents;
-                let taffy_node = view.taffy_node(node);
-                if is_contents {
-                    if self.inline_layout.contexts.contains_key(&node) {
-                        insert_context_run_children(view, self, node, &mut lists);
-                    }
-                    if let Some(taffy_node) = taffy_node {
-                        lists.insert(taffy_node, Vec::new());
-                    }
-                    (true, taffy_node, Vec::<Entity>::new())
-                } else {
-                    if let Some(split) = self.inline_layout.splits.get(&node) {
-                        for slot in &split.slots {
-                            match *slot {
-                                crate::canvas_state::BlockChildSlot::Node(child) => {
-                                    append_flat_taffy_children(
-                                        view,
-                                        &self.inline_layout,
-                                        &self.generated,
-                                        &[child],
-                                        &mut children,
-                                    );
-                                }
-                                crate::canvas_state::BlockChildSlot::InlineRun(run_idx) => {
-                                    children.push(self.inline_layout.context_at(node, run_idx).taffy_node);
-                                }
-                            }
-                        }
-                        insert_context_run_children(view, self, node, &mut lists);
-                    } else if self.inline_layout.contexts.contains_key(&node) {
-                        children.push(self.inline_layout.context_at(node, 0).taffy_node);
-                        insert_context_run_children(view, self, node, &mut lists);
-                    } else if !self.inline_layout.manages(node) {
-                        append_flat_taffy_children(
-                            view,
-                            &self.inline_layout,
-                            &self.generated,
-                            view.children(node),
-                            &mut children,
-                        );
-                    }
-                    (false, taffy_node, Vec::new())
+            let view = views.tree(self);
+            let taffy_node = view.taffy_node(node);
+            if view.style(node).display == acacia_ui_style::Display::Contents {
+                if self.inline_layout.contexts.contains_key(&node) {
+                    insert_context_run_children(view, self, node, &mut lists);
                 }
-            };
-            let _ = dom_children;
-            if is_contents {
+                if let Some(taffy_node) = taffy_node {
+                    lists.insert(taffy_node, Vec::new());
+                }
                 continue;
             }
-            let mut children = crate::systems::layout::anonymous_tables::wrap(world, self, node, children, &mut lists);
-            {
-                let views = UIWorldViews::new(world);
-                bracket_non_inline_generated(views.tree(self), self, node, &mut children);
+            if let Some(split) = self.inline_layout.splits.get(&node) {
+                for slot in &split.slots {
+                    match *slot {
+                        crate::canvas_state::BlockChildSlot::Node(child) => {
+                            append_flat_taffy_children(
+                                view,
+                                &self.inline_layout,
+                                &self.generated,
+                                &[child],
+                                &mut children,
+                            );
+                        }
+                        crate::canvas_state::BlockChildSlot::InlineRun(run_idx) => {
+                            children.push(self.inline_layout.context_at(node, run_idx).taffy_node);
+                        }
+                    }
+                }
+                insert_context_run_children(view, self, node, &mut lists);
+            } else if self.inline_layout.contexts.contains_key(&node) {
+                children.push(self.inline_layout.context_at(node, 0).taffy_node);
+                insert_context_run_children(view, self, node, &mut lists);
+            } else if !self.inline_layout.manages(node) {
+                append_flat_taffy_children(
+                    view,
+                    &self.inline_layout,
+                    &self.generated,
+                    view.children(node),
+                    &mut children,
+                );
             }
+            let mut children = crate::systems::layout::anonymous_tables::wrap(world, self, node, children, &mut lists);
+            bracket_non_inline_generated(views.tree(self), self, node, &mut children);
             if let Some(taffy_node) = taffy_node {
                 lists.insert(taffy_node, children);
             }
         }
+        drop(views);
         let changed: Vec<_> = lists
             .into_iter()
             .filter(|(parent, children)| self.layout_tree.children(*parent) != *children)

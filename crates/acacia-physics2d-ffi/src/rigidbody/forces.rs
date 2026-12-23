@@ -1,74 +1,38 @@
 use acacia_core::Entity;
-use acacia_ffi_abi::{In, required};
+use acacia_ffi_abi::In;
 use acacia_physics2d::resources::ForceBuffer2D;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
+use acacia_scripting_core::ffi::validation::require_finite;
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use glam::Vec2;
 
-use acacia_scripting_core::ffi::validation::{require_finite, require_finite_vec2};
+use super::access::{finite_vec2, write_resource};
 
-fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> StatusCode {
-    match with_world_mut(|world| {
-        if !world.is_alive(entity) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_resource_mut::<ForceBuffer2D>() {
-            Some(buf) => {
-                push(buf);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("ForceBuffer2D resource not found");
-                StatusCode::InternalError
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+/// Add to the buffer the next physics step drains once its bodies are built.
+fn queue(entity: FfiEntity, push: impl FnOnce(&mut ForceBuffer2D, Entity) + Send + Sync + 'static) -> StatusCode {
+    let entity = Entity::from(entity);
+    write_resource(entity, "ForceBuffer2D resource not found", move |forces, _| {
+        push(forces, entity)
+    })
 }
 
-/// Queue a force-buffer write for the phase-boundary flush. The buffer is only
-/// looked up when the command runs, so a world without a `ForceBuffer2D`
-/// silently drops the entry -- the same outcome the immediate path reports as
-/// `InternalError`, minus a diagnostic no script can observe mid-dispatch.
-fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(entity: Entity, push: F) -> StatusCode {
-    acacia_scripting_core::script_commands::push_world_command(move |world| {
-        if !world.is_alive(entity) {
-            return;
-        }
-        if let Some(buf) = world.get_resource_mut::<ForceBuffer2D>() {
-            push(buf);
-        }
-    });
-    StatusCode::Ok
+fn force_and_point(
+    force: In<'_, FfiVec2>,
+    parameter: &'static str,
+    point: In<'_, FfiVec2>,
+) -> Result<(Vec2, Vec2), StatusCode> {
+    Ok((
+        finite_vec2(force, parameter, parameter)?,
+        finite_vec2(point, "point", "point")?,
+    ))
 }
 
 /// Queue a continuous force for the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_force(entity: FfiEntity, force: In<'_, FfiVec2>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let force = match required(force) {
-            Ok(force) => force,
-            Err(err) => return report("force", err),
-        };
-        let f = *force;
-        let f_vec = match require_finite_vec2(glam::Vec2::from(f), "force") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let e = Entity::from(entity);
-        if acacia_scripting_core::script_commands::is_deferred() {
-            return defer_force_entry(e, move |buf| buf.add_force(e, f_vec));
-        }
-        push_force_entry(e, |buf| {
-            buf.add_force(e, f_vec);
-        })
+    acacia_ffi_abi::guard(|| match finite_vec2(force, "force", "force") {
+        Ok(force) => queue(entity, move |forces, entity| forces.add_force(entity, force)),
+        Err(status) => status,
     })
 }
 
@@ -76,23 +40,9 @@ pub extern "C" fn acacia_rigidbody2d_add_force(entity: FfiEntity, force: In<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_impulse(entity: FfiEntity, impulse: In<'_, FfiVec2>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let impulse = match required(impulse) {
-            Ok(impulse) => impulse,
-            Err(err) => return report("impulse", err),
-        };
-        let i = *impulse;
-        let i_vec = match require_finite_vec2(glam::Vec2::from(i), "impulse") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let e = Entity::from(entity);
-        if acacia_scripting_core::script_commands::is_deferred() {
-            return defer_force_entry(e, move |buf| buf.add_impulse(e, i_vec));
-        }
-        push_force_entry(e, |buf| {
-            buf.add_impulse(e, i_vec);
-        })
+    acacia_ffi_abi::guard(|| match finite_vec2(impulse, "impulse", "impulse") {
+        Ok(impulse) => queue(entity, move |forces, entity| forces.add_impulse(entity, impulse)),
+        Err(status) => status,
     })
 }
 
@@ -100,18 +50,9 @@ pub extern "C" fn acacia_rigidbody2d_add_impulse(entity: FfiEntity, impulse: In<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_torque(entity: FfiEntity, torque: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let torque = match require_finite(torque, "torque") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let e = Entity::from(entity);
-        if acacia_scripting_core::script_commands::is_deferred() {
-            return defer_force_entry(e, move |buf| buf.add_torque(e, torque));
-        }
-        push_force_entry(e, |buf| {
-            buf.add_torque(e, torque);
-        })
+    acacia_ffi_abi::guard(|| match require_finite(torque, "torque") {
+        Ok(torque) => queue(entity, move |forces, entity| forces.add_torque(entity, torque)),
+        Err(status) => status,
     })
 }
 
@@ -119,18 +60,9 @@ pub extern "C" fn acacia_rigidbody2d_add_torque(entity: FfiEntity, torque: f32) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_torque_impulse(entity: FfiEntity, impulse: f32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let impulse = match require_finite(impulse, "torque impulse") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let e = Entity::from(entity);
-        if acacia_scripting_core::script_commands::is_deferred() {
-            return defer_force_entry(e, move |buf| buf.add_torque_impulse(e, impulse));
-        }
-        push_force_entry(e, |buf| {
-            buf.add_torque_impulse(e, impulse);
-        })
+    acacia_ffi_abi::guard(|| match require_finite(impulse, "torque impulse") {
+        Ok(impulse) => queue(entity, move |forces, entity| forces.add_torque_impulse(entity, impulse)),
+        Err(status) => status,
     })
 }
 
@@ -142,32 +74,11 @@ pub extern "C" fn acacia_rigidbody2d_add_force_at_point(
     force: In<'_, FfiVec2>,
     point: In<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let force = match required(force) {
-            Ok(force) => force,
-            Err(err) => return report("force", err),
-        };
-        let point = match required(point) {
-            Ok(point) => point,
-            Err(err) => return report("point", err),
-        };
-        let f = *force;
-        let p = *point;
-        let f_vec = match require_finite_vec2(glam::Vec2::from(f), "force") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let p_vec = match require_finite_vec2(glam::Vec2::from(p), "point") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let e = Entity::from(entity);
-        if acacia_scripting_core::script_commands::is_deferred() {
-            return defer_force_entry(e, move |buf| buf.add_force_at_point(e, f_vec, p_vec));
-        }
-        push_force_entry(e, |buf| {
-            buf.add_force_at_point(e, f_vec, p_vec);
-        })
+    acacia_ffi_abi::guard(|| match force_and_point(force, "force", point) {
+        Ok((force, point)) => queue(entity, move |forces, entity| {
+            forces.add_force_at_point(entity, force, point)
+        }),
+        Err(status) => status,
     })
 }
 
@@ -179,31 +90,10 @@ pub extern "C" fn acacia_rigidbody2d_add_impulse_at_point(
     impulse: In<'_, FfiVec2>,
     point: In<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let impulse = match required(impulse) {
-            Ok(impulse) => impulse,
-            Err(err) => return report("impulse", err),
-        };
-        let point = match required(point) {
-            Ok(point) => point,
-            Err(err) => return report("point", err),
-        };
-        let i = *impulse;
-        let p = *point;
-        let i_vec = match require_finite_vec2(glam::Vec2::from(i), "impulse") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let p_vec = match require_finite_vec2(glam::Vec2::from(p), "point") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let e = Entity::from(entity);
-        if acacia_scripting_core::script_commands::is_deferred() {
-            return defer_force_entry(e, move |buf| buf.add_impulse_at_point(e, i_vec, p_vec));
-        }
-        push_force_entry(e, |buf| {
-            buf.add_impulse_at_point(e, i_vec, p_vec);
-        })
+    acacia_ffi_abi::guard(|| match force_and_point(impulse, "impulse", point) {
+        Ok((impulse, point)) => queue(entity, move |forces, entity| {
+            forces.add_impulse_at_point(entity, impulse, point)
+        }),
+        Err(status) => status,
     })
 }

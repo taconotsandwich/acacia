@@ -85,7 +85,7 @@ where
         *frame = None;
         match build() {
             Ok(gpu) => *cache = MotionPipelineCache::Ready { key, gpu },
-            Err(error) if crate::render_resources::pipelines::is_pipeline_not_ready(&error) => {
+            Err(error) if error.is_pipeline_not_ready() => {
                 *cache = MotionPipelineCache::Pending(key);
                 return Ok(None);
             }

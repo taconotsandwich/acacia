@@ -4,22 +4,43 @@
 /// the default group, which the shader-validation hook must still cover.
 #[cfg(feature = "acacia-compute")]
 fn write_shader_test_manifest(project_dir: &std::path::Path) {
+    write_shader_test_manifest_with(project_dir, &["acacia-compute"]);
+}
+
+fn write_shader_test_manifest_with(project_dir: &std::path::Path, packages: &[&str]) {
     std::fs::write(
         project_dir.join("acacia.toml"),
-        r#"
+        format!(
+            r#"
 [project]
 name = "shader-test"
 [engine]
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-compute"]
-"#,
+enabled = {packages:?}
+"#
+        ),
     )
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     ensure_import_target(project_dir, &test_target());
 }
+
+/// The packages of a project with a particle effect: compute, and a particle
+/// package this crate is built with, since an effect belongs to those.
+#[cfg(all(
+    feature = "acacia-compute",
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+))]
+const PARTICLE_PACKAGES: &[&str] = &[
+    "acacia-compute",
+    if cfg!(feature = "acacia-particles2d") {
+        "acacia-particles2d"
+    } else {
+        "acacia-particles3d"
+    },
+];
 
 /// One `[[assets]]` registry block with an explicit type name, for asset
 /// kinds whose canonical type is stamped at import time (particle effects)
@@ -548,7 +569,7 @@ fn pack_particle_effect(
     project_dir: &std::path::Path,
     toml: &str,
 ) -> Result<shader_validation::ShaderBuildOutput, BuildError> {
-    write_shader_test_manifest(project_dir);
+    write_shader_test_manifest_with(project_dir, PARTICLE_PACKAGES);
     let id = AssetId::new();
     let imported = bake_acaciadata(&format!("schema = {}\n{toml}", acacia_vfx::CURRENT_SCHEMA));
     assert_eq!(&imported[..4], b"AVAL");
@@ -662,7 +683,7 @@ fn particle_effect_filter_matches_runtime_type_names() {
 fn pack_fails_on_invalid_particle_effect_import_output() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    write_shader_test_manifest(project_dir);
+    write_shader_test_manifest_with(project_dir, PARTICLE_PACKAGES);
 
     let id = AssetId::new();
     let imported = bake_acaciadata(&format!(

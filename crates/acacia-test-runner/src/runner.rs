@@ -1,8 +1,12 @@
 mod case;
+mod phase;
 pub use case::run_image_case;
 mod execution;
 
-use crate::{TestBuildRequest, TestImage, TestSuite, worker::WorkerClient};
+use crate::{
+    TestBuildRequest, TestImage, TestSuite,
+    worker::{STARTUP_TIMEOUT, WorkerClient},
+};
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestSessionRequest, TestSessionResponse};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -167,14 +171,13 @@ fn discover_image(
     gpu_adapter: Option<acacia_test::TestGpuAdapter>,
 ) -> Result<Vec<TestDescriptor>, TestFailure> {
     check_discovery_cancellation(&canceled)?;
-    let timeout = Duration::from_secs(60);
     let mut backend = WorkerClient::spawn(
         image,
         None,
         false,
-        timeout,
+        STARTUP_TIMEOUT,
         Arc::clone(&canceled),
-        Instant::now() + timeout,
+        Instant::now() + STARTUP_TIMEOUT,
     )
     .map_err(infrastructure)?;
     let response = backend.test_session(TestSessionRequest::Discover {

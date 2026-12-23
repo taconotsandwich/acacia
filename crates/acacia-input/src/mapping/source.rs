@@ -49,6 +49,20 @@ pub(super) fn capture_source(
     }
 }
 
+/// The value the binding gives its action from `input`.
+pub(super) fn binding_value(
+    maps: &ActionMapSet,
+    binding: &Binding,
+    input: &BindingInput,
+    frame_delta: f64,
+) -> InputValue {
+    maps.normalize_action_value(apply_chain(
+        &binding.processors,
+        maps.normalize_action_value(input.source(&binding.source)),
+        frame_delta,
+    ))
+}
+
 pub(super) struct SourceEvaluation {
     pub changed: bool,
     pub value: InputValue,
@@ -86,12 +100,7 @@ pub(super) fn evaluate_sources(
             continue;
         }
         result.changed |= input.changed_from_capture();
-        let raw = input.source(&binding.source);
-        let value = maps.normalize_action_value(apply_chain(
-            &binding.processors,
-            maps.normalize_action_value(raw),
-            sample.frame_delta,
-        ));
+        let value = binding_value(maps, binding, &input, sample.frame_delta);
         if (value.as_bool() && !result.value.as_bool())
             || (value.as_bool() == result.value.as_bool() && value.as_f32().abs() > result.value.as_f32().abs())
         {

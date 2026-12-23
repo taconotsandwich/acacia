@@ -444,9 +444,10 @@ impl acacia_script_rs::script::Update for PresentationDriver {
                 // Element belonging to another canvas must not resolve on the wrong document.
                 assert!(doc_a.get_element(title_b.entity()).is_none());
                 assert!(doc_b.get_element(title_a.entity()).is_none());
-                // Unknown DOM event name must be rejected without leaking.
-                let bad_event = ctx.ui_listener(Self::on_click);
-                assert!(title_a.add_event_listener("not-a-dom-event", opts, bad_event).is_err());
+                // An event without a name must be rejected without leaking. Any
+                // other name is allowed, because scripts dispatch their own events.
+                let unnamed = ctx.ui_listener(Self::on_click);
+                assert!(title_a.add_event_listener("", opts, unnamed).is_err());
                 let listener_a = ctx.ui_listener(Self::on_click);
                 let id_a = title_a
                     .add_event_listener("click", opts, listener_a)

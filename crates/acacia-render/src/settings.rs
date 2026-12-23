@@ -158,8 +158,6 @@ fn enum_ordinal<T: Copy + Eq>(value: Option<T>, variants: &[T]) -> i64 {
 }
 
 impl AcaciaRenderPipelineAsset {
-    pub const ASSET_TYPE: &'static str = "AcaciaRenderPipelineAsset";
-
     fn string_field(table: &Table, key: &str) -> Result<String, SettingsError> {
         match table.get(key) {
             None => Ok(String::new()),
@@ -194,20 +192,9 @@ impl Resource for AcaciaRenderPipelineAsset {}
 
 impl SettingsProvider for AcaciaRenderPipelineAsset {
     const KEY: &'static str = "render_pipeline";
+    const TYPE_NAME: Option<&'static str> = Some("AcaciaRenderPipelineAsset");
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        if let Some(value) = table.get("type") {
-            let asset_type = value.as_str().ok_or_else(|| SettingsError::InvalidValue {
-                field: "type".to_string(),
-                message: "expected a string".to_string(),
-            })?;
-            if asset_type != Self::ASSET_TYPE {
-                return Err(SettingsError::InvalidValue {
-                    field: "type".to_string(),
-                    message: format!("expected '{}', found '{asset_type}'", Self::ASSET_TYPE),
-                });
-            }
-        }
         Ok(Self {
             default_camera3d_renderer: Self::string_field(table, "default_camera3d_renderer")?,
             default_camera2d_renderer: Self::string_field(table, "default_camera2d_renderer")?,
@@ -241,7 +228,6 @@ impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         resolved_render_target(&self.render_target)?;
         let mut table = Table::new();
-        table.insert("type".to_string(), Value::String(Self::ASSET_TYPE.to_string()));
         table.insert(
             "default_camera3d_renderer".to_string(),
             Value::String(self.default_camera3d_renderer.clone()),

@@ -213,22 +213,29 @@ fn prune_removes_the_oldest_files_until_the_incoming_one_fits() {
 }
 
 #[test]
-fn the_app_digest_hashes_the_whole_running_executable() {
-    use std::io::BufRead;
+fn an_executable_is_identified_by_its_length_and_the_time_it_was_written() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("game");
+    let write = |content: &[u8], seconds: u64| {
+        fs::write(&path, content).unwrap();
+        File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds))
+            .unwrap();
+        executable_identity(&path).unwrap()
+    };
+    let first = write(b"build", 100);
+    assert_eq!(write(b"build", 100), first);
+    assert_ne!(write(b"longer build", 100), first);
+    assert_ne!(write(b"build", 101), first);
+}
 
-    let mut reader = io::BufReader::new(File::open(std::env::current_exe().unwrap()).unwrap());
-    let mut hash = Sha256::new();
-    loop {
-        let chunk = reader.fill_buf().unwrap();
-        let length = chunk.len();
-        if length == 0 {
-            break;
-        }
-        hash.update(chunk);
-        reader.consume(length);
-    }
-    let expected: [u8; 32] = hash.finalize().into();
-    assert_eq!(executable_digest(), Some(expected));
+#[test]
+fn an_executable_that_cannot_be_read_has_no_identity() {
+    let directory = tempfile::tempdir().unwrap();
+    assert!(executable_identity(&directory.path().join("missing")).is_err());
 }
 
 #[test]

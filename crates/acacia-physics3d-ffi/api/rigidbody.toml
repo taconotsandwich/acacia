@@ -44,7 +44,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const Rigidbody3D" },
 ]
-doc = "Write the Rigidbody3D component on an entity."
+doc = "Write the Rigidbody3D component of an entity that has one."
 
 [[functions]]
 name = "acacia_rigidbody3d_add_force"
@@ -109,7 +109,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the linear velocity of the rigidbody."
+doc = "Read the linear velocity of the rigidbody. Before its body is built this is the velocity set for it, or zero."
 
 [[functions]]
 name = "acacia_rigidbody3d_set_linear_velocity"
@@ -118,7 +118,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "velocity", type = "*const Vec3" },
 ]
-doc = "Set the linear velocity of the rigidbody."
+doc = "Set the linear velocity of the rigidbody. A body that is not built starts with it."
 
 [[functions]]
 name = "acacia_rigidbody3d_get_angular_velocity"
@@ -127,7 +127,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the angular velocity of the rigidbody."
+doc = "Read the angular velocity of the rigidbody. Before its body is built this is the velocity set for it, or zero."
 
 [[functions]]
 name = "acacia_rigidbody3d_set_angular_velocity"
@@ -136,7 +136,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "velocity", type = "*const Vec3" },
 ]
-doc = "Set the angular velocity of the rigidbody."
+doc = "Set the angular velocity of the rigidbody. A body that is not built starts with it."
 
 [[functions]]
 name = "acacia_rigidbody3d_move_position"
@@ -158,9 +158,12 @@ doc = "Rotate a kinematic rigidbody to a target rotation on the next physics ste
 
 [[functions]]
 name = "acacia_rigidbody3d_get_mass"
-returns = "f32"
-params = [{ name = "entity", type = "Entity" }]
-doc = "Get the computed mass of the rigidbody (auto-computed or overridden)."
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the mass of the rigidbody: that of its body, or before the body is built the mass override or 1."
 
 [[functions]]
 name = "acacia_rigidbody3d_get_center_of_mass"
@@ -173,8 +176,11 @@ doc = "Get the world-space center of mass of the rigidbody."
 
 [[functions]]
 name = "acacia_rigidbody3d_is_sleeping"
-returns = "bool"
-params = [{ name = "entity", type = "Entity" }]
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
 doc = "Check whether the rigidbody is currently sleeping."
 
 [[functions]]

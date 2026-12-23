@@ -10,7 +10,7 @@ use acacia_ui_layout::DirtyFlags;
 use crate::components::{
     UIElement, UILayoutState, attach_ui_runtime_components, spawn_ui_element, spawn_ui_element_into,
 };
-use crate::ecs_dom::{UIWorldViews, collect_pre_order, ui_parent};
+use crate::ecs_dom::{collect_pre_order, ui_parent};
 use crate::packages::UIPackageRegistry;
 use crate::{MountedUIInstance, UIDocumentStore};
 
@@ -191,16 +191,9 @@ fn is_ancestor_of(world: &World, root: Entity, candidate_ancestor: Entity, node:
 
 fn initialize_attached_subtree(world: &mut World, state: &mut MountedUIInstance, root: Entity) {
     let subtree = collect_pre_order(world, root);
+    crate::systems::controls::initialize_values(world, state, &subtree);
+    state.refresh_svg_shape_paths(world, &subtree);
     for node in subtree {
-        let is_select = {
-            let views = UIWorldViews::new(world);
-            crate::systems::controls::select::is_select(views.tree(state), node)
-        };
-        if is_select {
-            crate::systems::controls::select::initialize_one(world, state, node);
-        }
-        crate::systems::controls::picker::initialize_one(world, state, node);
-        state.refresh_svg_shape_path(world, node);
         state.sync_tooltip_node(world, node);
         state.sync_default_summary(world, node);
         state.mark_dirty_slot(

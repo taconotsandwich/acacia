@@ -16,6 +16,7 @@ use crate::dom::DeferredDomOp;
 use crate::engine::{document_deferred, document_from_world};
 use crate::{MountedUIInstance, UIDocumentStore, UIPackageDescriptor, UIPackageRegistry};
 
+mod deferred;
 mod visibility;
 
 const MARKUP: &str = r#"<!DOCTYPE html>
@@ -397,4 +398,35 @@ fn deferred_document_reserves_entities_and_applies_on_flush() {
         vec![(created_entity, UIDispatchPhase::Target, "deferred-ping".to_owned())]
     );
     assert!(resolved.remove_event_listener(listener_id));
+}
+
+#[test]
+fn a_listener_without_an_event_type_is_refused() {
+    fn push(_reserved: Vec<Entity>, _op: DeferredDomOp) {}
+    let listener = || {
+        acacia_ui_api::engine::ui_listener(Arc::new(RecordingListener {
+            log: Arc::default(),
+            prevent_default: false,
+            stop_propagation: false,
+        }))
+    };
+    let options = UIListenerOptions::default();
+    let (mut world, canvas) = mount_world(MARKUP);
+
+    let doc = document_from_world(&mut world, canvas);
+    let btn = doc.get_element_by_id("btn").expect("btn");
+    assert_eq!(
+        btn.add_event_listener("", options, listener()),
+        Err(UICommandError::EmptyEventType)
+    );
+
+    let doc = document_deferred(WorldAccess::from_shared(&world), canvas, push);
+    let mounted = doc.get_element_by_id("btn").expect("btn");
+    let queued = doc.create_element("span").expect("create span");
+    for element in [mounted, queued] {
+        assert_eq!(
+            element.add_event_listener("", options, listener()),
+            Err(UICommandError::EmptyEventType)
+        );
+    }
 }

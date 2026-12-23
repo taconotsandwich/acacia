@@ -277,6 +277,9 @@ mod blocking;
 pub(crate) use blocking::{MapResolution, context_maps, ui_keyboard_arbitration};
 pub(crate) mod source;
 
+mod held;
+pub(crate) use held::{HeldButtons, ReadableActions};
+
 mod control;
 
 #[cfg(test)]

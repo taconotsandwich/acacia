@@ -1,4 +1,4 @@
-use acacia_core::{BodyType, Entity};
+use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::Without;
 use acacia_ecs::{Active, Transform2D, World, WorldTransform2D};
@@ -34,7 +34,6 @@ pub fn sync_2d_exclusive(world: &mut World) {
             );
         }
 
-        let static_rigidbody = Rigidbody2D::default().with_body_type(BodyType::Static);
         for (entity, collider, props, immediate_parent, lt, gt) in &scratch.child_colliders {
             let owning_body = immediate_parent
                 .and_then(|parent| resolve_owning_body(parent, &scratch.parent_map, &scratch.body_world_map));
@@ -60,12 +59,11 @@ pub fn sync_2d_exclusive(world: &mut World) {
                 );
             } else {
                 remove_entity_from_other_worlds(worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
-                worlds.get_or_default(WorldId2D(0)).sync_entity(
+                worlds.get_or_default(WorldId2D(0)).sync_bare_collider(
                     *entity,
-                    &static_rigidbody,
                     gt.position(),
                     gt.rotation(),
-                    Some(collider),
+                    collider,
                     props.as_ref(),
                 );
             }

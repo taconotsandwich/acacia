@@ -33,7 +33,7 @@ Package: none. Zone: tooling.
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `apply_runtime_role`, the only code that sets or clears `ACACIA_SERVER` on a Cargo command (plugin builds, cargo graph probes, the Play and editor images), from a `RuntimeRole`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate of any kind that names an engine crate other than `acacia` |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`; `ProjectTestImage` (`App` builds with `project-tests` in the folder `tests`, `Editor` with `editor-project-tests` in `editor-tests`); `ProjectPlayImage`, whose `load_for_play` leaves a client that needs no image to the prebuilt child and whose `load_server_for_play` always answers with an image or an error; `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
-| `engine_snapshot`, `engine_source`, `shared_build`, `image_store`, `host_artifact`, `runtime_build` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy; `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `ImageLease`; `prepare_host_importer_artifacts`; `build_runtime_plugins`, `build_server_play_image` |
+| `engine_snapshot`, `engine_source`, `shared_build`, `image_store`, `host_artifact`, `runtime_build` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy; `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `ImageLease`; `prepare_host_importer_artifacts`; `build_runtime_plugins`, `build_plugin_library`, `build_server_play_image` |
 | `native_build`, `platform`, `native_plugin_features` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain`; minimum OS versions shared across builds, bundles and native build steps (`MACOS_MIN_OS_VERSION`, `IOS_MIN_OS_VERSION`, `ANDROID_MIN_OS_VERSION`, `default_min_os_version`); `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |
 | `bundle_staging` | `stage_native_libraries`, `stage_resources`, `stage_editor_play_native_payload`, `StagedDestinations` |
 | `classification` | `tag_reference_changes`, `apply_changes`, `ClassificationError`, `TagMembershipRenameError`: tag renames as checked, reversible file edits (`FileChange` is one file's bytes before and after) |
@@ -61,9 +61,9 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-`build_runtime_plugins` resolves the plugins, then builds each one that does
-not link the script API as a library under its own build lock. Any script
-crates go to `ProjectImageBuild::generate`, which pins the `EngineSource`
+`build_runtime_plugins` resolves the plugins, then `build_plugin_library`
+builds each one that does not link the script API under its own build lock.
+Script crates go to `ProjectImageBuild::generate`, which pins `EngineSource`
 (the engine source they build against, with its `EngineBuildIdentity`), picks
 the shared build directory and writes a generated crate whose Play and test
 manifests forward `gamepad`, `input-maps` and `node-references` to
@@ -84,8 +84,9 @@ scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
    `play/`, the server's in `play/server/`; one never touches the other's.
 2. An image is addressed by executable digest; new metadata alone is an error.
 3. Scripts build only against the engine the editor was compiled from, at
-   `acacia_paths::engine_source_root`: `EngineSource::require_current`
-   compares identities; two dirty trees match only in the same directory.
+   `acacia_paths::engine_source_root`: `EngineSource::require_current` compares
+   identities, and the directory of a dirty tree. Generated crates spell that
+   root as the project's crates do: Cargo tells packages apart by its spelling.
 4. Engine build units are shared between projects: `SharedBuildDir` keys a
    Cargo build directory by engine, toolchain and target, holds a shared
    lock while in use, and prunes the least recently used directories
@@ -103,19 +104,18 @@ scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
 8. `apply_changes` checks every file holds the expected bytes first, writes atomically and rolls back on error; reversed changes undo it.
 9. Bundle and Play staging share platform filters and destination reservations
    (case-insensitive on Windows and Apple platforms): a collision fails in both.
-10. An engine source copy (`engine_snapshot::retain`) holds exactly the
-    files Git tracks, with their working-tree content, and `vendor/`
-    without its download caches. A missing tracked file, a checkout without
-    `vendor/`, or a source or identity that changes while copying fails it.
-    A tree without `.git` is every file in it; untracked files never ship.
+10. An engine source copy (`engine_snapshot::retain`) holds exactly the files
+    Git tracks (without `.git`, every file) as the working tree has them, and
+    `vendor/` without its download caches. A missing tracked file or `vendor/`,
+    or a source or identity that changes while copying fails it.
 11. A runtime project's plugin crates of every kind (`[native_plugins]` and
     `[editor_plugins]`) name no engine crate but `acacia`: importer plugins
     use `acacia::editor::assets`, editor plugins `acacia::editor`, both
     beside `acacia::plugin`. `engine_dependencies::check` reads the manifests
     of every path crate reached through normal and build dependencies,
     without Cargo, before any build; dev-dependencies, `acacia-tests`-only
-    ones and tool projects are exempt. The refusal names the facade modules
-    and features to use, read from the facade's source.
+    ones and tool projects are exempt. The refusal names the facade modules and
+    features of the crate's public part, or its package's, or says there is none.
 12. References alone order a Play plan. Those of a `ResolvedPlan` name other
     instances of the plan and form no cycle, so some order starts them all.
 

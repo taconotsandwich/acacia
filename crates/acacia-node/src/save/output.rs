@@ -93,6 +93,8 @@ pub fn to_toml_string(tree: &NodeFile) -> Result<String, NodeError> {
 pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
     let mut result = String::with_capacity(input.len());
     let bytes = input.as_bytes();
+    // The input up to here is in the result.
+    let mut copied = 0;
     let mut i = 0;
     let mut in_string = false;
     let mut string_delimiter = 0u8;
@@ -101,8 +103,6 @@ pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
 
     while i < bytes.len() {
         if in_string {
-            result.push(bytes[i] as char);
-
             if string_delimiter == b'"' && !triple_string {
                 if escaped {
                     escaped = false;
@@ -121,8 +121,6 @@ pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
                     && bytes[i + 1] == string_delimiter
                     && bytes[i + 2] == string_delimiter
                 {
-                    result.push(bytes[i + 1] as char);
-                    result.push(bytes[i + 2] as char);
                     i += 3;
                     in_string = false;
                     triple_string = false;
@@ -140,15 +138,7 @@ pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
             in_string = true;
             string_delimiter = bytes[i];
             triple_string = i + 2 < bytes.len() && bytes[i + 1] == bytes[i] && bytes[i + 2] == bytes[i];
-            if triple_string {
-                result.push(bytes[i] as char);
-                result.push(bytes[i + 1] as char);
-                result.push(bytes[i + 2] as char);
-                i += 3;
-            } else {
-                result.push(bytes[i] as char);
-                i += 1;
-            }
+            i += if triple_string { 3 } else { 1 };
             escaped = false;
             continue;
         }
@@ -168,7 +158,6 @@ pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
             j += 1;
         }
         if j == digit_start || j >= bytes.len() || bytes[j] != b'.' {
-            result.push(bytes[i] as char);
             i += 1;
             continue;
         }
@@ -181,14 +170,12 @@ pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
 
         // Only clean floats with 8+ fractional digits (f32->f64 noise signal).
         if frac_digits < 8 {
-            result.push(bytes[i] as char);
             i += 1;
             continue;
         }
 
         // Make sure the preceding char isn't a letter/underscore (not a float).
         if start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_') {
-            result.push(bytes[i] as char);
             i += 1;
             continue;
         }
@@ -197,15 +184,17 @@ pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
         if let Ok(f) = token.parse::<f64>() {
             let as_f32 = f as f32;
             if (as_f32 as f64 - f).abs() <= f64::EPSILON * f.abs().max(1.0) {
+                result.push_str(&input[copied..start]);
                 result.push_str(&format!("{as_f32}"));
                 i = j;
+                copied = j;
                 continue;
             }
         }
-        result.push(bytes[i] as char);
         i += 1;
     }
 
+    result.push_str(&input[copied..]);
     result
 }
 

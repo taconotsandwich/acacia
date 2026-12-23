@@ -8,6 +8,7 @@ use acacia_input::types::{ActionType, InputControlBindingKind, InputValueKind};
 use acacia_input::{ActionId, Input, InputDeviceId, InputValue, QueuedInputEvent, engine::InputState};
 use acacia_window::{WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames};
 
+mod captured;
 mod steps;
 
 struct SharedMockProvider {

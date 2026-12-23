@@ -8,6 +8,7 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 // Six descriptor domains share this target, so the cases stay in a module each
 // rather than being `include!`d into one namespace: each declares its own
 // `setup_world`.
+mod body;
 mod gravity;
 mod physics;
 mod rigidbody;

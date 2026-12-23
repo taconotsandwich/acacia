@@ -72,16 +72,6 @@ fn web_bridge_layout(size: u32, align: u32) -> Option<std::alloc::Layout> {
     std::alloc::Layout::from_size_align(size as usize, align.max(1) as usize).ok()
 }
 
-fn apply_project_name(app: &mut App, config: &RuntimeConfig) {
-    if config.project_name.is_empty() {
-        return;
-    }
-    tracing::info!("starting Acacia project '{}'", config.project_name);
-    if let Some(window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
-        window.title = config.project_name.clone();
-    }
-}
-
 async fn build_web_app(
     config: RuntimeConfig,
     catalog: acacia_loader::BinaryCatalog,
@@ -142,7 +132,9 @@ async fn build_web_app(
             plugins::render::add_platform_plugins_after_gpu(app, config);
         }
         acacia_engine_identity::report_runtime(&config.engine_identity);
-        apply_project_name(app, config);
+        if !config.project_name.is_empty() {
+            tracing::info!("starting Acacia project '{}'", config.project_name);
+        }
         #[cfg(feature = "acacia-persistence")]
         configure_persistence(
             app,
@@ -159,6 +151,7 @@ async fn build_web_app(
                 settings_report.summary()
             )));
         }
+        crate::apply_window_settings(&mut app.world, &config.project_name);
         configure_fixed_timestep(app, &config.engine_packages).map_err(|error| RuntimeError::Web(error.to_string()))?;
         plugins::base::start_audio_output(app, config);
 

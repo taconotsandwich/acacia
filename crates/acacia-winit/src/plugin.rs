@@ -1,8 +1,8 @@
 use acacia_app::plugin::Plugin;
 use acacia_app::{App, PlayerSettings, Time};
 use acacia_window::{
-    CurrentRenderWindow, WindowAccessibility, WindowCommands, WindowDescriptor, WindowEvents, WindowInputFrames,
-    WindowState, WindowTheme, Windows,
+    CurrentRenderWindow, WindowAccessibility, WindowCommands, WindowEvents, WindowInputFrames, WindowState,
+    WindowTheme, Windows,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -22,22 +22,11 @@ impl Plugin for WinitPlugin {
         }
         let config = app.world.resource::<PlayerSettings>().clone();
         app.add_resource(crate::pointer::capabilities());
-        let primary_state = WindowState::from_descriptor(&WindowDescriptor {
-            title: "Acacia".to_string(),
-            width: config.default_width,
-            height: config.default_height,
-            resizable: config.resizable,
-            transparent: config.transparent,
-            decorations: config.decorations,
-            click_through: config.click_through,
-            fit_primary_monitor: config.fit_primary_monitor,
-            always_on_top: config.always_on_top,
-            fullscreen: config.fullscreen_mode,
-            vsync: config.vsync,
-            cursor_visible: config.default_cursor_visible,
-            cursor_grab: config.default_cursor_lock_mode,
-            theme: WindowTheme::System,
-        });
+        let primary_state = WindowState::from_descriptor(&acacia_window::engine::player_window_descriptor(
+            &config,
+            "Acacia".to_string(),
+            WindowTheme::System,
+        ));
         app.add_resource(Windows::from_primary(primary_state.clone()));
         app.add_resource(primary_state);
         app.add_resource(CurrentRenderWindow::default());

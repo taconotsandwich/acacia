@@ -384,19 +384,25 @@ pub(crate) unsafe fn write_entities_out(
     StatusCode::Ok
 }
 
-pub(crate) fn ui_error_status(err: UICommandError) -> StatusCode {
-    let (msg, status) = match err {
-        UICommandError::UnknownElement => ("UI element or canvas not found", StatusCode::EntityDead),
-        UICommandError::StaleGeneration => ("UI element handle is stale", StatusCode::EntityDead),
-        UICommandError::WrongValueKind => ("UI value kind is incompatible with target", StatusCode::InvalidArgument),
-        UICommandError::PropertyNotWritable => ("UI property is not writable", StatusCode::InvalidArgument),
-        UICommandError::TopologyMutation => ("UI topology mutation is invalid", StatusCode::InvalidArgument),
-        UICommandError::TransactionRejected => ("UI transaction rejected", StatusCode::InvalidArgument),
-        UICommandError::UnknownProperty => ("unknown UI property", StatusCode::InvalidArgument),
-        UICommandError::PropertyNotReadable => ("UI property is not readable", StatusCode::InvalidArgument),
-    };
-    set_last_error(msg);
-    status
+/// The status `err` crosses the C ABI as, leaving its message in the last
+/// error buffer.
+pub fn ui_error_status(err: UICommandError) -> StatusCode {
+    set_last_error(&err.to_string());
+    match err {
+        UICommandError::UnknownElement | UICommandError::StaleGeneration => StatusCode::EntityDead,
+        UICommandError::WrongValueKind
+        | UICommandError::PropertyNotWritable
+        | UICommandError::TopologyMutation
+        | UICommandError::UnknownProperty
+        | UICommandError::PropertyNotReadable
+        | UICommandError::UnknownBinding
+        | UICommandError::UnknownCollection
+        | UICommandError::UnknownField
+        | UICommandError::DuplicateKey
+        | UICommandError::MissingKey
+        | UICommandError::ParentCycle
+        | UICommandError::EmptyEventType => StatusCode::InvalidArgument,
+    }
 }
 
 pub(crate) fn codec_error_status(err: UICodecError) -> StatusCode {

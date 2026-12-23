@@ -3,9 +3,8 @@ use super::*;
 #[test]
 fn set_and_get_rigidbody_round_trip() {
     let mut world = setup_world();
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-
         let rb = FfiRigidbody3D {
             gravity_scale: 2.0,
             linear_damping: 0.5,

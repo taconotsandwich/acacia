@@ -59,7 +59,9 @@ pub(super) fn apply_clipboard_frame(
         }
         // A field that cannot be changed has nothing to ask the platform for,
         // so it never opens a request it would have to throw away.
-        Some(UIInputClipboardIntent::Paste) if !controls::text_field_policy(world, state, control).read_only => {
+        Some(UIInputClipboardIntent::Paste)
+            if !controls::text_field_policy(UIWorldViews::new(world).tree(state), state, control).read_only =>
+        {
             let request = frames.read_clipboard_text(window, commands);
             state.pending_paste = Some(UIPendingPaste { control, request });
         }

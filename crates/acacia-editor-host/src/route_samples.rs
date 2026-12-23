@@ -1,13 +1,11 @@
 //! One representative request per host-bound route, and the masking that makes
 //! two independently built sessions' answers comparable.
 //!
-//! Two crates drive the same table against two transports: the session-thread
-//! differential in this crate, and the NDJSON differential in
-//! `acacia-editor-cli`. Copying the sample builder into both would let a route
-//! that gains an argument keep passing on one side while it is quietly skipped
-//! on the other, so the table is built once, here, and both read it. Nothing in
-//! this module is on a production path; it is compiled for this crate's own
-//! tests and behind `route-samples` for the CLI's.
+//! The session-thread differential in this crate drives every host route the
+//! crate links; package editor crates' routes are not among them. The NDJSON
+//! workflow test in `acacia-editor-cli` masks its answers the same way.
+//! Nothing in this module is on a production path; it is compiled for this
+//! crate's own tests and behind `route-samples` for the CLI's.
 
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::routes::{ROUTE_GROUPS, RouteSpec};

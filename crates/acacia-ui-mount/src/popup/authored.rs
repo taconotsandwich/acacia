@@ -56,22 +56,17 @@ pub(crate) fn is_auto_popover(view: UITreeView<'_, '_>, node: Entity) -> bool {
     matches!(view.value(node, POPOVER).map(str::trim), Some("" | "auto"))
 }
 
+/// How `node` behaves by its kind when it opens, whatever its `closedby`.
 pub fn behavior(view: UITreeView<'_, '_>, node: Entity) -> UIPopupBehavior {
     behavior_with_modal(view, node, false)
 }
 
+/// [`behavior`] of `node` opened as a modal popup.
 pub fn modal_behavior(view: UITreeView<'_, '_>, node: Entity) -> UIPopupBehavior {
     behavior_with_modal(view, node, true)
 }
 
 fn behavior_with_modal(view: UITreeView<'_, '_>, node: Entity, modal: bool) -> UIPopupBehavior {
-    if let Some((dismiss_on_click_away, dismiss_on_escape)) = closed_by(view, node) {
-        return UIPopupBehavior {
-            modal,
-            dismiss_on_click_away,
-            dismiss_on_escape,
-        };
-    }
     let (dismiss_on_click_away, dismiss_on_escape) = match tag(view, node) {
         Some(UIPopupTag::Popover) if is_auto_popover(view, node) => (true, true),
         Some(UIPopupTag::Popover) => (false, false),
@@ -86,12 +81,20 @@ fn behavior_with_modal(view: UITreeView<'_, '_>, node: Entity, modal: bool) -> U
     }
 }
 
-fn closed_by(view: UITreeView<'_, '_>, node: Entity) -> Option<(bool, bool)> {
-    match view.value(node, CLOSED_BY)?.trim() {
-        "any" => Some((true, true)),
-        "closerequest" => Some((false, true)),
-        "none" => Some((false, false)),
-        _ => None,
+/// `behavior` closed by what `node`'s `closedby` states, when it states one.
+/// It is read when something asks the popup to close, so a change takes effect
+/// while the popup is up (HTML §4.11.4, the computed closed-by state).
+pub fn closed_by(view: UITreeView<'_, '_>, node: Entity, behavior: UIPopupBehavior) -> UIPopupBehavior {
+    let (dismiss_on_click_away, dismiss_on_escape) = match view.value(node, CLOSED_BY).map(str::trim) {
+        Some("any") => (true, true),
+        Some("closerequest") => (false, true),
+        Some("none") => (false, false),
+        _ => return behavior,
+    };
+    UIPopupBehavior {
+        modal: behavior.modal,
+        dismiss_on_click_away,
+        dismiss_on_escape,
     }
 }
 

@@ -30,7 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `file` | `NodeFile`, `NodeData`, `transforms`, `metadata`, `fields`, reference tables (`SerializedReferenceError`), `stable_node_uuid`, `stable_component_payload` and `ComponentPayloadError` |
+| `file` | `NodeFile`, `NodeData`, `UI_DOCUMENT_COMPONENT`, `transforms`, `metadata`, `fields`, reference tables (`SerializedReferenceError`), `stable_node_uuid`, `stable_component_payload` and `ComponentPayloadError` |
 | `binary` | Packed format; `read`, `write` (`authoring`), `layout`, `read_layout`, `read_fault`, `entries`, `value_intern`, `references` (`node-references`), `scripts` |
 | `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup` with `OptionalEntityRefField` and `OptionalCurveField` (a scalar `Curve` in its serde table, absent when unset), the derive's registration glue |
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
@@ -39,7 +39,7 @@ Package: `acacia-core`. Zone: runtime.
 | `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, `NodeRole` (the roles a node and its children are in), console, the `Spline2D`/`Spline3D` descriptors and, in `plugin::splines`, the public 2D point table codec (`spline_point2d_fields`, `encode_spline_point2d`, `decode_spline_point2d`) for a component that saves points as a `Spline2D` does |
 | `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy`; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
-| `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, three-way merge, descriptor-id form, skeleton reads |
+| `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing; the three-way merge, which writes the files' own text and marks every disagreement; descriptor-id form; skeleton reads |
 | `reference_persistence` (`managed-scripting`) | Script reference tables |
 | `engine`, `src/script.rs` | Cross-crate `NodeDimension` wire/serialized conversions; opt-in script API re-exports |
 
@@ -100,10 +100,10 @@ decodes each component through the registry, and runs the
    `loaded_node_system` run drops roots that died or left the file and
    unloads a file left with none. A copy made at the root keeps its
    source's owner, and no copy is a loaded root.
-9. Scene readiness waits only on assets the asset server owns: the node
-   files' own references and what each `SceneAssetReferences` collector
-   names. A scene never waits on a data asset, whose one owner is the
-   data store that reads it at boot, so no collector names one.
+9. Scene readiness waits only on assets the asset server owns: the
+   references of node files, a UI document's left to the collector of
+   `acacia-ui`, and what `SceneAssetReferences` collectors name. None
+   names a data asset: the data store that owns it reads it at boot.
 
 ## Dependencies
 
@@ -112,7 +112,7 @@ decodes each component through the registry, and runs the
   all without default features, and `acacia-derive`; `acacia-script-fields` with
   `scripting`, `acacia-console` with `console`, `acacia-paths` with
   `authoring`. External: `glam`, `serde`, `thiserror`, `tracing`, `uuid`,
-  `xxhash-rust`; `serde_json` and `toml` with `authoring`.
+  `xxhash-rust`; `serde_json`, `toml` and `toml_edit` with `authoring`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
   keeps the editor crates out of this crate's dependency closure.
 - Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)

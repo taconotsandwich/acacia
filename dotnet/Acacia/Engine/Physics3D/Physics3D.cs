@@ -9,6 +9,7 @@ public static class Physics3D
     private static bool _debugDraw;
     private static PhysicsDebugFlags _debugFlags = PhysicsDebugFlags.ColliderShapes;
 
+    /// <summary>Read or write the 3D gravity vector.</summary>
     public static Vector3 Gravity
     {
         get
@@ -16,20 +17,19 @@ public static class Physics3D
             unsafe
             {
                 Vec3 gravity;
-                if (NativeMethods.acacia_physics3d_get_gravity((IntPtr)(&gravity)) == StatusCode.Ok)
-                    return new Vector3(gravity.X, gravity.Y, gravity.Z);
+                StatusCode status = NativeMethods.acacia_physics3d_get_gravity((IntPtr)(&gravity));
+                PhysicsGuards.ThrowIfFailed(status, "Failed to read Physics3D.Gravity");
+                return new Vector3(gravity.X, gravity.Y, gravity.Z);
             }
-
-            return ProjectSettings.Get<PhysicsSettings3DAsset>().Gravity;
         }
         set
         {
             value = PhysicsGuards.RequireFinite(value, nameof(value));
-            ProjectSettings.Get<PhysicsSettings3DAsset>().Gravity = value;
             unsafe
             {
                 Vec3 gravity = ToVec3(value);
-                NativeMethods.acacia_physics3d_set_gravity((IntPtr)(&gravity));
+                StatusCode status = NativeMethods.acacia_physics3d_set_gravity((IntPtr)(&gravity));
+                PhysicsGuards.ThrowIfFailed(status, "Failed to set Physics3D.Gravity");
             }
         }
     }
@@ -413,7 +413,8 @@ public static class Physics3D
         get => _debugDraw;
         set
         {
-            NativeMethods.acacia_physics_debug_set_enabled(value ? (byte)1 : (byte)0);
+            StatusCode status = NativeMethods.acacia_physics_debug_set_enabled(value ? (byte)1 : (byte)0);
+            PhysicsGuards.ThrowIfFailed(status, "Failed to set Physics3D.DebugDraw");
             _debugDraw = value;
         }
     }
@@ -424,7 +425,8 @@ public static class Physics3D
         get => _debugFlags;
         set
         {
-            NativeMethods.acacia_physics_debug_set_flags((uint)value);
+            StatusCode status = NativeMethods.acacia_physics_debug_set_flags((uint)value);
+            PhysicsGuards.ThrowIfFailed(status, "Failed to set Physics3D.DebugFlags");
             _debugFlags = value;
         }
     }

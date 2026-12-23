@@ -10,8 +10,9 @@
 //! the editor runtime for in-process play. The headless CLI has no authored UI
 //! and must not reach the script runtime at all.
 
-use std::{env, path::Path, process::Command};
+use std::{collections::BTreeSet, env, path::Path, process::Command};
 
+use acacia_engine_packages::{EnginePackageSpec, catalog};
 use cargo_metadata::MetadataCommand;
 
 /// The script runtime a project's scripts link against.
@@ -294,6 +295,86 @@ fn play_child_project_tests_do_not_force_optional_project_switches() {
         "{PLAY_CHILD} with project-tests and switches off must not activate \
          acacia-runtime/input-maps:\n{runtime_tree}"
     );
+}
+
+/// The `acacia-runtime` features a project's `[build.features]` turns off, with
+/// the crate and feature each one compiles in.
+const SWITCHED_FEATURES: &[(&str, &str, &str)] = &[
+    ("submit-validation", "acacia-gpu", "submit-validation"),
+    ("submit-validation", "acacia-rhi-ash", "submit-validation"),
+    ("runtime-codecs", "acacia-image", "codecs"),
+    ("platform-accessibility", "acacia-winit", "accessibility"),
+    ("linux-x11", "acacia-winit", "x11"),
+    ("linux-wayland", "acacia-winit", "wayland"),
+    ("linux-decorations", "acacia-winit", "wayland-decorations"),
+];
+
+#[test]
+fn a_game_with_every_package_leaves_the_switched_off_features_out() {
+    let root = workspace_root();
+    let runtime = package_features(|package| package.runtime_features);
+    let facade = package_features(|package| package.facade_features);
+
+    // The control runs first: with the switches on, the same graph shows what
+    // each one compiles in, or the assertion below sees nothing.
+    let mut switched_on = runtime.clone();
+    switched_on.extend(SWITCHED_FEATURES.iter().map(|(switch, ..)| *switch));
+    let control = linux_features(&root, "acacia-runtime", &switched_on);
+    for &(switch, dependency, feature) in SWITCHED_FEATURES {
+        assert!(
+            control.contains(&(dependency.to_string(), feature.to_string())),
+            "acacia-runtime with {switch} must compile {dependency} with {feature}"
+        );
+    }
+
+    let mut rust_scripts = facade;
+    rust_scripts.extend(["std", "script"]);
+    for (package, features) in [("acacia-runtime", runtime), ("acacia", rust_scripts)] {
+        let compiled = linux_features(&root, package, &features);
+        for &(switch, dependency, feature) in SWITCHED_FEATURES {
+            assert!(
+                !compiled.contains(&(dependency.to_string(), feature.to_string())),
+                "{package} compiles {dependency} with {feature} for a game that switched {switch} \
+                 off: every dependency on {dependency} needs `default-features = false`"
+            );
+        }
+    }
+}
+
+/// The features every engine package turns on in one of a game's crates.
+fn package_features(features: fn(&EnginePackageSpec) -> &'static [&'static str]) -> Vec<&'static str> {
+    catalog().iter().flat_map(features).copied().collect()
+}
+
+/// Every crate of a Linux game's graph from `package`, without defaults, with
+/// each feature it is compiled with.
+fn linux_features(root: &Path, package: &str, features: &[&str]) -> BTreeSet<(String, String)> {
+    let tree = cargo_tree(
+        root,
+        package,
+        &[
+            "--target",
+            "x86_64-unknown-linux-gnu",
+            "--no-default-features",
+            "--features",
+            &features.join(","),
+            "--prefix",
+            "none",
+            "--format",
+            "{p}|{f}",
+        ],
+    );
+    tree.lines()
+        .filter_map(|line| line.split_once('|'))
+        .flat_map(|(package, features)| {
+            let name = package.split_whitespace().next().unwrap_or_default();
+            // The mark of a crate the tree has shown already.
+            let features = features.trim_end_matches(" (*)");
+            features
+                .split(',')
+                .map(move |feature| (name.to_string(), feature.to_string()))
+        })
+        .collect()
 }
 
 fn cargo_feature_tree(root: &Path, package: &str, features: &str, target: &str) -> String {

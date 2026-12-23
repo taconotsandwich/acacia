@@ -67,6 +67,7 @@ include!("events.rs");
 include!("queries.rs");
 include!("layers.rs");
 include!("enablement.rs");
+include!("unbuilt_bodies.rs");
 
 #[test]
 fn inspection_provider_captures_2d_bodies_colliders_joints_and_step_stats() {

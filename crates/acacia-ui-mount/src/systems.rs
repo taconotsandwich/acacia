@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::ops::Deref;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Rect};
 use acacia_ecs::{Borrow, Resource, World};
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEventId, UIEventKey, UIEventPhase,
@@ -251,8 +251,13 @@ pub fn ui_frame_context(world: &World) -> impl Deref<Target = UIFrameContext> + 
 /// rectangle on any window and answers nothing, which is the same answer the
 /// pointer path gives it, and so does a node the layout has not placed.
 pub fn node_window_rect(world: &World, state: &crate::mounted::MountedUIInstance, node: Entity) -> Option<[f32; 4]> {
-    let layout = state.layout_rect(world, node)?;
-    let (placement, (layout_width, layout_height)) = canvas_window_frame(world, state)?;
+    window_rect(state.layout_rect(world, node)?, canvas_window_frame(world, state)?)
+}
+
+/// `layout`, a box in canvas space, on the window [`canvas_window_frame`]
+/// places the canvas on.
+pub fn window_rect(layout: Rect, (placement, layout_size): ([f32; 4], (f32, f32))) -> Option<[f32; 4]> {
+    let (layout_width, layout_height) = layout_size;
     if layout_width <= 0.0 || layout_height <= 0.0 {
         return None;
     }

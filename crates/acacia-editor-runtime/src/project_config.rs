@@ -43,6 +43,11 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
     Ok(manifest)
 }
 
+/// The project's name, which titles the game's window.
+pub(super) fn project_name(project_root: &Path) -> Result<String, PlayError> {
+    Ok(load_manifest(project_root, "the game's window")?.project.name)
+}
+
 /// The engine packages the project enables, with every package they require.
 pub(super) fn engine_packages(project_root: &Path) -> Result<Vec<String>, PlayError> {
     let manifest = load_manifest(project_root, "the player's packages")?;

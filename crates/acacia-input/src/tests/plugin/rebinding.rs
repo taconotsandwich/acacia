@@ -427,3 +427,33 @@ usage="Submit"
     input.reset_binding(&slot).unwrap();
     assert!(!input.binding_is_overridden(&slot).unwrap());
 }
+
+#[test]
+fn the_ui_hides_a_captured_control_until_its_release() {
+    let enter = std::collections::BTreeSet::from(["Keyboard/Enter".to_owned()]);
+    let none = std::collections::BTreeSet::new();
+    let hidden = |input: &InputState| {
+        let captured = input.ui_captured_controls();
+        (
+            captured.held.into_iter().collect::<std::collections::BTreeSet<_>>(),
+            captured.pressed.into_iter().collect::<std::collections::BTreeSet<_>>(),
+        )
+    };
+    let press = |pressed| vec![make_event("Keyboard/Enter", InputValue::Bool(pressed))];
+    let mut input = u5_resource();
+    let jump = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
+    start_u5_rebind(&mut input, jump);
+
+    poll_button_events(&mut input, press(true));
+    assert_eq!(hidden(&input), (none.clone(), enter.clone()));
+    poll_button_events(&mut input, vec![]);
+    assert_eq!(hidden(&input), (enter.clone(), none.clone()));
+    poll_button_events(&mut input, press(false));
+    assert_eq!(
+        hidden(&input),
+        (enter, none.clone()),
+        "the frame that lets go still has the release to hide"
+    );
+    poll_button_events(&mut input, press(true));
+    assert_eq!(hidden(&input), (none.clone(), none));
+}

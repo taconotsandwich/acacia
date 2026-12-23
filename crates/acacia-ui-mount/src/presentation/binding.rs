@@ -105,7 +105,11 @@ impl UIBindingValue {
         }
     }
 
-    pub fn unwritable(&self) -> Option<UICommandError> {
+    /// Whether a slot or field of `kind` can hold this value.
+    pub(crate) fn check_as(&self, kind: UIBindingKind) -> Result<(), UICommandError> {
+        if self.kind() != Some(kind) {
+            return Err(UICommandError::WrongValueKind);
+        }
         let refused = match self {
             Self::Value(Value::Float(value)) => !value.is_finite(),
             Self::Value(Value::Int(value)) => *value < 0,
@@ -116,7 +120,10 @@ impl UIBindingValue {
                 .enumerate()
                 .any(|(position, key)| keys[position + 1..].contains(key)),
         };
-        refused.then_some(UICommandError::WrongValueKind)
+        if refused {
+            return Err(UICommandError::WrongValueKind);
+        }
+        Ok(())
     }
 }
 
@@ -130,7 +137,10 @@ pub fn presentation_binding(
     state: &MountedUIInstance,
     binding: UIBindingId,
 ) -> Result<Option<UIBindingValue>, UICommandError> {
-    let (slot, _) = slot_of(state, binding)?;
+    let (slot, _) = state
+        .declarations
+        .binding_slot(binding)
+        .ok_or(UICommandError::UnknownBinding)?;
     Ok(state.bindings[slot as usize].clone())
 }
 
@@ -151,8 +161,7 @@ pub fn apply_presentation_bindings(
 ) -> Result<bool, UICommandError> {
     let mut staged: Vec<(u32, UIBindingValue)> = Vec::with_capacity(updates.len());
     for update in updates {
-        let slot =
-            validate(world, state, update.binding, &update.value).map_err(|_| UICommandError::TransactionRejected)?;
+        let slot = validate(world, state, update.binding, &update.value)?;
         match staged.iter_mut().find(|(known, _)| *known == slot) {
             Some(entry) => entry.1 = update.value.clone(),
             None => staged.push((slot, update.value.clone())),
@@ -166,28 +175,26 @@ pub fn apply_presentation_bindings(
     Ok(changed)
 }
 
-fn slot_of(state: &MountedUIInstance, binding: UIBindingId) -> Result<(u32, UIBindingKind), UICommandError> {
-    state
-        .binding_slot(binding)
-        .map(|(index, slot)| (index, slot.kind))
-        .ok_or(UICommandError::UnknownElement)
-}
-
 pub(crate) fn validate_slot(
     world: &World,
     state: &MountedUIInstance,
     slot: u32,
     value: &UIBindingValue,
 ) -> Result<(), UICommandError> {
-    let Some(declared) = state.binding_slots.get(slot as usize) else {
-        return Err(UICommandError::UnknownElement);
+    let Some(declared) = state.declarations.binding_slots.get(slot as usize) else {
+        return Err(UICommandError::UnknownBinding);
     };
-    if value.kind() != Some(declared.kind) {
-        return Err(UICommandError::WrongValueKind);
-    }
-    if let Some(refusal) = value.unwritable() {
-        return Err(refusal);
-    }
+    value.check_as(declared.kind)?;
+    check_bound(world, state, slot, value)
+}
+
+/// Whether every element `slot` drives takes `value` as it stands.
+fn check_bound(
+    world: &World,
+    state: &MountedUIInstance,
+    slot: u32,
+    value: &UIBindingValue,
+) -> Result<(), UICommandError> {
     for bound in state.bindings_of(slot) {
         writable(world, state, bound.element, bound.target)?;
         if let UIBindingTarget::Property(property) = bound.target {
@@ -203,8 +210,8 @@ fn validate(
     binding: UIBindingId,
     value: &UIBindingValue,
 ) -> Result<u32, UICommandError> {
-    let (slot, _) = slot_of(state, binding)?;
-    validate_slot(world, state, slot, value)?;
+    let slot = state.declarations.check_binding(binding, value)?;
+    check_bound(world, state, slot, value)?;
     Ok(slot)
 }
 

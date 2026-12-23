@@ -3,7 +3,7 @@
 use super::*;
 
 const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
-const KEYDOWN: (UIEventId, UIEventPhase) = (UIEventId::Key, UIEventPhase::Start);
+pub(super) const KEYDOWN: (UIEventId, UIEventPhase) = (UIEventId::Key, UIEventPhase::Start);
 const SUBMIT: (UIEventId, UIEventPhase) = (UIEventId::Submit, UIEventPhase::End);
 const RESET: (UIEventId, UIEventPhase) = (UIEventId::Reset, UIEventPhase::End);
 const COMMAND: (UIEventId, UIEventPhase) = (UIEventId::Command, UIEventPhase::End);
@@ -29,13 +29,13 @@ input, button { display: block; width: 60px; height: 20px; }
 const ON_BOX: [f32; 2] = [10.0, 10.0];
 
 /// The sequence the next action published takes.
-fn cursor(world: &World) -> u64 {
+pub(super) fn cursor(world: &World) -> u64 {
     world.resource::<acacia_events::EngineEventQueue>().next_cursor()
 }
 
 /// Where each record of `what` published since `from` was delivered, and
 /// its sequence.
-fn records(world: &World, from: u64, what: (UIEventId, UIEventPhase)) -> Vec<(Entity, u64)> {
+pub(super) fn records(world: &World, from: u64, what: (UIEventId, UIEventPhase)) -> Vec<(Entity, u64)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
@@ -106,7 +106,8 @@ fn listen_once(
     });
 }
 
-fn cancel_next(
+/// Cancel the next `what` that `node` hears.
+pub(super) fn cancel_next(
     world: &mut World,
     canvas: acacia_core::Entity,
     node: Entity,

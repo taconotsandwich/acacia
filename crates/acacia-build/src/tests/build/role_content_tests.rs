@@ -1,6 +1,7 @@
 // A role packs only the asset types its runtime loads: a dedicated server has
-// no input, so its catalog carries no input action maps, while the client
-// build of the same project keeps every asset.
+// no input and plays no sprite animation, so its catalog carries no input
+// action maps and no sprite animation clips, while the client build of the
+// same project keeps every asset.
 
 #[cfg(all(feature = "acacia-input", feature = "acacia-tilemap", feature = "acacia-physics2d"))]
 mod role_content {
@@ -10,9 +11,11 @@ mod role_content {
     const TEXTURE_TYPE: &str = "acacia.image.texture";
     const TILESET_TYPE: &str = "acacia.tilemap.tileset";
     const ATLAS_TYPE: &str = "acacia.render2d.textureatlas";
+    const SPRITE_CLIP_TYPE: &str = "acacia.animation2d.spriteanimationclip";
     const NODE_ASSET_TYPE: &str = "acacia.node.nodeasset";
 
-    const ALL_PACKAGES: &str = "[\"acacia-input\", \"acacia-rendering2d\", \"acacia-tilemap\", \"acacia-physics2d\"]";
+    const ALL_PACKAGES: &str = "[\"acacia-input\", \"acacia-rendering2d\", \"acacia-animation2d\", \
+                                \"acacia-tilemap\", \"acacia-physics2d\"]";
 
     struct FixtureAsset {
         id: AssetId,
@@ -68,6 +71,7 @@ path = "Keyboard/Space"
             FixtureAsset::new("textures/hero.png", TEXTURE_TYPE, "image"),
             FixtureAsset::new("tiles/ground.acaciadata", TILESET_TYPE, "acaciadata"),
             FixtureAsset::new("tiles/ground.atlas", ATLAS_TYPE, "acaciadata"),
+            FixtureAsset::new("sprites/walk.acaciadata", SPRITE_CLIP_TYPE, "acaciadata"),
         ]
     }
 
@@ -168,7 +172,10 @@ path = "Keyboard/Space"
         let (client_ctx, client_result) = build_project(client_dir.path(), RuntimeRole::Client, ALL_PACKAGES, &assets);
         client_result.unwrap();
         let client = cataloged_types(&catalog_of(&client_ctx), &assets);
-        assert_eq!(client, vec![INPUT_MAP_TYPE, TEXTURE_TYPE, TILESET_TYPE, ATLAS_TYPE]);
+        assert_eq!(
+            client,
+            vec![INPUT_MAP_TYPE, TEXTURE_TYPE, TILESET_TYPE, ATLAS_TYPE, SPRITE_CLIP_TYPE]
+        );
 
         let server_dir = tempfile::tempdir().unwrap();
         let (server_ctx, server_result) = build_project(server_dir.path(), RuntimeRole::Server, ALL_PACKAGES, &assets);

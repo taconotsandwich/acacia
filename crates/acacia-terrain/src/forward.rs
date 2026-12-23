@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use acacia_core::CompareFunction;
@@ -14,7 +14,7 @@ use acacia_rhi::{
     BlendState, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
     PrimitiveTopology, StencilState, TextureFormat,
 };
-use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
+use acacia_shader::{ShaderError, ShaderLibrary, TargetPipelines, VariantKey};
 
 use crate::render::{TerrainPassKind, draw_terrain_passes};
 use crate::render_resources::TerrainRenderResources;
@@ -129,12 +129,13 @@ struct ForwardLayouts<'a> {
     variant: LightingVariant,
 }
 
-type PipelineCache = HashMap<(TextureFormat, GpuBindGroupLayoutId, GpuBindGroupLayoutId), Option<RenderPipeline>>;
+/// The colour format and the camera and lighting layouts a pass draws with.
+type ForwardTarget = (TextureFormat, GpuBindGroupLayoutId, GpuBindGroupLayoutId);
 
 pub(crate) struct TerrainForwardPipeline {
     shader: ShaderModule,
     shadowed_package: ShaderArtifactPackage,
-    pipelines: Mutex<PipelineCache>,
+    pipelines: Mutex<TargetPipelines<ForwardTarget, RenderPipeline>>,
 }
 
 impl TerrainForwardPipeline {
@@ -155,7 +156,7 @@ impl TerrainForwardPipeline {
                     BTreeSet::from(["TERRAIN_FORWARD".to_owned(), "HAS_SHADOWS".to_owned()]),
                 ))?
                 .clone(),
-            pipelines: Mutex::new(HashMap::new()),
+            pipelines: Mutex::default(),
         })
     }
 
@@ -167,14 +168,11 @@ impl TerrainForwardPipeline {
         format: TextureFormat,
     ) -> Option<RenderPipeline> {
         let mut pipelines = self.pipelines.lock().unwrap_or_else(|error| error.into_inner());
-        pipelines
-            .entry((format, layouts.camera_key, layouts.lighting_key))
-            .or_insert_with(|| {
-                self.create_pipeline(gpu, terrain, layouts, format)
-                    .inspect_err(|error| tracing::error!(%error, "failed to build a terrain forward pipeline"))
-                    .ok()
-            })
-            .clone()
+        pipelines.get_or_build(
+            (format, layouts.camera_key, layouts.lighting_key),
+            || self.create_pipeline(gpu, terrain, layouts, format),
+            |error| tracing::error!(%error, "failed to build a terrain forward pipeline"),
+        )
     }
 
     fn create_pipeline(

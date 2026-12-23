@@ -18,6 +18,7 @@ use acacia_ui_api::ids::UIPointerId;
 use acacia_ui_api::input::{UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerType, UIWheelDeltaMode};
 use acacia_ui_api::navigation::UIFocusDirection;
 
+use crate::captured_controls::without_captured_controls;
 use crate::input_types::{
     UIInputClipboardIntent, UIInputComposition, UIInputHistoryStep, UIInputKeyStep, UIInputKeyTransition,
     UIInputPointerFrame, UIInputPointerStep, UIInputRay, UIInputStepOp, UIInputTextEditKeys, UIInputTextEvent,
@@ -171,8 +172,11 @@ pub(crate) fn build_frames_with_input(
     let target_window_for_gamepad = feed_windows.first().map(|w| w.window).unwrap_or(0);
     let time = input.time;
 
+    let captured = input.ui_captured_controls();
+
     let mut frames = Vec::with_capacity(feed_windows.len());
     for win in feed_windows {
+        let win = &*without_captured_controls(win, &captured, input);
         if win.focus_lost {
             input.reset_window_click_streaks(win.window);
         }

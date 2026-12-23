@@ -7,24 +7,51 @@ use crate::ids::{UIBindingId, UICollectionFieldId};
 
 ui_enum! {
     /// Why a DOM or presentation operation was refused.
-    #[derive(serde::Serialize, serde::Deserialize)]
+    #[derive(thiserror::Error, serde::Serialize, serde::Deserialize)]
     pub enum UICommandError {
         /// No mounted element has that identity.
+        #[error("UI element or canvas not found")]
         UnknownElement = 0,
         /// The slot was reused by a later mount.
+        #[error("UI element handle is stale")]
         StaleGeneration = 1,
         /// The target does not accept a value of that kind.
+        #[error("UI value kind is incompatible with target")]
         WrongValueKind = 2,
         /// The property is not writable from a presentation surface.
+        #[error("UI property is not writable")]
         PropertyNotWritable = 3,
         /// The command would have mutated authored topology improperly.
+        #[error("UI topology mutation is invalid")]
         TopologyMutation = 4,
-        /// The whole transaction was rejected and nothing was applied.
-        TransactionRejected = 5,
         /// No property has that identifier.
-        UnknownProperty = 6,
+        #[error("unknown UI property")]
+        UnknownProperty = 5,
         /// The property cannot be read from a presentation surface.
-        PropertyNotReadable = 7,
+        #[error("UI property is not readable")]
+        PropertyNotReadable = 6,
+        /// The document declares no binding of that name.
+        #[error("unknown UI binding")]
+        UnknownBinding = 7,
+        /// The document declares no collection of that name.
+        #[error("unknown UI collection")]
+        UnknownCollection = 8,
+        /// The collection declares no field of that name.
+        #[error("unknown UI collection field")]
+        UnknownField = 9,
+        /// Two records share one key, or one record names a field twice.
+        #[error("UI collection key or record field is given twice")]
+        DuplicateKey = 10,
+        /// No record has that key where the write needs one: the record to
+        /// change, its parent, or the sibling it goes after.
+        #[error("UI collection has no record with that key")]
+        MissingKey = 11,
+        /// A record would be its own ancestor.
+        #[error("UI collection record is its own ancestor")]
+        ParentCycle = 12,
+        /// An event listener names no event type.
+        #[error("UI event type is empty")]
+        EmptyEventType = 13,
     }
 }
 

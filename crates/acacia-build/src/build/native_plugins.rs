@@ -4,6 +4,7 @@ use std::{
 };
 
 use acacia_asset::RuntimeRole;
+use acacia_engine_packages::ResolvedEnginePackages;
 use acacia_file_lock::FileLock;
 use acacia_project::native_plugins::{
     PrebuiltNativePlugin, prebuilt_native_plugins, resolve_native_plugins_for_target,
@@ -16,6 +17,8 @@ use crate::platform::{BuildProfile, TargetPlatform};
 use super::{
     BuildContext, BuildError, project_play::inspect_project_scripts, runtime_toolchain::configure_runtime_build_env,
 };
+
+const RUST_SCRIPTING_PACKAGE: &str = "acacia-script-rs";
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), BuildError> {
     let _span = tracing::info_span!(
@@ -30,16 +33,11 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
     ctx.native_plugin_script_manifests.clear();
     ctx.embedded_native_plugins.clear();
     ctx.host_plugins.clear();
-    let rust_scripting_product = ctx
-        .engine_packages
-        .enabled()
-        .iter()
-        .any(|package| package == "acacia-script-rs");
-    if rust_scripting_product && ctx.target == TargetPlatform::Web {
-        validate_rust_script_product(true, ctx.target, ctx.role, 0)?;
+    let rust_scripting_product = ctx.engine_packages.contains(RUST_SCRIPTING_PACKAGE);
+    if ctx.target == TargetPlatform::Web || ctx.manifest.native_plugins.is_empty() {
+        validate_rust_script_product(&ctx.engine_packages, ctx.target, ctx.role, 0)?;
     }
     if ctx.manifest.native_plugins.is_empty() {
-        validate_rust_script_product(rust_scripting_product, ctx.target, ctx.role, 0)?;
         eprintln!("  no native plugins declared, skipping");
         return Ok(());
     }
@@ -114,7 +112,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
             }
         })
         .count();
-    validate_rust_script_product(rust_scripting_product, ctx.target, ctx.role, script_host_count)?;
+    validate_rust_script_product(&ctx.engine_packages, ctx.target, ctx.role, script_host_count)?;
 
     let script_plugins = plugins
         .iter()
@@ -150,6 +148,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
                 key: key.clone(),
                 package_name: package_name.to_string(),
                 crate_dir: plugin_crate_dir,
+                engine_root: plugin.engine_root.clone(),
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
                 tests_feature: plugin.declared.declares_test_feature(),
                 features: plugin.declared.features.clone(),
@@ -262,17 +261,27 @@ fn prebuilt_plugins(ctx: &BuildContext, target_triple: &str) -> Result<Vec<Prebu
     prebuilt_native_plugins(&ctx.project_dir, &ctx.manifest, target_triple, |_| true).map_err(BuildError::from)
 }
 
+/// Refuse a product whose Rust Scripting package and script plugins disagree.
+///
+/// Only a project that lists the package itself has to bring a script plugin:
+/// another package can require it, as `acacia-editor` does, in a project whose
+/// scripts are all C#.
 pub(super) fn validate_rust_script_product(
-    enabled: bool,
+    packages: &ResolvedEnginePackages,
     target: TargetPlatform,
     role: RuntimeRole,
     script_host_count: usize,
 ) -> Result<(), BuildError> {
+    let enabled = packages.contains(RUST_SCRIPTING_PACKAGE);
     if enabled && target == TargetPlatform::Web {
         return Err(crate::error::HostBuildError::WebRustScriptingUnsupported.into());
     }
     let graph = role.as_str();
-    if enabled && script_host_count == 0 {
+    let requested = packages
+        .requested()
+        .iter()
+        .any(|package| package == RUST_SCRIPTING_PACKAGE);
+    if requested && script_host_count == 0 {
         return Err(crate::error::HostBuildError::RustScriptingRequiresScriptPlugin {
             graph,
             count: script_host_count,

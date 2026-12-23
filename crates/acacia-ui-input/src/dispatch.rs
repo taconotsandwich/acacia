@@ -547,7 +547,7 @@ pub(super) fn route_step(
                             });
                         }
 
-                        let popup_closed_by_escape = popup::dismiss(
+                        let popup_took_escape = popup::dismiss(
                             world,
                             &mut stream.as_mut(),
                             &popups,
@@ -555,7 +555,7 @@ pub(super) fn route_step(
                             keyboard,
                             takes_keys && !field_escape_consumed,
                         );
-                        if popup_closed_by_escape {
+                        if popup_took_escape {
                             answer.any_focused_input = false;
                             answer.candidate_area = None;
                             answer.text_input_purpose = TextInputPurpose::default();
@@ -590,7 +590,7 @@ pub(super) fn route_step(
                                 }
                             }
                         }
-                        if takes_keys && keyboard.cancel && !field_escape_consumed && !popup_closed_by_escape {
+                        if takes_keys && keyboard.cancel && !field_escape_consumed && !popup_took_escape {
                             answer.cancel_unconsumed = true;
                         }
                     });

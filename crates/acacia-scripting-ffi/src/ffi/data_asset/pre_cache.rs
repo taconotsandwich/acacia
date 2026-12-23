@@ -1,11 +1,11 @@
 use std::fmt;
 use std::path::PathBuf;
 
+use acacia_app::settings::{SETTINGS_TYPE_KEY, take_settings_type};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr;
 
 use super::bridge::{load_by_id, load_payload};
-use super::envelope::BinaryTableError;
 
 /// Failure returned by [`pre_cache_acaciadata`], [`pre_cache_project_settings`],
 /// and [`pre_cache_settings_tables`].
@@ -32,9 +32,9 @@ pub enum DataPreCacheError {
         path: PathBuf,
         source: acacia_binary::BinaryError,
     },
-    InspectSettings {
+    InvalidSettingsType {
         path: PathBuf,
-        source: BinaryTableError,
+        source: acacia_app::SettingsError,
     },
     LoadFailed {
         operation: &'static str,
@@ -67,7 +67,7 @@ impl fmt::Display for DataPreCacheError {
                 "project settings '{key}' is in {actual} scope but its provider requires {expected} scope"
             ),
             Self::EncodeSettings { path, source } => write!(f, "failed to encode {}: {source}", path.display()),
-            Self::InspectSettings { path, source } => write!(f, "failed to inspect {}: {source}", path.display()),
+            Self::InvalidSettingsType { path, source } => write!(f, "failed to read {}: {source}", path.display()),
             Self::LoadFailed {
                 operation,
                 identity,
@@ -203,9 +203,9 @@ fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {
 /// configured renderer.
 ///
 /// Each file is cached under `AssetId::from_stable_name("settings://<stem>")`,
-/// the exact id the managed `ProjectSettings.Get<T>()` looks up. Native-only
-/// providers are excluded explicitly; malformed, ambiguous, or failed managed
-/// settings stop boot. Must run after the
+/// the exact id the managed `ProjectSettings.Get<T>()` looks up. Settings no C#
+/// class reads are left out; malformed, ambiguous, or failed managed settings
+/// stop boot. Must run after the
 /// managed runtime is initialized (so the `DataDispatcher` is wired) and before
 /// any consumer reads project settings (the renderer merge, script attach).
 pub fn pre_cache_project_settings(
@@ -217,7 +217,9 @@ pub fn pre_cache_project_settings(
 }
 
 /// Mirror the same decoded settings tables that the host applied natively.
-/// Run after managed registration and before attaching any managed script.
+/// The provider of each file names its C# class, so a file may leave its
+/// `type` out here as it may for the native reader. Run after managed
+/// registration and before attaching any managed script.
 pub fn pre_cache_settings_tables(
     world: &mut acacia_ecs::World,
     files: &[acacia_app::settings::SettingsFile],
@@ -253,24 +255,28 @@ pub fn pre_cache_settings_tables(
                     expected: descriptor.scope.directory_name(),
                 });
             }
-            let payload = acacia_binary::binary_value::encode_table(&file.data).map_err(|source| {
+            let mut table = file.data.clone();
+            take_settings_type(&mut table, descriptor.type_name).map_err(|source| {
+                DataPreCacheError::InvalidSettingsType {
+                    path: file.path.clone(),
+                    source,
+                }
+            })?;
+            let Some(type_name) = descriptor.type_name.filter(|name| {
+                managed_types
+                    .as_deref()
+                    .is_some_and(|types| types.registered_type_id(name).is_some())
+            }) else {
+                continue;
+            };
+            table.insert(SETTINGS_TYPE_KEY.into(), acacia_binary::Value::String(type_name.into()));
+            let payload = acacia_binary::binary_value::encode_table(&table).map_err(|source| {
                 DataPreCacheError::EncodeSettings {
                     path: file.path.clone(),
                     source,
                 }
             })?;
-            let type_name =
-                super::extract_type_name(&payload).map_err(|source| DataPreCacheError::InspectSettings {
-                    path: file.path.clone(),
-                    source,
-                })?;
-            let is_managed = managed_types
-                .as_deref()
-                .and_then(|types| types.registered_type_id(&type_name))
-                .is_some();
-            if is_managed {
-                managed_files.push((file.key.clone(), payload));
-            }
+            managed_files.push((file.key.clone(), payload));
         }
         managed_files
     };

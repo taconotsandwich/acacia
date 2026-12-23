@@ -28,7 +28,7 @@ Package: `acacia-input`. Zone: runtime.
 | `plugin` | `Input`, `InputState`, `InputPlugin`, `input_poll` and the events; `src/plugin/resource.rs` holds `poll_tick`, the other files one concern each (assets, bindings, conflicts, rebinding, users, haptics, persistence, action mode) |
 | `keyboard` | `Keyboard` and `KeyboardDevice`: key-by-key reads of `raw_state` for scripts and the C# exports |
 | `devices`, `raw_control`, `layouts` | Per-device raw state folded into `raw_state`; reading a control path's value; `builtin_layouts` from `layouts/*.acaciadata` |
-| `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution; value processors; Press, Hold, Tap, SlowTap, MultiTap and Threshold |
+| `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution, with `HeldButtons`; value processors; Press, Hold, Tap, SlowTap, MultiTap and Threshold |
 | `config`, `project_input`, `settings` | `InputConfig` from input assets; the project `[input]` table; `InputSettings` |
 | `context`, `accessibility`, `users`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state; the `IntentLog`; `FrameInput` capture and inject |
 | `rebind`, `fixed`, `controls` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits |
@@ -94,8 +94,15 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
    `raw_state`, which is all a game reading raw controls needs.
 8. A raw poll in steady state allocates no strings: controls travel as
    interned ids.
-9. The crate forbids unsafe code, and `extern crate self as acacia_input`
+9. A button action starts only from a press it could read. One held while
+   the action's map was inactive, a context blocked it or another scheme
+   was in use reads as released until it is let go. Axes, values and
+   pass-through actions read the control at once.
+10. The crate forbids unsafe code, and `extern crate self as acacia_input`
    lets `#[controls]` expand inside its own tests.
+10. A control a rebind captured drives no action until it is pressed again,
+   and `InputState::ui_captured_controls` names it to the UI, which reads
+   the window feed, until it is let go.
 
 ## Dependencies
 

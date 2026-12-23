@@ -428,13 +428,16 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         name: "tone".to_owned(),
         kind: UIBindingKind::Text,
     };
-    assert_eq!(projected.binding_slots, vec![slot.clone()]);
+    assert_eq!(projected.declarations.binding_slots, vec![slot.clone()]);
     assert_eq!(
-        projected.binding_slot(UIBindingId::from_name("tone")),
+        projected.declarations.binding_slot(UIBindingId::from_name("tone")),
         Some((0, &slot)),
         "a consumer reaches the slot by the name the document was authored with"
     );
-    assert_eq!(projected.binding_slot(UIBindingId::from_name("other")), None);
+    assert_eq!(
+        projected.declarations.binding_slot(UIBindingId::from_name("other")),
+        None
+    );
     assert_eq!(
         projected.bindings_of(0).collect::<Vec<_>>(),
         [&UIBinding {

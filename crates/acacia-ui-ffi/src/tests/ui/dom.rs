@@ -4,9 +4,10 @@ use std::rc::Rc;
 
 use acacia_core::Entity;
 use acacia_ffi_abi::Out;
-use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_ui_api::UIDocumentInstanceId;
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use acacia_ui_api::event_codec::FFI_UI_EVENT_HEADER_SIZE;
+use acacia_ui_api::{DomRect, UICommandError, UIDocumentInstanceId};
 
 use super::*;
 use crate::ffi_types::{FfiFfiDomRect, FfiFfiUIEvent};
@@ -112,6 +113,25 @@ impl UIDomFallback for RecordingFallback {
         self.recorded.borrow_mut().push(text.to_owned());
         Ok(true)
     }
+
+    fn get_bounding_client_rect(&self, canvas: Entity, element: Entity) -> Result<DomRect, StatusCode> {
+        if canvas != self.canvas || element != self.label {
+            return Err(ui_error_status(UICommandError::UnknownElement));
+        }
+        Ok(DomRect {
+            x: 1.0,
+            y: 2.0,
+            width: 3.0,
+            height: 4.0,
+        })
+    }
+
+    fn scroll_offset(&self, canvas: Entity, element: Entity) -> Result<[f32; 2], StatusCode> {
+        if canvas != self.canvas || element != self.label {
+            return Err(ui_error_status(UICommandError::UnknownElement));
+        }
+        Ok([5.0, 6.0])
+    }
 }
 
 #[test]
@@ -181,4 +201,73 @@ fn dom_fallback_handles_snapshot_queries_and_recorded_writes_and_rejects_live_re
         );
     }
     assert_eq!(fallback.recorded.borrow().as_slice(), &["proxied"]);
+}
+
+#[test]
+fn where_an_element_is_comes_from_the_dom_fallback_when_no_world_is_entered() {
+    let canvas = Entity::new(10, 1);
+    let label = Entity::new(11, 1);
+    let mut rect = FfiDomRect::default();
+    let mut offset = FfiVec2 { x: 0.0, y: 0.0 };
+    assert_eq!(
+        acacia_ui_element_get_bounding_client_rect(
+            FfiEntity::from(canvas),
+            FfiEntity::from(label),
+            Out::from(&mut rect)
+        ),
+        StatusCode::InternalError,
+        "nothing is bound to answer"
+    );
+
+    let _guard = bind_dom_fallback(Rc::new(RecordingFallback {
+        canvas,
+        label,
+        recorded: RefCell::new(Vec::new()),
+    }));
+    assert_eq!(
+        acacia_ui_element_get_bounding_client_rect(
+            FfiEntity::from(canvas),
+            FfiEntity::from(label),
+            Out::from(&mut rect)
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!([rect.x, rect.y, rect.width, rect.height], [1.0, 2.0, 3.0, 4.0]);
+    assert_eq!(
+        acacia_ui_element_get_scroll_offset(FfiEntity::from(canvas), FfiEntity::from(label), Out::from(&mut offset)),
+        StatusCode::Ok
+    );
+    assert_eq!([offset.x, offset.y], [5.0, 6.0]);
+
+    let missing = FfiEntity::from(Entity::new(12, 1));
+    assert_eq!(
+        acacia_ui_element_get_bounding_client_rect(FfiEntity::from(canvas), missing, Out::from(&mut rect)),
+        StatusCode::EntityDead
+    );
+    assert_eq!(
+        acacia_ui_element_get_scroll_offset(FfiEntity::from(canvas), missing, Out::from(&mut offset)),
+        StatusCode::EntityDead
+    );
+}
+
+#[test]
+fn each_refused_ui_write_leaves_its_own_message() {
+    let messages: Vec<String> = UICommandError::ALL
+        .iter()
+        .map(|&err| {
+            let status = ui_error_status(err);
+            let handle_is_dead = matches!(err, UICommandError::UnknownElement | UICommandError::StaleGeneration);
+            let expected = if handle_is_dead {
+                StatusCode::EntityDead
+            } else {
+                StatusCode::InvalidArgument
+            };
+            assert_eq!(status, expected, "{err:?}");
+            peek_last_error()
+        })
+        .collect();
+    for (index, message) in messages.iter().enumerate() {
+        assert!(!message.is_empty());
+        assert!(!messages[..index].contains(message), "{message}");
+    }
 }

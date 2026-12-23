@@ -195,8 +195,8 @@ fn add_impulse_at_point_dead_entity_returns_entity_dead() {
 fn add_force_at_point_immediate_writes_to_buffer() {
     let mut world = setup_world();
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let entity = acacia_entity_create();
         let force = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         let point = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
         let status = acacia_rigidbody3d_add_force_at_point(entity, Some(&force), Some(&point));
@@ -214,8 +214,8 @@ fn add_force_at_point_immediate_writes_to_buffer() {
 fn add_impulse_at_point_immediate_writes_to_buffer() {
     let mut world = setup_world();
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let entity = acacia_entity_create();
         let impulse = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         let point = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
         let status = acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), Some(&point));
@@ -233,11 +233,11 @@ fn add_impulse_at_point_immediate_writes_to_buffer() {
 fn deferred_add_force_at_point_enqueues_command() {
     let mut world = setup_world();
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
         exit_deferred();
         clear_commands();
 
-        let entity = acacia_entity_create();
         let force = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         let point = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
 
@@ -269,11 +269,11 @@ fn deferred_add_force_at_point_enqueues_command() {
 fn deferred_add_impulse_at_point_enqueues_command() {
     let mut world = setup_world();
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
         exit_deferred();
         clear_commands();
 
-        let entity = acacia_entity_create();
         let impulse = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         let point = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
 
@@ -404,13 +404,11 @@ fn get_velocity_no_world_returns_internal_error() {
 fn deferred_add_force_and_torque_skip_dead_entities_on_flush() {
     let mut world = setup_world();
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
+    let alive = spawn_rigidbody(&mut world);
+    let dead = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
         exit_deferred();
         clear_commands();
-
-        let alive = acacia_entity_create();
-        let dead = acacia_entity_create();
-        acacia_scripting_core::ffi::entity::acacia_entity_destroy(dead);
 
         let vec = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         enter_deferred();
@@ -425,6 +423,7 @@ fn deferred_add_force_and_torque_skip_dead_entities_on_flush() {
                 world.get_resource::<acacia_physics3d::ForceBuffer3D>().unwrap().len(),
                 0
             );
+            world.despawn(acacia_core::Entity::from(dead));
         });
 
         scope.with_mut(flush_core_commands);

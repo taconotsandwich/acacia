@@ -36,7 +36,7 @@ impl PlaySessionExtension for Window {
     }
 
     fn before_script_reload(&self, session: &mut PlaySession) {
-        cursor::reset(session.world_mut());
+        acacia_window::engine::reset_player_cursor(session.world_mut());
     }
 }
 

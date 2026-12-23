@@ -24,6 +24,7 @@ pub mod script;
 pub mod source_map;
 #[cfg(feature = "authoring")]
 pub mod source_provider;
+mod target_pipelines;
 pub mod variant_cache;
 
 /// The supported version of the baked shader asset header.
@@ -52,6 +53,7 @@ pub use registry::{
 pub use source_map::{SourceMap, SourceMapping};
 #[cfg(feature = "authoring")]
 pub use source_provider::{InMemorySourceProvider, ShaderSourceProvider};
+pub use target_pipelines::{PipelineBatch, TargetPipelines};
 pub use variant_cache::{ShaderLibrary, ShaderLibraryError, ShaderVariantCache, VariantKey};
 
 use std::sync::Arc;

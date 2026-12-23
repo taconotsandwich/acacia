@@ -151,6 +151,35 @@ fn facade_features_enable_required_package_facade_features() {
     }
 }
 
+/// A game reaches Rust scripting only through the facade, so what a package
+/// adds to the runtime's script host it also adds to the facade's script crate.
+#[test]
+fn facade_forwards_every_script_feature_the_runtime_turns_on() {
+    let mut compared = 0;
+    for spec in catalog() {
+        if spec.facade_features.is_empty() {
+            continue;
+        }
+        let facade = generated_cargo_feature_entries_for_package(CargoFeatureContext::Facade, spec.id);
+        for entry in generated_cargo_feature_entries_for_package(CargoFeatureContext::Runtime, spec.id) {
+            let Some(feature) = entry
+                .strip_prefix("acacia-script-host?/")
+                .or_else(|| entry.strip_prefix("acacia-script-rs?/"))
+            else {
+                continue;
+            };
+            let expected = format!("acacia-script-rs?/{feature}");
+            assert!(
+                facade.contains(&expected),
+                "the facade feature of {} leaves out {expected}, which its runtime feature turns on",
+                spec.id
+            );
+            compared += 1;
+        }
+    }
+    assert!(compared > 0, "no package adds a script feature to the runtime");
+}
+
 #[test]
 fn facade_feature_entries_reference_real_crates_and_features() {
     let root = workspace_root();

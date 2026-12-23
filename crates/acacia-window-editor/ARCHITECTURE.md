@@ -19,7 +19,7 @@ Package: `acacia-window`. Zone: tooling.
 |---|---|
 | `src/lib.rs` | `register` |
 | `play` | `Window`, the `PlaySessionExtension` |
-| `cursor` | `requested`, `free`, `reset`, and `record`, which applies pointer commands to the window state |
+| `cursor` | `requested` and `free` |
 | `text_input` | `requested`: whether the game takes text, and its candidate area |
 
 ## Key types
@@ -29,14 +29,14 @@ Package: `acacia-window`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. The editor's cursor changes go through `record_pointer_command` on
-   both the `Windows` entry and the `WindowState` resource, then
-   `report_input_cursor`, so the game reads the same cursor through its
-   window and through the input API.
+1. The editor's cursor changes go through `acacia-window`'s
+   `record_primary_pointer`, so the game reads the same cursor through
+   its window and through the input API.
 2. A `CursorIcon::Hidden` request reaches the editor as `Default`: the
    visibility flag already hides it, and the arrow is what shows again.
-3. A reload gives the game a cursor as a fresh window has one: default
-   icon, not grabbed, visible.
+3. A reload gives the game the cursor its player opens with: the arrow,
+   shown and locked as the project's player settings say
+   (`reset_player_cursor`).
 4. The candidate area is sent as fractions of the window size, and not
    at all while the window has no size.
 5. Without window state the editor gets the default `PlayCursor` and no

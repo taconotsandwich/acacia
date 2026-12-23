@@ -23,7 +23,7 @@ use acacia_ui_api::{
 
 use crate::action_events::{UIActionSink, UIActionSource};
 use crate::components::{UIComputedStyle, UIElement};
-use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::MountedUIInstance;
 use crate::popup::UIPopupAnchor;
 use crate::systems::popup::PopupOpening;
@@ -160,18 +160,19 @@ pub(crate) fn attribute_written(
     file::attribute_changed(world, state, input, name);
 }
 
-/// Bring every picking input's value to what its type sanitizes it to, and
-/// show each date-like and file input's face.
-pub(crate) fn initialize(world: &mut World, state: &mut MountedUIInstance) {
-    for input in collect_pre_order(world, state.root()) {
-        initialize_one(world, state, input);
-    }
+/// Whether `initialize` has something to bring up to date on `node`.
+pub(crate) fn needs_initializing(view: UITreeView<'_, '_>, node: Entity) -> bool {
+    matches!(
+        control_kind(view, node),
+        Some(ControlKind::Color | ControlKind::DateTime)
+    ) || file::is_file(view, node)
+        || view.file_selection(node).is_some()
 }
 
 /// Bring `input`'s value, when it picks with this popup, to what its type
 /// sanitizes it to, and show its face; a file input shows that it holds no
 /// files yet.
-pub(crate) fn initialize_one(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
+pub(crate) fn initialize(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
     let kind = {
         let views = UIWorldViews::new(world);
         control_kind(views.tree(state), input)

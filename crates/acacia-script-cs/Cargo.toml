@@ -7,7 +7,7 @@ publish = false
 
 [features]
 authoring = ["acacia-scripting-ffi/authoring"]
-dotnet = ["dep:acacia-dylib", "acacia-dylib/library", "dep:libloading"]
+dotnet = ["dep:acacia-dylib", "acacia-dylib/library", "dep:libc", "dep:libloading"]
 test-harness = ["dotnet", "acacia-script-fields/managed", "dep:acacia-core", "dep:xxhash-rust"]
 profiler = ["acacia-scripting-ffi/profiler"]
 acacia-core = []
@@ -33,6 +33,9 @@ xxhash-rust = { workspace = true, optional = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"], optional = true }
 libloading = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }

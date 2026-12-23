@@ -1,22 +1,30 @@
 use std::collections::BTreeSet;
 
-use acacia_app::{App, MinimalPlugins};
 use acacia_loader::AssetServer;
 
 use super::*;
-use crate::plugins;
 
+/// The asset types a player of `packages` registers a loader for.
 fn loader_types(packages: &[String]) -> BTreeSet<String> {
-    let config = runtime_config_with_packages(&packages.iter().map(String::as_str).collect::<Vec<_>>());
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
-    plugins::packages::apply_runtime_config(&mut app, &config);
+    let packages: Vec<&str> = packages.iter().map(String::as_str).collect();
+    let app = composed_without_device(&packages);
+    #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+    let app = with_shader_loader(app, &packages);
     app.world
         .resource::<AssetServer>()
         .loader_type_names()
         .map(str::to_owned)
         .collect()
+}
+
+/// `app` with the shader plugin a player that renders installs beside its
+/// graphics device.
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+fn with_shader_loader(mut app: App, packages: &[&str]) -> App {
+    if runtime_config_with_packages(packages).has_rendering() {
+        app.add_plugin(acacia_shader::ShaderPlugin::new(std::sync::Arc::default()));
+    }
+    app
 }
 
 fn runs_in_this_role(spec: &acacia_engine_packages::EnginePackageSpec) -> bool {
@@ -40,13 +48,10 @@ fn listed_by(packages: &[String]) -> BTreeSet<&'static str> {
 
 #[test]
 fn every_loader_a_package_set_registers_is_listed_by_a_package_in_the_set() {
-    let core = loader_types(&["acacia-core".to_string()]);
     let mut unlisted = Vec::new();
-    for spec in acacia_engine_packages::catalog()
-        .iter()
-        .filter(|spec| spec.id != "acacia-core")
-    {
-        let resolved = acacia_engine_packages::resolve_engine_packages([spec.id]).expect("a catalog package resolves");
+    for spec in acacia_engine_packages::catalog() {
+        let chosen = (spec.kind != acacia_engine_packages::EnginePackageKind::Required).then_some(spec.id);
+        let resolved = acacia_engine_packages::resolve_engine_packages(chosen).expect("a catalog package resolves");
         let packages: Vec<String> = resolved
             .enabled()
             .iter()
@@ -55,7 +60,7 @@ fn every_loader_a_package_set_registers_is_listed_by_a_package_in_the_set() {
             .collect();
         let listed = listed_by(&packages);
         for type_name in loader_types(&packages) {
-            if !core.contains(&type_name) && !listed.contains(type_name.as_str()) {
+            if !listed.contains(type_name.as_str()) {
                 unlisted.push(format!("{} registers {type_name}", spec.id));
             }
         }

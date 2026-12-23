@@ -415,15 +415,15 @@ impl RuntimePlayBackend {
             .is_some_and(|packages| packages.contains("acacia-script-rs"))
     }
 
-    /// Load and attach the project's built C# scripts into `app`, wiring console
-    /// log capture. Returns `Ok(Some(state))` when managed scripts loaded,
+    /// Load the project's built C# scripts into `app`, wiring console log
+    /// capture. Returns `Ok(Some(state))` when managed scripts loaded,
     /// `Ok(None)` when there was no managed assembly, or `Err` on failure.
-    fn setup_scripting(
+    fn load_scripting(
         app: &mut App,
         scripts_dir: &Path,
         settings: &[acacia_app::settings::SettingsFile],
     ) -> Result<Option<ScriptingState>, String> {
-        app_stack::setup_scripting(app, scripts_dir, settings)
+        app_stack::load_scripting(app, scripts_dir, settings)
     }
 }
 

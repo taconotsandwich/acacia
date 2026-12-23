@@ -17,6 +17,9 @@ use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+};
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
 
@@ -199,6 +202,57 @@ fn set_gravity_updates_configured_gravity() {
         let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(Vec3::from(out), Vec3::new(0.5, -20.0, 1.5));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn gravity_set_by_a_worker_reads_back_and_lands_at_the_flush() {
+    let mut world = World::new();
+    let initial = Vec3::new(0.0, -9.81, 0.0);
+    world.insert_resource(PhysicsSettings3D {
+        gravity: initial,
+        ..Default::default()
+    });
+    let gravity = || {
+        let mut out = FfiVec3::from(Vec3::NAN);
+        assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
+        Vec3::from(out)
+    };
+    enter_world(&mut world, |scope| {
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(
+            acacia_physics3d_set_gravity(Some(&FfiVec3::from(Vec3::X))),
+            StatusCode::Ok
+        );
+        assert_eq!(gravity(), Vec3::X);
+        end_script_overlay();
+        assert_eq!(gravity(), initial);
+        exit_deferred();
+
+        scope.with_mut(|world| {
+            assert_eq!(flush_core_commands(world), StatusCode::Ok);
+        });
+        assert_eq!(gravity(), Vec3::X);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn gravity_fails_without_the_settings() {
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        let mut out = FfiVec3::from(Vec3::ZERO);
+        assert_eq!(
+            acacia_physics3d_get_gravity(Out::from(&mut out)),
+            StatusCode::InternalError
+        );
+        assert_eq!(peek_last_error(), "PhysicsSettings3D resource not found");
+        assert_eq!(
+            acacia_physics3d_set_gravity(Some(&FfiVec3::from(Vec3::X))),
+            StatusCode::InternalError
+        );
     })
     .expect("no world is bound");
 }

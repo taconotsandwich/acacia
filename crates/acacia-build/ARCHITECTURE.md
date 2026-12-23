@@ -82,12 +82,12 @@ optionally measure the bundle. The import service shuts down after node packing.
    `BuildContext` checks them with `first_uncompiled_package` before any work.
 2. Every std runtime compiles through one generated `acacia-runtime-host` crate
    (`embedded_host`) on `acacia-runtime` without default features. Embedded
-   plugins join that graph so the engine links once; a plugin on another engine
-   checkout fails `validate_generated_host_graph`. Host graphs are judged
-   without proc-macros against `GeneratedHostPolicy`: only a dev build that
-   reloads plugin libraries admits `hot-reload`. The host crate starts from the
-   engine source's `Cargo.lock`, written as a fresh file Cargo may update when
-   the source is a read-only install.
+   plugins join that graph so the engine links once: the host spells the engine
+   path as they do, since Cargo tells packages apart by it, and a plugin on
+   another checkout fails `validate_generated_host_graph`. Host graphs are
+   judged without proc-macros against `GeneratedHostPolicy`: only a dev build
+   that reloads plugin libraries admits `hot-reload`. The host starts from the
+   engine source's `Cargo.lock`, written as a fresh file Cargo may update.
 3. Dev and release share the `BuildFeaturesSection` mapping, checking or
    deriving `node_references` from `PackedNodeCapabilities`; the package set and
    `catalog.bin` select features and decoders. Dev adds tooling and can reload

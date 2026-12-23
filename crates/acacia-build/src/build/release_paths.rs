@@ -1,4 +1,4 @@
-use std::process::Command;
+use std::{path::PathBuf, process::Command};
 
 use super::{BuildContext, release_profile::resolved_command_env};
 
@@ -7,20 +7,27 @@ pub(super) fn apply(ctx: &BuildContext, command: &mut Command) {
     if let Some(home) = std::env::home_dir() {
         roots.push((home.clone(), "/home"));
         let cargo = std::env::var_os("CARGO_HOME")
-            .map(std::path::PathBuf::from)
+            .map(PathBuf::from)
             .unwrap_or_else(|| home.join(".cargo"));
         roots.push((cargo, "/cargo"));
     }
-    roots.push((ctx.engine_source_root.clone(), "/engine"));
+    let engine = super::embedded_host::host_engine_root(ctx, &ctx.host_plugins);
+    roots.push((engine.to_path_buf(), "/engine"));
     roots.push((ctx.project_dir.clone(), "/project"));
-    let flags = roots
-        .into_iter()
-        .map(|(root, replacement)| {
-            let root = root.canonicalize().unwrap_or(root);
-            format!("--remap-path-prefix={}={replacement}", root.display())
-        })
-        .collect::<Vec<_>>();
-    append(command, &ctx.resolved_target.triple, &flags);
+    append(command, &ctx.resolved_target.triple, &remap_flags(&roots));
+}
+
+/// One remapping for each spelling of each root. Rustc matches a prefix as
+/// text, and Cargo hands it a path dependency as its manifest spells it.
+fn remap_flags(roots: &[(PathBuf, &str)]) -> Vec<String> {
+    let mut flags = Vec::new();
+    for (root, replacement) in roots {
+        let canonical = root.canonicalize().ok().filter(|canonical| canonical != root);
+        for spelling in std::iter::once(root).chain(&canonical) {
+            flags.push(format!("--remap-path-prefix={}={replacement}", spelling.display()));
+        }
+    }
+    flags
 }
 
 fn append(command: &mut Command, triple: &str, flags: &[String]) {

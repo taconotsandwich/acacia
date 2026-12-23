@@ -73,16 +73,51 @@ fn discard_context_run(world: &mut World, state: &mut MountedUIInstance, root: E
     }
 }
 
-pub(super) fn install_context(
-    world: &mut World,
-    state: &mut MountedUIInstance,
-    root: Entity,
-    run_index: usize,
-    revision: u64,
-    context_layout: Rect,
-    mut formatted: FormattedContext,
-) {
-    discard_context_run(world, state, root, run_index);
+/// One run of an inline context whose lines or place differ from what is
+/// installed.
+pub(super) struct OutdatedContext {
+    pub(super) root: Entity,
+    pub(super) run_index: usize,
+    pub(super) revision: u64,
+    pub(super) layout: Rect,
+    pub(super) formatted: FormattedContext,
+}
+
+type ShapeWrite = (Entity, acacia_text::ShapedText, crate::canvas_state::TextMeasureKey);
+
+/// Replace what `contexts` have installed with their new lines: everything
+/// they held goes first, so a node one context hands to another keeps what the
+/// other gives it.
+pub(super) fn install_contexts(world: &mut World, state: &mut MountedUIInstance, contexts: Vec<OutdatedContext>) {
+    if contexts.is_empty() {
+        return;
+    }
+    for context in &contexts {
+        discard_context_run(world, state, context.root, context.run_index);
+    }
+    for context in &contexts {
+        claim_nodes(world, state, context);
+    }
+    let shape_writes: Vec<ShapeWrite> = {
+        let views = UIWorldViews::new(world);
+        contexts
+            .into_iter()
+            .flat_map(|context| install_context(&views, state, context))
+            .collect()
+    };
+    let mut text_states = world.component_view_mut::<UITextState>();
+    for (node, shape, key) in shape_writes {
+        if let Some(text_state) = text_states.get_mut(node) {
+            text_state.shaped = Some(shape);
+            text_state.measure_key = Some(key);
+            text_state.atlas_key = None;
+        }
+    }
+}
+
+/// Record the nodes `context` places and repaint them.
+fn claim_nodes(world: &mut World, state: &mut MountedUIInstance, context: &OutdatedContext) {
+    let formatted = &context.formatted;
     let mut nodes: Vec<_> = formatted
         .node_boxes
         .keys()
@@ -98,14 +133,29 @@ pub(super) fn install_context(
         state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
     }
     state.inline_layout.installed.insert(
-        (root, run_index),
+        (context.root, context.run_index),
         InstalledContext {
-            revision,
-            placement: placement(context_layout),
+            revision: context.revision,
+            placement: placement(context.layout),
             nodes,
             shapes: formatted.shapes.keys().copied().collect(),
         },
     );
+}
+
+/// Write the boxes and fragments of `context` into the canvas state, and
+/// answer the text shapes its nodes are to show.
+fn install_context(
+    views: &UIWorldViews<'_>,
+    state: &mut MountedUIInstance,
+    context: OutdatedContext,
+) -> Vec<ShapeWrite> {
+    let OutdatedContext {
+        root,
+        layout: context_layout,
+        mut formatted,
+        ..
+    } = context;
     let context_offset = [context_layout.x, context_layout.y];
     for rect in formatted.node_boxes.values_mut() {
         rect.x += context_offset[0];
@@ -127,7 +177,6 @@ pub(super) fn install_context(
 
     let global_boxes = formatted.node_boxes.clone();
     let local_boxes: Vec<(Entity, Rect)> = {
-        let views = UIWorldViews::new(world);
         let view = views.tree(state);
         global_boxes
             .iter()
@@ -193,47 +242,33 @@ pub(super) fn install_context(
         );
     }
 
-    let shape_writes: Vec<(Entity, acacia_text::ShapedText, crate::canvas_state::TextMeasureKey)> = {
-        let views = UIWorldViews::new(world);
-        let view = views.tree(state);
-        let root_style = view.style(root);
-        let overflow = super::super::layout::line_overflow(
-            root_style.text_overflow,
-            root_style.overflow().x,
-            context_layout.width,
-        );
-        let direction = super::super::layout::text_direction(root_style);
-        formatted
-            .shapes
-            .into_iter()
-            .filter_map(|(node, mut shape)| {
-                let global_box = global_boxes.get(&node)?;
-                if node != root {
-                    translate_shape(&mut shape, -global_box.x, -global_box.y);
-                }
-                shape.width = global_box.width;
-                shape.height = global_box.height;
-                let text = view.text(node).unwrap_or_default();
-                let style = view.style(node);
-                let key = super::super::layout::text_measure_key(
-                    node,
-                    super::super::layout::width_bucket(context_layout.width),
-                    text,
-                    style,
-                    view.line_height(style, style.font_size),
-                    direction,
-                    overflow,
-                );
-                Some((node, shape, key))
-            })
-            .collect()
-    };
-    let mut text_states = world.component_view_mut::<UITextState>();
-    for (node, shape, key) in shape_writes {
-        if let Some(text_state) = text_states.get_mut(node) {
-            text_state.shaped = Some(shape);
-            text_state.measure_key = Some(key);
-            text_state.atlas_key = None;
-        }
-    }
+    let view = views.tree(state);
+    let root_style = view.style(root);
+    let overflow =
+        super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, context_layout.width);
+    let direction = super::super::layout::text_direction(root_style);
+    formatted
+        .shapes
+        .into_iter()
+        .filter_map(|(node, mut shape)| {
+            let global_box = global_boxes.get(&node)?;
+            if node != root {
+                translate_shape(&mut shape, -global_box.x, -global_box.y);
+            }
+            shape.width = global_box.width;
+            shape.height = global_box.height;
+            let text = view.text(node).unwrap_or_default();
+            let style = view.style(node);
+            let key = super::super::layout::text_measure_key(
+                node,
+                super::super::layout::width_bucket(context_layout.width),
+                text,
+                style,
+                view.line_height(style, style.font_size),
+                direction,
+                overflow,
+            );
+            Some((node, shape, key))
+        })
+        .collect()
 }

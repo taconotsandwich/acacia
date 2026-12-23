@@ -10,7 +10,7 @@ use acacia_ui_style::{Display, GeneratedContent, ListStyleType, PseudoElement, V
 
 use crate::UIBindingValue;
 use crate::action_events::UIActionSink;
-use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedSelection, MountedUIInstance, UISelectionKey};
 use crate::systems::{UIActionSource, push_ui_event};
@@ -95,11 +95,16 @@ pub(crate) fn validate_selection(
 
 pub fn initialize(world: &mut World, state: &mut MountedUIInstance) {
     let mut open_groups: Vec<String> = Vec::new();
-    for owner in collect_pre_order(world, state.root()) {
-        let tag = {
-            let views = UIWorldViews::new(world);
-            views.tree(state).tag(owner).to_owned()
-        };
+    let owners: Vec<(Entity, String)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        view.pre_order()
+            .map(|node| (node, view.tag(node)))
+            .filter(|(_, tag)| matches!(*tag, "details" | "acacia-split-view" | "acacia-tabs"))
+            .map(|(node, tag)| (node, tag.to_owned()))
+            .collect()
+    };
+    for (owner, tag) in owners {
         match tag.as_str() {
             "details" => {
                 let group = {

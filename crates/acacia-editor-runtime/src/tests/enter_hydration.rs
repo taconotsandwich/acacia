@@ -91,6 +91,41 @@ fn enter_reports_the_player_settings_target_frame_rate() {
     assert_eq!(backend.target_frame_rate(), None, "a closed session has no pace");
 }
 
+/// The game reads the window its project describes, as in the player, on the
+/// screen the Game View gives it.
+#[test]
+fn enter_describes_the_games_window_from_the_projects_settings() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &[], "[project]\nname = \"harbour\"\n");
+    write_test_setting(
+        project.path(),
+        "settings/player/player.acaciadata",
+        "default_width = 1280\nfullscreen_mode = \"borderless\"\nvsync = false\n",
+    );
+    let mut backend = RuntimePlayBackend::new(&[]);
+    backend
+        .set_viewport(PlayViewport {
+            width: 640,
+            height: 360,
+            scale_factor: 1.0,
+            focused: true,
+        })
+        .unwrap();
+    backend.enter(&node_world_at(10.0), project.path()).unwrap();
+
+    let state = backend
+        .session
+        .as_ref()
+        .unwrap()
+        .app
+        .world
+        .resource::<acacia_window::WindowState>();
+    assert_eq!(state.title, "harbour");
+    assert_eq!(state.fullscreen, acacia_app::WindowMode::Borderless);
+    assert!(!state.vsync);
+    assert_eq!((state.width, state.height), (640, 360));
+}
+
 #[test]
 fn enter_loads_multi_root_world() {
     let project = no_package_project();

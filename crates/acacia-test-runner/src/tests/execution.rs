@@ -22,6 +22,15 @@ fn microphone_grants_require_an_explicit_mobile_device_before_building() {
     }
 }
 
+/// The shell line with which a script worker answers the request `id`.
+fn frame(id: u64, response: WorkerResponse) -> String {
+    let json = serde_json::to_string(&WorkerResponseEnvelope { id: Some(id), response }).unwrap();
+    format!(
+        "printf '%s\\n' '{}'\n",
+        json.replace(char::from(39), &format!("'{}''", char::from(92)))
+    )
+}
+
 fn fixture(exit: i32) -> (tempfile::TempDir, crate::TestRunner) {
     fixture_result(exit, descriptor(), TestStatus::Passed)
 }
@@ -42,13 +51,6 @@ fn fixture_expecting(
     start_fragment: &str,
 ) -> (tempfile::TempDir, crate::TestRunner) {
     let adapter = serde_json::to_string(&result_descriptor.options.gpu_adapter).unwrap();
-    let frame = |id, response| {
-        let json = serde_json::to_string(&WorkerResponseEnvelope { id: Some(id), response }).unwrap();
-        format!(
-            "printf '%s\\n' '{}'\n",
-            json.replace(char::from(39), &format!("'{}''", char::from(92)))
-        )
-    };
     let stopped = |id| frame(id, WorkerResponse::Stopped(Ok(())));
     let discovered = frame(
         1,
@@ -194,13 +196,6 @@ fn an_editor_case_start_names_the_installed_import_worker_and_other_cases_name_n
 }
 
 fn recording_worker(path: &std::path::Path, discovered: &[TestDescriptor], marker: &str) {
-    let frame = |id, response| {
-        let json = serde_json::to_string(&WorkerResponseEnvelope { id: Some(id), response }).unwrap();
-        format!(
-            "printf '%s\\n' '{}'\n",
-            json.replace(char::from(39), &format!("'{}''", char::from(92)))
-        )
-    };
     let stopped = |id| frame(id, WorkerResponse::Stopped(Ok(())));
     let discovered_frame = frame(
         1,
@@ -354,4 +349,109 @@ fn editor_test_image_is_built_lazily_once_and_only_when_an_editor_case_is_select
     assert_eq!(worker_of(&app_case.id), serde_json::json!("app"));
     assert_eq!(worker_of(&editor_one.id), serde_json::json!("editor"));
     assert_eq!(worker_of(&editor_two.id), serde_json::json!("editor"));
+}
+
+/// A worker for one case with `timeout_ms`, which runs `case` once the start request is in.
+fn timed_worker(timeout_ms: u64, case: &str) -> (tempfile::TempDir, crate::TestRunner) {
+    let mut selected = descriptor();
+    selected.options.timeout_ms = timeout_ms;
+    let discovered = frame(
+        1,
+        WorkerResponse::Session(Ok(TestSessionResponse::Discovered { tests: vec![selected] })),
+    );
+    let stopped = frame(2, WorkerResponse::Stopped(Ok(())));
+    discovery::script_worker(format!(
+        "#!/bin/sh\nread -r request\ncase \"$request\" in *'\"op\":\"discover\"'*)\n\
+         {discovered}read -r request\n{stopped}exit 0;;\nesac\n{case}"
+    ))
+}
+
+fn progress(id: u64, status: TestStatus, frames: u64, logs: Vec<TestLog>) -> String {
+    frame(
+        id,
+        WorkerResponse::Session(Ok(TestSessionResponse::Progress {
+            state: TestProgress {
+                status,
+                frames,
+                fixed_ticks: frames / 2,
+                failures: vec![],
+                commands: vec![],
+                logs,
+            },
+        })),
+    )
+}
+
+#[test]
+fn a_slow_start_leaves_a_case_its_whole_time_limit() {
+    let finished = TestResult {
+        descriptor: descriptor(),
+        status: TestStatus::Passed,
+        frames: 1,
+        fixed_ticks: 0,
+        elapsed_ms: 1,
+        failures: vec![],
+        observations: vec![],
+        artifacts: vec![],
+        logs: vec![],
+    };
+    let (project, runner) = timed_worker(
+        200,
+        &format!(
+            "sleep 3\n{}read -r request\n{}read -r request\n{}read -r request\n{}",
+            progress(1, TestStatus::Running, 0, vec![]),
+            progress(2, TestStatus::Passed, 1, vec![]),
+            frame(
+                3,
+                WorkerResponse::Session(Ok(TestSessionResponse::Finished {
+                    result: Box::new(finished)
+                }))
+            ),
+            frame(4, WorkerResponse::Stopped(Ok(()))),
+        ),
+    );
+    let report = runner.run(&TestRunRequest::new(project.path()), |_| {}).unwrap();
+    assert!(report.passed(), "{report:?}");
+}
+
+#[test]
+fn a_case_that_stops_answering_reports_its_last_frame_and_the_logs_so_far() {
+    let log = TestLog {
+        frame: 7,
+        level: "info".into(),
+        message: "door opened".into(),
+    };
+    let (project, runner) = timed_worker(
+        200,
+        &format!(
+            "{}read -r request\n{}read -r request\nsleep 30\n",
+            progress(1, TestStatus::Running, 0, vec![]),
+            progress(2, TestStatus::Running, 7, vec![log.clone()]),
+        ),
+    );
+    let report = runner.run(&TestRunRequest::new(project.path()), |_| {}).unwrap();
+    let result = &report.results[0];
+    let failure = &result.failures[0];
+    assert_eq!(failure.kind, FailureKind::Timeout, "{result:?}");
+    assert!(
+        failure.message.starts_with("running the test took longer than 200ms: "),
+        "{failure}"
+    );
+    assert_eq!((failure.frame, failure.fixed_tick), (Some(7), Some(3)));
+    assert_eq!(failure.source.as_ref(), Some(&descriptor().source));
+    assert_eq!(result.logs, [log]);
+}
+
+#[test]
+fn a_worker_that_dies_while_it_loads_the_project_says_so() {
+    let (project, runner) = timed_worker(30_000, "exit 9\n");
+    let report = runner.run(&TestRunRequest::new(project.path()), |_| {}).unwrap();
+    let failure = &report.results[0].failures[0];
+    assert_eq!(failure.kind, FailureKind::Infrastructure, "{failure}");
+    assert!(
+        failure
+            .message
+            .starts_with("loading the project and starting the test failed: "),
+        "{failure}"
+    );
 }

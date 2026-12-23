@@ -1,10 +1,6 @@
-//! The `Rigidbody2D` entry points: whole-component get/set, velocity, force,
-//! torque and wake-up, in both the immediate and the deferred path.
-//!
-//! No case here needs a live physics body -- the velocity and wake-up setters
-//! are only asserted to route through the deferred queue without touching the
-//! live world, which is exactly what a world with no bodies observes. The one
-//! case that needs a live world, the gravity setter, is in `gravity.rs`.
+//! The `Rigidbody2D` entry points that need no physics world: whole-component
+//! get/set and the force buffer, in both the immediate and the deferred path.
+//! `body.rs` has the velocity and wake-up cases, which run on a backend.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -16,7 +12,7 @@ use acacia_physics2d_ffi::rigidbody::{
     acacia_rigidbody2d_add_force, acacia_rigidbody2d_add_force_at_point, acacia_rigidbody2d_add_impulse,
     acacia_rigidbody2d_add_impulse_at_point, acacia_rigidbody2d_add_torque, acacia_rigidbody2d_add_torque_impulse,
     acacia_rigidbody2d_get, acacia_rigidbody2d_set, acacia_rigidbody2d_set_angular_velocity,
-    acacia_rigidbody2d_set_linear_velocity, acacia_rigidbody2d_wake_up,
+    acacia_rigidbody2d_set_linear_velocity,
 };
 use acacia_physics2d_ffi::types::rigidbody_from_ffi;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -38,12 +34,17 @@ fn setup_world() -> World {
     world
 }
 
+fn spawn_rigidbody(world: &mut World) -> FfiEntity {
+    let entity = world.spawn();
+    world.add_component(entity, Rigidbody2D::default());
+    entity.into()
+}
+
 #[test]
 fn rigidbody_2d_set_and_get_round_trip() {
     let mut world = setup_world();
+    let e = spawn_rigidbody(&mut world);
     enter_world(&mut world, |_| {
-        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
         let rb = FfiRigidbody2D {
             gravity_scale: 0.5,
             linear_damping: 0.1,
@@ -102,9 +103,8 @@ fn rigidbody_2d_set_rejects_invalid_ffi_values() {
 #[test]
 fn apply_force_buffer_round_trip() {
     let mut world = setup_world();
+    let e = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
         let f = FfiVec2 { x: 1.0, y: 2.0 };
         assert_eq!(acacia_rigidbody2d_add_force(e, Some(&f)), StatusCode::Ok);
         scope.with_mut(|world| {
@@ -260,8 +260,9 @@ fn deferred_rigidbody_write_becomes_live_after_flush_2d() {
         end_script_overlay();
 
         // Overlay cleared at scope end; live component still at the old value.
-        assert!(
-            acacia_physics2d_ffi::overlays::overlay_get_rigidbody_2d(e).is_none(),
+        assert_eq!(
+            get_rb_2d(entity).gravity_scale,
+            1.0,
             "overlay must be cleared after the script scope"
         );
         scope.with_mut(|world| {
@@ -294,8 +295,8 @@ fn deferred_rigidbody_write_becomes_live_after_flush_2d() {
 fn non_deferred_rigidbody_2d_writes_are_immediate() {
     reset_dispatch_state();
     let mut world = setup_world();
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let e = Entity::from(entity);
         // Deferred is OFF (editor path).
 
@@ -315,15 +316,14 @@ fn non_deferred_rigidbody_2d_writes_are_immediate() {
     .expect("no world is bound");
 }
 
-/// Velocity / force / torque setters enqueue (instead of mutating) in
-/// deferred mode and do not touch the force buffer until flush.
+/// Force and torque setters enqueue (instead of mutating) in deferred mode and
+/// do not touch the force buffer until flush.
 #[test]
-fn deferred_force_and_velocity_setters_enqueue_2d() {
+fn deferred_force_setters_enqueue_2d() {
     reset_dispatch_state();
     let mut world = setup_world();
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
         enter_deferred();
         begin_script_overlay();
 
@@ -332,10 +332,6 @@ fn deferred_force_and_velocity_setters_enqueue_2d() {
         assert_eq!(acacia_rigidbody2d_add_impulse(entity, Some(&f)), StatusCode::Ok);
         assert_eq!(acacia_rigidbody2d_add_torque(entity, 3.0), StatusCode::Ok);
         assert_eq!(acacia_rigidbody2d_add_torque_impulse(entity, 4.0), StatusCode::Ok);
-        let v = FfiVec2 { x: 5.0, y: 6.0 };
-        assert_eq!(acacia_rigidbody2d_set_linear_velocity(entity, Some(&v)), StatusCode::Ok);
-        assert_eq!(acacia_rigidbody2d_set_angular_velocity(entity, 7.0), StatusCode::Ok);
-        assert_eq!(acacia_rigidbody2d_wake_up(entity), StatusCode::Ok);
 
         end_script_overlay();
 
@@ -344,16 +340,14 @@ fn deferred_force_and_velocity_setters_enqueue_2d() {
             assert_eq!(
                 world.get_resource::<ForceBuffer2D>().unwrap().len(),
                 0,
-                "deferred force/velocity writes must not touch the live world mid-dispatch"
+                "deferred force writes must not touch the live world mid-dispatch"
             );
         });
 
         exit_deferred();
         scope.with_mut(flush_core_commands);
 
-        // After flush, the two force/impulse entries plus the two torque
-        // entries are in the buffer (4 total). Velocity / wake-up resolve a
-        // world that was never created, so they are safely skipped.
+        // The two force/impulse entries plus the two torque entries.
         scope.with_mut(|world| {
             assert_eq!(
                 world.get_resource::<ForceBuffer2D>().unwrap().len(),
@@ -477,9 +471,8 @@ fn apply_impulse_at_point_non_finite_point_returns_invalid_argument() {
 #[test]
 fn apply_force_at_point_immediate_writes_to_buffer() {
     let mut world = setup_world();
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
         let force = FfiVec2 { x: 1.0, y: 2.0 };
         let point = FfiVec2 { x: 3.0, y: 4.0 };
         assert_eq!(
@@ -494,9 +487,8 @@ fn apply_force_at_point_immediate_writes_to_buffer() {
 #[test]
 fn apply_impulse_at_point_immediate_writes_to_buffer() {
     let mut world = setup_world();
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
         let impulse = FfiVec2 { x: 1.0, y: 2.0 };
         let point = FfiVec2 { x: 3.0, y: 4.0 };
         assert_eq!(
@@ -512,9 +504,8 @@ fn apply_impulse_at_point_immediate_writes_to_buffer() {
 fn deferred_at_point_commands_enqueue_and_flush_2d() {
     reset_dispatch_state();
     let mut world = setup_world();
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
-
         enter_deferred();
         begin_script_overlay();
 

@@ -178,6 +178,7 @@ impl AcaciaRenderFeature for AcaciaObjectMotionFeature {
                         if active_pipeline != Some(state) {
                             let pipeline = match pipelines.request(mode, cmd.double_sided).resolve(res.gpu) {
                                 Ok(pipeline) => pipeline,
+                                Err(acacia_gpu::GpuError::PipelineNotReady) => continue,
                                 Err(error) => {
                                     tracing::warn!(%error, "object motion pipeline unavailable");
                                     continue;

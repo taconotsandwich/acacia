@@ -208,3 +208,28 @@ fn a_script_reload_starts_the_game_cursor_over() {
     );
     backend.exit().unwrap();
 }
+
+/// A project whose player opens with the cursor locked has it locked in Play,
+/// and a reload starts its game over with that cursor.
+#[test]
+fn play_starts_and_reloads_with_the_cursor_the_project_opens_with() {
+    let locked = PlayCursor {
+        lock: CursorLockMode::Locked,
+        ..PlayCursor::FREE
+    };
+    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
+    acacia_editor_runtime::test_support::write_test_setting(
+        project.path(),
+        "settings/player/player.acaciadata",
+        "default_cursor_lock_mode = \"locked\"\n",
+    );
+    let mut backend = backend();
+    backend.enter(&two_root_world(), project.path()).unwrap();
+    assert_eq!(backend.cursor(), locked);
+
+    backend.play_session_mut().unwrap().mark_scripts_running_for_tests();
+    backend.send_input(PlayInput::FreeCursor).unwrap();
+    assert_eq!(backend.cursor(), PlayCursor::FREE, "the user can still free it");
+    assert_eq!(reload(&mut backend, reload_quietly), locked);
+    backend.exit().unwrap();
+}

@@ -155,7 +155,70 @@ fn pre_cache_project_settings_rejects_scope_mismatch() {
 }
 
 #[test]
-fn pre_cache_project_settings_excludes_native_only_provider() {
+fn managed_settings_get_the_class_name_a_file_leaves_out() {
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+    let mut world = acacia_ecs::World::new();
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerSettings>();
+    registry.register::<acacia_app::ZoneLayerSettings>();
+    world.insert_resource(registry);
+    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
+    let settings = [
+        acacia_app::settings::SettingsFile {
+            scope: acacia_app::SettingsScope::Player,
+            key: "player".into(),
+            path: "player.acaciadata".into(),
+            data: decode_table(&bake("default_width = 1280\n")),
+        },
+        acacia_app::settings::SettingsFile {
+            scope: acacia_app::SettingsScope::Project,
+            key: "zone_layers".into(),
+            path: "zone_layers.acaciadata".into(),
+            data: decode_table(&bake("layer_names = \"Default,Water\"\n")),
+        },
+    ];
+
+    assert_eq!(pre_cache_settings_tables(&mut world, &settings).unwrap(), 1);
+
+    let calls = LOAD_CALLS.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    let table = decode_table(&calls[0].1);
+    assert_eq!(table["type"].as_str(), Some("PlayerSettingsAsset"));
+    assert_eq!(table["default_width"].as_integer(), Some(1280));
+}
+
+#[test]
+fn managed_settings_reject_a_file_that_names_another_class() {
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+    let mut world = acacia_ecs::World::new();
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerSettings>();
+    world.insert_resource(registry);
+    install_test_data_bridge(&mut world, &["PlayerSettingsAsset", "TagSettingsAsset"]);
+    let settings = [acacia_app::settings::SettingsFile {
+        scope: acacia_app::SettingsScope::Player,
+        key: "player".into(),
+        path: "player.acaciadata".into(),
+        data: decode_table(&bake("type = \"TagSettingsAsset\"\n")),
+    }];
+
+    let error = pre_cache_settings_tables(&mut world, &settings).unwrap_err();
+    let DataPreCacheError::InvalidSettingsType { path, source } = &error else {
+        panic!("{error}");
+    };
+    assert_eq!(path.as_os_str(), "player.acaciadata");
+    let source = source.to_string();
+    assert!(
+        source.contains("expected 'PlayerSettingsAsset', found 'TagSettingsAsset'"),
+        "{source}"
+    );
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
+
+#[test]
+fn pre_cache_project_settings_leaves_out_unregistered_classes() {
     let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
 

@@ -74,38 +74,21 @@ public partial class ProjectSettingsTests
             },
             {
                 typeof(PhysicsSettings2DAsset),
-                new[]
-                {
-                    "ccd_enabled",
-                    "default_friction",
-                    "default_restitution",
-                    "fixed_timestep",
-                    "friction_combine",
-                    "gravity",
-                    "restitution_combine",
-                    "sleep_angular_threshold",
-                    "sleep_linear_threshold",
-                    "sleep_time_threshold",
-                    "stabilization_iterations",
-                    "velocity_iterations",
-                }
+                new[] { "fixed_timestep", "gravity", "position_iterations", "simulation_mode", "velocity_iterations" }
             },
             {
                 typeof(PhysicsSettings3DAsset),
                 new[]
                 {
+                    "angular_sleep_threshold",
                     "ccd_enabled",
-                    "default_friction",
-                    "default_restitution",
                     "fixed_timestep",
-                    "friction_combine",
                     "gravity",
+                    "linear_sleep_threshold",
+                    "max_velocity",
+                    "position_iterations",
                     "queries_hit_triggers",
-                    "restitution_combine",
-                    "sleep_angular_threshold",
-                    "sleep_linear_threshold",
                     "sleep_time_threshold",
-                    "stabilization_iterations",
                     "velocity_iterations",
                 }
             },
@@ -203,7 +186,7 @@ public partial class ProjectSettingsTests
                 }
             },
             { typeof(AcaciaTonemapFeatureAsset), new[] { "contrast", "enabled", "event", "order" } },
-            { typeof(AcaciaRenderer2DAsset), new[] { "feature_assets", "isometric_angle" } },
+            { typeof(AcaciaRenderer2DAsset), new[] { "drawn_pass_tags", "feature_assets", "isometric_angle" } },
             {
                 typeof(AcaciaContactShadowFeatureAsset),
                 new[] { "enabled", "event", "half_resolution", "length", "max_distance", "order", "steps", "thickness" }
@@ -226,7 +209,7 @@ public partial class ProjectSettingsTests
                 typeof(AcaciaMotionBlurFeatureAsset),
                 new[] { "amount", "enabled", "event", "max_blur_radius", "order", "sample_count" }
             },
-            { typeof(AcaciaRenderer3DAsset), new[] { "feature_assets", "rendering_path" } },
+            { typeof(AcaciaRenderer3DAsset), new[] { "drawn_pass_tags", "feature_assets", "rendering_path" } },
             {
                 typeof(AcaciaShadowFeatureAsset),
                 new[]

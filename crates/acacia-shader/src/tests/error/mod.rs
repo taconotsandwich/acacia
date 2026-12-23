@@ -9,6 +9,17 @@ fn error_display_gpu_reports_underlying_gpu_error() {
     assert_eq!(compile.to_string(), "shader compilation failed: invalid entry");
 }
 
+#[test]
+fn only_a_pipeline_still_compiling_is_not_ready() {
+    assert!(ShaderError::Gpu(acacia_gpu::GpuError::PipelineNotReady).is_pipeline_not_ready());
+    assert!(!ShaderError::Gpu(acacia_gpu::GpuError::ShaderCompilation("invalid entry".into())).is_pipeline_not_ready());
+    let missing = ShaderError::PackageNotFound {
+        shader: "missing".into(),
+        defines: String::new(),
+    };
+    assert!(!missing.is_pipeline_not_ready());
+}
+
 #[cfg(feature = "authoring")]
 #[test]
 fn error_display_import_not_found() {

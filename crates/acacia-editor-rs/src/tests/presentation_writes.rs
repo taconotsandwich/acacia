@@ -7,7 +7,7 @@ use crate::gui::{entity_to_wire, wire_to_entity};
 use crate::native::{EditorDomOp, HostRequest, PresentationOperation};
 use crate::ui::{
     UIBindingId, UIBindingWrite, UICollectionChange, UICollectionField, UICollectionId, UICollectionKey,
-    UICollectionRecord, UIDocumentInstanceId, UIStateId, UIValue,
+    UICollectionRecord, UICommandError, UIDocumentInstanceId, UIStateId, UIValue,
 };
 use crate::{Document, EditorDomError, EditorGui, EditorPluginSession, EditorWindow, editor_window, json};
 use acacia_core::Entity;
@@ -90,8 +90,12 @@ fn refusals() {
     let outcome = (|| {
         let doc = document();
         let target = doc.root()?.expect("root element");
-        assert!(!target.set_text_content("refused")?);
-        assert!(!target.set_number(7.0)?);
+        for write in [target.set_text_content("refused"), target.set_number(7.0)] {
+            assert!(matches!(
+                write,
+                Err(EditorDomError::UICommand(UICommandError::UnknownElement))
+            ));
+        }
         assert!(matches!(doc.resolve_state("hot"), Err(EditorDomError::UnresolvedState)));
         Ok(())
     })();
@@ -174,8 +178,10 @@ pub(super) fn answer(host: Host, operation: &PresentationOperation) -> serde_jso
         (_, PresentationOperation::GetElementById { .. }) => json!(null),
         (Host::Takes, PresentationOperation::ResolveState { .. }) => json!(5_u32),
         (_, PresentationOperation::ResolveState { .. }) => json!(null),
-        (Host::Takes, PresentationOperation::Apply { .. }) => json!(true),
-        (Host::Refuses, PresentationOperation::Apply { .. }) => json!(false),
+        (Host::Takes, PresentationOperation::Apply { .. }) => json!(Ok::<(), UICommandError>(())),
+        (Host::Refuses, PresentationOperation::Apply { .. }) => {
+            json!(Err::<(), _>(UICommandError::UnknownElement))
+        }
         (Host::Unmounted, PresentationOperation::Apply { op }) => {
             panic!("a write reached an unmounted canvas: {op:?}")
         }
@@ -348,7 +354,7 @@ fn writes_send_canonical_typed_dom_operations() {
 }
 
 #[test]
-fn a_refused_write_answers_false_and_unresolved_state_errors() {
+fn a_refused_write_answers_why_and_unresolved_state_errors() {
     let sent = sent_by(Host::Refuses, "menu:Tests/Presentation Refusals");
     assert_eq!(sent.len(), 3);
 }

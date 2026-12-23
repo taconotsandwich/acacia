@@ -109,8 +109,11 @@ pub enum DefaultAction {
     /// Submit a field's form implicitly (HTML §4.10.21.2), the default of
     /// Enter in the field.
     ImplicitSubmit { field: Entity },
-    /// Close the popup a button inside it submitted.
-    SubmitPopup { popup: Entity },
+    /// Close a popup that was submitted or asked to close, for `reason`.
+    ClosePopup {
+        popup: Entity,
+        reason: acacia_ui_api::UIPopupReason,
+    },
     /// Reset a form (HTML §4.10.21.4).
     ResetForm { form: Entity },
     /// Run a built-in command (HTML §4.10.6) that `invoker` names at `target`.

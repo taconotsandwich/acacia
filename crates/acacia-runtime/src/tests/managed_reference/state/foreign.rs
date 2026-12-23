@@ -238,7 +238,7 @@ impl ForeignPlay {
         let load = acacia_node::load::components::load_node_file(&mut app.world, &registry, &foreign_node_file())
             .expect("load foreign reference node");
         let source = load.root_entities[0];
-        assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
+        crate::managed_scripts::test_support::start_managed_play(&mut app, scripts_dir.path());
         Self {
             app,
             registry,

@@ -202,7 +202,7 @@ fn apply(
                     control_kind(view, control),
                     Some(ControlKind::Slider | ControlKind::SplitView)
                 ) && !field)
-                    || (field && controls::text_field_policy(world, state, control).read_only)
+                    || (field && controls::text_field_policy(view, state, control).read_only)
                 {
                     return;
                 }

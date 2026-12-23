@@ -1,6 +1,6 @@
 use hashbrown::HashMap;
 
-use acacia_core::{BodyType, Entity};
+use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Added, Changed, With, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
@@ -136,8 +136,6 @@ pub fn physics_sync_3d(
         physics_world.sync_entity(entity, rb, transform, collider, collider_props, &config);
     }
 
-    let static_rigidbody = Rigidbody3D::default().with_body_type(BodyType::Static);
-
     for (entity, collider_shape, collider_props, transform, parent) in child_collider_query.iter() {
         let Some(collider_shape) = collider_shape else {
             continue;
@@ -173,7 +171,7 @@ pub fn physics_sync_3d(
         } else {
             let collider = (!rebuilt_collider_entities.contains(&entity) || !physics_world.has_body(entity))
                 .then_some(collider_shape);
-            physics_world.sync_entity(entity, &static_rigidbody, transform, collider, collider_props, &config);
+            physics_world.sync_bare_collider(entity, transform, collider, collider_props, &config);
         }
     }
 }

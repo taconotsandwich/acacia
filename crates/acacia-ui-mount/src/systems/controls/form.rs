@@ -200,7 +200,7 @@ pub fn reset(world: &mut World, state: &mut MountedUIInstance, form: Entity) -> 
                 changed |= state.write_text_slot(world, control, &default).unwrap_or(false);
                 super::field_edit::sync_committed_baseline(world, state, control);
             }
-            Some(ControlKind::Select) => changed |= super::select::initialize_one(world, state, control),
+            Some(ControlKind::Select) => changed |= super::select::initialize(world, state, control),
             Some(ControlKind::Color | ControlKind::DateTime | ControlKind::File) => {
                 changed |= super::picker::reset(world, state, control)
             }

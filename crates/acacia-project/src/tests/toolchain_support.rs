@@ -67,5 +67,6 @@ pub(crate) fn plugin(root: &std::path::Path) -> crate::native_plugins::ResolvedN
         workspace_root: root.join(".."),
         target_directory: root.join("../target"),
         links_script_api: false,
+        engine_root: acacia_paths::engine_source_root(),
     }
 }

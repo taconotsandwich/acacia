@@ -84,7 +84,7 @@ fn node_for(
     parent: Option<Entity>,
 ) -> UISemanticNode {
     let role = role_of(view, instance, index);
-    let state = state_of(world, view, instance, index, role);
+    let state = state_of(view, instance, index, role);
     let item_depth = view.item_depth(index);
     let level = if role == UISemanticRole::Heading {
         heading_level(view.tag(index)).or_else(|| item_depth.map(|depth| depth + 1))
@@ -438,7 +438,6 @@ fn number(view: UITreeView<'_, '_>, index: Entity) -> UISemanticValue {
 }
 
 fn state_of(
-    world: &World,
     view: UITreeView<'_, '_>,
     instance: &MountedUIInstance,
     index: Entity,
@@ -461,7 +460,7 @@ fn state_of(
             || view.is_disabled(index)
             || aria_bool(view, index, "aria-disabled") == Some(true),
         read_only: control_kind(view, index) == Some(ControlKind::TextInput)
-            && crate::systems::controls::text_field_policy(world, instance, index).read_only,
+            && crate::systems::controls::text_field_policy(view, instance, index).read_only,
         selected: aria_bool(view, index, "aria-selected").unwrap_or_else(|| view.is_selected(index)),
         orientation: matches!(role, UISemanticRole::Splitter | UISemanticRole::TabList).then(|| {
             if view.value(index, "aria-orientation") == Some("vertical") {

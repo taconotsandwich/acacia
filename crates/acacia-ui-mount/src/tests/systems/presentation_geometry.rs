@@ -119,3 +119,94 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
         "a window holding no canvas is not asked"
     );
 }
+
+/// A scrolled page holding a transformed box, a sticky one, one taken out of
+/// the flow, a box without a principal box of its own and an open popup.
+const PLACED_DOC: &str = r#"<!DOCTYPE html><html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#page { width: 200px; height: 100px; overflow: auto; position: relative; }
+#turned { width: 40px; height: 20px; transform: translate(12px, 6px) scale(2); }
+#stuck { position: sticky; top: 4px; width: 40px; height: 10px; }
+#out { position: absolute; left: 90px; top: 30px; width: 10px; height: 10px; }
+#through { display: contents; }
+#gone { display: none; }
+#menu { width: 50px; height: 30px; }
+#tall { height: 400px; }
+</style></head><body><div id="page"><div id="turned"><span id="inner">in</span></div>
+<div id="stuck"></div><div id="out"></div><div id="through"><b id="child">text</b></div>
+<div id="gone"><i>nothing</i></div><div id="tall"></div></div>
+<div id="menu" popover><span>Item</span></div></body></html>"#;
+
+fn placed_canvas() -> (World, acacia_core::Entity) {
+    let (mut world, entity) = input_canvas_scaled(PLACED_DOC, 800, 600, 2.0);
+    let menu = node_index(&world, entity, "#menu");
+    crate::dom::ops::show_popover(&mut world, entity, menu, None).expect("the popover opens");
+    scroll_page(&mut world, entity, 25.0);
+    settled(&mut world);
+    (world, entity)
+}
+
+fn scroll_page(world: &mut World, entity: acacia_core::Entity, down: f32) {
+    let page = node_index(world, entity, "#page");
+    crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
+        crate::presentation::try_presentation_set_scroll_offset(world, state, None, entity, page, [0.0, down])
+            .expect("the page scrolls");
+    });
+}
+
+fn settled(world: &mut World) {
+    crate::systems::popup::ui_popup_state_system(world);
+    ui_style_resolution_system(world);
+    ui_layout_system(world);
+    ui_text_shaping_system(world);
+    crate::systems::popup::ui_popup_placement_system(world);
+    crate::systems::semantics::ui_semantics_system(world);
+}
+
+#[test]
+fn every_placement_is_what_the_element_answers_for_itself() {
+    let (world, entity) = placed_canvas();
+    let state = canvas(&world, entity);
+    let placements = crate::presentation::presentation_placements(&world, &state);
+    let nodes = crate::ecs_dom::collect_pre_order(&world, state.root());
+    assert_eq!(placements.len(), nodes.len(), "every live node is placed once");
+    for node in nodes {
+        assert_eq!(
+            placements[&node].rect,
+            crate::dom::ops::get_bounding_client_rect(&world, &state, node).ok(),
+            "the box of {:?}",
+            world.get_component::<crate::components::UIElement>(node),
+        );
+        assert_eq!(
+            Ok(placements[&node].scroll_offset),
+            crate::dom::ops::scroll_offset(&world, &state, node)
+        );
+    }
+    let placement = |id| placements[&state.element_handle(&world, id).expect("authored id")];
+    assert_eq!(placement("page").scroll_offset, [0.0, 25.0]);
+    assert_rect(
+        placement("turned").rect.map(|rect| [rect.x, rect.y, rect.width, rect.height]).expect("laid out"),
+        [-8.0, -29.0, 80.0, 40.0],
+    );
+}
+
+#[test]
+fn the_placement_mark_changes_with_a_placement_and_stays_while_nothing_moves() {
+    let (mut world, entity) = placed_canvas();
+    let mark = |world: &World| crate::presentation::presentation_placement_mark(world, &canvas(world, entity));
+    let still = mark(&world);
+    settled(&mut world);
+    assert_eq!(mark(&world), still, "a frame that moves nothing keeps the mark");
+
+    let turned = node_index(&world, entity, "#turned");
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        crate::dom::style::set_inline_style_property(world, state, turned, "transform", "translate(40px, 0)")
+            .expect("the style is set");
+    });
+    settled(&mut world);
+    let moved = mark(&world);
+    assert_ne!(moved, still, "a transform moves the box it is on");
+
+    scroll_page(&mut world, entity, 40.0);
+    assert_ne!(mark(&world), moved, "a scroll counts before the next layout");
+}

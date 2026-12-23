@@ -37,9 +37,9 @@ fn bindings_and_collections_sync_via_ecs_change_detection_and_element_api() {
         let title_el = state.element_handle(world, "title").unwrap();
         assert_eq!(state.direct_text_content(world, title_el).as_deref(), Some("Ready"));
     });
-    let title_slot = canvas(&world, entity).binding_slot(title_id).unwrap().0 as usize;
-    let hidden_slot = canvas(&world, entity).binding_slot(hidden_id).unwrap().0 as usize;
-    let badge_slot = canvas(&world, entity).binding_slot(badge_id).unwrap().0 as usize;
+    let title_slot = canvas(&world, entity).declarations.binding_slot(title_id).unwrap().0 as usize;
+    let hidden_slot = canvas(&world, entity).declarations.binding_slot(hidden_id).unwrap().0 as usize;
+    let badge_slot = canvas(&world, entity).declarations.binding_slot(badge_id).unwrap().0 as usize;
     assert_eq!(
         world.get::<UICanvasBindings>(entity).unwrap().values[title_slot],
         Some(UIBindingValue::text("Ready".into()))

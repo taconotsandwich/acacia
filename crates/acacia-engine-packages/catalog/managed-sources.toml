@@ -1780,6 +1780,7 @@ files = [
   "Physics2D/PhysicsQueryFilter2D.cs",
   "Physics2D/QueryTriggerMode2D.cs",
   "Physics2D/PhysicsSettings2DAsset.cs",
+  "Physics2D/SimulationMode2D.cs",
   "Physics2D/PrismaticJoint2D.cs",
   "Physics2D/QueryShape2D.cs",
   "Physics2D/RevoluteJoint2D.cs",
@@ -3712,6 +3713,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-physics2d"], ["acacia-physics3d"]]
 files = [
+  "NativeStatusTests.cs",
   "PhysicsApiTests.cs",
 ]
 

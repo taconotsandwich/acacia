@@ -218,6 +218,7 @@ impl WaterGpuFields {
                     motion,
                 ) {
                     Ok(pipeline) => pipelines.push(pipeline),
+                    Err(error) if error.is_pipeline_not_ready() => return,
                     Err(error) => {
                         tracing::error!("water surface pipeline failed: {error}");
                         return;

@@ -65,6 +65,7 @@ pub use extension::{
     UIExtensionAttachments, UIExtensionElement, UIExtensionElements, UIExtensionFrame, UIExtensionRefusal,
     UIMountedExtension, UIMountedExtensions, ui_extension_system,
 };
+pub use mounted::compiled::UIDeclarations;
 pub use mounted::{
     MountedSelection, MountedUIInstance, UICollectionChange, UICollectionRecord, UIDocumentStore, UISelectionKey,
 };

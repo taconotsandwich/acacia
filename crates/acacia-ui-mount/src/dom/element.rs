@@ -1,6 +1,7 @@
 //! Thin DOM [`Element`] handle scoped to a [`Document`].
 
 use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{
     DomRect, UICollectionKey, UICommandError, UIEvent, UIListener, UIListenerId, UIListenerOptions, UIScrollAlignment,
     UITextRange,
@@ -15,22 +16,23 @@ use super::ops::{
     set_attribute, set_expanded, set_input_mode, set_read_only, set_text_content, set_value_string, show_modal,
     show_popover, text_content, to_selection_key, toggle_popover, with_action_sink,
 };
+use super::refused::log_refused_write;
 use super::topology::{append_element, clone_node, clone_node_into, remove_element};
-use crate::UIDocumentStore;
 use crate::action_events::dispatch::{add_reserved_event_listener_in_world, remove_reserved_event_listener_in_world};
 use crate::components::UIElement;
 use crate::ecs_dom::ui_parent;
 use crate::element_image::{UIElementImage, set_element_image};
 use crate::presentation::{
-    UIDrawItem, presentation_checked, presentation_enabled, presentation_focus_within, presentation_hidden,
-    presentation_selected_index, presentation_selected_key, presentation_selected_keys, presentation_state,
-    presentation_text_selection, presentation_tree_expanded, presentation_value_as_number,
+    DRAW_ELEMENT, UIDrawItem, check, presentation_checked, presentation_enabled, presentation_focus_within,
+    presentation_hidden, presentation_selected_index, presentation_selected_key, presentation_selected_keys,
+    presentation_state, presentation_text_selection, presentation_tree_expanded, presentation_value_as_number,
     replace_presentation_draw_list, set_presentation_checked, set_presentation_enabled, set_presentation_hidden,
     set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
     set_presentation_state, set_presentation_text_ranges, set_presentation_text_selection,
     set_presentation_tree_expanded, set_presentation_value_as_number, try_presentation_focus,
     try_presentation_replace_selection, try_presentation_set_scroll_offset,
 };
+use crate::{MountedUIInstance, UIDocumentStore};
 
 /// What [`Element::check_visibility`] looks at besides `display`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -114,14 +116,9 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Replace text content of this element.
     pub fn set_text_content(&self, text: &str) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let value = text.to_owned();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_text_content(world, state, entity, &value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_text_content", move |world, state, entity| {
+            set_text_content(world, state, entity, &value)
         })
     }
 
@@ -135,28 +132,18 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Write attribute `name` to `value`.
     pub fn set_attribute(&self, name: &str, value: &str) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let name = name.to_owned();
         let value = value.to_owned();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_attribute(world, state, entity, &name, &value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_attribute", move |world, state, entity| {
+            set_attribute(world, state, entity, &name, &value)
         })
     }
 
     /// Remove attribute `name`.
     pub fn remove_attribute(&self, name: &str) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let name = name.to_owned();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                remove_attribute(world, state, entity, &name)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("remove_attribute", move |world, state, entity| {
+            remove_attribute(world, state, entity, &name)
         })
     }
 
@@ -176,13 +163,8 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set or clear the HTML `hidden` attribute.
     pub fn set_hidden(&self, value: bool) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_hidden(world, state, entity, value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_hidden", move |world, state, entity| {
+            set_presentation_hidden(world, state, entity, value)
         })
     }
 
@@ -205,13 +187,8 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set whether this control is enabled.
     pub fn set_enabled(&self, value: bool) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_enabled(world, state, entity, value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_enabled", move |world, state, entity| {
+            set_presentation_enabled(world, state, entity, value)
         })
     }
 
@@ -225,14 +202,9 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Write control value as string.
     pub fn set_value(&self, value: &str) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let value = value.to_owned();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_value_string(world, state, entity, &value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_value", move |world, state, entity| {
+            set_value_string(world, state, entity, &value)
         })
     }
 
@@ -246,13 +218,9 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Write HTML `valueAsNumber` (or clear with `None`).
     pub fn set_value_as_number(&self, value: Option<f64>) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_value_as_number(world, state, entity, value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.check_queued(|_, _| value.map_or(Ok(()), check::number))?;
+        self.write("set_value_as_number", move |world, state, entity| {
+            set_presentation_value_as_number(world, state, entity, value)
         })
     }
 
@@ -265,13 +233,8 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set checked state on a two-state control.
     pub fn set_checked(&self, value: bool) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_checked(world, state, entity, value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_checked", move |world, state, entity| {
+            set_presentation_checked(world, state, entity, value)
         })
     }
 
@@ -284,11 +247,8 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set or clear `readonly` on this control.
     pub fn set_read_only(&self, value: bool) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| set_read_only(world, state, entity, value))
-                .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_read_only", move |world, state, entity| {
+            set_read_only(world, state, entity, value)
         })
     }
 
@@ -302,14 +262,9 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Write `inputmode` attribute value.
     pub fn set_input_mode(&self, value: &str) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let value = value.to_owned();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_input_mode(world, state, entity, &value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_input_mode", move |world, state, entity| {
+            set_input_mode(world, state, entity, &value)
         })
     }
 
@@ -322,11 +277,8 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set expanded state (`<details>` or `aria-expanded`).
     pub fn set_expanded(&self, value: bool) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| set_expanded(world, state, entity, value))
-                .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_expanded", move |world, state, entity| {
+            set_expanded(world, state, entity, value)
         })
     }
 
@@ -340,13 +292,9 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set or clear selected index.
     pub fn set_selected_index(&self, index: Option<i64>) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_selected_index(world, state, entity, index)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.check_queued(|_, _| check::selected_index(index))?;
+        self.write("set_selected_index", move |world, state, entity| {
+            set_presentation_selected_index(world, state, entity, index)
         })
     }
 
@@ -364,14 +312,9 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set or clear single selected key.
     pub fn set_selected_key(&self, key: Option<&UICollectionKey>) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let key = key.map(to_selection_key);
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_selected_key(world, state, entity, key)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_selected_key", move |world, state, entity| {
+            set_presentation_selected_key(world, state, entity, key)
         })
     }
 
@@ -388,14 +331,10 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Replace selected keys on a selectable view or multi-select.
     pub fn set_selected_keys(&self, keys: &[UICollectionKey]) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let converted: Vec<_> = keys.iter().map(to_selection_key).collect();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_selected_keys(world, state, entity, &converted)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.check_queued(|_, _| check::selected_keys(&converted))?;
+        self.write("set_selected_keys", move |world, state, entity| {
+            set_presentation_selected_keys(world, state, entity, &converted)
         })
     }
 
@@ -412,48 +351,35 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set text field selection `(anchor, focus)` UTF-8 byte offsets.
     pub fn set_text_selection(&self, anchor: u32, focus: u32) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_text_selection(world, state, entity, anchor as usize, focus as usize)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_text_selection", move |world, state, entity| {
+            set_presentation_text_selection(world, state, entity, anchor as usize, focus as usize)
         })
     }
 
     /// Replace the current text selection in a text control with `text`.
     pub fn replace_selection(&self, text: &str) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
-        let entity = self.entity;
         let text = text.to_owned();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                with_action_sink(world, |world, stream| {
-                    try_presentation_replace_selection(world, state, stream, canvas, entity, &text)
-                })
+        self.write("replace_selection", move |world, state, entity| {
+            with_action_sink(world, |world, stream| {
+                try_presentation_replace_selection(world, state, stream, canvas, entity, &text)
             })
-            .unwrap_or(Err(UICommandError::UnknownElement))
         })
     }
 
     /// Replace styled text ranges on this element.
     pub fn set_text_ranges(&self, ranges: &[UITextRange]) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let owned: Vec<(std::ops::Range<usize>, String)> = ranges
             .iter()
             .map(|r| (r.start as usize..r.end as usize, r.class.clone()))
             .collect();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                let borrowed: Vec<_> = owned
-                    .iter()
-                    .map(|(range, class)| (range.clone(), class.as_str()))
-                    .collect();
-                set_presentation_text_ranges(world, state, entity, &borrowed)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.check_queued(|_, _| check::text_ranges(owned.iter().map(|(range, _)| range)))?;
+        self.write("set_text_ranges", move |world, state, entity| {
+            let borrowed: Vec<_> = owned
+                .iter()
+                .map(|(range, class)| (range.clone(), class.as_str()))
+                .collect();
+            set_presentation_text_ranges(world, state, entity, &borrowed)
         })
     }
 
@@ -467,14 +393,9 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Expand or collapse tree branch `key` on a tree view.
     pub fn set_tree_expanded(&self, key: &UICollectionKey, expanded: bool) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let sel_key = to_selection_key(key);
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_tree_expanded(world, state, entity, &sel_key, expanded)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_tree_expanded", move |world, state, entity| {
+            set_presentation_tree_expanded(world, state, entity, &sel_key, expanded)
         })
     }
 
@@ -487,27 +408,24 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set or clear custom CSS state `:state(name)` on this element.
     pub fn set_state(&self, name: &str, enabled: bool) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
         let name = name.to_owned();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_state(world, state, entity, &name, enabled)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("set_state", move |world, state, entity| {
+            set_presentation_state(world, state, entity, &name, enabled)
         })
     }
 
     /// Replace the draw list of a `<canvas>` element.
     pub fn replace_draw_list(&self, items: &[UIDrawItem]) -> Result<bool, UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
+        self.check_queued(|world, _| {
+            let queued = world.get::<UIElement>(self.entity).is_none();
+            if !queued && self.tag_name() != DRAW_ELEMENT {
+                return Err(UICommandError::WrongValueKind);
+            }
+            check::draw_items(items)
+        })?;
         let owned = items.to_vec();
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                replace_presentation_draw_list(world, state, entity, owned)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.write("replace_draw_list", move |world, state, entity| {
+            replace_presentation_draw_list(world, state, entity, owned)
         })
     }
 
@@ -515,9 +433,8 @@ impl<'a, 'w> Element<'a, 'w> {
     pub fn set_render_texture(&self, texture: Option<u64>) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(()), move |world| {
+        self.doc.write("set_render_texture", Some(entity), (), move |world| {
             set_element_image(world, canvas, entity, texture.map(UIElementImage::RenderTexture))
-                .map_err(|_| UICommandError::UnknownElement)
         })
     }
 
@@ -525,9 +442,8 @@ impl<'a, 'w> Element<'a, 'w> {
     pub fn set_texture(&self, texture: Option<u64>) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(()), move |world| {
+        self.doc.write("set_texture", Some(entity), (), move |world| {
             set_element_image(world, canvas, entity, texture.map(UIElementImage::Texture))
-                .map_err(|_| UICommandError::UnknownElement)
         })
     }
 
@@ -572,18 +488,12 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Set scroll offset `(x, y)` in logical pixels.
     pub fn set_scroll_offset(&self, offset: Vec2) -> Result<bool, UICommandError> {
-        if !offset.x.is_finite() || !offset.y.is_finite() {
-            return Err(UICommandError::WrongValueKind);
-        }
+        self.check_queued(|_, _| check::scroll_offset(offset.into()))?;
         let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                with_action_sink(world, |world, stream| {
-                    try_presentation_set_scroll_offset(world, state, stream, canvas, entity, [offset.x, offset.y])
-                })
+        self.write("set_scroll_offset", move |world, state, entity| {
+            with_action_sink(world, |world, stream| {
+                try_presentation_set_scroll_offset(world, state, stream, canvas, entity, [offset.x, offset.y])
             })
-            .unwrap_or(Err(UICommandError::UnknownElement))
         })
     }
 
@@ -605,27 +515,12 @@ impl<'a, 'w> Element<'a, 'w> {
                 .unwrap_or(Err(UICommandError::UnknownElement))
             }
             DomBackend::Deferred { world, reserved, .. } => {
-                if let Some(id) = add_canvas_event_listener(
-                    world.world(),
-                    canvas,
-                    entity,
-                    event_type,
-                    options,
-                    std::sync::Arc::clone(&callback),
-                ) {
-                    return Ok(id);
-                }
-                if reserved.borrow().contains(&entity) {
-                    return add_reserved_event_listener_in_world(
-                        world.world(),
-                        canvas,
-                        entity,
-                        event_type,
-                        options,
-                        callback,
-                    );
-                }
-                Err(UICommandError::TransactionRejected)
+                let add = if reserved.borrow().contains(&entity) {
+                    add_reserved_event_listener_in_world
+                } else {
+                    add_canvas_event_listener
+                };
+                add(world.world(), canvas, entity, event_type, options, callback)
             }
         }
     }
@@ -658,15 +553,11 @@ impl<'a, 'w> Element<'a, 'w> {
         let entity = self.entity;
         match self.doc.backend() {
             DomBackend::Direct(world) => dispatch_event(&mut world.borrow_mut(), canvas, entity, event),
-            DomBackend::Deferred { push, .. } => {
+            DomBackend::Deferred { .. } => {
                 let mut cloned = event.clone();
-                push(
-                    Vec::new(),
-                    Box::new(move |world| {
-                        let _ = dispatch_event(world, canvas, entity, &mut cloned);
-                    }),
-                );
-                Ok(true)
+                self.doc.write("dispatch_event", Some(entity), true, move |world| {
+                    dispatch_event(world, canvas, entity, &mut cloned)
+                })
             }
         }
     }
@@ -674,14 +565,10 @@ impl<'a, 'w> Element<'a, 'w> {
     /// Move keyboard focus to this element.
     pub fn focus(&self) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                with_action_sink(world, |world, stream| {
-                    try_presentation_focus(world, state, stream, canvas, entity)
-                })
+        self.write("focus", move |world, state, entity| {
+            with_action_sink(world, |world, stream| {
+                try_presentation_focus(world, state, stream, canvas, entity)
             })
-            .unwrap_or(Err(UICommandError::UnknownElement))
         })
     }
 
@@ -689,32 +576,36 @@ impl<'a, 'w> Element<'a, 'w> {
     pub fn blur(&self) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc
-            .mutate_or_defer(Ok(true), move |world| blur_element(world, canvas, entity))
+        self.doc.write("blur", Some(entity), true, move |world| {
+            blur_element(world, canvas, entity)
+        })
     }
 
     /// Open this `<dialog>` element modally.
     pub fn show_modal(&self) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc
-            .mutate_or_defer(Ok(true), move |world| show_modal(world, canvas, entity, None))
+        self.doc.write("show_modal", Some(entity), true, move |world| {
+            show_modal(world, canvas, entity, None)
+        })
     }
 
     /// Close this `<dialog>` or popup element.
     pub fn close(&self) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc
-            .mutate_or_defer(Ok(true), move |world| close_popup(world, canvas, entity))
+        self.doc.write("close", Some(entity), true, move |world| {
+            close_popup(world, canvas, entity)
+        })
     }
 
     /// Show this popover element.
     pub fn show_popover(&self) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc
-            .mutate_or_defer(Ok(true), move |world| show_popover(world, canvas, entity, None))
+        self.doc.write("show_popover", Some(entity), true, move |world| {
+            show_popover(world, canvas, entity, None)
+        })
     }
 
     /// Hide this popover element.
@@ -726,9 +617,10 @@ impl<'a, 'w> Element<'a, 'w> {
     pub fn toggle_popover(&self, force: Option<bool>) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(force.unwrap_or(true)), move |world| {
-            toggle_popover(world, canvas, entity, force)
-        })
+        self.doc
+            .write("toggle_popover", Some(entity), force.unwrap_or(true), move |world| {
+                toggle_popover(world, canvas, entity, force)
+            })
     }
 
     /// Scroll this element into view inside its scroll ancestors.
@@ -739,7 +631,7 @@ impl<'a, 'w> Element<'a, 'w> {
     ) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc.mutate_or_defer(Ok(true), move |world| {
+        self.doc.write("scroll_into_view", Some(entity), true, move |world| {
             scroll_into_view(world, canvas, entity, block, inline)
         })
     }
@@ -749,16 +641,34 @@ impl<'a, 'w> Element<'a, 'w> {
         let canvas = self.doc.canvas();
         let parent = self.entity;
         let child_entity = child.entity;
-        self.doc
-            .mutate_or_defer(Ok(()), move |world| append_element(world, canvas, parent, child_entity))
+        self.check_queued(|_, state| {
+            if child.doc.canvas() != canvas {
+                return Err(UICommandError::UnknownElement);
+            }
+            child.doc.check_target(Some(child_entity))?;
+            if parent == child_entity || child_entity == state.root() {
+                return Err(UICommandError::TopologyMutation);
+            }
+            Ok(())
+        })?;
+        self.doc.write("append", Some(parent), (), move |world| {
+            append_element(world, canvas, parent, child_entity)
+        })
     }
 
     /// Remove this element (and its descendants) from the document and despawn it.
     pub fn remove(&self) -> Result<(), UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        self.doc
-            .mutate_or_defer(Ok(()), move |world| remove_element(world, canvas, entity))
+        self.check_queued(|_, state| {
+            if entity == state.root() {
+                return Err(UICommandError::TopologyMutation);
+            }
+            Ok(())
+        })?;
+        self.doc.write("remove", Some(entity), (), move |world| {
+            remove_element(world, canvas, entity)
+        })
     }
 
     /// Clone this element (shallow when `deep == false`, whole subtree when
@@ -772,26 +682,45 @@ impl<'a, 'w> Element<'a, 'w> {
                 Ok(Element { doc: self.doc, entity })
             }
             DomBackend::Deferred { world, push, reserved } => {
-                let valid = reserved.borrow().contains(&source)
-                    || self
-                        .doc
-                        .with_instance(|w, state| state.resolve(w, source).ok())
-                        .flatten()
-                        .is_some();
-                if !valid {
-                    return Err(UICommandError::UnknownElement);
-                }
+                self.doc.check_target(Some(source))?;
                 let entity = world.reserve_entity();
                 reserved.borrow_mut().push(entity);
                 push(
                     vec![entity],
                     Box::new(move |world| {
-                        let _ = clone_node_into(world, canvas, source, entity, deep);
+                        if let Err(error) = clone_node_into(world, canvas, source, entity, deep) {
+                            log_refused_write(world, "clone_node", canvas, Some(source), error);
+                        }
                     }),
                 );
                 Ok(Element { doc: self.doc, entity })
             }
         }
+    }
+
+    /// [`Document::check_queued`] about a write to this element.
+    pub(crate) fn check_queued(
+        &self,
+        check: impl FnOnce(&World, &MountedUIInstance) -> Result<(), UICommandError>,
+    ) -> Result<(), UICommandError> {
+        self.doc.check_queued(Some(self.entity), check)
+    }
+
+    /// Write to this element through the instance that mounts it. What only
+    /// shows when a queued write runs is logged, naming `operation`.
+    pub(crate) fn write(
+        &self,
+        operation: &'static str,
+        write: impl FnOnce(&mut World, &mut MountedUIInstance, Entity) -> Result<bool, UICommandError>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Result<bool, UICommandError> {
+        let entity = self.entity;
+        self.doc
+            .write_instance(operation, Some(entity), true, move |world, state| {
+                write(world, state, entity)
+            })
     }
 
     /// Engine helper: scroll extent `[width, height]` in logical pixels.

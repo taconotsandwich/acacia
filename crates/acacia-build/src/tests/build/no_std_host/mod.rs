@@ -9,6 +9,7 @@ fn plugin() -> EmbeddedNativePlugin {
         key: "scripts".to_string(),
         package_name: "game-scripts".to_string(),
         crate_dir: PathBuf::from("/project/assets/scripts/rust"),
+        engine_root: PathBuf::from("/engine"),
         server_feature: false,
         tests_feature: false,
         features: Default::default(),

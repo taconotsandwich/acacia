@@ -1,8 +1,6 @@
 //! Pins the route classification as data: every route spec in `ROUTE_GROUPS`
 //! declares its parts and a route of its own, and every live route variant has
-//! exactly one spec. The per-kind, per-handler and per-group counts count
-//! package routes too, so they are pinned where every package's routes link:
-//! `acacia-editor-cli`'s `route_registry`.
+//! exactly one spec.
 
 use std::collections::BTreeSet;
 

@@ -23,6 +23,7 @@ use acacia_gpu::{
     texture_exchange,
 };
 use acacia_rhi::{Extent3d, Handle, Origin3d, TextureAspect, TextureFormat, TextureUsages};
+use acacia_ui_api::UICommandError;
 use acacia_ui_paint::{
     UIDynamicFrame, UIDynamicFramePayload, UIDynamicFrameSink, UIDynamicImageSources, UIDynamicSourceFormat,
     UIDynamicSourceId, UIDynamicTextureFrame,
@@ -78,6 +79,12 @@ pub enum UIElementImageRefusal {
 impl From<UIHandleRefusal> for UIElementImageRefusal {
     fn from(refusal: UIHandleRefusal) -> Self {
         Self::Handle(refusal)
+    }
+}
+
+impl From<UIElementImageRefusal> for UICommandError {
+    fn from(_: UIElementImageRefusal) -> Self {
+        Self::UnknownElement
     }
 }
 

@@ -72,6 +72,17 @@ pub struct UIKeyboardArbitration {
     pub default_non_ui_claims_escape: bool,
 }
 
+/// The controls a rebind captured, by control path. A press that picks a
+/// binding, or cancels the pick, is no input to the UI: it shows none of it,
+/// up to and including the release.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UICapturedControls {
+    /// Captured before the latest poll, and still held when it began.
+    pub held: HashSet<String>,
+    /// Captured by a press the latest poll read.
+    pub pressed: HashSet<String>,
+}
+
 /// Semantic UI keyboard actions resolved for a single key press.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct UIResolvedKeyActions {
@@ -432,6 +443,18 @@ impl InputState {
         {
             let _ = window;
             UIKeyboardArbitration::default()
+        }
+    }
+
+    /// The controls the UI must hide in the frame the latest poll read.
+    pub fn ui_captured_controls(&self) -> UICapturedControls {
+        #[cfg(feature = "action-maps")]
+        {
+            self.rebind_suppression.captured.clone()
+        }
+        #[cfg(not(feature = "action-maps"))]
+        {
+            UICapturedControls::default()
         }
     }
 

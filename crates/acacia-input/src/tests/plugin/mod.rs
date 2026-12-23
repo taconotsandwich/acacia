@@ -84,6 +84,8 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
 
 include!("inactive_map.rs");
 
+include!("held_buttons.rs");
+
 include!("blocking.rs");
 
 include!("defaults.rs");

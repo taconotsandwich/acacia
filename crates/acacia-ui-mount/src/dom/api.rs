@@ -2,6 +2,7 @@
 //! and [`CssStyleDeclaration`].
 
 use std::cell::RefCell;
+use std::fmt::Display;
 
 use acacia_core::Entity;
 use acacia_ecs::{World, WorldAccess};
@@ -15,6 +16,7 @@ use super::ops::{
     class_contains, class_replace, from_binding_value, to_binding_value, to_binding_write, to_collection_change,
     to_collection_record, to_selection_key, with_action_sink,
 };
+use super::refused::log_refused_write;
 use super::style::{get_inline_style_property, remove_inline_style_property, set_inline_style_property};
 use super::topology::{create_element, create_element_into, is_known_element};
 use crate::presentation::{
@@ -85,23 +87,79 @@ impl<'w> Document<'w> {
         })
     }
 
-    pub(crate) fn mutate_or_defer<R>(
+    /// Run `write` at once, or queue it when this document only reads the
+    /// world, answering `queued`.
+    ///
+    /// Queueing refuses what no later state can answer: a canvas that mounts
+    /// no document and an `element` that is not in it. Callers ask
+    /// [`Self::check_queued`] about their own arguments first. What only shows
+    /// when the queued write runs is logged, naming `operation`.
+    pub(crate) fn write<R, E: Display + Into<UICommandError>>(
         &self,
-        default_deferred: R,
-        f: impl FnOnce(&mut World) -> R + Send + Sync + 'static,
-    ) -> R {
+        operation: &'static str,
+        element: Option<Entity>,
+        queued: R,
+        write: impl FnOnce(&mut World) -> Result<R, E> + Send + Sync + 'static,
+    ) -> Result<R, UICommandError> {
         match &self.backend {
-            DomBackend::Direct(world) => f(&mut world.borrow_mut()),
+            DomBackend::Direct(world) => write(&mut world.borrow_mut()).map_err(Into::into),
             DomBackend::Deferred { push, .. } => {
+                self.check_target(element)?;
+                let canvas = self.canvas;
                 push(
                     Vec::new(),
                     Box::new(move |world| {
-                        let _ = f(world);
+                        if let Err(error) = write(world) {
+                            log_refused_write(world, operation, canvas, element, error);
+                        }
                     }),
                 );
-                default_deferred
+                Ok(queued)
             }
         }
+    }
+
+    /// [`Self::write`] to the instance this canvas mounts.
+    pub(crate) fn write_instance<R>(
+        &self,
+        operation: &'static str,
+        element: Option<Entity>,
+        queued: R,
+        write: impl FnOnce(&mut World, &mut MountedUIInstance) -> Result<R, UICommandError> + Send + Sync + 'static,
+    ) -> Result<R, UICommandError> {
+        let canvas = self.canvas;
+        self.write(operation, element, queued, move |world| {
+            UIDocumentStore::with_instance_mut(world, canvas, write).unwrap_or(Err(UICommandError::UnknownElement))
+        })
+    }
+
+    /// Ask `check` about a write to `element` this document will queue, while
+    /// its caller can still be told. A write that runs at once answers for
+    /// itself.
+    pub(crate) fn check_queued(
+        &self,
+        element: Option<Entity>,
+        check: impl FnOnce(&World, &MountedUIInstance) -> Result<(), UICommandError>,
+    ) -> Result<(), UICommandError> {
+        if let DomBackend::Direct(_) = &self.backend {
+            return Ok(());
+        }
+        self.check_target(element)?;
+        self.with_instance(check).unwrap_or(Err(UICommandError::UnknownElement))
+    }
+
+    /// Whether this canvas mounts a document, and `element` is in it or is one
+    /// this document has queued the creation of.
+    pub(crate) fn check_target(&self, element: Option<Entity>) -> Result<(), UICommandError> {
+        let queued = |element| match &self.backend {
+            DomBackend::Direct(_) => false,
+            DomBackend::Deferred { reserved, .. } => reserved.borrow().contains(&element),
+        };
+        self.with_instance(|world, state| match element {
+            Some(element) if !queued(element) => state.resolve(world, element).map(drop).map_err(Into::into),
+            _ => Ok(()),
+        })
+        .unwrap_or(Err(UICommandError::UnknownElement))
     }
 
     /// Canvas entity this document addresses.
@@ -208,7 +266,9 @@ impl<'w> Document<'w> {
                 push(
                     vec![entity],
                     Box::new(move |world| {
-                        let _ = create_element_into(world, canvas, entity, &tag);
+                        if let Err(error) = create_element_into(world, canvas, entity, &tag) {
+                            log_refused_write(world, "create_element", canvas, None, error);
+                        }
                     }),
                 );
                 Ok(Element { doc: self, entity })
@@ -236,24 +296,24 @@ impl<'w> Document<'w> {
     /// Write `value` into binding slot `binding`.
     pub fn set_binding(&self, binding: UIBindingId, value: UIValue) -> Result<bool, UICommandError> {
         let converted = to_binding_value(&value)?;
-        let canvas = self.canvas;
-        self.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_binding(world, state, binding, converted)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.check_queued(None, |_, state| {
+            state.declarations.check_binding(binding, &converted).map(drop)
+        })?;
+        self.write_instance("set_binding", None, true, move |world, state| {
+            set_presentation_binding(world, state, binding, converted)
         })
     }
 
     /// Apply a transactional batch of binding writes.
     pub fn apply_bindings(&self, updates: &[UIBindingWrite]) -> Result<bool, UICommandError> {
         let converted: Vec<_> = updates.iter().map(to_binding_write).collect::<Result<Vec<_>, _>>()?;
-        let canvas = self.canvas;
-        self.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                apply_presentation_bindings(world, state, &converted)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.check_queued(None, |_, state| {
+            converted
+                .iter()
+                .try_for_each(|write| state.declarations.check_binding(write.binding, &write.value).map(drop))
+        })?;
+        self.write_instance("apply_bindings", None, true, move |world, state| {
+            apply_presentation_bindings(world, state, &converted)
         })
     }
 
@@ -273,12 +333,11 @@ impl<'w> Document<'w> {
             .iter()
             .map(to_collection_record)
             .collect::<Result<Vec<_>, _>>()?;
-        let canvas = self.canvas;
-        self.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                replace_presentation_collection(world, state, collection, converted)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.check_queued(None, |_, state| {
+            state.declarations.check_collection_records(collection, &converted)
+        })?;
+        self.write_instance("replace_collection", None, true, move |world, state| {
+            replace_presentation_collection(world, state, collection, converted)
         })
     }
 
@@ -292,12 +351,11 @@ impl<'w> Document<'w> {
             .iter()
             .map(to_collection_change)
             .collect::<Result<Vec<_>, _>>()?;
-        let canvas = self.canvas;
-        self.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                apply_presentation_collection_diff(world, state, collection, &converted)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.check_queued(None, |_, state| {
+            state.declarations.check_collection_changes(collection, &converted)
+        })?;
+        self.write_instance("apply_collection_diff", None, true, move |world, state| {
+            apply_presentation_collection_diff(world, state, collection, &converted)
         })
     }
 
@@ -328,41 +386,39 @@ impl<'w> Document<'w> {
         let view_entity = view.entity;
         let sel_key = to_selection_key(key);
         let local_id = local_id.to_owned();
-        let entity = self.mutate_or_defer(Ok(Entity::PLACEHOLDER), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+        let queued = Entity::PLACEHOLDER;
+        let entity = self.write_instance(
+            "focus_collection_item",
+            Some(view_entity),
+            queued,
+            move |world, state| {
                 with_action_sink(world, |world, stream| {
                     try_presentation_collection_focus(world, state, stream, canvas, view_entity, &sel_key, &local_id)
                 })
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
-        })?;
+            },
+        )?;
         Ok(Element { doc: self, entity })
     }
 
     /// Clear focus on this document's canvas.
     pub fn clear_focus(&self) -> Result<bool, UICommandError> {
         let canvas = self.canvas;
-        self.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                with_action_sink(world, |world, stream| {
-                    clear_presentation_focus(world, state, stream, canvas)
-                })
-            })
-            .ok_or(UICommandError::UnknownElement)
+        self.write_instance("clear_focus", None, true, move |world, state| {
+            Ok(with_action_sink(world, |world, stream| {
+                clear_presentation_focus(world, state, stream, canvas)
+            }))
         })
     }
 
     /// Move focus in `direction` on this document's canvas.
     pub fn move_focus(&self, direction: UIFocusDirection) -> Option<Element<'_, 'w>> {
         let canvas = self.canvas;
-        let entity = self.mutate_or_defer(None, move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                with_action_sink(world, |world, stream| {
-                    move_presentation_focus(world, state, stream, canvas, direction)
-                })
-            })
-            .flatten()
-        })?;
+        let moved = self.write_instance("move_focus", None, None, move |world, state| {
+            Ok(with_action_sink(world, |world, stream| {
+                move_presentation_focus(world, state, stream, canvas, direction)
+            }))
+        });
+        let entity = moved.ok().flatten()?;
         Some(Element { doc: self, entity })
     }
 }
@@ -406,27 +462,18 @@ impl<'a, 'w> DomTokenList<'a, 'w> {
 
     /// Replace `old_token` with `new_token` when `old_token` is present.
     pub fn replace(&self, old_token: &str, new_token: &str) -> Result<bool, UICommandError> {
-        let canvas = self.element.doc.canvas;
-        let entity = self.element.entity;
         let old_token = old_token.to_owned();
         let new_token = new_token.to_owned();
-        self.element.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                class_replace(world, state, entity, &old_token, &new_token)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.element.write("class_list.replace", move |world, state, entity| {
+            class_replace(world, state, entity, &old_token, &new_token)
         })
     }
 
     fn set(&self, token: &str, enabled: bool) -> Result<bool, UICommandError> {
-        let canvas = self.element.doc.canvas;
-        let entity = self.element.entity;
+        let operation = if enabled { "class_list.add" } else { "class_list.remove" };
         let token = token.to_owned();
-        self.element.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_presentation_class(world, state, entity, &token, enabled)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.element.write(operation, move |world, state, entity| {
+            set_presentation_class(world, state, entity, &token, enabled)
         })
     }
 }
@@ -454,29 +501,22 @@ impl<'a, 'w> CssStyleDeclaration<'a, 'w> {
 
     /// Set inline CSS property `property` to `value` (empty removes it).
     pub fn set_property(&self, property: &str, value: &str) -> Result<bool, UICommandError> {
-        let canvas = self.element.doc.canvas;
-        let entity = self.element.entity;
         let property = property.to_owned();
         let value = value.to_owned();
-        self.element.doc.mutate_or_defer(Ok(true), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-                set_inline_style_property(world, state, entity, &property, &value)
-            })
-            .unwrap_or(Err(UICommandError::UnknownElement))
+        self.element.write("style.set_property", move |world, state, entity| {
+            set_inline_style_property(world, state, entity, &property, &value)
         })
     }
 
     /// Remove inline CSS property `property` and return its previous value.
     pub fn remove_property(&self, property: &str) -> Result<String, UICommandError> {
         let previous = self.get_property_value(property);
-        let canvas = self.element.doc.canvas;
         let entity = self.element.entity;
         let property = property.to_owned();
-        self.element.doc.mutate_or_defer(Ok(previous), move |world| {
-            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+        self.element
+            .doc
+            .write_instance("style.remove_property", Some(entity), previous, move |world, state| {
                 remove_inline_style_property(world, state, entity, &property)
             })
-            .unwrap_or(Err(UICommandError::UnknownElement))
-        })
     }
 }

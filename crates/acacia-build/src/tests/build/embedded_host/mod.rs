@@ -15,6 +15,7 @@ fn a_duplicate_export_at_link_time_names_the_linked_plugins() {
         key: key.to_owned(),
         package_name: key.to_owned(),
         crate_dir: PathBuf::from("/project/plugins").join(key),
+        engine_root: PathBuf::from("/engine"),
         server_feature: false,
         tests_feature: false,
         features: Default::default(),
@@ -88,6 +89,7 @@ fn plugin() -> EmbeddedNativePlugin {
         key: "ticker".to_string(),
         package_name: "ticker-package".to_string(),
         crate_dir: PathBuf::from("/tmp/ticker"),
+        engine_root: PathBuf::from("/engine"),
         server_feature: true,
         tests_feature: true,
         features: Default::default(),
@@ -600,6 +602,20 @@ fn an_installed_build_hosts_the_runtime_and_lockfile_of_its_engine_snapshot() {
     assert_eq!(
         manifest["dependencies"]["acacia-runtime"]["path"].as_str(),
         Some(snapshot.join("crates").join("acacia-runtime").to_str().unwrap())
+    );
+    assert_eq!(std::fs::read(host_dir.join("Cargo.lock")).unwrap(), snapshot_lock);
+
+    let linked = EmbeddedNativePlugin {
+        engine_root: dir.path().join("linked-engine"),
+        ..plugin()
+    };
+    write_host_crate(&ctx, &host_dir, &[linked], &PackedNodeCapabilities::default()).unwrap();
+
+    let manifest: toml::Value = toml::from_str(&std::fs::read_to_string(host_dir.join("Cargo.toml")).unwrap()).unwrap();
+    assert_eq!(
+        manifest["dependencies"]["acacia-runtime"]["path"].as_str(),
+        dir.path().join("linked-engine/crates/acacia-runtime").to_str(),
+        "the host names the engine as its plugins do"
     );
     assert_eq!(std::fs::read(host_dir.join("Cargo.lock")).unwrap(), snapshot_lock);
 }

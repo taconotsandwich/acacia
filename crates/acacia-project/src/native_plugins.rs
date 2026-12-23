@@ -24,7 +24,7 @@ mod shared_build;
 
 pub use engine_source::{EngineSource, EngineSourceError};
 pub use host_artifact::prepare_host_importer_artifacts;
-pub use runtime_build::{build_runtime_plugins, build_server_play_image};
+pub use runtime_build::{build_plugin_library, build_runtime_plugins, build_server_play_image};
 pub use shared_build::{SharedBuildDir, directory as shared_build_directory};
 
 #[cfg(test)]
@@ -101,6 +101,10 @@ pub struct ResolvedNativePlugin {
     /// makes Play link the crate statically, and says nothing else: the crate
     /// may declare no scripts, and it may also export C functions.
     pub links_script_api: bool,
+    /// The engine source this tool builds against, spelled as the crates of
+    /// this plugin's workspace spell it. A crate that links the plugin names
+    /// its engine crates under this root, so that Cargo sees one engine.
+    pub engine_root: PathBuf,
 }
 
 impl ResolvedNativePlugin {
@@ -297,13 +301,14 @@ pub enum NativePluginError {
 
     #[error(
         "native plugin '{plugin}': {manifest} depends on engine crate '{dependency}', which is internal to the \
-         engine and can change or disappear in any engine update; depend on {use_instead} instead"
+         engine and can change or disappear in any engine update; {replacement}"
     )]
     InternalEngineDependency {
         plugin: String,
         manifest: PathBuf,
         dependency: String,
-        use_instead: String,
+        /// What the project can name in its place, or that nothing public is.
+        replacement: String,
     },
 }
 
@@ -362,6 +367,7 @@ pub fn resolve_native_plugins_for_target(
                 workspace_root: graph.workspace_root.into_std_path_buf(),
                 target_directory: graph.target_directory.into_std_path_buf(),
                 links_script_api: graph.scripts,
+                engine_root: graph.engine_root,
             })
         })
         .collect()

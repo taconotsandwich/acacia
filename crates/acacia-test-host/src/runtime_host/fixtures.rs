@@ -41,6 +41,14 @@ pub(crate) fn managed_tests(world: &mut World) -> Result<Vec<TestDescriptor>, St
     })
 }
 
+/// Starts collecting what C# logs. It is called before the project boots, so the
+/// lines its scripts log while they load are kept, and the result goes into the
+/// app's world.
+#[cfg(feature = "managed")]
+pub(crate) fn collect_managed_logs() -> acacia_app::console_plugin::LogReceiverResource {
+    acacia_app::console_plugin::LogReceiverResource(acacia_script_cs::ffi::debug::init_log_collector())
+}
+
 pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
     let mut nodes = Vec::new();
     world.for_each_component::<Name>(IncludeInactive, |entity, name| {

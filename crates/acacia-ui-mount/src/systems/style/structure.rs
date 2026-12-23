@@ -4,39 +4,47 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{ComputedStyle, Display, StructuralMatches, structural_matches};
 
 use super::relations::TrackedDom;
-use crate::components::{UIComputedStyle, UIElement, UILayoutState};
+use crate::components::{UIComputedStyle, UILayoutState};
 use crate::ecs_dom::UIWorldViews;
 use crate::mounted::MountedUIInstance;
 
 pub(crate) fn restyle_structural_readers(world: &mut World, state: &mut MountedUIInstance) {
     let readers = std::mem::take(&mut state.structural_readers.pending);
-    for node in readers {
-        if !world.is_alive(node) || world.get::<UIElement>(node).is_none() {
-            continue;
-        }
-        if world
-            .get::<UILayoutState>(node)
-            .is_none_or(|l| l.dirty.contains(DirtyFlags::STYLE_DIRTY))
-        {
-            continue;
-        }
-        let matches = read_matches(world, state, node);
-        let changed = world
-            .get::<UIComputedStyle>(node)
-            .is_some_and(|s| s.structural_matches != matches);
-        if changed {
-            state.mark_local(world, node, DirtyFlags::STYLE_DIRTY);
-        }
+    if readers.is_empty() {
+        return;
+    }
+    let changed: Vec<Entity> = {
+        let views = UIWorldViews::new(world);
+        readers
+            .into_iter()
+            .filter(|&node| {
+                let view = views.tree(state);
+                if !view.is_element(node)
+                    || view
+                        .layout_component(node)
+                        .is_none_or(|layout| layout.dirty.contains(DirtyFlags::STYLE_DIRTY))
+                {
+                    return false;
+                }
+                let matches = read_matches(&views, state, node);
+                views
+                    .tree(state)
+                    .style_component(node)
+                    .is_some_and(|style| style.structural_matches != matches)
+            })
+            .collect()
+    };
+    for node in changed {
+        state.mark_local(world, node, DirtyFlags::STYLE_DIRTY);
     }
 }
 
-pub(super) fn read_matches(world: &World, state: &mut MountedUIInstance, node: Entity) -> StructuralMatches {
+pub(super) fn read_matches(views: &UIWorldViews<'_>, state: &mut MountedUIInstance, node: Entity) -> StructuralMatches {
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::StructuralProbe(node));
     let reads;
     let matched;
     {
-        let views = UIWorldViews::new(world);
         let tracked = TrackedDom::new(views.tree(state));
         matched = structural_matches(&tracked, &state.stylesheets, node);
         reads = tracked.finish();

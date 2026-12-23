@@ -12,10 +12,12 @@ use std::rc::Rc;
 use acacia_core::Entity;
 use acacia_scripting_core::StatusCode;
 use acacia_ui_api::{
-    UIBindingId, UIBindingWrite, UICollectionChange, UICollectionId, UICollectionKey, UICollectionRecord,
+    DomRect, UIBindingId, UIBindingWrite, UICollectionChange, UICollectionId, UICollectionKey, UICollectionRecord,
     UIDocumentInstanceId, UIScrollAlignment, UITextRange, UIValue,
 };
 use acacia_ui_mount::UIDrawItem;
+
+use crate::helpers::no_world_status;
 
 /// Fallback handler consulted by `acacia-ui-ffi` DOM exports only when no ECS
 /// `World` is entered on the calling thread.
@@ -40,6 +42,14 @@ pub trait UIDomFallback {
 
     fn get_element_by_id(&self, _canvas: Entity, _id: &str) -> Option<Entity> {
         None
+    }
+
+    fn get_bounding_client_rect(&self, _canvas: Entity, _element: Entity) -> Result<DomRect, StatusCode> {
+        Err(no_world_status())
+    }
+
+    fn scroll_offset(&self, _canvas: Entity, _element: Entity) -> Result<[f32; 2], StatusCode> {
+        Err(no_world_status())
     }
 
     fn clear_focus(&self, _canvas: Entity) -> Result<bool, StatusCode> {

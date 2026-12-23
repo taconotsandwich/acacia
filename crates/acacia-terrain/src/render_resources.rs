@@ -24,7 +24,7 @@ use acacia_gpu::api::{BindGroup, BindGroupLayout, Sampler, ShaderModule};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_rhi::{BufferUsages, SamplerDescriptor, TextureFormat};
-use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, TargetPipelines};
 use bytemuck::Zeroable;
 
 use crate::grid_mesh::ClipmapGridMesh;
@@ -64,8 +64,8 @@ pub struct TerrainRenderResources {
     pub gbuffer_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
     /// The debug LOD-overlay pipelines, by the format of the output they
-    /// draw into, built on first use. A failed build is kept as `None`.
-    debug_pipelines: Mutex<HashMap<TextureFormat, Option<acacia_gpu::api::RenderPipeline>>>,
+    /// draw into.
+    debug_pipelines: Mutex<TargetPipelines<TextureFormat, acacia_gpu::api::RenderPipeline>>,
     /// Linear sampler bound at every group 2 sampler slot. Per-tile
     /// custom filter modes would land alongside per-layer sampler
     /// overrides in a follow-up; linear filtering is the default.
@@ -150,7 +150,7 @@ impl TerrainRenderResources {
             texture_bgl,
             gbuffer_pipeline,
             shadow_pipeline,
-            debug_pipelines: Mutex::new(HashMap::new()),
+            debug_pipelines: Mutex::default(),
             linear_sampler,
             gbuffer_targets,
             grid_meshes: HashMap::new(),
@@ -179,7 +179,8 @@ impl TerrainRenderResources {
     }
 
     /// The debug LOD-overlay pipeline that draws into an output of
-    /// `color_format`, or `None` when one cannot be built for it.
+    /// `color_format`, or `None` while it is compiling or when one cannot be
+    /// built for it.
     pub fn debug_pipeline_for(
         &self,
         gpu: &GpuDevice,
@@ -189,9 +190,9 @@ impl TerrainRenderResources {
             .debug_pipelines
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        pipelines
-            .entry(color_format)
-            .or_insert_with(|| {
+        pipelines.get_or_build(
+            color_format,
+            || {
                 create_debug_pipeline(
                     gpu,
                     &self.debug_shader,
@@ -200,16 +201,11 @@ impl TerrainRenderResources {
                     &self.texture_bgl,
                     color_format,
                 )
-                .inspect_err(|error| {
-                    tracing::error!(
-                        %error,
-                        ?color_format,
-                        "failed to build a terrain debug pipeline"
-                    );
-                })
-                .ok()
-            })
-            .clone()
+            },
+            |error| {
+                tracing::error!(%error, ?color_format, "failed to build a terrain debug pipeline");
+            },
+        )
     }
 
     /// Get (or lazily build) the shared clipmap grid index buffer for

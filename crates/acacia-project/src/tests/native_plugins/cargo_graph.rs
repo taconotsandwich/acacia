@@ -152,6 +152,7 @@ fn resolve_gameplay(
         workspace_root: graph.workspace_root.into_std_path_buf(),
         target_directory: graph.target_directory.into_std_path_buf(),
         links_script_api: graph.scripts,
+        engine_root: graph.engine_root,
     }
 }
 

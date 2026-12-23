@@ -6,7 +6,7 @@ use acacia_rhi::TextureFormat;
 fn render_pipeline_settings_round_trip() {
     let table: Table = toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"renderer-3d\"\ndefault_camera2d_renderer = \"renderer-2d\"")
         .unwrap();
-    let settings = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap();
+    let settings = AcaciaRenderPipelineAsset::from_settings_table(&table).unwrap();
     assert_eq!(settings.default_camera3d_renderer, "renderer-3d");
     assert_eq!(settings.default_camera2d_renderer, "renderer-2d");
     assert_eq!(
@@ -19,10 +19,6 @@ fn render_pipeline_settings_round_trip() {
     );
 
     let serialized = settings.to_value_table().unwrap();
-    assert_eq!(
-        serialized.get("type").and_then(Value::as_str),
-        Some(AcaciaRenderPipelineAsset::ASSET_TYPE)
-    );
     assert_eq!(
         serialized.get("default_camera3d_renderer").and_then(Value::as_str),
         Some("renderer-3d")
@@ -41,7 +37,7 @@ fn render_pipeline_settings_reject_malformed_present_fields() {
 
     let mut wrong_asset_type = Table::new();
     wrong_asset_type.insert("type".to_string(), Value::String("OtherSettings".to_string()));
-    assert!(AcaciaRenderPipelineAsset::from_value_table(&wrong_asset_type).is_err());
+    assert!(AcaciaRenderPipelineAsset::from_settings_table(&wrong_asset_type).is_err());
 }
 
 #[test]
@@ -57,7 +53,7 @@ sample_count = 4
 "#,
     )
     .unwrap();
-    let settings = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap();
+    let settings = AcaciaRenderPipelineAsset::from_settings_table(&table).unwrap();
     assert_eq!(settings.render_target.render_scale, Some(0.5));
     assert_eq!(
         settings.render_target.hdr_format,

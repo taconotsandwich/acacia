@@ -228,3 +228,99 @@ pub enum EditorDomOp {
         texture: Option<u64>,
     },
 }
+
+impl EditorDomOp {
+    /// Wire bits of the canvas this writes to, zero for the one that holds
+    /// [`Self::element`].
+    pub fn canvas(&self) -> u64 {
+        match self {
+            Self::ClearFocus { canvas }
+            | Self::SetTextContent { canvas, .. }
+            | Self::SetAttribute { canvas, .. }
+            | Self::RemoveAttribute { canvas, .. }
+            | Self::SetClass { canvas, .. }
+            | Self::ReplaceClass { canvas, .. }
+            | Self::SetStyleProperty { canvas, .. }
+            | Self::RemoveStyleProperty { canvas, .. }
+            | Self::SetHidden { canvas, .. }
+            | Self::SetEnabled { canvas, .. }
+            | Self::SetValue { canvas, .. }
+            | Self::SetNumber { canvas, .. }
+            | Self::SetValueAsNumber { canvas, .. }
+            | Self::SetChecked { canvas, .. }
+            | Self::SetReadOnly { canvas, .. }
+            | Self::SetInputMode { canvas, .. }
+            | Self::SetExpanded { canvas, .. }
+            | Self::SetSelectedIndex { canvas, .. }
+            | Self::SetSelectedKey { canvas, .. }
+            | Self::SetSelectedKeys { canvas, .. }
+            | Self::SetTextSelection { canvas, .. }
+            | Self::ReplaceSelection { canvas, .. }
+            | Self::SetTextRanges { canvas, .. }
+            | Self::SetTreeExpanded { canvas, .. }
+            | Self::SetState { canvas, .. }
+            | Self::SetScrollOffset { canvas, .. }
+            | Self::Focus { canvas, .. }
+            | Self::Blur { canvas, .. }
+            | Self::ShowModal { canvas, .. }
+            | Self::Close { canvas, .. }
+            | Self::ShowPopover { canvas, .. }
+            | Self::TogglePopover { canvas, .. }
+            | Self::ScrollIntoView { canvas, .. }
+            | Self::SetBinding { canvas, .. }
+            | Self::ApplyBindings { canvas, .. }
+            | Self::ReplaceCollection { canvas, .. }
+            | Self::ApplyCollectionDiff { canvas, .. }
+            | Self::ReplaceDrawList { canvas, .. }
+            | Self::SetRenderTexture { canvas, .. }
+            | Self::SetTexture { canvas, .. } => *canvas,
+        }
+    }
+
+    /// Wire bits of the element this writes to, or `None` when it writes to
+    /// the document.
+    pub fn element(&self) -> Option<u64> {
+        match self {
+            Self::ClearFocus { .. }
+            | Self::SetBinding { .. }
+            | Self::ApplyBindings { .. }
+            | Self::ReplaceCollection { .. }
+            | Self::ApplyCollectionDiff { .. } => None,
+            Self::SetTextContent { element, .. }
+            | Self::SetAttribute { element, .. }
+            | Self::RemoveAttribute { element, .. }
+            | Self::SetClass { element, .. }
+            | Self::ReplaceClass { element, .. }
+            | Self::SetStyleProperty { element, .. }
+            | Self::RemoveStyleProperty { element, .. }
+            | Self::SetHidden { element, .. }
+            | Self::SetEnabled { element, .. }
+            | Self::SetValue { element, .. }
+            | Self::SetNumber { element, .. }
+            | Self::SetValueAsNumber { element, .. }
+            | Self::SetChecked { element, .. }
+            | Self::SetReadOnly { element, .. }
+            | Self::SetInputMode { element, .. }
+            | Self::SetExpanded { element, .. }
+            | Self::SetSelectedIndex { element, .. }
+            | Self::SetSelectedKey { element, .. }
+            | Self::SetSelectedKeys { element, .. }
+            | Self::SetTextSelection { element, .. }
+            | Self::ReplaceSelection { element, .. }
+            | Self::SetTextRanges { element, .. }
+            | Self::SetTreeExpanded { element, .. }
+            | Self::SetState { element, .. }
+            | Self::SetScrollOffset { element, .. }
+            | Self::Focus { element, .. }
+            | Self::Blur { element, .. }
+            | Self::ShowModal { element, .. }
+            | Self::Close { element, .. }
+            | Self::ShowPopover { element, .. }
+            | Self::TogglePopover { element, .. }
+            | Self::ScrollIntoView { element, .. }
+            | Self::ReplaceDrawList { element, .. }
+            | Self::SetRenderTexture { element, .. }
+            | Self::SetTexture { element, .. } => Some(*element),
+        }
+    }
+}

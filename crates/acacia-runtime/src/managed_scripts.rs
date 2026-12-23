@@ -37,7 +37,8 @@ pub(crate) mod test_support;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use play::{
     ManagedPlayError, ManagedPlayReloadError, ManagedPlayScriptReloadReport, ManagedPlayShutdownError,
-    ManagedScriptDetachError, abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
+    ManagedScriptDetachError, abort_managed_play, attach_managed_play, load_managed_play, managed_play_is_loaded,
+    reload_managed_play,
 };
 #[cfg(feature = "scripting")]
 pub use play::{ManagedPlayOwnerError, teardown_managed_play};

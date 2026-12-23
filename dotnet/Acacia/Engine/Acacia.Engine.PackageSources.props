@@ -1667,6 +1667,7 @@
     <Compile Include="Physics2D/PhysicsQueryFilter2D.cs" />
     <Compile Include="Physics2D/QueryTriggerMode2D.cs" />
     <Compile Include="Physics2D/PhysicsSettings2DAsset.cs" />
+    <Compile Include="Physics2D/SimulationMode2D.cs" />
     <Compile Include="Physics2D/PrismaticJoint2D.cs" />
     <Compile Include="Physics2D/QueryShape2D.cs" />
     <Compile Include="Physics2D/RevoluteJoint2D.cs" />

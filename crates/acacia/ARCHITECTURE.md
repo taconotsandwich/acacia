@@ -76,20 +76,20 @@ Package: none. Zone: runtime.
    decoder a build packs with, and a codec named here would add it to every facade game.
 3. `acacia-input` comes with default features off, so the gamepad provider is chosen where the game compiles;
    native-plugin scripts use the provider-agnostic input API.
-4. `acacia-window` also links `acacia-winit`, which no module re-exports; `package.metadata.cargo-machete` ignores it
-   for that. No other crate is linked without a module. `acacia-asset` is a core tier dependency for `editor::assets`
+4. Every linked crate has a module here. `acacia-asset` is a core tier dependency for `editor::assets`
    alone, which only `editor-assets` turns on: `acacia-loader` links it into every game anyway, and an optional
-   dependency would put an optional facade package in the core closure.
+   dependency would put an optional facade package in the core closure. A crate the runtime switches features of,
+   such as the window backend, is not named here: its defaults would turn on what a project turned off.
 5. `tween_targets` compiles through the facade because tests of `acacia-tween` alone cannot see a missing feature
    forwarding edge.
 6. A module re-exports `script` modules or their items and nothing else, `ui`, `glam` and `uuid` aside: what
    a game needs from a crate goes into that crate's `script` module, so the twin check sees it. Past the core tier a
    module is one `Acacia.Engine` namespace, missing twins aside; one fed by several crates or by part of one lists its
    items by name, never by glob. `editor` re-exports only items of script modules, each by name.
-7. `acacia-script-rs` is optional and only `script` turns it on; every other feature names it weakly
-   (`acacia-script-rs?/...`). The native plugin build links a plugin statically when the plugin itself turns `script`
-   on, so a plugin without `script` loads as it would naming `acacia-dylib` alone. `editor` reaches `acacia-script-rs`
-   through `acacia-editor-rs`, but only a plugin that turns on `script` links the script API.
+7. `acacia-script-rs` is optional and only `script` turns it on; every other feature names it weakly, and a package's
+   feature forwards each script feature its runtime feature turns on (`acacia-script-rs?/ui`). The native plugin build
+   links a plugin statically when the plugin itself turns `script` on; without it a plugin loads as one naming
+   `acacia-dylib` alone. `editor` reaches `acacia-script-rs` through `acacia-editor-rs`, linking no script API.
 8. `editor-assets` turns on `acacia-asset`'s `authoring` and `acacia-dylib`'s `native-importer` and not
    `acacia-editor-rs`, so an importer plugin links no editor code; `editor` turns on `acacia-editor-rs` with its
    default `plugin` and `graph` features.

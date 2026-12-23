@@ -1,12 +1,13 @@
 use std::any::Any;
 
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Resource, World, WorldTransform3D};
 use acacia_physics_core::PhysicsMaterial;
 use acacia_physics_core::inspection::{
     PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
 };
 use glam::{Quat, Vec3};
+use hashbrown::{HashMap, HashSet};
 
 use crate::backend::PhysicsBackend3D;
 use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
@@ -18,14 +19,30 @@ use crate::resources::settings::PhysicsSettings3D;
 /// The engine-facing physics simulation resource.
 ///
 /// `PhysicsWorld3D` is a thin, backend-agnostic facade: it forwards every
-/// operation to a boxed [`PhysicsBackend3D`] and owns only the pending
-/// joint-broken events (which are synthesized by the API-side joint-break
-/// system rather than the backend). Constructing a world requires an explicit
-/// backend via [`PhysicsWorld3D::from_backend`]; there is no default backend.
+/// operation to a boxed [`PhysicsBackend3D`] and owns only the state of bodies
+/// the backend has not built and the pending joint-broken events (which are
+/// synthesized by the API-side joint-break system rather than the backend).
+/// Constructing a world requires an explicit backend via
+/// [`PhysicsWorld3D::from_backend`]; there is no default backend.
 pub struct PhysicsWorld3D {
     backend: Box<dyn PhysicsBackend3D>,
+    unbuilt_bodies: HashMap<Entity, UnbuiltBody3D>,
+    /// Entities whose body stands for a collider without an active rigidbody.
+    /// Motion set on such an entity is for the body its rigidbody will get.
+    collider_bodies: HashSet<Entity>,
     /// Pending joint broken events, drained by the caller after each step.
     pub pending_joint_broken_events: Vec<JointBrokenEvent3D>,
+}
+
+/// What was asked of a body before the backend built it, applied by the sync
+/// that builds it.
+#[derive(Default)]
+struct UnbuiltBody3D {
+    linear_velocity: Option<Vec3>,
+    angular_velocity: Option<Vec3>,
+    target_position: Option<Vec3>,
+    target_rotation: Option<Quat>,
+    asleep: bool,
 }
 
 impl PhysicsWorld3D {
@@ -33,12 +50,15 @@ impl PhysicsWorld3D {
     pub fn from_backend(backend: Box<dyn PhysicsBackend3D>) -> Self {
         Self {
             backend,
+            unbuilt_bodies: HashMap::new(),
+            collider_bodies: HashSet::new(),
             pending_joint_broken_events: Vec::new(),
         }
     }
 
     /// Create or update the body (and its owned collider) for an entity from its
-    /// authored physics components.
+    /// authored physics components. A body that is built here starts with the
+    /// velocities, kinematic target and sleep set on it before.
     #[allow(clippy::too_many_arguments)]
     pub fn sync_entity(
         &mut self,
@@ -51,6 +71,74 @@ impl PhysicsWorld3D {
         config: &PhysicsSettings3D,
     ) {
         self.backend.sync_entity(entity, rb, global, collider, props, config);
+        self.collider_bodies.remove(&entity);
+        self.apply_unbuilt_body(entity);
+    }
+
+    /// Create or update the static body of a collider that no active rigidbody
+    /// owns.
+    pub(crate) fn sync_bare_collider(
+        &mut self,
+        entity: Entity,
+        global: &WorldTransform3D,
+        collider: Option<&Collider3D>,
+        props: Option<&ColliderProps3D>,
+        config: &PhysicsSettings3D,
+    ) {
+        let body = Rigidbody3D::default().with_body_type(BodyType::Static);
+        self.backend.sync_entity(entity, &body, global, collider, props, config);
+        self.collider_bodies.insert(entity);
+    }
+
+    /// Whether the backend has built the body of the entity's rigidbody.
+    fn has_built_rigidbody(&self, entity: Entity) -> bool {
+        self.backend.has_body(entity) && !self.collider_bodies.contains(&entity)
+    }
+
+    /// Hand the built body what was asked of it before. Sleep goes first: it
+    /// zeroes the velocities, and a velocity set after it wakes the body.
+    fn apply_unbuilt_body(&mut self, entity: Entity) {
+        if self.unbuilt_bodies.is_empty() || !self.has_built_rigidbody(entity) {
+            return;
+        }
+        let Some(unbuilt) = self.unbuilt_bodies.remove(&entity) else {
+            return;
+        };
+        if unbuilt.asleep {
+            self.backend.sleep(entity);
+        }
+        if let Some(velocity) = unbuilt.linear_velocity {
+            self.backend.set_linear_velocity(entity, velocity);
+        }
+        if let Some(velocity) = unbuilt.angular_velocity {
+            self.backend.set_angular_velocity(entity, velocity);
+        }
+        if let Some(target) = unbuilt.target_position {
+            self.backend.move_position(entity, target);
+        }
+        if let Some(target) = unbuilt.target_rotation {
+            self.backend.move_rotation(entity, target);
+        }
+    }
+
+    /// The state kept for `entity` until its body is built, or `None` when the
+    /// body exists and takes writes itself.
+    fn unbuilt_body_mut(&mut self, entity: Entity) -> Option<&mut UnbuiltBody3D> {
+        if self.has_built_rigidbody(entity) {
+            return None;
+        }
+        Some(self.unbuilt_bodies.entry(entity).or_default())
+    }
+
+    /// Drop what is kept for a body whose entity is not in `rigidbodies`: no
+    /// sync will build it.
+    pub(crate) fn retain_unbuilt_bodies(&mut self, rigidbodies: impl Iterator<Item = Entity>) {
+        if self.unbuilt_bodies.is_empty() {
+            return;
+        }
+        let mut unbuilt = std::mem::take(&mut self.unbuilt_bodies);
+        self.unbuilt_bodies
+            .extend(rigidbodies.filter_map(|entity| unbuilt.remove_entry(&entity)));
     }
 
     /// Rebuild the collider owned by `entity` after a shape or property change.
@@ -85,6 +173,7 @@ impl PhysicsWorld3D {
     /// Remove a body and its attached colliders.
     pub fn remove_body(&mut self, entity: Entity) {
         self.backend.remove_body(entity);
+        self.collider_bodies.remove(&entity);
     }
 
     /// Remove a collider without removing its parent body.
@@ -95,6 +184,7 @@ impl PhysicsWorld3D {
     /// Remove every tracked body and collider whose entity is not in `alive`.
     pub fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>) {
         self.backend.cleanup_dead(alive);
+        self.collider_bodies.retain(|entity| self.backend.has_body(*entity));
     }
 
     /// Whether a rigid body is tracked for the entity.
@@ -142,24 +232,44 @@ impl PhysicsWorld3D {
         self.backend.tracked_entities()
     }
 
-    /// Linear velocity of a body.
+    /// Linear velocity of a body, or the one it will start with when the
+    /// backend has not built it.
     pub fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.backend.linear_velocity(entity)
+        self.unbuilt_bodies
+            .get(&entity)
+            .and_then(|unbuilt| unbuilt.linear_velocity)
+            .or_else(|| self.backend.linear_velocity(entity))
     }
 
-    /// Angular velocity of a body.
+    /// Angular velocity of a body, or the one it will start with when the
+    /// backend has not built it.
     pub fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.backend.angular_velocity(entity)
+        self.unbuilt_bodies
+            .get(&entity)
+            .and_then(|unbuilt| unbuilt.angular_velocity)
+            .or_else(|| self.backend.angular_velocity(entity))
     }
 
-    /// Set the linear velocity of a body.
+    /// Set the linear velocity of a body. A body the backend has not built
+    /// starts with it.
     pub fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3) {
-        self.backend.set_linear_velocity(entity, velocity);
+        if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
+            unbuilt.linear_velocity = Some(velocity);
+            unbuilt.asleep &= velocity == Vec3::ZERO;
+        } else {
+            self.backend.set_linear_velocity(entity, velocity);
+        }
     }
 
-    /// Set the angular velocity of a body.
+    /// Set the angular velocity of a body. A body the backend has not built
+    /// starts with it.
     pub fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vec3) {
-        self.backend.set_angular_velocity(entity, angular_velocity);
+        if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
+            unbuilt.angular_velocity = Some(angular_velocity);
+            unbuilt.asleep &= angular_velocity == Vec3::ZERO;
+        } else {
+            self.backend.set_angular_velocity(entity, angular_velocity);
+        }
     }
 
     /// Mass of a body.
@@ -167,19 +277,33 @@ impl PhysicsWorld3D {
         self.backend.mass(entity)
     }
 
-    /// Whether the body is sleeping.
+    /// Whether the body is sleeping, or will start asleep when the backend has
+    /// not built it.
     pub fn is_sleeping(&self, entity: Entity) -> Option<bool> {
-        self.backend.is_sleeping(entity)
+        self.unbuilt_bodies
+            .get(&entity)
+            .map(|unbuilt| unbuilt.asleep)
+            .or_else(|| self.backend.is_sleeping(entity))
     }
 
-    /// Wake a sleeping body.
+    /// Wake a sleeping body. A body the backend has not built starts awake.
     pub fn wake_up(&mut self, entity: Entity) {
+        if let Some(unbuilt) = self.unbuilt_bodies.get_mut(&entity) {
+            unbuilt.asleep = false;
+        }
         self.backend.wake_up(entity);
     }
 
-    /// Force a body to sleep.
+    /// Force a body to sleep, which stops it. A body the backend has not built
+    /// starts asleep.
     pub fn sleep(&mut self, entity: Entity) {
-        self.backend.sleep(entity);
+        if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
+            unbuilt.linear_velocity = None;
+            unbuilt.angular_velocity = None;
+            unbuilt.asleep = true;
+        } else {
+            self.backend.sleep(entity);
+        }
     }
 
     /// World-space center of mass of a body.
@@ -187,14 +311,24 @@ impl PhysicsWorld3D {
         self.backend.center_of_mass(entity)
     }
 
-    /// Set the next target position for a kinematic body.
+    /// Set the next target position for a kinematic body. A body the backend
+    /// has not built moves there on its first step.
     pub fn move_position(&mut self, entity: Entity, target: Vec3) {
-        self.backend.move_position(entity, target);
+        if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
+            unbuilt.target_position = Some(target);
+        } else {
+            self.backend.move_position(entity, target);
+        }
     }
 
-    /// Set the next target rotation for a kinematic body.
+    /// Set the next target rotation for a kinematic body. A body the backend
+    /// has not built turns there on its first step.
     pub fn move_rotation(&mut self, entity: Entity, target: Quat) {
-        self.backend.move_rotation(entity, target);
+        if let Some(unbuilt) = self.unbuilt_body_mut(entity) {
+            unbuilt.target_rotation = Some(target);
+        } else {
+            self.backend.move_rotation(entity, target);
+        }
     }
 
     /// Current world-space pose of a body, if present.

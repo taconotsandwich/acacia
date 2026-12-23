@@ -39,6 +39,7 @@ authoring = [
     "dep:acacia-paths",
     "dep:serde_json",
     "dep:toml",
+    "dep:toml_edit",
     "managed-scripting",
     "acacia-script-fields/managed",
     "dimension-2d",
@@ -83,6 +84,7 @@ acacia-script-fields = { path = "../acacia-script-fields", default-features = fa
 serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive", "rc"] }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
+toml_edit = { workspace = true, optional = true }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 thiserror = { version = "=2.0.21", default-features = false }
@@ -101,6 +103,7 @@ proptest.workspace = true
 insta.workspace = true
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
+toml_edit.workspace = true
 
 [[test]]
 name = "node_component_diagnostics"

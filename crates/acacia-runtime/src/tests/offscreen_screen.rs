@@ -277,3 +277,31 @@ fn offscreen_player_disables_custom_cursor_images() {
             .is_err()
     );
 }
+
+/// The game reads the window its project describes, on the screen its host
+/// presents on.
+#[test]
+fn offscreen_player_reports_the_projects_window_settings_on_its_own_screen() {
+    let mut app = offscreen_player();
+    app.world.insert_resource(acacia_app::PlayerSettings {
+        default_width: 1280,
+        default_height: 720,
+        fullscreen_mode: acacia_app::WindowMode::Borderless,
+        vsync: false,
+        default_cursor_lock_mode: acacia_core::CursorLockMode::Locked,
+        ..acacia_app::PlayerSettings::default()
+    });
+
+    crate::apply_window_settings(&mut app.world, "Harbour");
+    app.update();
+
+    let seen = last_seen(&app);
+    assert_eq!((seen.width, seen.height, seen.scale_factor), (320, 180, 2.0));
+    assert!(seen.resized, "the first frame still sees the screen as new");
+    let state = app.world.resource::<WindowState>().clone();
+    assert_eq!(state.title, "Harbour");
+    assert_eq!(state.fullscreen, acacia_app::WindowMode::Borderless);
+    assert!(!state.vsync);
+    assert_eq!(state.cursor_grab, acacia_core::CursorLockMode::Locked);
+    assert_eq!(app.world.resource::<Windows>().primary(), Some(&state));
+}

@@ -60,9 +60,9 @@ Package: `acacia-core`. Zone: runtime.
 - `FrameDemand`: shared atomic state; `take_work` consumes pending
   requests and a due timed frame, and continuous modes always yield
   work. `waker` and `set_waker` wake a sleeping host loop.
-- `SettingsProvider`: a resource with a `KEY`, a `SCOPE` (project,
-  player or user) and a decoder from a value table; `prepare_apply`
-  validates before anything is written.
+- `SettingsProvider`: a resource with a `KEY`, a `SCOPE`, the `TYPE_NAME`
+  of the C# class that reads the same file, and a decoder from a value
+  table; `prepare_apply` validates before anything is written.
 - `LaunchValues`: a resource a game reads with `get` and adds to with
   `publish`. The host adds it to the world, no plugin group does, and
   uses `LaunchValuesState` to set values by `LaunchKey` (`set_if_unset`
@@ -88,9 +88,9 @@ host calls `shutdown`.
 2. A host that calls `advance_before_schedule` sets the frame delta
    itself, and the schedule's time update then leaves it alone; without
    `std` time advances only that way.
-3. Settings load all or nothing: every table is matched to a provider of
-   the same scope and prepared first, and nothing is applied if any
-   step fails. A duplicate provider key panics at registration.
+3. Settings load all or nothing: every table is first matched to a provider
+   of its scope and prepared. A file's `type`, if it has one, must be the
+   provider's `TYPE_NAME`. A duplicate key panics at registration.
 4. The first `AppExit` request sets the exit code; later requests leave
    it. The signal cursor reports quit once and last, focus loss before
    suspension, and resume before focus gain.

@@ -73,6 +73,7 @@ impl Default for RenderLayerSettings {
 impl Resource for RenderLayerSettings {}
 impl SettingsProvider for RenderLayerSettings {
     const KEY: &'static str = "render_layers";
+    const TYPE_NAME: Option<&'static str> = Some("RenderLayerSettingsAsset");
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         Ok(Self {
             layer_names: layer_names(table)?,
@@ -104,6 +105,7 @@ impl Default for ZoneLayerSettings {
 impl Resource for ZoneLayerSettings {}
 impl SettingsProvider for ZoneLayerSettings {
     const KEY: &'static str = "zone_layers";
+    const TYPE_NAME: Option<&'static str> = None;
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         Ok(Self {
             layer_names: layer_names(table)?,
@@ -165,6 +167,7 @@ impl Default for CollisionSettings {
 impl Resource for CollisionSettings {}
 impl SettingsProvider for CollisionSettings {
     const KEY: &'static str = "collision";
+    const TYPE_NAME: Option<&'static str> = Some("CollisionSettingsAsset");
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let mut presets = BTreeMap::new();
         if let Some(value) = table.get("presets") {

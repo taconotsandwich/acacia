@@ -115,10 +115,6 @@ pub(crate) fn boot_project(
     }
     if !config.project_name.is_empty() {
         tracing::info!("starting Acacia project '{}'", config.project_name);
-        #[cfg(feature = "internal-window")]
-        if let Some(window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
-            window.title = config.project_name.clone();
-        }
     }
 
     #[cfg(feature = "acacia-persistence")]
@@ -149,6 +145,7 @@ pub(crate) fn boot_project(
         );
         return;
     }
+    crate::apply_window_settings(&mut app.world, &config.project_name);
     if let Err(err) = configure_fixed_timestep(app, &config.engine_packages) {
         StartupError::record(app, err.to_string());
         return;

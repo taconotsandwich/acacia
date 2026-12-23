@@ -291,6 +291,7 @@ impl Resource for AudioMixerSettings {}
 
 impl SettingsProvider for AudioMixerSettings {
     const KEY: &'static str = "audio_mixer";
+    const TYPE_NAME: Option<&'static str> = Some("AudioMixerSettingsAsset");
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let mut config = acacia_binary::from_value::<AudioConfigTable>(Value::Table(table.clone()))

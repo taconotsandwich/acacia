@@ -14,6 +14,7 @@ use acacia_ui_mount::dom::ops::{
 use acacia_ui_mount::presentation::{try_presentation_focus, try_presentation_set_scroll_offset};
 use acacia_ui_mount::{CheckVisibilityOptions, UIDocumentStore};
 
+use super::fallback::with_dom_fallback;
 use super::helpers::{
     FfiDomRect, codec_error_status, finish_bool_write, no_world_status, read_bytes_arg, read_utf8_arg, require_out,
     resolve_canvas_arg, resolve_canvas_in_world, ui_error_status, with_instance_read, with_instance_write,
@@ -71,7 +72,10 @@ pub extern "C" fn acacia_ui_element_get_bounding_client_rect(
             return status;
         }
         let el = Entity::from(element);
-        let Some(res) = with_instance_read(canvas, Some(el), |w, s| get_bounding_client_rect(w, s, el)) else {
+        let live = with_instance_read(canvas, Some(el), |w, s| get_bounding_client_rect(w, s, el));
+        let Some(res) = live.or_else(|| {
+            with_dom_fallback(|fallback| fallback.get_bounding_client_rect(resolve_canvas_arg(canvas), el))
+        }) else {
             return no_world_status();
         };
         match res {
@@ -101,7 +105,10 @@ pub extern "C" fn acacia_ui_element_get_scroll_offset(
             return status;
         }
         let el = Entity::from(element);
-        let Some(res) = with_instance_read(canvas, Some(el), |w, s| scroll_offset(w, s, el)) else {
+        let live = with_instance_read(canvas, Some(el), |w, s| scroll_offset(w, s, el));
+        let Some(res) =
+            live.or_else(|| with_dom_fallback(|fallback| fallback.scroll_offset(resolve_canvas_arg(canvas), el)))
+        else {
             return no_world_status();
         };
         match res {

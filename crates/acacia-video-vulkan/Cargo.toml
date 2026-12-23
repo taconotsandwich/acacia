@@ -19,7 +19,7 @@ thiserror.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }
-acacia-rhi-ash = { path = "../acacia-rhi-ash" }
+acacia-rhi-ash = { path = "../acacia-rhi-ash", default-features = false }
 
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }

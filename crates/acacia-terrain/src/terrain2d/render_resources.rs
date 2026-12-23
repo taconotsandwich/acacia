@@ -14,7 +14,7 @@ use acacia_rhi::{
     AddressMode, BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, SamplerDescriptor, TextureDimension,
     TextureFormat, TextureUsages,
 };
-use acacia_shader::ShaderLibrary;
+use acacia_shader::{ShaderLibrary, TargetPipelines};
 
 use super::render_pipeline;
 
@@ -29,7 +29,7 @@ pub(super) struct ShapeRenderResources {
     pub neutral: GpuTextureId,
     pub shapes: HashMap<Entity, GpuShape>,
     pub images: HashMap<(AssetId, bool), (Arc<Texture>, GpuTextureId)>,
-    pipelines: Mutex<HashMap<Target, Option<RenderPipeline>>>,
+    pipelines: Mutex<TargetPipelines<Target, RenderPipeline>>,
 }
 
 impl Resource for ShapeRenderResources {}
@@ -94,7 +94,7 @@ impl ShapeRenderResources {
             neutral,
             shapes: HashMap::new(),
             images: HashMap::new(),
-            pipelines: Mutex::new(HashMap::new()),
+            pipelines: Mutex::default(),
         })
     }
 
@@ -105,9 +105,9 @@ impl ShapeRenderResources {
         target: RenderPassTarget2D,
     ) -> Option<RenderPipeline> {
         let mut pipelines = self.pipelines.lock().unwrap_or_else(|error| error.into_inner());
-        pipelines
-            .entry((target.color_format, target.sample_count, target.lit))
-            .or_insert_with(|| {
+        pipelines.get_or_build(
+            (target.color_format, target.sample_count, target.lit),
+            || {
                 render_pipeline::pipeline(
                     gpu,
                     shaders,
@@ -116,10 +116,9 @@ impl ShapeRenderResources {
                     &self.texture_layout,
                     target,
                 )
-                .inspect_err(|error| tracing::error!(%error, "failed to build Terrain2D pipeline"))
-                .ok()
-            })
-            .clone()
+            },
+            |error| tracing::error!(%error, "failed to build Terrain2D pipeline"),
+        )
     }
 
     pub fn texture_binding(

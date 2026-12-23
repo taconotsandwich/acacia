@@ -15,8 +15,8 @@ pub use authoring::{
 pub use css_loader::{CascadingStyleSheets, CssLoader};
 pub use dom::{DomNode, DomNodeKind, DomTree};
 pub use node_document::{
-    UI_DOCUMENT_COMPONENT, UI_ELEMENT_COMPONENT, UI_NODE_NAMESPACE, UI_TEMPLATE_COMPONENT, UI_TEXT_COMPONENT,
-    UIBindingKind, UIBindingTarget, UIItemSource, UINodeDocument, UINodeDocumentError, is_ui_node_file,
+    UI_ELEMENT_COMPONENT, UI_NODE_NAMESPACE, UI_TEMPLATE_COMPONENT, UI_TEXT_COMPONENT, UIBindingKind, UIBindingTarget,
+    UIItemSource, UINodeDocument, UINodeDocumentError,
 };
 pub use vector::{
     UI_VECTOR_IMAGE_SCHEMA_VERSION, UIVectorImage, UIVectorImageError, UIVectorImageLoader, UIVectorShape,

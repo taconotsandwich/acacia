@@ -361,5 +361,18 @@ fn text_capture_releases_keyboard_actions_but_not_the_keyboard() {
     input.set_gameplay_keys_blocked(false);
     input.drive_keyboard_held(&["Space", "KeyD"]);
     input.resolve_current_raw_state(0.125);
+    assert!(
+        !input.primary().intent_log.is_pressed(jump),
+        "a button held since the text box needs a new press"
+    );
+    assert_eq!(
+        input.primary().intent_log.current_value(movement),
+        InputValue::Vector2([1.0, 0.0])
+    );
+
+    input.drive_keyboard_held(&["KeyD"]);
+    input.resolve_current_raw_state(0.125);
+    input.drive_keyboard_held(&["Space", "KeyD"]);
+    input.resolve_current_raw_state(0.125);
     assert!(input.primary().intent_log.is_pressed(jump));
 }

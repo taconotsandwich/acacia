@@ -10,18 +10,22 @@
 //! A canvas drawn in the world is not a rectangle on any window. It answers
 //! neither question, which is what the pointer path answers about it too.
 
-use acacia_core::Entity;
+use std::collections::HashMap;
+
+use acacia_core::{Entity, Rect};
 use acacia_ecs::World;
 use acacia_events::entity_to_u64;
-use acacia_ui_api::{UICommandError, UIElementRect, UIExtent, UIPresentationHit};
+use acacia_ui_api::{DomRect, UICommandError, UIDocumentInstanceId, UIElementRect, UIExtent, UIPresentationHit};
 
 use acacia_window::WindowId;
 
 use super::element_of;
 use crate::MountedUIInstance;
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::UIDocumentStore;
-use crate::systems::node_window_rect;
+use crate::systems::coordinates::for_each_layout_rect;
 use crate::systems::window_hit::{UICanvasTarget, hit_test_window, window_canvases};
+use crate::systems::{canvas_window_frame, node_window_rect, window_rect};
 
 /// The box an element occupies on its window, in logical window coordinates.
 ///
@@ -37,20 +41,104 @@ pub fn presentation_element_rect(
     element: Entity,
 ) -> Result<UIElementRect, UICommandError> {
     let node = element_of(world, state, element)?;
-    let [x, y, width, height] = node_window_rect(world, state, node).ok_or(UICommandError::WrongValueKind)?;
-    let (Some(width), Some(height)) = (UIExtent::new(width), UIExtent::new(height)) else {
-        return Err(UICommandError::WrongValueKind);
-    };
-    if !x.is_finite() || !y.is_finite() {
-        return Err(UICommandError::WrongValueKind);
-    }
-    Ok(UIElementRect {
+    node_window_rect(world, state, node)
+        .and_then(|rect| element_rect(state, rect))
+        .ok_or(UICommandError::WrongValueKind)
+}
+
+/// `rect` as the box of an element of `state`, or `None` for one no layout
+/// can have placed.
+fn element_rect(state: &MountedUIInstance, [x, y, width, height]: [f32; 4]) -> Option<UIElementRect> {
+    let (width, height) = (UIExtent::new(width)?, UIExtent::new(height)?);
+    (x.is_finite() && y.is_finite()).then_some(UIElementRect {
         window: state.target_window.0,
         x,
         y,
         width,
         height,
     })
+}
+
+/// `rect` as the DOM names it.
+pub(crate) fn dom_rect(rect: UIElementRect) -> DomRect {
+    DomRect {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width.get(),
+        height: rect.height.get(),
+    }
+}
+
+/// How far `node` has scrolled what it holds, in logical pixels.
+pub(crate) fn node_scroll_offset(view: UITreeView<'_, '_>, node: Entity) -> [f32; 2] {
+    view.scroll_offset(node)
+        .map(|offset| if offset.is_finite() { offset } else { 0.0 })
+}
+
+/// Where one node of a mounted document is on its window, and how far it has
+/// scrolled what it holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UIElementPlacement {
+    /// The box [`presentation_element_rect`] answers, or `None` for a node it
+    /// refuses because it is placed nowhere.
+    pub rect: Option<DomRect>,
+    /// The scroll offset in logical pixels.
+    pub scroll_offset: [f32; 2],
+}
+
+/// What [`presentation_placements`] of one canvas follow: while two marks are
+/// equal, every placement is what it was.
+///
+/// Every change to a box, a transform or the tree is damage the semantics
+/// pass derives the document again for, so its revision covers them all. The
+/// count of moved boxes also covers a scroll before that pass has run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UIPlacementMark {
+    instance: UIDocumentInstanceId,
+    generation: u32,
+    revision: u64,
+    box_moves: u64,
+    frame: Option<([f32; 4], (f32, f32))>,
+}
+
+/// The mark the placements of `state` have now, read without visiting a node.
+pub fn presentation_placement_mark(world: &World, state: &MountedUIInstance) -> UIPlacementMark {
+    UIPlacementMark {
+        instance: state.document_instance(),
+        generation: state.generation(),
+        revision: state.presentation_revision,
+        box_moves: state.placements.box_moves(),
+        frame: canvas_window_frame(world, state),
+    }
+}
+
+/// The placement of every live node of `state`, each what
+/// [`presentation_element_rect`] and the scroll offset answer for that node.
+pub fn presentation_placements(world: &World, state: &MountedUIInstance) -> HashMap<Entity, UIElementPlacement> {
+    let frame = canvas_window_frame(world, state);
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let mut placements = HashMap::new();
+    for_each_layout_rect(
+        view,
+        &state.layout_tree,
+        &state.inline_layout,
+        |node, layout: Option<Rect>| {
+            let rect = layout
+                .zip(frame)
+                .and_then(|(layout, frame)| window_rect(layout, frame))
+                .and_then(|rect| element_rect(state, rect))
+                .map(dom_rect);
+            placements.insert(
+                node,
+                UIElementPlacement {
+                    rect,
+                    scroll_offset: node_scroll_offset(view, node),
+                },
+            );
+        },
+    );
+    placements
 }
 
 /// What a press at a point on a window lands on, with the point in both spaces.

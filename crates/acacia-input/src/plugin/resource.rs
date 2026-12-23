@@ -93,7 +93,10 @@ impl InputState {
 
     fn advance_frame(&mut self, delta: f64) {
         #[cfg(feature = "action-maps")]
-        self.pending_unpaired_device_uses.clear();
+        {
+            self.pending_unpaired_device_uses.clear();
+            self.rebind_suppression.begin_poll();
+        }
         self.frame += 1;
         self.time += delta;
         self.frame_delta = delta;

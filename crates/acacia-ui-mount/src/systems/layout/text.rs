@@ -314,41 +314,34 @@ pub(super) fn reshape_text_at_final_widths(
     font_system: &mut FontSystem,
 ) {
     let nodes = collect_pre_order(world, state.root());
-    for idx in nodes {
-        if state.inline_layout.manages(idx) || state.inline_layout.contexts.contains_key(&idx) {
-            continue;
-        }
-        let work = {
-            let views = UIWorldViews::new(world);
-            let view = views.tree(state);
-            let Some(taffy_id) = view.taffy_node(idx) else {
-                continue;
-            };
-            let Some(text) = view.text(idx) else {
-                continue;
-            };
-            let box_width = state.layout_tree.layout(taffy_id).width;
-            let (text_ov, ov_x) = block_text_overflow(view, idx);
-            let overflow = line_overflow(text_ov, ov_x, box_width);
-            let style = view.style(idx);
-            let key = text_measure_key(
-                idx,
-                width_bucket(shaping_width(style, box_width)),
-                text,
-                style,
-                view.line_height(style, style.font_size),
-                text_direction(style),
-                overflow,
-            );
-            if view.shaped_text_key(idx) == Some(&key) {
-                None
-            } else {
-                Some((key, text.to_owned(), style.clone(), box_width, overflow))
-            }
-        };
-        let Some((key, text, style, box_width, overflow)) = work else {
-            continue;
-        };
+    let outdated: Vec<(Entity, TextMeasureKey, String, ComputedStyle, f32, LineOverflow)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        nodes
+            .into_iter()
+            .filter(|&idx| !state.inline_layout.manages(idx) && !state.inline_layout.contexts.contains_key(&idx))
+            .filter_map(|idx| {
+                let taffy_id = view.taffy_node(idx)?;
+                let text = view.text(idx)?;
+                let box_width = state.layout_tree.layout(taffy_id).width;
+                let (text_ov, ov_x) = block_text_overflow(view, idx);
+                let overflow = line_overflow(text_ov, ov_x, box_width);
+                let style = view.style(idx);
+                let key = text_measure_key(
+                    idx,
+                    width_bucket(shaping_width(style, box_width)),
+                    text,
+                    style,
+                    view.line_height(style, style.font_size),
+                    text_direction(style),
+                    overflow,
+                );
+                (view.shaped_text_key(idx) != Some(&key))
+                    .then(|| (idx, key, text.to_owned(), style.clone(), box_width, overflow))
+            })
+            .collect()
+    };
+    for (idx, key, text, style, box_width, overflow) in outdated {
         let shaped = if let Some(cached) = state.measure_cache.get(&key).cloned() {
             cached
         } else {
@@ -365,90 +358,96 @@ pub(super) fn reshape_text_at_final_widths(
     }
 }
 
+struct ControlReshape {
+    key: TextMeasureKey,
+    display: String,
+    style: ComputedStyle,
+    box_width: f32,
+    overflow: LineOverflow,
+    ranges: Vec<ClassedRange>,
+    classes: Vec<RangeClass>,
+}
+
+/// What brings the text a control shows up to date.
+enum ControlTextChange {
+    Remove,
+    UpdateRanges(Vec<RangeClass>),
+    Reshape(Box<ControlReshape>),
+}
+
+fn control_text_change(
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    control: Entity,
+) -> Option<ControlTextChange> {
+    if !crate::systems::controls::is_text_input(view, control)
+        && !crate::systems::controls::select::is_select(view, control)
+    {
+        return None;
+    }
+    let Some(display) = crate::systems::controls::control_display_text(view, control) else {
+        return Some(ControlTextChange::Remove);
+    };
+    let box_width = state.layout_tree.content_box(view.taffy_node(control)?).0;
+    let mut style = view.style(control).clone();
+    style.white_space = if crate::systems::controls::field_variant::is_multiline(view, control) {
+        acacia_text::WhiteSpace::PreWrap
+    } else {
+        acacia_text::WhiteSpace::Pre
+    };
+    let overflow = line_overflow(style.text_overflow, style.overflow().x, box_width);
+    let ranges = crate::systems::controls::control_display_ranges(view, control);
+    let mut key = text_measure_key(
+        control,
+        width_bucket(shaping_width(&style, box_width)),
+        &display,
+        &style,
+        view.line_height(&style, style.font_size),
+        text_direction(&style),
+        overflow,
+    );
+    key.range_weights = ranges
+        .iter()
+        .map(|range| (range.source.clone(), range.class.font_weight))
+        .collect();
+    let classes: Vec<RangeClass> = ranges.iter().map(|range| range.class).collect();
+    if view.shaped_text_key(control) == Some(&key) {
+        return view
+            .shaped_text(control)
+            .is_some_and(|shaped| shaped.ranges != classes)
+            .then_some(ControlTextChange::UpdateRanges(classes));
+    }
+    Some(ControlTextChange::Reshape(Box::new(ControlReshape {
+        key,
+        display,
+        style,
+        box_width,
+        overflow,
+        ranges,
+        classes,
+    })))
+}
+
 pub(super) fn reshape_control_display_text(
     world: &mut World,
     state: &mut MountedUIInstance,
     font_system: &mut FontSystem,
 ) {
     let nodes = collect_pre_order(world, state.root());
-    for control in nodes {
-        struct ControlReshape {
-            key: TextMeasureKey,
-            display: String,
-            style: ComputedStyle,
-            box_width: f32,
-            overflow: LineOverflow,
-            ranges: Vec<ClassedRange>,
-            classes: Vec<RangeClass>,
-        }
-        enum Action {
-            Skip,
-            Remove,
-            UpdateRanges(Vec<RangeClass>),
-            Reshape(Box<ControlReshape>),
-        }
-        let action = {
-            let views = UIWorldViews::new(world);
-            let view = views.tree(state);
-            if !crate::systems::controls::is_text_input(view, control)
-                && !crate::systems::controls::select::is_select(view, control)
-            {
-                Action::Skip
-            } else if let Some(display) = crate::systems::controls::control_display_text(view, control) {
-                let Some(taffy_id) = view.taffy_node(control) else {
-                    continue;
-                };
-                let box_width = state.layout_tree.content_box(taffy_id).0;
-                let mut field_style = view.style(control).clone();
-                field_style.white_space = if crate::systems::controls::field_variant::is_multiline(view, control) {
-                    acacia_text::WhiteSpace::PreWrap
-                } else {
-                    acacia_text::WhiteSpace::Pre
-                };
-                let overflow = line_overflow(field_style.text_overflow, field_style.overflow().x, box_width);
-                let ranges = crate::systems::controls::control_display_ranges(view, control);
-                let mut key = text_measure_key(
-                    control,
-                    width_bucket(shaping_width(&field_style, box_width)),
-                    &display,
-                    &field_style,
-                    view.line_height(&field_style, field_style.font_size),
-                    text_direction(&field_style),
-                    overflow,
-                );
-                key.range_weights = ranges
-                    .iter()
-                    .map(|range| (range.source.clone(), range.class.font_weight))
-                    .collect();
-                let classes: Vec<RangeClass> = ranges.iter().map(|range| range.class).collect();
-                if view.shaped_text_key(control) == Some(&key) {
-                    if view.shaped_text(control).is_some_and(|shaped| shaped.ranges != classes) {
-                        Action::UpdateRanges(classes)
-                    } else {
-                        Action::Skip
-                    }
-                } else {
-                    Action::Reshape(Box::new(ControlReshape {
-                        key,
-                        display,
-                        style: field_style,
-                        box_width,
-                        overflow,
-                        ranges,
-                        classes,
-                    }))
-                }
-            } else {
-                Action::Remove
-            }
-        };
-
-        match action {
-            Action::Skip => {}
-            Action::Remove => {
+    let changes: Vec<(Entity, ControlTextChange)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        nodes
+            .into_iter()
+            .filter_map(|control| Some((control, control_text_change(view, state, control)?)))
+            .collect()
+    };
+    for (control, change) in changes {
+        match change {
+            ControlTextChange::Remove => {
                 crate::systems::controls::remove_control_display_shape(world, state, control);
             }
-            Action::UpdateRanges(classes) => {
+            ControlTextChange::UpdateRanges(classes) => {
                 if let Some(text_state) = world.get_component_mut::<UITextState>(control)
                     && let Some(shaped) = text_state.shaped.as_mut()
                 {
@@ -456,7 +455,7 @@ pub(super) fn reshape_control_display_text(
                 }
                 state.mark_dirty_slot(world, control, DirtyFlags::PAINT_DIRTY);
             }
-            Action::Reshape(reshape) => {
+            ControlTextChange::Reshape(reshape) => {
                 let ControlReshape {
                     key,
                     display,

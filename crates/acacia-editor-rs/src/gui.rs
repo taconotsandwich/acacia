@@ -3,7 +3,7 @@ use crate::{
     native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent},
 };
 use acacia_core::Entity;
-use acacia_ui_api::{UICodecError, UIDocumentInstanceId, UIEvent};
+use acacia_ui_api::{UICodecError, UICommandError, UIDocumentInstanceId, UIEvent};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -62,6 +62,8 @@ pub enum EditorDomError {
     UnresolvedState,
     #[error("A UI numeric value must be finite")]
     NonFiniteNumber,
+    #[error("{0}")]
+    UICommand(#[from] UICommandError),
 }
 
 impl EditorDomError {
@@ -231,9 +233,13 @@ impl Document {
         })?)
     }
 
+    /// Queue `op` for the main thread, or answer why it cannot take it.
     pub(crate) fn apply(&self, op: EditorDomOp) -> Result<bool, EditorDomError> {
-        serde_json::from_value(self.reach(PresentationOperation::Apply { op })?)
-            .map_err(EditorDomError::from_decode_response)
+        let queued: Result<(), UICommandError> =
+            serde_json::from_value(self.reach(PresentationOperation::Apply { op })?)
+                .map_err(EditorDomError::from_decode_response)?;
+        queued?;
+        Ok(true)
     }
 
     /// Mounted document instance identifier, or `None` while unmounted.

@@ -133,7 +133,7 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             }
         );
         assert_eq!(
-            authored::modal_behavior(view, dlg_any),
+            authored::closed_by(view, dlg_any, authored::modal_behavior(view, dlg_any)),
             UIPopupBehavior {
                 modal: true,
                 dismiss_on_click_away: true,
@@ -141,7 +141,7 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             }
         );
         assert_eq!(
-            authored::modal_behavior(view, dlg_req),
+            authored::closed_by(view, dlg_req, authored::modal_behavior(view, dlg_req)),
             UIPopupBehavior {
                 modal: true,
                 dismiss_on_click_away: false,
@@ -149,13 +149,16 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             }
         );
         assert_eq!(
-            authored::modal_behavior(view, dlg_none),
+            authored::closed_by(view, dlg_none, authored::modal_behavior(view, dlg_none)),
             UIPopupBehavior {
                 modal: true,
                 dismiss_on_click_away: false,
                 dismiss_on_escape: false,
             }
         );
+
+        let unstated = authored::modal_behavior(view, dlg_default);
+        assert_eq!(authored::closed_by(view, dlg_default, unstated), unstated);
 
         assert_eq!(
             authored::placement(view, pop_hint),

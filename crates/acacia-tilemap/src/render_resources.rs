@@ -8,7 +8,6 @@
 //! target color format changes (e.g. swapchain reconfigure), or if the sprite
 //! renderer replaced that layout.
 
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
@@ -19,54 +18,11 @@ use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, Pipe
 use acacia_render2d::{
     RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteRenderResources, SpriteTargetSpace, atlas_bind_group_layout,
 };
-use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, TargetPipelines};
 
 use crate::pipeline::{
     TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
 };
-
-fn is_pipeline_not_ready(error: &ShaderError) -> bool {
-    matches!(error, ShaderError::Gpu(GpuError::PipelineNotReady))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum CachedTilemapPipeline<T> {
-    Pending,
-    Ready(T),
-    Failed,
-}
-
-fn resolve_cached_tilemap_target<K, T>(
-    cache: &mut HashMap<K, CachedTilemapPipeline<T>>,
-    target: K,
-    build: impl FnOnce() -> Result<T, ShaderError>,
-    on_error: impl FnOnce(&ShaderError),
-) -> Option<T>
-where
-    K: Eq + std::hash::Hash,
-    T: Clone,
-{
-    match cache.get(&target) {
-        Some(CachedTilemapPipeline::Ready(pipeline)) => return Some(pipeline.clone()),
-        Some(CachedTilemapPipeline::Failed) => return None,
-        Some(CachedTilemapPipeline::Pending) | None => {}
-    }
-    match build() {
-        Ok(pipeline) => {
-            cache.insert(target, CachedTilemapPipeline::Ready(pipeline.clone()));
-            Some(pipeline)
-        }
-        Err(error) if is_pipeline_not_ready(&error) => {
-            cache.insert(target, CachedTilemapPipeline::Pending);
-            None
-        }
-        Err(error) => {
-            on_error(&error);
-            cache.insert(target, CachedTilemapPipeline::Failed);
-            None
-        }
-    }
-}
 
 /// GPU resources shared across all tilemap draws this frame.
 pub struct TilemapRenderResources {
@@ -82,10 +38,8 @@ pub struct TilemapRenderResources {
     pub sampler: acacia_gpu::api::Sampler,
     pub color_format: acacia_rhi::TextureFormat,
     /// Pipelines for the other targets cameras render into, by colour format,
-    /// sample count, the light they hold and whether the pass is lit, built
-    /// on first use. Targets stay pending while background compilation is in
-    /// flight and cache terminal failures separately.
-    other_targets: Mutex<HashMap<RenderPassTarget2D, CachedTilemapPipeline<acacia_gpu::api::RenderPipeline>>>,
+    /// sample count, the light they hold and whether the pass is lit.
+    other_targets: Mutex<TargetPipelines<RenderPassTarget2D, acacia_gpu::api::RenderPipeline>>,
 }
 
 impl Resource for TilemapRenderResources {}
@@ -138,7 +92,7 @@ impl TilemapRenderResources {
             pipeline,
             sampler,
             color_format,
-            other_targets: Mutex::new(HashMap::new()),
+            other_targets: Mutex::default(),
         })
     }
 
@@ -153,8 +107,9 @@ impl TilemapRenderResources {
         }
     }
 
-    /// The pipeline that writes the pass `target`, or `None` while
-    /// compilation is pending or after a terminal failure.
+    /// The pipeline that writes the pass `target`, or `None` while it is
+    /// compiling, without `shaders` to build it from, or when it cannot be
+    /// built.
     pub fn pipeline_for(
         &self,
         gpu: &GpuDevice,
@@ -168,31 +123,24 @@ impl TilemapRenderResources {
             .other_targets
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        match other_targets.get(&target) {
-            Some(CachedTilemapPipeline::Ready(pipeline)) => return Some(pipeline.clone()),
-            Some(CachedTilemapPipeline::Failed) => return None,
-            Some(CachedTilemapPipeline::Pending) | None => {}
-        }
-        let shaders = shaders?;
-        resolve_cached_tilemap_target(
-            &mut other_targets,
+        other_targets.get_or_build(
             target,
             || {
-                compile_tilemap_shader(gpu, shaders, target).and_then(|shader| {
-                    create_tilemap_pipeline(
-                        gpu,
-                        &shader,
-                        &self.view_bgl,
-                        &self.info_tiles_bgl,
-                        &self.atlas_bgl,
-                        TilemapPipelineDescriptor {
-                            color_format: target.color_format,
-                            sample_count: target.sample_count,
-                            lit: target.lit,
-                        },
-                    )
-                    .map_err(ShaderError::from)
-                })
+                let shaders = shaders.ok_or(GpuError::PipelineNotReady)?;
+                let shader = compile_tilemap_shader(gpu, shaders, target)?;
+                create_tilemap_pipeline(
+                    gpu,
+                    &shader,
+                    &self.view_bgl,
+                    &self.info_tiles_bgl,
+                    &self.atlas_bgl,
+                    TilemapPipelineDescriptor {
+                        color_format: target.color_format,
+                        sample_count: target.sample_count,
+                        lit: target.lit,
+                    },
+                )
+                .map_err(ShaderError::from)
             },
             |error| {
                 tracing::error!(%error, ?target, "failed to build a tilemap pipeline");
@@ -255,7 +203,7 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
         Ok(resources) => {
             world.insert_resource(resources);
         }
-        Err(error) if is_pipeline_not_ready(&error) => {}
+        Err(error) if error.is_pipeline_not_ready() => {}
         Err(error) => tracing::error!(%error, "failed to initialize tilemap render resources"),
     }
 }

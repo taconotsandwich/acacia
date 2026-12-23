@@ -316,6 +316,11 @@ mod canonical_u64_string {
 /// The sole supported `.acacia` node-file format.
 pub const NODE_FILE_FORMAT: u32 = 0;
 
+/// The component on the root of a compiled UI document. The UI packages own
+/// its payload and those of the elements under it, so none of them has a
+/// descriptor in the node component registry.
+pub const UI_DOCUMENT_COMPONENT: &str = "acacia.ui.Document";
+
 /// Top-level node file structure mapping to the `.acacia` TOML format.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NodeFile {
@@ -355,6 +360,14 @@ impl NodeFile {
             header: file.header,
             nodes: file.nodes,
         })
+    }
+
+    /// Whether the file is a compiled UI document, whose nodes are UI elements
+    /// and not scene nodes.
+    pub fn is_ui_document(&self) -> bool {
+        self.nodes
+            .iter()
+            .any(|node| node.components.contains_key(UI_DOCUMENT_COMPONENT))
     }
 }
 

@@ -74,10 +74,10 @@ is asked to close or has had no client and no work for the idle timeout.
 ## Testing
 
 - `src/tests/editor/`: session logs, replay, and
-  `route_threading_parity`, which runs every host-bound route and a
-  project workflow on the session thread and in-thread and compares them.
+  `route_threading_parity`, which runs a project workflow on the session
+  thread and in-thread and compares them.
 - `src/tests/route_registry/`: descriptor, generated `RouteIds.g.cs`
-  parity, route-kind count and `route_schema` snapshot tests over the
+  parity and `route_schema` snapshot tests over the
   linked core and package routes.
 - Steps: `breadth.acacia-editor-cli`, `editor.cli-session`,
   `replay.cli-session-log`. `just check bindgen` runs the route table

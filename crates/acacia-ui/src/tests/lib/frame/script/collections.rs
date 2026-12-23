@@ -43,7 +43,7 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
                     },
                 ],
             ),
-            Err(UICommandError::TransactionRejected)
+            Err(UICommandError::MissingKey)
         );
         assert_eq!(
             doc.find_collection_item(&list, &UICollectionKey::Integer(1), "label")

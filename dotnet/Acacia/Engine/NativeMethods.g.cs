@@ -39661,7 +39661,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Write the Rigidbody3D component on an entity.</summary>
+    /// <summary>Write the Rigidbody3D component of an entity that has one.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_set_native(Entity entity, IntPtr data);
@@ -39829,7 +39829,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Read the linear velocity of the rigidbody.</summary>
+    /// <summary>Read the linear velocity of the rigidbody. Before its body is built this is the velocity set for it, or zero.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_get_linear_velocity_native(Entity entity, IntPtr @out);
@@ -39853,7 +39853,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Set the linear velocity of the rigidbody.</summary>
+    /// <summary>Set the linear velocity of the rigidbody. A body that is not built starts with it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_set_linear_velocity_native(Entity entity, IntPtr velocity);
@@ -39877,7 +39877,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Read the angular velocity of the rigidbody.</summary>
+    /// <summary>Read the angular velocity of the rigidbody. Before its body is built this is the velocity set for it, or zero.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_get_angular_velocity_native(Entity entity, IntPtr @out);
@@ -39901,7 +39901,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Set the angular velocity of the rigidbody.</summary>
+    /// <summary>Set the angular velocity of the rigidbody. A body that is not built starts with it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_set_angular_velocity_native(Entity entity, IntPtr velocity);
@@ -39973,21 +39973,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Get the computed mass of the rigidbody (auto-computed or overridden).</summary>
+    /// <summary>Read the mass of the rigidbody: that of its body, or before the body is built the mass override or 1.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_mass")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_rigidbody3d_get_mass_native(Entity entity);
+    private static partial StatusCode acacia_rigidbody3d_get_mass_native(Entity entity, IntPtr @out);
 
-    internal static float acacia_rigidbody3d_get_mass(Entity entity)
+    internal static StatusCode acacia_rigidbody3d_get_mass(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody3d_get_mass_native(entity);
+            return acacia_rigidbody3d_get_mass_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody3d_get_mass_native(entity);
+            return acacia_rigidbody3d_get_mass_native(entity, @out);
         }
         finally
         {
@@ -40024,18 +40024,18 @@ internal static partial class NativeMethods
     /// <summary>Check whether the rigidbody is currently sleeping.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_is_sleeping")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_rigidbody3d_is_sleeping_native(Entity entity);
+    private static partial StatusCode acacia_rigidbody3d_is_sleeping_native(Entity entity, IntPtr @out);
 
-    internal static byte acacia_rigidbody3d_is_sleeping(Entity entity)
+    internal static StatusCode acacia_rigidbody3d_is_sleeping(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody3d_is_sleeping_native(entity);
+            return acacia_rigidbody3d_is_sleeping_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody3d_is_sleeping_native(entity);
+            return acacia_rigidbody3d_is_sleeping_native(entity, @out);
         }
         finally
         {
@@ -40117,7 +40117,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Write the Rigidbody2D component on an entity.</summary>
+    /// <summary>Write the Rigidbody2D component of an entity that has one.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody2d_set_native(Entity entity, IntPtr data);
@@ -40285,7 +40285,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Read the linear velocity of the rigidbody from the live rapier body.</summary>
+    /// <summary>Read the linear velocity of the rigidbody. Before its body is built this is the velocity set for it, or zero.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_get_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody2d_get_linear_velocity_native(Entity entity, IntPtr @out);
@@ -40309,7 +40309,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Set the linear velocity of the rigidbody on the live rapier body.</summary>
+    /// <summary>Set the linear velocity of the rigidbody. A body that is not built starts with it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody2d_set_linear_velocity_native(Entity entity, IntPtr velocity);
@@ -40333,7 +40333,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Read the angular velocity of the rigidbody (scalar in 2D).</summary>
+    /// <summary>Read the angular velocity of the rigidbody (scalar in 2D). Before its body is built this is the velocity set for it, or zero.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_get_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody2d_get_angular_velocity_native(Entity entity, IntPtr @out);
@@ -40357,7 +40357,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Set the angular velocity of the rigidbody (scalar in 2D).</summary>
+    /// <summary>Set the angular velocity of the rigidbody (scalar in 2D). A body that is not built starts with it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody2d_set_angular_velocity_native(Entity entity, float velocity);

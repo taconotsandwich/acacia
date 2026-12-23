@@ -67,6 +67,8 @@ pub struct OpenPopup {
     pub node: Entity,
     pub anchor: UIPopupAnchor,
     pub placement: UIPopupPlacement,
+    /// How it was opened to behave. [`authored::closed_by`] gives what closes
+    /// it, which its element may state while it is up.
     pub behavior: UIPopupBehavior,
     pub owner: Option<Entity>,
     origin: Option<[f32; 2]>,

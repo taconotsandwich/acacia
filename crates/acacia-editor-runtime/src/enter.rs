@@ -224,6 +224,39 @@ impl RuntimePlayBackend {
             // does, so serialized asset fields belong to the readiness closure.
             let loaded_native_plugins = Self::load_native_play_plugins(&mut app, project_root)?;
 
+            // The game sees the Game View as its window. The player's own
+            // assembly already reports the screen it was built for.
+            if player.is_none() {
+                app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
+            }
+            acacia_runtime::apply_window_settings(&mut app.world, &project_config::project_name(project_root)?);
+            // The scripts load before the world, as in the player's boot: a
+            // scene is checked against the script names and data asset types
+            // they register.
+            let scripting = if want_scripts {
+                app.begin_managed_setup();
+                match Self::load_scripting(&mut app, &scripts_dir, &settings) {
+                    Ok(Some(state)) => {
+                        app.complete_managed_setup(true);
+                        scripts_loaded = true;
+                        Some(state)
+                    }
+                    Ok(None) => {
+                        app.complete_managed_setup(false);
+                        return Err(PlayError::backend(format!(
+                            "world contains authored scripts but no managed assembly was loaded from {}",
+                            scripts_dir.display()
+                        )));
+                    }
+                    Err(err) => {
+                        app.fail_managed_setup();
+                        return Err(PlayError::backend(format!("C# scripts not loaded: {err}")));
+                    }
+                }
+            } else {
+                None
+            };
+
             // Translate the editor's authoring world (components keyed by name) into
             // the canonical descriptor-id form the runtime loader expects. Keep the
             // per-node `scripts` tables when scripting is enabled so the loader can
@@ -261,11 +294,6 @@ impl RuntimePlayBackend {
             let session_inspection = super::host_inspection::session_registry(&self.host_inspection, &app.world);
             session_inspection.prepare(&mut app);
 
-            // The game sees the Game View as its window. The player's own
-            // assembly already reports the screen it was built for.
-            if player.is_none() {
-                app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
-            }
             if let (Some(present), Some(presenter)) = (self.present.as_ref(), presenter::linked()) {
                 presenter.open(&mut app.world, present, &mut self.frame_slots)?;
             }
@@ -288,30 +316,12 @@ impl RuntimePlayBackend {
                 logs.push(PlayLog::info(format!("Loaded native plugin '{name}' for play.")));
             }
 
-            let scripting = if want_scripts {
-                app.begin_managed_setup();
-                match Self::setup_scripting(&mut app, &scripts_dir, &settings) {
-                    Ok(Some(state)) => {
-                        app.complete_managed_setup(true);
-                        scripts_loaded = true;
-                        logs.push(PlayLog::info("Loaded C# scripts for play."));
-                        Some(state)
-                    }
-                    Ok(None) => {
-                        app.complete_managed_setup(false);
-                        return Err(PlayError::backend(format!(
-                            "world contains authored scripts but no managed assembly was loaded from {}",
-                            scripts_dir.display()
-                        )));
-                    }
-                    Err(err) => {
-                        app.fail_managed_setup();
-                        return Err(PlayError::backend(format!("C# scripts not loaded: {err}")));
-                    }
-                }
-            } else {
-                None
-            };
+            // `Awake` and `OnEnable` run here, over the ready world.
+            if scripting.is_some() {
+                acacia_runtime::attach_managed_play(&mut app)
+                    .map_err(|err| PlayError::backend(format!("C# scripts not loaded: {err}")))?;
+                logs.push(PlayLog::info("Loaded C# scripts for play."));
+            }
 
             Ok::<_, PlayError>((load, logs, scripting, native_payload, session_inspection))
         })();

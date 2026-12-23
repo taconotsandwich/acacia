@@ -21,7 +21,11 @@ use acacia_physics2d_ffi::queries::{
     acacia_physics2d_point_inside, acacia_physics2d_raycast, acacia_physics2d_shapecast,
 };
 use acacia_physics2d_rapier::RapierBackend2D;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+};
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
@@ -44,6 +48,83 @@ fn gravity_get_set_default_world() {
         let mut out = FfiVec2 { x: 0.0, y: 0.0 };
         assert_eq!(acacia_physics2d_get_gravity(0, Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(out.y, -42.0);
+    })
+    .expect("no world is bound");
+}
+
+fn gravity(world_id: u32) -> Result<Vec2, StatusCode> {
+    let mut out = FfiVec2 {
+        x: f32::NAN,
+        y: f32::NAN,
+    };
+    match acacia_physics2d_get_gravity(world_id, Out::from(&mut out)) {
+        StatusCode::Ok => Ok(out.into()),
+        status => Err(status),
+    }
+}
+
+#[test]
+fn gravity_of_a_world_that_was_not_created_is_an_error() {
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        assert_eq!(gravity(0), Ok(PhysicsSettings2D::default().gravity));
+        assert_eq!(gravity(7), Err(StatusCode::ComponentNotFound));
+        assert_eq!(
+            peek_last_error(),
+            "physics world not initialized for the given world id"
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn gravity_set_by_a_worker_reads_back_and_lands_at_the_flush() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        enter_deferred();
+        begin_script_overlay();
+        for (world_id, y) in [(0, -1.0), (7, -2.0)] {
+            assert_eq!(
+                acacia_physics2d_set_gravity(world_id, Some(&FfiVec2 { x: 0.0, y })),
+                StatusCode::Ok
+            );
+        }
+        assert_eq!(gravity(0), Ok(Vec2::new(0.0, -1.0)));
+        assert_eq!(gravity(7), Ok(Vec2::new(0.0, -2.0)));
+        assert_eq!(gravity(8), Err(StatusCode::ComponentNotFound));
+        end_script_overlay();
+        assert_eq!(gravity(0), Ok(PhysicsSettings2D::default().gravity));
+        assert_eq!(gravity(7), Err(StatusCode::ComponentNotFound));
+        exit_deferred();
+
+        scope.with_mut(|world| {
+            assert!(!world.resource::<PhysicsWorlds2D>().contains(WorldId2D(7)));
+            assert_eq!(flush_core_commands(world), StatusCode::Ok);
+            assert_eq!(world.resource::<PhysicsSettings2D>().gravity, Vec2::new(0.0, -1.0));
+        });
+        assert_eq!(gravity(0), Ok(Vec2::new(0.0, -1.0)));
+        assert_eq!(gravity(7), Ok(Vec2::new(0.0, -2.0)));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn setting_gravity_fails_without_the_physics_worlds() {
+    let mut world = World::new();
+    world.insert_resource(PhysicsSettings2D::default());
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_physics2d_set_gravity(0, Some(&FfiVec2 { x: 0.0, y: -1.0 })),
+            StatusCode::InternalError
+        );
+        assert_eq!(peek_last_error(), "PhysicsWorlds2D resource not found");
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.resource::<PhysicsSettings2D>().gravity,
+                PhysicsSettings2D::default().gravity,
+                "a failed write must change nothing"
+            );
+        });
     })
     .expect("no world is bound");
 }

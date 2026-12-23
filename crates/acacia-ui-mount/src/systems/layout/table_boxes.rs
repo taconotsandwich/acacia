@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_layout::{DirtyFlags, TableSpans, table_box};
+use acacia_ui_layout::{TableSpans, table_box};
 use acacia_ui_style::Display;
 
 use crate::MountedUIInstance;
@@ -33,50 +33,43 @@ pub(super) fn sync(world: &World, state: &mut MountedUIInstance) {
     super::anonymous_tables::sync(world, state);
 }
 
-/// Repaint every cell of the table the part at `index` is in, when the
-/// part's border colours or styles change in the collapsing border model.
-pub(in crate::systems) fn repaint_collapsed_cells(
-    world: &mut World,
-    state: &mut MountedUIInstance,
+/// Every cell of the table the part at `index` is in, when the part's border
+/// colours or styles change in the collapsing border model and so change what
+/// those cells paint.
+pub(in crate::systems) fn collapsed_cells_to_repaint(
+    view: UITreeView<'_, '_>,
     index: Entity,
     old: &acacia_ui_style::ComputedStyle,
-) {
-    let cells: Vec<Entity> = {
-        let views = UIWorldViews::new(world);
-        let view = views.tree(state);
-        let style = view.style(index);
-        let collapsed =
-            |style: &acacia_ui_style::ComputedStyle| style.border_collapse == acacia_ui_style::BorderCollapse::Collapse;
-        if !is_table_part(style.display)
-            || !(collapsed(style) || collapsed(old))
-            || (style.border_color == old.border_color && style.border_style == old.border_style)
-        {
-            return;
-        }
-        let mut table = index;
-        while !matches!(view.style(table).display, Display::Table | Display::InlineTable)
-            && is_table_part(view.style(table).display)
-            && let Some(parent) = view.parent(table)
-        {
-            table = parent;
-        }
-        let mut cells = Vec::new();
-        let mut pending = vec![table];
-        while let Some(node) = pending.pop() {
-            for &child in view.children(node) {
-                if view.is_element(child) {
-                    if view.style(child).display == Display::TableCell {
-                        cells.push(child);
-                    }
-                    pending.push(child);
+) -> Vec<Entity> {
+    let style = view.style(index);
+    let collapsed =
+        |style: &acacia_ui_style::ComputedStyle| style.border_collapse == acacia_ui_style::BorderCollapse::Collapse;
+    if !is_table_part(style.display)
+        || !(collapsed(style) || collapsed(old))
+        || (style.border_color == old.border_color && style.border_style == old.border_style)
+    {
+        return Vec::new();
+    }
+    let mut table = index;
+    while !matches!(view.style(table).display, Display::Table | Display::InlineTable)
+        && is_table_part(view.style(table).display)
+        && let Some(parent) = view.parent(table)
+    {
+        table = parent;
+    }
+    let mut cells = Vec::new();
+    let mut pending = vec![table];
+    while let Some(node) = pending.pop() {
+        for &child in view.children(node) {
+            if view.is_element(child) {
+                if view.style(child).display == Display::TableCell {
+                    cells.push(child);
                 }
+                pending.push(child);
             }
         }
-        cells
-    };
-    for cell in cells {
-        state.mark_local(world, cell, DirtyFlags::PAINT_DIRTY);
     }
+    cells
 }
 
 fn is_table_part(display: Display) -> bool {

@@ -29,6 +29,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/hosting/abi.rs` | The managed ABI handshake and `ManagedHostKind` |
 | `src/hosting/reload.rs` | `ReloadCallbacks`, `ManagedReloadError`, `full_reload` and `patch_reload` |
 | `src/hosting/managed_fn.rs` | The sealed `ManagedFn` trait and `resolve` |
+| `src/hosting/signal_stack.rs` | The Linux start-up function that leaves signal stacks to .NET |
 | `ffi_inspection` | `FfiMetricsInspectionProvider`, `FfiMetricsError`, and its query, command and snapshot types |
 | `test_harness` | Feature-gated (`test-harness`) `CoreClrTestHost`, core FFI export retention, and fixture-world script helpers for package tests |
 
@@ -86,12 +87,17 @@ pointers with `re_resolve_callbacks`, and restores the state.
 7. On Linux, `build.rs` exports `acacia_*` from test binaries for `DllImport`.
    NativeAOT test hosts keep their managed imports through
    `bindings/output/ffi_retain.rs`, with `acacia-core` for core exports.
+8. On Linux, `signal_stack` handles SIGSEGV and SIGBUS from before `main`,
+   which keeps Rust from giving threads a signal stack too small for .NET's
+   fault handler: a null dereference in C# is an exception, not a crash.
+   Rust's stack overflow message is lost with it.
 
 ## Dependencies
 
 - `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-script-fields`, `acacia-script-time`, `acacia-app`, `acacia-ecs`,
-  `acacia-inspection`; `acacia-dylib` and `libloading` under `dotnet`;
+  `acacia-inspection`; `acacia-dylib`, `libloading` and, on Linux, `libc`
+  under `dotnet`;
   `acacia-core` and `xxhash-rust` under `test-harness`.
 - Dependents: `acacia-runtime`, `acacia-editor-host`,
   `acacia-editor-runtime`, `acacia-import`, and package `-ffi` crates

@@ -38,16 +38,16 @@ pub fn members(view: UITreeView<'_, '_>, radio: Entity) -> Vec<Entity> {
 
 pub fn initialize(world: &mut World, state: &mut MountedUIInstance) {
     let mut visited: HashSet<Entity> = HashSet::new();
-    for radio in collect_pre_order(world, state.root()) {
-        if visited.contains(&radio) {
-            continue;
-        }
+    let mut nodes = collect_pre_order(world, state.root()).into_iter();
+    loop {
         let (group, chosen) = {
             let views = UIWorldViews::new(world);
             let view = views.tree(state);
-            if control_kind(view, radio) != Some(ControlKind::Radio) {
-                continue;
-            }
+            let Some(radio) =
+                nodes.find(|node| !visited.contains(node) && control_kind(view, *node) == Some(ControlKind::Radio))
+            else {
+                break;
+            };
             let group = members(view, radio);
             let held: Vec<RadioMember> = group
                 .iter()

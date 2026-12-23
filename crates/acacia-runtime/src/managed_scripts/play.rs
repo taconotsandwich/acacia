@@ -40,20 +40,22 @@ use super::coreclr::{ManagedCoreClrRuntimeResource, coreclr_runtime_config, core
 #[cfg(not(target_arch = "wasm32"))]
 use super::retry::ManagedScriptRetrySnapshot;
 
-/// Load CoreCLR managed scripts from a built `scripts_dir` into `app` and attach
-/// the loaded world's pending managed scripts, for driving a headless play
-/// session outside the normal runtime boot path (e.g. the editor play backend).
+/// Load the C# scripts built into `scripts_dir` into `app`, for a Play session
+/// a host drives outside the player's own boot, such as the editor's.
 ///
-/// Returns `Ok(true)` when a managed runtime was loaded, `Ok(false)` when the
-/// directory has no `*.runtimeconfig.json` (no managed code to run), and `Err`
-/// on a load failure. [`acacia_script_cs::ScriptingPlugin`] must already be
-/// added to `app` so the resolved dispatchers are wired into the scheduler, and
-/// the world must already be loaded so pending script fields exist to attach.
+/// The session's world loads next, and [`attach_managed_play`] attaches its
+/// scripts last, as the player's boot does. The load registers the script names
+/// and data asset types the assembly declares, which a scene is checked against
+/// when it loads. [`acacia_script_cs::ScriptingPlugin`] must already be added,
+/// so the resolved dispatchers are wired into the scheduler.
 ///
-/// The CoreCLR runtime is process-global: only one managed play session can be
-/// initialized per process, and all calls must occur on the same thread.
+/// Returns `Ok(false)` when the directory holds no managed code to run: no
+/// `*.runtimeconfig.json`, or no assembly beside it.
+///
+/// The CoreCLR runtime is process-global: one managed play session at a time
+/// owns it, and all calls must occur on the same thread.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn setup_managed_play(
+pub fn load_managed_play(
     app: &mut App,
     scripts_dir: &std::path::Path,
     settings: &[acacia_app::settings::SettingsFile],
@@ -101,7 +103,6 @@ pub fn setup_managed_play(
     let play_dispatcher = host
         .resolve_play_dispatcher(&engine_bridge_dll)
         .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
-    let setup_lease = play_lease.clone();
     app.world.insert_resource(play_dispatcher);
     if let Ok(hooks) = host.resolve_ffi_metrics_hooks(&engine_bridge_dll) {
         app.world.insert_resource(hooks);
@@ -115,8 +116,7 @@ pub fn setup_managed_play(
         unload_gameplay_assembly: true,
     });
 
-    let retry_snapshot = ManagedScriptRetrySnapshot::capture(&app.world);
-    let setup_result = catch_unwind(AssertUnwindSafe(|| {
+    run_managed_setup_step(app, |app| {
         let (dispatcher, data_dispatcher) = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
             activate_managed_play_generation(scope).map_err(|error| {
                 acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
@@ -136,7 +136,20 @@ pub fn setup_managed_play(
         acacia_script_cs::ffi::data_asset::pre_cache_settings_tables(&mut app.world, settings).map_err(|error| {
             acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
         })?;
+        Ok(())
+    })?;
+    Ok(true)
+}
 
+/// Attach the C# scripts authored in `app`'s loaded world, in a Play session
+/// [`load_managed_play`] started. `Awake` and `OnEnable` run here.
+///
+/// A failure ends the managed session, as a failed load does.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn attach_managed_play(app: &mut App) -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> {
+    validate_managed_play_owner(&app.world, "attach managed play scripts")
+        .map_err(|error| acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string()))?;
+    run_managed_setup_step(app, |app| {
         let attach = attach_pending_managed_scripts_report(&mut app.world);
         if attach.failed > 0 {
             let detail = if attach.failed_details.is_empty() {
@@ -153,13 +166,27 @@ pub fn setup_managed_play(
         }
         acacia_script_cs::reconcile_managed_lifecycle_graph(app);
         Ok(())
-    }));
-    let result = finish_initialized_managed_setup(setup_result, || {
+    })
+}
+
+/// Run one step of the managed setup. A step that fails or panics takes the
+/// whole session down and puts back the script fields it had consumed.
+#[cfg(not(target_arch = "wasm32"))]
+fn run_managed_setup_step(
+    app: &mut App,
+    step: impl FnOnce(&mut App) -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError>,
+) -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> {
+    // The teardown drops the runtime's own claim on CoreCLR. This one keeps it
+    // taken until the script fields are back.
+    let _play_lease = app
+        .world
+        .get_resource::<ManagedCoreClrRuntimeResource>()
+        .and_then(|runtime| runtime.play_lease.clone());
+    let retry_snapshot = ManagedScriptRetrySnapshot::capture(&app.world);
+    let result = catch_unwind(AssertUnwindSafe(|| step(app)));
+    finish_initialized_managed_setup(result, || {
         cleanup_loaded_managed_play_setup(&mut app.world, &retry_snapshot)
-    });
-    drop(setup_lease);
-    result?;
-    Ok(true)
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]

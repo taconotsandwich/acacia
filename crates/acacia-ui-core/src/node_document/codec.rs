@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_binary::{Table, Value, from_value, to_value};
-use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings};
+use acacia_node::{
+    NODE_FILE_FORMAT, NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, UI_DOCUMENT_COMPONENT,
+};
 use acacia_ui_api::{UIAuthoringDigest, UIAuthoringEntryId};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -15,9 +17,9 @@ use super::collection::{
 };
 use super::error::UINodeDocumentError;
 use super::{
-    UI_DOCUMENT_COMPONENT, UI_ELEMENT_COMPONENT, UI_NODE_NAMESPACE, UI_TEMPLATE_COMPONENT, UI_TEXT_COMPONENT,
-    UIComponentInstanceMeta, UIElementNode, UINode, UINodeDocument, UINodeInstanceRef, UINodeKind, UIPackageElement,
-    UIPackageRequirement, UISourceLocation, UIStyleEntry,
+    UI_ELEMENT_COMPONENT, UI_NODE_NAMESPACE, UI_TEMPLATE_COMPONENT, UI_TEXT_COMPONENT, UIComponentInstanceMeta,
+    UIElementNode, UINode, UINodeDocument, UINodeInstanceRef, UINodeKind, UIPackageElement, UIPackageRequirement,
+    UISourceLocation, UIStyleEntry,
 };
 
 #[derive(Serialize, Deserialize)]

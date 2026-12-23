@@ -23,9 +23,9 @@ public static class Physics2D
     public static unsafe Vector2 GetGravity(uint worldId)
     {
         Vec2 gravity;
-        if (NativeMethods.acacia_physics2d_get_gravity(worldId, (nint)(&gravity)) == StatusCode.Ok)
-            return new Vector2(gravity.X, gravity.Y);
-        return new Vector2(0f, -9.81f);
+        StatusCode status = NativeMethods.acacia_physics2d_get_gravity(worldId, (nint)(&gravity));
+        PhysicsGuards.ThrowIfFailed(status, "Failed to read the 2D gravity");
+        return new Vector2(gravity.X, gravity.Y);
     }
 
     /// <summary>Set the gravity vector for the given world id.</summary>
@@ -33,7 +33,8 @@ public static class Physics2D
     {
         gravity = PhysicsGuards.RequireFinite(gravity, nameof(gravity));
         var v = new Vec2 { X = gravity.X, Y = gravity.Y };
-        NativeMethods.acacia_physics2d_set_gravity(worldId, (nint)(&v));
+        StatusCode status = NativeMethods.acacia_physics2d_set_gravity(worldId, (nint)(&v));
+        PhysicsGuards.ThrowIfFailed(status, "Failed to set the 2D gravity");
     }
 
     // -- Raycast ----------------------------------------------------------

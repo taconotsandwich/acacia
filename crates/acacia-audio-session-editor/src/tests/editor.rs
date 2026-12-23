@@ -13,8 +13,9 @@ use std::rc::Rc;
 use acacia_audio_session_editor::document::{AudioPanel, DocumentSession, PanelHost, panels_for};
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
 use acacia_editor_rs::ui::{
-    UIActionModifiers, UIActionPayloadData, UIBindingId, UIDispatchPhase, UIEvent, UIEventId, UIEventKey, UIEventPhase,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId, UIValue,
+    UIActionModifiers, UIActionPayloadData, UIBindingId, UICommandError, UIDispatchPhase, UIEvent, UIEventId,
+    UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
+    UIPropertyId, UIValue,
 };
 use acacia_editor_rs::{EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json};
 use acacia_script_rs::script::editor::menu_item;
@@ -125,26 +126,27 @@ impl Shown {
                 }
             }
             PresentationOperation::ResolveState { .. } => Ok(json!(1_u32)),
-            PresentationOperation::Apply { op } => match op {
-                EditorDomOp::SetTextContent { element, text, .. } => {
-                    let index = usize::try_from(element as u32).unwrap() - 1;
-                    if self.refused.as_ref() == Some(&self.elements[index]) {
-                        return Err(format!("The presentation cannot show '{}'", self.elements[index]));
+            PresentationOperation::Apply { op } => {
+                match op {
+                    EditorDomOp::SetTextContent { element, text, .. } => {
+                        let index = usize::try_from(element as u32).unwrap() - 1;
+                        if self.refused.as_ref() == Some(&self.elements[index]) {
+                            return Err(format!("The presentation cannot show '{}'", self.elements[index]));
+                        }
+                        self.texts.insert(self.elements[index].clone(), text);
                     }
-                    self.texts.insert(self.elements[index].clone(), text);
-                    Ok(json!(true))
+                    EditorDomOp::SetBinding { binding, value, .. } => {
+                        if self.refused_binding == Some(binding) {
+                            return Err("The presentation cannot write binding".into());
+                        }
+                        if let UIValue::Text(text) = value {
+                            self.bindings.push((binding, text));
+                        }
+                    }
+                    _ => {}
                 }
-                EditorDomOp::SetBinding { binding, value, .. } => {
-                    if self.refused_binding == Some(binding) {
-                        return Err("The presentation cannot write binding".into());
-                    }
-                    if let UIValue::Text(text) = value {
-                        self.bindings.push((binding, text));
-                    }
-                    Ok(json!(true))
-                }
-                _ => Ok(json!(true)),
-            },
+                Ok(json!(Ok::<(), UICommandError>(())))
+            }
             PresentationOperation::TakeEvents => Ok(json!([])),
         }
     }

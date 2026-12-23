@@ -1,6 +1,7 @@
 use std::{any::Any, rc::Rc};
 
 use acacia_core::Entity;
+use acacia_ecs::{Phase, World};
 use acacia_editor_host::{
     presentation::{
         EditorDomForward, EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorDrawItem, PresentationEndpoint,
@@ -9,11 +10,12 @@ use acacia_editor_host::{
     session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle},
 };
 use acacia_scripting_core::StatusCode;
+use acacia_ui::plugin::UI_POST_CURSOR_SET;
 use acacia_ui_api::{
-    UIBindingId, UIBindingWrite, UICollectionChange, UICollectionId, UICollectionKey, UICollectionRecord,
-    UIDocumentInstanceId, UIScrollAlignment, UITextRange, UIValue,
+    DomRect, UIBindingId, UIBindingWrite, UICollectionChange, UICollectionId, UICollectionKey, UICollectionRecord,
+    UICommandError, UIDocumentInstanceId, UIScrollAlignment, UITextRange, UIValue,
 };
-use acacia_ui_ffi::{UIDomFallback, bind_dom_fallback};
+use acacia_ui_ffi::{UIDomFallback, bind_dom_fallback, ui_error_status};
 use acacia_ui_mount::UIDrawItem;
 
 fn entity_bits(entity: Entity) -> u64 {
@@ -28,6 +30,13 @@ fn entity_bits(entity: Entity) -> u64 {
 struct EditorPresentation(EditorDomProxy);
 
 struct ProxyFallback(EditorDomProxy);
+
+impl ProxyFallback {
+    /// Queue `op` for the main thread, which counts as a change.
+    fn record(&self, op: EditorDomOp) -> Result<bool, StatusCode> {
+        self.0.record(op).map(|()| true).map_err(ui_error_status)
+    }
+}
 
 impl UIDomFallback for ProxyFallback {
     fn is_mounted(&self, canvas: Entity) -> bool {
@@ -50,44 +59,54 @@ impl UIDomFallback for ProxyFallback {
         self.0.get_element_by_id(canvas, id)
     }
 
+    fn get_bounding_client_rect(&self, canvas: Entity, element: Entity) -> Result<DomRect, StatusCode> {
+        self.0
+            .get_bounding_client_rect(canvas, element)
+            .map_err(ui_error_status)
+    }
+
+    fn scroll_offset(&self, canvas: Entity, element: Entity) -> Result<[f32; 2], StatusCode> {
+        self.0.scroll_offset(canvas, element).map_err(ui_error_status)
+    }
+
     fn clear_focus(&self, canvas: Entity) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ClearFocus {
+        self.record(EditorDomOp::ClearFocus {
             canvas: entity_bits(canvas),
-        }))
+        })
     }
 
     fn set_text_content(&self, canvas: Entity, element: Entity, text: &str) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetTextContent {
+        self.record(EditorDomOp::SetTextContent {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             text: text.to_owned(),
-        }))
+        })
     }
 
     fn set_attribute(&self, canvas: Entity, element: Entity, name: &str, value: &str) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetAttribute {
+        self.record(EditorDomOp::SetAttribute {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             name: name.to_owned(),
             value: value.to_owned(),
-        }))
+        })
     }
 
     fn remove_attribute(&self, canvas: Entity, element: Entity, name: &str) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::RemoveAttribute {
+        self.record(EditorDomOp::RemoveAttribute {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             name: name.to_owned(),
-        }))
+        })
     }
 
     fn class_set(&self, canvas: Entity, element: Entity, token: &str, enabled: bool) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetClass {
+        self.record(EditorDomOp::SetClass {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             token: token.to_owned(),
             enabled,
-        }))
+        })
     }
 
     fn class_replace(
@@ -97,12 +116,12 @@ impl UIDomFallback for ProxyFallback {
         old_token: &str,
         new_token: &str,
     ) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ReplaceClass {
+        self.record(EditorDomOp::ReplaceClass {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             old_token: old_token.to_owned(),
             new_token: new_token.to_owned(),
-        }))
+        })
     }
 
     fn style_set_property(
@@ -112,92 +131,92 @@ impl UIDomFallback for ProxyFallback {
         property: &str,
         value: &str,
     ) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetStyleProperty {
+        self.record(EditorDomOp::SetStyleProperty {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             property: property.to_owned(),
             value: value.to_owned(),
-        }))
+        })
     }
 
     fn style_remove_property(&self, canvas: Entity, element: Entity, property: &str) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::RemoveStyleProperty {
+        self.record(EditorDomOp::RemoveStyleProperty {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             property: property.to_owned(),
-        }))
+        })
     }
 
     fn set_hidden(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetHidden {
+        self.record(EditorDomOp::SetHidden {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             value,
-        }))
+        })
     }
 
     fn set_enabled(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetEnabled {
+        self.record(EditorDomOp::SetEnabled {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             value,
-        }))
+        })
     }
 
     fn set_value(&self, canvas: Entity, element: Entity, value: &str) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetValue {
+        self.record(EditorDomOp::SetValue {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             value: value.to_owned(),
-        }))
+        })
     }
 
     fn set_value_as_number(&self, canvas: Entity, element: Entity, value: Option<f64>) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetValueAsNumber {
+        self.record(EditorDomOp::SetValueAsNumber {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             value,
-        }))
+        })
     }
 
     fn set_checked(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetChecked {
+        self.record(EditorDomOp::SetChecked {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             value,
-        }))
+        })
     }
 
     fn set_read_only(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetReadOnly {
+        self.record(EditorDomOp::SetReadOnly {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             value,
-        }))
+        })
     }
 
     fn set_input_mode(&self, canvas: Entity, element: Entity, value: &str) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetInputMode {
+        self.record(EditorDomOp::SetInputMode {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             value: value.to_owned(),
-        }))
+        })
     }
 
     fn set_expanded(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetExpanded {
+        self.record(EditorDomOp::SetExpanded {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             value,
-        }))
+        })
     }
 
     fn set_selected_index(&self, canvas: Entity, element: Entity, index: Option<i64>) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetSelectedIndex {
+        self.record(EditorDomOp::SetSelectedIndex {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             index,
-        }))
+        })
     }
 
     fn set_selected_key(
@@ -206,11 +225,11 @@ impl UIDomFallback for ProxyFallback {
         element: Entity,
         key: Option<UICollectionKey>,
     ) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetSelectedKey {
+        self.record(EditorDomOp::SetSelectedKey {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             key,
-        }))
+        })
     }
 
     fn set_selected_keys(
@@ -219,36 +238,36 @@ impl UIDomFallback for ProxyFallback {
         element: Entity,
         keys: Vec<UICollectionKey>,
     ) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetSelectedKeys {
+        self.record(EditorDomOp::SetSelectedKeys {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             keys,
-        }))
+        })
     }
 
     fn set_text_selection(&self, canvas: Entity, element: Entity, anchor: u32, focus: u32) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetTextSelection {
+        self.record(EditorDomOp::SetTextSelection {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             anchor,
             focus,
-        }))
+        })
     }
 
     fn replace_selection(&self, canvas: Entity, element: Entity, text: &str) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ReplaceSelection {
+        self.record(EditorDomOp::ReplaceSelection {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             text: text.to_owned(),
-        }))
+        })
     }
 
     fn set_text_ranges(&self, canvas: Entity, element: Entity, ranges: Vec<UITextRange>) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetTextRanges {
+        self.record(EditorDomOp::SetTextRanges {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             ranges,
-        }))
+        })
     }
 
     fn set_tree_expanded(
@@ -258,72 +277,72 @@ impl UIDomFallback for ProxyFallback {
         key: UICollectionKey,
         expanded: bool,
     ) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetTreeExpanded {
+        self.record(EditorDomOp::SetTreeExpanded {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             key,
             expanded,
-        }))
+        })
     }
 
     fn set_state(&self, canvas: Entity, element: Entity, name: &str, enabled: bool) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetState {
+        self.record(EditorDomOp::SetState {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             name: name.to_owned(),
             enabled,
-        }))
+        })
     }
 
     fn set_scroll_offset(&self, canvas: Entity, element: Entity, offset: [f32; 2]) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetScrollOffset {
+        self.record(EditorDomOp::SetScrollOffset {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             offset,
-        }))
+        })
     }
 
     fn focus(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::Focus {
+        self.record(EditorDomOp::Focus {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
-        }))
+        })
     }
 
     fn blur(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::Blur {
+        self.record(EditorDomOp::Blur {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
-        }))
+        })
     }
 
     fn show_modal(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ShowModal {
+        self.record(EditorDomOp::ShowModal {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
-        }))
+        })
     }
 
     fn close(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::Close {
+        self.record(EditorDomOp::Close {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
-        }))
+        })
     }
 
     fn show_popover(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ShowPopover {
+        self.record(EditorDomOp::ShowPopover {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
-        }))
+        })
     }
 
     fn toggle_popover(&self, canvas: Entity, element: Entity, force: Option<bool>) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::TogglePopover {
+        self.record(EditorDomOp::TogglePopover {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             force,
-        }))
+        })
     }
 
     fn scroll_into_view(
@@ -333,27 +352,27 @@ impl UIDomFallback for ProxyFallback {
         block: UIScrollAlignment,
         inline: UIScrollAlignment,
     ) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ScrollIntoView {
+        self.record(EditorDomOp::ScrollIntoView {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             block,
             inline,
-        }))
+        })
     }
 
     fn set_binding(&self, canvas: Entity, binding: UIBindingId, value: UIValue) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::SetBinding {
+        self.record(EditorDomOp::SetBinding {
             canvas: entity_bits(canvas),
             binding,
             value,
-        }))
+        })
     }
 
     fn apply_bindings(&self, canvas: Entity, writes: Vec<UIBindingWrite>) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ApplyBindings {
+        self.record(EditorDomOp::ApplyBindings {
             canvas: entity_bits(canvas),
             writes,
-        }))
+        })
     }
 
     fn replace_collection(
@@ -362,11 +381,11 @@ impl UIDomFallback for ProxyFallback {
         collection: UICollectionId,
         records: Vec<UICollectionRecord>,
     ) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ReplaceCollection {
+        self.record(EditorDomOp::ReplaceCollection {
             canvas: entity_bits(canvas),
             collection,
             records,
-        }))
+        })
     }
 
     fn apply_collection_diff(
@@ -375,11 +394,11 @@ impl UIDomFallback for ProxyFallback {
         collection: UICollectionId,
         changes: Vec<UICollectionChange>,
     ) -> Result<bool, StatusCode> {
-        Ok(self.0.record(EditorDomOp::ApplyCollectionDiff {
+        self.record(EditorDomOp::ApplyCollectionDiff {
             canvas: entity_bits(canvas),
             collection,
             changes,
-        }))
+        })
     }
 
     fn replace_draw_list(&self, canvas: Entity, element: Entity, items: Vec<UIDrawItem>) -> Result<bool, StatusCode> {
@@ -396,29 +415,29 @@ impl UIDomFallback for ProxyFallback {
                 data: item.data,
             })
             .collect();
-        Ok(self.0.record(EditorDomOp::ReplaceDrawList {
+        self.record(EditorDomOp::ReplaceDrawList {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             items: converted,
-        }))
+        })
     }
 
     fn set_render_texture(&self, canvas: Entity, element: Entity, texture: Option<u64>) -> Result<(), StatusCode> {
-        self.0.record(EditorDomOp::SetRenderTexture {
+        self.record(EditorDomOp::SetRenderTexture {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             texture,
-        });
-        Ok(())
+        })
+        .map(drop)
     }
 
     fn set_texture(&self, canvas: Entity, element: Entity, texture: Option<u64>) -> Result<(), StatusCode> {
-        self.0.record(EditorDomOp::SetTexture {
+        self.record(EditorDomOp::SetTexture {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
             texture,
-        });
-        Ok(())
+        })
+        .map(drop)
     }
 }
 
@@ -467,7 +486,7 @@ impl PresentationEndpoint for EditorPresentation {
         self.0.get_element_by_id(canvas, id)
     }
 
-    fn record_op(&self, op: EditorDomOp) -> bool {
+    fn record_op(&self, op: EditorDomOp) -> Result<(), UICommandError> {
         self.0.record(op)
     }
 
@@ -484,12 +503,35 @@ impl PresentationEndpoint for EditorPresentation {
     }
 }
 
+const FORWARD_PLACEMENTS_SET: &str = "editor_forward_placements";
+
 pub(crate) fn install(app: &mut acacia_app::App) {
     app.add_resource(EditorDomForwarder::default());
-    app.add_exclusive_system(acacia_ecs::Phase::Update, forward_presentation);
+    app.add_exclusive_system(Phase::Update, forward_presentation);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, FORWARD_PLACEMENTS_SET, forward_placements);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, UI_POST_CURSOR_SET, FORWARD_PLACEMENTS_SET);
 }
 
-pub fn forward_presentation(world: &mut acacia_ecs::World) {
+/// Tell the session where this frame left the elements it presents to.
+///
+/// Editor code runs in `Update`, before layout, so what a frame moved is
+/// passed on once its layout and semantics settled: the next frame's code
+/// reads it, whether or not that frame moves anything itself.
+pub(crate) fn forward_placements(world: &mut World) {
+    let Some(forward) = world
+        .resources()
+        .borrow_mut::<EditorDomForwarder>()
+        .and_then(|mut forwarder| forwarder.forward_canvases(world))
+    else {
+        return;
+    };
+    if let Some(session) = world.get_resource::<SessionHandle>().as_deref() {
+        session.pass_on_presentation(Box::new(forward));
+    }
+}
+
+pub fn forward_presentation(world: &mut World) {
     let forward = {
         let world = &*world;
         match world.resources().borrow_mut::<EditorDomForwarder>() {

@@ -68,8 +68,11 @@ Package: `acacia-editor`. Zone: tooling.
    so only the packages the project names are checked.
 3. With no presenter linked, Play runs the game headless and draws
    nothing; a bake with no baker registered is refused.
-4. Authored settings load before the world, and packages start after
-   them, as in a built player.
+4. Entry keeps a built player's boot order: authored settings, packages,
+   native plugins, the game's window as the player settings describe it
+   on the Game View's screen, C# scripts, the world, then the scripts its
+   nodes carry. A world is checked against the script names and data
+   asset types the loaded scripts register.
 5. Each tick runs through `update_guarded`: a panicking script ends the
    session with a reason instead of taking the editor down.
 6. Built C# scripts load into a fresh collectible managed context, which
