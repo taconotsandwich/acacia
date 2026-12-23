@@ -52,8 +52,13 @@ fn get_global_transform_2d_batch_reports_partial_statuses() {
     let missing_global = world.spawn();
     world.add_component(
         e,
-        acacia_ecs::engine::world_transform_2d(Vec2::new(11.0, 12.0), 2.0, Vec2::new(5.0, 6.0)),
+        Transform2D::identity()
+            .with_local_position(Vec2::new(11.0, 12.0))
+            .with_local_rotation(2.0)
+            .with_local_scale(Vec2::new(5.0, 6.0)),
     );
+    world.add_component(e, WorldTransform2D::identity());
+    world.propagate_transforms_2d();
     enter_world(&mut world, |_| {
         let entities = [entity, FfiEntity::from(missing_global)];
         let sentinel = sample_transform(f32::NAN, f32::NAN);
@@ -209,8 +214,13 @@ fn get_global_position_and_rotation_2d_batches_report_partial_statuses() {
     let missing_global = world.spawn();
     world.add_component(
         e,
-        acacia_ecs::engine::world_transform_2d(Vec2::new(21.0, 22.0), 2.5, Vec2::ONE),
+        Transform2D::identity()
+            .with_local_position(Vec2::new(21.0, 22.0))
+            .with_local_rotation(2.5)
+            .with_local_scale(Vec2::ONE),
     );
+    world.add_component(e, WorldTransform2D::identity());
+    world.propagate_transforms_2d();
     enter_world(&mut world, |_| {
         let entities = [entity, FfiEntity::from(missing_global)];
         let sentinel_position = FfiVec2 {

@@ -35,4 +35,5 @@ mod world_space_read_your_writes_tests {
     include!("world_support.rs");
     include!("world_basic.rs");
     include!("world_hierarchy.rs");
+    include!("world_applied.rs");
 }

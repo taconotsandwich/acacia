@@ -7,6 +7,7 @@ pub mod local;
 pub mod world;
 
 use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_script_fields::node_guard::DIMENSION_2D;
 use glam::Vec2;
@@ -34,6 +35,10 @@ impl TransformOverlayOps for Transform2dOps {
     const MISSING_LOCAL: &'static str = "entity has no Transform2D";
     const MISSING_GLOBAL: &'static str = "entity has no WorldTransform2D";
     const DIMENSION: u8 = DIMENSION_2D;
+
+    fn changed(world: &World, entity: Entity) -> bool {
+        acacia_ecs::engine::transform_2d_changed(world, entity)
+    }
 
     fn overlay_or_parent_empty() -> bool {
         script_commands::transform_2d_or_parent_overlay_is_empty()

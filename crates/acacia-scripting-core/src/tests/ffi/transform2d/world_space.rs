@@ -605,4 +605,6 @@ mod world_space_read_your_writes_tests2d {
         })
         .expect("no world is bound");
     }
+
+    include!("world_applied.rs");
 }

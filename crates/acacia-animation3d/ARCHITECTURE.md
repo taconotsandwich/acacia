@@ -65,7 +65,8 @@ Package: `acacia-animation3d`. Zone: runtime.
    each `View` animator's level from the last render LOD, and
    `AnimationPlugin3D` adds `Phase::PreRender` sets for controller outputs,
    transform targets, skinning and morph sync and sockets, ordered before
-   `FrustumCull` and `CollectDrawLists`.
+   `FrustumCull` and `CollectDrawLists`, and registers `SocketAttachment`
+   in `WorldPlacedComponents`, so world pose reads keep the socket's pose.
 4. With `physics`, `AnimationRagdollPrepare`, `AnimationPhysicsDrive` and
    `AnimationPhysicsBlend` order themselves around the 3D physics step.
 

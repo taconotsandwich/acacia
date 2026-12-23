@@ -2,6 +2,7 @@ pub mod local;
 pub mod world;
 
 use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_script_fields::node_guard::DIMENSION_3D;
 
@@ -22,6 +23,10 @@ impl TransformOverlayOps for Transform3dOps {
     const MISSING_LOCAL: &'static str = "entity has no Transform3D";
     const MISSING_GLOBAL: &'static str = "entity has no WorldTransform3D";
     const DIMENSION: u8 = DIMENSION_3D;
+
+    fn changed(world: &World, entity: Entity) -> bool {
+        acacia_ecs::engine::transform_3d_changed(world, entity)
+    }
 
     fn overlay_or_parent_empty() -> bool {
         script_commands::transform_or_parent_overlay_is_empty()

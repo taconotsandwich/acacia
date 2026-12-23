@@ -44,14 +44,26 @@ struct Ids {
     children: ComponentTypeId,
 }
 
+impl Ids {
+    fn of<S: TransformSpace>() -> Self {
+        Self {
+            local: ComponentTypeId::of::<S::Local>(),
+            global: ComponentTypeId::of::<S::Global>(),
+            parent: ComponentTypeId::of::<Parent>(),
+            children: ComponentTypeId::of::<Children>(),
+        }
+    }
+}
+
+/// Whether the next propagation starts from `entity`: its local transform or
+/// its parent changed since the last one.
+pub(crate) fn changed_since_propagation<S: TransformSpace>(world: &World, entity: Entity) -> bool {
+    node_changed::<S>(world, Ids::of::<S>(), world.change_read(&S::changes(world)), entity)
+}
+
 pub(crate) fn propagate<S: TransformSpace>(world: &mut World) {
     let read = world.change_read(&S::changes(world));
-    let ids = Ids {
-        local: ComponentTypeId::of::<S::Local>(),
-        global: ComponentTypeId::of::<S::Global>(),
-        parent: ComponentTypeId::of::<Parent>(),
-        children: ComponentTypeId::of::<Children>(),
-    };
+    let ids = Ids::of::<S>();
     let mut pass = TablePass::default();
     propagate_tables::<S>(world, ids, read, &mut pass);
 

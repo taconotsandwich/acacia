@@ -49,12 +49,13 @@ fn get_global_transform_3d_batch_reports_partial_statuses() {
     let missing_global = world.spawn();
     world.add_component(
         e,
-        acacia_ecs::Transform3D::identity()
+        Transform3D::identity()
             .with_local_position(Vec3::new(11.0, 12.0, 13.0))
             .with_local_rotation(Quat::IDENTITY)
-            .with_local_scale(Vec3::new(2.0, 2.0, 2.0))
-            .to_world(),
+            .with_local_scale(Vec3::new(2.0, 2.0, 2.0)),
     );
+    world.add_component(e, WorldTransform3D::identity());
+    world.propagate_transforms_3d();
     enter_world(&mut world, |_| {
         let entities = [entity, FfiEntity::from(missing_global)];
         let sentinel = sample_transform(f32::NAN, f32::NAN, f32::NAN);
@@ -183,12 +184,13 @@ fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
     let missing_global = world.spawn();
     world.add_component(
         e,
-        acacia_ecs::Transform3D::identity()
+        Transform3D::identity()
             .with_local_position(Vec3::new(21.0, 22.0, 23.0))
             .with_local_rotation(Quat::from_rotation_y(0.75))
-            .with_local_scale(Vec3::ONE)
-            .to_world(),
+            .with_local_scale(Vec3::ONE),
     );
+    world.add_component(e, WorldTransform3D::identity());
+    world.propagate_transforms_3d();
     enter_world(&mut world, |_| {
         let entities = [entity, FfiEntity::from(missing_global)];
         let sentinel_position = FfiVec3 {
