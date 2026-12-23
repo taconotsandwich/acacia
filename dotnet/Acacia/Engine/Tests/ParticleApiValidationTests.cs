@@ -74,9 +74,7 @@ public class ParticleApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             particles.SimulateStep(effect, 0.1f, new Vector3(float.NaN, 0f, 0f), Quaternion.Identity)
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            particles.SimulateStep(effect, 0.1f, Vector3.Zero, default)
-        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulateStep(effect, 0.1f, Vector3.Zero, default));
         particles.Emit(0);
         particles.Emit(0, new ParticleEmitParams3D { Lifetime = 1f });
     }

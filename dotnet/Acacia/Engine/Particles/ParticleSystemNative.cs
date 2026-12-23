@@ -163,10 +163,7 @@ internal abstract class ParticleSystemNative
     internal string Clock
     {
         get =>
-            ClockNameCodec.ReadClockName(
-                (buffer, capacity, length) => NativeGetClock(buffer, capacity, length),
-                Check
-            );
+            ClockNameCodec.ReadClockName((buffer, capacity, length) => NativeGetClock(buffer, capacity, length), Check);
         set =>
             ClockNameCodec.WriteClockName(
                 value,
