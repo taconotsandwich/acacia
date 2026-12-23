@@ -309,7 +309,7 @@ pub use acacia_render2d::script as rendering2d;
 /// trails, decals, skinning and the 3D render settings.
 #[cfg(feature = "acacia-rendering3d")]
 pub mod rendering3d {
-    pub use acacia_core::script::{FilterMode, SkinInfluence};
+    pub use acacia_core::script::{FilterMode, SkinInfluence, SkinInfluences, SkinInfluencesError};
     pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
     pub use acacia_material::script::{
         AlphaMode, Anisotropy, Clearcoat, ContactShadowOverride, DiffusionProfile, Eye, Hair, LitMaterial, Material,

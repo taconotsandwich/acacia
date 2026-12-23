@@ -100,7 +100,7 @@ pub use setting::{
     SettingBlend, SettingBlock, SettingEnumValue, SettingError, SettingErrorCode, SettingField, SettingOverride,
     SettingRange, SettingSchema, SettingValue, SettingValueKind,
 };
-pub use skin::SkinInfluence;
+pub use skin::{SkinInfluence, SkinInfluences, SkinInfluencesError};
 pub use slot_map::SlotTable;
 pub use sphere::Sphere;
 pub use triangle::Triangle;

@@ -1,5 +1,3 @@
-use std::borrow::Cow;
-
 use acacia_core::SkinInfluence;
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuError};
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
@@ -7,7 +5,8 @@ use acacia_rhi::BufferUsages;
 
 use super::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 
-const INFLUENCE_WORDS_PER_VERTEX: usize = 6;
+/// A joint word and a weight word per skin influence.
+const INFLUENCE_WORDS: usize = 2;
 const WEIGHT_WORDS: usize = 2;
 const MATRIX_WORDS: usize = 16;
 
@@ -42,9 +41,11 @@ pub(super) struct DeformationInputLayout {
 }
 
 impl DeformationInputLayout {
-    pub(super) fn new(influence_vertices: usize, morph_capacity: usize, matrix_count: usize) -> Self {
+    /// The skin influences take `influence_section` words from the start of
+    /// the buffer, as [`pack_influences`] lays them out.
+    pub(super) fn new(influence_section: usize, morph_capacity: usize, matrix_count: usize) -> Self {
         let influence_words = 0;
-        let morph_words = influence_vertices * INFLUENCE_WORDS_PER_VERTEX;
+        let morph_words = influence_section;
         let matrix_words = morph_words + morph_capacity * WEIGHT_WORDS;
         // A binding is never empty, so an input-free entry keeps one word.
         let total_words = (matrix_words + matrix_count * MATRIX_WORDS).max(1);
@@ -74,22 +75,27 @@ pub(super) struct DeformInputs<'a> {
 }
 
 impl<'a> DeformInputs<'a> {
-    /// The skin influence of each drawn vertex. A level's source vertices
-    /// were checked against the renderer's influences by
-    /// [`reads_base_vertices`].
-    pub(super) fn influences(&self) -> Cow<'a, [SkinInfluence]> {
-        let influences = self.renderer.influences();
-        match self.source_vertices {
-            None => Cow::Borrowed(influences),
-            Some(sources) => Cow::Owned(sources.iter().map(|&source| influences[source as usize]).collect()),
-        }
+    /// The skin influences of drawn vertex `vertex`: those of its source
+    /// vertex, which [`reads_base_vertices`] checked against the renderer's
+    /// influences.
+    pub(super) fn vertex_influences(&self, vertex: usize) -> &'a [SkinInfluence] {
+        let source = self.source_vertices.map_or(vertex, |sources| sources[vertex] as usize);
+        self.renderer.influences().vertex(source).unwrap_or_default()
+    }
+
+    /// The words [`pack_influences`] packs the drawn vertices' influences in.
+    pub(super) fn influence_section_words(&self) -> usize {
+        let influences: usize = (0..self.vertex_count)
+            .map(|vertex| self.vertex_influences(vertex).len())
+            .sum();
+        self.vertex_count + 1 + influences * INFLUENCE_WORDS
     }
 }
 
 /// Skinned and unskinned deformation both run the same kernel; skinning is on
 /// unless the renderer has neither matrices nor influences.
 pub(super) fn is_skinned(renderer: &SkinnedMeshRenderer) -> bool {
-    !renderer.skin_matrices().is_empty() || !renderer.influences().is_empty()
+    !renderer.skin_matrices().is_empty() || renderer.influences().vertex_count() != 0
 }
 
 /// Whether each vertex of `mesh` reads one vertex of `base`, the mesh whose
@@ -109,7 +115,7 @@ pub(super) fn reads_base_vertices(
         None => vertex_count == base_count,
         Some(sources) => sources.len() == vertex_count && sources.iter().all(|&source| (source as usize) < base_count),
     };
-    vertex_count != 0 && mapped && (!is_skinned(renderer) || renderer.influences().len() == base_count)
+    vertex_count != 0 && mapped && (!is_skinned(renderer) || renderer.influences().vertex_count() == base_count)
 }
 
 /// Whether `renderer` can deform `mesh`, which reads `base`'s vertices as
@@ -133,37 +139,44 @@ pub(super) fn valid_deformation_inputs(
     if !is_skinned(renderer) {
         return true;
     }
+    // Weights are finite and not negative by construction; a vertex whose
+    // weights are all zero has nothing to blend.
     let matrix_count = renderer.skin_matrices().len();
+    let influences = renderer.influences();
     renderer
         .skin_matrices()
         .iter()
         .all(|matrix| matrix.to_cols_array().iter().all(|value| value.is_finite()))
-        && renderer.influences().iter().all(|influence| {
+        && (0..influences.vertex_count()).all(|vertex| {
             let mut total = 0.0;
-            for (joint, weight) in acacia_core::engine::skin_influence_joints(influence)
-                .into_iter()
-                .zip(acacia_core::engine::skin_influence_weights(influence))
-            {
-                if !weight.is_finite() {
-                    return false;
-                }
-                if weight > 0.0 {
-                    if joint as usize >= matrix_count {
+            for influence in influences.vertex(vertex).unwrap_or_default() {
+                if influence.weight > 0.0 {
+                    if usize::from(influence.joint) >= matrix_count {
                         return false;
                     }
-                    total += weight;
+                    total += influence.weight;
                 }
             }
-            total.is_finite() && total > f32::EPSILON
+            total > f32::EPSILON
         })
 }
 
-pub(super) fn pack_influences(influences: &[SkinInfluence]) -> Vec<u32> {
-    let mut words = Vec::with_capacity(influences.len() * INFLUENCE_WORDS_PER_VERTEX);
-    for influence in influences {
-        words.push(u32::from(influence.joint0) + (u32::from(influence.joint1) << 16));
-        words.push(u32::from(influence.joint2) + (u32::from(influence.joint3) << 16));
-        words.extend(acacia_core::engine::skin_influence_weights(influence).map(f32::to_bits));
+/// The drawn vertices' skin influences as the kernel reads them from the
+/// start of the input buffer: word `v` is where vertex `v`'s influences
+/// start and word `v + 1` where they end, then each influence's joint and
+/// weight bits, vertex after vertex.
+pub(super) fn pack_influences(deform: &DeformInputs<'_>) -> Vec<u32> {
+    let mut words = Vec::with_capacity(deform.influence_section_words());
+    let mut start = deform.vertex_count + 1;
+    for vertex in 0..deform.vertex_count {
+        words.push(start as u32);
+        start += deform.vertex_influences(vertex).len() * INFLUENCE_WORDS;
+    }
+    words.push(start as u32);
+    for vertex in 0..deform.vertex_count {
+        for influence in deform.vertex_influences(vertex) {
+            words.extend([u32::from(influence.joint), influence.weight.to_bits()]);
+        }
     }
     words
 }

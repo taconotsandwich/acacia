@@ -53,7 +53,7 @@ use crate::document::ModelMesh;
 #[cfg(all(feature = "mesh", feature = "animation"))]
 use acacia_animation3d::{MorphTarget, MorphTargetData, Skin};
 #[cfg(all(feature = "mesh", feature = "animation"))]
-use acacia_core::SkinInfluence;
+use acacia_core::{SkinInfluence, SkinInfluences};
 #[cfg(feature = "mesh")]
 use acacia_mesh::{
     Mesh, MeshVertexAttributes, encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents,
@@ -319,11 +319,10 @@ pub fn emit_model(
             };
             let fragment = format!("skin/{index}.acaciadata");
             let skin_id = ctx.subasset_id(&fragment)?;
-            let skin = acacia_animation3d::engine::skin_new(
-                skeleton_id,
-                model_skin.influences.iter().map(truncate_influence).collect(),
-                model_skin.bind_correction.clone(),
-            );
+            let influences = truncate_influences(&model_skin.influences)
+                .map_err(|err| AssetRegistryError::Import(format!("skin of mesh {index}: {err}")))?;
+            let skin =
+                acacia_animation3d::engine::skin_new(skeleton_id, influences, model_skin.bind_correction.clone());
             let bytes = acacia_animation3d::asset_codec::encode(&skin)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
             skin_ids_by_mesh.insert(index, skin_id);
@@ -531,23 +530,28 @@ fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton {
     )
 }
 
+/// The most influences the importer keeps on one vertex.
 #[cfg(all(feature = "mesh", feature = "animation"))]
-fn truncate_influence(influence: &ModelInfluence) -> SkinInfluence {
-    let mut pairs: Vec<(u16, f32)> = influence
-        .joints
-        .iter()
-        .copied()
-        .zip(influence.weights.iter().copied())
-        .collect();
-    pairs.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let mut joints = [0_u16; 4];
-    let mut weights = [0.0_f32; 4];
-    let total: f32 = pairs.iter().take(4).map(|(_, weight)| *weight).sum();
-    if total > 0.0 {
-        for (slot, (joint, weight)) in pairs.into_iter().take(4).enumerate() {
-            joints[slot] = joint;
-            weights[slot] = weight / total;
-        }
+const IMPORTED_INFLUENCES_PER_VERTEX: usize = 4;
+
+/// Each vertex's strongest [`IMPORTED_INFLUENCES_PER_VERTEX`] weighted
+/// influences, which [`SkinInfluences::new`] scales to sum to 1.
+#[cfg(all(feature = "mesh", feature = "animation"))]
+fn truncate_influences(influences: &[ModelInfluence]) -> Result<SkinInfluences, acacia_core::SkinInfluencesError> {
+    let mut counts = Vec::with_capacity(influences.len());
+    let mut kept = Vec::with_capacity(influences.len() * IMPORTED_INFLUENCES_PER_VERTEX);
+    for influence in influences {
+        let mut pairs: Vec<SkinInfluence> = influence
+            .joints
+            .iter()
+            .zip(&influence.weights)
+            .filter(|(_, weight)| weight.is_finite() && **weight > 0.0)
+            .map(|(&joint, &weight)| SkinInfluence { joint, weight })
+            .collect();
+        pairs.sort_by(|a, b| b.weight.total_cmp(&a.weight));
+        pairs.truncate(IMPORTED_INFLUENCES_PER_VERTEX);
+        counts.push(pairs.len() as u8);
+        kept.extend(pairs);
     }
-    acacia_core::engine::skin_influence_from_arrays(joints, weights)
+    SkinInfluences::new(counts, kept)
 }

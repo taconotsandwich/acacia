@@ -36,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
 | `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray`, `ray2d` | Float and integer bounds; `Frustum`, `Plane`, `Ray` and `Ray2D`. `Ray` intersects boxes, oriented boxes, planes, spheres and triangles, `Ray2D` rects, circles and segments; `acacia-collections` and editor picking use `Ray::intersect_aabb`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative. `Plane` holds `normal.dot(p) + d = 0`, the convention of its C# twin `System.Numerics.Plane` |
 | `sphere`, `capsule`, `oriented_box`, `triangle`, `circle` | Solid shapes with containment and closest points; `Triangle` also has its normal and area, `OrientedBox` its corners |
 | `geometry` | `Geometry2D` (closest point on a segment, polygon signed area and winding, even-odd containment, convex hull) and `Geometry3D` (closest points on and between segments); `acacia-terrain` winds shape outlines with it |
-| `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (four joints and weights) |
+| `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (one joint and its weight) and `SkinInfluences`: one flat list with a count of up to 255 per vertex, each vertex strongest first and summing to 1, or left as given when it has no weight. Decoding checks the stored form again (counts, weights from 0 to 1, order), so bytes of another shape fail as `SkinInfluencesError` |
 | `color` | `Color` (sRGB floats with clamped linear conversion, HSV, `lerp`), `Color32` (bytes, `#RRGGBBAA` hex), the conversions between them, signed `f32`/`f64` sRGB transfer functions and Oklab conversions (`libm`) |
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |
 | `entity` | `Entity`, `EntityId`, `ArchetypeId`, `EntityMeta` |
@@ -51,7 +51,7 @@ Package: `acacia-core`. Zone: runtime.
 | `persistence` | `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
-| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `skin_influence_*`, `save_task_from_handle`) |
+| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `save_task_from_handle`) |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types

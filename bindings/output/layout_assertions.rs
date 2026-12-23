@@ -1109,15 +1109,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiMeshRenderer, casts_shadows) == 19);
     assert!(std::mem::offset_of!(FfiMeshRenderer, lightmap_scale) == 20);
     assert!(std::mem::offset_of!(FfiMeshRenderer, global_illumination) == 24);
-    assert!(std::mem::size_of::<FfiSkinInfluence>() == 24);
-    assert!(std::mem::offset_of!(FfiSkinInfluence, joint0) == 0);
-    assert!(std::mem::offset_of!(FfiSkinInfluence, joint1) == 2);
-    assert!(std::mem::offset_of!(FfiSkinInfluence, joint2) == 4);
-    assert!(std::mem::offset_of!(FfiSkinInfluence, joint3) == 6);
-    assert!(std::mem::offset_of!(FfiSkinInfluence, weight0) == 8);
-    assert!(std::mem::offset_of!(FfiSkinInfluence, weight1) == 12);
-    assert!(std::mem::offset_of!(FfiSkinInfluence, weight2) == 16);
-    assert!(std::mem::offset_of!(FfiSkinInfluence, weight3) == 20);
+    assert!(std::mem::size_of::<FfiSkinInfluence>() == 8);
+    assert!(std::mem::offset_of!(FfiSkinInfluence, joint) == 0);
+    assert!(std::mem::offset_of!(FfiSkinInfluence, weight) == 4);
     assert!(std::mem::size_of::<FfiDecal>() == 28);
     assert!(std::mem::offset_of!(FfiDecal, material) == 0);
     assert!(std::mem::offset_of!(FfiDecal, priority) == 16);

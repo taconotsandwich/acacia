@@ -82,7 +82,11 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             let mut skin = SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![Mat4::IDENTITY],
-                vec![acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
+                acacia_core::SkinInfluences::new(
+                    vec![1; count],
+                    vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; count],
+                )
+                .unwrap(),
             );
             scene.world_mut().add_component(entity, skin);
         } else {

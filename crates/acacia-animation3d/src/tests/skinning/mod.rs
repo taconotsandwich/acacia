@@ -152,13 +152,17 @@ fn test_dual_quat_identity() {
 }
 
 #[test]
-fn skin_codec_round_trips_bind_correction() {
+fn skin_codec_round_trips_influences_and_bind_correction() {
+    let list = (0..6)
+        .map(|joint| acacia_core::SkinInfluence {
+            joint,
+            weight: f32::from(joint + 1),
+        })
+        .chain([acacia_core::SkinInfluence { joint: 9, weight: 1.0 }])
+        .collect();
     let skin = Skin {
         skeleton_id: AssetId::new(),
-        influences: vec![acacia_core::engine::skin_influence_from_arrays(
-            [0, 1, 2, 3],
-            [0.4, 0.3, 0.2, 0.1],
-        )],
+        influences: SkinInfluences::new(vec![6, 0, 1], list).unwrap(),
         bind_correction: vec![Mat4::from_rotation_z(0.25)],
     };
 
@@ -167,5 +171,78 @@ fn skin_codec_round_trips_bind_correction() {
 
     assert_eq!(decoded.skeleton_id, skin.skeleton_id);
     assert_eq!(decoded.influences, skin.influences);
+    assert_eq!(decoded.influences.vertex(0).unwrap().len(), 6);
     assert!(approx_eq_mat4(&decoded.bind_correction[0], &skin.bind_correction[0]));
+}
+
+/// A skin as the four-joint shape stored it: four joint indices and four
+/// weights for every vertex.
+#[derive(serde::Serialize)]
+struct FourJointSkin {
+    skeleton_id: AssetId,
+    influences: Vec<FourJointInfluence>,
+    bind_correction: Vec<Mat4>,
+}
+
+#[derive(serde::Serialize)]
+struct FourJointInfluence {
+    joint0: u16,
+    joint1: u16,
+    joint2: u16,
+    joint3: u16,
+    weight0: f32,
+    weight1: f32,
+    weight2: f32,
+    weight3: f32,
+}
+
+fn four_joint(joints: [u16; 4], weights: [f32; 4]) -> FourJointInfluence {
+    FourJointInfluence {
+        joint0: joints[0],
+        joint1: joints[1],
+        joint2: joints[2],
+        joint3: joints[3],
+        weight0: weights[0],
+        weight1: weights[1],
+        weight2: weights[2],
+        weight3: weights[3],
+    }
+}
+
+#[test]
+fn four_joint_skin_bytes_fail_to_load_as_a_deserialize_error() {
+    let zero = four_joint([0; 4], [0.0; 4]);
+    let rigid = four_joint([3, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]);
+    let blended = four_joint([1, 2, 4, 3], [0.4, 0.3, 0.2, 0.1]);
+    let skins = [
+        FourJointSkin {
+            skeleton_id: AssetId::new(),
+            influences: vec![four_joint([0; 4], [0.0; 4])],
+            bind_correction: Vec::new(),
+        },
+        FourJointSkin {
+            skeleton_id: AssetId::new(),
+            influences: vec![zero, rigid, blended],
+            bind_correction: vec![Mat4::IDENTITY, Mat4::from_rotation_z(0.25)],
+        },
+        FourJointSkin {
+            skeleton_id: AssetId::new(),
+            influences: (0..64)
+                .map(|vertex| four_joint([vertex, vertex + 1, 0, 0], [0.75, 0.25, 0.0, 0.0]))
+                .collect(),
+            bind_correction: Vec::new(),
+        },
+    ];
+
+    for old in &skins {
+        let bytes = acacia_binary::typed_payload::encode(Skin::TYPE_NAME, old).expect("encode the old shape");
+        assert!(matches!(
+            crate::asset_codec::decode::<Skin>(&bytes),
+            Err(acacia_binary::BinaryError::Deserialize(_))
+        ));
+        assert!(matches!(
+            SkinLoader.load(&bytes, &mut LoadContext::new(AssetId::new())),
+            Err(AssetError::Deserialize(_))
+        ));
+    }
 }

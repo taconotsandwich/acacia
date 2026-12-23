@@ -2322,6 +2322,7 @@ acacia-core	Acacia.Engine	data_enum	AssetIdParseError			script
 acacia-core	Acacia.Engine	data_enum	ClockIdError			script
 acacia-core	Acacia.Engine	data_enum	PersistenceError			script
 acacia-core	Acacia.Engine	data_enum	SettingValue			script
+acacia-core	Acacia.Engine	data_enum	SkinInfluencesError			script
 acacia-core	Acacia.Engine	enum	AssetState			script
 acacia-core	Acacia.Engine	enum	BodyType			script
 acacia-core	Acacia.Engine	enum	CombineMode			script
@@ -2417,14 +2418,8 @@ acacia-core	Acacia.Engine	field	SettingRange	max		script
 acacia-core	Acacia.Engine	field	SettingRange	min		script
 acacia-core	Acacia.Engine	field	SettingSchema	fields		script
 acacia-core	Acacia.Engine	field	SettingSchema	type_name		script
-acacia-core	Acacia.Engine	field	SkinInfluence	joint0		script
-acacia-core	Acacia.Engine	field	SkinInfluence	joint1		script
-acacia-core	Acacia.Engine	field	SkinInfluence	joint2		script
-acacia-core	Acacia.Engine	field	SkinInfluence	joint3		script
-acacia-core	Acacia.Engine	field	SkinInfluence	weight0		script
-acacia-core	Acacia.Engine	field	SkinInfluence	weight1		script
-acacia-core	Acacia.Engine	field	SkinInfluence	weight2		script
-acacia-core	Acacia.Engine	field	SkinInfluence	weight3		script
+acacia-core	Acacia.Engine	field	SkinInfluence	joint		script
+acacia-core	Acacia.Engine	field	SkinInfluence	weight		script
 acacia-core	Acacia.Engine	field	Sphere	center		script
 acacia-core	Acacia.Engine	field	Sphere	radius		script
 acacia-core	Acacia.Engine	field	Triangle	a		script
@@ -2636,7 +2631,10 @@ acacia-core	Acacia.Engine	method	SettingSchema	new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	SettingSchema	validate	self|fallible	script
 acacia-core	Acacia.Engine	method	SettingValue	kind	self	script
 acacia-core	Acacia.Engine	method	SettingValue	lerp_in_place	self	script
-acacia-core	Acacia.Engine	method	SkinInfluence	new	assoc	script
+acacia-core	Acacia.Engine	method	SkinInfluences	max_per_vertex	self	script
+acacia-core	Acacia.Engine	method	SkinInfluences	new	assoc|fallible	script
+acacia-core	Acacia.Engine	method	SkinInfluences	vertex	self|fallible	script
+acacia-core	Acacia.Engine	method	SkinInfluences	vertex_count	self	script
 acacia-core	Acacia.Engine	method	Sphere	closest_point	self	script
 acacia-core	Acacia.Engine	method	Sphere	contains_point	self	script
 acacia-core	Acacia.Engine	method	Sphere	new	assoc	script
@@ -2685,7 +2683,8 @@ acacia-core	Acacia.Engine	struct	SettingField		pub_fields=name,value_kind,defaul
 acacia-core	Acacia.Engine	struct	SettingOverride		pub_fields=overrides,value	script
 acacia-core	Acacia.Engine	struct	SettingRange		pub_fields=min,max	script
 acacia-core	Acacia.Engine	struct	SettingSchema		pub_fields=type_name,fields	script
-acacia-core	Acacia.Engine	struct	SkinInfluence		pub_fields=joint0,joint1,joint2,joint3,weight0,weight1,weight2,weight3	script
+acacia-core	Acacia.Engine	struct	SkinInfluence		pub_fields=joint,weight	script
+acacia-core	Acacia.Engine	struct	SkinInfluences			script
 acacia-core	Acacia.Engine	struct	Sphere		pub_fields=center,radius	script
 acacia-core	Acacia.Engine	struct	Triangle		pub_fields=a,b,c	script
 acacia-core	Acacia.Engine	trait	Asset			script
@@ -2768,6 +2767,12 @@ acacia-core	Acacia.Engine	variant	SettingValueKind	U32	unit	script
 acacia-core	Acacia.Engine	variant	SettingValueKind	Vec2	unit	script
 acacia-core	Acacia.Engine	variant	SettingValueKind	Vec3	unit	script
 acacia-core	Acacia.Engine	variant	SettingValueKind	Vec4	unit	script
+acacia-core	Acacia.Engine	variant	SkinInfluencesError	CountMismatch	data	script
+acacia-core	Acacia.Engine	variant	SkinInfluencesError	NotStrongestFirst	data	script
+acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightAboveOne	data	script
+acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightNegative	data	script
+acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightNotFinite	data	script
+acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightSumNotFinite	data	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Clamp	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Mirror	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Repeat	unit	script
@@ -2776,6 +2781,16 @@ acacia-core	Acacia.Engine	variant_field	PersistenceError::FlushTimedOut	pending	
 acacia-core	Acacia.Engine	variant_field	PersistenceError::Serialization	message		script
 acacia-core	Acacia.Engine	variant_field	PersistenceError::Serialization	path		script
 acacia-core	Acacia.Engine	variant_field	PersistenceError::SlotLimitReached	max_save_slots		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::CountMismatch	counted		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::CountMismatch	listed		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::NotStrongestFirst	vertex		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::WeightAboveOne	slot		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::WeightAboveOne	vertex		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::WeightNegative	slot		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::WeightNegative	vertex		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::WeightNotFinite	slot		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::WeightNotFinite	vertex		script
+acacia-core	Acacia.Engine	variant_field	SkinInfluencesError::WeightSumNotFinite	vertex		script
 acacia-curve	Acacia.Engine	const	Ease	BUILT_IN_ALL		script
 acacia-curve	Acacia.Engine	const	Ease	BUILT_IN_COUNT		script
 acacia-curve	Acacia.Engine	const	Ease	CSS_EASE		script

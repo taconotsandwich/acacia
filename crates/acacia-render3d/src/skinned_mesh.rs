@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, SkinInfluence};
+use acacia_core::{Aabb3D, SkinInfluences};
 use acacia_ecs::Component;
 use glam::Mat4;
 
@@ -39,7 +39,7 @@ pub struct SkinnedMeshRenderer {
     #[node_component(skip)]
     skin_matrices: Vec<Mat4>,
     #[node_component(skip)]
-    influences: Vec<SkinInfluence>,
+    influences: SkinInfluences,
     #[node_component(skip)]
     used_joints: Vec<u16>,
     #[node_component(skip)]
@@ -59,7 +59,7 @@ impl SkinnedMeshRenderer {
         &self.skin_matrices
     }
 
-    pub fn influences(&self) -> &[SkinInfluence] {
+    pub fn influences(&self) -> &SkinInfluences {
         &self.influences
     }
 
@@ -90,7 +90,7 @@ impl SkinnedMeshRenderer {
         self.morph_revision
     }
 
-    pub fn set_skinning(&mut self, skin_matrices: Vec<Mat4>, influences: Vec<SkinInfluence>) {
+    pub fn set_skinning(&mut self, skin_matrices: Vec<Mat4>, influences: SkinInfluences) {
         let skin_matrices_changed = self.skin_matrices != skin_matrices;
         let influences_changed = self.influences != influences;
         let output_changed =
@@ -121,7 +121,7 @@ impl SkinnedMeshRenderer {
         }
     }
 
-    pub fn set_skin_influences(&mut self, influences: Vec<SkinInfluence>) {
+    pub fn set_skin_influences(&mut self, influences: SkinInfluences) {
         if self.influences == influences {
             return;
         }
@@ -132,15 +132,15 @@ impl SkinnedMeshRenderer {
     }
 
     pub fn clear_skinning(&mut self) {
-        if self.skin_matrices.is_empty() && self.influences.is_empty() {
+        if self.skin_matrices.is_empty() && self.influences.vertex_count() == 0 {
             return;
         }
         if !self.skin_matrices.is_empty() {
             self.skin_matrices.clear();
             advance_revision(&mut self.skin_matrices_revision);
         }
-        if !self.influences.is_empty() {
-            self.influences.clear();
+        if self.influences.vertex_count() != 0 {
+            self.influences = SkinInfluences::default();
             advance_revision(&mut self.influences_revision);
         }
         self.used_joints.clear();
@@ -201,15 +201,10 @@ fn used_skin_matrices_changed(previous: &[Mat4], current: &[Mat4], used_joints: 
         .any(|&joint| previous.get(joint as usize) != current.get(joint as usize))
 }
 
-fn collect_used_joints(influences: &[SkinInfluence]) -> Vec<u16> {
-    let mut joints = influences
-        .iter()
-        .flat_map(|influence| {
-            acacia_core::engine::skin_influence_joints(influence)
-                .into_iter()
-                .zip(acacia_core::engine::skin_influence_weights(influence))
-        })
-        .filter_map(|(joint, weight)| (weight.is_finite() && weight > 0.0).then_some(joint))
+fn collect_used_joints(influences: &SkinInfluences) -> Vec<u16> {
+    let mut joints = (0..influences.vertex_count())
+        .flat_map(|vertex| influences.vertex(vertex).unwrap_or_default())
+        .filter_map(|influence| (influence.weight > 0.0).then_some(influence.joint))
         .collect::<Vec<_>>();
     joints.sort_unstable();
     joints.dedup();

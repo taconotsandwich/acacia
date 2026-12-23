@@ -2001,14 +2001,8 @@ internal struct FfiMeshRenderer
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiSkinInfluence
 {
-    public ushort Joint0;
-    public ushort Joint1;
-    public ushort Joint2;
-    public ushort Joint3;
-    public float Weight0;
-    public float Weight1;
-    public float Weight2;
-    public float Weight3;
+    public ushort Joint;
+    public float Weight;
 }
 
 #endif

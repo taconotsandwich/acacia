@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, SkinInfluence};
+use acacia_core::{Aabb3D, SkinInfluence, SkinInfluences};
 use std::sync::Arc;
 
 use acacia_mesh::{Mesh, MeshVertexAttributes, SurfaceVertex};
@@ -123,7 +123,7 @@ pub(crate) fn reference_vertices(
     base: &[SurfaceVertex],
     targets: &MorphTargetSet,
     weights: &[MorphWeight],
-    skin: Option<(&[Mat4], &[SkinInfluence])>,
+    skin: Option<(&[Mat4], &SkinInfluences)>,
 ) -> Vec<SurfaceVertex> {
     let (positions, normals) = morphed_geometry(base, targets, weights);
     base.iter()
@@ -133,7 +133,8 @@ pub(crate) fn reference_vertices(
             let mut normal = Vec3::from_array(normals[vertex]);
             let mut tangent = Vec3::from_slice(&base.tangent[..3]);
             if let Some((matrices, influences)) = skin {
-                [position, normal, tangent] = blend(matrices, &influences[vertex], [position, normal, tangent]);
+                let influences = influences.vertex(vertex).expect("an influence list per vertex");
+                [position, normal, tangent] = blend(matrices, influences, [position, normal, tangent]);
             }
             let normal = safe_normalize(normal, Vec3::Y);
             let projected = tangent - normal * normal.dot(tangent);
@@ -149,12 +150,12 @@ pub(crate) fn reference_vertices(
         .collect()
 }
 
-fn blend(matrices: &[Mat4], influence: &SkinInfluence, [position, normal, tangent]: [Vec3; 3]) -> [Vec3; 3] {
+/// One vertex blended through its influences in their stored order, as the
+/// kernel walks them.
+fn blend(matrices: &[Mat4], influences: &[SkinInfluence], [position, normal, tangent]: [Vec3; 3]) -> [Vec3; 3] {
     let mut blended = [Vec3::ZERO; 3];
     let mut total = 0.0;
-    let joints = acacia_core::engine::skin_influence_joints(influence);
-    let weights = acacia_core::engine::skin_influence_weights(influence);
-    for (joint, weight) in joints.into_iter().zip(weights) {
+    for &SkinInfluence { joint, weight } in influences {
         let Some(matrix) = matrices.get(usize::from(joint)).filter(|_| weight > 0.0) else {
             continue;
         };

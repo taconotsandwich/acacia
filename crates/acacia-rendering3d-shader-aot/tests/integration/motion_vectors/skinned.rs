@@ -38,7 +38,11 @@ fn skin_cube(app: &mut App, entity: Entity) {
     let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
         vec![Mat4::IDENTITY],
-        vec![acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
+        acacia_core::SkinInfluences::new(
+            vec![1; count],
+            vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; count],
+        )
+        .unwrap(),
     );
     app.world.add_component(entity, skin);
 }
@@ -94,7 +98,7 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         assert_motion(&initial, scale, None);
         {
             let skin = app.world.get_component_mut::<SkinnedMeshRenderer>(moving).unwrap();
-            let count = skin.influences().len();
+            let count = skin.influences().vertex_count();
             skin.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.25, 0.0, 0.0))]);
             let lift = MorphTargetSet::new(Arc::new(LiftTarget {
                 positions: vec![[0.0, 0.125, 0.0]; count],

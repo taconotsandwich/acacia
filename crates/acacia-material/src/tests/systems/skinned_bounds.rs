@@ -67,10 +67,7 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0))],
-        vec![acacia_core::engine::skin_influence_from_arrays(
-            [0; 4],
-            [1.0, 0.0, 0.0, 0.0],
-        )],
+        acacia_core::SkinInfluences::new(vec![1], vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }]).unwrap(),
     );
     world.insert(entity, renderer);
     run_step(&mut world);

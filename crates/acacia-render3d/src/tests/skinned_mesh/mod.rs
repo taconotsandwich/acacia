@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::Aabb3D;
+use acacia_core::{Aabb3D, SkinInfluence};
 use acacia_mesh::{Mesh, MeshVertexAttributes, SURFACE_VERTEX_STRIDE};
 use glam::{Mat4, Vec3};
 
@@ -36,6 +36,15 @@ pub(super) fn weight(target: u32, weight: f32) -> MorphWeight {
     MorphWeight { target, weight }
 }
 
+/// `vertex_count` vertices that each follow joint 0 alone.
+pub(super) fn rigid_influences(vertex_count: usize) -> SkinInfluences {
+    SkinInfluences::new(
+        vec![1; vertex_count],
+        vec![SkinInfluence { joint: 0, weight: 1.0 }; vertex_count],
+    )
+    .expect("one full influence per vertex")
+}
+
 fn read_f32(bytes: &[u8], offset: usize) -> f32 {
     f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
@@ -44,7 +53,7 @@ fn renderer() -> SkinnedMeshRenderer {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 2],
+        rigid_influences(2),
     );
     renderer
 }
@@ -82,7 +91,7 @@ fn triangle_renderer() -> SkinnedMeshRenderer {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
+        rigid_influences(3),
     );
     renderer
 }
@@ -138,7 +147,7 @@ fn geometry_revision_changes_only_when_render_inputs_change() {
     let initial_influence_input = renderer.influences_revision();
     let initial_morph_input = renderer.morph_revision_internal();
     let matrices = renderer.skin_matrices().to_vec();
-    let influences = renderer.influences().to_vec();
+    let influences = renderer.influences().clone();
 
     renderer.set_skinning(matrices.clone(), influences.clone());
     assert_eq!(renderer.geometry_revision_internal(), initial);
@@ -191,6 +200,42 @@ fn geometry_revision_ignores_matrices_unused_by_the_mesh() {
         renderer.skin_matrices()[1],
     ]);
     assert_ne!(renderer.geometry_revision_internal(), initial);
+}
+
+#[test]
+fn geometry_revision_follows_every_weighted_joint_of_a_vertex() {
+    let mut renderer = SkinnedMeshRenderer::default();
+    let list = (0..6_u16)
+        .map(|joint| SkinInfluence {
+            joint,
+            weight: if joint == 3 { 0.0 } else { 1.0 },
+        })
+        .collect();
+    renderer.set_skinning(
+        vec![Mat4::IDENTITY; 6],
+        SkinInfluences::new(vec![6], list).expect("six influences"),
+    );
+    let moved = |joint: usize| {
+        let mut matrices = vec![Mat4::IDENTITY; 6];
+        matrices[joint] = Mat4::from_translation(Vec3::X);
+        matrices
+    };
+
+    let initial = renderer.geometry_revision_internal();
+    renderer.set_skin_matrices(moved(3));
+    assert_eq!(renderer.geometry_revision_internal(), initial, "joint 3 has no weight");
+    renderer.set_skin_matrices(moved(5));
+    assert_ne!(
+        renderer.geometry_revision_internal(),
+        initial,
+        "the sixth joint moves the vertex"
+    );
+
+    renderer.clear_skinning();
+    assert_eq!(renderer.influences().vertex_count(), 0);
+    let cleared = renderer.geometry_revision_internal();
+    renderer.clear_skinning();
+    assert_eq!(renderer.geometry_revision_internal(), cleared);
 }
 
 #[test]

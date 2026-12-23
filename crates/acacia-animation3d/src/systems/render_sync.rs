@@ -91,7 +91,7 @@ pub fn sync_skinned_mesh_renderers(
             renderer.set_skin_matrices(skin_matrices);
         }
 
-        if renderer.influences() != skin.influences.as_slice() {
+        if renderer.influences() != &skin.influences {
             renderer.set_skin_influences(skin.influences.clone());
         }
     }

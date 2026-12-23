@@ -114,29 +114,18 @@ fn cs_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
     var tangent = base_vec3(vertex_word + 12u);
 
     if (params.flags & FLAG_SKINNED) != 0u {
-        let influence_word = vertex * 6u;
-        let joint01 = deformation_inputs[influence_word];
-        let joint23 = deformation_inputs[influence_word + 1u];
-        let joints = vec4<u32>(
-            joint01 & 0xffffu,
-            joint01 >> 16u,
-            joint23 & 0xffffu,
-            joint23 >> 16u,
-        );
-        let weights = vec4<f32>(
-            input_f32(influence_word + 2u),
-            input_f32(influence_word + 3u),
-            input_f32(influence_word + 4u),
-            input_f32(influence_word + 5u),
-        );
+        // Word `vertex` is where the vertex's (joint, weight) pairs start and
+        // word `vertex + 1` where they end.
+        let first_word = deformation_inputs[vertex];
+        let end_word = deformation_inputs[vertex + 1u];
 
         var skinned_position = vec3<f32>(0.0);
         var skinned_normal = vec3<f32>(0.0);
         var skinned_tangent = vec3<f32>(0.0);
         var total_weight = 0.0;
-        for (var slot = 0u; slot < 4u; slot += 1u) {
-            let weight = weights[slot];
-            let joint = joints[slot];
+        for (var word = first_word; word < end_word; word += 2u) {
+            let joint = deformation_inputs[word];
+            let weight = input_f32(word + 1u);
             if weight <= 0.0 || joint >= params.matrix_count {
                 continue;
             }

@@ -1,6 +1,6 @@
 // Batch 3: Skinning data computation
 
-use acacia_core::{Asset, AssetId, Resource, SkinInfluence};
+use acacia_core::{Asset, AssetId, Resource, SkinInfluences};
 use acacia_derive::Component;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Mat4, Quat};
@@ -20,7 +20,7 @@ use crate::skeleton::{BoneTransform, Skeleton};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Skin {
     pub(crate) skeleton_id: AssetId,
-    pub(crate) influences: Vec<SkinInfluence>,
+    pub(crate) influences: SkinInfluences,
     pub(crate) bind_correction: Vec<Mat4>,
 }
 

@@ -8,7 +8,7 @@ use acacia_animation3d::morph::MorphTarget;
 use acacia_animation3d::morph::MorphTargetRef;
 use acacia_animation3d::skeleton::BoneTransform;
 use acacia_asset::ImportTarget;
-use acacia_core::{AssetId, SkinInfluence};
+use acacia_core::{AssetId, SkinInfluence, SkinInfluences};
 use acacia_node::NodeFile;
 use acacia_node::NodeHeader;
 use acacia_node::NodeSettings;
@@ -43,7 +43,11 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         vec![Mat4::IDENTITY],
     );
     let clip = acacia_animation3d::engine::clip_new(skeleton_id, 1.0, 30.0);
-    let skin = acacia_animation3d::engine::skin_new(skeleton_id, vec![SkinInfluence::default()], Vec::new());
+    let skin = acacia_animation3d::engine::skin_new(
+        skeleton_id,
+        SkinInfluences::new(vec![1], vec![SkinInfluence::default()]).unwrap(),
+        Vec::new(),
+    );
     let morph = acacia_animation3d::engine::morph_target_data_new(
         1,
         vec![MorphTarget {

@@ -14,7 +14,15 @@
 
             // SAFETY: as above.
             let status = unsafe {
-                acacia_skinned_mesh_renderer_set_skin_influences(entity, std::ptr::null(), 1)
+                acacia_skinned_mesh_renderer_set_skin_influences(entity, std::ptr::null(), 3, std::ptr::null(), 0)
+            };
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert_eq!(peek_last_error(), "counts: null pointer with length 3");
+
+            let counts = [1_u8];
+            // SAFETY: as above; `counts` holds one byte.
+            let status = unsafe {
+                acacia_skinned_mesh_renderer_set_skin_influences(entity, counts.as_ptr(), 1, std::ptr::null(), 1)
             };
             assert_eq!(status, StatusCode::InvalidArgument);
             assert_eq!(peek_last_error(), "influences: null pointer with length 1");

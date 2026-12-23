@@ -667,14 +667,8 @@ struct acacia_mesh_renderer {
 };
 
 struct acacia_skin_influence {
-    uint16_t joint0;
-    uint16_t joint1;
-    uint16_t joint2;
-    uint16_t joint3;
-    float weight0;
-    float weight1;
-    float weight2;
-    float weight3;
+    uint16_t joint;
+    float weight;
 };
 
 struct acacia_billboard_renderer {
@@ -4427,7 +4421,7 @@ acacia_status_code acacia_mesh_renderer_set(acacia_entity entity, const acacia_m
 acacia_status_code acacia_mesh_renderer_set_color(acacia_entity entity, float r, float g, float b, float a);
 acacia_status_code acacia_skinned_mesh_renderer_set_skin_matrices(acacia_entity entity, const float* matrices, uint32_t matrix_count);
 acacia_status_code acacia_skinned_mesh_renderer_get_skin_matrix_count(acacia_entity entity, uint32_t* out_count);
-acacia_status_code acacia_skinned_mesh_renderer_set_skin_influences(acacia_entity entity, const acacia_skin_influence* influences, uint32_t influence_count);
+acacia_status_code acacia_skinned_mesh_renderer_set_skin_influences(acacia_entity entity, const uint8_t* counts, uint32_t vertex_count, const acacia_skin_influence* influences, uint32_t influence_count);
 acacia_status_code acacia_skinned_mesh_renderer_get_skin_influence_count(acacia_entity entity, uint32_t* out_count);
 acacia_status_code acacia_skinned_mesh_renderer_set_blend_shape_weight(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float weight);
 acacia_status_code acacia_skinned_mesh_renderer_get_blend_shape_weight(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float* out_weight);

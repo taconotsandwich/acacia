@@ -35,6 +35,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
    probe and line point getters read the overlay first.
 3. Script-built meshes are validated here as well as in C#: in-range
    triangles, and each optional channel one value per position or none.
+   Skin influences arrive as two arrays, a count per vertex and the
+   influences, and go through `SkinInfluences::new` before any write.
 
 ## Dependencies
 

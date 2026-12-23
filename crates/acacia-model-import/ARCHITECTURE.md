@@ -78,7 +78,8 @@ node file takes the primary asset id; the rest are sub-assets.
 6. A mesh's skin and morph targets are written once, in the base mesh's
    vertex order. Its LOD levels are separate subassets, and the base
    mesh's reference table (`encode_mesh_with_lod_refs`) carries each
-   level's source vertices, which map that data onto the level.
+   level's source vertices, which map that data onto the level. A skin
+   keeps each vertex's strongest four weighted joints, scaled to sum to 1.
 
 ## Dependencies
 

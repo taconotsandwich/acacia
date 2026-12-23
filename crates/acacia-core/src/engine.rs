@@ -5,8 +5,7 @@
 
 use crate::playback::{PlaybackOwner, PlaybackStop};
 use crate::{
-    AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, SaveTask, SaveTaskHandle, SkinInfluence,
-    TextureWrapMode,
+    AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, SaveTask, SaveTaskHandle, TextureWrapMode,
 };
 
 /// Reconstruct an [`AssetId`] from its raw big-endian UUID bytes.
@@ -79,24 +78,6 @@ pub const fn playback_owner_from_raw(id: u64) -> PlaybackOwner {
 #[inline]
 pub const fn playback_stop_from_raw(raw: u8) -> Option<PlaybackStop> {
     PlaybackStop::from_raw(raw)
-}
-
-/// Build a [`SkinInfluence`] from packed joint index and blend weight arrays.
-#[inline]
-pub const fn skin_influence_from_arrays(joints: [u16; 4], weights: [f32; 4]) -> SkinInfluence {
-    SkinInfluence::from_arrays(joints, weights)
-}
-
-/// Extract a [`SkinInfluence`]'s four joint palette indices as an array.
-#[inline]
-pub const fn skin_influence_joints(influence: &SkinInfluence) -> [u16; 4] {
-    influence.joints()
-}
-
-/// Extract a [`SkinInfluence`]'s four blend weights as an array.
-#[inline]
-pub const fn skin_influence_weights(influence: &SkinInfluence) -> [f32; 4] {
-    influence.weights()
 }
 
 /// Wrap a backend [`SaveTaskHandle`] in a pollable [`SaveTask`].

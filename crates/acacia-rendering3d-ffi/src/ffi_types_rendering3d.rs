@@ -188,14 +188,8 @@ pub struct FfiMeshRenderer {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiSkinInfluence {
-    pub joint0: u16,
-    pub joint1: u16,
-    pub joint2: u16,
-    pub joint3: u16,
-    pub weight0: f32,
-    pub weight1: f32,
-    pub weight2: f32,
-    pub weight3: f32,
+    pub joint: u16,
+    pub weight: f32,
 }
 
 #[repr(C)]

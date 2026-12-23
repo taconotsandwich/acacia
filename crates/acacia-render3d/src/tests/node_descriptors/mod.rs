@@ -96,7 +96,7 @@ fn skinned_mesh_renderer_descriptor_round_trips_as_a_marker() {
         .get_component::<SkinnedMeshRenderer>(entity)
         .expect("the marker decodes into a runtime component");
     assert!(renderer.skin_matrices().is_empty());
-    assert!(renderer.influences().is_empty());
+    assert_eq!(renderer.influences().vertex_count(), 0);
 
     let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()

@@ -373,7 +373,11 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
             let mut skin = acacia_render3d::SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![glam::Mat4::IDENTITY],
-                vec![acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
+                acacia_core::SkinInfluences::new(
+                    vec![1; count],
+                    vec![acacia_core::SkinInfluence { joint: 0, weight: 1.0 }; count],
+                )
+                .unwrap(),
             );
             app.world.add_component(occluder, skin);
             let shadowed = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
