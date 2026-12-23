@@ -283,6 +283,7 @@ fn render_camera_clear_to_image() {
 /// The HUD this test authors: one red panel, sized and coloured by an embedded
 /// rule so a rendered frame either carries red pixels or does not.
 const HUD_MARKUP: &str = r##"
+        <!DOCTYPE html>
         <html>
           <head>
             <style>
