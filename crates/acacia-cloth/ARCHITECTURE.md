@@ -103,6 +103,9 @@ Package: `acacia-cloth`. Zone: runtime.
 8. A disabled cloth, or one on an inactive entity, keeps its GPU buffer
    but uploads nothing and drops its mesh override; a removed cloth's
    buffer is released.
+9. Stretch and bend constraints come in the order their edge first
+   appears in the index list. The solve is Gauss-Seidel, so the order
+   shapes the result: hash iteration order never decides it.
 
 ## Dependencies
 
