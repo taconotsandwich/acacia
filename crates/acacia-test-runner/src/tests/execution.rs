@@ -455,3 +455,47 @@ fn a_worker_that_dies_while_it_loads_the_project_says_so() {
         "{failure}"
     );
 }
+
+#[test]
+fn a_run_keeps_its_results_and_reports_where_the_testing_settings_say() {
+    let (project, runner) = fixture(0);
+    let settings = project.path().join("settings/project");
+    std::fs::create_dir_all(&settings).unwrap();
+    std::fs::write(
+        settings.join("testing.acaciadata"),
+        "artifact_root = \"out/runs\"\njson_report = \"ci/results.json\"\njunit_report = \"ci/junit/results.xml\"\n",
+    )
+    .unwrap();
+    let report = runner.run(&TestRunRequest::new(project.path()), |_| {}).unwrap();
+    let project = project.path().canonicalize().unwrap();
+    assert_eq!(report.artifact_root, project.join("out/runs").join(&report.run_id));
+    assert!(report.artifact_root.join("results.json").is_file());
+    let saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(project.join("ci/results.json")).unwrap()).unwrap();
+    assert_eq!(saved["run_id"], report.run_id.as_str());
+    let junit = std::fs::read_to_string(project.join("ci/junit/results.xml")).unwrap();
+    assert!(junit.contains("<testsuite"), "{junit}");
+    assert!(!project.join("caches").exists());
+}
+
+#[test]
+fn a_testing_setting_outside_the_project_fails_the_run_before_it_builds() {
+    let project = tempfile::tempdir().unwrap();
+    let settings = project.path().join("settings/project");
+    std::fs::create_dir_all(&settings).unwrap();
+    std::fs::write(
+        settings.join("testing.acaciadata"),
+        "json_report = \"../results.json\"\n",
+    )
+    .unwrap();
+    let runner = crate::TestRunner::with_builder(|_, _, _| panic!("a refused setting must fail before build"));
+    let failure = runner.run(&TestRunRequest::new(project.path()), |_| {}).unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Setup);
+    assert!(
+        failure.message.contains("invalid value for 'json_report'"),
+        "{}",
+        failure.message
+    );
+    assert!(!project.path().join("caches").exists());
+    assert!(!project.path().parent().unwrap().join("results.json").exists());
+}

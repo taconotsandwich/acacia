@@ -91,6 +91,28 @@ fn enter_reports_the_player_settings_target_frame_rate() {
     assert_eq!(backend.target_frame_rate(), None, "a closed session has no pace");
 }
 
+/// Play leaves out the testing settings, as the built player does: only the
+/// test runner reads them, and the project's other settings still load.
+#[test]
+fn enter_plays_a_project_that_has_testing_settings() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &[], "");
+    write_test_setting(
+        project.path(),
+        "settings/project/testing.acaciadata",
+        "json_report = \"ci/results.json\"\n",
+    );
+    write_test_setting(
+        project.path(),
+        "settings/player/player.acaciadata",
+        "target_frame_rate = 30\n",
+    );
+    let mut backend = RuntimePlayBackend::new(&[]);
+    backend.enter(&node_world_at(10.0), project.path()).unwrap();
+    assert_eq!(backend.target_frame_rate(), Some(30));
+    backend.exit().unwrap();
+}
+
 /// The game reads the window its project describes, as in the player, on the
 /// screen the Game View gives it.
 #[cfg(feature = "presentation")]

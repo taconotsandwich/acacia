@@ -10,8 +10,7 @@ Package: `acacia-core`. Zone: runtime.
 ## Responsibilities
 
 - Owns `App`, the builder that adds plugins, systems, resources, events,
-  settings providers and shutdown hooks, and runs frames on its
-  `Schedule`.
+  settings providers and shutdown hooks, and runs frames on its `Schedule`.
 - Owns `Plugin`, `PluginGroup` and the groups `MinimalPlugins`,
   `DefaultPlugins` and `ServerPlugins`.
 - Owns `Time` and its clocks (`ClockId`, `ClockState`, `ClockError`) and
@@ -22,8 +21,9 @@ Package: `acacia-core`. Zone: runtime.
   `SettingsScope`, the scan and load functions and, with `authoring`, the
   schema types the editor's settings UI reads.
 - Owns the engine's own settings (`PlayerSettings`, `TagSettings`,
-  `RenderLayerSettings`, `CollisionSettings`, `ZoneLayerSettings`) and
-  `RenderLayerMask`, whose name lookups read `RenderLayerSettings`.
+  `RenderLayerSettings`, `CollisionSettings`, `ZoneLayerSettings` and, with
+  `authoring`, `TestingSettings`) and `RenderLayerMask`, whose name lookups
+  read `RenderLayerSettings`.
 - Owns `LaunchValues`, the text settings a process is started with and the
   values it publishes, and the only writer and reader of the line a
   published value travels on.
@@ -43,7 +43,7 @@ Package: `acacia-core`. Zone: runtime.
 | `launch_values` | `LaunchValues`, `LaunchValueError`; the host's `LaunchValuesState`, `LaunchKey`, `PublishedValue`, `parse_assignment` |
 | `settings` | Provider trait, registry, schema; file scan and `SettingsDecodeError` in `src/settings/files.rs`, apply in `src/settings/load.rs`, declaration order and `SettingsTableOrderError` in `src/settings/order.rs` |
 | `player_settings` | `PlayerSettings`, `FrameUpdateMode`, `FrameRenderMode`, window and colour options |
-| `layer_settings`, `render_layer_mask`, `tag_settings` | Layer, collision and tag settings; `RenderLayerMask` |
+| `layer_settings`, `render_layer_mask`, `tag_settings`, `testing_settings` | Layer, collision and tag settings; `RenderLayerMask`; with `authoring`, where test runs keep their results, as paths relative to the project that decoding refuses when they are absolute or hold `..`, a drive or a share (`acacia_paths::project_relative`); only authoring tools read it: no plugin group registers it and no build stages it |
 | `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |
 | `profiler_plugin` (`profiler`) | `ProfilerPlugin`, `ProfilerConfigRes`, `ProfilerStateRes` |
 | `engine`, `script` | `engine`: cross-crate timing, settings and launch value plumbing (`TimeState`, `frame_*_mode_from_u8`, the host's part of `launch_values`); `script`: opt-in script API re-exports |
@@ -83,8 +83,7 @@ signals are published as events. On exit the host calls `shutdown`.
 ## Invariants and decisions
 
 1. The real clock is always unpaused at scale 1 and cannot be removed;
-   only custom clocks can be removed. Scales must be finite and
-   non-negative.
+   only custom clocks can be removed. Scales must be finite and non-negative.
 2. A host that calls `advance_before_schedule` sets the frame delta
    itself, and the schedule's time update then leaves it alone; without
    `std` time advances only that way.
@@ -126,7 +125,7 @@ signals are published as events. On exit the host calls `shutdown`.
 
 - `std` (default): file settings, wall-clock time, guarded frames,
   `LaunchValuesState::read_env`.
-- `authoring`: authored settings files and schema types, with `toml`.
+- `authoring`: authored settings files, schema types and `TestingSettings`, with `toml`.
 - `console`: `ConsolePlugin`. `profiler`, `profiler-gpu`:
   `ProfilerPlugin` and the matching `acacia-profiler` and `acacia-ecs`
   features.
@@ -139,7 +138,8 @@ signals are published as events. On exit the host calls `shutdown`.
 - `src/tests/`: `app` (frames, exit, shutdown, signals, native plugins),
   `time`, `controlled_clock.rs`, `frame_demand`, `settings`, `launch_values`,
   `player_settings`, `layer_settings`, `render_layer_mask.rs`,
-  `tag_settings.rs`, `plugin_group_tests`, `console_plugin`, `profiler_plugin`.
+  `tag_settings.rs`, `testing_settings.rs`, `plugin_group_tests`,
+  `console_plugin`, `profiler_plugin`.
 - `breadth.acacia-app` runs the default features.
 
 ## Entry points

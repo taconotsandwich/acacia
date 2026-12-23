@@ -482,7 +482,7 @@ fn edit_settings_document_journaled(
 
     if matches!(
         category_key,
-        "render_layers" | "collision" | "sort_layers" | "zone_layers"
+        "render_layers" | "collision" | "sort_layers" | "zone_layers" | "testing"
     ) {
         let table: acacia_binary::Table =
             toml::from_str(&document.to_string()).map_err(|error| invalid(error.to_string()))?;
@@ -490,6 +490,7 @@ fn edit_settings_document_journaled(
             "render_layers" => acacia_app::RenderLayerSettings::from_settings_table(&table).map(|_| ()),
             "sort_layers" => acacia_render::SortLayerSettings::from_settings_table(&table).map(|_| ()),
             "zone_layers" => acacia_app::ZoneLayerSettings::from_settings_table(&table).map(|_| ()),
+            "testing" => acacia_app::TestingSettings::from_settings_table(&table).map(|_| ()),
             _ => acacia_app::CollisionSettings::from_settings_table(&table).map(|_| ()),
         };
         result.map_err(|error| invalid(error.to_string()))?;

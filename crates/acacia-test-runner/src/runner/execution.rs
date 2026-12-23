@@ -1,6 +1,6 @@
 use super::case::run_case;
 use super::*;
-use crate::{TestRunReport, TestRunRequest, TestRuntime, TestSuite, TestTarget};
+use crate::{TestRunReport, TestRunRequest, TestRuntime, TestSuite, TestTarget, outputs::TestOutputs};
 use acacia_test::{TestEvent, TestHost};
 
 impl TestRunner {
@@ -40,9 +40,11 @@ impl TestRunner {
         event(TestEvent::RunStarted { run_id: run_id.clone() });
         let outcome = (|| {
             validate_run_request(request)?;
+            let outputs = TestOutputs::read(&project)?;
             let catalog = request
                 .contracts
                 .as_deref()
+                .or(outputs.contracts.as_deref())
                 .map(crate::coverage::read_catalog)
                 .transpose()?;
 
@@ -113,8 +115,8 @@ impl TestRunner {
 
             let root = request
                 .artifact_root
-                .clone()
-                .unwrap_or_else(|| project.join("caches/test-results"))
+                .as_ref()
+                .unwrap_or(&outputs.artifact_root)
                 .join(&run_id);
             std::fs::create_dir_all(&root).map_err(infrastructure)?;
             let root = root.canonicalize().map_err(infrastructure)?;
@@ -222,6 +224,7 @@ impl TestRunner {
                 report.contract_coverage = Some(coverage);
             }
             crate::write_json(&report, &report.artifact_root.join("results.json")).map_err(infrastructure)?;
+            outputs.write_reports(&report).map_err(infrastructure)?;
             Ok::<_, TestFailure>(report)
         })();
         match &outcome {

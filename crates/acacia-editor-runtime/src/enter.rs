@@ -182,8 +182,15 @@ impl RuntimePlayBackend {
                 .map_err(|error| PlayError::backend(format!("failed to scan settings: {error}")))?;
             // Persistence is consumed by the persistence package's play setup,
             // just as the player build consumes it into runtime.bin instead of
-            // staging it.
-            settings.retain(|file| file.scope != acacia_app::SettingsScope::Player || file.key != "persistence");
+            // staging it. The testing settings are the test runner's alone, and
+            // the build does not stage them either.
+            settings.retain(|file| {
+                !matches!(
+                    (file.scope, file.key.as_str()),
+                    (acacia_app::SettingsScope::Player, "persistence")
+                        | (acacia_app::SettingsScope::Project, "testing")
+                )
+            });
             let loaded = acacia_app::load_scoped_settings_tables(
                 &mut app.world,
                 settings

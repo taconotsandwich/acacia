@@ -100,6 +100,36 @@ fn set_project_setting_rejects_invalid_numeric_value() {
 }
 
 #[test]
+fn set_project_setting_refuses_a_testing_path_outside_the_project() {
+    use acacia_app::settings::AuthoringSettingsProvider;
+
+    let (temp, mut state) = state_with_settings();
+    state.set_settings_categories(vec![SettingsCategory::new(
+        "testing",
+        "Testing",
+        acacia_app::TestingSettings::schema(),
+    )]);
+    let path = settings_path(temp.path(), "testing");
+    for value in ["../results.json", "/tmp/results.json", "C:\\results.json"] {
+        let error = set_project_setting_journaled(&mut state, "testing/json_report", value).unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                EditorProjectError::InvalidSettingsFieldValue { message, .. }
+                    if message.contains("json_report") && message.contains("not a relative path inside the project")
+            ),
+            "{value}: {error}"
+        );
+        assert!(!path.exists(), "{value}");
+    }
+
+    set_project_setting_journaled(&mut state, "testing/json_report", "ci/results.json").unwrap();
+    assert!(std::fs::read_to_string(&path)
+        .unwrap()
+        .contains("json_report = \"ci/results.json\""));
+}
+
+#[test]
 fn cancel_handle_starts_uncancelled_and_trips_on_cancel() {
     let handle = BuildCancelHandle::new();
     assert!(!handle.is_cancelled());
