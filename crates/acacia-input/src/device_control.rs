@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use crate::device::{InputDevice, InputDeviceLayout};
 use crate::gamepad::{GamepadAxis, GamepadButton};
 use crate::mouse::MouseButton;
+use crate::pen::PenButton;
 use crate::provider::ControlInfo;
 use crate::raw::{KEY_PATHS, Key};
 use crate::types::{GamepadStick, InputControlBindingKind, InputValue, InputValueKind};
@@ -83,6 +84,10 @@ impl InputControlPath {
 
     pub fn of_gamepad_axis(axis: GamepadAxis) -> Self {
         Self::builtin(axis.path())
+    }
+
+    pub fn of_pen_button(button: PenButton) -> Self {
+        Self::builtin(button.path())
     }
 
     pub fn of_gamepad_stick(stick: GamepadStick) -> Self {

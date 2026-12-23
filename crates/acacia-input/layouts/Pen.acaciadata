@@ -1,0 +1,17 @@
+type = "InputDeviceLayoutAsset"
+# A pen on a drawing surface. Position is in the primary window's physical
+# pixels; Pressure is 0 to 1; Tilt is the pen's lean along each axis, -1 to
+# 1; Twist is its turn about its own axis, 0 to 1 of a full turn; Hover is
+# down while the pen is in range above the surface without touching it.
+name = "Pen"
+controls = [
+    { name = "Position", value = "vector2", usages = ["Point"] },
+    { name = "Tip", value = "button", usages = ["Click"] },
+    { name = "Pressure", value = "axis" },
+    { name = "Tilt", value = "vector2" },
+    { name = "Twist", value = "axis" },
+    { name = "Eraser", value = "button" },
+    { name = "FirstBarrel", value = "button" },
+    { name = "SecondBarrel", value = "button" },
+    { name = "Hover", value = "button" },
+]

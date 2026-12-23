@@ -33,6 +33,10 @@ public sealed class AcaciaSdkTests
         Assert.Contains("layouts/Mouse.acaciadata", entries);
         Assert.Contains("layouts/Gamepad.acaciadata", entries);
         Assert.Contains("layouts/TouchScreen.acaciadata", entries);
+        Assert.Contains("layouts/Pen.acaciadata", entries);
+        Assert.Contains("layouts/Gyroscope.acaciadata", entries);
+        Assert.Contains("layouts/Accelerometer.acaciadata", entries);
+        Assert.Contains("layouts/AttitudeSensor.acaciadata", entries);
         Assert.DoesNotContain("tools/weaver/Acacia.Weaver", entries);
         Assert.DoesNotContain("tools/weaver/Acacia.Weaver.exe", entries);
     }

@@ -10,8 +10,10 @@ mod gamepad;
 pub mod gesture;
 pub mod injection;
 mod keyboard;
+mod motion;
 mod mouse;
 pub mod multi_tap;
+mod pen;
 pub mod raw_control;
 mod touchscreen;
 // The action-map layer. Everything here reads or produces *actions*; none of

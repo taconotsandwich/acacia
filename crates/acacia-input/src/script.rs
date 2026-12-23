@@ -48,7 +48,9 @@ pub use crate::gamepad::{GamepadAxis, GamepadButton, GamepadDevice};
 pub use crate::intent_log::InputIntent;
 #[cfg(feature = "action-maps")]
 pub use crate::mapping::ControlScheme;
+pub use crate::motion::{AccelerometerDevice, AttitudeSensorDevice, GyroscopeDevice};
 pub use crate::mouse::{Mouse, MouseButton, MouseDevice};
+pub use crate::pen::{PenButton, PenDevice};
 #[cfg(feature = "action-maps")]
 pub use crate::plugin::ControlSchemeChanged;
 #[cfg(feature = "action-maps")]

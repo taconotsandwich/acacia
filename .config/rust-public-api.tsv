@@ -5006,9 +5006,13 @@ acacia-input	Acacia.Engine	const	InputControlPath	MOUSE_DELTA		script
 acacia-input	Acacia.Engine	const	InputControlPath	MOUSE_POSITION		script
 acacia-input	Acacia.Engine	const	InputControlPath	MOUSE_SCROLL		script
 acacia-input	Acacia.Engine	const	InputControlPath	NONE		script
+acacia-input	Acacia.Engine	const	InputLayouts	ACCELEROMETER		script
+acacia-input	Acacia.Engine	const	InputLayouts	ATTITUDE_SENSOR		script
 acacia-input	Acacia.Engine	const	InputLayouts	GAMEPAD		script
+acacia-input	Acacia.Engine	const	InputLayouts	GYROSCOPE		script
 acacia-input	Acacia.Engine	const	InputLayouts	KEYBOARD		script
 acacia-input	Acacia.Engine	const	InputLayouts	MOUSE		script
+acacia-input	Acacia.Engine	const	InputLayouts	PEN		script
 acacia-input	Acacia.Engine	const	InputLayouts	TOUCHSCREEN		script
 acacia-input	Acacia.Engine	const	InputUsage	NONE		script
 acacia-input	Acacia.Engine	const	InputUsages	CANCEL		script
@@ -5038,6 +5042,7 @@ acacia-input	Acacia.Engine	enum	InputDeviceChangeKind			script
 acacia-input	Acacia.Engine	enum	InputUserError			script
 acacia-input	Acacia.Engine	enum	Key			script
 acacia-input	Acacia.Engine	enum	MouseButton			script
+acacia-input	Acacia.Engine	enum	PenButton			script
 acacia-input	Acacia.Engine	enum	TextInputError			script
 acacia-input	Acacia.Engine	enum	TouchPhase			script
 acacia-input	Acacia.Engine	field	ActionEvent	action		script
@@ -5088,7 +5093,17 @@ acacia-input	Acacia.Engine	field	Touch	phase		script
 acacia-input	Acacia.Engine	field	Touch	position		script
 acacia-input	Acacia.Engine	field	Touch	pressure		script
 acacia-input	Acacia.Engine	field	Touch	radius		script
+acacia-input	Acacia.Engine	method	AccelerometerDevice	acceleration	self	script
+acacia-input	Acacia.Engine	method	AccelerometerDevice	device	self	script
+acacia-input	Acacia.Engine	method	AccelerometerDevice	is_connected	self	script
+acacia-input	Acacia.Engine	method	AccelerometerDevice	name	self	script
+acacia-input	Acacia.Engine	method	AccelerometerDevice	of	assoc|fallible	script
 acacia-input	Acacia.Engine	method	ActionId	from_key	assoc	script
+acacia-input	Acacia.Engine	method	AttitudeSensorDevice	attitude	self	script
+acacia-input	Acacia.Engine	method	AttitudeSensorDevice	device	self	script
+acacia-input	Acacia.Engine	method	AttitudeSensorDevice	is_connected	self	script
+acacia-input	Acacia.Engine	method	AttitudeSensorDevice	name	self	script
+acacia-input	Acacia.Engine	method	AttitudeSensorDevice	of	assoc|fallible	script
 acacia-input	Acacia.Engine	method	GamepadDevice	axis	self	script
 acacia-input	Acacia.Engine	method	GamepadDevice	canceled_this_frame	self	script
 acacia-input	Acacia.Engine	method	GamepadDevice	device	self	script
@@ -5098,6 +5113,11 @@ acacia-input	Acacia.Engine	method	GamepadDevice	name	self	script
 acacia-input	Acacia.Engine	method	GamepadDevice	of	assoc|fallible	script
 acacia-input	Acacia.Engine	method	GamepadDevice	started_this_frame	self	script
 acacia-input	Acacia.Engine	method	GamepadDevice	stick	self	script
+acacia-input	Acacia.Engine	method	GyroscopeDevice	angular_velocity	self	script
+acacia-input	Acacia.Engine	method	GyroscopeDevice	device	self	script
+acacia-input	Acacia.Engine	method	GyroscopeDevice	is_connected	self	script
+acacia-input	Acacia.Engine	method	GyroscopeDevice	name	self	script
+acacia-input	Acacia.Engine	method	GyroscopeDevice	of	assoc|fallible	script
 acacia-input	Acacia.Engine	method	Input	add_user	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	apply_rebind_candidate	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	begin_text_input	self|fallible	script
@@ -5206,6 +5226,7 @@ acacia-input	Acacia.Engine	method	InputControlPath	of_gamepad_button	assoc	scrip
 acacia-input	Acacia.Engine	method	InputControlPath	of_gamepad_stick	assoc	script
 acacia-input	Acacia.Engine	method	InputControlPath	of_key	assoc	script
 acacia-input	Acacia.Engine	method	InputControlPath	of_mouse_button	assoc	script
+acacia-input	Acacia.Engine	method	InputControlPath	of_pen_button	assoc	script
 acacia-input	Acacia.Engine	method	InputControlPath	parse	assoc|fallible	script
 acacia-input	Acacia.Engine	method	InputDevice	controls	self	script
 acacia-input	Acacia.Engine	method	InputDevice	display_name	self	script
@@ -5270,6 +5291,18 @@ acacia-input	Acacia.Engine	method	MouseDevice	is_pressed	self	script
 acacia-input	Acacia.Engine	method	MouseDevice	position	self	script
 acacia-input	Acacia.Engine	method	MouseDevice	scroll_delta	self	script
 acacia-input	Acacia.Engine	method	MouseDevice	started_this_frame	self	script
+acacia-input	Acacia.Engine	method	PenDevice	canceled_this_frame	self	script
+acacia-input	Acacia.Engine	method	PenDevice	device	self	script
+acacia-input	Acacia.Engine	method	PenDevice	is_connected	self	script
+acacia-input	Acacia.Engine	method	PenDevice	is_hovering	self	script
+acacia-input	Acacia.Engine	method	PenDevice	is_pressed	self	script
+acacia-input	Acacia.Engine	method	PenDevice	name	self	script
+acacia-input	Acacia.Engine	method	PenDevice	of	assoc|fallible	script
+acacia-input	Acacia.Engine	method	PenDevice	position	self	script
+acacia-input	Acacia.Engine	method	PenDevice	pressure	self	script
+acacia-input	Acacia.Engine	method	PenDevice	started_this_frame	self	script
+acacia-input	Acacia.Engine	method	PenDevice	tilt	self	script
+acacia-input	Acacia.Engine	method	PenDevice	twist	self	script
 acacia-input	Acacia.Engine	method	PlatformUserId	new	assoc|fallible	script
 acacia-input	Acacia.Engine	method	PlatformUserId	value	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	committed_this_frame	self	script
@@ -5286,12 +5319,15 @@ acacia-input	Acacia.Engine	method	TouchscreenDevice	get_primary	self|fallible	sc
 acacia-input	Acacia.Engine	method	TouchscreenDevice	get_touch	self|fallible	script
 acacia-input	Acacia.Engine	method	TouchscreenDevice	is_available	self	script
 acacia-input	Acacia.Engine	method	TouchscreenDevice	touch_count	self	script
+acacia-input	Acacia.Engine	struct	AccelerometerDevice			script
 acacia-input	Acacia.Engine	struct	ActionEvent		pub_fields=user,action,event,value,device,timestamp,frame	script
 acacia-input	Acacia.Engine	struct	ActionId			script
+acacia-input	Acacia.Engine	struct	AttitudeSensorDevice			script
 acacia-input	Acacia.Engine	struct	ControlId			script
 acacia-input	Acacia.Engine	struct	ControlScheme			script
 acacia-input	Acacia.Engine	struct	ControlSchemeChanged		pub_fields=user,old_scheme,new_scheme,frame	script
 acacia-input	Acacia.Engine	struct	GamepadDevice			script
+acacia-input	Acacia.Engine	struct	GyroscopeDevice			script
 acacia-input	Acacia.Engine	struct	Input			script
 acacia-input	Acacia.Engine	struct	InputAction			script
 acacia-input	Acacia.Engine	struct	InputActionMap			script
@@ -5322,6 +5358,7 @@ acacia-input	Acacia.Engine	struct	MapId			script
 acacia-input	Acacia.Engine	struct	Mouse			script
 acacia-input	Acacia.Engine	struct	MouseDevice			script
 acacia-input	Acacia.Engine	struct	PanGesture		pub_fields=phase,pointer,position,delta	script
+acacia-input	Acacia.Engine	struct	PenDevice			script
 acacia-input	Acacia.Engine	struct	PinchGesture		pub_fields=phase,first_pointer,second_pointer,center,scale,rotation_radians	script
 acacia-input	Acacia.Engine	struct	PlatformUserId			script
 acacia-input	Acacia.Engine	struct	TextInputOptions		pub_fields=candidate_area,block_gameplay_keys	script
@@ -5628,6 +5665,10 @@ acacia-input	Acacia.Engine	variant	MouseButton	Forward	unit	script
 acacia-input	Acacia.Engine	variant	MouseButton	Left	unit	script
 acacia-input	Acacia.Engine	variant	MouseButton	Middle	unit	script
 acacia-input	Acacia.Engine	variant	MouseButton	Right	unit	script
+acacia-input	Acacia.Engine	variant	PenButton	Eraser	unit	script
+acacia-input	Acacia.Engine	variant	PenButton	FirstBarrel	unit	script
+acacia-input	Acacia.Engine	variant	PenButton	SecondBarrel	unit	script
+acacia-input	Acacia.Engine	variant	PenButton	Tip	unit	script
 acacia-input	Acacia.Engine	variant	TextInputError	Ended	unit	script
 acacia-input	Acacia.Engine	variant	TextInputError	NonFiniteArea	unit	script
 acacia-input	Acacia.Engine	variant	TouchPhase	Began	unit	script

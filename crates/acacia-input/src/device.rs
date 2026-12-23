@@ -75,6 +75,10 @@ impl InputLayouts {
     pub const MOUSE: InputDeviceLayout = InputDeviceLayout::builtin("Mouse");
     pub const GAMEPAD: InputDeviceLayout = InputDeviceLayout::builtin("Gamepad");
     pub const TOUCHSCREEN: InputDeviceLayout = InputDeviceLayout::builtin("TouchScreen");
+    pub const PEN: InputDeviceLayout = InputDeviceLayout::builtin("Pen");
+    pub const GYROSCOPE: InputDeviceLayout = InputDeviceLayout::builtin("Gyroscope");
+    pub const ACCELEROMETER: InputDeviceLayout = InputDeviceLayout::builtin("Accelerometer");
+    pub const ATTITUDE_SENSOR: InputDeviceLayout = InputDeviceLayout::builtin("AttitudeSensor");
 }
 
 /// A device a provider lists, as it was when read. Two devices are equal

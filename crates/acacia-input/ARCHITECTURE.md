@@ -17,14 +17,14 @@ Package: `acacia-input`. Zone: runtime.
 - Provides surface gesture recognition, UI action arbitration, prompt and
   window cursor resolution over `WindowFramesFeed` and `CursorState`; play
   input accepts unidentified key transitions the window reports.
-- Ships the gilrs gamepad provider and the built-in device layouts.
+- Ships the gilrs gamepad provider and the built-in layouts (pen and sensors too).
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `plugin` | `Input`, `InputState`, `InputPlugin`, `input_poll` and the events (`InputDeviceChange` for a device that came or went); `src/plugin/resource.rs` holds `poll_tick`, the other files one concern each (assets, bindings, conflicts, rebinding, users, haptics, persistence, action mode) |
-| `device`, `device_control`, `keyboard`, `mouse`, `gamepad`, `touchscreen` | The script device API: `InputDevice`, its layout, controls, control paths and usages, `InputDeviceChange`, and the `Keyboard`, `Mouse`, `GamepadDevice` and `Touchscreen` views of `raw_state`, read through the `InputState` device reads the C# exports share |
+| `device`, `device_control`, `keyboard`, `mouse`, `gamepad`, `touchscreen`, `pen`, `motion` | The script device API: `InputDevice`, its layout, controls, control paths and usages, `InputDeviceChange`, and the `Keyboard`, `Mouse`, `GamepadDevice`, `Touchscreen`, `PenDevice`, `GyroscopeDevice`, `AccelerometerDevice` and `AttitudeSensorDevice` views of `raw_state`, read through the `InputState` device reads the C# exports share |
 | `devices`, `raw_control`, `layouts` | Per-device raw state folded into `raw_state`; reading a control path's value; `builtin_layouts` from `layouts/*.acaciadata` |
 | `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution, with `HeldButtons`; value processors; Press, Hold, Tap, SlowTap, MultiTap, Threshold and Pulse, and Chorded and Combo, which read other actions and so resolve after every action that reads none |
 | `config`, `project_input`, `settings` | `InputConfig` from input assets; the project `[input]` table; `InputSettings` |

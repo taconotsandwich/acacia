@@ -46,6 +46,21 @@ public readonly struct InputControlPath : IEquatable<InputControlPath>
         return FromBytes(stick == GamepadStick.Left ? "Gamepad/LeftStick"u8 : "Gamepad/RightStick"u8);
     }
 
+    public static InputControlPath Of(PenButton button)
+    {
+        EnumGuards.ThrowIfUndefined(button, nameof(button));
+        return FromBytes(
+            button switch
+            {
+                PenButton.Tip => "Pen/Tip"u8,
+                PenButton.Eraser => "Pen/Eraser"u8,
+                PenButton.FirstBarrel => "Pen/FirstBarrel"u8,
+                PenButton.SecondBarrel => "Pen/SecondBarrel"u8,
+                _ => throw new ArgumentOutOfRangeException(nameof(button)),
+            }
+        );
+    }
+
     public static InputControlPath MousePosition => FromBytes("Mouse/Position"u8);
     public static InputControlPath MouseDelta => FromBytes("Mouse/Delta"u8);
     public static InputControlPath MouseScroll => FromBytes("Mouse/ScrollDelta"u8);

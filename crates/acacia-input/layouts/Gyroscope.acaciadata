@@ -1,0 +1,5 @@
+type = "InputDeviceLayoutAsset"
+# A gyroscope: the device's angular velocity about each axis, in radians per
+# second.
+name = "Gyroscope"
+controls = [{ name = "AngularVelocity", value = "vector3" }]
