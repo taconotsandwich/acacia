@@ -104,7 +104,6 @@ fn zone_layers_category() -> SettingsCategory {
         },
     )
     .with_scope(SettingsScope::Project)
-    .with_type_name("ZoneLayerSettings")
 }
 
 #[test]
