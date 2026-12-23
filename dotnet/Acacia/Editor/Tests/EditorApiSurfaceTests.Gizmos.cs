@@ -215,6 +215,68 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void GizmoDrawers_FailOnlyTheCallThatDrawsAShapeTheHostCannotRead()
+    {
+        var drawer = new GizmoDrawerEntry("game.Lamp", "Fixture", "Draw", GizmoType.Selected, target =>
+        {
+            switch (target.Node)
+            {
+                case "nan":
+                    EditorGizmos.DrawLine(new Vector3(float.NaN, 0, 0), Vector3.One);
+                    break;
+                case "infinite":
+                    EditorGizmos.DrawWireSphere(Vector3.Zero, float.PositiveInfinity);
+                    break;
+                case "unlabelled":
+                    EditorGizmos.DrawLabel(Vector3.Zero, null!);
+                    break;
+                case "unshaped":
+                    EditorGizmos.DrawMarker(Vector3.Zero, shape: null!);
+                    break;
+                default:
+                    EditorGizmos.DrawLine(Vector3.Zero, Vector3.One, Color.Blue);
+                    break;
+            }
+        });
+        var nodes = new[] { "nan", "infinite", "unlabelled", "unshaped", "lamp" };
+        var request = new
+        {
+            component = "game.Lamp",
+            targets = nodes.Select(node => Target(node, selected: true, new[] { 0f, 0f, 0f }, new { })).ToArray(),
+            runs = new[]
+            {
+                new
+                {
+                    typeName = "Fixture",
+                    method = "Draw",
+                    targets = new[] { 0, 1, 2, 3, 4 },
+                },
+            },
+        };
+        using var result = JsonDocument.Parse(
+            GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request))
+        );
+
+        Assert.Equal(
+            """[{"kind":"line","color":[0,0,1,1],"from":[0,0,0],"to":[1,1,1]}]""",
+            result.RootElement.GetProperty("shapes").GetRawText()
+        );
+        string Failed(string node, Exception error) =>
+            $"Gizmo drawer 'Fixture.Draw' failed on node '{node}': {error.GetType().Name}: {error.Message}";
+        var notFinite = new ArgumentException("Gizmo geometry and colors must be finite.");
+        Assert.Equal(
+            new[]
+            {
+                Failed("nan", notFinite),
+                Failed("infinite", notFinite),
+                Failed("unlabelled", new ArgumentNullException("text")),
+                Failed("unshaped", new ArgumentNullException("shape")),
+            },
+            result.RootElement.GetProperty("errors").EnumerateArray().Select(error => error.GetString())
+        );
+    }
+
+    [Fact]
     public void EditorHandles_PositionRadiusAndButtonInteractCleanly()
     {
         var view = Matrix4x4.CreateLookAt(new Vector3(0, 0, 6), Vector3.Zero, Vector3.UnitY);
