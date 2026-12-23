@@ -196,6 +196,69 @@ fn measure_cache_reuses_shape_for_same_width() {
     );
 }
 
+fn relabel_root(world: &mut acacia_ecs::World, canvas_entity: acacia_core::Entity, text: &str) {
+    let changed = crate::test_support::systems::with_canvas_mut(world, canvas_entity, |world, state| {
+        let root = state.root();
+        crate::dom::ops::set_text_content(world, state, root, text).unwrap()
+    });
+    assert!(changed, "writing {text:?} changes the label");
+}
+
+#[test]
+fn a_label_whose_text_keeps_changing_keeps_only_its_current_shapes() {
+    let (mut world, entity) = world_with_text_in_container(60.0, "0");
+    ui_layout_system(&mut world);
+    for value in 1..=50 {
+        relabel_root(&mut world, entity, &value.to_string());
+        ui_layout_system(&mut world);
+    }
+    let state = canvas(&world, entity);
+    let texts: std::collections::BTreeSet<&str> =
+        state.measure_cache.keys().map(|key| key.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        std::collections::BTreeSet::from(["50"]),
+        "the cache holds shapes of texts the label no longer shows"
+    );
+}
+
+#[test]
+fn a_layout_pass_keeps_the_shapes_of_entities_it_did_not_reach() {
+    let (mut world, entity) = world_with_text_in_container(60.0, "first");
+    ui_layout_system(&mut world);
+    let untouched = crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let (key, shaped) = state
+            .measure_cache
+            .iter()
+            .next()
+            .map(|(key, shaped)| (key.clone(), shaped.clone()))
+            .expect("the first pass shaped the label");
+        let untouched = crate::canvas_state::TextMeasureKey {
+            entity: world.spawn(),
+            ..key
+        };
+        state.measure_cache.insert(untouched.clone(), shaped);
+        untouched
+    });
+
+    relabel_root(&mut world, entity, "second");
+    ui_layout_system(&mut world);
+
+    let state = canvas(&world, entity);
+    assert!(
+        state.measure_cache.contains_key(&untouched),
+        "a pass that never measured an entity dropped its shape"
+    );
+    assert!(
+        state
+            .measure_cache
+            .keys()
+            .filter(|key| key.entity != untouched.entity)
+            .all(|key| key.text == "second"),
+        "the relabelled entity kept a shape of its old text"
+    );
+}
+
 #[test]
 fn dirty_same_size_layout_reuses_existing_final_shape() {
     let (mut world, entity) = world_with_text_in_container(60.0, "hello world wrapping text");

@@ -227,6 +227,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
             view,
             &self.state.generated,
             &mut self.state.measure_cache,
+            &mut self.state.measure_uses,
             self.font_system.as_deref_mut(),
             known,
             available,

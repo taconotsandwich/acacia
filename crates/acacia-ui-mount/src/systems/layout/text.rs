@@ -1,4 +1,4 @@
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::{HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -138,6 +138,7 @@ pub(in crate::systems) fn measure_text_node(
     view: UITreeView<'_, '_>,
     generated: &GeneratedBoxes,
     measure_cache: &mut HashMap<TextMeasureKey, ShapedText>,
+    measure_uses: &mut HashSet<TextMeasureKey>,
     font_system: Option<&mut FontSystem>,
     known: taffy::Size<Option<f32>>,
     available: taffy::Size<taffy::AvailableSpace>,
@@ -202,9 +203,8 @@ pub(in crate::systems) fn measure_text_node(
         text_direction(style),
         LineOverflow::Clip,
     );
-    let shaped = match measure_cache.entry(key) {
-        Entry::Occupied(entry) => entry.into_mut(),
-        Entry::Vacant(entry) => entry.insert(shape_node_text(
+    if !measure_cache.contains_key(&key) {
+        let shaped = shape_node_text(
             font_system,
             style,
             text,
@@ -212,13 +212,29 @@ pub(in crate::systems) fn measure_text_node(
             LineOverflow::Clip,
             &[],
             view.device_ratio(),
-        )),
-    };
+        );
+        measure_cache.insert(key.clone(), shaped);
+    }
+    let shaped = &measure_cache[&key];
     ctx.measured_baseline = shaped.lines.first().map(|line| line.y);
-    taffy::Size {
+    let size = taffy::Size {
         width: shaped.width.max(0.0),
         height: shaped.height.max(0.0),
-    }
+    };
+    measure_uses.insert(key);
+    size
+}
+
+/// Ends a layout pass's use of the measure cache. Each entity the pass measured
+/// or shaped keeps only the entries the pass used: the others hold text, style
+/// or widths the entity has moved on from, and taffy measures again at the
+/// widths it needs. Entities the pass did not reach keep every entry.
+pub(super) fn sweep_measure_cache(state: &mut MountedUIInstance) {
+    let uses = std::mem::take(&mut state.measure_uses);
+    let reached: HashSet<Entity> = uses.iter().map(|key| key.entity).collect();
+    state
+        .measure_cache
+        .retain(|key, _| uses.contains(key) || !reached.contains(&key.entity));
 }
 
 /// Shape `text` for a node at `max_width`. Produces a raw shape (correct
@@ -349,6 +365,7 @@ pub(super) fn reshape_text_at_final_widths(
             state.measure_cache.insert(key.clone(), shaped.clone());
             shaped
         };
+        state.measure_uses.insert(key.clone());
         if let Some(text_state) = world.get_component_mut::<UITextState>(idx) {
             text_state.measure_key = Some(key);
             text_state.atlas_key = None;
@@ -478,6 +495,7 @@ pub(super) fn reshape_control_display_text(
                 });
                 shaped.ranges = classes;
                 state.measure_cache.insert(key.clone(), shaped.clone());
+                state.measure_uses.insert(key.clone());
                 if let Some(text_state) = world.get_component_mut::<UITextState>(control) {
                     text_state.measure_key = Some(key);
                     text_state.atlas_key = None;
@@ -514,6 +532,7 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
         generated,
         layout_tree,
         measure_cache,
+        measure_uses,
         font_metrics,
         device_ratio,
         ..
@@ -525,6 +544,7 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
             continue;
         }
         let shaped = key.as_ref().map(|key| {
+            measure_uses.insert(key.clone());
             measure_cache.get(key).cloned().unwrap_or_else(|| {
                 let style = &derived.computed_style;
                 let shaped = shape_node_text(

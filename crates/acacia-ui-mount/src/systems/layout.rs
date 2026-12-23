@@ -17,7 +17,9 @@ mod text;
 pub(in crate::systems) use text::{
     font_style, line_overflow, measure_text_node, resolve_text_indent, resolve_underline_offset,
 };
-use text::{reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths};
+use text::{
+    reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths, sweep_measure_cache,
+};
 pub use text::{text_direction, text_measure_key, width_bucket};
 pub(crate) mod anonymous_tables;
 mod table_boxes;
@@ -128,6 +130,7 @@ pub fn ui_layout_system(world: &mut World) {
                     reshape_text_at_final_widths(world, state, font_system);
                     reshape_control_display_text(world, state, font_system);
                     reshape_generated_content(state, font_system);
+                    sweep_measure_cache(state);
                     false
                 } else {
                     true
