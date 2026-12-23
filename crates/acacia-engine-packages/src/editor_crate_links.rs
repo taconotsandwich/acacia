@@ -141,8 +141,9 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
             // and their LinkedPackageEditor entries reach its registry.\n"
         }
         CargoFeatureContext::EditorCli => {
-            "// Each engine package's route-serving editor crates link into the editor CLI\n\
-            // with the package's editor feature, so their routes reach its registry.\n"
+            "// The editor crates a headless session needs link into the editor CLI with\n\
+            // their package's editor feature, so their routes and Play presets reach its\n\
+            // registry.\n"
         }
         CargoFeatureContext::PlayChild => {
             "// Each engine package's editor runtime crates link into the play child with\n\
