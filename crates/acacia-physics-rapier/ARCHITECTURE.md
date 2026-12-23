@@ -63,7 +63,9 @@ Package: `acacia-physics`. Zone: runtime.
    and mask all. The Kani proofs check this mapping and the query
    predicate.
 4. Removing a body reports Exit for its active pairs before the pairs are
-   dropped, so a despawn ends every contact a reader saw begin.
+   dropped, so a despawn ends every contact a reader saw begin. Rapier
+   removes the body's joints with it, and their entities lose their
+   handles in the same call, so a joint is built again with its bodies.
 5. Cleanup and event passes reuse scratch sets kept on `RapierCore`
    instead of allocating them every step.
 6. Relative velocity comes from the velocities recorded before the step,
@@ -92,8 +94,7 @@ Package: `acacia-physics`. Zone: runtime.
 
 - `src/tests/mod.rs`: the entity helpers always; `dim2_tests` and
   `dim3_tests` (cleanup, events, relative velocity, scratch reuse,
-  depenetration) only with
-  `2d` and `3d`.
+  depenetration, a removed body's joints) only with `2d` and `3d`.
 - Steps: `breadth.acacia-physics-rapier`. The proof macros run through
   the rapier backends in `kani.classification`.
 

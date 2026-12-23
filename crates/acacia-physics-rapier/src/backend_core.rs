@@ -330,6 +330,18 @@ macro_rules! define_rapier_core_impl {
                             self.entity_to_collider.remove(&ce);
                         }
                     }
+                    // Removing the body takes its joints out of the simulation.
+                    // Their entities give up the handles with them, so a joint
+                    // is built again once its bodies are.
+                    let attached_joints: Vec<ImpulseJointHandle> = self
+                        .impulse_joint_set
+                        .attached_joints(body_handle)
+                        .map(|(_, _, joint, _)| joint)
+                        .collect();
+                    if !attached_joints.is_empty() {
+                        self.entity_to_joint
+                            .retain(|_, joint| !attached_joints.contains(joint));
+                    }
                     self.rigid_body_set.remove(
                         body_handle,
                         &mut self.island_manager,
@@ -393,8 +405,6 @@ macro_rules! define_rapier_core_impl {
                         self.remove_joint(e);
                     }
                 }
-                self.entity_to_joint
-                    .retain(|_, handle| self.impulse_joint_set.get(*handle).is_some());
             }
 
             pub fn cleanup_dead_with_alive(

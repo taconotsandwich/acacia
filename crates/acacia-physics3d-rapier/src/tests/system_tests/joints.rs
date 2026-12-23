@@ -642,3 +642,57 @@ fn a_spherical_joint_carries_force_and_no_torque() {
     assert!(force > 1.0, "the pull loads the joint with force, got {force}");
     assert_eq!(torque, 0.0, "a joint with free rotation carries no torque");
 }
+
+#[test]
+fn removing_a_body_forgets_only_the_joints_the_simulation_dropped_with_it() {
+    let (mut world, ea, eb) = make_world_with_two_dynamic_bodies();
+    let ec = Entity::new(3, 1);
+    world.insert_body(ec, RigidBodyBuilder::dynamic().gravity_scale(0.0).build());
+    let dropped = Entity::new(10, 1);
+    let kept = Entity::new(11, 1);
+    let (body_a, body_b, body_c) = (
+        world.lookup_body(ea).unwrap(),
+        world.lookup_body(eb).unwrap(),
+        world.lookup_body(ec).unwrap(),
+    );
+    world.insert_joint(
+        dropped,
+        body_a,
+        body_b,
+        build_rapier_joint(&make_joint(ea, eb, JointKind3D::Fixed)),
+    );
+    world.insert_joint(
+        kept,
+        body_b,
+        body_c,
+        build_rapier_joint(&make_joint(eb, ec, JointKind3D::Fixed)),
+    );
+
+    PhysicsBackend3D::remove_body(&mut world, ea);
+
+    assert_eq!(
+        world.core.impulse_joint_set.len(),
+        1,
+        "rapier keeps only the joint of bodies still there"
+    );
+    assert!(
+        !world.has_joint(dropped),
+        "the joint of the removed body is still claimed, so rebuilding its body never builds it again"
+    );
+    assert!(
+        world.has_joint(kept),
+        "a joint between bodies still there was forgotten"
+    );
+    assert_eq!(world.joint_count(), 1);
+
+    world.insert_body(ea, RigidBodyBuilder::dynamic().gravity_scale(0.0).build());
+    let body_a = world.lookup_body(ea).unwrap();
+    world.insert_joint(
+        dropped,
+        body_a,
+        body_b,
+        build_rapier_joint(&make_joint(ea, eb, JointKind3D::Fixed)),
+    );
+    assert_eq!(world.core.impulse_joint_set.len(), 2);
+    assert_eq!(world.joint_count(), 2);
+}
