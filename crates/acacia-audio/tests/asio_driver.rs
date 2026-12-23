@@ -1,7 +1,6 @@
 #![cfg(all(target_os = "windows", feature = "asio"))]
 
-//! The ASIO host on real drivers. The tests in this file run on whichever
-//! drivers are installed; the ones in its modules need the fixture drivers.
+//! The ASIO host on whichever real drivers are installed.
 
 #[path = "support/wait.rs"]
 mod workloads;
@@ -15,22 +14,7 @@ use acacia_audio_mixer::backend::{device_id as engine_id, host_for};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, Data, DeviceId, StreamConfig, SupportedBufferSize, SupportedStreamConfig};
 
-#[path = "support/asio_fixture.rs"]
-mod asio_fixture;
-use asio_fixture::{EVENT, FixtureControl};
-
 static DRIVER_TEST: Mutex<()> = Mutex::new(());
-
-const FAILURE: &str = "acacia-asio-test-failure";
-
-#[path = "asio_driver/rollback.rs"]
-mod rollback;
-
-#[path = "asio_driver/reset.rs"]
-mod reset;
-
-#[path = "asio_driver/mixing.rs"]
-mod mixing;
 
 fn asio_host() -> cpal::Host {
     host_for(Some(AudioBackend::Asio), None).unwrap()
@@ -47,12 +31,6 @@ fn wait_for_frames(frames: &AtomicUsize, failed: &AtomicBool) {
         None
     });
     assert!(!failed.load(Ordering::Relaxed), "ASIO stream error");
-}
-
-fn device_id(variable: &str) -> DeviceId {
-    let id =
-        std::env::var(variable).unwrap_or_else(|_| panic!("set {variable} to the backend-qualified ASIO device ID"));
-    engine_id::parse(&id).unwrap()
 }
 
 fn listed(host: &cpal::Host) -> Vec<DeviceId> {

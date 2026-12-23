@@ -54,6 +54,8 @@ pub(super) struct Machine {
     pub(super) models: Vec<Model>,
     /// Every call that changes what a driver does, in order.
     pub(super) calls: Vec<String>,
+    /// How many of the next requests for buffers fail.
+    pub(super) failing_creates: usize,
     /// How many of the next starts fail.
     pub(super) failing_starts: usize,
     pub(super) null_buffers: bool,
@@ -161,6 +163,10 @@ impl Driver for Loaded {
             (0..count).map(|_| [half(), half()]).collect()
         };
         let mut machine = self.machine();
+        if machine.failing_creates > 0 {
+            machine.failing_creates -= 1;
+            return Err(Error::new(ErrorKind::BackendError));
+        }
         machine.inputs = make(inputs);
         machine.outputs = make(outputs);
         let null = machine.null_buffers;

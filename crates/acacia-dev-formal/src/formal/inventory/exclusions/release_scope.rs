@@ -6,14 +6,14 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         target: "asio_driver",
         target_kind: "test",
         target_class: "integration-test",
-        rationale: "acacia-audio integration target `asio_driver` is excluded from generic correctness evidence because its ignored scenarios require two installed Windows SDK fixture drivers and driver-event injection; a default Cargo run executes no assertions.",
+        rationale: "acacia-audio integration target `asio_driver` is excluded from generic correctness evidence because its ignored scenarios require an installed Windows ASIO driver; a default Cargo run executes no assertions.",
     },
     ExclusionRow {
         package: "acacia-audio",
         target: "asio_runtime",
         target_kind: "test",
         target_class: "integration-test",
-        rationale: "acacia-audio integration target `asio_runtime` is excluded from generic correctness evidence because its ignored scenarios require installed Windows SDK fixture drivers and reset injection; a default Cargo run executes no assertions.",
+        rationale: "acacia-audio integration target `asio_runtime` is excluded from generic correctness evidence because its ignored scenario requires an installed Windows ASIO driver; a default Cargo run executes no assertions.",
     },
     ExclusionRow {
         package: "acacia-audio",
