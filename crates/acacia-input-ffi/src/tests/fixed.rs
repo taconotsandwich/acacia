@@ -237,7 +237,7 @@ fn fixed_reader_ffi_preserves_custom_payloads_and_does_not_consume_small_buffers
         })
         .unwrap();
     let reader = input
-        .allocate_fixed_reader(input.primary_user(), map)
+        .allocate_fixed_reader(input.primary_user(), map, None)
         .unwrap();
     let value = input.action_maps.value_schemas[&acacia_input::custom_value_type_id("PackedValue")]
         .value(vec![1, 0, 1, 0]);

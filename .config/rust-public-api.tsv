@@ -5023,6 +5023,7 @@ acacia-input	Acacia.Engine	data_enum	InputRumbleError			script
 acacia-input	Acacia.Engine	data_enum	InputValue			script
 acacia-input	Acacia.Engine	data_enum	InputValueKind			script
 acacia-input	Acacia.Engine	enum	ActionPhase			script
+acacia-input	Acacia.Engine	enum	FixedFrameError			script
 acacia-input	Acacia.Engine	enum	GamepadAxis			script
 acacia-input	Acacia.Engine	enum	GamepadButton			script
 acacia-input	Acacia.Engine	enum	GamepadStick			script
@@ -5141,8 +5142,10 @@ acacia-input	Acacia.Engine	method	Input	scheme	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	set_scheme	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	start_rebind	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	stop_rumble	self|fallible	script
+acacia-input	Acacia.Engine	method	Input	subscribe_fixed_step	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	try_find_binding_conflict	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	unpair	self|fallible	script
+acacia-input	Acacia.Engine	method	Input	unsubscribe_fixed_step	self	script
 acacia-input	Acacia.Engine	method	Input	user_at	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	user_platform_user	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	users	self	script
@@ -5214,6 +5217,7 @@ acacia-input	Acacia.Engine	method	InputDeviceLayout	base	self	script
 acacia-input	Acacia.Engine	method	InputDeviceLayout	is	self	script
 acacia-input	Acacia.Engine	method	InputDeviceLayout	is_valid	self	script
 acacia-input	Acacia.Engine	method	InputDeviceLayout	name	self	script
+acacia-input	Acacia.Engine	method	InputFixedStepReader	read	self|fallible	script
 acacia-input	Acacia.Engine	method	InputRebind	id	self	script
 acacia-input	Acacia.Engine	method	InputRebind	user	self	script
 acacia-input	Acacia.Engine	method	InputSettings	log_capacity	self	script
@@ -5296,6 +5300,7 @@ acacia-input	Acacia.Engine	struct	InputDevice			script
 acacia-input	Acacia.Engine	struct	InputDeviceChange		pub_fields=device,kind	script
 acacia-input	Acacia.Engine	struct	InputDeviceId			script
 acacia-input	Acacia.Engine	struct	InputDeviceLayout			script
+acacia-input	Acacia.Engine	struct	InputFixedStepReader			script
 acacia-input	Acacia.Engine	struct	InputIntent		pub_fields=action_id,phase,value,timestamp,frame,device_id,sequence	script
 acacia-input	Acacia.Engine	struct	InputLayouts			script
 acacia-input	Acacia.Engine	struct	InputOverrideIssue		pub_fields=key,reason	script
@@ -5330,6 +5335,10 @@ acacia-input	Acacia.Engine	variant	BindingError	InvalidPart	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	InvalidSlot	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	ReservedForTextEditing	data	script
 acacia-input	Acacia.Engine	variant	BindingError	User	data	script
+acacia-input	Acacia.Engine	variant	FixedFrameError	HandlesExhausted	unit	script
+acacia-input	Acacia.Engine	variant	FixedFrameError	InvalidMap	unit	script
+acacia-input	Acacia.Engine	variant	FixedFrameError	InvalidReader	unit	script
+acacia-input	Acacia.Engine	variant	FixedFrameError	InvalidUser	unit	script
 acacia-input	Acacia.Engine	variant	GamepadAxis	DpadX	unit	script
 acacia-input	Acacia.Engine	variant	GamepadAxis	DpadY	unit	script
 acacia-input	Acacia.Engine	variant	GamepadAxis	LeftStickX	unit	script

@@ -41,6 +41,8 @@ pub use crate::context::InputContextError;
 pub use crate::controls::InputValueType;
 pub use crate::device::{InputDevice, InputDeviceChange, InputDeviceChangeKind, InputDeviceLayout, InputLayouts};
 pub use crate::device_control::{InputControl, InputControlPath, InputUsage, InputUsages};
+#[cfg(feature = "action-maps")]
+pub use crate::fixed::{FixedFrameError, InputFixedStepReader};
 pub use crate::gamepad::{GamepadAxis, GamepadButton, GamepadDevice};
 #[cfg(feature = "action-maps")]
 pub use crate::intent_log::InputIntent;

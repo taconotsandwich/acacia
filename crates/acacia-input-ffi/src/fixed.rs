@@ -32,7 +32,7 @@ pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64)
         crate::with_input_maps!((user_index, map_id), 0, {
             write_user(user_index, |input, user| {
                 input
-                    .allocate_fixed_reader(user, MapId(map_id))
+                    .allocate_fixed_reader(user, MapId(map_id), None)
                     .unwrap_or_else(|error| {
                         set_last_error(&error.to_string());
                         0
