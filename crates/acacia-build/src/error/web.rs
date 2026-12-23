@@ -54,6 +54,9 @@ pub enum WebBuildError {
         stderr: String,
     },
 
+    #[error("serialize browser publish receipt: {0}")]
+    SerializeBrowserPublishReceipt(#[source] toml::ser::Error),
+
     #[error("browser-wasm publish output in {} is missing one or more required .NET runtime assets", dir.display())]
     BrowserWasmMissingDotnetAssets { dir: PathBuf },
 

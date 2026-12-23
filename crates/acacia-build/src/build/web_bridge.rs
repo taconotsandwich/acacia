@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use super::sdk_prepare::write_if_different;
 use super::{BuildContext, BuildError};
 
 pub(super) fn write_web_bridge_artifacts(
@@ -8,23 +9,22 @@ pub(super) fn write_web_bridge_artifacts(
     let model = acacia_bindgen::ApiModel::load_workspace(&ctx.engine_source_root)?;
 
     let bridge_dir = ctx.paths.web_bridge_dir();
-    std::fs::create_dir_all(&bridge_dir)?;
     let c_path = bridge_dir.join("acacia_web_bridge.c");
     let js_path = bridge_dir.join("acacia_web_bridge.js");
     let host_js_path = bridge_dir.join("acacia_web_host.js");
     let browser_exports_cs_path = bridge_dir.join("AcaciaBrowserExports.g.cs");
-    std::fs::write(
+    write_if_different(
         &c_path,
-        acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_c(&model),
+        acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_c(&model).as_bytes(),
     )?;
-    std::fs::write(
+    write_if_different(
         &js_path,
-        acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_js(&model),
+        acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_js(&model).as_bytes(),
     )?;
-    std::fs::write(&host_js_path, "export {};\n")?;
-    std::fs::write(
+    write_if_different(&host_js_path, b"export {};\n")?;
+    write_if_different(
         &browser_exports_cs_path,
-        emit_web_browser_exports_cs(ctx.test_host.is_some()),
+        emit_web_browser_exports_cs(ctx.test_host.is_some()).as_bytes(),
     )?;
     Ok((c_path, js_path, host_js_path, browser_exports_cs_path))
 }

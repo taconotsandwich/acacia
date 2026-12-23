@@ -4,6 +4,7 @@ use std::path::{MAIN_SEPARATOR, Path};
 use acacia_fs::{WalkOptions, walk_files};
 use acacia_scripting_build::msbuild_property_arg;
 
+use super::browser_publish::{BrowserPublishReceipt, remove_browser_publish_receipt};
 use super::{BuildContext, BuildError};
 
 const RELEASE_RUNTIME_FILES: [&str; 4] = [
@@ -13,24 +14,30 @@ const RELEASE_RUNTIME_FILES: [&str; 4] = [
     "dotnet.runtime.js",
 ];
 
+/// Points `Acacia.Sdk` at the build's cache root, to which it appends the
+/// scripts or project-tests subdirectory.
+pub(super) fn browser_wasm_cache_argument(ctx: &BuildContext) -> String {
+    let cache_root = format!("{}{MAIN_SEPARATOR}", ctx.paths.msbuild_root().display());
+    msbuild_property_arg("AcaciaCacheDir", &cache_root)
+}
+
+/// Leaves the publish either the outputs of a finished publish with the same
+/// inputs or none. The receipt goes first: a build that dies from here on
+/// leaves none.
 pub(super) fn prepare_browser_wasm_publish_cache(
     ctx: &BuildContext,
-    csproj: &Path,
     configuration: &str,
-) -> Result<String, BuildError> {
+    receipt: &BrowserPublishReceipt,
+) -> Result<(), BuildError> {
     let cache_dir = ctx.paths.msbuild_dir();
-    for directory in ["bin", "obj"] {
-        if ctx.test_host.is_none()
-            && let Some(script_project_dir) = csproj.parent()
-        {
-            remove_browser_wasm_dirs_for_configuration(&script_project_dir.join(directory), configuration)?;
+    let reusable = receipt.matches_last_publish(&cache_dir);
+    remove_browser_publish_receipt(&cache_dir)?;
+    if !reusable {
+        for directory in ["bin", "obj"] {
+            remove_browser_wasm_dirs_for_configuration(&cache_dir.join(directory), configuration)?;
         }
-        remove_browser_wasm_dirs_for_configuration(&cache_dir.join(directory), configuration)?;
     }
-
-    // Acacia.Sdk appends the scripts or project-tests subdirectory to this root.
-    let cache_root = format!("{}{MAIN_SEPARATOR}", ctx.paths.msbuild_root().display());
-    Ok(msbuild_property_arg("AcaciaCacheDir", &cache_root))
+    Ok(())
 }
 
 fn remove_browser_wasm_dirs_for_configuration(root: &Path, configuration: &str) -> Result<(), BuildError> {
@@ -77,12 +84,19 @@ fn remove_browser_wasm_dirs_below(root: &Path) -> Result<(), BuildError> {
     Ok(())
 }
 
+/// Stages the runtime the publish of `csproj` relinked, which lies in the
+/// project's own folder of the cache.
 pub(super) fn stage_relinked_browser_native_assets(
     ctx: &BuildContext,
+    csproj: &Path,
     output_dir: &Path,
     configuration: &str,
 ) -> Result<(), BuildError> {
-    let obj_root = ctx.paths.msbuild_dir().join("obj");
+    let obj_root = ctx
+        .paths
+        .msbuild_dir()
+        .join("obj")
+        .join(csproj.file_stem().unwrap_or_default());
     let mut wasm_candidates = Vec::new();
     if obj_root.exists() {
         for path in walk_files(&obj_root, WalkOptions::default())? {

@@ -1,9 +1,12 @@
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use acacia_scripting_build::{DotnetSdk, msbuild_property_arg};
 
+use super::browser_publish::BrowserPublishReceipt;
 use super::browser_wasm::{
-    prepare_browser_wasm_publish_cache, stage_browser_wasm_release_runtime, stage_relinked_browser_native_assets,
+    browser_wasm_cache_argument, prepare_browser_wasm_publish_cache, stage_browser_wasm_release_runtime,
+    stage_relinked_browser_native_assets,
 };
 use super::dotnet_command::build_failure;
 use super::dotnet_output::{DotnetOutput, browser_engine_settings};
@@ -19,6 +22,7 @@ use crate::platform::BuildProfile;
 pub(super) fn build_web_csharp_project(
     ctx: &BuildContext,
     dotnet: &DotnetSdk,
+    sdk_package: &Path,
     csproj: &Path,
     output_dir: &Path,
     metadata_assembly_list: &Path,
@@ -65,42 +69,57 @@ pub(super) fn build_web_csharp_project(
     let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
     let browser_exports_arg = msbuild_absolute_path(&browser_exports_cs)?;
 
-    let cache_arg = prepare_browser_wasm_publish_cache(ctx, csproj, configuration)?;
-
     dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
     let dotnet_output = DotnetOutput::acquire(ctx, &browser_engine_settings(&package_defines))?;
+    let mut arguments = [
+        "-c",
+        configuration,
+        "-r",
+        super::managed::managed_dotnet_rid(ctx.target)?,
+        "--nologo",
+        "-p:WasmAppHost=false",
+        "-p:OutputType=Exe",
+        "-p:AllowUnsafeBlocks=true",
+        "-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap",
+        "-p:InvariantGlobalization=true",
+        "-p:UsingMicrosoftNETSdkWebAssembly=true",
+        "-p:WasmBuildNative=true",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    arguments.push(browser_wasm_cache_argument(ctx));
+    arguments.push(format!("-p:WasmEnableThreads={}", ctx.uses_audio_worklet()));
+    arguments.push(format!("-p:WasmMainJSPath={}", host_js_arg.display()));
+    arguments.extend(sdk_args);
+    arguments.extend_from_slice(dotnet_output.arguments());
+    arguments.push(msbuild_property_arg(
+        "AcaciaBrowserExportsFile",
+        &browser_exports_arg.to_string_lossy(),
+    ));
+    arguments.push(msbuild_property_arg(
+        "AcaciaWebBridgeC",
+        &bridge_c_arg.to_string_lossy(),
+    ));
+
+    let mut inputs = vec![
+        sdk_package,
+        browser_engine_dll.as_path(),
+        &bridge_c,
+        &host_js,
+        &browser_exports_cs,
+    ];
+    inputs.extend(test_assemblies.iter().map(|tests| tests.testing_dll.as_path()));
+    let receipt = BrowserPublishReceipt::capture(ctx, dotnet.version(), &arguments, &inputs)?;
+    prepare_browser_wasm_publish_cache(ctx, configuration, &receipt)?;
+    let started = SystemTime::now();
     let output = ctx.run_command(
         dotnet
             .command_in(&ctx.project_dir)
             .arg("publish")
             .arg(csproj)
-            .arg("-c")
-            .arg(configuration)
-            .arg("-r")
-            .arg(super::managed::managed_dotnet_rid(ctx.target)?)
             .arg("-o")
             .arg(publish_dir)
-            .arg("--nologo")
-            .arg("-p:WasmAppHost=false")
-            .arg("-p:OutputType=Exe")
-            .arg("-p:AllowUnsafeBlocks=true")
-            .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
-            .arg("-p:InvariantGlobalization=true")
-            .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
-            .arg("-p:WasmBuildNative=true")
-            .arg(cache_arg)
-            .arg(format!("-p:WasmEnableThreads={}", ctx.uses_audio_worklet()))
-            .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
-            .args(&sdk_args)
-            .args(dotnet_output.arguments())
-            .arg(msbuild_property_arg(
-                "AcaciaBrowserExportsFile",
-                &browser_exports_arg.to_string_lossy(),
-            ))
-            .arg(msbuild_property_arg(
-                "AcaciaWebBridgeC",
-                &bridge_c_arg.to_string_lossy(),
-            )),
+            .args(&arguments),
         "publish browser-wasm scripts",
     )?;
     drop(dotnet_output);
@@ -115,7 +134,8 @@ pub(super) fn build_web_csharp_project(
     }
 
     let assembly_name = acacia_project::scaffold::csproj_assembly_name(csproj);
-    stage_relinked_browser_native_assets(ctx, publish_dir, configuration)?;
+    stage_relinked_browser_native_assets(ctx, csproj, publish_dir, configuration)?;
+    receipt.record(ctx, started)?;
     if ctx.profile == BuildProfile::Release {
         stage_browser_wasm_release_runtime(publish_dir, output_dir, &assembly_name)?;
     }

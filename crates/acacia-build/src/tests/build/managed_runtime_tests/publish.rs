@@ -385,10 +385,25 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     std::fs::write(cache_normal_obj.join("keep.txt"), "keep").unwrap();
     std::fs::write(release_browser_obj.join("keep.txt"), "keep").unwrap();
 
-    prepare_browser_wasm_publish_cache(&context, &csproj, "Debug").unwrap();
+    let capture = |threads: &str| {
+        BrowserPublishReceipt::capture(&context, "10.0.403", &[format!("-p:WasmEnableThreads={threads}")], &[])
+            .unwrap()
+    };
+    let finished = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
 
-    assert!(!browser_bin.exists());
-    assert!(!browser_obj.exists());
+    capture("true").record(&context, finished).unwrap();
+    prepare_browser_wasm_publish_cache(&context, "Debug", &capture("true")).unwrap();
+
+    assert!(!cache_dir.join("scripts/browser-publish.toml").exists());
+    assert!(cache_browser_bin.join("Acacia.Engine.dll").exists());
+    assert!(cache_browser_relink.join("pinvoke-table.h").exists());
+
+    capture("true").record(&context, finished).unwrap();
+    prepare_browser_wasm_publish_cache(&context, "Debug", &capture("false")).unwrap();
+
+    assert!(!cache_dir.join("scripts/browser-publish.toml").exists());
+    assert!(browser_bin.join("Acacia.Engine.dll").exists());
+    assert!(browser_obj.join("keep.txt").exists());
     assert!(normal_bin.join("keep.dll").exists());
     assert!(normal_obj.join("keep.txt").exists());
     assert!(!cache_browser_bin.exists());

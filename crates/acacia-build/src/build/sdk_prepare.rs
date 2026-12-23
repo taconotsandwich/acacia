@@ -401,8 +401,14 @@ fn write_state_files(
 fn write_single_line(path: &Path, value: &str) -> Result<(), BuildError> {
     let mut bytes = value.as_bytes().to_vec();
     bytes.push(b'\n');
-    if std::fs::read(path).ok().as_deref() != Some(bytes.as_slice()) {
-        acacia_paths::durable_fs::atomic_write(path, &bytes)?;
+    write_if_different(path, &bytes)
+}
+
+/// Replaces the file at `path` unless it holds `bytes`, so its modification
+/// time says when its content changed.
+pub(super) fn write_if_different(path: &Path, bytes: &[u8]) -> Result<(), BuildError> {
+    if std::fs::read(path).ok().as_deref() != Some(bytes) {
+        acacia_paths::durable_fs::atomic_write(path, bytes)?;
     }
     Ok(())
 }
