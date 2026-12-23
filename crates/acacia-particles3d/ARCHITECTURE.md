@@ -13,6 +13,10 @@ Package: `acacia-particles3d`. Zone: runtime.
   `ParticleSystem3D` handle over either with
   `define_particle_system_handle!`, and their death, collision and
   finished events with `define_particle_events!`.
+- With `native-scripts`, `ParticleSystem3D::of` finds a node's system
+  of either backend through a Rust script's `ScriptCtx`, the twin of C#
+  `ParticleSystem3D.Of`. It reads the two components by name through
+  the context, so it runs the same in the host and in a plugin image.
 - Supplies what `acacia-vfx` leaves to a dimension: the emitter transform,
   the camera for LOD, culling and drawing, mesh geometry and surface
   samples, and a `CollisionProvider` over `PhysicsWorld3D`.
@@ -24,7 +28,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components` | The two components, the `ParticleSystem3D` handle, `Particle3D`, `ParticleEmitParams3D`, the GPU executor registration and the node descriptors (`register_particle_system_3d_descriptors`) |
+| `components` | The two components, the `ParticleSystem3D` handle and its `of` lookup, `Particle3D`, `ParticleEmitParams3D`, the GPU executor registration and the node descriptors (`register_particle_system_3d_descriptors`) |
 | `events` | `ParticleDeathEvent3D`, `ParticleCollisionEvent3D`, `ParticleSystemFinishedEvent3D` and the `ParticleEvents3D` bundle |
 | `simulate` | `particle_simulate_3d`, the `Update` system run once per component type |
 | `culling` | `CameraView3D` and `emitter_lod_inputs_3d`: distance and frustum test against one camera |
@@ -82,6 +86,7 @@ Package: `acacia-particles3d`. Zone: runtime.
   `acacia-api-desc`, `acacia-ecs`, `acacia-app`, `acacia-core`.
   `serde` serves the derives inside `define_particle_system!`.
 - `physics-3d` adds `acacia-physics3d`.
+- `native-scripts` adds `acacia-script-host` for `ScriptCtx`.
 - Dependents: `acacia-particles3d-ffi`, `acacia` (re-exports the root),
   `acacia-runtime`, `acacia-build` (`particle_validation`, descriptors),
   `acacia-editor-manifest`, `acacia-vfx-shader-aot`.
@@ -93,12 +98,16 @@ Package: `acacia-particles3d`. Zone: runtime.
   and `editor-package-acacia-physics3d` of `acacia-editor-manifest`.
 - `authoring`: forwards to `acacia-vfx` and `acacia-node`; turned on by
   `acacia-editor-manifest`.
+- `native-scripts`: `ParticleSystem3D::of`; turned on by the `script`
+  feature of `acacia`.
 
 ## Testing
 
 - `src/tests/` per module: plugin registration, node descriptors and
   their round trip, the loader's dependencies, mesh geometry and surface
   sampling, and `simulate` (`culling`, `finished`, `mesh`, `sync`).
+  `src/tests/node_descriptors/lookup.rs` runs `of` in a `ScriptHarness`;
+  the crate's dev-dependency on itself turns on `native-scripts`.
 - `tests/integration/api_surface.rs` pins every root item and the emitter
   control signatures at compile time.
 - `benches/particle_draw_prep.rs` (`benches/support/particle_scene.rs`)

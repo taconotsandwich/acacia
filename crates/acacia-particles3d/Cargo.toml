@@ -14,6 +14,9 @@ ignored = ["serde"]
 default = []
 authoring = ["acacia-vfx/authoring", "acacia-node/authoring"]
 physics-3d = ["dep:acacia-physics3d"]
+# `ParticleSystem3D::of` for Rust scripts, which finds a node's system
+# through the script context. The `script` feature of `acacia` turns it on.
+native-scripts = ["dep:acacia-script-host"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -27,11 +30,16 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render" }
 acacia-render3d = { path = "../acacia-render3d" }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false }
 glam = { workspace = true }
 serde = { workspace = true }
 
 [dev-dependencies]
+# The lookup tests run a script context in a `ScriptHarness`; the self edge
+# turns `native-scripts` on for test builds.
+acacia-particles3d = { path = ".", features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-gpu = { path = "../acacia-gpu" }

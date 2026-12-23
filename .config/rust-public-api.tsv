@@ -6780,6 +6780,7 @@ acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	is_paused	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	is_playing	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	is_stopped	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	max_particles	self	script
+acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	of	assoc|fallible	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	parameters	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	parameters_mut	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystem2D	particle_count	self	script
@@ -6949,6 +6950,7 @@ acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	is_paused	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	is_playing	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	is_stopped	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	max_particles	self	script
+acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	of	assoc|fallible	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	parameters	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	parameters_mut	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystem3D	particle_count	self	script

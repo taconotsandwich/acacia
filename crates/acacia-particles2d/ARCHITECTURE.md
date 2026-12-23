@@ -13,6 +13,10 @@ Package: `acacia-particles2d`. Zone: runtime.
   `ParticleSystem2D` handle over either with
   `define_particle_system_handle!`, and their death, collision and
   finished events with `define_particle_events!`.
+- With `native-scripts`, `ParticleSystem2D::of` finds a node's system
+  of either backend through a Rust script's `ScriptCtx`, the twin of C#
+  `ParticleSystem2D.Of`. It reads the two components by name through
+  the context, so it runs the same in the host and in a plugin image.
 - Supplies what `acacia-vfx` leaves to a dimension: the emitter transform,
   the 2D cameras for LOD, culling and drawing, back-to-front draw order,
   and a `CollisionProvider` over the 2D physics world.
@@ -24,7 +28,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components` | The two components, the `ParticleSystem2D` handle, `Particle2D`, `ParticleEmitParams2D`, the GPU executor registration and the node descriptors (`register_particle_system_2d_descriptors`) |
+| `components` | The two components, the `ParticleSystem2D` handle and its `of` lookup, `Particle2D`, `ParticleEmitParams2D`, the GPU executor registration and the node descriptors (`register_particle_system_2d_descriptors`) |
 | `events` | `ParticleDeathEvent2D`, `ParticleCollisionEvent2D`, `ParticleSystemFinishedEvent2D` and the `ParticleEvents2D` bundle |
 | `simulate` | `particle_simulate_2d`, the `Update` system run once per component type |
 | `culling` | `CameraView2D` and `emitter_lod_inputs_2d`: distance and viewport tests against every admitted camera |
@@ -84,6 +88,7 @@ Package: `acacia-particles2d`. Zone: runtime.
   `acacia-app`, `acacia-core`. `serde` serves the derives inside
   `define_particle_system!`.
 - `physics-2d` adds `acacia-physics2d`.
+- `native-scripts` adds `acacia-script-host` for `ScriptCtx`.
 - Dependents: `acacia-particles2d-ffi`, `acacia` (re-exports the root),
   `acacia-runtime`, `acacia-build` (`particle_validation`, descriptors),
   `acacia-editor-manifest`, `acacia-vfx-shader-aot`.
@@ -95,6 +100,8 @@ Package: `acacia-particles2d`. Zone: runtime.
   and `editor-package-acacia-physics2d` of `acacia-editor-manifest`.
 - `authoring`: forwards to `acacia-vfx` and `acacia-node`; turned on by
   `acacia-editor-manifest`.
+- `native-scripts`: `ParticleSystem2D::of`; turned on by the `script`
+  feature of `acacia`.
 
 ## Testing
 
@@ -102,6 +109,8 @@ Package: `acacia-particles2d`. Zone: runtime.
   trip; `simulate` covers LOD bands, culling per camera and exclusive
   camera, clocks, finished emitters (`finished`) and effects that stop
   resolving (`invalidation`).
+  `src/tests/node_descriptors/lookup.rs` runs `of` in a `ScriptHarness`;
+  the crate's dev-dependency on itself turns on `native-scripts`.
 - `tests/integration/api_surface.rs` pins every root item and the
   emitter control signatures at compile time.
 - Steps: `breadth.acacia-particles2d`. GPU parity runs in
