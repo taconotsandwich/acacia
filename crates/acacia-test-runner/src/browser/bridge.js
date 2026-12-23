@@ -30,7 +30,7 @@ for (;;) {
     }
     catch (error) { response = JSON.stringify({id:envelope.id,response:{Invalid:String(error)}}); }
     finally { rejectPending = undefined; }
-    await globalThis.__acaciaTestFlushConsole?.();
+    await globalThis.__acaciaFlushConsole?.();
     await fetch('/__acacia_test/answer', {method:'POST', body:response});
     if (envelope.request === 'Shutdown') break;
 }

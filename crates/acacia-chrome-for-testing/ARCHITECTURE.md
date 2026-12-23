@@ -48,7 +48,7 @@ Package: none. Zone: tooling.
 ## Dependencies
 
 - No workspace or external dependencies; `tempfile` in tests.
-- Dependents: `acacia-browser-test-support`, `acacia-test-runner`
+- Dependents: `acacia-browser-test-support`, `acacia-web-bundle-server`
   (`browser`), `acacia-dev-probe` (the `chrome-for-testing` probe) and
   `acacia-dev-check` (`just check toolchain`).
 

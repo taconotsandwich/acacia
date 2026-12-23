@@ -67,7 +67,8 @@ impl BundleFiles {
     }
 }
 
-fn percent_decode(value: &str) -> Option<String> {
+/// The text a percent-encoded `value` stands for, if it is one.
+pub(crate) fn percent_decode(value: &str) -> Option<String> {
     let mut decoded = Vec::with_capacity(value.len());
     let mut bytes = value.bytes();
     while let Some(byte) = bytes.next() {

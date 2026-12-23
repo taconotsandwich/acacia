@@ -1,5 +1,9 @@
 //! Drives a server the way a browser does, over real sockets.
 
+// A shell script stands in for the browser.
+#[cfg(unix)]
+mod browser;
+mod console;
 mod files;
 mod lifetime;
 mod requests;

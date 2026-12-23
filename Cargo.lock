@@ -5804,7 +5804,6 @@ dependencies = [
  "acacia-asset",
  "acacia-benchmark-support",
  "acacia-build",
- "acacia-chrome-for-testing",
  "acacia-download",
  "acacia-file-lock",
  "acacia-gpu-test-support",
@@ -6912,6 +6911,10 @@ dependencies = [
 name = "acacia-web-bundle-server"
 version = "0.1.0"
 dependencies = [
+ "acacia-chrome-for-testing",
+ "acacia-process-supervisor",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
 ]
