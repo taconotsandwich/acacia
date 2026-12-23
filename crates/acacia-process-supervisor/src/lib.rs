@@ -284,6 +284,36 @@ impl ProcessContainment {
         Ok((child, containment))
     }
 
+    /// Asks the contained processes to end by themselves, and returns without
+    /// waiting for them. A process may ignore the request, so a caller that
+    /// needs them gone calls [`terminate`](Self::terminate) after a while. A
+    /// tree that has already ended is no error.
+    ///
+    /// On Unix every process of the group gets `SIGTERM`: the group is not the
+    /// terminal's, so a Ctrl-C there does not reach it.
+    ///
+    /// On Windows this sends nothing. A contained process shares the console
+    /// of this one and gets its Ctrl-C there, and a request to one job alone
+    /// does not exist: a console event goes to every process of a console
+    /// process group, and a contained process has none of its own.
+    pub fn request_stop(&self) -> std::io::Result<()> {
+        #[cfg(unix)]
+        {
+            self.process_group.request_stop()
+        }
+        #[cfg(windows)]
+        {
+            Ok(())
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "process-tree containment requires Unix or Windows",
+            ))
+        }
+    }
+
     pub fn terminate(&self) -> std::io::Result<()> {
         #[cfg(unix)]
         {

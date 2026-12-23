@@ -127,6 +127,45 @@ fn containment_terminates_the_root_and_its_descendant() {
 }
 
 #[test]
+fn a_tree_that_heeds_a_stop_request_ends_by_itself_with_its_own_status() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut tree = contained_script(directory.path(), "trap 'exit 7' TERM; sleep 30 & touch ready; wait");
+    wait_until_exists(&directory.path().join("ready"));
+
+    tree.containment.request_stop().unwrap();
+
+    assert_eq!(tree.child.wait().unwrap().code(), Some(7));
+    wait_until_containment_is_empty(&tree.containment);
+}
+
+#[test]
+fn a_process_that_ignores_a_stop_request_runs_until_it_is_terminated() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut tree = contained_script(
+        directory.path(),
+        "trap 'touch asked' TERM; touch ready; while :; do sleep 0.05; done",
+    );
+    wait_until_exists(&directory.path().join("ready"));
+
+    tree.containment.request_stop().unwrap();
+    wait_until_exists(&directory.path().join("asked"));
+
+    assert!(!child_has_exited(&mut tree.child).unwrap());
+    tree.terminate().unwrap();
+    wait_until_containment_is_empty(&tree.containment);
+}
+
+#[test]
+fn a_stop_request_to_a_tree_that_has_ended_succeeds() {
+    let mut command = helper_command("immediate", None);
+    let (mut child, containment) = ProcessContainment::spawn(&mut command).unwrap();
+    child.wait().unwrap();
+    wait_until_containment_is_empty(&containment);
+
+    containment.request_stop().unwrap();
+}
+
+#[test]
 fn containment_empty_requires_root_reap() {
     let mut command = helper_command("leaf", None);
     let (mut child, containment) = ProcessContainment::spawn(&mut command).unwrap();
@@ -192,6 +231,26 @@ fn helper_command(role: &str, pid_file: Option<&Path>) -> Command {
         command.env(HELPER_PID_FILE_ENV, pid_file);
     }
     command
+}
+
+fn contained_script(directory: &Path, script: &str) -> ChildTree {
+    let mut command = Command::new("/bin/sh");
+    command
+        .args(["-c", script])
+        .current_dir(directory)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let (child, containment) = ProcessContainment::spawn(&mut command).unwrap();
+    ChildTree::new(child, containment)
+}
+
+fn wait_until_exists(path: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !path.exists() {
+        assert!(Instant::now() < deadline, "the script did not write {}", path.display());
+        thread::sleep(Duration::from_millis(10));
+    }
 }
 
 fn wait_for_process_id(path: &Path) -> u32 {

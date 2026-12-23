@@ -109,6 +109,21 @@ fn containment_terminates_root_and_descendant() {
 }
 
 #[test]
+fn a_stop_request_sends_nothing_and_leaves_the_tree_running() {
+    let (_directory, mut root, containment, leaf) = process_tree();
+
+    containment.request_stop().unwrap();
+    thread::sleep(Duration::from_millis(100));
+
+    assert!(!child_has_exited(&mut root.0).unwrap());
+    containment.terminate().unwrap();
+    assert!(!root.wait().success());
+    leaf.wait();
+    wait_until(|| containment.is_empty().unwrap());
+    containment.request_stop().unwrap();
+}
+
+#[test]
 fn closing_the_job_kills_root_and_descendant() {
     let (_directory, mut root, containment, leaf) = process_tree();
 
