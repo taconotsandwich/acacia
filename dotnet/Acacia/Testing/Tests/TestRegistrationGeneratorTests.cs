@@ -20,7 +20,7 @@ public sealed class TestRegistrationGeneratorTests
             public sealed class CounterTests {
                 private int count;
                 [BeforeEach] public void Setup() { count = 2; }
-                [AcaciaTest(Fixture = "counter.acacia", Tags = new[] { "smoke" })]
+                [AcaciaTest(Fixture = "counter.acacia", Plan = "duel", Instance = "client", Tags = new[] { "smoke" })]
                 [TestCase(3)] [TestCase(7)] [Covers("counter.increment")]
                 public Task Increments(TestContext context, int amount) {
                     count += amount;
@@ -47,6 +47,8 @@ public sealed class TestRegistrationGeneratorTests
             foreach (TestCaseDefinition definition in cases)
             {
                 Assert.Equal("counter.acacia", definition.Descriptor.Options.Fixture);
+                Assert.Equal("duel", definition.Descriptor.Options.Plan);
+                Assert.Equal("client", definition.Descriptor.Options.Instance);
                 Assert.Equal(["counter.increment"], definition.Descriptor.Covers);
                 var execution = new TestExecution(definition, TestExecutionTests.Context());
                 execution.Start();

@@ -223,7 +223,7 @@ fn import_failure(error: acacia_import::ImportFailure) -> TestFailure {
     }
 }
 
-fn build_failure(error: acacia_build::error::BuildError) -> TestFailure {
+pub(crate) fn build_failure(error: acacia_build::error::BuildError) -> TestFailure {
     match error {
         acacia_build::error::BuildError::Process(error) => process_failure(error),
         other => setup(other),
@@ -241,7 +241,7 @@ fn process_failure(error: acacia_process_supervisor::ProcessRunError) -> TestFai
     TestFailure::new(kind, error.to_string())
 }
 
-fn setup(error: impl std::fmt::Display) -> TestFailure {
+pub(crate) fn setup(error: impl std::fmt::Display) -> TestFailure {
     TestFailure::new(FailureKind::Setup, error.to_string())
 }
 

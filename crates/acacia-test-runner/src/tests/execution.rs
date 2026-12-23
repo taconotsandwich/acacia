@@ -23,7 +23,7 @@ fn microphone_grants_require_an_explicit_mobile_device_before_building() {
 }
 
 /// The shell line with which a script worker answers the request `id`.
-fn frame(id: u64, response: WorkerResponse) -> String {
+pub(super) fn frame(id: u64, response: WorkerResponse) -> String {
     let json = serde_json::to_string(&WorkerResponseEnvelope { id: Some(id), response }).unwrap();
     format!(
         "printf '%s\\n' '{}'\n",
@@ -366,7 +366,7 @@ fn timed_worker(timeout_ms: u64, case: &str) -> (tempfile::TempDir, crate::TestR
     ))
 }
 
-fn progress(id: u64, status: TestStatus, frames: u64, logs: Vec<TestLog>) -> String {
+pub(super) fn progress(id: u64, status: TestStatus, frames: u64, logs: Vec<TestLog>) -> String {
     frame(
         id,
         WorkerResponse::Session(Ok(TestSessionResponse::Progress {

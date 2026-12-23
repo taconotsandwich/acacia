@@ -62,6 +62,27 @@ fn machine_discovery_outputs_round_trip_without_human_text() {
 }
 
 #[test]
+fn a_list_shows_the_plan_and_the_instance_of_a_test_that_has_them() {
+    let mut planned = descriptor("duel::joins", &["net", "smoke"]);
+    planned.options.plan = "duel".to_owned();
+    planned.options.instance = "client".to_owned();
+    let tests = [descriptor("movement::walk", &["smoke"]), planned];
+    let mut human = Vec::new();
+    output::list(&mut human, OutputFormat::Human, &tests).unwrap();
+    assert_eq!(
+        String::from_utf8(human).unwrap(),
+        "movement::walk\tplayer movement\tRust\tsmoke\n\
+         duel::joins\tplayer movement\tRust\tnet,smoke\tplan duel, instance client\n\
+         2 tests\n"
+    );
+    let mut json = Vec::new();
+    output::list(&mut json, OutputFormat::Json, &tests).unwrap();
+    let listed: serde_json::Value = serde_json::from_slice(&json).unwrap();
+    assert_eq!(listed[1]["options"]["plan"], "duel");
+    assert_eq!(listed[1]["options"]["instance"], "client");
+}
+
+#[test]
 fn jsonl_preserves_shared_event_order_and_terminal_failure() {
     let events = [
         TestEvent::RunStarted {

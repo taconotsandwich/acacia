@@ -1,6 +1,6 @@
 use std::io::{self, Write};
 
-use acacia_test::{TestDescriptor, TestEvent, TestFailure, TestStatus};
+use acacia_test::{TestDescriptor, TestEvent, TestFailure, TestOptions, TestStatus};
 use acacia_test_runner::TestRunReport;
 use serde::Serialize;
 
@@ -10,7 +10,7 @@ pub(super) fn list(output: &mut impl Write, format: OutputFormat, tests: &[TestD
     match format {
         OutputFormat::Human => {
             for test in tests {
-                writeln!(
+                write!(
                     output,
                     "{}\t{}\t{:?}\t{}",
                     test.id,
@@ -18,6 +18,11 @@ pub(super) fn list(output: &mut impl Write, format: OutputFormat, tests: &[TestD
                     test.language,
                     test.options.tags.join(",")
                 )?;
+                let TestOptions { plan, instance, .. } = &test.options;
+                if !plan.is_empty() {
+                    write!(output, "\tplan {plan}, instance {instance}")?;
+                }
+                writeln!(output)?;
             }
             writeln!(output, "{} tests", tests.len())
         }

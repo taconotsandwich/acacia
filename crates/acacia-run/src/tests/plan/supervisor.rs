@@ -17,6 +17,7 @@ use crate::run::{
     tests::{lock_script_spawn_test, page_launch_values, wait_until, write_unix_script},
 };
 
+mod companions;
 mod pages;
 
 const SERVER: &str = "name = 'server'\nrole = 'server'";

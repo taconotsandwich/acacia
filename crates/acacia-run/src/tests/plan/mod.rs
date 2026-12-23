@@ -1,7 +1,7 @@
 use acacia_app::LaunchValueError;
 use acacia_project::play_plan::{PlayPlan, PlayPlanError};
 
-use super::*;
+use super::{companions::CompanionPlan, *};
 use crate::run::tests::page_launch_values;
 
 fn manifest(plans: &str) -> ProjectManifest {
@@ -11,13 +11,24 @@ fn manifest(plans: &str) -> ProjectManifest {
     .unwrap()
 }
 
-/// The plan of these instances, each the body of its table.
-fn resolved(instances: &[&str]) -> Result<ResolvedPlan, RunError> {
+/// A project whose plan `versus` has these instances, each the body of its
+/// table.
+fn versus(instances: &[&str]) -> ProjectManifest {
     let tables: String = instances
         .iter()
         .map(|body| format!("[[plans.versus.instance]]\n{body}\n"))
         .collect();
-    resolve_plan(&manifest(&tables), "versus")
+    manifest(&tables)
+}
+
+/// The plan of these instances, each the body of its table.
+fn resolved(instances: &[&str]) -> Result<ResolvedPlan, RunError> {
+    resolve_plan(&versus(instances), "versus")
+}
+
+/// The plan of these instances for a caller that runs the game of `replaced`.
+pub(super) fn companions(instances: &[&str], replaced: &str) -> Result<CompanionPlan, RunError> {
+    CompanionPlan::resolve(&versus(instances), "versus", replaced)
 }
 
 /// [`resolved`], for a plan that a run accepts.
@@ -318,6 +329,102 @@ fn each_role_of_a_plan_is_built_once_for_each_target() {
             ("spectator", "player"),
         ]
     );
+}
+
+#[test]
+fn a_plan_that_cannot_run_is_refused_in_the_same_words_without_one_of_its_games() {
+    let unknown = CompanionPlan::resolve(&versus(&["name = 'client'"]), "duel", "client");
+    assert_eq!(
+        unknown.err().unwrap().to_string(),
+        "the project has no plan 'duel'; its plans are: versus"
+    );
+    let session = "name = 'client'\nlaunch = { 'game.token' = '{session:token}' }";
+    let world = "name = 'client'\nworld = 'assets/a.acacia'\nlaunch = { 'world.startup' = 'assets/a.acacia' }";
+    for client in ["name = 'client'\nview = 'headless'", session, world] {
+        let instances = ["name = 'server'\nrole = 'server'", client];
+        let refused = resolved(&instances).unwrap_err().to_string();
+        for replaced in ["server", "client"] {
+            assert_eq!(companions(&instances, replaced).err().unwrap().to_string(), refused);
+        }
+    }
+}
+
+#[test]
+fn an_unknown_instance_is_refused_with_the_instances_of_its_plan() {
+    let error = companions(
+        &["name = 'server'\nrole = 'server'", "name = 'client'\ncount = 2"],
+        "client",
+    )
+    .err()
+    .unwrap();
+    assert_eq!(
+        error.to_string(),
+        "plan 'versus' has no instance 'client'; its instances are: server, client-1, client-2"
+    );
+}
+
+#[test]
+fn an_instance_on_the_web_cannot_be_replaced() {
+    let error = companions(&["name = 'client'", "name = 'browser'\ntarget = 'web'"], "browser")
+        .err()
+        .unwrap();
+    assert_eq!(
+        error.to_string(),
+        "instance 'browser' runs on the web, and only a native instance can be replaced; replace another instance, \
+         or set its target to 'native'"
+    );
+}
+
+#[test]
+fn an_instance_that_another_one_refers_to_cannot_be_replaced() {
+    let instances = [
+        "name = 'server'\nrole = 'server'",
+        "name = 'relay'\nlaunch = { 'game.id' = '{server:game.id}' }",
+        "name = 'client'\nlaunch = { 'net.connect' = '{relay:net.bound.quic}' }",
+    ];
+    for (replaced, instance, key) in [("server", "relay", "game.id"), ("relay", "client", "net.bound.quic")] {
+        assert_eq!(
+            companions(&instances, replaced).err().unwrap().to_string(),
+            format!(
+                "instance '{instance}' refers to '{{{replaced}:{key}}}', and what replaces '{replaced}' publishes \
+                 nothing; replace another instance, or remove the reference"
+            )
+        );
+    }
+    assert_eq!(companions(&instances, "client").unwrap().replaced().name(), "client");
+}
+
+#[test]
+fn plans_that_share_their_products_build_each_role_once_and_never_for_the_replaced_instance_alone() {
+    let duel = ["name = 'server'\nrole = 'server'", "name = 'client'"];
+    let crowd = ["name = 'server'\nrole = 'server'", "name = 'client'", "name = 'bot'"];
+    let mut products = Products::default();
+    let mut built = Vec::new();
+    for (instances, expected) in [
+        (&duel[..], &[RuntimeRole::Server][..]),
+        (&duel, &[RuntimeRole::Server]),
+        (&crowd, &[RuntimeRole::Server, RuntimeRole::Client]),
+    ] {
+        companions(instances, "client")
+            .unwrap()
+            .launch(&mut products, |role, _| {
+                built.push(role);
+                Ok(PathBuf::from("game"))
+            })
+            .unwrap();
+        assert_eq!(built, expected);
+    }
+}
+
+#[test]
+fn a_build_that_fails_leaves_no_product_behind() {
+    let plan = companions(&["name = 'server'\nrole = 'server'", "name = 'client'"], "client").unwrap();
+    let mut products = Products::default();
+    for _ in 0..2 {
+        let failed = plan.launch(&mut products, |_, _| Err(RunError::Interrupted));
+        assert!(matches!(failed, Err(RunError::Interrupted)));
+    }
+    plan.launch(&mut products, |_, _| Ok("game".into())).unwrap();
 }
 
 #[test]

@@ -3,7 +3,7 @@
 The `acacia run` command: builds a project for one target through
 `acacia-build`, deploys the result to the host, an Android device, an iOS
 Simulator or a local browser, and launches it. It also runs the instances
-of a Play plan together on the host.
+of a Play plan together on the host, and all but one beside a caller.
 
 Package: none. Zone: tooling.
 
@@ -12,9 +12,9 @@ Package: none. Zone: tooling.
 - Owns deploying and launching what `acacia-build` produced: the desktop
   player, the Android APK over `adb`, the iOS Simulator `.app` over `xcrun
   simctl`, the Web bundle on a localhost server, the dedicated server.
-- Owns supervising a plan run: when each instance starts, the launch values
-  it gets, what its output looks like and when the run ends. The plan
-  format and its references belong to `acacia-project`.
+- Owns supervising a plan run, also one whose caller runs an instance itself:
+  when each instance starts, its launch values, how its output looks and when
+  the run ends. The plan format and its references belong to `acacia-project`.
 - Owns the `--smoke-seconds` check (the app must still be alive when the
   time is up) and the `--inspect` plumbing for each target.
 - Builds nothing itself: every run starts with `cmd_build_with_options` and
@@ -29,6 +29,7 @@ Package: none. Zone: tooling.
 | `run` | `RunOptions`, `cmd_run` dispatch by `TargetPlatform`, `cmd_run_server`, `cmd_run_plan`, `RunInspectConfig`, `RunningProcess`, smoke duration validation, the cancellable builds and waits |
 | `plan` | `resolve_plan`, which refuses an instance this run cannot start; `headless_browser`, the executable for a plan with a headless page; `build_roles`, one build for each pair of role and target; `environment` and `page_query`, the launch values of a native and of a web instance |
 | `plan::supervisor` | `supervise`: serves the pages, starts the instances, reads their output and consoles, judges their exits and ends them; it knows executables and a bundle, no builds |
+| `plan::companions` | A plan without the instance its caller runs: resolves and builds it, and runs the supervisor's `accompany` on a thread |
 | `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
@@ -41,17 +42,20 @@ Package: none. Zone: tooling.
 
 - `RunOptions`: the smoke duration, Web port, browser, inspect address and
   cancellation flag of a client run.
-- `RunInspectConfig`: the `--inspect` listen address from `parse_inspect_arg`
-  and an `InspectToken`, read from `ENV_INSPECT_TOKEN` or generated. Desktop
-  and server players receive them as `ENV_INSPECT_LISTEN` and
-  `ENV_INSPECT_TOKEN`; the iOS Simulator through `SIMCTL_CHILD_` variables;
-  Android through `adb forward` and an `acacia_launch.txt` file of launch
-  values written with `run-as`, which `acacia-runtime` reads at start.
-- `RunningProcess`: a child with its `ProcessContainment`, both ended on
-  drop. Desktop players and plan instances run in one.
-- `PageOpener`: the program that opens a page, in its own process group. It
-  is watched for a failure, never waited for or ended: `xdg-open` can stay
-  as long as the browser runs, or be the browser.
+- `RunInspectConfig`: the `--inspect` listen address and an `InspectToken`,
+  read from `ENV_INSPECT_TOKEN` or generated. Desktop and server players
+  receive them as `ENV_INSPECT_LISTEN` and `ENV_INSPECT_TOKEN`, the iOS
+  Simulator through `SIMCTL_CHILD_` variables, Android through `adb forward`
+  and an `acacia_launch.txt` of launch values, which `acacia-runtime` reads.
+- `RunningProcess`: a child with its `ProcessContainment`, ended on drop.
+- `CompanionPlan`: a plan without one instance, which no other may refer to.
+  `GameBuilds` makes each role once for every plan of a project, and
+  `CompanionLaunch` starts any number of sets of the games.
+- `Companions`: one such set. It tells the lines, the environment of the
+  missing instance, an end that fails the run and, once `settle` asks for it,
+  that every end so far was told.
+- `PageOpener`: the program that opens a page, in its own process group. It is
+  watched for a failure, never waited for or ended: it can be the browser.
 - `InstanceLaunch`: a `ResolvedInstance` with its executable, or with the
   bundle directory of a web one.
 - `WebInspectRelay`: relays frames between the newest browser player, at
@@ -66,11 +70,9 @@ role. `cmd_run` resolves the smoke duration and inspect config, rejects
 Simulator and Web by name, any target that `supports_server_build` to the
 desktop runner, anything else is an error. Each runner builds with
 `RuntimeRole::Client`, locates its artifact, deploys and launches. With a
-smoke duration it waits, checks the app is still alive and stops it; Android
-and iOS print the device log tail, and the Web server stops serving.
-`cmd_run_server` builds with `RuntimeRole::Server` and runs the returned
-`BuildPaths`' `linked_executable` to completion. The cancellation flag stops
-the build, then the launched product: `RunError::Interrupted`.
+smoke duration it waits, checks the app is still alive and stops it.
+`cmd_run_server` runs the executable of a `RuntimeRole::Server` build to
+completion. The cancellation flag ends either with `RunError::Interrupted`.
 
 `cmd_run_plan` resolves the plan, finds the browser of its headless pages,
 builds its roles and supervises. One `WebBundleServer` on a free port, whose
@@ -120,13 +122,11 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
 
 - `acacia-app` (`LaunchKey`, `PublishedValue`, no feature of it),
   `acacia-asset` (`RuntimeRole`), `acacia-build` (builds, `BuildContext`,
-  `TargetPlatform`, `resolve_android_sdk`, `sanitize_identifier`),
-  `acacia-project` (`ProjectManifest`, `play_plan`), `acacia-inspection`
-  (`remote` wire format, tokens), `acacia-process-supervisor`
-  (`ProcessContainment`), `acacia-web-bundle-server` (the Web server, its
-  routes, page console and headless browser), `acacia-fs` (`find_executable`
-  for `adb`, `xcrun`, `xcodebuild`).
-- Dependent: `acacia-cli`, behind its `run` feature.
+  `TargetPlatform`), `acacia-project` (`ProjectManifest`, `play_plan`),
+  `acacia-inspection` (`remote`), `acacia-process-supervisor`
+  (`ProcessContainment`), `acacia-web-bundle-server` (the Web server, page
+  console and headless browser), `acacia-fs` (`find_executable`).
+- Dependents: `acacia-cli` (feature `run`), `acacia-test-runner` (`build`).
 
 ## Features
 
@@ -139,12 +139,12 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
 - `src/tests/`: `run` covers smoke validation, host checks and the `simctl`
   parser; `desktop.rs` runs shell-script players to their exit, the smoke
   deadline and cancellation; `plan` covers what a plan needs before it starts,
-  its `supervisor.rs` plans of shell scripts, its `pages.rs` those with
-  headless pages and consoles; `run/web` serving, the port and a relay round
-  trip; `run/web_relay.rs` who is admitted and gets frames; `run/browser.rs`
-  the opener and the query. No test opens a browser: a script stands in for it.
+  its `supervisor.rs` plans of shell scripts, `companions.rs` those without one
+  instance, `pages.rs` headless pages and consoles; `run/web` serving, the port
+  and a relay round trip; `run/web_relay.rs` who is admitted and gets frames;
+  `run/browser.rs` the opener and the query. A script stands in for a browser.
 - Steps: `breadth.acacia-run`.
 
 ## Entry points
 
-- `cmd_run`, `cmd_run_server`, `cmd_run_plan`, for `acacia-cli`'s run route.
+- `cmd_run`, `cmd_run_server`, `cmd_run_plan`; `CompanionPlan::resolve`.

@@ -29,7 +29,34 @@ public sealed class TestDispatcherTests
         using JsonDocument document = JsonDocument.Parse(response);
         JsonElement descriptor = Assert.Single(document.RootElement.GetProperty("tests").EnumerateArray());
         Assert.Equal("csharp", descriptor.GetProperty("language").GetString());
-        Assert.Equal(JsonValueKind.Null, descriptor.GetProperty("options").GetProperty("fixed_delta").ValueKind);
+        JsonElement options = descriptor.GetProperty("options");
+        Assert.Equal(JsonValueKind.Null, options.GetProperty("fixed_delta").ValueKind);
+        Assert.Equal("", options.GetProperty("plan").GetString());
+        Assert.Equal("", options.GetProperty("instance").GetString());
+    }
+
+    [Fact]
+    public void DiscoveryWritesThePlanAndTheInstanceTheTestTakesThePlaceOf()
+    {
+        using JsonDocument document = Discover(new TestOptions { Plan = "duel", Instance = "client" });
+        JsonElement test = Assert.Single(document.RootElement.GetProperty("tests").EnumerateArray());
+        Assert.Equal("duel", test.GetProperty("options").GetProperty("plan").GetString());
+        Assert.Equal("client", test.GetProperty("options").GetProperty("instance").GetString());
+    }
+
+    [Theory]
+    [InlineData("duel", "")]
+    [InlineData("", "client")]
+    public void APlanWithoutItsInstanceIsRefusedWhenTheTestIsDiscovered(string plan, string instance)
+    {
+        ArgumentException error = Assert.Throws<ArgumentException>(() =>
+            Discover(new TestOptions { Plan = plan, Instance = instance })
+        );
+        Assert.Equal(
+            "A test takes the place of one game of a plan: set both Plan and Instance, or neither "
+                + $"(Plan \"{plan}\", Instance \"{instance}\").",
+            error.Message
+        );
     }
 
     [Fact]
@@ -41,7 +68,7 @@ public sealed class TestDispatcherTests
     }
 
     [Fact]
-    public unsafe void DiscoveryWritesNonFiniteParametersAsNamedLiterals()
+    public void DiscoveryWritesNonFiniteParametersAsNamedLiterals()
     {
         object?[] parameters =
         [
@@ -54,9 +81,21 @@ public sealed class TestDispatcherTests
             1.5,
             2.5f,
         ];
+        using JsonDocument document = Discover(new TestOptions(), parameters);
+        JsonElement descriptor = Assert.Single(document.RootElement.GetProperty("tests").EnumerateArray());
+        Assert.Equal(
+            ["NaN", "Infinity", "-Infinity", "NaN", "Infinity", "-Infinity"],
+            descriptor.GetProperty("parameters").EnumerateArray().Take(6).Select(value => value.GetString())
+        );
+        Assert.Equal(1.5, descriptor.GetProperty("parameters")[6].GetDouble());
+        Assert.Equal(2.5, descriptor.GetProperty("parameters")[7].GetDouble());
+    }
+
+    private static unsafe JsonDocument Discover(TestOptions options, params object?[] parameters)
+    {
         var dispatcher = new TestDispatcher([
             new TestCaseDefinition(
-                new TestDescriptor("case", "case", "tests/Case.cs", 1, new TestOptions(), [], parameters),
+                new TestDescriptor("case", "case", "tests/Case.cs", 1, options, [], parameters),
                 () => throw new InvalidOperationException("Discovery must not construct a fixture.")
             ),
         ]);
@@ -67,13 +106,6 @@ public sealed class TestDispatcherTests
         byte[] response = new byte[required];
         fixed (byte* output = response)
             Assert.Equal(required, dispatcher.Dispatch(0, 0, (nint)output, required));
-        using JsonDocument document = JsonDocument.Parse(response);
-        JsonElement descriptor = Assert.Single(document.RootElement.GetProperty("tests").EnumerateArray());
-        Assert.Equal(
-            ["NaN", "Infinity", "-Infinity", "NaN", "Infinity", "-Infinity"],
-            descriptor.GetProperty("parameters").EnumerateArray().Take(6).Select(value => value.GetString())
-        );
-        Assert.Equal(1.5, descriptor.GetProperty("parameters")[6].GetDouble());
-        Assert.Equal(2.5, descriptor.GetProperty("parameters")[7].GetDouble());
+        return JsonDocument.Parse(response);
     }
 }

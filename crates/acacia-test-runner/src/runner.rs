@@ -1,10 +1,12 @@
 mod case;
+mod games;
 mod phase;
 pub use case::run_image_case;
 mod execution;
 
 use crate::{
     TestBuildRequest, TestImage, TestSuite,
+    plan::{OpenPlans, UnavailablePlans},
     worker::{STARTUP_TIMEOUT, WorkerClient},
 };
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestSessionRequest, TestSessionResponse};
@@ -21,6 +23,7 @@ use std::{
 pub struct TestRunner {
     active: Mutex<BTreeMap<String, Arc<AtomicBool>>>,
     build: Arc<ProjectImageBuilder>,
+    open_plans: OpenPlans,
     build_timeout: Duration,
     nextest_override: Option<PathBuf>,
 }
@@ -29,13 +32,21 @@ type ProjectImageBuilder =
     dyn Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure> + Send + Sync;
 
 impl TestRunner {
-    /// A runner that builds project images with `overrides`, the user
-    /// overrides the entry point read.
+    /// A runner that builds project images, and the other games of a test's
+    /// Play plan, with `overrides`, the user overrides the entry point read.
     #[cfg(feature = "build")]
     pub fn new(overrides: crate::EnvOverrides) -> Self {
+        let game_overrides = overrides.clone();
         Self::with_builder(move |project, request, canceled| {
             crate::project_image(project, request, &overrides, canceled)
         })
+        .with_play_plans(Arc::new(move |project, build_timeout| {
+            Box::new(crate::plan::project::ProjectPlans::new(
+                project,
+                build_timeout,
+                game_overrides.clone(),
+            ))
+        }))
     }
 
     pub fn with_builder(
@@ -44,9 +55,17 @@ impl TestRunner {
         Self {
             active: Mutex::new(BTreeMap::new()),
             build: Arc::new(build),
+            open_plans: Arc::new(|_, _| Box::new(UnavailablePlans)),
             build_timeout: crate::DEFAULT_BUILD_TIMEOUT,
             nextest_override: None,
         }
+    }
+
+    /// Run the other games of a test's Play plan from the plans `open` gives.
+    #[cfg(any(test, feature = "build"))]
+    pub(crate) fn with_play_plans(mut self, open: OpenPlans) -> Self {
+        self.open_plans = open;
+        self
     }
 
     /// Override the pinned `cargo-nextest` executable path used for Cargo script tests.
@@ -178,6 +197,7 @@ fn discover_image(
         STARTUP_TIMEOUT,
         Arc::clone(&canceled),
         Instant::now() + STARTUP_TIMEOUT,
+        &BTreeMap::new(),
     )
     .map_err(infrastructure)?;
     let response = backend.test_session(TestSessionRequest::Discover {

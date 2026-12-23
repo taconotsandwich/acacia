@@ -20,6 +20,8 @@ impl Parse for Options {
                 name.to_string().as_str(),
                 "fixture"
                     | "host"
+                    | "plan"
+                    | "instance"
                     | "presentation"
                     | "requires"
                     | "frame_delta"
@@ -45,7 +47,7 @@ impl Parse for Options {
 impl Options {
     pub fn emit(&self) -> TokenStream {
         let updates = self.0.iter().map(|(name, value)| match name.to_string().as_str() {
-            "fixture" => quote! {
+            "fixture" | "plan" | "instance" => quote! {
                 options.#name = { let value: &str = const { #value }; value.to_owned() };
             },
             "tags" | "requires" => {

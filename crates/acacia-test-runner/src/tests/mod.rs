@@ -187,6 +187,8 @@ fn cancel_all_reaches_discovery_build_and_releases_registration_after_cleanup() 
     assert!(!canceled.load(Ordering::Acquire));
 }
 
+pub(crate) mod fake_games;
+
 #[cfg(unix)]
 mod discovery;
 
@@ -198,5 +200,8 @@ mod build_budget;
 
 #[cfg(unix)]
 mod image_case;
+
+#[cfg(unix)]
+mod plan;
 
 mod nextest;

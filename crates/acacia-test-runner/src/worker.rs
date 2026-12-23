@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     path::Path,
     process::Command,
     sync::{Arc, atomic::AtomicBool},
@@ -37,6 +38,8 @@ impl Lease {
 }
 
 impl WorkerClient {
+    /// Start a worker of `image`. A native one gets `environment` on top of the
+    /// environment of this process.
     pub(crate) fn spawn(
         image: &crate::TestImage,
         device: Option<&str>,
@@ -44,6 +47,7 @@ impl WorkerClient {
         timeout: Duration,
         canceled: Arc<AtomicBool>,
         deadline: Instant,
+        environment: &BTreeMap<String, String>,
     ) -> Result<Self, String> {
         let _span = tracing::info_span!(target: "acacia::test_runner", "test_worker_spawn").entered();
         if canceled.load(std::sync::atomic::Ordering::Acquire) {
@@ -56,7 +60,7 @@ impl WorkerClient {
             crate::TestTarget::Native => {
                 let executable = image.executable.as_ref().ok_or("native image has no executable")?;
                 let mut command = Command::new(executable);
-                command.arg("--project-tests");
+                command.arg("--project-tests").envs(environment);
                 (
                     LineChannel::spawn(&mut command, timeout).map_err(|error| error.to_string())?,
                     Lease::Native,

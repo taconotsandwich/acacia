@@ -24,6 +24,36 @@ fn an_image_case_requires_a_device_target() {
 }
 
 #[test]
+fn an_image_case_that_names_a_plan_is_refused_before_it_takes_a_device() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut planned = descriptor();
+    planned.options.plan = "duel".into();
+    planned.options.instance = "client".into();
+    let image = TestImage {
+        target: TestTarget::Android,
+        ..TestImage::native(directory.path().join("app.apk"))
+    };
+    let artifacts = directory.path().join("artifacts");
+    let result = run_image_case(
+        &image,
+        &planned,
+        "fixture-device",
+        &artifacts,
+        Arc::new(AtomicBool::new(false)),
+    );
+    assert_eq!(result.status, TestStatus::Failed);
+    let [failure] = &*result.failures else {
+        panic!("{:?}", result.failures);
+    };
+    assert_eq!(failure.kind, FailureKind::Capability);
+    assert!(
+        failure.message.contains("with the target native, not android"),
+        "{failure}"
+    );
+    assert!(!artifacts.exists());
+}
+
+#[test]
 fn a_failed_device_install_becomes_a_failed_result_that_names_adb() {
     let directory = tempfile::tempdir().unwrap();
     let adb = directory.path().join("adb");

@@ -13,8 +13,9 @@ Package: none. Zone: tooling.
   evidence retention, baseline upload, contract coverage and the JSON and
   JUnit reports.
 - Builds images only through `acacia-build`, `acacia-import` and
-  `acacia-project` (feature `build`); without it a caller supplies its
-  own builder.
+  `acacia-project`, and the other games of a test's Play plan through
+  `acacia-run` (feature `build`); without it a caller supplies its own
+  builder, and a test that names a plan is refused.
 - Holds no test protocol of its own: requests, responses, descriptors
   and failures are `acacia-test` types.
 
@@ -25,7 +26,8 @@ Package: none. Zone: tooling.
 | `target`, `request` | `TestTarget`, `ParseTestTargetError`, `TestRuntime`, `ParseTestRuntimeError`, `TestSuite`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
 | `nextest` | Exact-version `cargo-nextest` lookup (`tool`, `ACACIA_NEXTEST_PATH`), managed installation on a miss (`install`, version and digests from `.config/nextest.toml` and `.config/dev-tools.toml`), stable `cargo:<manifest>#<binary>#<case>` ids and JSON parsers (`protocol`), and Cargo script test discovery/execution with `--retries 0` and `--no-fail-fast` (`exec`, feature `build`) |
 | `build`, `import_worker` | `project_image`: prepares editor imports, runs host `dev` `[build.native.<id>]` steps once per image, builds `ProjectTestImage::App` for discovery/`App`, `ProjectTestImage::Editor` for `Editor`, and the packaged Player image for `Player`; `import_worker`: installed import worker lookup and `stage_import_worker` |
-| `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`) and how long it waits for one (`src/runner/phase.rs`), `run_image_case` for prebuilt device images |
+| `plan` | The plans a test can name: `check_test` refuses a test that cannot run beside its plan, `ProjectPlans` (`src/plan/project.rs`, feature `build`) runs those of `acacia.toml` through `acacia-run` |
+| `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), the games beside it (`src/runner/games.rs`) and how long it waits for one (`src/runner/phase.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
 | `browser` | `BrowserLease`: the `HeadlessBrowser` of `acacia-web-bundle-server` on the web bundle, which `BrowserServer` serves; its routes under `/__acacia_test/` are the bridge between the worker's socket and the page, and that crate's `PageConsole` gives what the page writes, which it bounds for the whole session |
 | `device` | `DeviceLease`: Android (`adb`) and iOS simulator (`xcrun simctl`) device selection, install, launch, port forwarding, cleanup and a per-device file lock (`src/device/lease.rs`) |
@@ -34,10 +36,11 @@ Package: none. Zone: tooling.
 
 ## Key types
 
-- `TestRunner`: holds the image builder and the cancel flags of active
-  runs. `TestRunner::new` builds with `project_image`;
-  `TestRunner::with_builder` takes any builder, which the unit tests and
-  the CLI's tests use.
+- `TestRunner`: holds the image builder, what opens a project's plans and
+  the cancel flags of active runs. `TestRunner::new` builds with
+  `project_image`; `TestRunner::with_builder` takes any builder.
+- `PlayPlans`, `RunningGames`: the plans of a project and one set of games
+  beside a case, as traits, so the unit tests run fake games.
 - `TestRunRequest`: project, suite (`all`, `cargo`, `engine`), filter,
   tags, ids, host, target, runtime, device, presentation, GPU adapter,
   artifact root, contract catalog and baseline update.
@@ -60,7 +63,9 @@ Package: none. Zone: tooling.
    and `TestHost::App` use the game test image; `TestHost::Editor` and
    `TestHost::Player` each build theirs once per run, only for a selected
    case. The App and Editor builds also build the plugin libraries the
-   image loads. Rust cases on Web fail with `FailureKind::Capability`.
+   image loads. Rust cases on Web and cases that `check_test` refuses fail
+   before that. A case with a plan starts its games first, and its worker
+   gets the launch values of the instance it replaces in its environment.
 4. The case uploads baselines, sends `TestSessionRequest::Start` (an Editor
    case on a native worker names the import worker installed beside the
    running tool, as `acacia build` finds it; a missing one fails only those
@@ -86,16 +91,17 @@ Package: none. Zone: tooling.
    after the caller cancels.
 6. Coverage correlates authored covers claims with passing cases only;
    it does not qualify the catalog's evidence policies.
-7. Starting a worker and loading the project has a fixed limit; a case's
-   `timeout_ms` counts from its first frame and the worker enforces it. The
-   runner gives up only on a frame that never ends, and its failure names
-   the phase, the last frame and the last fixed tick.
-8. A nextest override is strict. Other candidates must report the pin
-   before they can be used. The installer checks the archive's SHA-256,
-   stages the executable under a per-host, per-version cache lock with
-   `write_executable`, so no concurrent spawn holds it open for writing
-   (`ETXTBSY`), and publishes it by rename; offline operation uses an
-   existing exact-version executable.
+7. Starting a worker, with the games of its plan, and loading the project has
+   a fixed limit; a case's `timeout_ms` counts from its first frame and the
+   worker enforces it. The runner gives up only on a frame that never ends,
+   and its failure names the phase, the last frame and the last fixed tick.
+8. A nextest override is strict, and other candidates must report the pin. The
+   installer checks the archive's SHA-256 and publishes the executable by rename
+   under a cache lock, with `write_executable` against `ETXTBSY`.
+9. The builds of a plan's games are shared by a run, the games by nobody:
+   each case starts its own and ends them after its worker. A game that ends
+   first fails the case, before what the worker says, with its last lines.
+   The test's world and presentation stay its own, whatever its instance says.
 
 ## Dependencies
 
@@ -104,14 +110,15 @@ Package: none. Zone: tooling.
   writes), `acacia-file-lock`, `acacia-web-bundle-server` (the page server,
   its headless browser and console), `acacia-download` (nextest archives),
   `acacia-paths` (the installed tools' layout); optional `acacia-asset`,
-  `acacia-build`, `acacia-import`, `acacia-project`, `acacia-gpu-test-support`.
+  `acacia-build`, `acacia-import`, `acacia-project`, `acacia-run` (a plan's
+  other games), `acacia-gpu-test-support`.
 - Dependents: `acacia-cli` (`project_test`) and
   `acacia-target-device-runner`.
 
 ## Features
 
-- `build`: turns on `acacia-build`, `acacia-import` and `acacia-project`,
-  `project_image`, `TestRunner::new` and `stage_import_worker`.
+- `build`: turns on `acacia-build`, `acacia-import`, `acacia-project` and
+  `acacia-run`, `project_image`, `TestRunner::new` and `stage_import_worker`.
 - One feature per engine package, generated from
   `crates/acacia-engine-packages/catalog/packages.toml`, each forwarding
   to `acacia-build`; `acacia-rendering` also adds
@@ -119,28 +126,21 @@ Package: none. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: discovery, execution, build budget, cancellation,
-  evidence, coverage, import worker staging, browser server and device
-  leases over fake `adb` and `xcrun` scripts in `src/device/fixtures/`.
-  `src/tests/nextest_tool.rs` checks archive selection, installation over
-  loopback HTTP, the version pin, and installs beside process starts.
+- `src/tests/`: discovery, execution, build budget, cancellation, evidence,
+  coverage, import worker staging, browser server and device leases over fake
+  `adb` and `xcrun` scripts in `src/device/fixtures/`; `plan.rs` and
+  `games.rs` run cases beside the games of `fake_games.rs`; `nextest_tool.rs`
+  covers the lookup and installation of nextest.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,
   `audio_project`, `video_project`) that build and run real fixture
-  projects. Managed fixtures bring their own SDK pin and MSBuild props.
+  projects; `managed_project` also joins the real server of a plan.
   `examples/video_packaged.rs` prepares packaged video images.
 - Steps: `fast.test-framework-runner`, `fast.test-framework-runner-docs`;
-  the project steps `editor.project-tests-native`,
-  `editor.project-tests-audio-native`, `coreclr.project-tests-managed`,
-  `coreclr.project-tests-managed-editor`,
-  `coreclr.project-tests-audio-managed`,
-  `coreclr.project-tests-audio-timeline`, `player.project-tests-native`,
-  `player.project-tests-coreclr`, `player.project-tests-nativeaot`,
-  `player.project-tests-audio-coreclr`,
-  `player.project-tests-audio-nativeaot`, `web.project-tests-managed`,
-  `web.project-tests-managed-schemes`, `web.project-tests-managed-capture`
-  and `video.packaged-contract`, most by exact test name.
+  the project steps `editor.project-tests-*`, `coreclr.project-tests-*`,
+  `player.project-tests-*`, `web.project-tests-*` and
+  `video.packaged-contract`, most by exact test name.
 
 ## Entry points
 

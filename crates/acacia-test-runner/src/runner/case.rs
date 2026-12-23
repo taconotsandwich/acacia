@@ -1,13 +1,15 @@
-use super::phase::Phase;
+use super::{games::CaseGames, phase::Phase};
 use crate::{
     TestImage, TestTarget,
+    plan::{StartGames, UnavailablePlans, check_test},
     worker::{STARTUP_TIMEOUT, WorkerClient},
 };
 use acacia_test::{
-    FailureKind, TestDescriptor, TestEvent, TestFailure, TestHost, TestResult, TestSessionRequest, TestSessionResponse,
-    TestStatus,
+    FailureKind, TestDescriptor, TestEvent, TestFailure, TestHost, TestLog, TestResult, TestSessionRequest,
+    TestSessionResponse, TestStatus,
 };
 use std::{
+    collections::BTreeMap,
     path::Path,
     sync::{
         Arc,
@@ -20,6 +22,40 @@ use std::{
 /// ends the case between two frames and reports it with its evidence. Only a
 /// frame that never ends takes the runner's limit.
 const REPORT_GRACE: Duration = Duration::from_secs(2);
+
+/// What the run built for a case.
+pub(super) struct CaseSetup<'a> {
+    pub(super) image: &'a TestImage,
+    /// The other games of the case's Play plan.
+    pub(super) games: Option<&'a StartGames>,
+}
+
+/// The log of a case, told line by line as it grows.
+pub(super) struct CaseLog<'a> {
+    id: &'a str,
+    pub(super) lines: Vec<TestLog>,
+    event: &'a mut dyn FnMut(TestEvent),
+}
+
+impl<'a> CaseLog<'a> {
+    pub(super) fn new(id: &'a str, event: &'a mut dyn FnMut(TestEvent)) -> Self {
+        Self {
+            id,
+            lines: Vec::new(),
+            event,
+        }
+    }
+
+    pub(super) fn relay(&mut self, line: TestLog) {
+        (self.event)(TestEvent::Log {
+            id: self.id.to_owned(),
+            frame: line.frame,
+            level: line.level.clone(),
+            message: line.message.clone(),
+        });
+        self.lines.push(line);
+    }
+}
 
 /// Runs one case from a packaged Android or iOS simulator image on the named
 /// device. The device lease is taken and released by the case's worker.
@@ -38,6 +74,12 @@ pub fn run_image_case(
         ));
         return result;
     }
+    if !descriptor.options.plan.is_empty()
+        && let Err(failure) = check_test(&mut UnavailablePlans, &descriptor.options, image.target)
+    {
+        result.failures.push(failure);
+        return result;
+    }
     // A packaged image carries its own project; the empty root only satisfies
     // baseline upload and evidence retention.
     let project = match tempfile::tempdir() {
@@ -51,7 +93,7 @@ pub fn run_image_case(
     request.target = image.target;
     request.device = Some(device.to_owned());
     run_case(
-        image,
+        CaseSetup { image, games: None },
         project.path(),
         descriptor.clone(),
         artifact_root,
@@ -62,7 +104,7 @@ pub fn run_image_case(
 }
 
 pub(super) fn run_case(
-    image: &TestImage,
+    setup: CaseSetup<'_>,
     project: &Path,
     descriptor: TestDescriptor,
     artifacts: &Path,
@@ -86,6 +128,8 @@ pub(super) fn run_case(
         ));
         return result;
     }
+    let mut log = CaseLog::new(&descriptor.id, event);
+    let mut games = CaseGames::default();
     let operation = (|| {
         descriptor
             .validate()
@@ -94,13 +138,23 @@ pub(super) fn run_case(
         let user_data = tempfile::tempdir().map_err(infrastructure)?;
         let timeout = Duration::from_millis(descriptor.options.timeout_ms);
         let mut phase = Phase::begin("starting the test worker", STARTUP_TIMEOUT);
+        let mut environment = BTreeMap::new();
+        if let Some(start) = setup.games {
+            phase.continue_as("starting the other games of the plan");
+            let Some(launch_values) = games.start(start, &phase, &canceled, &mut log)? else {
+                return Ok(());
+            };
+            environment = launch_values;
+            phase.continue_as("starting the test worker");
+        }
         let mut backend = WorkerClient::spawn(
-            image,
+            setup.image,
             request.device.as_deref(),
             request.grant_microphone,
             STARTUP_TIMEOUT.max(timeout + REPORT_GRACE),
             Arc::clone(&canceled),
             phase.deadline(),
+            &environment,
         )
         .map_err(|error| phase.failure(error, &canceled))?;
         let worker_failure = |phase: &Phase, result: &TestResult, failure: TestFailure| {
@@ -146,17 +200,14 @@ pub(super) fn run_case(
             phase = Phase::begin("running the test", timeout).with_grace(REPORT_GRACE);
             backend.set_deadline(phase.deadline());
             let mut cancel_case = false;
+            // The final result repeats the lines the progress brought.
+            let mut worker_lines = 0;
             loop {
                 match response {
                     TestSessionResponse::Progress { state } => {
-                        for log in state.logs {
-                            event(TestEvent::Log {
-                                id: descriptor.id.clone(),
-                                frame: log.frame,
-                                level: log.level.clone(),
-                                message: log.message.clone(),
-                            });
-                            result.logs.push(log);
+                        worker_lines += state.logs.len();
+                        for line in state.logs {
+                            log.relay(line);
                         }
                         result.frames = state.frames;
                         result.fixed_ticks = state.fixed_ticks;
@@ -170,7 +221,8 @@ pub(super) fn run_case(
                         return Err(infrastructure("test worker returned an unexpected case response"));
                     }
                 }
-                if canceled.load(Ordering::Acquire) {
+                games.take_events(result.frames, &mut log);
+                if canceled.load(Ordering::Acquire) || games.failed() {
                     // A responsive worker can run scoped cleanup. Cancellation
                     // while an exchange is blocked is handled by IPC containment.
                     cancel_case = true;
@@ -180,6 +232,7 @@ pub(super) fn run_case(
                     .test_session(TestSessionRequest::Advance)
                     .map_err(|failure| worker_failure(&phase, &result, failure))?;
             }
+            games.end_test(result.frames, &mut log);
             backend.begin_cleanup();
             match backend
                 .test_session(TestSessionRequest::Finish { cancel: cancel_case })
@@ -196,13 +249,8 @@ pub(super) fn run_case(
                             "worker returned a nonterminal result or the wrong case identity",
                         ));
                     }
-                    for log in finished.logs.iter().skip(result.logs.len()) {
-                        event(TestEvent::Log {
-                            id: descriptor.id.clone(),
-                            frame: log.frame,
-                            level: log.level.clone(),
-                            message: log.message.clone(),
-                        });
+                    for line in finished.logs.iter().skip(worker_lines) {
+                        log.relay(line.clone());
                     }
                     result = *finished;
                     backend
@@ -213,17 +261,13 @@ pub(super) fn run_case(
                 _ => Err(infrastructure("test worker omitted its final result")),
             }
         })();
+        // The end of a game can be why the exchange failed, so it is told in that case as well.
+        games.end_test(result.frames, &mut log);
         let shutdown = backend.shutdown();
         // Read after the page is gone and whatever the exchange ended in, so a case that hung or
         // failed still shows what the page said, such as a managed exception it contained.
-        for log in backend.take_browser_console() {
-            event(TestEvent::Log {
-                id: descriptor.id.clone(),
-                frame: log.frame,
-                level: log.level.clone(),
-                message: log.message.clone(),
-            });
-            result.logs.push(log);
+        for line in backend.take_browser_console() {
+            log.relay(line);
         }
         if let Err(failure) = exchange {
             result.failures.push(failure);
@@ -234,6 +278,17 @@ pub(super) fn run_case(
     if let Err(failure) = operation {
         result.failures.push(failure);
     }
+    if let Some(mut failure) = games.stop(result.frames, &mut log) {
+        failure.source = Some(descriptor.source.clone());
+        failure.frame = Some(result.frames);
+        failure.fixed_tick = Some(result.fixed_ticks);
+        if !canceled.load(Ordering::Acquire) {
+            // The worker calls the test cancelled, which the end of the game did.
+            result.failures.retain(|failure| failure.kind != FailureKind::Canceled);
+        }
+        result.failures.insert(0, failure);
+    }
+    result.logs = log.lines;
     if !result.passed() && canceled.load(Ordering::Acquire) {
         result
             .failures

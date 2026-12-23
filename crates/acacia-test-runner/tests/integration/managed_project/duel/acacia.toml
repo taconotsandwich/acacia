@@ -1,0 +1,24 @@
+[project]
+name = "duel-test-project"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-script-cs", "acacia-networking"]
+
+[build]
+startup_world = "assets/worlds/duel.acacia"
+
+[scripting]
+entry_assembly = "DuelTestProject"
+
+[[plans.duel.instance]]
+name = "server"
+role = "server"
+launch = { "net.listen" = "quic://127.0.0.1:0", "net.quic.identity" = "dev" }
+
+[[plans.duel.instance]]
+name = "client"
+launch = { "net.connect" = "{server:net.bound.quic}", "net.quic.trust" = "pin:{server:net.quic.pin}" }

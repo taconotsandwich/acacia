@@ -17,6 +17,8 @@ fn discovery_metadata_defaults_to_a_bounded_headless_application() {
     assert_eq!(test.options.presentation, TestPresentation::Headless);
     assert_eq!(test.options.frame_delta, 1.0 / 60.0);
     assert_eq!(test.options.fixed_delta, None);
+    assert_eq!(test.options.plan, "");
+    assert_eq!(test.options.instance, "");
     assert!(test.options.max_frames > 0 && test.options.timeout_ms > 0);
     assert!(test.parameters.is_empty());
     assert!(serde_json::from_value::<TestOptions>(json!({"unknown_option": 1})).is_err());
@@ -88,6 +90,41 @@ fn invalid_clock_and_budget_metadata_is_rejected_before_execution() {
     test.options = TestOptions::default();
     test.id = " ".into();
     assert_eq!(test.validate(), Err(TestDescriptorError::EmptyIdentity));
+}
+
+#[test]
+fn a_test_names_a_plan_and_its_instance_together_or_neither() {
+    let mut test = descriptor();
+    test.options.plan = "duel".into();
+    test.options.instance = "client".into();
+    test.validate().unwrap();
+    let encoded = serde_json::to_value(&test).unwrap();
+    assert_eq!(encoded["options"]["plan"], "duel");
+    assert_eq!(encoded["options"]["instance"], "client");
+    assert_eq!(serde_json::from_value::<TestDescriptor>(encoded).unwrap(), test);
+
+    for (plan, instance) in [("duel", ""), ("", "client")] {
+        test.options.plan = plan.into();
+        test.options.instance = instance.into();
+        let error = test.validate().unwrap_err();
+        assert_eq!(
+            error,
+            TestDescriptorError::InvalidOptions {
+                id: "movement::walk".into(),
+                source: TestOptionsError::IncompletePlan {
+                    plan: plan.into(),
+                    instance: instance.into(),
+                },
+            }
+        );
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "movement::walk: a test takes the place of one game of a plan: set both `plan` and `instance`, or \
+                 neither (plan `{plan}`, instance `{instance}`)"
+            )
+        );
+    }
 }
 
 #[test]
