@@ -46,10 +46,13 @@ uuid.workspace = true
 
 [dev-dependencies]
 # The lookup tests run a script context in a `ScriptHarness`; the self edge
-# turns `native-scripts` on for test builds.
+# turns `native-scripts` on for test builds, `assets` gives the context the
+# host asset table its clips resolve through, and `authoring` the TOML catalog
+# that files them.
 acacia-animation2d = { path = ".", features = ["native-scripts"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
-acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "assets"] }
 glam.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 

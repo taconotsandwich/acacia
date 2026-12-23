@@ -191,7 +191,7 @@ fn shown_row(
     (
         Some(animator.animation().id()),
         Some(animator.time()),
-        animator.progress(),
+        animator.resolved_progress(),
         phase,
     )
 }

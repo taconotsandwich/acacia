@@ -32,7 +32,7 @@ pub mod plugin;
 
 #[cfg(feature = "render")]
 pub use animator::{
-    Animator2D, Animator2DFinishedEvent, SpritePlayOptions, SpriteReplacement, animator_2d_tick_system,
+    Animator2D, Animator2DFinishedEvent, SpritePlayError, SpritePlayOptions, SpriteReplacement, animator_2d_tick_system,
 };
 pub use clip::{
     ClipPlaybackCursor, ClipTiming, FrameOffsetsError, PlaybackDirection, PlaybackStep, SpriteAnimationClip,

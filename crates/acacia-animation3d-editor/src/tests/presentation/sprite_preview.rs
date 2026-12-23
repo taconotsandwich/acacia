@@ -65,7 +65,7 @@ fn begun(view: &AnimationPanelView) -> Player {
 }
 
 fn frame(player: &Player) -> usize {
-    player.run.animator().current_frame().unwrap()
+    acacia_animation2d::engine::animator_current_frame(&player.run.animator()).unwrap()
 }
 
 fn current(player: &Player) -> PlaybackHandle {

@@ -264,12 +264,15 @@ impl Player {
 
     fn shown(&self) -> (Option<usize>, bool) {
         let animator = self.run.animator();
-        (animator.current_frame(), animator.is_playing())
+        (
+            acacia_animation2d::engine::animator_current_frame(&animator),
+            animator.is_playing(),
+        )
     }
 
     /// Where the current frame starts on the panel's timeline.
     pub(crate) fn playhead(&self) -> Option<f32> {
-        let frame = self.run.animator().current_frame()?;
+        let frame = acacia_animation2d::engine::animator_current_frame(&self.run.animator())?;
         Some(self.timing.frame_start(frame))
     }
 
@@ -299,7 +302,7 @@ impl Player {
             };
         }
         let animator = self.run.animator();
-        let frame = animator.current_frame();
+        let frame = acacia_animation2d::engine::animator_current_frame(&animator);
         let key = frame.and_then(|frame| animation_keys(panel).nth(frame));
         let clip = acacia_animation2d::engine::animator_animation(&animator).get();
         let total_label = clip.map_or_else(String::new, |clip| match clip.playback_duration() {

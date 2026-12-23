@@ -61,7 +61,7 @@ impl Scene {
     }
 
     fn play(&mut self, clip: Handle<SpriteAnimationClip>, owner: u64) -> PlaybackHandle {
-        self.animator().play_owned(
+        self.animator().play_owned_handle(
             clip,
             SpritePlayOptions {
                 owner: acacia_core::engine::playback_owner_from_raw(owner),
@@ -157,7 +157,7 @@ fn a_paused_play_reads_as_paused() {
 fn a_direct_play_reads_under_the_invalid_handle() {
     let first = clip(0);
     let mut scene = scene(first.clone());
-    scene.animator().play(first.clone());
+    scene.animator().play_handle(first.clone());
     scene.tick(1);
 
     let rows = scene.rows();
