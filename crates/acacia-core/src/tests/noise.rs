@@ -5,7 +5,10 @@ use alloc::vec::Vec;
 use super::*;
 
 /// The samples C# replays too (`NoiseTests` in `dotnet/Acacia/Engine/Tests`).
-const PINNED: &str = include_str!("../../../../testdata/mathematics/noise.tsv");
+fn shared_values() -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/mathematics/noise.tsv");
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+}
 
 fn sample(function: &str, point: &[f32], octaves: u32, seed: u32) -> String {
     let value = match function {
@@ -20,8 +23,9 @@ fn sample(function: &str, point: &[f32], octaves: u32, seed: u32) -> String {
 
 #[test]
 fn samples_match_the_pinned_values_shared_with_csharp() {
+    let pinned = shared_values();
     let mut checked = 0;
-    for line in PINNED.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
+    for line in pinned.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
         let columns: Vec<&str> = line.split('\t').collect();
         let point: Vec<f32> = columns[1].split(',').map(|part| part.parse().unwrap()).collect();
         let octaves = columns[2].parse().unwrap();

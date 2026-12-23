@@ -5,7 +5,10 @@ use alloc::vec::Vec;
 use super::*;
 
 /// The draws C# replays too (`RandomTests` in `dotnet/Acacia/Engine/Tests`).
-const PINNED: &str = include_str!("../../../../testdata/mathematics/random.tsv");
+fn shared_values() -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/mathematics/random.tsv");
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+}
 
 fn bits(values: &[f32]) -> String {
     values
@@ -38,9 +41,10 @@ fn draw(random: &mut Random, name: &str, arguments: &str) -> String {
 
 #[test]
 fn draws_match_the_pinned_sequence_shared_with_csharp() {
+    let pinned = shared_values();
     let mut random = None;
     let mut checked = 0;
-    for line in PINNED.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
+    for line in pinned.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
         let columns: Vec<&str> = line.split('\t').collect();
         if columns[0] == "seed" {
             random = Some(Random::new(u64::from_str_radix(columns[1], 16).unwrap()));
