@@ -94,11 +94,14 @@ Package: none. Zone: tooling.
    residue, a sorted depth-first walk reports one cycle in it.
 9. A package name is one plain path segment (`validate_package_name`):
    ASCII letters, digits, `-`, `_` and `.`, never starting with a dot and
-   never a Windows device name such as `NUL` or `nul.txt`. Manifests check
-   their own and their dependencies' names; `Lockfile::from_toml` checks
-   every entry's name and dependencies, and that its commit is a full SHA
-   of 40 or 64 hex digits, since the commit reaches `git archive` as a
-   revision.
+   never a Windows device name such as `NUL` or `nul.txt`. It is checked
+   wherever a name enters: manifests check their own and their
+   dependencies' names, `Lockfile::from_toml` every entry's name and
+   dependencies, and every `Checkout` and `GitCache` method the name it is
+   given, before it builds a path or takes a lock. So every path built
+   from a name stays under its root. A commit reaches `git archive` as a
+   revision, so `Lockfile::from_toml` and `Checkout::checkout` accept only
+   a full SHA of 40 or 64 hex digits (`is_full_commit_sha`).
 
 ## Dependencies
 

@@ -15,11 +15,10 @@ fn failed_revision_keeps_the_published_readonly_checkout() {
     let published = checkout
         .checkout(&cache, "test-pkg", bare.to_str().unwrap(), &sha)
         .unwrap();
-    assert!(
-        checkout
-            .checkout(&cache, "test-pkg", bare.to_str().unwrap(), "missing-revision")
-            .is_err()
-    );
+    assert!(matches!(
+        checkout.checkout(&cache, "test-pkg", bare.to_str().unwrap(), MISSING_COMMIT),
+        Err(PkgError::CommitNotFound { .. })
+    ));
     assert!(checkout.verify("test-pkg", &sha));
     assert_eq!(
         std::fs::read_to_string(published.join("assets/test.txt")).unwrap(),
@@ -39,7 +38,7 @@ fn checkout_lock_and_idempotent_path_honor_cancellation() {
     let dir = tempfile::tempdir().unwrap();
     let checkout = Checkout::new(dir.path());
     let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
-    let _held = cache.control.lock(&checkout.lock_path("test-pkg")).unwrap();
+    let _held = cache.control.lock(&checkout.lock_path("test-pkg").unwrap()).unwrap();
     for canceled in [false, true] {
         let controlled = GitCache::with_dir(cache.cache_dir().into())
             .unwrap()
@@ -48,7 +47,7 @@ fn checkout_lock_and_idempotent_path_honor_cancellation() {
                 cancellation: Some(Arc::new(AtomicBool::new(canceled))),
             });
         let PkgError::Process(error) = checkout
-            .checkout(&controlled, "test-pkg", "unused", "unused")
+            .checkout(&controlled, "test-pkg", "unused", MISSING_COMMIT)
             .unwrap_err()
         else {
             panic!("lost control failure")
@@ -62,7 +61,7 @@ fn checkout_lock_and_idempotent_path_honor_cancellation() {
             }
         );
         assert!(error.cleanup_complete);
-        assert!(!checkout.checkout_dir("test-pkg").exists());
+        assert!(!checkout.checkout_dir("test-pkg").unwrap().exists());
     }
     drop(_held);
     let (bare, sha) = create_bare_fixture(dir.path());

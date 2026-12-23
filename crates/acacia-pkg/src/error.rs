@@ -60,6 +60,16 @@ pub enum PkgError {
     #[error("commit {commit} not found for package `{name}`")]
     CommitNotFound { name: String, commit: String },
 
+    #[error("invalid package name `{name}`: {source}")]
+    InvalidPackageName {
+        name: String,
+        #[source]
+        source: crate::manifest::PackageNameError,
+    },
+
+    #[error("commit `{commit}` of package `{name}` is not a full SHA of 40 or 64 hex digits")]
+    InvalidCommit { name: String, commit: String },
+
     #[error(transparent)]
     IO(#[from] std::io::Error),
 }

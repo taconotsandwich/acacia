@@ -154,6 +154,14 @@ pub fn validate_package_name(name: &str) -> Result<(), PackageNameError> {
     Ok(())
 }
 
+/// `validate_package_name` for the code that builds a path from a name.
+pub(crate) fn require_package_name(name: &str) -> Result<(), PkgError> {
+    validate_package_name(name).map_err(|source| PkgError::InvalidPackageName {
+        name: name.to_string(),
+        source,
+    })
+}
+
 fn validate_required(value: &str, field: &str, path: &Path) -> Result<(), PkgError> {
     if value.trim().is_empty() {
         return Err(invalid_manifest(path, format!("{field} must not be empty")));

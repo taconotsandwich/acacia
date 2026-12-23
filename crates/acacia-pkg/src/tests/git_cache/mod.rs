@@ -144,3 +144,37 @@ fn resolve_nonexistent_ref_fails() {
     let result = cache.resolve_ref("test-pkg", bare.to_str().unwrap(), "nonexistent-ref");
     assert!(result.is_err());
 }
+
+fn entries(dir: &Path) -> Vec<std::ffi::OsString> {
+    let mut names: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn every_method_refuses_a_name_that_leaves_the_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let bare = create_bare_fixture(dir.path());
+    let url = bare.to_str().unwrap();
+    let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
+    let before = entries(dir.path());
+    let absolute = dir.path().join("outside");
+    for name in ["../outside", absolute.to_str().unwrap(), "..", ".hidden", "con"] {
+        for result in [
+            cache.ensure_cloned(name, url).map(drop),
+            cache.list_tags(name, url).map(drop),
+            cache.resolve_ref(name, url, "v1.0.0").map(drop),
+            cache.read_file_at_commit(name, url, "v1.0.0", "package.toml").map(drop),
+        ] {
+            assert!(
+                matches!(&result, Err(PkgError::InvalidPackageName { name: refused, .. }) if refused == name),
+                "{name}: {result:?}"
+            );
+        }
+    }
+    assert!(!cache.cache_dir().exists());
+    assert_eq!(entries(dir.path()), before);
+}

@@ -5,6 +5,7 @@ use acacia_paths::AcaciaPaths;
 
 use crate::control::PackageControl;
 use crate::error::PkgError;
+use crate::manifest::require_package_name;
 
 /// Build a `git` command pre-authorized to operate inside the bare clones this
 /// cache owns. Without `-c safe.bareRepository=all`, a host or CI git config of
@@ -48,14 +49,17 @@ impl GitCache {
         self
     }
 
-    fn repo_dir(&self, name: &str, url: &str) -> PathBuf {
+    fn repo_dir(&self, name: &str, url: &str) -> Result<PathBuf, PkgError> {
+        require_package_name(name)?;
         let hash = simple_hash(url);
-        self.cache_dir.join(format!("{name}-{hash}"))
+        Ok(self.cache_dir.join(format!("{name}-{hash}")))
     }
 
     /// Ensure a bare clone exists for the given package URL. Fetches if already present.
+    /// Refuses a name `validate_package_name` refuses, as every method that
+    /// reaches a clone through it does, so no clone lands outside the cache.
     pub fn ensure_cloned(&self, name: &str, url: &str) -> Result<PathBuf, PkgError> {
-        let dir = self.repo_dir(name, url);
+        let dir = self.repo_dir(name, url)?;
         let _lock = self.control.lock(&dir.with_extension("lock"))?;
         if dir.exists() {
             let output = self.control.run(
