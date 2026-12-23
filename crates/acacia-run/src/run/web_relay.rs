@@ -5,7 +5,7 @@ use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -24,61 +24,110 @@ const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 pub(super) const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_PENDING_FRAMES: usize = 256;
 
+/// The two ends of the relay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Side {
+    Player,
+    Client,
+}
+
+/// The connection that gets the frames for one side.
+struct Peer {
+    id: u64,
+    frames: Sender<Vec<u8>>,
+}
+
+#[derive(Default)]
 struct RelayHub {
-    player_tx: Option<Sender<Vec<u8>>>,
-    client_tx: Option<Sender<Vec<u8>>>,
+    player: Option<Peer>,
+    client: Option<Peer>,
+    /// The id of the last connection attached to either side.
+    last_id: u64,
     pending_to_player: VecDeque<Vec<u8>>,
 }
 
 impl RelayHub {
-    fn new() -> Self {
-        Self {
-            player_tx: None,
-            client_tx: None,
-            pending_to_player: VecDeque::new(),
+    fn peer(&mut self, side: Side) -> &mut Option<Peer> {
+        match side {
+            Side::Player => &mut self.player,
+            Side::Client => &mut self.client,
         }
     }
 
-    fn attach_player(&mut self, tx: Sender<Vec<u8>>) {
-        while let Some(frame) = self.pending_to_player.pop_front() {
-            if tx.send(frame).is_err() {
-                return;
+    /// Give the frames for `side` to a new connection, in place of the one
+    /// that got them. The result is the id that detaches it.
+    fn attach(&mut self, side: Side, frames: Sender<Vec<u8>>) -> u64 {
+        if side == Side::Player {
+            for frame in self.pending_to_player.drain(..) {
+                let _ = frames.send(frame);
             }
         }
-        self.player_tx = Some(tx);
+        self.last_id += 1;
+        let id = self.last_id;
+        *self.peer(side) = Some(Peer { id, frames });
+        id
     }
 
-    fn detach_player(&mut self) {
-        self.player_tx = None;
+    /// Detach the connection `id`, unless a newer one has taken its place.
+    fn detach(&mut self, side: Side, id: u64) {
+        self.peer(side).take_if(|peer| peer.id == id);
     }
 
-    fn attach_client(&mut self, tx: Sender<Vec<u8>>) {
-        self.client_tx = Some(tx);
-    }
-
-    fn detach_client(&mut self) {
-        self.client_tx = None;
-    }
-
-    fn forward_to_player(&mut self, frame: Vec<u8>) {
-        if let Some(tx) = &self.player_tx {
-            if tx.send(frame.clone()).is_ok() {
-                return;
-            }
-            self.player_tx = None;
-        }
-        if self.pending_to_player.len() < MAX_PENDING_FRAMES {
+    /// Send `frame` to `side`. One for a player that is not connected waits
+    /// for it, one for a client is dropped.
+    fn forward(&mut self, side: Side, frame: Vec<u8>) {
+        let undelivered = match self.peer(side) {
+            Some(peer) => peer.frames.send(frame).err().map(|error| error.0),
+            None => Some(frame),
+        };
+        if let Some(frame) = undelivered
+            && side == Side::Player
+            && self.pending_to_player.len() < MAX_PENDING_FRAMES
+        {
             self.pending_to_player.push_back(frame);
         }
     }
+}
 
-    fn forward_to_client(&mut self, frame: Vec<u8>) {
-        if let Some(tx) = &self.client_tx
-            && tx.send(frame).is_err()
-        {
-            self.client_tx = None;
+/// A connection's place in the hub, which it leaves when this is dropped. A
+/// newer connection of the same side takes the place, and `frames` ends then.
+struct Attachment {
+    hub: Arc<Mutex<RelayHub>>,
+    side: Side,
+    id: u64,
+    frames: Receiver<Vec<u8>>,
+}
+
+impl Attachment {
+    fn new(hub: &Arc<Mutex<RelayHub>>, side: Side) -> Self {
+        let (sender, frames) = mpsc::channel();
+        let id = lock(hub).attach(side, sender);
+        Self {
+            hub: Arc::clone(hub),
+            side,
+            id,
+            frames,
         }
     }
+
+    /// Send `frame` to the other side.
+    fn forward(&self, frame: Vec<u8>) {
+        let other = match self.side {
+            Side::Player => Side::Client,
+            Side::Client => Side::Player,
+        };
+        lock(&self.hub).forward(other, frame);
+    }
+}
+
+impl Drop for Attachment {
+    fn drop(&mut self) {
+        lock(&self.hub).detach(self.side, self.id);
+    }
+}
+
+fn lock(hub: &Mutex<RelayHub>) -> MutexGuard<'_, RelayHub> {
+    hub.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Hosts an authenticated WebSocket relay between the browser WASM player (`/__acacia/inspect/player`)
@@ -102,7 +151,7 @@ impl WebInspectRelay {
         let relay = Arc::new(Self {
             local_addr,
             token: config.token,
-            hub: Arc::new(Mutex::new(RelayHub::new())),
+            hub: Arc::default(),
             stop: Arc::new(AtomicBool::new(false)),
             workers: Mutex::new(Vec::new()),
         });
@@ -302,38 +351,25 @@ fn pump_client_peer(mut peer: ClientPeer, relay: Arc<WebInspectRelay>) {
     let _ = tcp_ref.set_read_timeout(Some(POLL_TICK));
     let _ = tcp_ref.set_write_timeout(Some(WRITE_TIMEOUT));
 
-    let (tx, rx): (Sender<Vec<u8>>, Receiver<Vec<u8>>) = mpsc::channel();
-    relay.hub.lock().unwrap_or_else(|e| e.into_inner()).attach_client(tx);
-
+    let attachment = Attachment::new(&relay.hub, Side::Client);
     while !relay.stop.load(Ordering::Relaxed) {
         loop {
-            match rx.try_recv() {
+            match attachment.frames.try_recv() {
                 Ok(frame) => {
                     if send_client_frame(&mut peer, &frame).is_err() {
-                        relay.hub.lock().unwrap_or_else(|e| e.into_inner()).detach_client();
                         return;
                     }
                 }
                 Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => {
-                    relay.hub.lock().unwrap_or_else(|e| e.into_inner()).detach_client();
-                    return;
-                }
+                Err(TryRecvError::Disconnected) => return,
             }
         }
         match poll_client_frame(&mut peer) {
-            Ok(Some(frame)) => {
-                relay
-                    .hub
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .forward_to_player(frame);
-            }
+            Ok(Some(frame)) => attachment.forward(frame),
             Ok(None) => {}
-            Err(_) => break,
+            Err(_) => return,
         }
     }
-    relay.hub.lock().unwrap_or_else(|e| e.into_inner()).detach_client();
 }
 
 fn send_client_frame(peer: &mut ClientPeer, frame: &[u8]) -> Result<(), RemoteWireError> {
@@ -394,38 +430,25 @@ fn pump_player_ws(mut socket: WebSocket<ReplayStream>, relay: Arc<WebInspectRela
     let _ = socket.get_ref().get_ref().set_read_timeout(Some(POLL_TICK));
     let _ = socket.get_ref().get_ref().set_write_timeout(Some(WRITE_TIMEOUT));
 
-    let (tx, rx): (Sender<Vec<u8>>, Receiver<Vec<u8>>) = mpsc::channel();
-    relay.hub.lock().unwrap_or_else(|e| e.into_inner()).attach_player(tx);
-
+    let attachment = Attachment::new(&relay.hub, Side::Player);
     while !relay.stop.load(Ordering::Relaxed) {
         loop {
-            match rx.try_recv() {
+            match attachment.frames.try_recv() {
                 Ok(frame) => {
                     if socket.send(Message::Binary(frame.into())).is_err() {
-                        relay.hub.lock().unwrap_or_else(|e| e.into_inner()).detach_player();
                         return;
                     }
                 }
                 Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => {
-                    relay.hub.lock().unwrap_or_else(|e| e.into_inner()).detach_player();
-                    return;
-                }
+                Err(TryRecvError::Disconnected) => return,
             }
         }
         match poll_ws_frame(&mut socket) {
-            Ok(Some(frame)) => {
-                relay
-                    .hub
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .forward_to_client(frame);
-            }
+            Ok(Some(frame)) => attachment.forward(frame),
             Ok(None) => {}
-            Err(_) => break,
+            Err(_) => return,
         }
     }
-    relay.hub.lock().unwrap_or_else(|e| e.into_inner()).detach_player();
 }
 
 fn poll_ws_frame<S: Read + Write>(socket: &mut WebSocket<S>) -> Result<Option<Vec<u8>>, RemoteWireError> {
@@ -470,3 +493,7 @@ fn poll_ws_frame<S: Read + Write>(socket: &mut WebSocket<S>) -> Result<Option<Ve
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/run/web_relay.rs"]
+mod tests;

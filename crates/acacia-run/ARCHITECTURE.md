@@ -57,10 +57,12 @@ Package: none. Zone: tooling.
 - `WebInspectRelay`: bridges the browser player's WebSocket at
   `/__acacia/inspect/player` and native `RemoteInspectionClient` peers,
   over raw TCP on the inspect address or WebSocket at
-  `/__acacia/inspect/client`. It forwards frames without reading them.
-  The page's address sets the player's launch values `inspect.connect` and
-  `inspect.token`, and the handshake runs end to end. Frames for a player
-  not connected wait in a queue of at most `MAX_PENDING_FRAMES`.
+  `/__acacia/inspect/client`. It forwards frames without reading them, to
+  the newest player and the newest client; one that leaves detaches only
+  itself. The page's address sets the player's launch values
+  `inspect.connect` and `inspect.token`, and the handshake runs end to end.
+  Frames for a player not connected wait in a queue of at most
+  `MAX_PENDING_FRAMES`.
 
 ## Flow
 
@@ -138,7 +140,8 @@ one that ended without a value another waits for.
   `supervisor.rs` runs plans of shell scripts; `src/tests/run/web`
   covers serving until cancelled, the port, browser launch commands, the
   upgrades the relay takes, and a relay round trip between a fake player
-  and TCP and WebSocket clients.
+  and TCP and WebSocket clients; `src/tests/run/web_relay.rs` covers which
+  connection gets the frames.
 - Steps: `breadth.acacia-run`.
 
 ## Entry points
