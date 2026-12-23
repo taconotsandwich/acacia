@@ -1,8 +1,12 @@
 use std::path::PathBuf;
 #[cfg(any(feature = "build", test))]
-use std::{fs, path::Path};
+use std::{fs, io, path::Path};
 
+#[cfg(any(feature = "build", test))]
+use acacia_file_lock::FileLock;
 use acacia_paths::install::{InstallLayout, Tool};
+#[cfg(any(feature = "build", test))]
+use acacia_process_supervisor::write_executable;
 
 /// The import worker the running tool ships, where `acacia build` finds it.
 pub(crate) fn installed() -> Result<PathBuf, String> {
@@ -24,29 +28,32 @@ pub fn stage_import_worker() {
     stage_import_worker_to(&source, &destination);
 }
 
+/// Leaves a worker with the same bytes in place. A starting worker hashes its
+/// own executable, which fails once the file is replaced, and a test running
+/// beside this one may be starting the staged worker. The lock lets one caller
+/// at a time look and replace, across threads and processes.
 #[cfg(any(feature = "build", test))]
 fn stage_import_worker_to(source: &Path, destination: &Path) {
-    // Copying a file onto itself truncates the target before reading from it.
-    if destination.exists()
-        && let (Ok(source_canonical), Ok(destination_canonical)) =
-            (fs::canonicalize(source), fs::canonicalize(destination))
-        && source_canonical == destination_canonical
-    {
-        return;
-    }
-    // Stage through a sibling temp file and rename so concurrent test
-    // processes never observe a half-written worker executable.
+    let failed = |error: io::Error| -> ! { panic!("stage import worker {}: {error}", source.display()) };
     let parent = destination
         .parent()
         .expect("import worker destination has a parent directory");
-    let staging = parent.join(format!(".acacia-import-worker-{}.tmp", uuid::Uuid::new_v4()));
-    if let Err(error) = fs::copy(source, &staging) {
-        let _ = fs::remove_file(&staging);
-        panic!("stage import worker {}: {error}", source.display());
+    let worker = fs::read(source).unwrap_or_else(|error| failed(error));
+    let _staging = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(parent.join(".acacia-import-worker.lock"))
+        .and_then(FileLock::lock)
+        .unwrap_or_else(|error| failed(error));
+    if fs::read(destination).is_ok_and(|staged| staged == worker) {
+        return;
     }
-    if let Err(error) = fs::rename(&staging, destination) {
+    let staging = parent.join(format!(".acacia-import-worker-{}.tmp", uuid::Uuid::new_v4()));
+    let written = write_executable(&staging, worker.as_slice()).and_then(|()| fs::rename(&staging, destination));
+    if let Err(error) = written {
         let _ = fs::remove_file(&staging);
-        panic!("stage import worker {}: {error}", source.display());
+        failed(error);
     }
 }
 

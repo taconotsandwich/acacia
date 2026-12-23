@@ -1,3 +1,9 @@
+use std::{
+    sync::Barrier,
+    thread,
+    time::{Duration, SystemTime},
+};
+
 use super::*;
 
 #[test]
@@ -32,15 +38,72 @@ fn staging_to_different_path_copies_bytes() {
     assert_eq!(fs::read(&destination).unwrap(), updated);
 }
 
+#[test]
+fn staging_the_same_bytes_again_keeps_the_staged_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("source-worker");
+    let destination = directory.path().join("staged-worker");
+    fs::write(&source, b"import-worker-bytes").unwrap();
+    stage_import_worker_to(&source, &destination);
+    let staged_at = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    fs::File::options()
+        .write(true)
+        .open(&destination)
+        .unwrap()
+        .set_modified(staged_at)
+        .unwrap();
+
+    stage_import_worker_to(&source, &destination);
+
+    assert_eq!(fs::metadata(&destination).unwrap().modified().unwrap(), staged_at);
+}
+
+#[test]
+fn callers_staging_together_all_find_the_one_file_the_first_staged() {
+    const CALLERS: usize = 8;
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("source-worker");
+    let destination = directory.path().join("staged-worker");
+    fs::write(&source, vec![7; 1 << 20]).unwrap();
+    let start = Barrier::new(CALLERS);
+
+    let found: Vec<_> = thread::scope(|scope| {
+        let callers: Vec<_> = (0..CALLERS)
+            .map(|_| {
+                scope.spawn(|| {
+                    start.wait();
+                    stage_import_worker_to(&source, &destination);
+                    fs::metadata(&destination).unwrap().modified().unwrap()
+                })
+            })
+            .collect();
+        callers.into_iter().map(|caller| caller.join().unwrap()).collect()
+    });
+
+    assert_eq!(found, vec![found[0]; CALLERS]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_staged_worker_can_be_run() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("source-worker");
+    let destination = directory.path().join("staged-worker");
+    fs::write(&source, b"import-worker-bytes").unwrap();
+
+    stage_import_worker_to(&source, &destination);
+
+    assert_eq!(fs::metadata(&destination).unwrap().permissions().mode() & 0o777, 0o755);
+}
+
 /// Runs `stage_import_worker` in a child of this test binary, with the fixture
 /// worker path set to `source` or removed, and returns the child's stderr. Each
 /// child stops before it writes beside the test executable.
 #[cfg(feature = "build")]
 fn staging_child_stderr(source: Option<&Path>) -> String {
-    use std::{
-        process::Command,
-        time::{Duration, Instant},
-    };
+    use std::{process::Command, time::Instant};
 
     let mut command = Command::new(std::env::current_exe().unwrap());
     command.args([
