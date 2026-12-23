@@ -30,15 +30,6 @@ internal static class EnumGuards
     internal static bool TryGetDeclared<TEnum>(string name, out TEnum value)
         where TEnum : struct, Enum => DefinedValues<TEnum>.ByName.TryGetValue(name, out value);
 
-    internal static void ThrowIfUndefinedFlags<TEnum>(TEnum value, TEnum validMask, string paramName)
-        where TEnum : struct, Enum
-    {
-        ulong raw = Convert.ToUInt64(value);
-        ulong mask = Convert.ToUInt64(validMask);
-        if (raw == 0 || (raw & ~mask) != 0)
-            throw new ArgumentOutOfRangeException(paramName, value, $"Unknown {typeof(TEnum).Name} flag value.");
-    }
-
     // Enum.IsDefined looks the declared constants up in reflection data that the runtime holds
     // only weakly, so the first call after each garbage collection rebuilds that data and
     // allocates, on per-callback paths too. This table lives as long as the process.

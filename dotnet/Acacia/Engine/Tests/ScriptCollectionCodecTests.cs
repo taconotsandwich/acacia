@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -55,6 +56,30 @@ public sealed class ScriptCollectionCodecTests
         AssertRoundTrip(15, (ushort)60_000);
         AssertRoundTrip(16, '\ud83d');
         AssertRoundTrip(5, ShortEnum.Negative);
+    }
+
+    [Fact]
+    public void ValueCodecs_StoreEngineMasksAsTheirUint()
+    {
+        AssertMaskElement(new Rendering.RenderLayerMask(0x8000_0005u));
+        AssertMaskElement(new Physics.PhysicsLayerMask(6u));
+        AssertMaskElement(new Zones.ZoneLayerMask(uint.MaxValue));
+        Assert.Throws<InvalidOperationException>(() =>
+            ScriptCollectionCodec<Rendering.RenderLayerMask>.CreateValue(ScriptFieldTagContract.I32)
+        );
+
+        static void AssertMaskElement<TMask>(TMask mask)
+            where TMask : struct
+        {
+            uint bits = (uint)typeof(TMask).GetProperty("Value")!.GetValue(mask)!;
+            ScriptCollectionCodec<TMask> codec = ScriptCollectionCodec<TMask>.CreateValue(ScriptFieldTagContract.U32);
+            byte[] encoded = codec.Encode(mask);
+            Assert.Equal(bits, BinaryPrimitives.ReadUInt32LittleEndian(encoded));
+            Assert.Equal(mask, codec.Decode(encoded));
+
+            Assert.Equal(bits, U32MaskFields.ToBits(mask));
+            Assert.Equal(mask, U32MaskFields.FromBits(typeof(TMask), bits));
+        }
     }
 
     [Fact]

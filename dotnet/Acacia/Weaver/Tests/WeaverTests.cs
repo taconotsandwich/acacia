@@ -323,27 +323,41 @@ public sealed partial class WeaverTests
         return root.ToJsonString();
     }
 
-    private static string GenericClosedReferenceManifest()
+    private static string GenericClosedReferenceManifest() =>
+        GenericReferenceManifest(("System.Int32", 1, 4, 4), ("System.Int64", 4, 8, 8));
+
+    /// <summary>
+    /// The reference manifest of <c>GenericReferencePayload</c> closed over each argument,
+    /// whose <c>Value</c> field has that argument's tag, size and alignment.
+    /// </summary>
+    private static string GenericReferenceManifest(
+        params (string Argument, byte Tag, int Size, int Align)[] constructions
+    )
     {
-        const string intType = "Acacia.Weaver.TestFixtures.GenericReferencePayload<System.Int32>";
-        const string longType = "Acacia.Weaver.TestFixtures.GenericReferencePayload<System.Int64>";
+        string[] fullNames = constructions
+            .Select(construction => $"Acacia.Weaver.TestFixtures.GenericReferencePayload<{construction.Argument}>")
+            .ToArray();
         JsonObject root = JsonNode.Parse(DirectReferenceManifest())!.AsObject();
-        JsonObject contract = ReferenceContractFor(intType, longType);
+        JsonObject contract = ReferenceContractFor(fullNames);
         root["types"]![0]!["fixedFields"]![0]!["referenceContract"] = contract.DeepClone();
         root["referenceTypes"] = new JsonArray(
-            GenericReferenceType(intType, tag: 1, size: 4, align: 4),
-            GenericReferenceType(longType, tag: 4, size: 8, align: 8)
+            constructions
+                .Select((construction, index) => (JsonNode)GenericReferenceType(fullNames[index], construction))
+                .ToArray()
         );
         return root.ToJsonString();
 
-        static JsonObject GenericReferenceType(string fullName, byte tag, int size, int align) =>
+        static JsonObject GenericReferenceType(
+            string fullName,
+            (string Argument, byte Tag, int Size, int Align) construction
+        ) =>
             new()
             {
                 ["fullName"] = fullName,
                 ["typeId"] = JsonValue.Create(XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(fullName))),
                 ["factoryEligible"] = true,
                 ["fixedFields"] = new JsonArray(
-                    FixedField("Value", tag, size, align, hasInitializer: true),
+                    FixedField("Value", construction.Tag, construction.Size, construction.Align, hasInitializer: true),
                     FixedField("Tail", 1, 4, 4, hasInitializer: true)
                 ),
                 ["dynamicFields"] = new JsonArray(),

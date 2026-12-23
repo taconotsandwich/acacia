@@ -223,6 +223,14 @@ namespace Acacia.SourceGenerator
                     return TrySerializeConstant(value, enumType.EnumUnderlyingType, out json);
             }
 
+            // A constant reaches a mask through its implicit conversion from uint.
+            if (IsU32MaskType(targetType))
+            {
+                bool converted = TryConvertMaskBits(value, out uint bits);
+                json = converted ? bits.ToString(CultureInfo.InvariantCulture) : string.Empty;
+                return converted;
+            }
+
             try
             {
                 switch (targetType.SpecialType)

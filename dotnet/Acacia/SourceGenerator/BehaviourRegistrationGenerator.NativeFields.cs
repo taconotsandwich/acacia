@@ -191,6 +191,17 @@ namespace Acacia.SourceGenerator
                 }
             }
 
+            if (IsU32MaskType(fieldType))
+            {
+                return new FixedNativeFieldInfo(
+                    name,
+                    "uint",
+                    hasInitializer: fieldDefault.HasInitializer,
+                    defaultValueJson: fieldDefault.DefaultValueJson,
+                    memberPath: memberPath
+                );
+            }
+
             if (SupportedFixedNativeTypes.TryGetValue(fullTypeName, out string? mapped))
             {
                 return new FixedNativeFieldInfo(

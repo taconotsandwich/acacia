@@ -123,5 +123,19 @@ namespace Acacia.Shared
 
             return TryGetFixedLayout(tag, out width, out _);
         }
+
+        /// <summary>
+        /// True for the full name of an Acacia.Engine mask type that a script field stores
+        /// under <see cref="U32"/>, in the slot and with the descriptor of a <c>uint</c>
+        /// field. Each is a readonly record struct whose one member is <c>uint Value</c>,
+        /// so its bytes are that uint's. Callers also check that the type comes from the
+        /// Acacia.Engine assembly.
+        /// </summary>
+        internal static bool IsU32MaskTypeName(string fullName) =>
+            fullName
+                is "Acacia.Engine.Rendering.RenderLayerMask"
+                    or "Acacia.Engine.Physics.PhysicsLayerMask"
+                    or "Acacia.Engine.Zones.ZoneLayerMask"
+                    or "Acacia.Engine.Cameras.CameraChannel";
     }
 }

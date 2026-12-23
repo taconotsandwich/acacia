@@ -34,6 +34,7 @@
     <Compile Include="WeaverTests.ListWeaving.cs" />
     <Compile Include="WeaverTests.MarkerAndImportDeterminism.cs" />
     <Compile Include="WeaverTests.MarkerAndVerification.cs" />
+    <Compile Include="WeaverTests.MaskFields.cs" />
     <Compile Include="WeaverTests.MathCollectionFixtures.cs" />
     <Compile Include="WeaverTests.MathCollectionsAndAggregateRuntime.cs" />
     <Compile Include="WeaverTests.ReferenceArraySnapshots.cs" />

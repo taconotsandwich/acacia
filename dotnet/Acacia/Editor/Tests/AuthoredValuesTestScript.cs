@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Tests;
 
@@ -14,4 +15,5 @@ public abstract class AuthoredValuesTestScript : AcaciaScript
     public Color Tint;
     public AuthoredValuesMode Mode;
     public AuthoredValuesLayers Layers;
+    public RenderLayerMask Mask;
 }

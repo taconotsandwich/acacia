@@ -106,7 +106,10 @@ public sealed class AcaciaReferencePayloadWriter
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(managedType);
-        object normalized = managedType.IsEnum ? Convert.ChangeType(value, Enum.GetUnderlyingType(managedType)) : value;
+        object normalized =
+            managedType.IsEnum ? Convert.ChangeType(value, Enum.GetUnderlyingType(managedType))
+            : U32MaskFields.IsMaskType(managedType) ? U32MaskFields.ToBits(value)
+            : value;
         byte[] bytes = serializedTypeTag switch
         {
             ScriptReferenceWireEncoding.FixedTagF32 => ScriptReferenceWireEncoding.EncodeUnmanaged(

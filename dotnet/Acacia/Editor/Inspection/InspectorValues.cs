@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor.Inspection;
 
@@ -24,6 +25,7 @@ internal static class InspectorValues
             _ when type == typeof(bool) => element.GetBoolean(),
             _ when type == typeof(string) => element.GetString()!,
             _ when type.IsEnum => DataValueReader.ToEnum(type, EnumValue(element), path),
+            _ when U32MaskFields.IsMaskType(type) => U32MaskFields.FromBits(type, element.GetUInt32()),
             _ when type == typeof(ulong) => element.GetUInt64(),
             _ when IsInteger(type) => Convert.ChangeType(element.GetInt64(), type, CultureInfo.InvariantCulture),
             _ when type == typeof(float) => Finite((float)element.GetDouble(), path),
@@ -55,6 +57,9 @@ internal static class InspectorValues
             Quaternion rotation => Numbers(path, rotation.X, rotation.Y, rotation.Z, rotation.W),
             Color color => Numbers(path, color.R, color.G, color.B, color.A),
             _ when IsInteger(boxed.GetType()) => Convert.ToString(boxed, CultureInfo.InvariantCulture)!,
+            _ when U32MaskFields.IsMaskType(boxed.GetType()) => U32MaskFields
+                .ToBits(boxed)
+                .ToString(CultureInfo.InvariantCulture),
             _ => throw Unsupported(boxed.GetType(), path),
         };
         JsonNode? node = boxed switch
