@@ -5071,6 +5071,11 @@ expression: value
           "name": "inspect",
           "required": false,
           "type": "string"
+        },
+        {
+          "name": "plan",
+          "required": false,
+          "type": "string"
         }
       ],
       "kind": "job",

@@ -14,6 +14,34 @@ impl fmt::Display for ExitDetail<'_> {
     }
 }
 
+/// An instance of a plan that ended by itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstanceExit {
+    pub instance: String,
+    pub status: ExitStatus,
+}
+
+impl fmt::Display for InstanceExit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "'{}' ended with {}", self.instance, self.status)
+    }
+}
+
+/// The plans a project has, for the error about one it has not.
+fn plan_list(plans: &[String]) -> String {
+    if plans.is_empty() {
+        "acacia.toml has no [plans]".to_owned()
+    } else {
+        format!("its plans are: {}", plans.join(", "))
+    }
+}
+
+fn instance_list(waiting: &[String], exits: &[InstanceExit]) -> String {
+    let waiting = waiting.iter().map(|instance| format!("'{instance}' never started"));
+    let exits = exits.iter().map(ToString::to_string);
+    waiting.chain(exits).collect::<Vec<_>>().join(", ")
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum RunError {
     #[error(transparent)]
@@ -102,6 +130,60 @@ pub enum RunError {
 
     #[error("player exited with status {status}")]
     PlayerNonZeroExit { status: ExitStatus },
+
+    #[error("the project has no plan '{plan}'; {}", plan_list(.existing))]
+    UnknownPlan {
+        plan: String,
+        /// The project's plans, in alphabetical order.
+        existing: Vec<String>,
+    },
+
+    #[error("instance '{instance}' runs on the web, and `acacia run --plan` starts only native instances")]
+    PlanWebInstance { instance: String },
+
+    #[error("instance '{instance}' is a headless client, and `acacia run --plan` starts a client only with a window")]
+    PlanHeadlessClient { instance: String },
+
+    #[error(
+        "instance '{instance}' refers to '{{session:{key}}}', and `acacia run --plan` has no session values; \
+         write the value itself"
+    )]
+    PlanSessionReference { instance: String, key: String },
+
+    #[error("instance '{instance}' sets both `world` and the launch value 'world.startup'; remove one of them")]
+    PlanWorldSetTwice { instance: String },
+
+    #[error("instance '{instance}': {source}")]
+    PlanLaunchKey {
+        instance: String,
+        #[source]
+        source: acacia_app::LaunchValueError,
+    },
+
+    #[error("failed to start instance '{instance}' from {}: {source}", .path.display())]
+    PlanInstanceSpawn {
+        instance: String,
+        path: PathBuf,
+        #[source]
+        source: acacia_process_supervisor::ProcessSpawnError,
+    },
+
+    #[error("{exit} before it published '{key}', which instance '{waiting}' waits for")]
+    PlanValueNeverPublished {
+        exit: InstanceExit,
+        waiting: String,
+        key: String,
+    },
+
+    #[error("instances of the plan failed: {}", instance_list(&[], .exits))]
+    PlanNonZeroExits { exits: Vec<InstanceExit> },
+
+    #[error("not every instance of the plan ran for the smoke duration: {}", instance_list(.waiting, .exits))]
+    PlanSmokeNotRunning {
+        /// The instances that never started.
+        waiting: Vec<String>,
+        exits: Vec<InstanceExit>,
+    },
 
     #[error("expected an Android Gradle project at {} but found none", .path.display())]
     AndroidGradleProjectNotFound { path: PathBuf },

@@ -43,7 +43,7 @@ pub(super) fn prepare(command: &mut Command) {
 }
 
 pub(super) fn abort_prepared(child: &Child) -> std::io::Result<()> {
-    signal_group(process_id(child.id())?)
+    signal_group(process_id(child.id())?, Signal::KILL)
 }
 
 pub(super) fn prepared_is_empty(child_id: u32) -> std::io::Result<bool> {
@@ -96,8 +96,12 @@ impl ProcessGroup {
         Ok(Self { id: process_group })
     }
 
+    pub(super) fn request_stop(&self) -> std::io::Result<()> {
+        signal_group(self.id, Signal::TERM)
+    }
+
     pub(super) fn terminate(&self) -> std::io::Result<()> {
-        signal_group(self.id)
+        signal_group(self.id, Signal::KILL)
     }
 
     pub(super) fn is_empty(&self) -> std::io::Result<bool> {
@@ -109,13 +113,13 @@ impl ProcessGroup {
     }
 }
 
-fn signal_group(process_group: Pid) -> std::io::Result<()> {
+fn signal_group(process_group: Pid, signal: Signal) -> std::io::Result<()> {
     // The group is gone when no process holds the identifier, and it holds
     // nothing this process can act on when the kernel refuses: every process
     // spawned here inherits this process's real user id, so a refusal means the
     // group has only exits waiting to be reaped, or its identifier has been
-    // recycled by another owner. Neither leaves anything to terminate.
-    match kill_process_group(process_group, Signal::KILL) {
+    // recycled by another owner. Neither leaves anything to signal.
+    match kill_process_group(process_group, signal) {
         Ok(()) | Err(Errno::SRCH | Errno::PERM) => Ok(()),
         Err(error) => Err(error.into()),
     }

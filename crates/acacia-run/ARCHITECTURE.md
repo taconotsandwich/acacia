@@ -2,7 +2,8 @@
 
 The `acacia run` command: builds a project for one target through
 `acacia-build`, deploys the result to the host, an Android device, an iOS
-Simulator or a local browser, and launches it.
+Simulator or a local browser, and launches it. It also runs the native
+processes of a Play plan together on the host.
 
 Package: none. Zone: tooling.
 
@@ -12,6 +13,9 @@ Package: none. Zone: tooling.
   desktop player, the Android APK over `adb`, the iOS Simulator `.app`
   over `xcrun simctl`, the Web bundle on a localhost server, and the
   dedicated server executable.
+- Owns supervising a plan run: when each instance starts, the environment
+  it gets, what its output looks like and when the run ends. The plan
+  format and its references belong to `acacia-project`.
 - Owns the `--smoke-seconds` check (the app must still be alive when the
   time is up) and the `--inspect` plumbing for each target.
 - Builds nothing itself: every run starts with `cmd_build_with_options` and
@@ -25,13 +29,15 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `run` | `RunOptions`, `cmd_run` dispatch by `TargetPlatform`, `cmd_run_server`, `RunInspectConfig`, smoke duration validation, the cancellable build and waits |
+| `run` | `RunOptions`, `cmd_run` dispatch by `TargetPlatform`, `cmd_run_server`, `cmd_run_plan`, `RunInspectConfig`, `RunningProcess`, smoke duration validation, the cancellable builds and waits |
+| `plan` | `resolve_plan`, which refuses an instance this run cannot start; `build_roles`, one build for each role; `environment`, the variables of an instance |
+| `plan::supervisor` | `supervise`: starts the instances, reads their output, judges their exits and ends them; it knows executables, no builds |
 | `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
 | `web` | Runs a `WebBundleServer` over the Web bundle until the smoke deadline or cancellation, opens the default browser |
 | `web_relay` | `WebInspectRelay`, the inspection relay for the browser player, as the server's `WebBundleRoutes` |
-| `error` | `RunError`: build, manifest, I/O, target, player, mobile tool, web server and web relay errors |
+| `error` | `RunError`: build, manifest, I/O, target, player, plan, mobile tool, web server and web relay errors; `InstanceExit` |
 
 ## Key types
 
@@ -44,6 +50,10 @@ Package: none. Zone: tooling.
   through `SIMCTL_CHILD_` variables; Android through `adb forward` and an
   `acacia_launch.txt` file of launch values written with `run-as`, which
   `acacia-runtime` reads at start.
+- `RunningProcess`: a child with its `ProcessContainment`, both ended on
+  drop. Desktop players and plan instances run in one.
+- `InstanceLaunch`: a `ResolvedInstance` with the executable of its role,
+  all the supervisor knows of an instance.
 - `WebInspectRelay`: bridges the browser player's WebSocket at
   `/__acacia/inspect/player` and native `RemoteInspectionClient` peers,
   over raw TCP on the inspect address or WebSocket at
@@ -67,6 +77,13 @@ the Web server simply stops serving. `cmd_run_server` builds with
 `linked_executable` to completion. The cancellation flag stops the build,
 then the launched product, and the run ends with `RunError::Interrupted`.
 
+`cmd_run_plan` resolves the plan, builds its roles and supervises. An
+instance starts once `launch_values` finds every value it refers to. Two
+threads read its output and send whole lines to the one loop that shows
+them as `[<instance>] <line>` and takes the published ones. The loop also
+sees exits: an essential instance or the last one ends the plan, as does
+one that ended without a value another waits for.
+
 ## Invariants and decisions
 
 1. A target runs only on a host that can execute it: desktop and server
@@ -74,7 +91,7 @@ then the launched product, and the run ends with `RunError::Interrupted`.
    fast and points at `acacia build`.
 2. With a smoke duration, an app that exits before the deadline fails the
    run even with a success status; a smoke duration of zero is refused.
-3. A desktop player always dies with the run: `RunningPlayer` terminates
+3. A desktop player always dies with the run: `RunningProcess` terminates
    its `ProcessContainment` and kills the child on drop.
 4. `acacia-web-bundle-server` decides what a request of a Web run gets;
    the relay takes only the upgrades of its two paths. The server stops
@@ -82,12 +99,23 @@ then the launched product, and the run ends with `RunError::Interrupted`.
 5. A cancelled server gets `SERVER_SHUTDOWN` to end by itself, since a
    terminal's Ctrl-C reaches it too, and is then killed. An app launched on a
    device or simulator is left running.
+6. A plan's launch values travel only in the environment, and a published
+   value is never shown: either can be a secret.
+7. However a plan run ends, its players are terminated and its servers get
+   `request_stop` and `SERVER_SHUTDOWN` before they are. On Windows
+   `request_stop` sends nothing, so only the console's Ctrl-C reaches a
+   server there; at any other end it is killed when that time is up.
+8. An exit counts once the output of the instance has ended, so a value it
+   published last is not missed. A descendant that left the containment can
+   hold that output open, so the wait ends after `OUTPUT_GRACE`.
 
 ## Dependencies
 
-- `acacia-asset` (`RuntimeRole`), `acacia-build` (builds,
+- `acacia-app` (`LaunchKey`, `PublishedValue`, no feature of it),
+  `acacia-asset` (`RuntimeRole`), `acacia-build` (builds,
   `BuildContext`, `TargetPlatform`, `resolve_android_sdk`,
-  `sanitize_identifier`), `acacia-project` (`ProjectManifest`),
+  `sanitize_identifier`), `acacia-project` (`ProjectManifest`,
+  `play_plan`),
   `acacia-inspection` (`remote` wire format, tokens),
   `acacia-process-supervisor` (`ProcessContainment`),
   `acacia-web-bundle-server` (the Web server and its routes), `acacia-fs`
@@ -105,7 +133,9 @@ then the launched product, and the run ends with `RunError::Interrupted`.
 
 - `src/tests/`: `run` covers smoke validation, server host checks and the
   `simctl` device parser; `src/tests/desktop.rs` runs shell-script players
-  for exit propagation, the smoke deadline and cancellation; `src/tests/run/web`
+  for exit propagation, the smoke deadline and cancellation;
+  `src/tests/plan` covers what a plan needs before it starts, and in
+  `supervisor.rs` runs plans of shell scripts; `src/tests/run/web`
   covers serving until cancelled, the port, browser launch commands, the
   upgrades the relay takes, and a relay round trip between a fake player
   and TCP and WebSocket clients.
@@ -113,4 +143,5 @@ then the launched product, and the run ends with `RunError::Interrupted`.
 
 ## Entry points
 
-- `cmd_run` and `cmd_run_server`, called by `acacia-cli`'s run route.
+- `cmd_run`, `cmd_run_server` and `cmd_run_plan`, called by `acacia-cli`'s
+  run route.

@@ -232,6 +232,7 @@ acacia-agent = [
 ]
 
 [dependencies]
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", default-features = false }
 acacia-fs = { path = "../acacia-fs" }

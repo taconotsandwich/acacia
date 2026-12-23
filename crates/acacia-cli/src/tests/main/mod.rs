@@ -175,6 +175,42 @@ fn run_watches_on_request_and_never_during_a_smoke_run() {
 
 #[cfg(feature = "run")]
 #[test]
+fn a_plan_run_takes_no_flag_that_the_plan_decides() {
+    for flag in [
+        &["--target", "linux"][..],
+        &["--role", "client"],
+        &["--web-port", "0"],
+        &["--no-open"],
+        &["--inspect=127.0.0.1:0"],
+    ] {
+        let error = game(&[&["--plan", "versus"], flag].concat()).err().unwrap();
+        assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict, "{flag:?}");
+    }
+    assert!(game(&["--plan", "versus", "--watch"]).unwrap().watch);
+}
+
+#[cfg(feature = "run")]
+#[test]
+fn a_run_passes_its_flags_on_as_the_arguments_of_the_route() {
+    let arguments = |args: &[&str]| serde_json::to_value(RunArguments::from(game(args).unwrap())).unwrap();
+    assert_eq!(
+        arguments(&["--plan", "versus", "--profile", "release", "--smoke-seconds", "3"]),
+        serde_json::json!({
+            "profile": "release", "target": null, "role": null, "smokeSeconds": 3,
+            "webPort": null, "noOpen": null, "inspect": null, "plan": "versus",
+        })
+    );
+    assert_eq!(
+        arguments(&["--no-open"]),
+        serde_json::json!({
+            "profile": "dev", "target": null, "role": "client", "smokeSeconds": null,
+            "webPort": null, "noOpen": true, "inspect": null, "plan": null,
+        })
+    );
+}
+
+#[cfg(feature = "run")]
+#[test]
 fn run_parses_optional_inspect_address() {
     let args = game(&["--inspect", "--target", "web"]).unwrap();
     assert_eq!(args.inspect.as_deref(), Some("127.0.0.1:0"));
@@ -232,6 +268,7 @@ fn run_refuses_a_game_flag_with_a_route() {
         &["--no-open"],
         &["--watch"],
         &["--inspect=127.0.0.1:0"],
+        &["--plan", "versus"],
     ] {
         for call in [&[api::PROJECT_RUN][..], &["--batch", "[]"]] {
             let error = game(&[flag, call].concat()).err().unwrap();

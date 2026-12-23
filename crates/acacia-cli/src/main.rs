@@ -85,6 +85,15 @@ struct GameArgs {
     /// Expose the remote inspection endpoint (defaults to 127.0.0.1:0).
     #[arg(long, value_name = "ADDR:PORT", num_args = 0..=1, default_missing_value = "127.0.0.1:0")]
     inspect: Option<String>,
+
+    /// Run the instances of this Play plan in acacia.toml together on this
+    /// machine, each as a process of its own.
+    #[arg(
+        long,
+        value_name = "NAME",
+        conflicts_with_all = ["target", "role", "web_port", "no_open", "inspect"]
+    )]
+    plan: Option<String>,
 }
 
 #[cfg(feature = "run")]
@@ -93,11 +102,12 @@ impl From<GameArgs> for RunArguments {
         Self {
             profile: Some(args.profile),
             target: args.target,
-            role: Some(args.role),
+            role: args.plan.is_none().then_some(args.role),
             smoke_seconds: args.smoke_seconds,
             web_port: args.web_port,
-            no_open: Some(args.no_open),
+            no_open: args.plan.is_none().then_some(args.no_open),
             inspect: args.inspect,
+            plan: args.plan,
         }
     }
 }
