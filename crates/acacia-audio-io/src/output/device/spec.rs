@@ -100,7 +100,10 @@ impl DeviceSpec {
         let format = AudioOutputFormat {
             buffering: Default::default(),
             backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())?,
-            device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
+            device_id: device
+                .id()
+                .map(|id| acacia_audio_mixer::backend::device_id::format(&id))
+                .unwrap_or_default(),
             device_name: device
                 .description()
                 .map_or_else(|_| device.to_string(), |description| description.name().to_owned()),

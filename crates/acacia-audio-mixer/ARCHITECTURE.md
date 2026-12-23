@@ -21,8 +21,9 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns `AudioMixerSettings` and `AudioBusConfig`, their table form and edit schema,
   and the output schema (`HdrConfig`, `SecondaryOutputConfig`,
   `AudioObjectConfig`, `AmbisonicOrder`).
-- Owns output backend selection (`AudioBackend`) over `cpal`,
-  `AudioOutputMode`, stream buffering and microphone ring types.
+- Owns output backend selection (`AudioBackend`) over `cpal`, the text
+  form of device ids, `AudioOutputMode`, stream buffering and microphone
+  ring types.
 - Owns `AudioProcessorRegistry` and native `AudioPlugin` loading through
   `acacia-audio-plugin-api`.
 - Owns the `AudioSource2D` and `AudioSource3D` components and their node
@@ -43,7 +44,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `effects::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
 | `processor` | `AudioProcessorRegistry`, `AudioProcessors`, `AudioProcessorId`, `AudioProcessor`, `AudioPlugin`; `plugin::native` loads libraries |
 | `config`, `schema`, `hdr_inspection` | `AudioMixerSettings`, `AudioBusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
-| `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `phase` (`PhaseLoadError` on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
+| `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `device_id` (`parse`, `format`), `phase` (`PhaseLoadError` on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
 | `channels`, `spatial`, `graph_runtime` | `PreparedAmbisonic` soundfield decoding; `SpatialVoiceState`; `instantiate_source_graph` |
 | `components`, `node_descriptors` | `AudioSourceSettings`, `AudioSource2D`, `AudioSource3D`, `AudioSourceComponent`; descriptor registration (dimension features) |
 
@@ -94,6 +95,8 @@ dropped off the audio thread.
    runs library initializers and is `unsafe`.
 7. A real-time bus capture drops and counts frames when its ring is full;
    only manual rendering waits for the writer.
+8. A device id starts with the `AudioBackend` name; `device_id` alone
+   turns it into the id `cpal` uses.
 
 ## Dependencies
 

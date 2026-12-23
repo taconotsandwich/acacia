@@ -228,7 +228,6 @@ impl TryFrom<u8> for AudioBackend {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn host_for(backend: Option<AudioBackend>, device: Option<&str>) -> Result<cpal::Host, AudioBackendError> {
-    use std::str::FromStr;
     if let Some(backend) = backend {
         backend
             .validate_device(device)
@@ -240,7 +239,7 @@ pub fn host_for(backend: Option<AudioBackend>, device: Option<&str>) -> Result<c
     }
     let device_host = device
         .map(|id| {
-            cpal::DeviceId::from_str(id).map_err(|source| AudioBackendError::InvalidDeviceId {
+            device_id::parse(id).map_err(|source| AudioBackendError::InvalidDeviceId {
                 device: id.to_owned(),
                 source,
             })
@@ -296,5 +295,6 @@ impl AudioBackendInternal for AudioBackend {
     }
 }
 
+pub mod device_id;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub mod phase;
