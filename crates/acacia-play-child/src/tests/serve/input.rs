@@ -3,6 +3,7 @@
 
 use std::io::Cursor;
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 
 use super::drive_lines;
@@ -53,7 +54,7 @@ fn bytes_that_are_not_text_are_answered_and_the_loop_keeps_serving() {
     let mut input = b"\xff\xfe\n".to_vec();
     input.extend_from_slice(valid.as_bytes());
     let mut output = Vec::new();
-    serve::run(Cursor::new(input), &mut output, &mut backend, None)
+    serve::run(Cursor::new(input), &mut output, &mut backend, RuntimeRole::Client, None)
         .expect("bytes that are not text must not end the session");
 
     let output = String::from_utf8(output).expect("the loop must write utf-8 frames");

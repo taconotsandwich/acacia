@@ -4,6 +4,7 @@
 
 use std::io::Cursor;
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::backend_contract::{ROOT_NODE_NAME, minimal_node, minimal_world};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
@@ -37,8 +38,14 @@ fn drive(requests: Vec<Request>, backend: &mut dyn PlayModeBackend) -> Vec<Respo
 /// Serve raw input, so a case can hand the loop something that is not a frame.
 fn drive_lines(input: &str, backend: &mut dyn PlayModeBackend) -> Vec<ResponseEnvelope> {
     let mut output = Vec::new();
-    serve::run(Cursor::new(input.as_bytes().to_vec()), &mut output, backend, None)
-        .expect("the service loop must not fail on in-memory pipes");
+    serve::run(
+        Cursor::new(input.as_bytes().to_vec()),
+        &mut output,
+        backend,
+        RuntimeRole::Client,
+        None,
+    )
+    .expect("the service loop must not fail on in-memory pipes");
     let output = String::from_utf8(output).expect("the loop must write utf-8 frames");
     output
         .lines()
@@ -56,6 +63,7 @@ fn expect_ack(response: &Response) {
 fn expect_backend_error(response: &Response) -> String {
     let error = match response {
         Response::Ack(Err(error))
+        | Response::Entered { result: Err(error), .. }
         | Response::Step(Err(error))
         | Response::Snapshot(Err(error))
         | Response::UICanvasSnapshots(Err(error))
@@ -221,7 +229,10 @@ fn every_method_answers_on_the_wire_with_its_result() {
 
     expect_ack(&answers[0]);
     match &answers[1] {
-        Response::Step(Ok(result)) => {
+        Response::Entered {
+            role: RuntimeRole::Client,
+            result: Ok(result),
+        } => {
             assert_eq!(result.frame, 0);
             assert_eq!(result.logs.len(), 1);
             assert_eq!(result.logs[0].message, "entered");
@@ -529,7 +540,7 @@ fn a_refused_one_way_input_is_reported_by_the_next_answer_with_logs() {
 
     assert_eq!(envelopes.len(), 3, "the refused input must not be answered");
     match &envelopes[1].response {
-        Response::Step(Ok(result)) => {
+        Response::Entered { result: Ok(result), .. } => {
             let logs: Vec<(PlayLogLevel, &str)> = result
                 .logs
                 .iter()

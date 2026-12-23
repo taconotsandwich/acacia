@@ -337,41 +337,63 @@ fn each_package_set_gets_its_own_installed_editor_engine_and_a_repeat_reuses_it(
     assert!(!compiles(&input, "TweeningMarker"));
 }
 
-#[test]
-fn the_editor_script_build_sets_acacia_editor() {
-    let args = editor_script_build_args(
+/// The arguments the script build of `role` gives `dotnet`, with the editor's
+/// assembly at `editor_dll`.
+fn script_build_args(role: RuntimeRole, editor_dll: Option<&str>) -> Vec<String> {
+    let tools = acacia_project::scaffold::EnginePaths {
+        engine_dll: PathBuf::from("/engine/Acacia.Engine.dll"),
+        source_generator_dll: None,
+        weaver_dll: None,
+        editor_dll: editor_dll.map(PathBuf::from),
+    };
+    editor_script_build_args(
+        role,
         Path::new("/project/Game.csproj"),
         Path::new("/project/out"),
-        Path::new("/engine/Acacia.Engine.dll"),
-        Some(Path::new("/engine/Acacia.Editor.dll")),
+        &tools,
         "",
         &[PathBuf::from("/packages/PixelFx/PixelFx.csproj")],
         Path::new("/project/assemblies.txt"),
-    );
+    )
+    .into_iter()
+    .map(|arg| arg.into_string().unwrap())
+    .collect()
+}
 
-    assert!(args.iter().any(|arg| arg == "-p:AcaciaEditor=true"));
-    assert!(
-        args.iter()
-            .any(|arg| arg == msbuild_property_arg("AcaciaEngineAssembly", "/engine/Acacia.Engine.dll").as_str())
+#[test]
+fn a_script_build_names_its_engine_its_project_and_its_packages() {
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        let args = script_build_args(role, None);
+        for (property, value) in [
+            ("AcaciaEngineAssembly", "/engine/Acacia.Engine.dll"),
+            ("AcaciaEntryProject", "/project/Game.csproj"),
+            ("AcaciaPackageScriptProjects", "/packages/PixelFx/PixelFx.csproj"),
+            ("AcaciaMetadataAssemblyList", "/project/assemblies.txt"),
+        ] {
+            assert!(args.contains(&msbuild_property_arg(property, value)), "{role:?}: {property}");
+        }
+        assert!(!args.iter().any(|arg| arg.contains("DirectoryBuildPropsPath")));
+    }
+}
+
+#[test]
+fn only_a_clients_scripts_are_compiled_for_the_editor() {
+    let editor_args = |role, editor_dll| {
+        let mut args = script_build_args(role, editor_dll);
+        args.retain(|arg| arg.starts_with("-p:AcaciaEditor"));
+        args
+    };
+    let editor_dll = "/engine/Acacia.Editor.dll";
+
+    assert_eq!(
+        editor_args(RuntimeRole::Client, Some(editor_dll)),
+        [
+            "-p:AcaciaEditor=true".to_owned(),
+            msbuild_property_arg("AcaciaEditorAssembly", editor_dll),
+        ]
     );
-    assert!(
-        args.iter()
-            .any(|arg| arg == msbuild_property_arg("AcaciaEditorAssembly", "/engine/Acacia.Editor.dll").as_str())
-    );
-    assert!(
-        args.iter()
-            .any(|arg| arg == msbuild_property_arg("AcaciaEntryProject", "/project/Game.csproj").as_str())
-    );
-    assert!(
-        args.iter().any(|arg| {
-            arg == msbuild_property_arg(
-                "AcaciaPackageScriptProjects",
-                "/packages/PixelFx/PixelFx.csproj",
-            )
-            .as_str()
-        })
-    );
-    assert!(!args.iter().any(|arg| arg.to_string_lossy().contains("DirectoryBuildPropsPath")));
+    assert_eq!(editor_args(RuntimeRole::Client, None), ["-p:AcaciaEditor=true"]);
+    assert!(editor_args(RuntimeRole::Server, Some(editor_dll)).is_empty());
 }
 
 #[test]

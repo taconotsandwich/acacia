@@ -85,8 +85,8 @@ Package: `acacia-editor`. Zone: tooling.
    names and forwards them only while Play runs.
 7. A Rust editor hook keeps a token, not the editor, calls it only on the
    session thread that bound it, and fails once its code unloads.
-8. Every Play entry checks both compiled halves, C# and Rust, of each role it starts, including
-   a feature-specific image without Rust scripts and the image a server always needs.
+8. Every Play entry checks both compiled halves, C# and Rust, of each role the chosen plan starts:
+   feature-specific images and a server's too. A refused start builds the role it names.
 9. One viewport palette: extensions (`WorldViewInfo::palette`), 3D guides and
    uncolored script gizmos (such as `Axes`) use `ViewportPalette`; 3D guides
    draw only while `WorldViewGuidePainter::shows` their `GizmoKind`.

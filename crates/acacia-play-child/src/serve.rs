@@ -17,6 +17,7 @@ use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
@@ -35,7 +36,8 @@ enum Flow {
 }
 
 /// Serve `backend` over one pair of framed streams until the input ends or a
-/// shutdown is requested. Slot memories the editor shares arrive on `frames`.
+/// shutdown is requested. `role` is the one this program plays, which the
+/// answer to an entry states. Slot memories the editor shares arrive on `frames`.
 ///
 /// The only errors reported are transport errors: a request that the backend
 /// refuses, and a frame that is not a request at all, are both answered on the
@@ -44,6 +46,7 @@ pub fn run(
     reader: impl BufRead + Send + 'static,
     mut writer: impl Write,
     backend: &mut dyn PlayModeBackend,
+    role: RuntimeRole,
     frames: Option<FrameHandleReceiver>,
 ) -> io::Result<()> {
     let (lines, inbox) = mpsc::channel();
@@ -51,7 +54,7 @@ pub fn run(
         .name("play-child-input".to_string())
         .spawn(move || read_frames(reader, &lines))?;
 
-    let mut play = PlayLoop::new(frames);
+    let mut play = PlayLoop::new(role, frames);
     loop {
         // A due frame is ticked before the next request is served, so a host
         // that writes without pause cannot stall a running game.

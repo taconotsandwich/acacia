@@ -10,6 +10,8 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 #[cfg(feature = "play-backend")]
+use acacia_asset::RuntimeRole;
+#[cfg(feature = "play-backend")]
 use acacia_editor_play::PlayModeBackend;
 #[cfg(feature = "play-backend")]
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
@@ -25,6 +27,17 @@ use crate::{Command, emit};
 pub enum PlayImage {
     Client(&'static [&'static str]),
     Server(&'static [&'static str]),
+}
+
+#[cfg(feature = "play-backend")]
+impl PlayImage {
+    /// The role the image states in its answer to an entry.
+    pub(crate) fn role(self) -> RuntimeRole {
+        match self {
+            Self::Client(_) => RuntimeRole::Client,
+            Self::Server(_) => RuntimeRole::Server,
+        }
+    }
 }
 
 /// The child binary's entry point: this crate's command line, served by the
@@ -72,7 +85,7 @@ pub unsafe fn main(image: PlayImage) -> ExitCode {
         execute_command(command, || {
             #[cfg(feature = "play-backend")]
             {
-                serve_stdio(&mut served_backend(image))
+                serve_stdio(&mut served_backend(image), image.role())
             }
             #[cfg(not(feature = "play-backend"))]
             {
@@ -98,17 +111,17 @@ pub(crate) fn served_backend(image: PlayImage) -> acacia_editor_runtime::Runtime
     backend
 }
 
-/// Run a command line against `backend`, and answer with the exit code it
+/// Run a command line against `backend`, which plays `role`, and answer with the exit code it
 /// earned: zero for a session served to its end or a document written, non-zero
 /// for a command line the child refused or a job it could not finish.
 #[cfg(feature = "play-backend")]
-pub fn run<I>(args: I, backend: &mut dyn PlayModeBackend) -> ExitCode
+pub fn run<I>(args: I, backend: &mut dyn PlayModeBackend, role: RuntimeRole) -> ExitCode
 where
     I: IntoIterator,
     I::Item: Into<OsString>,
 {
     initialize_editor_registry();
-    finish(execute(args, || serve_stdio(backend)))
+    finish(execute(args, || serve_stdio(backend, role)))
 }
 
 pub(crate) fn initialize_editor_registry() {
@@ -147,9 +160,9 @@ fn execute_command(command: Command, serve: impl FnOnce() -> Result<(), String>)
     }
 }
 
-/// Serve `backend` over this process's own stdin and stdout.
+/// Serve `backend`, which plays `role`, over this process's own stdin and stdout.
 #[cfg(feature = "play-backend")]
-fn serve_stdio(backend: &mut dyn PlayModeBackend) -> Result<(), String> {
+fn serve_stdio(backend: &mut dyn PlayModeBackend, role: RuntimeRole) -> Result<(), String> {
     let stdin = std::io::BufReader::new(std::io::stdin());
     let stdout = std::io::stdout();
     // Without the channel, Play shows its frames through the ring's CPU copy.
@@ -157,6 +170,6 @@ fn serve_stdio(backend: &mut dyn PlayModeBackend) -> Result<(), String> {
         eprintln!("acacia-play-child: no frame handle channel: {error}");
         None
     });
-    crate::serve::run(stdin, stdout.lock(), backend, frames)
+    crate::serve::run(stdin, stdout.lock(), backend, role, frames)
         .map_err(|error| format!("serving play mode failed: {error}"))
 }

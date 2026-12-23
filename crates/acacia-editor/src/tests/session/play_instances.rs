@@ -28,6 +28,8 @@ mod headless;
 mod launch_values;
 #[path = "play_instances/plans.rs"]
 mod plans;
+#[path = "play_instances/server.rs"]
+mod server;
 #[path = "play_instances/waiting.rs"]
 mod waiting;
 

@@ -62,6 +62,26 @@ fn a_headless_game_is_not_the_one_the_game_view_starts_with() {
 }
 
 #[test]
+fn a_headless_client_has_no_picture_and_bakes_a_navmesh() {
+    let mut play = Play::running([Game {
+        headless: true,
+        ..Game::default()
+    }]);
+    play.step().unwrap();
+    play.calls();
+
+    assert_eq!(play.session.play_camera_status(), Some("This game has no picture."));
+    let output = std::path::Path::new("/tmp/play-instances-headless-frame.png");
+    let refusal = play.session.render_play_frame(output, 4, 4).unwrap_err();
+    assert!(matches!(refusal, SessionPlayError::GameHasNoPicture), "{refusal:?}");
+    play.session
+        .bake_nav_mesh(&[], &[], &NavBakeParams::default())
+        .unwrap_err();
+
+    assert_eq!(play.calls(), ["0 bake_nav_mesh"]);
+}
+
+#[test]
 fn the_backend_of_a_headless_game_hears_of_the_game_view_once_play_ended() {
     let mut play = Play::running([Game {
         headless: true,

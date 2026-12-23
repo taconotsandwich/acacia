@@ -37,6 +37,7 @@ pub(super) fn load_and_wire(
             // offering to build the plugin, and it matches the variant.
             return Err(PlayError::NativePluginNotBuilt {
                 plugin: name.clone(),
+                role: plugin.role,
                 dylib,
                 crate_dir: plugin.declared.crate_dir.clone(),
             });

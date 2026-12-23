@@ -5,11 +5,11 @@ editor-play-child-fixture:
     rm -f target/acacia-dev/play-child-fixture/debug/acacia-play-child
     cargo run -p acacia-dev-fixtures --locked -- fixture play-child
 
-# Project Rust script build, rebuild, and selection
+# Project script build, rebuild, and selection, and a server beside its client
 [private, group("fast")]
-[metadata("id=editor.project-play", "timeout=3600", "host=dev-only-host", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=editor.project-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest", "needs=dotnet")]
 editor-project-play:
-    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references,presentation --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code --locked -- --ignored --exact
+    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references,presentation --test integration --locked -- --ignored --exact --test-threads=1 multiple_scripts_rebuild_and_project_switch_run_the_selected_code server_plan::a_plan_plays_a_server_beside_its_client
 
 # Play image engine units reused by a second project's cold build
 [private, group("editor")]

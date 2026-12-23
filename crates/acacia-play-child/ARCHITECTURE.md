@@ -55,7 +55,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
    `acacia_play_child::main` with its `PlayImage` plus the project's
    script crates, so the scripts land in the same image as the registry
    that renders them, and no dylib is loaded. The role is a fact of the
-   image: no argument or request names it.
+   image: no argument or request names it, and the answer to
+   `Request::Enter` states it.
 2. The manifest half carries no engine; the service half arrives with
    `play-backend`. An image without it still parses the same command line
    and emits the same documents.
@@ -73,7 +74,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
 
 - `acacia-editor-protocol`, `acacia-paths`, `acacia-script-manifest`,
   `acacia-script-host` (`std`, `plugin`), `acacia-process-supervisor`
-  (`trace`), `thiserror`; with `play-backend`, `acacia-editor-play`,
+  (`trace`), `thiserror`; with `play-backend`, `acacia-asset`
+  (`RuntimeRole`), `acacia-editor-play`,
   `acacia-editor-runtime` (`native-play`), `acacia-inspection`,
   `acacia-editor-shaders`, `acacia-editor-manifest`, `acacia-runtime`;
   each package editor runtime crate is optional. The inspection fixture
@@ -114,9 +116,10 @@ The Play input extension forwards a text-bearing key as one IPC request.
   and launch values both languages read, also after a reload that starts
   the child again, standard error lines (`launch_values.rs`),
   behavior and UI inspection, persistence save protection through the
-  staged child, and headless games (`headless.rs`): one in the shipped
+  staged child, headless games (`headless.rs`): one in the shipped
   child, one in a project's child across a script reload, and one whose
-  process holds no device on Linux.
+  process holds no device on Linux, and a session's plan of a server and
+  a client, each in the program of its role (`server_plan.rs`).
   Each test of a package builds only with that package's `editor-package-<id>` feature, since
   its project enables that package and the staged child is built with the
   same package features: `breadth.acacia-play-child` runs them,

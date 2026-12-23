@@ -175,6 +175,9 @@ impl PlayInstance {
     }
 
     pub(super) fn send_input(&mut self, input: PlayInput) -> Result<(), SessionPlayError> {
+        if self.is_server() {
+            return Err(SessionPlayError::ServerTakesNoInput);
+        }
         self.held.follow(&input);
         let backend = self.backend_mut()?;
         backend

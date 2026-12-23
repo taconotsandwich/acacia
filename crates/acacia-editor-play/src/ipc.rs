@@ -19,6 +19,7 @@
 
 use std::path::PathBuf;
 
+use acacia_asset::RuntimeRole;
 use acacia_inspection::{InspectionReply, InspectionRequest, PlaySessionId};
 use acacia_node::{NodeData, NodeFile};
 use serde::de::DeserializeOwned;
@@ -183,7 +184,13 @@ pub enum Response {
     /// `set_viewport`, `exit`, `send_command`, `send_input`, `apply_node`, `delete_nodes`,
     /// `refresh_imports`, `set_present`, `share_frame_slots` and `set_run_mode`.
     Ack(Result<(), PlayError>),
-    /// Answer to `enter` and `step`.
+    /// Answer to `enter`. It names the role of the program that answers, which
+    /// the host compares with the role of the game it started.
+    Entered {
+        role: RuntimeRole,
+        result: Result<PlayStepResult, PlayError>,
+    },
+    /// Answer to `step`.
     Step(Result<PlayStepResult, PlayError>),
     Snapshot(Result<NodeFile, PlayError>),
     UICanvasSnapshots(Result<Vec<PlayUICanvasSnapshot>, PlayError>),

@@ -8,6 +8,7 @@
 
 use std::time::Duration;
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{FrameDescriptor, PlayError, PlayModeBackend, PlaySessionStart};
@@ -21,11 +22,12 @@ const FRAME_SLOTS_TIMEOUT: Duration = Duration::from_secs(2);
 ///
 /// Errors from the backend are answers, not failures of the protocol: a backend
 /// that refuses a call reports it inside the response, and the service loop
-/// keeps going. `frames` is the channel slot memories arrive on, for a child
+/// keeps going. `role` is the one this program plays. `frames` is the channel slot memories arrive on, for a child
 /// the editor gave one.
 pub fn handle(
     request: Request,
     backend: &mut dyn PlayModeBackend,
+    role: RuntimeRole,
     frames: Option<&mut FrameHandleReceiver>,
 ) -> Response {
     match request {
@@ -34,10 +36,14 @@ pub fn handle(
             world,
             project_root,
             launch_values,
-        } => Response::Step(backend.enter(PlaySessionStart {
-            launch_values: &launch_values,
-            ..PlaySessionStart::new(&world, &project_root)
-        })),
+        } => Response::Entered {
+            role,
+            result: backend.enter(PlaySessionStart {
+                role,
+                launch_values: &launch_values,
+                ..PlaySessionStart::new(&world, &project_root)
+            }),
+        },
         Request::Step { frames } => Response::Step(backend.step(frames)),
         Request::Exit => Response::Ack(backend.exit()),
         Request::Snapshot => Response::Snapshot(backend.snapshot()),

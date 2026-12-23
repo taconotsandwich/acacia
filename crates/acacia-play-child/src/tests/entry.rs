@@ -10,6 +10,8 @@ use crate::entry::execute;
 use crate::entry::served_backend;
 #[cfg(feature = "play-backend")]
 use crate::{PlayImage, run};
+#[cfg(feature = "play-backend")]
+use acacia_asset::RuntimeRole;
 
 #[cfg(feature = "play-backend")]
 use super::RecordingBackend;
@@ -60,7 +62,7 @@ fn a_rejected_command_line_fails_without_touching_the_backend() {
 fn a_rejected_command_line_exits_non_zero() {
     let mut backend = RecordingBackend::default();
 
-    let code = run(["--nope"], &mut backend);
+    let code = run(["--nope"], &mut backend, RuntimeRole::Client);
 
     assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::FAILURE));
 }
@@ -80,6 +82,7 @@ fn a_failed_emission_exits_non_zero() {
             blocker.join("scripts.json").into_os_string(),
         ],
         &mut backend,
+        RuntimeRole::Client,
     );
 
     assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::FAILURE));
@@ -113,10 +116,14 @@ fn the_backend_plays_the_role_and_packages_of_its_image() {
     imports.commit().unwrap();
     let world = acacia_editor_play::backend_contract::minimal_world();
 
-    for image in [
-        PlayImage::Client(&[]),
-        PlayImage::Server(&["acacia-core", "acacia-http-server"]),
+    for (image, role) in [
+        (PlayImage::Client(&[]), RuntimeRole::Client),
+        (
+            PlayImage::Server(&["acacia-core", "acacia-http-server"]),
+            RuntimeRole::Server,
+        ),
     ] {
+        assert_eq!(image.role(), role);
         let mut backend = served_backend(image);
         backend
             .enter(PlaySessionStart::new(&world, project.path()))

@@ -218,16 +218,6 @@ impl IpcPlayBackend {
         }
     }
 
-    /// Forward a request whose method reports advanced frames.
-    fn step_result(&mut self, request: Request) -> Result<PlayStepResult, PlayError> {
-        let result = match self.call(request)? {
-            Response::Step(result) => result?,
-            other => return Err(mismatch("Step", &other)),
-        };
-        self.stderr.answered(&result.logs);
-        Ok(result)
-    }
-
     /// Forward one of the trait's infallible predicates.
     ///
     /// The trait leaves these no way to report a failure, so a predicate that
@@ -256,15 +246,32 @@ impl PlayModeBackend for IpcPlayBackend {
     }
 
     fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
-        self.step_result(Request::Enter {
+        let answer = self.call(Request::Enter {
             world: start.world.clone(),
             project_root: start.project_root.to_path_buf(),
             launch_values: start.launch_values.to_vec(),
-        })
+        })?;
+        let result = match answer {
+            Response::Entered { role, .. } if role != start.role => {
+                return Err(PlayError::WrongRole {
+                    game: start.role,
+                    program: role,
+                });
+            }
+            Response::Entered { result, .. } => result?,
+            other => return Err(mismatch("Enter", &other)),
+        };
+        self.stderr.answered(&result.logs);
+        Ok(result)
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
-        self.step_result(Request::Step { frames })
+        let result = match self.call(Request::Step { frames })? {
+            Response::Step(result) => result?,
+            other => return Err(mismatch("Step", &other)),
+        };
+        self.stderr.answered(&result.logs);
+        Ok(result)
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
@@ -518,6 +525,7 @@ fn mismatch(expected: &str, response: &Response) -> PlayError {
 fn variant_name(response: &Response) -> &'static str {
     match response {
         Response::Ack(_) => "Ack",
+        Response::Entered { .. } => "Entered",
         Response::Step(_) => "Step",
         Response::Snapshot(_) => "Snapshot",
         Response::UICanvasSnapshots(_) => "UICanvasSnapshots",

@@ -13,6 +13,7 @@ path = "src/lib.rs"
 benchmarks = []
 
 [dependencies]
+acacia-asset = { path = "../acacia-asset" }
 # A world diff strips the fields from every component but the inspected
 # node's, which takes the component tables' own value type.
 acacia-binary = { path = "../acacia-binary" }

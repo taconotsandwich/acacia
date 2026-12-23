@@ -197,6 +197,9 @@ impl PlayModeBackend for StagedGame {
         if start.view == InstanceView::Headless {
             with.push_str(" headless");
         }
+        if start.role.is_server() {
+            with.push_str(" as server");
+        }
         self.called("enter", &with).map_err(|_| PlayError::Undecodable {
             message: "enter refused".to_owned(),
             load: failed_load(self.index),
@@ -491,6 +494,11 @@ impl Play {
     /// The session the game at `index` runs, or ran last.
     pub(super) fn inspection_session(&self, index: usize) -> Option<PlaySessionId> {
         self.stage().games[index].session
+    }
+
+    /// Have `game` behind the next backend the editor makes.
+    pub(super) fn add(&self, game: Game) {
+        self.stage().games.push(game);
     }
 
     pub(super) fn run_one_game_only(&self) {

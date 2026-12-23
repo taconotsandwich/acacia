@@ -85,6 +85,7 @@ default = [
 # that only publishes what its scripts declare builds without it and links no
 # engine at all - the manifest half needs the registry, not a running world.
 play-backend = [
+    "dep:acacia-asset",
     "dep:acacia-editor-play",
     "dep:acacia-editor-runtime",
     "dep:acacia-inspection",
@@ -354,6 +355,7 @@ editor-package-acacia-agent = [
 ]
 
 [dependencies]
+acacia-asset = { path = "../acacia-asset", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }

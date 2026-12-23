@@ -31,6 +31,16 @@ view = "headless"
 launch = { "player.color" = "blue" }
 "#;
 
+/// A plan of a server and a client that name no world.
+const SERVED: &str = r#"
+[[plans.served.instance]]
+name = "host"
+role = "server"
+
+[[plans.served.instance]]
+name = "player"
+"#;
+
 /// A project with `plans`, the world "arena" and a folder for the editor's
 /// state beside it.
 struct Project {
@@ -133,6 +143,16 @@ fn published_names(session: &EditorSession) -> (String, Vec<String>) {
 
 fn shown<const N: usize>(chosen: &str, names: [&str; N]) -> (String, Vec<String>) {
     (chosen.to_owned(), names.map(str::to_owned).into())
+}
+
+/// The node each game started with, which tells its world.
+fn started_worlds(play: &mut Play) -> Vec<uuid::Uuid> {
+    (0..play.session.play_instances().len())
+        .map(|index| {
+            play.session.focus_play_instance(index).unwrap();
+            play.session.play_snapshot().unwrap().nodes[0].id
+        })
+        .collect()
 }
 
 fn started_names(play: &Play) -> Vec<String> {
@@ -427,17 +447,6 @@ fn a_web_instance_is_refused() {
 }
 
 #[test]
-fn a_server_instance_is_refused() {
-    assert_eq!(
-        refusal(
-            "[[plans.refused.instance]]\nname = \"native\"\n\
-             [[plans.refused.instance]]\nname = \"host\"\nrole = \"server\"\n"
-        ),
-        "Plan 'refused': instance 'host' is a server, and Play cannot start a server yet."
-    );
-}
-
-#[test]
 fn a_reference_to_the_session_is_refused() {
     assert_eq!(
         refusal(
@@ -487,10 +496,88 @@ fn only_a_game_without_a_world_of_its_own_needs_an_open_one() {
     assert!(play.calls().is_empty());
 
     play.session.enter_play_plan(Some("placed")).unwrap();
-    for index in 0..2 {
-        play.session.focus_play_instance(index).unwrap();
-        assert_eq!(play.session.play_snapshot().unwrap().nodes[0].id, running_node(1));
+    assert_eq!(started_worlds(&mut play), [running_node(1); 2]);
+}
+
+/// The nodes the games of "served" start with in a project of `manifest`,
+/// whose open world has unsaved changes.
+fn served_worlds(manifest: &str) -> Vec<uuid::Uuid> {
+    let project = Project::new(manifest);
+    let worlds = project.root().join("assets/worlds");
+    acacia_node::write_node_file(&worlds.join("main.acacia"), &world(0)).unwrap();
+    acacia_node::write_node_file(&worlds.join("hall.acacia"), &world(2)).unwrap();
+    let mut play = project.open();
+    play.session.enter_play_plan(Some("served")).unwrap();
+    started_worlds(&mut play)
+}
+
+fn server_world(world: &str) -> String {
+    format!("[build]\nserver_startup_world = \"assets/worlds/{world}.acacia\"\n")
+}
+
+#[test]
+fn a_server_starts_in_the_world_of_its_plan_then_of_the_project_then_in_the_open_one() {
+    let arena = server_world("arena");
+    let named = SERVED.replace("\"server\"\n", "\"server\"\nworld = \"assets/worlds/hall.acacia\"\n");
+
+    assert_eq!(
+        served_worlds(&(arena.clone() + &named)),
+        [running_node(2), authored_node()]
+    );
+    assert_eq!(served_worlds(&(arena + SERVED)), [running_node(1), authored_node()]);
+    assert_eq!(served_worlds(SERVED), [authored_node(); 2]);
+}
+
+#[test]
+fn a_game_whose_world_is_the_open_one_starts_with_its_unsaved_changes() {
+    assert_eq!(served_worlds(&(server_world("main") + SERVED)), [authored_node(); 2]);
+    for path in ["assets/worlds/main.acacia", "./assets/worlds/main.acacia"] {
+        let world = format!("\nworld = \"{path}\"\n");
+        let named = SERVED
+            .replace("\"server\"\n", &format!("\"server\"{world}"))
+            .replace("\"player\"\n", &format!("\"player\"{world}"));
+        assert_eq!(served_worlds(&named), [authored_node(); 2], "{path}");
     }
+}
+
+#[test]
+fn a_world_of_the_projects_servers_that_does_not_exist_is_refused() {
+    let project = Project::new(&(server_world("gone") + SERVED));
+    let mut play = project.open();
+
+    let text = play.session.enter_play_plan(Some("served")).unwrap_err().to_string();
+
+    let start = "Plan 'served': instance 'host' cannot start in 'assets/worlds/gone.acacia': ";
+    assert!(text.starts_with(start), "{text}");
+    assert!(play.calls().is_empty());
+}
+
+#[test]
+fn play_needs_the_builds_of_the_roles_the_chosen_plan_starts() {
+    use RuntimeRole::{Client, Server};
+    let project = Project::new(&format!("{DUEL_AND_SOLO}{SERVED}"));
+    let mut play = project.open();
+    assert_eq!(play.session.chosen_play_roles().unwrap(), [Client]);
+
+    for (plan, roles) in [
+        ("duel", vec![Client, Client]),
+        ("served", vec![Server, Client]),
+        ("match", vec![Client, Client]),
+    ] {
+        play.session.choose_play_plan(plan, KEPT).unwrap();
+        assert_eq!(play.session.chosen_play_roles().unwrap(), roles, "{plan}");
+    }
+
+    play.session.choose_play_plan("served", KEPT).unwrap();
+    project.write_plans("");
+    assert_eq!(play.session.chosen_play_roles().unwrap(), [Client], "the plan is gone");
+
+    project.write_plans("[[plans.served.instance]]\nname = \"page\"\ntarget = \"web\"\n");
+    let refusal = play.session.chosen_play_roles().unwrap_err();
+    assert!(matches!(refusal, SessionPlanError::WebInstance { .. }), "{refusal:?}");
+    std::fs::write(project.root().join("acacia.toml"), "[").unwrap();
+    let refusal = play.session.chosen_play_roles().unwrap_err();
+    assert!(matches!(refusal, SessionPlanError::Manifest(_)), "{refusal:?}");
 }
 
 #[test]

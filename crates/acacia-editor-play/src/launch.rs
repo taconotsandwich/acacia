@@ -1,6 +1,7 @@
 use std::fmt;
 use std::path::Path;
 
+use acacia_asset::RuntimeRole;
 use acacia_node::NodeFile;
 use acacia_project::play_plan::InstanceView;
 use serde::{Deserialize, Serialize};
@@ -9,6 +10,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug)]
 pub struct PlaySessionStart<'a> {
     pub world: &'a NodeFile,
+    /// Which of the project's programs plays the game: its client's, or its
+    /// dedicated server's.
+    pub role: RuntimeRole,
     /// Where the game's assets and scripts are resolved.
     pub project_root: &'a Path,
     /// The launch values this game is given. Each wins over the value of the
@@ -20,10 +24,11 @@ pub struct PlaySessionStart<'a> {
 }
 
 impl<'a> PlaySessionStart<'a> {
-    /// A game with a window that is given no launch value of its own.
+    /// A client with a window that is given no launch value of its own.
     pub fn new(world: &'a NodeFile, project_root: &'a Path) -> Self {
         Self {
             world,
+            role: RuntimeRole::Client,
             project_root,
             launch_values: &[],
             view: InstanceView::Window,

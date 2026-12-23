@@ -4,39 +4,51 @@ use std::path::PathBuf;
 use super::*;
 use crate::test_support::arena_project::ArenaProject;
 
-/// The refusal over an unbuilt native plugin is a variant, so the recovery is
-/// offered for that refusal and nothing else: a backend refusal that merely
-/// reads like it, the compiled-scripts refusal (building scripts is the C#
-/// package's own action and is never started behind the user), and every
-/// unrelated failure are reported instead.
+/// The refusal over an unbuilt native plugin or program is a variant that
+/// names its role, so the recovery is offered for that refusal and that role
+/// alone: a backend refusal that merely reads like it, the compiled-scripts
+/// refusal (building scripts is the C# package's own action and is never
+/// started behind the user), and every unrelated failure are reported instead.
 ///
 /// The variant is produced by `acacia-editor-runtime/src/native_play.rs`
 /// and reaches here whole -- in-process and over the play child's wire -- so
 /// nothing here replicates a message.
 #[test]
 fn enter_play_refusals_route_to_their_own_recovery() {
-    let unbuilt_plugin = PlayError::NativePluginNotBuilt {
-        plugin: "ghost".to_owned(),
-        dylib: PathBuf::from("/game/plugins/ghost/target/debug/libghost.dylib"),
-        crate_dir: PathBuf::from("/game/plugins/ghost"),
-    };
-    assert!(play_error_requires_native_plugin_build(&unbuilt_plugin));
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        assert_eq!(missing_build_role(&unbuilt_plugin(role)), Some(role));
+        let unbuilt_program = PlayError::NativeScriptsNotBuilt {
+            project_root: PathBuf::from("/game"),
+            role,
+            reason: "the image is missing".to_owned(),
+        };
+        assert_eq!(missing_build_role(&unbuilt_program), Some(role));
+    }
 
     // The same words, reported as an opaque backend failure: wording is not
     // what the offer is keyed on, so this one is reported, not rebuilt.
-    let phrased_like_it = PlayError::backend(unbuilt_plugin.to_string());
-    assert!(!play_error_requires_native_plugin_build(&phrased_like_it));
+    let phrased_like_it = PlayError::backend(unbuilt_plugin(RuntimeRole::Client).to_string());
+    assert_eq!(missing_build_role(&phrased_like_it), None);
 
     let unbuilt_scripts = PlayError::backend(format!(
         "world contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
         "/game/builds/editor/debug/scripts"
     ));
-    assert!(!play_error_requires_native_plugin_build(&unbuilt_scripts));
+    assert_eq!(missing_build_role(&unbuilt_scripts), None);
 
     let unrelated = PlayError::backend("load native plugin 'ghost' from /game/plugins/ghost: invalid ABI version 3");
-    assert!(!play_error_requires_native_plugin_build(&unrelated));
-    assert!(!play_error_requires_native_plugin_build(&PlayError::NotActive));
-    assert!(!play_error_requires_native_plugin_build(&PlayError::AlreadyActive));
+    assert_eq!(missing_build_role(&unrelated), None);
+    assert_eq!(missing_build_role(&PlayError::NotActive), None);
+    assert_eq!(missing_build_role(&PlayError::AlreadyActive), None);
+}
+
+fn unbuilt_plugin(role: RuntimeRole) -> PlayError {
+    PlayError::NativePluginNotBuilt {
+        plugin: "ghost".to_owned(),
+        role,
+        dylib: PathBuf::from("/game/plugins/ghost/target/debug/libghost.dylib"),
+        crate_dir: PathBuf::from("/game/plugins/ghost"),
+    }
 }
 
 /// A failed enter reports the backend's error and the cleanup that failed
@@ -45,15 +57,11 @@ fn enter_play_refusals_route_to_their_own_recovery() {
 #[test]
 fn a_failed_enter_keeps_its_play_error_beside_the_cleanup_text() {
     let failure = PlayActionError {
-        error: PlayError::NativePluginNotBuilt {
-            plugin: "ghost".to_owned(),
-            dylib: PathBuf::from("/game/plugins/ghost/target/debug/libghost.dylib"),
-            crate_dir: PathBuf::from("/game/plugins/ghost"),
-        },
+        error: unbuilt_plugin(RuntimeRole::Client),
         cleanup: Some("Exit play failed: no play backend is installed.".to_owned()),
     };
 
-    assert!(play_error_requires_native_plugin_build(failure.play_error()));
+    assert_eq!(missing_build_role(failure.play_error()), Some(RuntimeRole::Client));
 
     let shown = failure.to_string();
     assert!(

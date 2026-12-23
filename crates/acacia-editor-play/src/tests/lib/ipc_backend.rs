@@ -17,6 +17,7 @@ use std::process::Command;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use acacia_asset::RuntimeRole;
 use acacia_inspection::{InspectionSnapshot, PlaySessionId};
 
 use crate::backend_contract::{WORLD_NAME, minimal_node, minimal_world};
@@ -221,11 +222,14 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         | Request::DeleteNodes { .. }
         | Request::RefreshImports => Response::Ack(Ok(())),
         Request::DuplicateNodes { ids } => Response::NodeIds(Ok(ids.clone())),
-        Request::Enter { .. } => Response::Step(Ok(PlayStepResult {
-            frame: 0,
-            logs: vec![PlayLog::info("entered")],
-            ..PlayStepResult::default()
-        })),
+        Request::Enter { .. } => Response::Entered {
+            role: RuntimeRole::Client,
+            result: Ok(PlayStepResult {
+                frame: 0,
+                logs: vec![PlayLog::info("entered")],
+                ..PlayStepResult::default()
+            }),
+        },
         Request::Step { frames } => Response::Step(Ok(PlayStepResult {
             frame: u64::from(*frames),
             ..PlayStepResult::default()

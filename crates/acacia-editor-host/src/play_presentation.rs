@@ -19,9 +19,6 @@ use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUEST
 mod workflow;
 pub use workflow::{PlayBuildProgress, RebuildDecision};
 
-/// The children Play starts, whose builds it checks and asks for.
-const PLAY_ROLES: BuildRoles = BuildRoles::CLIENT;
-
 /// Which stop hooks this presentation still owes, independently of whether a
 /// backend has already died. Clones share the same delivery state.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -96,10 +93,10 @@ impl PlayPresentation {
             self.cancel_build_check();
             return Ok(false);
         }
-        let started = self
-            .build_gate
-            .borrow_mut()
-            .begin(std::path::Path::new(self.session.borrow().project_path()), PLAY_ROLES)?;
+        let started = self.build_gate.borrow_mut().begin(
+            std::path::Path::new(self.session.borrow().project_path()),
+            self.play_roles(),
+        )?;
         if started {
             let job = self.session.borrow().jobs().into_iter().rev().find(|job| {
                 job.status == EditorJobStatus::Running
@@ -114,6 +111,17 @@ impl PlayPresentation {
             self.cancel_build_check();
         }
         Ok(started)
+    }
+
+    /// The roles of the games the chosen plan starts. There are none when Play
+    /// cannot start the plan: nothing is built for it, and entering Play says
+    /// why it is refused.
+    fn play_roles(&self) -> BuildRoles {
+        self.session
+            .borrow()
+            .chosen_play_roles()
+            .map(BuildRoles::from_iter)
+            .unwrap_or_default()
     }
 
     pub fn poll_build_check(&self) -> crate::play_builds::PlayBuildPoll {
@@ -202,26 +210,26 @@ impl PlayPresentation {
         Ok(Some(start))
     }
 
-    /// Recover an unbuilt native plugin through its build job. Managed script
-    /// rebuilds remain an explicit choice in the rebuild prompt.
+    /// Recover an unbuilt native plugin or program through the build job of the
+    /// role that was refused. Managed script rebuilds remain an explicit choice
+    /// in the rebuild prompt.
     pub fn enter_or_build_native_plugins(
         &self,
         background: &BackgroundWorkCoordinator,
         surface: Option<RenderBufferMetrics>,
     ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
-        match self.apply(surface, PlayAction::Enter) {
-            Ok(_) => Ok(None),
-            Err(error) if crate::play_runtime::play_error_requires_native_plugin_build(error.play_error()) => self
-                .build_then_play(
-                    background,
-                    PendingPlayBuilds {
-                        native_plugins: PLAY_ROLES,
-                        scripts: BuildRoles::default(),
-                    },
-                    surface,
-                ),
-            Err(error) => Err(error),
-        }
+        let error = match self.apply(surface, PlayAction::Enter) {
+            Ok(_) => return Ok(None),
+            Err(error) => error,
+        };
+        let Some(role) = crate::play_runtime::missing_build_role(error.play_error()) else {
+            return Err(error);
+        };
+        let pending = PendingPlayBuilds {
+            native_plugins: role.into(),
+            scripts: BuildRoles::default(),
+        };
+        self.build_then_play(background, pending, surface)
     }
 
     pub fn game_view_size(&self) -> acacia_editor::presentation::GameViewSize {

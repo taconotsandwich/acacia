@@ -9,8 +9,11 @@ use std::sync::Arc;
 
 use acacia_asset::RuntimeRole;
 use acacia_node::NodeFile;
+use acacia_paths::project_relative::normalize_project_relative_path;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
-use acacia_project::play_plan::{InstanceSpec, InstanceTarget, PlayPlan, ReferenceSource, ResolvedInstance};
+use acacia_project::play_plan::{
+    InstanceSpec, InstanceTarget, PlayPlan, ReferenceSource, ResolvedInstance, ResolvedPlan,
+};
 
 use crate::package::{PlayPreset, PresetCounts};
 use crate::play::PlayError;
@@ -215,18 +218,12 @@ impl EditorSession {
     /// [`enter_play_mode`](Self::enter_play_mode) does. The choice stays.
     pub fn enter_play_plan(&mut self, plan: Option<&str>) -> Result<EditorCommandResult, PlayError> {
         let clear_console = self.play.validate_enter().map_err(PlayError::backend)?;
-        let mut lost_choice = None;
-        let offered = match plan {
-            Some(plan) => self.plan_named(plan),
-            None => match self.plan_named(self.play.plan_choice.plan()) {
-                Err(SessionPlanError::UnknownPlan { plan, .. }) => {
-                    lost_choice = Some(plan);
-                    Ok(OfferedPlan::Client)
-                }
-                chosen => chosen,
-            },
+        let refused = |refusal: SessionPlanError| PlayError::backend(refusal.to_string());
+        let (plan, lost_choice) = match plan {
+            Some(plan) => (self.plan_named(plan).map_err(refused)?, None),
+            None => self.chosen_plan().map_err(refused)?,
         };
-        let games = offered.and_then(|plan| self.games_of(&plan));
+        let games = self.games_of(&plan);
         if games.is_ok() && clear_console {
             let _ = self.clear_console();
         }
@@ -240,7 +237,15 @@ impl EditorSession {
             self.workspace.reread_play_plans();
             self.publish_snapshot();
         }
-        self.enter_games(games.map_err(|refusal| PlayError::backend(refusal.to_string()))?)
+        self.enter_games(games.map_err(refused)?)
+    }
+
+    /// The role of each game the chosen plan starts, whose builds Play needs.
+    /// It fails when Play cannot start the plan.
+    pub fn chosen_play_roles(&self) -> Result<Vec<RuntimeRole>, SessionPlanError> {
+        let (plan, _) = self.chosen_plan()?;
+        let resolved = self.resolve_plan(&plan)?;
+        Ok(resolved.instances().iter().map(ResolvedInstance::role).collect())
     }
 
     /// Read the choice stored for the open project.
@@ -275,7 +280,18 @@ impl EditorSession {
     }
 
     fn offered_plans(&self) -> Result<Vec<OfferedPlan>, SessionPlanError> {
-        Ok(offered(project_plans(Path::new(self.project_path()))?))
+        let project = project_manifest(Path::new(self.project_path()))?;
+        Ok(offered(project.into_iter().flat_map(|project| project.plans)))
+    }
+
+    /// The plan Play starts, with the name of the chosen one when that one is
+    /// gone and the editor's own takes its place.
+    fn chosen_plan(&self) -> Result<(OfferedPlan, Option<String>), SessionPlanError> {
+        match self.plan_named(self.play.plan_choice.plan()) {
+            Ok(plan) => Ok((plan, None)),
+            Err(SessionPlanError::UnknownPlan { plan, .. }) => Ok((OfferedPlan::Client, Some(plan))),
+            Err(error) => Err(error),
+        }
     }
 
     /// The plan `name`. The editor's own needs nothing of the project.
@@ -298,9 +314,9 @@ impl EditorSession {
             })
     }
 
-    /// The games of `plan`, each with its world. It fails when one of them
-    /// cannot run in Play, before any is started.
-    fn games_of(&self, plan: &OfferedPlan) -> Result<Vec<GameStart>, SessionPlanError> {
+    /// `plan` with its instances counted out. It fails when one of them
+    /// cannot run in Play.
+    fn resolve_plan(&self, plan: &OfferedPlan) -> Result<ResolvedPlan, SessionPlanError> {
         let project_root = Path::new(self.project_path());
         let name = plan.name();
         let games = match plan {
@@ -322,16 +338,24 @@ impl EditorSession {
         for game in resolved.instances() {
             check_game(name, game)?;
         }
+        Ok(resolved)
+    }
+
+    /// The games of `plan`, each with its world. It fails before any game is
+    /// started.
+    fn games_of(&self, plan: &OfferedPlan) -> Result<Vec<GameStart>, SessionPlanError> {
+        let resolved = self.resolve_plan(plan)?;
         let mut worlds = BTreeMap::new();
         resolved
             .instances()
             .iter()
             .map(|game| {
-                let world = match worlds.get(&game.world()) {
+                let chosen = self.world_file_of(game)?;
+                let world = match worlds.get(&chosen) {
                     Some(world) => Arc::clone(world),
                     None => {
-                        let world = Arc::new(self.world_of(name, game)?);
-                        worlds.insert(game.world(), Arc::clone(&world));
+                        let world = Arc::new(self.read_world(plan.name(), game, chosen.as_deref())?);
+                        worlds.insert(chosen, Arc::clone(&world));
                         world
                     }
                 };
@@ -343,9 +367,32 @@ impl EditorSession {
             .collect()
     }
 
-    /// The world `game` starts in: the one it names, or the open document.
-    fn world_of(&self, plan: &str, game: &ResolvedInstance) -> Result<NodeFile, SessionPlanError> {
-        let Some(world) = game.world() else {
+    /// The world file `game` starts in, or `None` for the open document: the
+    /// one its plan names, and for a server that names none the one the
+    /// project builds servers with. The file of the open document is that
+    /// document, so a game starts with its unsaved changes.
+    fn world_file_of(&self, game: &ResolvedInstance) -> Result<Option<String>, SessionPlanError> {
+        let world = match game.world() {
+            Some(world) => Some(world.to_owned()),
+            None if game.role().is_server() => {
+                let manifest = project_manifest(Path::new(self.project_path()))?;
+                manifest.and_then(|manifest| manifest.build.server_startup_world)
+            }
+            None => None,
+        };
+        let open = self.world_document_path();
+        let is_open = |world: &String| normalize_project_relative_path(world).is_ok_and(|world| open == Some(&world));
+        Ok(world.filter(|world| !is_open(world)))
+    }
+
+    /// The world in the file `world`, or in the open document.
+    fn read_world(
+        &self,
+        plan: &str,
+        game: &ResolvedInstance,
+        world: Option<&str>,
+    ) -> Result<NodeFile, SessionPlanError> {
+        let Some(world) = world else {
             if !self.has_world() {
                 return Err(SessionPlanError::NoOpenWorld);
             }
@@ -399,20 +446,24 @@ fn offered<P>(project: impl IntoIterator<Item = (String, P)>) -> Vec<OfferedPlan
 
 /// The names of the plans of the project at `project_root`.
 pub(in crate::session) fn project_plan_names(project_root: &Path) -> ProjectPlanNames {
-    project_plans(project_root)
-        .map(|plans| plans.into_keys().collect())
+    project_manifest(project_root)
+        .map(|project| {
+            project
+                .into_iter()
+                .flat_map(|project| project.plans.into_keys())
+                .collect()
+        })
         .map_err(|error| error.to_string())
 }
 
-/// The plans of the project at `project_root`. There is none without an
-/// `acacia.toml`.
-fn project_plans(project_root: &Path) -> Result<BTreeMap<String, PlayPlan>, SessionPlanError> {
+/// The `acacia.toml` of the project at `project_root`, when it has one.
+fn project_manifest(project_root: &Path) -> Result<Option<ProjectManifest>, SessionPlanError> {
     if project_root.as_os_str().is_empty() {
-        return Ok(BTreeMap::new());
+        return Ok(None);
     }
     match ProjectManifest::load(project_root) {
-        Ok(manifest) => Ok(manifest.plans),
-        Err(ManifestError::NotFound(_)) => Ok(BTreeMap::new()),
+        Ok(manifest) => Ok(Some(manifest)),
+        Err(ManifestError::NotFound(_)) => Ok(None),
         Err(error) => Err(SessionPlanError::Manifest(Box::new(error))),
     }
 }
@@ -453,12 +504,6 @@ fn check_game(plan: &str, game: &ResolvedInstance) -> Result<(), SessionPlanErro
     let instance = || game.name().to_owned();
     if game.target() == InstanceTarget::Web {
         return Err(SessionPlanError::WebInstance {
-            plan: plan(),
-            instance: instance(),
-        });
-    }
-    if game.role().is_server() {
-        return Err(SessionPlanError::ServerInstance {
             plan: plan(),
             instance: instance(),
         });

@@ -6,7 +6,8 @@ use crate::project::build::ScriptBuildTarget;
 
 const ROLES: [RuntimeRole; 2] = [RuntimeRole::Client, RuntimeRole::Server];
 
-/// A script only a server compiles, one only a client does and one both do.
+/// A script only a server compiles, one only a client does and one only the
+/// editor does, which runs a client's scripts and none of a server's.
 const ROLE_SCRIPTS: &str = "\
 using Acacia.Engine;
 
@@ -115,7 +116,7 @@ fn builds_of_both_roles_leave_each_folder_its_own_code() {
         })
     };
     const CLIENT: [bool; 3] = [true, false, true];
-    const SERVER: [bool; 3] = [false, true, true];
+    const SERVER: [bool; 3] = [false, true, false];
 
     write_project(&project, "\"acacia-script-cs\"", BROKEN_PLUGIN);
     let server = build(RuntimeRole::Server).unwrap();
