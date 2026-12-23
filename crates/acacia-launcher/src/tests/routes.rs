@@ -6,6 +6,7 @@ use acacia_project::manifest::ProjectManifest;
 use tempfile::TempDir;
 
 use super::*;
+use crate::test_support::store_in;
 
 /// A store in a folder of its own, with its project and package roots beside
 /// it.
@@ -17,13 +18,7 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
-        let store = LauncherStore::at(temp.path().join("state"));
-        let config = LauncherConfig {
-            project_root: temp.path().join("projects"),
-            package_root: temp.path().join("packages"),
-            ..LauncherConfig::default()
-        };
-        store.save_config(&config).unwrap();
+        let store = store_in(temp.path());
         Self { temp, store }
     }
 

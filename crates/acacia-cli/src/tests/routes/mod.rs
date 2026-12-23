@@ -5,7 +5,7 @@ use acacia_scripting_tools::AgenticCall;
 use serde_json::json;
 
 use super::{job_record::JobRecord, *};
-use crate::tests::read_back;
+use crate::tests::{launcher_in, read_back};
 
 mod families;
 
@@ -305,7 +305,7 @@ fn a_refused_step_keeps_the_whole_batch_from_starting() {
 #[test]
 fn a_launcher_route_acts_on_the_launcher_it_is_given() {
     let home = tempfile::tempdir().unwrap();
-    let launcher = LauncherStore::at(home.path().join("launcher"));
+    let launcher = launcher_in(home.path());
     let project = project();
     let path = project.path().canonicalize().unwrap();
     let register = call_of(api::LAUNCHER_PROJECTS_REGISTER, json!({"path":path}));

@@ -22,6 +22,19 @@ use crate::config::LauncherConfig;
 use crate::presentation::LauncherController;
 use crate::store::{LauncherStore, Trash};
 
+/// A store in `root` whose project and package roots are beside it there, so
+/// a test never reads the projects or packages of the user running it.
+pub(crate) fn store_in(root: &Path) -> LauncherStore {
+    let store = LauncherStore::at(root.join("state"));
+    let config = LauncherConfig {
+        project_root: root.join("projects"),
+        package_root: root.join("packages"),
+        ..LauncherConfig::default()
+    };
+    store.save_config(&config).unwrap();
+    store
+}
+
 /// A controller that keeps its files and its projects in `root`.
 pub(crate) fn controller(root: &Path) -> LauncherController {
     LauncherController::new(
