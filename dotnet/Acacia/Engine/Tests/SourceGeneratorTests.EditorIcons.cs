@@ -12,7 +12,7 @@ public partial class SourceGeneratorTests
     {
         const string code = """
             using Acacia.Engine;
-            [Icon(EditorIcons.Camera)]
+            [Icon("editor:camera")]
             public class CameraScript : AcaciaScript { }
             public class PlainScript : AcaciaScript { }
             public class DerivedScript : CameraScript { }

@@ -4,7 +4,6 @@
 //! this module. The macros come from `acacia-script-rs-derive`; the traits and
 //! types are defined by `acacia-script-host`.
 
-pub use acacia_api_desc::EditorIcons;
 pub use acacia_app::script::Time;
 pub use acacia_script_host::behavior::{Behavior, BehaviorInput, BehaviorStep};
 pub use acacia_script_host::callbacks::{

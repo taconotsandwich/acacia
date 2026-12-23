@@ -21,7 +21,7 @@ use crate::{
     reference_field::{OptionRow, ReferenceField, ReferenceTarget},
     ui_event,
 };
-use acacia_script_rs::script::EditorIcons;
+use acacia_node::EditorIcons;
 use std::sync::Arc;
 
 /// What the popup edits; the inspector's own targets carry the stamp of the

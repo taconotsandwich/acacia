@@ -402,7 +402,7 @@ public sealed partial class WeaverTests
             foreach (
                 (string name, string icon) in new[]
                 {
-                    ("Imported.Script2D", Acacia.Engine.EditorIcons.Camera),
+                    ("Imported.Script2D", "editor:camera"),
                     ("Imported.Script3D", "assets/icons/imported.png"),
                 }
             )
@@ -445,9 +445,9 @@ public sealed partial class WeaverTests
                 row => row.GetProperty("icon").GetString()!,
                 StringComparer.Ordinal
             );
-        Assert.Equal(Acacia.Engine.EditorIcons.Camera, icons["script://GameAssembly/Imported.Script2D"]);
+        Assert.Equal("editor:camera", icons["script://GameAssembly/Imported.Script2D"]);
         Assert.Equal("assets/icons/imported.png", icons["script://GameAssembly/Imported.Script3D"]);
-        Assert.Equal(Acacia.Engine.EditorIcons.Script, icons["script://GameAssembly/" + PlayerFqn]);
+        Assert.Equal("editor:code-bracket", icons["script://GameAssembly/" + PlayerFqn]);
         Assert.Contains(
             "acacia.component.SampleRequiredComponent",
             shipped.DescriptorManifestJson,

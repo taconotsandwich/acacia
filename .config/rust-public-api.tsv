@@ -7973,39 +7973,6 @@ acacia-script-rs	Acacia.Engine	attribute		replicated	derive_helper	script
 acacia-script-rs	Acacia.Engine	attribute		script	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		script_methods	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		serializable	proc_macro_attribute	script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	ADJUSTMENTS_HORIZONTAL		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	ALL		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	ARROWS_POINTING_OUT		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	BARS_ARROW_DOWN		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	CAMERA		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	CIRCLE_STACK		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	CUBE		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	DOCUMENT		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	DOCUMENT_TEXT		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	FILM		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	FLAG		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	IDENTIFICATION		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	LIGHT_BULB		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	LINK		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	MAP		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	MAP_PIN		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	MOON		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	MUSICAL_NOTE		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	NO_SYMBOL		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	PENCIL_SQUARE		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	PHOTO		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	RECTANGLE_GROUP		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SCRIPT		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SHARE		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SHIELD_CHECK		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SIGNAL		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SPARKLES		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SPEAKER_WAVE		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SQUARES_2X2		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SQUARE_2_STACK		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SUN		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	SWATCH		script
-acacia-script-rs	Acacia.Engine	const	EditorIcons	TAG		script
 acacia-script-rs	Acacia.Engine	const	InspectorAttribute	NAME		script
 acacia-script-rs	Acacia.Engine	const	NodePath	THIS		script
 acacia-script-rs	Acacia.Engine	const	NodeRef	UNSET		script
@@ -8030,7 +7997,6 @@ acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_fixed_update	assoc	scrip
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	seconds	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	until	assoc	script
-acacia-script-rs	Acacia.Engine	method	EditorIcons	name	assoc|fallible	script
 acacia-script-rs	Acacia.Engine	method	FixedUpdate	fixed_update	trait	script
 acacia-script-rs	Acacia.Engine	method	LateUpdate	late_update	trait	script
 acacia-script-rs	Acacia.Engine	method	NodePath	is_self	self	script
@@ -8141,7 +8107,6 @@ acacia-script-rs	Acacia.Engine	method	Time	unscaled_total_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
 acacia-script-rs	Acacia.Engine	struct	AssetHandle			script
 acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	script
-acacia-script-rs	Acacia.Engine	struct	EditorIcons			script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
 acacia-script-rs	Acacia.Engine	struct	NodeAsset			script
 acacia-script-rs	Acacia.Engine	struct	NodePath			script

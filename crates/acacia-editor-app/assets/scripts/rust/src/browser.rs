@@ -11,7 +11,7 @@ use crate::{
     component_icons::{self, IconImages, IconView},
     presentation, ui_event,
 };
-use acacia_script_rs::script::EditorIcons;
+use acacia_node::EditorIcons;
 
 /// The deepest row indent the tree shows.
 const DEPTHS: i32 = 16;

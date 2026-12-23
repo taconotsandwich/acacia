@@ -324,7 +324,7 @@ fn native_script_menu_path_lowers_to_category_and_name() {
 /// The Rust twin of the C# script in the engine's
 /// `GroupAndFilePath_ReachTheDescriptor` generator test. Both must give the
 /// descriptor fields the shared fixture spells.
-#[acacia_script_rs::script::script(icon = acacia_script_rs::script::EditorIcons::CAMERA)]
+#[acacia_script_rs::script::script(icon = "editor:camera")]
 #[derive(Default, Clone)]
 struct Fighter {
     #[field(
@@ -354,7 +354,7 @@ fn rust_field_attributes_match_csharp_descriptor() {
         .find(|script| script.name.ends_with("::Fighter"))
         .expect("the Fighter script is linked into this test");
     let descriptor = behavior_descriptor(fighter).unwrap();
-    assert_eq!(descriptor["icon"], acacia_script_rs::script::EditorIcons::CAMERA);
+    assert_eq!(descriptor["icon"], acacia_api_desc::EditorIcons::CAMERA);
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
         "../../../../dotnet/Acacia/Engine/Tests/Fixtures/field_attribute_parity.json"
     ))

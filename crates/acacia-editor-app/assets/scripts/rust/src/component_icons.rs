@@ -10,8 +10,8 @@ use acacia_ui_mount::engine::request_frame_after;
 use crate::thumbnails::{self, ThumbnailTarget};
 
 pub fn token(icon: &str, fallback: &str) -> &'static str {
-    acacia_script_rs::script::EditorIcons::name(icon)
-        .or_else(|| acacia_script_rs::script::EditorIcons::name(fallback))
+    acacia_node::EditorIcons::name(icon)
+        .or_else(|| acacia_node::EditorIcons::name(fallback))
         .expect("the fallback is a declared editor icon")
 }
 
