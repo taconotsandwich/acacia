@@ -36,6 +36,9 @@ use glam::Vec3;
 use super::zone_schema::{clone_binding_in_world, input, output};
 use super::zone_schema::{error, invalid, stale, status};
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub mod hits;
+
 struct ZoneBufferSlot {
     buffer: ZoneQueryBuffer,
     leased: bool,

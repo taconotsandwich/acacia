@@ -10,6 +10,8 @@ use glam::Vec3;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::ZoneErrorCode;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::ZoneHit;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::registry::Inventory;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::resolve::{CompiledProfile, RawZoneHit, collect_contributions, resolve_contributions};
@@ -611,6 +613,20 @@ impl ZoneQuery2D<'_> {
         self.snapshot.revision
     }
 
+    /// The zones covering the point, in the order resolution applies them:
+    /// ascending priority, a global zone before a bounded one at a tie.
+    pub fn hits(&self) -> impl ExactSizeIterator<Item = ZoneHit> + '_ {
+        self.hits.as_slice().iter().map(ZoneHit::from_raw)
+    }
+
+    /// Append the zones covering the point to `out`, in the order
+    /// [`Self::hits`] gives them, and return how many there are.
+    pub fn hits_into(&self, out: &mut Vec<ZoneHit>) -> usize {
+        let hits = self.hits.as_slice();
+        out.extend(hits.iter().map(ZoneHit::from_raw));
+        hits.len()
+    }
+
     pub fn contributions<T>(
         &self,
         binding: &ZoneType<T>,
@@ -699,6 +715,20 @@ impl ZoneQuery3D<'_> {
 
     pub fn snapshot_revision(&self) -> u64 {
         self.snapshot.revision
+    }
+
+    /// The zones covering the point, in the order resolution applies them:
+    /// ascending priority, a global zone before a bounded one at a tie.
+    pub fn hits(&self) -> impl ExactSizeIterator<Item = ZoneHit> + '_ {
+        self.hits.as_slice().iter().map(ZoneHit::from_raw)
+    }
+
+    /// Append the zones covering the point to `out`, in the order
+    /// [`Self::hits`] gives them, and return how many there are.
+    pub fn hits_into(&self, out: &mut Vec<ZoneHit>) -> usize {
+        let hits = self.hits.as_slice();
+        out.extend(hits.iter().map(ZoneHit::from_raw));
+        hits.len()
     }
 
     pub fn contributions<T>(
@@ -798,6 +828,31 @@ impl ZoneQuery {
             Self::Query2D(query) => query.snapshot_revision(),
             #[cfg(feature = "dimension-3d")]
             Self::Query3D(query) => query.snapshot_revision(),
+        }
+    }
+
+    /// The zones covering the point, in the order resolution applies them.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub fn hits(&self) -> impl ExactSizeIterator<Item = ZoneHit> + '_ {
+        self.raw_hits().iter().map(ZoneHit::from_raw)
+    }
+
+    /// Append the zones covering the point to `out`, in the order
+    /// [`Self::hits`] gives them, and return how many there are.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub fn hits_into(&self, out: &mut Vec<ZoneHit>) -> usize {
+        let hits = self.raw_hits();
+        out.extend(hits.iter().map(ZoneHit::from_raw));
+        hits.len()
+    }
+
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    fn raw_hits(&self) -> &[RawZoneHit] {
+        match self {
+            #[cfg(feature = "dimension-2d")]
+            Self::Query2D(query) => query.hits.as_slice(),
+            #[cfg(feature = "dimension-3d")]
+            Self::Query3D(query) => query.hits.as_slice(),
         }
     }
 

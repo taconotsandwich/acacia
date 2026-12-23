@@ -18,7 +18,7 @@ Package: `acacia-core`. Zone: runtime.
   `SettingBlock`, `SettingOverride`, `SettingBlend`) lives in `acacia-core`.
 - Owns the `ZoneProfile` asset, its binary document and its loader.
 - Owns the `Zones` resource (snapshots, layer names), point queries
-  (`ZoneQueryBuffer`, `ZoneContribution`) with resolution, `ZoneLayerMask`.
+  (`ZoneQueryBuffer`, `ZoneHit`, `ZoneContribution`), `ZoneLayerMask`.
 - Knows no consumer: render, post, material, environment and audio
   crates register their own override types and query this crate.
 
@@ -33,7 +33,7 @@ Package: `acacia-core`. Zone: runtime.
 | `resolve_mode`, `field_block` | `ZoneResolveMode`; building a `SettingBlock` from a `ZoneType` |
 | `profile`, `profile_document`, `loader` | `ZoneProfile`; the document codec; `ZoneProfileLoader` for `.acaciadata` |
 | `snapshot` | The `Zones` resource: per-dimension change tracking, the committed snapshots, the layer names |
-| `query`, `resolve`, `evaluate` | Hits and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
+| `query`, `hit`, `resolve`, `evaluate` | Hits, `ZoneHit` and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
 | `layer_mask`, `error`, `validation` | `ZoneLayerMask`; `ZoneError`, `ZoneErrorCode`; shape and falloff checks |
 | `src/script.rs`, `src/engine.rs` | Script API re-exports with the `ZoneOverride` derive; engine install, prepare and world queries, registry construction and batches, profile authoring, load/publish, descriptor registration, snapshot, profile decode and query helpers |
 
@@ -53,7 +53,7 @@ Package: `acacia-core`. Zone: runtime.
   whose `overrides` flag says whether the zone sets that field.
 - `ZoneSnapshot3D` (and 2D): the prepared zones at a revision, global
   rows and rows with bounds grown by the blend distance. `ZoneQuery3D`
-  holds one point's hits; `ZoneQuery` carries either dimension.
+  holds one point's `ZoneHit`s (`hits`, `hits_into`); `ZoneQuery` wraps either.
 
 ## Flow
 

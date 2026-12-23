@@ -28,6 +28,25 @@ public sealed class ZoneQuery : IDisposable
             Query3D!.RequireLive();
     }
 
+    /// <summary>
+    /// Copy the zones covering the query's point into
+    /// <paramref name="destination"/>, in the order resolution applies them.
+    /// </summary>
+    /// <returns>
+    /// How many zones cover the point. When that is more than the span
+    /// holds, only the first ones were copied.
+    /// </returns>
+    public int Hits(Span<ZoneHit> destination) =>
+        Dimension == ZoneDimension.TwoD ? Query2D!.Hits(destination) : Query3D!.Hits(destination);
+
+    /// <summary>
+    /// Clear <paramref name="destination"/> and fill it with the zones
+    /// covering the query's point, in the order resolution applies them.
+    /// </summary>
+    /// <returns>How many zones cover the point, the list's new length.</returns>
+    public int Hits(List<ZoneHit> destination) =>
+        Dimension == ZoneDimension.TwoD ? Query2D!.Hits(destination) : Query3D!.Hits(destination);
+
     public IReadOnlyList<ZoneContribution<T>> Contributions<T>(ZoneType<T> type, Func<T, bool>? eligibility = null) =>
         Dimension == ZoneDimension.TwoD
             ? Query2D!.Contributions(type, eligibility)

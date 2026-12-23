@@ -424,3 +424,17 @@ pub struct FfiZoneContributionHeader {
     pub _pad2: u8,
     pub _pad3: u32,
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiZoneHit {
+    pub source: FfiEntity,
+    pub profile_id: [u8; 16],
+    pub factor: f32,
+    pub priority: i32,
+    pub is_global: u8,
+    pub _pad0: u8,
+    pub _pad1: u8,
+    pub _pad2: u8,
+    pub _pad3: u32,
+}

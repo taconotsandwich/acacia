@@ -4192,6 +4192,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone_query2d_contributions();
         #[cfg(feature = "dimension-2d")]
+        fn acacia_zone_query2d_hits();
+        #[cfg(feature = "dimension-2d")]
         fn acacia_zone_query2d_info();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone_query2d_release();
@@ -4199,6 +4201,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_zone_query2d_resolve();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone_query3d_contributions();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_zone_query3d_hits();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone_query3d_info();
         #[cfg(feature = "dimension-3d")]
@@ -8437,6 +8441,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone_query2d_contributions as *const () as usize);
     #[cfg(feature = "dimension-2d")]
+    black_box(acacia_zone_query2d_hits as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone_query2d_info as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone_query2d_release as *const () as usize);
@@ -8444,6 +8450,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_zone_query2d_resolve as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone_query3d_contributions as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_zone_query3d_hits as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone_query3d_info as *const () as usize);
     #[cfg(feature = "dimension-3d")]

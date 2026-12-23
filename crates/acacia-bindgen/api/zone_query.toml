@@ -208,6 +208,24 @@ fields = [
     { name = "_pad3", type = "u32" },
 ]
 
+[[types]]
+name = "ZoneHit"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZoneHit"
+doc = "One zone a query hits: its entity, profile, priority, whether it is global, and its factor."
+fields = [
+    { name = "source", type = "Entity" },
+    { name = "profile_id", type = "AssetRef<ZoneProfile>" },
+    { name = "factor", type = "f32" },
+    { name = "priority", type = "i32" },
+    { name = "is_global", type = "u8" },
+    { name = "_pad0", type = "u8" },
+    { name = "_pad1", type = "u8" },
+    { name = "_pad2", type = "u8" },
+    { name = "_pad3", type = "u32" },
+]
+
 [[functions]]
 name = "acacia_zone_prepare"
 package = "acacia-core"
@@ -333,6 +351,18 @@ params = [
 doc = "Serialize type-bearing 2D zone contributions and normalized/ordered weights into caller bytes."
 
 [[functions]]
+name = "acacia_zone_query2d_hits"
+package = "dimension-2d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+    { name = "out_hits", type = "*mut ZoneHit" },
+    { name = "capacity", type = "u32" },
+    { name = "total", type = "*mut u32", web_single_value = true },
+]
+doc = "Copy up to `capacity` of the zones a 2D zone query hits, in resolution order, and write how many it hits."
+
+[[functions]]
 name = "acacia_zone_query2d_resolve"
 package = "dimension-2d"
 returns = "StatusCode"
@@ -435,6 +465,18 @@ params = [
     { name = "required", type = "*mut u32", web_single_value = true },
 ]
 doc = "Serialize type-bearing 3D zone contributions and normalized/ordered weights into caller bytes."
+
+[[functions]]
+name = "acacia_zone_query3d_hits"
+package = "dimension-3d"
+returns = "StatusCode"
+params = [
+    { name = "query", type = "u64" },
+    { name = "out_hits", type = "*mut ZoneHit" },
+    { name = "capacity", type = "u32" },
+    { name = "total", type = "*mut u32", web_single_value = true },
+]
+doc = "Copy up to `capacity` of the zones a 3D zone query hits, in resolution order, and write how many it hits."
 
 [[functions]]
 name = "acacia_zone_query3d_resolve"

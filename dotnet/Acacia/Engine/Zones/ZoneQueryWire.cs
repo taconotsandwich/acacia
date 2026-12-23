@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
@@ -28,6 +29,54 @@ internal static unsafe class ZoneQueryWire
         uint capacity,
         IntPtr required
     );
+
+    internal delegate StatusCode HitsCall(ulong query, IntPtr outHits, uint capacity, IntPtr total);
+
+    internal static int Hits(ulong queryHandle, Span<ZoneHit> destination, HitsCall call)
+    {
+        FfiZoneHit[] raw = ArrayPool<FfiZoneHit>.Shared.Rent(destination.Length);
+        try
+        {
+            int total = ReadHits(queryHandle, raw.AsSpan(0, destination.Length), call);
+            int copied = Math.Min(total, destination.Length);
+            for (int i = 0; i < copied; i++)
+                destination[i] = ZoneHit.FromFfi(in raw[i]);
+            return total;
+        }
+        finally
+        {
+            ArrayPool<FfiZoneHit>.Shared.Return(raw);
+        }
+    }
+
+    internal static int Hits(ulong queryHandle, List<ZoneHit> destination, HitsCall call)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        destination.Clear();
+        FfiZoneHit[] raw = Array.Empty<FfiZoneHit>();
+        int total = ReadHits(queryHandle, raw, call);
+        while (total > raw.Length)
+        {
+            raw = new FfiZoneHit[total];
+            total = ReadHits(queryHandle, raw, call);
+        }
+        destination.EnsureCapacity(total);
+        for (int i = 0; i < total; i++)
+            destination.Add(ZoneHit.FromFfi(in raw[i]));
+        return total;
+    }
+
+    private static int ReadHits(ulong queryHandle, Span<FfiZoneHit> raw, HitsCall call)
+    {
+        uint total = 0;
+        fixed (FfiZoneHit* hits = raw)
+        {
+            ZoneNative.Check(
+                call(queryHandle, raw.IsEmpty ? IntPtr.Zero : (IntPtr)hits, checked((uint)raw.Length), (IntPtr)(&total))
+            );
+        }
+        return checked((int)total);
+    }
 
     internal static IReadOnlyList<ZoneContribution<T>> Contributions<T>(
         ulong queryHandle,

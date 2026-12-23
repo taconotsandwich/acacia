@@ -10387,6 +10387,11 @@ acacia-zone	Acacia.Engine	field	ZoneError	message		script
 acacia-zone	Acacia.Engine	field	ZoneError	profile		script
 acacia-zone	Acacia.Engine	field	ZoneError	source		script
 acacia-zone	Acacia.Engine	field	ZoneError	type_name		script
+acacia-zone	Acacia.Engine	field	ZoneHit	factor		script
+acacia-zone	Acacia.Engine	field	ZoneHit	is_global		script
+acacia-zone	Acacia.Engine	field	ZoneHit	priority		script
+acacia-zone	Acacia.Engine	field	ZoneHit	profile		script
+acacia-zone	Acacia.Engine	field	ZoneHit	source		script
 acacia-zone	Acacia.Engine	method	Zone2D	blend_distance	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	layers	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	priority	self	script
@@ -10441,13 +10446,19 @@ acacia-zone	Acacia.Engine	method	ZoneProfile	type_names	self	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	contributions	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	dimension	self	script
+acacia-zone	Acacia.Engine	method	ZoneQuery	hits	self	script
+acacia-zone	Acacia.Engine	method	ZoneQuery	hits_into	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	resolve	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	contributions	self|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneQuery2D	hits	self	script
+acacia-zone	Acacia.Engine	method	ZoneQuery2D	hits_into	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	layers	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	point	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	resolve	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	snapshot_revision	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery3D	contributions	self|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneQuery3D	hits	self	script
+acacia-zone	Acacia.Engine	method	ZoneQuery3D	hits_into	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery3D	layers	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery3D	point	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery3D	resolve	self|fallible	script
@@ -10466,6 +10477,7 @@ acacia-zone	Acacia.Engine	struct	Zone2D			script
 acacia-zone	Acacia.Engine	struct	Zone3D			script
 acacia-zone	Acacia.Engine	struct	ZoneContribution		pub_fields=source,profile,priority,is_global,factor,resolved_weight,value	script
 acacia-zone	Acacia.Engine	struct	ZoneError		pub_fields=code,message,source,profile,type_name,field	script
+acacia-zone	Acacia.Engine	struct	ZoneHit			script
 acacia-zone	Acacia.Engine	struct	ZoneLayerMask			script
 acacia-zone	Acacia.Engine	struct	ZoneOverrideRegistry			script
 acacia-zone	Acacia.Engine	struct	ZoneProfile			script

@@ -51372,6 +51372,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Copy up to `capacity` of the zones a 2D zone query hits, in resolution order, and write how many it hits.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query2d_hits")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query2d_hits_native(ulong query, IntPtr out_hits, uint capacity, IntPtr total);
+
+    internal static StatusCode acacia_zone_query2d_hits(ulong query, IntPtr out_hits, uint capacity, IntPtr total)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query2d_hits_native(query, out_hits, capacity, total);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query2d_hits_native(query, out_hits, capacity, total);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query2d_hits", __ffiStart);
+        }
+    }
+
     /// <summary>Resolve a schema-bound zone override block across a 2D zone query.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query2d_resolve")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -51567,6 +51589,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query3d_contributions", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy up to `capacity` of the zones a 3D zone query hits, in resolution order, and write how many it hits.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query3d_hits")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query3d_hits_native(ulong query, IntPtr out_hits, uint capacity, IntPtr total);
+
+    internal static StatusCode acacia_zone_query3d_hits(ulong query, IntPtr out_hits, uint capacity, IntPtr total)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query3d_hits_native(query, out_hits, capacity, total);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query3d_hits_native(query, out_hits, capacity, total);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query3d_hits", __ffiStart);
         }
     }
 

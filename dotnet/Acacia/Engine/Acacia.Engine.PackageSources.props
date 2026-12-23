@@ -450,6 +450,7 @@
     <Compile Include="Zones/ZoneProjection3D.cs" />
     <Compile Include="Zones/ZoneContribution.cs" />
     <Compile Include="Zones/ZoneDimension.cs" />
+    <Compile Include="Zones/ZoneHit.cs" />
     <Compile Include="Zones/ZoneQuery.cs" />
     <Compile Include="Zones/ZoneQuery2D.cs" />
     <Compile Include="Zones/ZoneQuery3D.cs" />

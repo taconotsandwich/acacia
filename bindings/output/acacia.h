@@ -281,6 +281,7 @@ typedef struct acacia_zone_snapshot_info acacia_zone_snapshot_info;
 typedef struct acacia_zone_query2_d_info acacia_zone_query2_d_info;
 typedef struct acacia_zone_query3_d_info acacia_zone_query3_d_info;
 typedef struct acacia_zone_contribution_header acacia_zone_contribution_header;
+typedef struct acacia_zone_hit acacia_zone_hit;
 
 #if defined(_WIN32)
 #define ACACIA_CALL __cdecl
@@ -3164,6 +3165,18 @@ struct acacia_zone_contribution_header {
     uint32_t _pad3;
 };
 
+struct acacia_zone_hit {
+    acacia_entity source;
+    acacia_asset_ref_t profile_id;
+    float factor;
+    int32_t priority;
+    uint8_t is_global;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+    uint32_t _pad3;
+};
+
 uint8_t acacia_entity_get_active(acacia_entity entity);
 acacia_status_code acacia_entity_get_active_batch(const acacia_entity* entities, uint8_t* out_values, size_t count);
 acacia_status_code acacia_entity_set_active(acacia_entity entity, uint8_t active);
@@ -5361,6 +5374,7 @@ acacia_status_code acacia_zone_snapshot2d_query(uint64_t snapshot, acacia_vec2 p
 acacia_status_code acacia_zone_snapshot2d_query_into(uint64_t snapshot, acacia_vec2 point, uint32_t layers, uint64_t buffer, uint64_t* out);
 acacia_status_code acacia_zone_query2d_info(uint64_t query, acacia_zone_query2_d_info* out);
 acacia_status_code acacia_zone_query2d_contributions(uint64_t query, uint64_t binding, const uint8_t* eligibility_ptr, uint32_t eligibility_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_query2d_hits(uint64_t query, acacia_zone_hit* out_hits, uint32_t capacity, uint32_t* total);
 acacia_status_code acacia_zone_query2d_resolve(uint64_t query, uint64_t binding, const uint8_t* base_ptr, uint32_t base_len, const uint8_t* eligibility_ptr, uint32_t eligibility_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
 acacia_status_code acacia_zone_query2d_release(uint64_t query);
 acacia_status_code acacia_zone_snapshot3d_acquire(uint64_t* out);
@@ -5370,6 +5384,7 @@ acacia_status_code acacia_zone_snapshot3d_query(uint64_t snapshot, acacia_vec3 p
 acacia_status_code acacia_zone_snapshot3d_query_into(uint64_t snapshot, acacia_vec3 point, uint32_t layers, uint64_t buffer, uint64_t* out);
 acacia_status_code acacia_zone_query3d_info(uint64_t query, acacia_zone_query3_d_info* out);
 acacia_status_code acacia_zone_query3d_contributions(uint64_t query, uint64_t binding, const uint8_t* eligibility_ptr, uint32_t eligibility_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
+acacia_status_code acacia_zone_query3d_hits(uint64_t query, acacia_zone_hit* out_hits, uint32_t capacity, uint32_t* total);
 acacia_status_code acacia_zone_query3d_resolve(uint64_t query, uint64_t binding, const uint8_t* base_ptr, uint32_t base_len, const uint8_t* eligibility_ptr, uint32_t eligibility_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
 acacia_status_code acacia_zone_query3d_release(uint64_t query);
 acacia_status_code acacia_zone_install(void);

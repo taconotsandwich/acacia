@@ -1,4 +1,4 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
@@ -8,7 +8,7 @@ use crate::engine::{
     encode_zone_profile, evaluate_zones_2d, evaluate_zones_3d, insert_zone_override, install_zones, prepare_zones,
     query_zones_2d, query_zones_3d,
 };
-use crate::{Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType};
+use crate::{Zone3D, ZoneHit, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType};
 use acacia_core::SettingOverride;
 
 mod asset;

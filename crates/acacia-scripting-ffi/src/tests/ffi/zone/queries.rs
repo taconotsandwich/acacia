@@ -7,11 +7,17 @@ use acacia_core::AssetId;
 use acacia_core::SettingSchema;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_scripting_core::FfiZoneHit;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::ZoneOverrideRegistry;
 
+#[cfg(feature = "dimension-2d")]
+use super::hits::acacia_zone_query2d_hits;
+#[cfg(feature = "dimension-3d")]
+use super::hits::acacia_zone_query3d_hits;
 use super::*;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -155,7 +161,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
             StatusCode::Ok
         );
 
-        scope.with_mut(|world| {
+        let (zone_entity, zone_profile) = scope.with_mut(|world| {
             let reg = world.resource::<ZoneOverrideRegistry>();
             let rust_binding = acacia_zone::engine::bind_zone_type(&reg, "ffi.test.Gain2D").unwrap();
             let block = rust_binding
@@ -173,9 +179,10 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
                 e,
                 Zone2D::default()
                     .with_shape(ZoneShape2D::Circle { radius: 3.0 })
-                    .with_profile(profile),
+                    .with_profile(profile.clone()),
             );
             world.add_component(e, WorldTransform2D::identity());
+            (e, profile.id())
         });
 
         let mut snap0 = 0_u64;
@@ -242,6 +249,30 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
         );
         assert_eq!(q_info.snapshot_revision, info1.revision);
         assert_eq!(q_info.layers, u32::MAX);
+
+        let mut total = 0_u32;
+        let mut hits = [FfiZoneHit {
+            source: acacia_scripting_core::ffi::access::ffi_entity(acacia_core::Entity::PLACEHOLDER),
+            profile_id: [0; 16],
+            factor: 0.0,
+            priority: -1,
+            is_global: 1,
+            _pad0: 0,
+            _pad1: 0,
+            _pad2: 0,
+            _pad3: 0,
+        }; 2];
+        // SAFETY: hits is writable for its two elements.
+        let status = unsafe { acacia_zone_query2d_hits(leased_q, hits.as_mut_ptr(), 2, Out::from(&mut total)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(total, 1);
+        assert_eq!(
+            hits[0].source,
+            acacia_scripting_core::ffi::access::ffi_entity(zone_entity)
+        );
+        assert_eq!(hits[0].profile_id, *zone_profile.value().as_bytes());
+        assert_eq!((hits[0].priority, hits[0].is_global, hits[0].factor), (0, 0, 1.0));
+        assert_eq!(hits[1].priority, -1, "nothing is written past the hits");
 
         let base = scalar_block_bytes(0.0, 0);
         // SAFETY: base points to a valid encoded block and read_bytes provides a sized output buffer.
@@ -420,6 +451,42 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
         });
         assert_eq!(filtered.get("gain").unwrap().value, acacia_core::SettingValue::F32(2.0));
         assert_eq!(filtered.get("tag").unwrap().value, acacia_core::SettingValue::I32(2));
+
+        let mut total = 0_u32;
+        // SAFETY: a null output with no capacity only asks for the total.
+        let status = unsafe { acacia_zone_query3d_hits(query, std::ptr::null_mut(), 0, Out::from(&mut total)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(total, 2);
+        let empty = FfiZoneHit {
+            source: acacia_scripting_core::ffi::access::ffi_entity(acacia_core::Entity::PLACEHOLDER),
+            profile_id: [0; 16],
+            factor: 0.0,
+            priority: -1,
+            is_global: 1,
+            _pad0: 0,
+            _pad1: 0,
+            _pad2: 0,
+            _pad3: 0,
+        };
+        let mut one = [empty];
+        // SAFETY: one is writable for its single element.
+        let status = unsafe { acacia_zone_query3d_hits(query, one.as_mut_ptr(), 1, Out::from(&mut total)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(total, 2, "a short buffer still learns every hit");
+        assert_eq!((one[0].priority, one[0].is_global, one[0].factor), (0, 0, 1.0));
+        let mut both = [empty; 2];
+        // SAFETY: both is writable for its two elements.
+        let status = unsafe { acacia_zone_query3d_hits(query, both.as_mut_ptr(), 2, Out::from(&mut total)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            both.map(|hit| (hit.priority, hit.is_global, hit.factor)),
+            [(0, 0, 1.0), (10, 0, 0.5)]
+        );
+        assert_ne!(both[0].profile_id, both[1].profile_id);
+        // SAFETY: a null total is refused before anything is written.
+        let status = unsafe { acacia_zone_query3d_hits(query, both.as_mut_ptr(), 2, Out::null()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(size_of::<FfiZoneHit>(), 40);
 
         assert_eq!(acacia_zone_query3d_release(query), StatusCode::Ok);
         assert_eq!(acacia_zone_snapshot3d_release(snap), StatusCode::Ok);

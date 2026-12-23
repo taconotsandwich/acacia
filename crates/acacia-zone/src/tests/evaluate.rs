@@ -552,3 +552,66 @@ fn the_zones_resource_queries_and_evaluates_the_committed_3d_snapshot() {
         base()
     );
 }
+
+#[test]
+fn a_query_lists_the_zones_it_hits_in_resolution_order() {
+    let mut world = world();
+    let near_zone = Zone3D {
+        priority: 2,
+        ..sphere(1.0, 2.0, 0.5)
+    };
+    let near_profile = AssetRef::new(near_zone.profile.id());
+    let near = spawn(&mut world, near_zone, Some(transform(Vec3::ZERO)));
+    let everywhere = spawn(
+        &mut world,
+        Zone3D {
+            priority: 2,
+            ..global(1.0)
+        },
+        None,
+    );
+    let low = spawn(
+        &mut world,
+        Zone3D {
+            priority: -1,
+            weight: 0.5,
+            ..global(0.25)
+        },
+        None,
+    );
+    spawn(
+        &mut world,
+        sphere(1.0, 0.0, 1.0),
+        Some(transform(Vec3::new(50.0, 0.0, 0.0))),
+    );
+    prepare_zones(&mut world);
+
+    let query = query_zones_3d(&world, Vec3::new(2.0, 0.0, 0.0), ZoneLayerMask::ALL).unwrap();
+    let hits: Vec<ZoneHit> = query.hits().collect();
+    assert_eq!(query.hits().len(), 3);
+    assert_eq!(
+        hits.iter()
+            .map(|hit| (hit.source, hit.priority, hit.is_global, hit.factor))
+            .collect::<Vec<_>>(),
+        [(low, -1, true, 0.5), (everywhere, 2, true, 1.0), (near, 2, false, 0.5)]
+    );
+    assert_eq!(hits[2].profile, near_profile);
+    assert_ne!(hits[0].profile, hits[1].profile);
+
+    let mut out = vec![hits[1]];
+    assert_eq!(query.hits_into(&mut out), 3);
+    assert_eq!(out[0], hits[1]);
+    assert_eq!(&out[1..], &hits[..]);
+
+    let shared = crate::ZoneQuery::Query3D(query.clone());
+    assert_eq!(shared.hits().len(), 3);
+    assert_eq!(shared.hits().collect::<Vec<_>>(), hits);
+    let mut shared_out = Vec::new();
+    assert_eq!(shared.hits_into(&mut shared_out), 3);
+    assert_eq!(shared_out, hits);
+
+    let outside = query_zones_3d(&world, Vec3::new(20.0, 0.0, 0.0), ZoneLayerMask::NONE).unwrap();
+    assert_eq!(outside.hits().len(), 0);
+    assert_eq!(outside.hits_into(&mut out), 0);
+    assert_eq!(out.len(), 4);
+}

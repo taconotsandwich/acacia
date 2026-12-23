@@ -62,6 +62,7 @@ public sealed class ZoneQueryRuntimeTests
                 "acacia_zone_snapshot2d_query_into",
                 "acacia_zone_query2d_info",
                 "acacia_zone_query2d_contributions",
+                "acacia_zone_query2d_hits",
                 "acacia_zone_query2d_resolve",
                 "acacia_zone_query2d_release",
                 "acacia_zone_snapshot3d_acquire",
@@ -71,6 +72,7 @@ public sealed class ZoneQueryRuntimeTests
                 "acacia_zone_snapshot3d_query_into",
                 "acacia_zone_query3d_info",
                 "acacia_zone_query3d_contributions",
+                "acacia_zone_query3d_hits",
                 "acacia_zone_query3d_resolve",
                 "acacia_zone_query3d_release"
             )
@@ -117,6 +119,11 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Equal(new ZoneLayerMask(0b101), q2d.Layers);
                 Assert.Empty(q2d.Contributions(parity));
                 Assert.Empty(q2d.Contributions(dynamicParity, _ => true));
+                Span<ZoneHit> noHits = stackalloc ZoneHit[2];
+                Assert.Equal(0, q2d.Hits(noHits));
+                var hitList = new List<ZoneHit> { default };
+                Assert.Equal(0, q2d.Hits(hitList));
+                Assert.Empty(hitList);
 
                 var baseOverride = new ParityZoneOverride { Distance = SettingOverride<float>.Set(9.5f) };
                 Assert.Equal(9.5f, q2d.Resolve(parity, baseOverride).Distance.Value);
@@ -142,6 +149,10 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Equal(new Vector3(1f, 2f, 3f), q3d.Point);
                 Assert.Equal(ZoneLayerMask.Default, q3d.Layers);
                 Assert.Empty(shared.Contributions(parity));
+                Assert.Equal(0, shared.Hits(Span<ZoneHit>.Empty));
+                var sharedHits = new List<ZoneHit> { default, default };
+                Assert.Equal(0, shared.Hits(sharedHits));
+                Assert.Empty(sharedHits);
 
                 var block = new SettingBlock(dynamicParity.Schema);
                 block.Set("distance", SettingOverride<SettingValue>.Set(new SettingValue.F32(6.25f)));
@@ -170,6 +181,13 @@ public sealed class ZoneQueryRuntimeTests
                         new ParityZoneOverride { Distance = SettingOverride<float>.Set(7.75f) }
                     )
                     .Distance.Value
+            );
+
+            var released = snap3d.Query(Vector3.Zero, ZoneLayerMask.All);
+            released.Dispose();
+            Assert.Equal(
+                ZoneErrorCode.StaleHandle,
+                Assert.Throws<ZoneError>(() => released.Hits(new List<ZoneHit>())).Code
             );
 
             snap2d.Dispose();

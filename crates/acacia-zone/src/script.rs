@@ -8,6 +8,7 @@ pub use crate::ZoneContribution;
 pub use crate::ZoneDimension;
 pub use crate::ZoneError;
 pub use crate::ZoneErrorCode;
+pub use crate::ZoneHit;
 pub use crate::ZoneLayerMask;
 pub use crate::ZoneOverride;
 pub use crate::ZoneOverrideRegistry;

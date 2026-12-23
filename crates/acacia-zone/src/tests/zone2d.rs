@@ -390,3 +390,46 @@ fn the_zones_resource_queries_and_evaluates_the_committed_2d_snapshot() {
         base()
     );
 }
+
+#[test]
+fn a_2d_query_lists_the_zones_it_hits_in_resolution_order() {
+    let mut world = world();
+    let near_zone = Zone2D {
+        priority: 3,
+        ..circle(1.0, 2.0, 0.5)
+    };
+    let near_profile = AssetRef::new(near_zone.profile.id());
+    let near = spawn_2d(&mut world, near_zone, Some(at(Vec2::ZERO)));
+    let low = spawn_2d(
+        &mut world,
+        Zone2D {
+            priority: -4,
+            weight: 0.25,
+            ..global_2d(1.0)
+        },
+        None,
+    );
+    spawn_2d(&mut world, circle(1.0, 0.0, 1.0), Some(at(Vec2::new(50.0, 0.0))));
+    prepare_zones(&mut world);
+
+    let query = query_zones_2d(&world, Vec2::new(2.0, 0.0), ZoneLayerMask::ALL).unwrap();
+    let hits: Vec<ZoneHit> = query.hits().collect();
+    assert_eq!(query.hits().len(), 2);
+    assert_eq!(
+        hits.iter()
+            .map(|hit| (hit.source, hit.priority, hit.is_global, hit.factor))
+            .collect::<Vec<_>>(),
+        [(low, -4, true, 0.25), (near, 3, false, 0.5)]
+    );
+    assert_eq!(hits[1].profile, near_profile);
+
+    let mut out = vec![hits[0]];
+    assert_eq!(query.hits_into(&mut out), 2);
+    assert_eq!(&out[1..], &hits[..]);
+
+    let shared = crate::ZoneQuery::Query2D(query.clone());
+    assert_eq!(shared.hits().collect::<Vec<_>>(), hits);
+    let mut shared_out = Vec::new();
+    assert_eq!(shared.hits_into(&mut shared_out), 2);
+    assert_eq!(shared_out, hits);
+}
