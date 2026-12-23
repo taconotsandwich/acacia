@@ -1,8 +1,8 @@
 # acacia-terrain2d-editor
 
-The editor side of the 2D spline terrain: the shape outline and shape tool
-routes with their host handlers, a Rust facade over the managed shape
-tool, and what the terrain package adds to the World View.
+The editor side of the 2D spline terrain: the shape outline, `Spline2D` and
+shape tool routes with their host handlers, a Rust facade over the managed
+shape tool, and what the terrain package adds to the World View.
 
 Package: `acacia-terrain2d`. Zone: tooling.
 
@@ -14,16 +14,19 @@ Package: `acacia-terrain2d`. Zone: tooling.
   overlay page.
 - Adds the 2D terrain plugins, shape profile preloading and terrain
   picking to the World View.
+- Answers the managed `Spline2D`'s queries for editor hosts that cannot
+  reach the runtime's exports, so the shape tool samples, hit-tests and
+  splits its spline there.
 - Holds no shape math or gestures: outlines are `acacia-terrain`'s
-  `outline`, and the shape tool is the managed editor's, in
-  `dotnet/Acacia/Editor/Terrain2D`.
+  `outline`, splines are `acacia-curve`'s `Spline2D`, and the shape tool is
+  the managed editor's, in `dotnet/Acacia/Editor/Terrain2D`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `routes` | `Terrain2DRoute`: five `ShapeOutline` queries and three shape tool routes |
-| `host`, `outline` | The session and live package route handlers; the outline answers |
+| `routes` | `Terrain2DRoute`: five `ShapeOutline` queries, five `Spline2D` queries and three shape tool routes |
+| `host`, `outline`, `spline` | The session and live package route handlers; the outline and spline answers |
 | `shape_tool` | `Terrain2DShapeTool`, `Terrain2DShapeToolError` |
 | `src/world_view/` | `stages` (the plugins), `assets` (`ShapeProfile` loading), `picking` and `geometry` (the 2D hit test) |
 | `build.rs` | Compiles the package's editor assets from `dotnet/Acacia/Editor/Terrain2D`; `PointOverlay.html` ships through `package_asset!` |
@@ -41,7 +44,11 @@ Package: `acacia-terrain2d`. Zone: tooling.
 1. Outline queries are pure geometry over the request, through the same
    `outline` functions the runtime uses, so any session answers them. They
    validate every `ShapePoint`, require finite positions and parameters,
-   and clamp `detail` to 1 through 64.
+   and clamp `detail` to 1 through 64. `Spline2D` queries build the runtime
+   `Spline2D` from the request's points, refusing what it refuses, and
+   answer what the matching `acacia_spline2d_*` export answers.
+   `dotnet/Acacia/Editor/EditorApi.cs` installs the managed query that
+   sends them here while an editor bridge is installed.
 2. Shape tool routes need a live editor: they reach the managed tool's
    `InvokeTerrain2DShapeTool` callback, and an accepted edit requests a
    viewport frame. A refused edit, or a bare session, answers a state
@@ -58,7 +65,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-protocol` always; `acacia-editor-rs`, `acacia-script-rs`,
-  `thiserror` (`plugin`); `acacia-editor` and `acacia-core` (`host`); `acacia-editor-host`,
+  `thiserror` (`plugin`); `acacia-editor`, `acacia-core` and `acacia-curve` (`host`); `acacia-editor-host`,
   `acacia-ecs`, `acacia-render`, `acacia-core` (`world-view`); `acacia-terrain` (`terrain2d`, plus
   `render-2d` for `world-view`); `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`host`, `world-view`),
@@ -72,8 +79,10 @@ Package: `acacia-terrain2d`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/host.rs`, `src/tests/outline.rs`, `src/tests/shape_tool.rs`:
-  invariants 1 and 2 and the facade against a fake host.
+- `src/tests/host.rs`, `src/tests/outline.rs`, `src/tests/spline.rs`,
+  `src/tests/shape_tool.rs`: invariants 1 and 2 and the facade against a
+  fake host. `dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.Spline2D.cs`
+  drives the `Spline2D` routes from C# through the native editor host.
 - `crates/acacia-editor-integration/tests/integration/` holds
   `terrain_shape_tool` and `terrain_point_overlay`;
   `crates/acacia-world-view-integration/tests/integration/` holds

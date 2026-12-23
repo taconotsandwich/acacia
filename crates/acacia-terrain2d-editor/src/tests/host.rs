@@ -138,6 +138,27 @@ fn outline_queries_answer_from_the_request_in_any_session() {
 }
 
 #[test]
+fn spline_queries_answer_from_the_request_in_any_session() {
+    crate::initialize_editor_registry();
+    let editor = Editor::new(Err("unused".into()));
+    let api = api::EDITOR_SESSION_SPLINE2D_LENGTH;
+    let points = serde_json::json!([
+        {"position": [0.0, 0.0], "in_tangent": [0.0, 0.0], "out_tangent": [0.0, 0.0], "mode": "Linear"},
+        {"position": [3.0, 4.0], "in_tangent": [0.0, 0.0], "out_tangent": [0.0, 0.0], "mode": "Linear"},
+    ]);
+    let request = EditorHostRequest::new(api)
+        .with_argument("points", EditorHostValue::from_json(points))
+        .with_argument("closed", EditorHostValue::from_json(serde_json::json!(false)));
+    assert!(dispatch_live(&editor, route(api), &request).is_none());
+    let mut session = EditorSession::new();
+    let answered = dispatch(&mut session, route(api), &request);
+    assert!(answered.is_success(), "{answered:?}");
+    let length: f64 = serde_json::from_value(serde_json::to_value(answered.value.clone().unwrap()).unwrap()).unwrap();
+    assert!((length - 5.0).abs() < 1e-4, "{length}");
+    assert_eq!(query(&session.snapshot(), route(api), &request), Some(answered));
+}
+
+#[test]
 fn a_bare_session_has_no_shape_tool() {
     crate::initialize_editor_registry();
     let mut session = EditorSession::new();

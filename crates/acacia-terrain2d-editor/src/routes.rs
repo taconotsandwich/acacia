@@ -81,6 +81,84 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
     }
+    EDITOR_SESSION_SPLINE2D_VALIDATE => Spline2DValidate {
+        api: "Acacia.Editor.Session.Spline2D.Validate",
+        kind: Query,
+        scope: Session,
+        agent: true,
+        description: "Check that 2D spline points are finite and few enough.",
+        arguments: [
+            ("points", "list<object>", true, "Spline points with position, in_tangent, out_tangent and mode."),
+        ],
+        result: "null",
+        requirements: [],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
+    EDITOR_SESSION_SPLINE2D_LENGTH => Spline2DLength {
+        api: "Acacia.Editor.Session.Spline2D.Length",
+        kind: Query,
+        scope: Session,
+        agent: true,
+        description: "Measure the length of a 2D spline.",
+        arguments: [
+            ("points", "list<object>", true, "Spline points with position, in_tangent, out_tangent and mode."),
+            ("closed", "bool", true, "Whether a segment joins the last point back to the first."),
+        ],
+        result: "f32",
+        requirements: [],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
+    EDITOR_SESSION_SPLINE2D_SAMPLE => Spline2DSample {
+        api: "Acacia.Editor.Session.Spline2D.Sample",
+        kind: Query,
+        scope: Session,
+        agent: true,
+        description: "Sample a 2D spline at a fraction or a distance along it.",
+        arguments: [
+            ("points", "list<object>", true, "Spline points with position, in_tangent, out_tangent and mode."),
+            ("closed", "bool", true, "Whether a segment joins the last point back to the first."),
+            ("at", "f32", true, "Finite fraction, or distance when byDistance is set."),
+            ("byDistance", "bool", true, "Whether at is a distance along the curve."),
+        ],
+        result: "object: { position, tangent, rotation }",
+        requirements: [],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
+    EDITOR_SESSION_SPLINE2D_CLOSEST_POINT => Spline2DClosestPoint {
+        api: "Acacia.Editor.Session.Spline2D.ClosestPoint",
+        kind: Query,
+        scope: Session,
+        agent: true,
+        description: "Find the nearest place on a 2D spline.",
+        arguments: [
+            ("points", "list<object>", true, "Spline points with position, in_tangent, out_tangent and mode."),
+            ("closed", "bool", true, "Whether a segment joins the last point back to the first."),
+            ("position", "vec2", true, "Finite query position."),
+        ],
+        result: "object: { found, fraction, position, distance }",
+        requirements: [],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
+    EDITOR_SESSION_SPLINE2D_SPLIT => Spline2DSplit {
+        api: "Acacia.Editor.Session.Spline2D.Split",
+        kind: Query,
+        scope: Session,
+        agent: true,
+        description: "Insert a point into a 2D spline without changing its curve.",
+        arguments: [
+            ("points", "list<object>", true, "Spline points with position, in_tangent, out_tangent and mode."),
+            ("closed", "bool", true, "Whether a segment joins the last point back to the first."),
+            ("fraction", "f32", true, "Finite fraction to split at."),
+        ],
+        result: "list<object>: the split spline's points, empty when it cannot split",
+        requirements: [],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
     EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE => ShapeToolGetState {
         api: "Acacia.Editor.Session.Terrain2DShapeTool.GetState",
         kind: CommandValue,

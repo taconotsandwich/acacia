@@ -105,6 +105,9 @@ internal static partial class NativeEditorHostWire
             ),
             Vector2 typed => ToWireVector2(typed),
             IReadOnlyList<Vector2> typed => EditorHostWireValue.List(typed.Select(ToWireVector2).ToArray()),
+            IReadOnlyList<Acacia.Engine.Curves.SplinePoint2D> typed => EditorHostWireValue.List(
+                typed.Select(SplinePoint2DWireValue).ToArray()
+            ),
 #endif
             EditorOperation typed => OperationWireValue(typed, entities),
             bool typed => EditorHostWireValue.Bool(typed),

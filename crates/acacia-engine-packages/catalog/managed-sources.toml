@@ -99,6 +99,7 @@ files = [
   "Curves/CurveExtensions.cs",
   "Curves/CurveKey.cs",
   "Curves/Ease.cs",
+  "Curves/ISpline2DQuery.cs",
   "Curves/Spline2D.cs",
   "Curves/Spline3D.cs",
   "Curves/SplineData.cs",
@@ -2871,12 +2872,16 @@ requirements = [["acacia-terrain2d"]]
 files = [
   "Terrain2D/EditorShapeOutlineQuery.cs",
   "Terrain2D/EditorShapeOutlineNearest.cs",
+  "Terrain2D/EditorSpline2DQuery.cs",
+  "Terrain2D/EditorSpline2DSample.cs",
+  "Terrain2D/EditorSpline2DNearest.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-terrain2d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
   "NativeEditorHostWire.ShapeOutline.cs",
+  "NativeEditorHostWire.Spline2D.cs",
   "EditorPluginBootstrap.Terrain2D.cs",
   "Terrain2D/ShapePointValues.cs",
   "Terrain2D/Terrain2DShapeTool.cs",
@@ -4041,6 +4046,7 @@ files = [
   "AuthoredValuesMode.cs",
   "AuthoredValuesLayers.cs",
   "EditorApiSurfaceTests.ShapeOutline.cs",
+  "EditorApiSurfaceTests.Spline2D.cs",
   "EditorApiSurfaceTests.Terrain2DSurfaces.cs",
 ]
 

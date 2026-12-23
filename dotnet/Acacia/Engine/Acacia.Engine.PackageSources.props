@@ -82,6 +82,7 @@
     <Compile Include="Curves/CurveExtensions.cs" />
     <Compile Include="Curves/CurveKey.cs" />
     <Compile Include="Curves/Ease.cs" />
+    <Compile Include="Curves/ISpline2DQuery.cs" />
     <Compile Include="Curves/Spline2D.cs" />
     <Compile Include="Curves/Spline3D.cs" />
     <Compile Include="Curves/SplineData.cs" />

@@ -1,14 +1,15 @@
-//! Answers the terrain2d routes. The shape outline queries are pure geometry
-//! that any session answers from the request alone; the shape tool lives in
-//! the managed editor, so only a running editor answers its routes.
+//! Answers the terrain2d routes. The shape outline and `Spline2D` queries are
+//! pure geometry that any session answers from the request alone; the shape
+//! tool lives in the managed editor, so only a running editor answers its
+//! routes.
 
 use acacia_editor::host::package_routes::{LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute};
 
-use crate::outline;
 use crate::routes::Terrain2DRoute;
+use crate::{outline, spline};
 
 const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-terrain2d",
@@ -49,7 +50,16 @@ fn query(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     let route = Terrain2DRoute::from_operation(route.operation)?;
-    (!is_shape_tool(route)).then(|| outline::answer(route, request))
+    (!is_shape_tool(route)).then(|| answer(route, request))
+}
+
+/// Answers a geometry query.
+fn answer(route: Terrain2DRoute, request: &EditorHostRequest) -> EditorHostResponse {
+    if spline::is_spline(route) {
+        spline::answer(route, request)
+    } else {
+        outline::answer(route, request)
+    }
 }
 
 fn dispatch(_session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
@@ -62,10 +72,10 @@ fn dispatch(_session: &mut EditorSession, route: PackageRoute, request: &EditorH
             "The Terrain2D shape tool requires a live editor session",
         );
     }
-    outline::answer(operation, request)
+    answer(operation, request)
 }
 
-/// The shape tool's routes reach the managed tool; the outline queries go to
+/// The shape tool's routes reach the managed tool; the geometry queries go to
 /// the session handler, as in a bare session.
 fn dispatch_live(
     services: &dyn LiveRouteServices,

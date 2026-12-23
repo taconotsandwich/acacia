@@ -5627,6 +5627,7 @@ name = "acacia-terrain2d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-build",

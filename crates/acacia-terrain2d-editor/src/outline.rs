@@ -65,7 +65,7 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
     }
 }
 
-fn arg<T: DeserializeOwned>(request: &EditorHostRequest, name: &str) -> Result<T, String> {
+pub(crate) fn arg<T: DeserializeOwned>(request: &EditorHostRequest, name: &str) -> Result<T, String> {
     let value = request.arguments.get(name).ok_or_else(|| format!("missing '{name}'"))?;
     let json = serde_json::to_value(value).map_err(|error| error.to_string())?;
     serde_json::from_value(json).map_err(|error| format!("invalid '{name}': {error}"))

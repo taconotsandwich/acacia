@@ -7,6 +7,8 @@ mod outline;
 pub mod routes;
 #[cfg(feature = "plugin")]
 pub mod shape_tool;
+#[cfg(feature = "host")]
+mod spline;
 #[cfg(feature = "world-view")]
 mod world_view;
 

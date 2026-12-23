@@ -17,6 +17,9 @@ public sealed class Spline2D
 {
     private const string FailureMessage = "Native Spline2D call failed";
 
+    /// <summary>Stands in for the native spline where a host cannot reach the runtime's exports.</summary>
+    internal static readonly AsyncLocal<ISpline2DQuery?> Query = new();
+
     private readonly SplinePoint2D[] _points = [];
     private readonly FfiSplinePoint2D[] _native = [];
 
@@ -29,7 +32,10 @@ public sealed class Spline2D
             ArgumentNullException.ThrowIfNull(value);
             var points = value.ToArray();
             var native = ToNative(points);
-            Validate(native);
+            if (Query.Value is { } query)
+                query.Validate(points);
+            else
+                Validate(native);
             _points = points;
             _native = native;
         }
@@ -49,6 +55,8 @@ public sealed class Spline2D
     {
         get
         {
+            if (Query.Value is { } query)
+                return query.Length(_points, Closed);
             float length = 0f;
             fixed (FfiSplinePoint2D* points = _native)
                 NativeErrors.ThrowIfFailed(
@@ -62,21 +70,21 @@ public sealed class Spline2D
     /// <summary>
     /// The position at <paramref name="fraction"/>; a spline without a segment holds its one point, or the origin.
     /// </summary>
-    public Vector2 PositionAt(float fraction) => ToVector(Sample(fraction, false).Position);
+    public Vector2 PositionAt(float fraction) => Sample(fraction, false).Position;
 
     /// <summary>
     /// The unit direction of travel at <paramref name="fraction"/>, zero where the spline does not move.
     /// </summary>
-    public Vector2 TangentAt(float fraction) => ToVector(Sample(fraction, false).Tangent);
+    public Vector2 TangentAt(float fraction) => Sample(fraction, false).Tangent;
 
     /// <summary>The angle of <see cref="TangentAt"/> from the +X axis, counterclockwise, in radians.</summary>
     public float RotationAt(float fraction) => Sample(fraction, false).Rotation;
 
     /// <summary>The position <paramref name="distance"/> along the curve.</summary>
-    public Vector2 PositionAtDistance(float distance) => ToVector(Sample(distance, true).Position);
+    public Vector2 PositionAtDistance(float distance) => Sample(distance, true).Position;
 
     /// <summary>The unit direction of travel <paramref name="distance"/> along the curve.</summary>
-    public Vector2 TangentAtDistance(float distance) => ToVector(Sample(distance, true).Tangent);
+    public Vector2 TangentAtDistance(float distance) => Sample(distance, true).Tangent;
 
     /// <summary>The angle of <see cref="TangentAtDistance"/> from the +X axis, in radians.</summary>
     public float RotationAtDistance(float distance) => Sample(distance, true).Rotation;
@@ -85,6 +93,8 @@ public sealed class Spline2D
     public unsafe bool TryClosestPoint(Vector2 position, out SplineNearest2D nearest)
     {
         RuntimeReferenceGuards.RequireFinite(position, nameof(position));
+        if (Query.Value is { } query)
+            return query.TryClosestPoint(_points, Closed, position, out nearest);
         byte found = 0;
         FfiSplineNearest2D native = default;
         fixed (FfiSplinePoint2D* points = _native)
@@ -111,6 +121,12 @@ public sealed class Spline2D
     public unsafe bool TrySplit(float fraction, [NotNullWhen(true)] out Spline2D? split)
     {
         RuntimeReferenceGuards.RequireFinite(fraction, nameof(fraction));
+        if (Query.Value is { } query)
+        {
+            var points = query.Split(_points, Closed, fraction);
+            split = points.Length == 0 ? null : new Spline2D(points, ToNative(points), Closed);
+            return split is not null;
+        }
         var output = new FfiSplinePoint2D[_native.Length + 1];
         uint count = 0;
         fixed (FfiSplinePoint2D* points = _native)
@@ -169,9 +185,11 @@ public sealed class Spline2D
 
     private uint Count => (uint)_native.Length;
 
-    private unsafe FfiSplineSample2D Sample(float at, bool byDistance)
+    private unsafe (Vector2 Position, Vector2 Tangent, float Rotation) Sample(float at, bool byDistance)
     {
         RuntimeReferenceGuards.RequireFinite(at, byDistance ? "distance" : "fraction");
+        if (Query.Value is { } query)
+            return query.Sample(_points, Closed, at, byDistance);
         FfiSplineSample2D sample = default;
         fixed (FfiSplinePoint2D* points = _native)
             NativeErrors.ThrowIfFailed(
@@ -185,7 +203,7 @@ public sealed class Spline2D
                 ),
                 FailureMessage
             );
-        return sample;
+        return (ToVector(sample.Position), ToVector(sample.Tangent), sample.Rotation);
     }
 
     private static unsafe void Validate(FfiSplinePoint2D[] native)

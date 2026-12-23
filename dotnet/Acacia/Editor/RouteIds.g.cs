@@ -34,6 +34,11 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_SHAPE_OUTLINE_FIND_NEAREST = "Acacia.Editor.Session.ShapeOutline.FindNearest";
     internal const string EDITOR_SESSION_SHAPE_OUTLINE_SPLIT = "Acacia.Editor.Session.ShapeOutline.Split";
     internal const string EDITOR_SESSION_SHAPE_OUTLINE_IS_CLOCKWISE = "Acacia.Editor.Session.ShapeOutline.IsClockwise";
+    internal const string EDITOR_SESSION_SPLINE2D_VALIDATE = "Acacia.Editor.Session.Spline2D.Validate";
+    internal const string EDITOR_SESSION_SPLINE2D_LENGTH = "Acacia.Editor.Session.Spline2D.Length";
+    internal const string EDITOR_SESSION_SPLINE2D_SAMPLE = "Acacia.Editor.Session.Spline2D.Sample";
+    internal const string EDITOR_SESSION_SPLINE2D_CLOSEST_POINT = "Acacia.Editor.Session.Spline2D.ClosestPoint";
+    internal const string EDITOR_SESSION_SPLINE2D_SPLIT = "Acacia.Editor.Session.Spline2D.Split";
     internal const string EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE = "Acacia.Editor.Session.Terrain2DShapeTool.GetState";
     internal const string EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT = "Acacia.Editor.Session.Terrain2DShapeTool.SetSelectedPoint";
     internal const string EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED = "Acacia.Editor.Session.Terrain2DShapeTool.SelectionChanged";
