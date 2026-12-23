@@ -145,3 +145,86 @@ fn map_open_domain_rewrites_only_the_unread_events_of_its_domains() {
         ]
     );
 }
+
+fn hover_update(subject: u64) -> EventDraft {
+    EventDraft {
+        subject_u64: subject,
+        ..EventDraft::new(EventId::UI_HOVER, EventPhase::Update)
+    }
+}
+
+#[test]
+fn updates_that_merge_past_the_arena_size_leave_room_for_other_events() {
+    let mut queue = EngineEventQueue::new();
+    let payload = [7u8; 1024];
+    let pushes = crate::MAX_FRAME_ARENA_BYTES / payload.len() + 8;
+    let mut sequences = alloc::collections::BTreeSet::new();
+    for push in 0..pushes {
+        let sequence = queue
+            .push_with_arena(hover_update(1), |writer| writer.write_bytes(&payload))
+            .unwrap_or_else(|| panic!("update {push} of {pushes} was refused although every update merged"));
+        sequences.insert(sequence);
+    }
+
+    let other = queue.push_with_arena(EventDraft::new(EventId::NET_ERROR, EventPhase::Cancel), |writer| {
+        writer.write_str("lost")
+    });
+
+    assert_eq!(sequences.len(), 1, "the updates merge into one event");
+    assert!(
+        other.is_some(),
+        "the payloads merged updates replaced still fill the arena"
+    );
+}
+
+#[test]
+fn reclaiming_replaced_payloads_keeps_every_payload_a_record_points_at() {
+    let mut queue = EngineEventQueue::new();
+    queue
+        .push_with_arena(EventDraft::new(EventId::NET_ERROR, EventPhase::Cancel), |writer| {
+            writer.write_bytes(b"before")
+        })
+        .unwrap();
+    queue
+        .push_with_arena(hover_update(3), |writer| writer.write_bytes(b"read"))
+        .unwrap();
+    let mut out = [FfiEngineEvent::default(); 2];
+    let mut arena = [0u8; 64];
+    assert_eq!(
+        drain(&mut queue, EventBlock::ALL_MASK, &mut out, &mut arena).read_count,
+        2
+    );
+    queue
+        .push_with_arena(hover_update(3), |writer| writer.write_bytes(b"unread"))
+        .unwrap();
+
+    let rounds = crate::MAX_FRAME_ARENA_BYTES / 1024;
+    for round in 0..rounds {
+        for subject in [1u64, 2] {
+            let payload = [(round % 251) as u8 + subject as u8; 1024];
+            queue
+                .push_with_arena(hover_update(subject), |writer| writer.write_bytes(&payload))
+                .unwrap_or_else(|| panic!("update {subject} of round {round} was refused"));
+        }
+    }
+    let last = ((rounds - 1) % 251) as u8;
+
+    let stored: Vec<(u16, u64, Vec<u8>)> = queue
+        .iter_from(EventBlock::ALL_MASK, 0)
+        .map(|entry| (entry.record.event_id, entry.record.subject_u64, entry.payload.to_vec()))
+        .collect();
+    assert_eq!(
+        stored,
+        [
+            (EventId::NET_ERROR.0, 0, b"before".to_vec()),
+            (EventId::UI_HOVER.0, 3, b"read".to_vec()),
+            (EventId::UI_HOVER.0, 3, b"unread".to_vec()),
+            (EventId::UI_HOVER.0, 1, [last + 1; 1024].to_vec()),
+            (EventId::UI_HOVER.0, 2, [last + 2; 1024].to_vec()),
+        ]
+    );
+    assert!(
+        queue.open_arena_len() < crate::MAX_FRAME_ARENA_BYTES,
+        "the arena kept the replaced payloads"
+    );
+}

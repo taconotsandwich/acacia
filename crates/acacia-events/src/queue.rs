@@ -181,11 +181,19 @@ pub struct EventDrainQuery {
     pub flags: u32,
 }
 
+/// A frame's arena is compacted once it holds at least this many bytes and
+/// at least half of them belong to payloads that merged updates replaced.
+/// Below it a frame never pays for compaction.
+const RECLAIM_ARENA_FROM_BYTES: usize = MAX_FRAME_ARENA_BYTES / 2;
+
 struct EventFrame {
     frame: u64,
     first_sequence: u64,
     records: Vec<FfiEngineEvent>,
     arena: Vec<u8>,
+    /// Arena bytes of payloads no record points at any more: an `Update`
+    /// that merged into an unread record left its old payload behind.
+    replaced_bytes: usize,
     update_slots: HashMap<CoalesceKey, usize>,
 }
 
@@ -196,6 +204,7 @@ impl EventFrame {
             first_sequence,
             records: Vec::new(),
             arena: Vec::new(),
+            replaced_bytes: 0,
             update_slots: HashMap::new(),
         }
     }
@@ -205,7 +214,26 @@ impl EventFrame {
         self.first_sequence = first_sequence;
         self.records.clear();
         self.arena.clear();
+        self.replaced_bytes = 0;
         self.update_slots.clear();
+    }
+
+    /// Copies the payloads the records point at into a fresh arena, in
+    /// record order, and drops the replaced ones, so updates that keep
+    /// merging cannot fill the arena with payloads nobody reads.
+    fn reclaim_replaced_payloads(&mut self) {
+        let mut arena = Vec::with_capacity(self.arena.len().saturating_sub(self.replaced_bytes));
+        for record in &mut self.records {
+            if record.payload_len == 0 {
+                continue;
+            }
+            let start = record.payload_offset as usize;
+            let end = start + record.payload_len as usize;
+            record.payload_offset = arena.len() as u32;
+            arena.extend_from_slice(&self.arena[start..end]);
+        }
+        self.arena = arena;
+        self.replaced_bytes = 0;
     }
 }
 
@@ -342,7 +370,8 @@ impl EngineEventQueue {
     ///
     /// `Update`-phase events coalesce per `(event_id, source, target, subject)` within
     /// the unread tail of the open frame (latest payload wins), whereas `Start`, `End`,
-    /// and `Cancel` events preserve exact emission order.
+    /// and `Cancel` events preserve exact emission order. The bytes of a replaced
+    /// payload are reclaimed, so `None` means the frame's live payloads fill the arena.
     pub fn push_with_arena(
         &mut self,
         draft: EventDraft,
@@ -352,6 +381,9 @@ impl EngineEventQueue {
         let shape = draft.value_shape.unwrap_or(row.shape);
         let frame_number = self.frame;
         let current = self.frames.back_mut()?;
+        if current.arena.len() >= RECLAIM_ARENA_FROM_BYTES && current.replaced_bytes * 2 >= current.arena.len() {
+            current.reclaim_replaced_payloads();
+        }
         let (offset, len) = {
             let mut writer = ArenaWriter::new(&mut current.arena, MAX_FRAME_ARENA_BYTES);
             if !write_arena(&mut writer) {
@@ -370,6 +402,7 @@ impl EngineEventQueue {
                 && existing.sequence >= self.highest_read_cursor
             {
                 let seq = existing.sequence;
+                current.replaced_bytes += existing.payload_len as usize;
                 *existing = draft.to_record(seq, frame_number, shape, offset, len);
                 return Some(seq);
             }
