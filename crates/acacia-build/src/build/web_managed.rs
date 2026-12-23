@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use acacia_engine_packages::managed_build_defines;
 use acacia_scripting_build::{DotnetSdk, msbuild_property_arg};
 
 use super::browser_publish::BrowserPublishReceipt;
@@ -10,7 +11,7 @@ use super::browser_wasm::{
 };
 use super::dotnet_command::build_failure;
 use super::dotnet_output::{DotnetOutput, browser_engine_settings};
-use super::managed::{ManagedSdkBuildProps, managed_build_defines};
+use super::managed::ManagedSdkBuildProps;
 use super::managed_metadata::reset_metadata_assembly_list;
 use super::managed_source_generator::msbuild_absolute_path;
 use super::managed_testing::prepare_test_assemblies;
@@ -50,7 +51,7 @@ pub(super) fn build_web_csharp_project(
         BuildProfile::Release => "Release",
     };
     let browser_engine_dll = build_browser_engine_dll(ctx, configuration)?;
-    let package_defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
+    let package_defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role.is_server());
     let test_assemblies = if ctx.test_host.is_some() {
         Some(prepare_test_assemblies(ctx, &browser_engine_dll, &package_defines)?)
     } else {
@@ -165,7 +166,7 @@ pub(super) fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) 
     std::fs::create_dir_all(&output_dir)?;
 
     let dotnet = super::dotnet_sdk(ctx)?;
-    let package_defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
+    let package_defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role.is_server());
     let dotnet_output = DotnetOutput::acquire(ctx, &browser_engine_settings(&package_defines))?;
     let output = ctx.run_command(
         dotnet

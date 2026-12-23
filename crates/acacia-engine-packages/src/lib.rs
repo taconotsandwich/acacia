@@ -30,7 +30,10 @@ pub use features::{
     generated_default_cargo_features_for_context, packages_enabled_by_cargo_features,
     runtime_cargo_features_for_package, scoped_cargo_features, server_runtime_cargo_features_for_package,
 };
-pub use managed::{is_editor_managed_engine_assembly, managed_engine_package_define, managed_engine_package_defines};
+pub use managed::{
+    is_editor_managed_engine_assembly, managed_build_defines, managed_engine_package_define,
+    managed_engine_package_defines,
+};
 pub use manifest::{
     EDITOR_BUILD_MANIFEST_FILE, EDITOR_BUILD_MANIFEST_SCHEMA, EditorPackageBuildManifest,
     EditorPackageBuildManifestParseError, parse_editor_package_build_manifest,

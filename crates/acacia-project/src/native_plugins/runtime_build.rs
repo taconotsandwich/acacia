@@ -18,22 +18,26 @@ use super::{
     resolve_host_native_plugins, resolve_project_dir,
 };
 
-/// Build native extensions, the feature-selected Play image when required, and
-/// the libraries of plugins opted in to the editor. Returns what Play runs.
-/// Cancellation stops the active build; published images remain available until
-/// a complete replacement has compiled and emitted its metadata.
+/// Build the native extensions and the Play image one role runs, each into the
+/// role's own folder, and return them with the image last. The prebuilt child
+/// is a client: a client gets an image only when its scripts or features need
+/// one, a server always does. A client's build also makes the libraries of
+/// plugins opted in to the editor. Cancellation stops the active build;
+/// published images remain available until a complete replacement has compiled
+/// and emitted its metadata.
 pub fn build_runtime_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
+    role: RuntimeRole,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<PathBuf>, NativePluginError> {
-    let custom_play_features =
-        !super::play_image::matches_prebuilt_child(&manifest.build.features.play_cargo_features());
-    if manifest.native_plugins.is_empty() && !custom_play_features {
+    let own_image =
+        role.is_server() || !super::play_image::matches_prebuilt_child(&manifest.build.features.play_cargo_features());
+    if manifest.native_plugins.is_empty() && !own_image {
         return Ok(Vec::new());
     }
     let project_dir = resolve_project_dir(project_dir)?;
-    let plugins = resolve_plugins(&project_dir, manifest, RuntimeRole::Client, should_cancel)?;
+    let plugins = resolve_plugins(&project_dir, manifest, role, should_cancel)?;
     let scripts = plugins
         .iter()
         .filter(|plugin| plugin.links_script_api)
@@ -51,29 +55,16 @@ pub fn build_runtime_plugins(
             })?;
         artifacts.push(artifact);
     }
-    if custom_play_features || !scripts.is_empty() {
-        artifacts.push(build_play_image(&project_dir, &scripts, RuntimeRole::Client, should_cancel)?.executable);
+    if own_image || !scripts.is_empty() {
+        artifacts.push(build_play_image(&project_dir, &scripts, role, should_cancel)?.executable);
     }
-    super::editor_native::build(&project_dir, manifest, should_cancel).map_err(|error| match error {
-        NativePluginError::Process(error) => process_failure("editor-native", error),
-        other => other,
-    })?;
+    if role == RuntimeRole::Client {
+        super::editor_native::build(&project_dir, manifest, should_cancel).map_err(|error| match error {
+            NativePluginError::Process(error) => process_failure("editor-native", error),
+            other => other,
+        })?;
+    }
     Ok(artifacts)
-}
-
-/// Build the project's Play image for the server and publish it. The image
-/// links the script crates the server's features select, and a project without
-/// one gets its image too. Cancellation and failures keep the published image,
-/// as in [`build_runtime_plugins`].
-pub fn build_server_play_image(
-    project_dir: &Path,
-    manifest: &ProjectManifest,
-    should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<ProjectPlayImage, NativePluginError> {
-    let project_dir = resolve_project_dir(project_dir)?;
-    let mut scripts = resolve_plugins(&project_dir, manifest, RuntimeRole::Server, should_cancel)?;
-    scripts.retain(|plugin| plugin.links_script_api);
-    build_play_image(&project_dir, &scripts, RuntimeRole::Server, should_cancel)
 }
 
 fn resolve_plugins(
@@ -124,7 +115,8 @@ fn build_play_image(
 }
 
 /// Build the library Play and the App and Editor test hosts load for `plugin`,
-/// a crate that doesn't link the script API, and return its path. A stop, by
+/// a crate that doesn't link the script API, with the features and environment
+/// of the role it was resolved for, and return its path. A stop, by
 /// `should_cancel` or `deadline`, is the process error that names which.
 pub fn build_plugin_library(
     project_dir: &Path,
@@ -248,13 +240,11 @@ fn plugin_command(
     command
         .arg("build")
         .arg("--target-dir")
-        .arg(&plugin.target_directory)
+        .arg(plugin.library_target_directory())
         .env("CARGO_BUILD_BUILD_DIR", build_dir.path())
         .env_remove("CARGO_BUILD_TARGET")
         .current_dir(&plugin.declared.crate_dir);
-    // Play mode runs the client half of a project, so the plugin must be
-    // compiled without the server role's environment and features.
-    plugin.declared.configure_build(&mut command, RuntimeRole::Client);
+    plugin.declared.configure_build(&mut command, plugin.role);
     acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
         .map_err(NativePluginError::Toolchain)?;
     Ok(command)

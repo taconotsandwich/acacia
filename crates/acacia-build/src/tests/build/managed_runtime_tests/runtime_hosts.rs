@@ -142,7 +142,7 @@ fn desktop_runtime_features_keep_client_packages() {
 fn player_defines(packages: &acacia_engine_packages::ResolvedEnginePackages, role: RuntimeRole) -> String {
     managed_build_defines(
         Some(&acacia_engine_packages::engine_packages_for_role(packages, role.is_server())),
-        role,
+        role.is_server(),
     )
 }
 

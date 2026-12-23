@@ -104,7 +104,7 @@ fn build_engine(project_dir: &Path, editor: bool) -> Result<Built, BuildError> {
         None,
     )?;
     step_resolve_packages(&mut ctx)?;
-    let defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
+    let defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role.is_server());
     let mut built = Built {
         defines,
         editor,

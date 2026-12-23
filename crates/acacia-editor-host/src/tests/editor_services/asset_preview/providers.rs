@@ -73,6 +73,7 @@ impl ProviderFixture {
             acacia_editor::project::run_build_scripts_blocking(
                 &BuildScriptsParams {
                     project_dir: project.path().to_owned(),
+                    role: acacia_asset::RuntimeRole::Client,
                 },
                 &BuildCancelHandle::new(),
                 |_| {},

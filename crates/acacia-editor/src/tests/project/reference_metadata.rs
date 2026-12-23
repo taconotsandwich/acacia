@@ -168,3 +168,27 @@ fn a_script_build_replaces_the_cached_reference_metadata_and_sweeps_orphan_refer
     assert_eq!(default_power(&state), Some(9i32.to_le_bytes()));
     assert!(!first_node_has_orphan(&state));
 }
+
+#[test]
+fn applying_a_server_build_replaces_no_reference_metadata() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = project_with_orphan_reference(temp.path());
+    let mut state = EditorState::default();
+    open_project_into_state(&mut state, &project_dir, None).unwrap();
+
+    write_script_metadata(&project_dir, 9);
+    apply_build_outcome(
+        &mut state,
+        BuildOutcome {
+            output_dir: project_dir.join("server"),
+            editor_metadata: None,
+            info_message: "The server's C# scripts built.".to_string(),
+            script_assembly_path: None,
+        },
+    )
+    .unwrap();
+
+    assert_eq!(default_power(&state), Some(5i32.to_le_bytes()));
+    let entries = state.snapshot().console_entries;
+    assert_eq!(entries.last().unwrap().message, "The server's C# scripts built.");
+}

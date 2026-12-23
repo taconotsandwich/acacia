@@ -121,9 +121,9 @@ pub(super) use asset_lifecycle::{
 };
 pub use asset_lifecycle::{load_asset_registry, project_import_dependency_index, project_importable_extensions};
 pub use build::{
-    BuildCancelHandle, BuildOutcome, BuildScriptsParams, RouteWorker, RouteWorkerError, ScriptBuildReport,
-    build_project_scripts, prepare_build_scripts_params, prepare_route_worker, resolve_acacia_binary,
-    run_build_scripts_blocking,
+    BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorScriptMetadata, RouteWorker, RouteWorkerError,
+    ScriptBuildReport, build_project_scripts, prepare_build_scripts_params, prepare_route_worker,
+    resolve_acacia_binary, run_build_scripts_blocking,
 };
 #[cfg(test)]
 use build::{
@@ -175,7 +175,10 @@ use scripts::{
     BEHAVIOR_MANIFEST_FILE, DESCRIPTOR_MANIFEST_FILE, DescriptorManifestStatus, load_script_descriptors,
     parse_native_script_behaviors, parse_script_descriptors, reference_editor_metadata_from_field_map,
 };
-pub use scripts::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts, write_project_script};
+pub use scripts::{
+    NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts, project_builds_server_scripts,
+    write_project_script,
+};
 use scripts::{
     canonicalize_node_file_script_fields, descriptor_status_console, load_reference_editor_metadata,
     load_script_behavior_manifest, report_descriptor_manifest_status, script_manifest_console_level,

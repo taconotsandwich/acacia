@@ -14,6 +14,9 @@ use uuid::Uuid;
 mod apply_authoring;
 mod architecture;
 mod backend_contract;
+// The staged child links `presentation`: only a backend that links it too
+// differs from that child by nothing but the process boundary.
+#[cfg(feature = "presentation")]
 mod backend_equivalence;
 mod cleanup;
 mod configuration;

@@ -6,16 +6,26 @@ const EDITOR_ENGINE_ASSEMBLY: &[u8] = b"Acacia.Engine";
 const EDITOR_RELOAD_TYPE: &[u8] = b"ReloadBridge";
 const METADATA_TABLE_COUNT: usize = 64;
 
+/// The defines of an engine that holds the C# of every enabled package.
 pub fn managed_engine_package_defines(packages: &ResolvedEnginePackages) -> String {
-    std::iter::once("ACACIA_ENGINE_PACKAGE_FILTERED".to_string())
-        .chain(
-            packages
-                .enabled()
-                .iter()
-                .map(|package| managed_engine_package_define(package)),
-        )
-        .collect::<Vec<_>>()
-        .join(";")
+    managed_build_defines(Some(packages.enabled()), false)
+}
+
+/// The `AcaciaEnginePackageDefines` of a managed build, for the engine and the
+/// scripts compiled against it alike. `packages` lists the engine packages
+/// whose C# compiles in, behind `ACACIA_ENGINE_PACKAGE_FILTERED`; `None`
+/// leaves every package's C# in. A dedicated server's build (`server`) adds
+/// `ACACIA_SERVER`.
+pub fn managed_build_defines(packages: Option<&[String]>, server: bool) -> String {
+    let mut defines = Vec::new();
+    if let Some(packages) = packages {
+        defines.push("ACACIA_ENGINE_PACKAGE_FILTERED".to_string());
+        defines.extend(packages.iter().map(|package| managed_engine_package_define(package)));
+    }
+    if server {
+        defines.push("ACACIA_SERVER".to_string());
+    }
+    defines.join(";")
 }
 
 pub fn managed_engine_package_define(package: &str) -> String {

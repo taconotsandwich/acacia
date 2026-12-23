@@ -201,6 +201,9 @@ pub enum EditorProjectError {
     #[error("Acacia.Weaver build failed: {0}")]
     WeaverBuildFailed(String),
 
+    #[error("the server build failed: {0}")]
+    ServerBuildFailed(Box<EditorProjectError>),
+
     #[error("script build was cancelled")]
     BuildCancelled,
 

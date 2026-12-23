@@ -59,6 +59,13 @@ pub fn editor_script_metadata_assembly_list(project_root: &Path) -> PathBuf {
     project_cache_dir(project_root).join("script-metadata/editor-assemblies.txt")
 }
 
+/// Assembly list written by the editor's script builds for a project's
+/// dedicated server, apart from [`editor_script_metadata_assembly_list`] so
+/// that no managed importer loads a server's assemblies.
+pub fn editor_server_script_metadata_assembly_list(project_root: &Path) -> PathBuf {
+    project_cache_dir(project_root).join("script-metadata/editor-server-assemblies.txt")
+}
+
 /// Name of the package checkout root inside [`PROJECT_MACHINE_LOCAL_DIR`].
 pub const PROJECT_PACKAGES_DIR: &str = "packages";
 

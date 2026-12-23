@@ -63,6 +63,7 @@ impl Fixture {
         let outcome = acacia_editor::project::run_build_scripts_blocking(
             &BuildScriptsParams {
                 project_dir: self.project.path().to_owned(),
+                role: acacia_asset::RuntimeRole::Client,
             },
             &BuildCancelHandle::new(),
             |_| {},

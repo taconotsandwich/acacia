@@ -235,7 +235,7 @@ fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
         .unwrap()
         .package_defines
     };
-    let player_defines = |ctx: &BuildContext| managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
+    let player_defines = |ctx: &BuildContext| managed_build_defines(Some(&ctx.runtime_packages), ctx.role.is_server());
     let client = BuildContext::new(
         &project_dir,
         BuildProfile::Dev,

@@ -53,6 +53,13 @@ pub fn project_builds_scripts(project_path: &Path) -> Result<bool, EditorProject
     Ok(!manifest.editor_plugins.is_empty() || manifest.resolve_engine_packages()?.contains("acacia-script-cs"))
 }
 
+/// Whether a server's script build has managed scripts to build. Rust editor
+/// plugins are the editor's alone, so a project with only those has none.
+pub fn project_builds_server_scripts(project_path: &Path) -> Result<bool, EditorProjectError> {
+    let manifest = ProjectManifest::load(project_path)?;
+    Ok(manifest.resolve_engine_packages()?.contains("acacia-script-cs"))
+}
+
 pub(in crate::project) fn require_csharp_scripting_package(
     manifest: &ProjectManifest,
 ) -> Result<(), EditorProjectError> {

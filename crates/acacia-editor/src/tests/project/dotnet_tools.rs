@@ -414,7 +414,11 @@ fn the_script_build_reports_its_engine_build_as_a_stage_before_the_build_starts(
 
     // Canceling on the first stage stops the build before its first dotnet
     // run, so the stage came before any engine build.
-    let result = run_build_scripts_blocking(&BuildScriptsParams { project_dir }, &cancel, |stage| {
+    let params = BuildScriptsParams {
+        project_dir,
+        role: RuntimeRole::Client,
+    };
+    let result = run_build_scripts_blocking(&params, &cancel, |stage| {
         stages.push(stage.to_owned());
         cancel.cancel();
     });

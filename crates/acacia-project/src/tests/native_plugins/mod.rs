@@ -282,7 +282,7 @@ fn runtime_plugin_build_without_declared_plugins_touches_nothing() {
     let project = tempfile::tempdir().unwrap();
     let manifest = importer_manifest("");
 
-    let artifacts = build_runtime_plugins(project.path(), &manifest, &|| false).unwrap();
+    let artifacts = build_runtime_plugins(project.path(), &manifest, RuntimeRole::Client, &|| false).unwrap();
 
     assert!(artifacts.is_empty());
     assert!(
@@ -299,12 +299,48 @@ fn runtime_plugin_build_writes_the_dylib_play_mode_loads() {
     // importer host would skip it.
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
 
-    let artifacts = build_runtime_plugins(project.path(), &manifest, &|| false).unwrap();
+    let artifacts = build_runtime_plugins(project.path(), &manifest, RuntimeRole::Client, &|| false).unwrap();
 
     assert_eq!(artifacts.len(), 1);
     let plugins = resolve_native_plugins(project.path(), &manifest, None, &|| false).unwrap();
     assert_eq!(artifacts[0], plugins[0].dylib_path());
     assert!(artifacts[0].is_file());
+}
+
+/// Each role's process loads the library built for it: with the crate's
+/// `server` feature only for the server, and in a place of its own, so a
+/// build for one role leaves the library of the other as it was.
+#[test]
+fn a_plugin_library_is_built_for_the_role_that_loads_it() {
+    let project = tempfile::tempdir().unwrap();
+    write_importer_plugin_with_options(project.path(), "sample", "sample-runtime", None, true);
+    std::fs::write(
+        project.path().join("plugins/sample/src/lib.rs"),
+        "#[cfg(feature = \"server\")]\n#[unsafe(no_mangle)]\npub extern \"C\" fn loaded_by_the_server() {}\n\n\
+         #[cfg(not(feature = \"server\"))]\n#[unsafe(no_mangle)]\npub extern \"C\" fn loaded_by_the_client() {}\n",
+    )
+    .unwrap();
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
+    let target = rustc_host_target(None, &|| false).unwrap();
+    let build = |role: RuntimeRole| {
+        let plugins =
+            resolve_native_plugins_for_target(project.path(), &manifest, &target, role, None, &|| false).unwrap();
+        assert_eq!(plugins[0].role, role);
+        let path = build_plugin_library(project.path(), &plugins[0], None, &|| false).unwrap();
+        assert_eq!(path, plugins[0].dylib_path());
+        path
+    };
+    let exports = |library: &[u8], symbol: &str| library.windows(symbol.len()).any(|name| name == symbol.as_bytes());
+
+    let client_path = build(RuntimeRole::Client);
+    let client = std::fs::read(&client_path).unwrap();
+    let server_path = build(RuntimeRole::Server);
+    let server = std::fs::read(&server_path).unwrap();
+
+    assert_ne!(client_path, server_path);
+    assert_eq!(std::fs::read(&client_path).unwrap(), client);
+    assert!(exports(&client, "loaded_by_the_client") && !exports(&client, "loaded_by_the_server"));
+    assert!(exports(&server, "loaded_by_the_server") && !exports(&server, "loaded_by_the_client"));
 }
 
 #[test]
@@ -330,7 +366,7 @@ fn runtime_plugin_build_reports_cancellation() {
     write_importer_plugin(project.path(), "sample", "sample-runtime");
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
 
-    let error = build_runtime_plugins(project.path(), &manifest, &|| true).unwrap_err();
+    let error = build_runtime_plugins(project.path(), &manifest, RuntimeRole::Client, &|| true).unwrap_err();
 
     assert!(
         matches!(&error, NativePluginError::BuildCancelled { .. }),

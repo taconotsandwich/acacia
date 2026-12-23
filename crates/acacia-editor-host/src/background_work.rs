@@ -9,7 +9,9 @@ use acacia_editor::session::{
 };
 use acacia_editor::state::ConsoleEntry;
 
-use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, PlayerBuildOrigin, ScriptBuildStart};
+use crate::builds::{
+    BuildFollowUp, BuildRoles, BuildService, BuildUpdate, PlayerBuild, PlayerBuildOrigin, ScriptBuildStart,
+};
 use crate::editor_events::EditorEvents;
 use crate::import_watcher::{
     ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges, ScriptRefresh, build_import_watcher,
@@ -153,14 +155,19 @@ impl BackgroundWorkCoordinator {
         watcher.request_failed_load_retry(session, failed)
     }
 
-    pub fn start_script_build(&self, session: &mut EditorSession, defer_play: bool) -> ScriptBuildStart {
+    /// Build the C# scripts of `roles` in one job, the client's first. Only a
+    /// client's build takes over the edits the editor watched, so a server's
+    /// leaves the automatic build they are due.
+    pub fn start_script_build(
+        &self,
+        session: &mut EditorSession,
+        roles: BuildRoles,
+        defer_play: bool,
+    ) -> ScriptBuildStart {
         self.state.borrow_mut().as_mut().map_or_else(shut_down, |state| {
-            let native_changed = if state.builds.is_building() {
-                false
-            } else {
-                state.script_refresh.take_build_inputs(session)
-            };
-            state.builds.start_scripts(session, defer_play, native_changed)
+            let native_changed =
+                roles.client && !state.builds.is_building() && state.script_refresh.take_build_inputs(session);
+            state.builds.start_scripts(session, roles, defer_play, native_changed)
         })
     }
 
@@ -176,11 +183,15 @@ impl BackgroundWorkCoordinator {
             .reuse_for_play(session, pending)
     }
 
-    pub fn start_native_plugin_build(&self, session: &mut EditorSession, follow_up: BuildFollowUp) -> ScriptBuildStart {
-        self.state
-            .borrow_mut()
-            .as_mut()
-            .map_or_else(shut_down, |state| state.builds.start_native_plugins(session, follow_up))
+    pub fn start_native_plugin_build(
+        &self,
+        session: &mut EditorSession,
+        roles: BuildRoles,
+        follow_up: BuildFollowUp,
+    ) -> ScriptBuildStart {
+        self.state.borrow_mut().as_mut().map_or_else(shut_down, |state| {
+            state.builds.start_native_plugins(session, roles, follow_up)
+        })
     }
 
     /// Start a player build of the project's selected target. Its build
@@ -558,7 +569,7 @@ impl BackgroundWorkCoordinator {
         drop(owner);
         if start_auto && session.borrow().script_auto_refresh_enabled() {
             let defer_play = update.builds.enter_play;
-            let start = self.start_script_build(&mut session.borrow_mut(), defer_play);
+            let start = self.start_script_build(&mut session.borrow_mut(), BuildRoles::CLIENT, defer_play);
             extend_hints(&mut update.refresh_hints, &start.result.refresh_hints);
             if start.worker_started {
                 update.builds.enter_play = false;

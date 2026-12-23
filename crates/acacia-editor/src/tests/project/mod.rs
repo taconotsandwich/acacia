@@ -26,6 +26,7 @@ mod field_map_writer;
 mod import_refresh;
 mod managed_importers;
 mod reference_metadata;
+mod script_roles;
 mod startup_progress;
 include!("project_root.rs");
 include!("managed_sdk.rs");

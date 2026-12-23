@@ -44,6 +44,7 @@ fn plugin(root: &Path, rest: &str) -> ResolvedNativePlugin {
         },
         workspace_root: root.canonicalize().unwrap(),
         target_directory: root.canonicalize().unwrap().join("target"),
+        role: RuntimeRole::Client,
         links_script_api: true,
         engine_root: acacia_paths::engine_source_root(),
     }

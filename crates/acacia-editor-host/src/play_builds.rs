@@ -1,54 +1,80 @@
+use crate::builds::BuildRoles;
+use acacia_asset::RuntimeRole;
 use acacia_editor::project::{NativePluginBuildState, ScriptBuildState, native_plugin_build_state, script_build_state};
 use std::path::Path;
 
 /// Which of the project's two compiled halves the proactive gate found out of
-/// date. Both are checked on every enter, because a project may author C# and
-/// Rust at once and a prompt that named only one of them would send the user
-/// round the loop twice.
+/// date, and for which of the roles Play starts. Both halves are checked on
+/// every enter, because a project may author C# and Rust at once and a prompt
+/// that named only one of them would send the user round the loop twice.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PendingPlayBuilds {
-    /// The managed (C#) script build is missing or older than its sources.
-    pub scripts: bool,
-    /// A native plugin or project Play image needs a build.
-    pub native_plugins: bool,
+    /// The roles whose managed (C#) script build is missing or older than its
+    /// sources.
+    pub scripts: BuildRoles,
+    /// The roles for which a native plugin or project Play image needs a build.
+    pub native_plugins: BuildRoles,
 }
 
 impl PendingPlayBuilds {
     /// Whether anything at all needs building before play.
     pub fn any(self) -> bool {
-        self.scripts || self.native_plugins
+        self.scripts.with(self.native_plugins).any()
     }
 }
 
+/// How the builds of each role Play is about to start stand, the client's
+/// first.
 pub struct PlayBuildCheck {
+    roles: Vec<RoleBuilds>,
+}
+
+struct RoleBuilds {
+    role: RuntimeRole,
     scripts: ScriptBuildState,
     native_plugins: NativePluginBuildState,
 }
 
-pub fn check_play_builds(project_dir: &Path) -> PlayBuildCheck {
+pub fn check_play_builds(project_dir: &Path, roles: BuildRoles) -> PlayBuildCheck {
+    let states = roles.iter().map(|role| RoleBuilds {
+        role,
+        scripts: script_build_state(project_dir, role),
+        native_plugins: native_plugin_build_state(project_dir, role),
+    });
     PlayBuildCheck {
-        scripts: script_build_state(project_dir),
-        native_plugins: native_plugin_build_state(project_dir),
+        roles: states.collect(),
     }
 }
 
 impl PlayBuildCheck {
     pub fn pending(&self) -> PendingPlayBuilds {
-        PendingPlayBuilds {
-            scripts: self.scripts.needs_rebuild(),
-            native_plugins: self.native_plugins.needs_rebuild(),
+        let mut pending = PendingPlayBuilds::default();
+        for builds in &self.roles {
+            let role = match builds.role {
+                RuntimeRole::Client => BuildRoles::CLIENT,
+                RuntimeRole::Server => BuildRoles::SERVER,
+            };
+            if builds.scripts.needs_rebuild() {
+                pending.scripts = pending.scripts.with(role);
+            }
+            if builds.native_plugins.needs_rebuild() {
+                pending.native_plugins = pending.native_plugins.with(role);
+            }
         }
+        pending
     }
 
+    /// The question to ask before Play. Each half gives the client's reason
+    /// where the client has one, and names the server where only it does.
     pub fn prompt(&self) -> Option<PlayBuildPrompt> {
         let pending = self.pending();
+        let scripts = self.roles.iter().find(|builds| builds.scripts.needs_rebuild());
+        let native_plugins = self.roles.iter().find(|builds| builds.native_plugins.needs_rebuild());
         pending.any().then(|| PlayBuildPrompt {
             title: title_for(pending),
             reason: compose_reason(
-                pending.scripts.then(|| script_detail(&self.scripts)),
-                pending
-                    .native_plugins
-                    .then(|| native_plugin_detail(&self.native_plugins)),
+                scripts.map(|builds| script_detail(builds.role, &builds.scripts)),
+                native_plugins.map(|builds| native_plugin_detail(builds.role, &builds.native_plugins)),
             ),
         })
     }
@@ -61,12 +87,17 @@ pub struct PlayBuildPrompt {
 
 /// The prompt's heading, which has to name what is actually stale: a Rust-only
 /// project asked to "Rebuild Scripts" would look like the editor had confused
-/// itself with someone else's project.
+/// itself with someone else's project. It names the server only when nothing of
+/// the client's is stale.
 fn title_for(pending: PendingPlayBuilds) -> &'static str {
-    match (pending.scripts, pending.native_plugins) {
-        (true, true) => "Rebuild Scripts and Plugins",
-        (false, true) => "Rebuild Plugins",
-        _ => "Rebuild Scripts",
+    let client = pending.scripts.client || pending.native_plugins.client;
+    match (client, pending.scripts.any(), pending.native_plugins.any()) {
+        (true, true, true) => "Rebuild Scripts and Plugins",
+        (true, false, true) => "Rebuild Plugins",
+        (true, ..) => "Rebuild Scripts",
+        (false, true, true) => "Rebuild Server Scripts and Plugins",
+        (false, false, true) => "Rebuild Server Plugins",
+        (false, ..) => "Rebuild Server Scripts",
     }
 }
 
@@ -85,33 +116,49 @@ fn compose_reason(scripts: Option<String>, native_plugins: Option<String>) -> St
     }
 }
 
-fn script_detail(state: &ScriptBuildState) -> String {
-    match state {
-        ScriptBuildState::Stale { newest_source } => {
-            format!("{} changed after the last script build", source_label(newest_source))
-        }
-        // `needs_rebuild` admits only Stale and NeverBuilt.
-        _ => "the project's script sources have not been built yet".to_string(),
+/// The last build of `role`, named as the prompt speaks of it.
+fn last_build(role: RuntimeRole) -> &'static str {
+    match role {
+        RuntimeRole::Client => "the last",
+        RuntimeRole::Server => "the server's last",
     }
 }
 
-fn native_plugin_detail(state: &NativePluginBuildState) -> String {
+fn script_detail(role: RuntimeRole, state: &ScriptBuildState) -> String {
+    match (state, role) {
+        (ScriptBuildState::Stale { newest_source }, _) => format!(
+            "{} changed after {} script build",
+            source_label(newest_source),
+            last_build(role)
+        ),
+        // `needs_rebuild` admits only Stale and NeverBuilt.
+        (_, RuntimeRole::Client) => "the project's script sources have not been built yet".to_string(),
+        (_, RuntimeRole::Server) => "the server's scripts have not been built yet".to_string(),
+    }
+}
+
+fn native_plugin_detail(role: RuntimeRole, state: &NativePluginBuildState) -> String {
+    let (image, native_plugin) = match role {
+        RuntimeRole::Client => ("the project Play image", "native plugin"),
+        RuntimeRole::Server => ("the server's Play image", "the server's native plugin"),
+    };
     match state {
         NativePluginBuildState::Stale { plugin, newest_source } => format!(
-            "{} changed after the last build of native plugin '{plugin}'",
-            source_label(newest_source)
+            "{} changed after {} build of native plugin '{plugin}'",
+            source_label(newest_source),
+            last_build(role)
         ),
         NativePluginBuildState::NeverBuilt { plugin } if plugin == "project-play" => {
-            "the project Play image has not been built".to_string()
+            format!("{image} has not been built")
         }
         NativePluginBuildState::InvalidImage { plugin, reason } if plugin == "project-play" => {
-            format!("the project Play image needs rebuilding: {reason}")
+            format!("{image} needs rebuilding: {reason}")
         }
         NativePluginBuildState::NeverBuilt { plugin } => {
-            format!("native plugin '{plugin}' has not been built yet")
+            format!("{native_plugin} '{plugin}' has not been built yet")
         }
         NativePluginBuildState::InvalidImage { plugin, reason } => {
-            format!("native plugin '{plugin}' needs rebuilding: {reason}")
+            format!("{native_plugin} '{plugin}' needs rebuilding: {reason}")
         }
         // The remaining states do not need rebuilding.
         _ => "the project's native plugins have not been built yet".to_string(),

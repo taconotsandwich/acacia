@@ -21,6 +21,7 @@ enabled = []
     let result = run_build_scripts_blocking(
         &BuildScriptsParams {
             project_dir: project_dir.clone(),
+            role: RuntimeRole::Client,
         },
         &BuildCancelHandle::new(),
         |stage| panic!("a refused build reported {stage}"),

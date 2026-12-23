@@ -32,7 +32,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter`; `SessionFrame::close_requested` hands a request to close to the frontend of an editor with a window |
 | `live_routes`, `live_response` | `live_routes` serves a route by its scope, on the session, in the services, from the board, in loaded C# editor code or, for a Project route whose work or arguments no crate linked here handles, in an `acacia` worker (`ControlRoute`); a headless editor refuses the Window scope |
-| `builds`, `script_build`, `play_builds` | `BuildService` and its workers, `RouteRunner` (`builds::route_runner`) running a Project route in an `acacia` process among them; the play build gate |
+| `builds`, `script_build`, `play_builds` | `BuildService` and its workers, the `BuildRoles` a build or a check of the builds is about, `RouteRunner` (`builds::route_runner`) running a Project route in an `acacia` process among them; the play build gate |
 | `play_runtime`, `play_presentation`, `play_input` | Play actions, Game View presentation, device forwarding |
 | `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces (`take_render_pipeline_diagnostics` drained to `"rendering"` console warnings on tick) and their imports (`WorldViewImportStore`, keeping failed decodes, node instances via `canonicalize_project_node_file`), 2D/3D scene mode |
 | `viewport_contract`, `viewport_input`, `viewport_preview`, `viewport_startup` | Viewport surface contract, input, previews and startup |
@@ -55,8 +55,8 @@ Package: `acacia-editor`. Zone: tooling.
   their scheduling; clones share it.
 - `EditorServices`: the shared session and its workers, for one frontend.
 - `NewProjectDraft`: form state and preview; a relative parent uses the cwd.
-- `BuildService`: the one lease of script builds and worker routes, workers,
-  cancels and joins; each stage or line they report is their job's progress.
+- `BuildService`: the one lease of script builds and worker routes, workers, cancels and joins; each
+  stage or line is their job's progress. One script build makes every role it is given, the client first.
 - Error enums per area: `WorldViewError`, `RenderCoordinatorError`,
   `ViewportPreviewError`, `ViewportSourceStampError`, `ViewportStartupError`,
   `ViewportViewModeError`, `FrameEncodeError`, `LightingBakeError`,
@@ -85,8 +85,8 @@ Package: `acacia-editor`. Zone: tooling.
    names and forwards them only while Play runs.
 7. A Rust editor hook keeps a token, not the editor, calls it only on the
    session thread that bound it, and fails once its code unloads.
-8. Both compiled halves of a project, C# and Rust, are checked on every Play
-   entry, including a feature-specific image without Rust scripts.
+8. Every Play entry checks both compiled halves, C# and Rust, of each role it starts, including
+   a feature-specific image without Rust scripts and the image a server always needs.
 9. One viewport palette: extensions (`WorldViewInfo::palette`), 3D guides and
    uncolored script gizmos (such as `Axes`) use `ViewportPalette`; 3D guides
    draw only while `WorldViewGuidePainter::shows` their `GizmoKind`.

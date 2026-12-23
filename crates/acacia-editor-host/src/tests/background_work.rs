@@ -118,7 +118,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
     background.shutdown();
     background.shutdown();
     assert!(!background.is_building());
-    let start = background.start_script_build(&mut session, true);
+    let start = background.start_script_build(&mut session, BuildRoles::CLIENT, true);
     assert!(!start.result.is_success());
     assert!(!start.worker_started);
     assert!(session.jobs().is_empty());

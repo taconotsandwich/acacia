@@ -169,6 +169,22 @@ fn managed_defines_cover_transitive_enabled_packages() {
 }
 
 #[test]
+fn a_managed_build_defines_its_packages_and_the_server_role() {
+    let packages = ["acacia-core".to_string(), "acacia-http-server".to_string()];
+    let filtered =
+        "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER";
+    assert_eq!(managed_build_defines(Some(&packages), false), filtered);
+    assert_eq!(managed_build_defines(Some(&packages), true), format!("{filtered};ACACIA_SERVER"));
+
+    assert_eq!(managed_build_defines(Some(&[]), false), "ACACIA_ENGINE_PACKAGE_FILTERED");
+    assert_eq!(managed_build_defines(None, false), "");
+    assert_eq!(managed_build_defines(None, true), "ACACIA_SERVER");
+
+    let enabled = resolve_engine_packages(["acacia-ui"]).unwrap();
+    assert_eq!(managed_engine_package_defines(&enabled), managed_build_defines(Some(enabled.enabled()), false));
+}
+
+#[test]
 fn http_package_has_one_managed_surface_and_a_server_only_native_slice() {
     let client = resolve_engine_packages(["acacia-http"]).unwrap();
     let client_defines = managed_engine_package_defines(&client);

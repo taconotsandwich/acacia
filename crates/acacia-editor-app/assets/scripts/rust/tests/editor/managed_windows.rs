@@ -101,6 +101,7 @@ fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThre
             acacia_editor::project::run_build_scripts_blocking(
                 &acacia_editor::project::BuildScriptsParams {
                     project_dir: project.path().into(),
+                    role: acacia_asset::RuntimeRole::Client,
                 },
                 &acacia_editor::project::BuildCancelHandle::new(),
                 |_| {},

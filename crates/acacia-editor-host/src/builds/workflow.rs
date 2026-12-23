@@ -8,8 +8,8 @@ pub enum BuildFollowUp {
     #[default]
     None,
     Play,
-    Scripts,
-    ScriptsThenPlay,
+    Scripts(BuildRoles),
+    ScriptsThenPlay(BuildRoles),
 }
 
 #[derive(Default)]
@@ -29,7 +29,8 @@ pub struct BuildUpdate {
 
 struct PendingScriptBuild {
     job_id: EditorJobId,
-    outcome: BuildOutcome,
+    built: BuiltScripts,
+    failure: Option<Box<EditorProjectError>>,
     follow_up: BuildFollowUp,
     native_changed: bool,
 }
@@ -48,38 +49,35 @@ impl BuildService {
             player_builds: self.take_player_builds(),
             ..Default::default()
         };
+        if completions.client_plugins_built {
+            update.extension_reload = Some(EditorExtensionReload { assembly: None });
+            let project = session.project_path().to_owned();
+            update.extend_hints(&crate::script_build::refresh_native_scripts(
+                session,
+                Path::new(&project),
+            ));
+        }
         for event in completions.events {
             let follow_up = self.take_follow_up(event.job_id());
             let succeeded = match event {
                 BuildEvent::ScriptsBuilt {
                     job_id,
-                    outcome,
+                    built,
+                    failure,
                     native_changed,
                 } => {
                     update.pending_script = Some(PendingScriptBuild {
                         job_id,
-                        outcome,
+                        built,
+                        failure,
                         follow_up,
                         native_changed,
                     });
                     false
                 }
-                BuildEvent::NativePluginsBuilt { .. } => {
-                    update.extension_reload = Some(EditorExtensionReload { assembly: None });
-                    let project = session.project_path().to_owned();
-                    update.extend_hints(&crate::script_build::refresh_native_scripts(
-                        session,
-                        Path::new(&project),
-                    ));
-                    true
-                }
+                BuildEvent::NativePluginsBuilt { .. } => true,
                 BuildEvent::Finished { job_id } => {
-                    if follow_up.includes_play() {
-                        update.play_build_failed = true;
-                        if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) {
-                            report_play_build_cancelled(session, job_id);
-                        }
-                    }
+                    update.end_play_wait(session, job_id, follow_up);
                     false
                 }
             };
@@ -101,9 +99,9 @@ impl BuildService {
         match follow_up {
             BuildFollowUp::None => {}
             BuildFollowUp::Play => update.enter_play = true,
-            BuildFollowUp::Scripts | BuildFollowUp::ScriptsThenPlay => {
-                let play = follow_up == BuildFollowUp::ScriptsThenPlay;
-                let start = self.start_scripts(session, play, false);
+            BuildFollowUp::Scripts(roles) | BuildFollowUp::ScriptsThenPlay(roles) => {
+                let play = follow_up.includes_play();
+                let start = self.start_scripts(session, roles, play, false);
                 update.extend_hints(&start.result.refresh_hints);
                 if !start.worker_started {
                     if start.result.is_success() {
@@ -114,7 +112,7 @@ impl BuildService {
                         update.play_build_failed |= play;
                         session.push_console_entry(ConsoleEntry::error(
                             format!(
-                                "Plugins are built, but the follow-up script build did not start: {}",
+                                "The build is done, but the follow-up script build did not start: {}",
                                 start.result.message
                             ),
                             "build",
@@ -136,37 +134,76 @@ impl BuildService {
 }
 
 impl BuildUpdate {
-    /// A successful script outcome may stop Play and run editor code. Complete
+    /// A client's script outcome may stop Play and run editor code. Complete
     /// it with neither the session nor the build service borrowed, before the
-    /// old editor code is reloaded.
+    /// old editor code is reloaded. The outcome of a server's half is only
+    /// reported, and one that failed ends the job without undoing the client's.
     pub fn complete_script_builds(
         &mut self,
         session: &RefCell<EditorSession>,
         stop_play: impl FnOnce() -> Result<EditorCommandResult, crate::play_runtime::ExitPlayError>,
     ) {
-        let Some(pending) = self.pending_script.take() else {
+        let Some(PendingScriptBuild {
+            job_id,
+            built: BuiltScripts { client, server },
+            failure,
+            follow_up,
+            native_changed,
+        }) = self.pending_script.take()
+        else {
             return;
         };
-        let assembly = pending.outcome.script_assembly_path.clone();
-        let warning = pending.outcome.descriptor_warning.clone();
-        let report = json!(project::ScriptBuildReport::from(&pending.outcome));
-        let result =
-            crate::script_build::apply_script_build(session, pending.outcome, pending.native_changed, stop_play);
-        self.extend_hints(&result.refresh_hints);
+        let report = client
+            .as_ref()
+            .or(server.as_ref())
+            .map(project::ScriptBuildReport::from);
+        let mut results = Vec::new();
+        if let Some(outcome) = client {
+            let assembly = outcome.script_assembly_path.clone();
+            let warning = outcome
+                .editor_metadata
+                .as_ref()
+                .and_then(|metadata| metadata.descriptor_warning.clone());
+            let result = crate::script_build::apply_script_build(session, outcome, native_changed, stop_play);
+            if result.is_success() {
+                self.extension_reload = Some(EditorExtensionReload { assembly });
+                self.warnings.extend(warning);
+            } else {
+                self.native_scripts_failed |= native_changed;
+            }
+            results.push(result);
+        }
         let mut session = session.borrow_mut();
-        if result.is_success() {
-            session.complete_job_with_result(pending.job_id, result.message, report);
-            self.extension_reload = Some(EditorExtensionReload { assembly });
-            self.warnings.extend(warning);
-            self.ready_follow_up = Some(pending.follow_up);
+        results.extend(server.map(|outcome| session.apply_script_build_result(Ok(outcome))));
+        let cancelled = matches!(failure.as_deref(), Some(EditorProjectError::BuildCancelled));
+        if let Some(error) = failure.filter(|_| !cancelled) {
+            results.push(session.apply_script_build_result(Err(*error)));
+        }
+        for result in &results {
+            self.extend_hints(&result.refresh_hints);
+        }
+        if cancelled {
+            session.cancel_job(job_id);
+            self.end_play_wait(&mut session, job_id, follow_up);
+        } else if let Some(failed) = results.iter().find(|result| !result.is_success()) {
+            let kind = failed.error_kind.clone().unwrap_or(EditorCommandErrorKind::State);
+            session.fail_job(job_id, kind, failed.message.clone());
+            self.end_play_wait(&mut session, job_id, follow_up);
         } else {
-            self.play_build_failed |= pending.follow_up.includes_play();
-            self.native_scripts_failed |= pending.native_changed;
-            session.fail_job(
-                pending.job_id,
-                result.error_kind.unwrap_or(EditorCommandErrorKind::State),
-                result.message,
-            );
+            let messages: Vec<_> = results.into_iter().map(|result| result.message).collect();
+            session.complete_job_with_result(job_id, messages.join(" "), json!(report));
+            self.ready_follow_up = Some(follow_up);
+        }
+    }
+
+    /// Tell a Play that waited for `job_id` that its build did not succeed.
+    fn end_play_wait(&mut self, session: &mut EditorSession, job_id: EditorJobId, follow_up: BuildFollowUp) {
+        if !follow_up.includes_play() {
+            return;
+        }
+        self.play_build_failed = true;
+        if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) {
+            report_play_build_cancelled(session, job_id);
         }
     }
 

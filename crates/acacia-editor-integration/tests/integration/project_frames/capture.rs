@@ -130,8 +130,13 @@ pub(super) fn build_player(project: &Path, tools: &Path, cli: &Path, worker: &Pa
 /// editor plugins when it has any.
 pub(super) fn build_scripts(project: &Path) {
     let manifest = acacia_project::manifest::ProjectManifest::load(project).expect("load the project manifest");
-    acacia_project::native_plugins::build_runtime_plugins(project, &manifest, &|| false)
-        .expect("build the project's Rust plugins");
+    acacia_project::native_plugins::build_runtime_plugins(
+        project,
+        &manifest,
+        acacia_asset::RuntimeRole::Client,
+        &|| false,
+    )
+    .expect("build the project's Rust plugins");
     if !acacia_editor::project::project_builds_scripts(project).expect("read what the project's scripts build") {
         return;
     }

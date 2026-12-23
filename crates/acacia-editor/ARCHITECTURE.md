@@ -36,7 +36,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, the games of Play (`PlayInstanceStatus`), domain errors (`SessionPlayError`, `PlayInstanceError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
-| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, settings tables, the edit journal |
+| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, whether a role's compiled scripts and plugins are out of date (`script_build_state`, `native_plugin_build_state`), settings tables, the edit journal |
 | `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), what the role the Hierarchy is viewed as does not load (`role_view`: asks `AuthoringComponents::outside_role`, the rule a build filters by, again only after the role, the world or the project's packages change), panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
@@ -92,17 +92,17 @@ Package: `acacia-editor`. Zone: tooling.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or
    packed local NuGet source) with the source generator and weaver of
    `acacia_paths::ManagedToolSource`, which only a checkout builds, against the
-   engine built for the project's package set, or the one `ACACIA_ENGINE_DIR`
-   names, into the roots `acacia-scripting-build` names for their settings
-   (holding each root's lock; a canceled build stops waiting for it), and
-   reports that engine build and the script compile as build stages. Those
-   roots sit in the engine output root of `acacia_paths::engine_source_root`,
-   the one engine source every build, tool lookup and managed importer fallback
-   reads, so an install's snapshot is never written; a source with no output
-   root fails the build (`EditorProjectError::Paths`). The script build and
-   managed importer loader use the assembly list path from `acacia-paths`. The
-   weaver writes both kinds of metadata to `editor_scripts_native_dir`, which
-   App-host project test builds share.
+   engine built for the project's package set (a server's scripts: for the part
+   a server runs), or the one `ACACIA_ENGINE_DIR` names, into the roots
+   `acacia-scripting-build` names for their settings (holding each root's lock;
+   a canceled build stops waiting for it), and reports the engine build and the
+   script compile as build stages. Those roots sit in the output root of
+   `acacia_paths::engine_source_root`, the one engine source every build, tool
+   lookup and managed importer fallback reads, so an install's snapshot is never
+   written; a source without one fails the build (`EditorProjectError::Paths`).
+   Each role has the assembly list and metadata folder `acacia-paths` names. The
+   editor, its managed importer loader and App-host project test builds read the
+   client's; a server's build changes no editor state and builds no editor plugin.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
     intersects shared components and scripts by descriptor identity,
     collapses differing field values to `"-"`, and commits multi-target

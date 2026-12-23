@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::RuntimeRole;
+use acacia_engine_packages::managed_build_defines;
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_scripting_build::{DotnetSdk, acacia_sdk_nupkg_name, ensure_acacia_sdk_source, msbuild_property_arg};
 
@@ -101,26 +101,6 @@ impl ManagedSdkBuildProps<'_> {
     }
 }
 
-/// The `AcaciaEnginePackageDefines` of a managed build for `role`, for player
-/// builds and `prepare_sdk` alike. `packages` lists the engine packages whose
-/// C# compiles in, behind `ACACIA_ENGINE_PACKAGE_FILTERED`; `None` leaves
-/// every package's C# in. A dedicated server adds `ACACIA_SERVER`.
-pub(super) fn managed_build_defines(packages: Option<&[String]>, role: RuntimeRole) -> String {
-    let mut defines = Vec::new();
-    if let Some(packages) = packages {
-        defines.push("ACACIA_ENGINE_PACKAGE_FILTERED".to_string());
-        defines.extend(
-            packages
-                .iter()
-                .map(|package| acacia_engine_packages::managed_engine_package_define(package)),
-        );
-    }
-    if role.is_server() {
-        defines.push("ACACIA_SERVER".to_string());
-    }
-    defines.join(";")
-}
-
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutput, BuildError> {
     let _span = tracing::info_span!(
         target: "acacia::build",
@@ -196,7 +176,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     reset_empty_script_output(&output_dir)?;
     ensure_weaver_dll(ctx)?;
     let (sdk_dotnet, sdk_source) = prepare_sdk_dotnet(ctx)?;
-    let package_defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
+    let package_defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role.is_server());
     let configuration = match ctx.profile {
         BuildProfile::Dev => "Debug",
         BuildProfile::Release => "Release",

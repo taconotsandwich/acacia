@@ -723,7 +723,7 @@ pub fn image_root(project_root: &Path) -> PathBuf {
 
 /// [`image_root`] of one role. The server's folder sits inside the client's,
 /// with a receipt, images and a build lock of its own.
-fn role_image_root(project_root: &Path, role: RuntimeRole) -> PathBuf {
+pub fn role_image_root(project_root: &Path, role: RuntimeRole) -> PathBuf {
     let root = image_root(project_root);
     match role {
         RuntimeRole::Client => root,

@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use super::*;
+use acacia_project::native_plugins::resolve_native_plugins;
 
 const PLUGIN_KEY: &str = "sample";
 const PACKAGE_NAME: &str = "sample-plugin";
@@ -70,9 +71,55 @@ fn write_plugin_source(project: &Path, relative: &str, modified: SystemTime) {
 }
 
 fn write_plugin_artifact(project: &Path, modified: SystemTime) {
+    write_role_plugin_artifact(project, RuntimeRole::Client, modified);
+}
+
+fn write_role_plugin_artifact(project: &Path, role: RuntimeRole, modified: SystemTime) {
     let manifest = ProjectManifest::load(project).expect("load fixture manifest");
-    let plugins = resolve_native_plugins(project, &manifest, None, &|| false).expect("resolve fixture plugin");
+    let plugins = resolve_native_plugins_for_target(project, &manifest, TARGET_TRIPLE, role, None, &|| false)
+        .expect("resolve fixture plugin");
     write_at(&plugins[0].dylib_path(), "", modified);
+}
+
+/// Publish a Play image of `role` whose files are stamped at `modified`, and
+/// return it with its receipt.
+fn publish_image(project: &Path, role: RuntimeRole, modified: SystemTime) -> (ProjectPlayImage, String) {
+    let root = role_image_root(project, role);
+    let executable = root.join("images/fixture/project-play");
+    let metadata = root.join("images/fixture/scripts.json");
+    let editor_declarations = root.join("images/fixture/editor-declarations.json");
+    write_at(&executable, "fixture", modified);
+    write_at(&metadata, "{}", modified);
+    write_at(&editor_declarations, "{}", modified);
+    let manifest = ProjectManifest::load(project).unwrap();
+    let plugins = resolve_native_plugins_for_target(project, &manifest, TARGET_TRIPLE, role, None, &|| false).unwrap();
+    let image = ProjectPlayImage {
+        engine_source: acacia_project::native_plugins::EngineSource {
+            root: Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .canonicalize()
+                .unwrap(),
+            identity: acacia_engine_identity::compiled(),
+        },
+        executable,
+        manifest: metadata,
+        editor_declarations,
+        project_root: project.to_path_buf(),
+        script_crates: plugins
+            .into_iter()
+            .filter(|plugin| plugin.links_script_api)
+            .map(|plugin| plugin.declared.crate_dir)
+            .collect(),
+    };
+    let fingerprint = match role {
+        RuntimeRole::Client => ProjectPlayImage::fingerprint(&manifest),
+        RuntimeRole::Server => ProjectPlayImage::server_fingerprint(&manifest),
+    };
+    let mut receipt = serde_json::to_value(&image).unwrap();
+    receipt["input_fingerprint"] = serde_json::to_value(fingerprint.unwrap()).unwrap();
+    let receipt = serde_json::to_string(&receipt).unwrap();
+    write_at(&root.join("current.json"), &receipt, modified);
+    (image, receipt)
 }
 
 fn epoch(seconds: u64) -> SystemTime {
@@ -81,7 +128,6 @@ fn epoch(seconds: u64) -> SystemTime {
 
 #[test]
 fn rust_script_freshness_uses_the_published_project_image() {
-    use acacia_project::native_plugins::play_image::{ProjectPlayImage, image_root};
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().canonicalize().unwrap();
     write_plugin_project(&project, epoch(10));
@@ -110,7 +156,7 @@ fn rust_script_freshness_uses_the_published_project_image() {
     write_at(&project.join("script-api/script-rs/src/lib.rs"), "", epoch(10));
     write_plugin_source(&project, "src/lib.rs", epoch(10));
     assert!(matches!(
-        native_plugin_build_state(&project),
+        native_plugin_build_state(&project, RuntimeRole::Client),
         NativePluginBuildState::NeverBuilt { .. }
     ));
     std::fs::File::options()
@@ -119,42 +165,27 @@ fn rust_script_freshness_uses_the_published_project_image() {
         .unwrap()
         .set_modified(epoch(10))
         .unwrap();
-    let root = image_root(&project);
-    let executable = root.join("images/fixture/project-play");
-    let metadata = root.join("images/fixture/scripts.json");
-    let editor_declarations = root.join("images/fixture/editor-declarations.json");
-    write_at(&executable, "fixture", epoch(20));
-    write_at(&metadata, "{}", epoch(20));
-    write_at(&editor_declarations, "{}", epoch(20));
-    let image = ProjectPlayImage {
-        engine_source: acacia_project::native_plugins::EngineSource {
-            root: Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../..")
-                .canonicalize()
-                .unwrap(),
-            identity: acacia_engine_identity::compiled(),
-        },
-        executable,
-        manifest: metadata,
-        editor_declarations,
-        project_root: project.clone(),
-        script_crates: vec![plugin_dir(&project).canonicalize().unwrap()],
-    };
-    let project_manifest = acacia_project::manifest::ProjectManifest::load(&image.project_root).unwrap();
-    let mut receipt = serde_json::to_value(&image).unwrap();
-    receipt["input_fingerprint"] =
-        serde_json::to_value(ProjectPlayImage::fingerprint(&project_manifest).unwrap()).unwrap();
-    let descriptor = serde_json::to_string(&receipt).unwrap();
-    write_at(&root.join("current.json"), &descriptor, epoch(20));
-    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
+    let (image, receipt) = publish_image(&project, RuntimeRole::Client, epoch(20));
+    assert_eq!(image.script_crates, [plugin_dir(&project)]);
+    assert_eq!(
+        native_plugin_build_state(&project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
     write_plugin_source(&project, "src/lib.rs", epoch(30));
     assert!(matches!(
-        native_plugin_build_state(&project),
+        native_plugin_build_state(&project, RuntimeRole::Client),
         NativePluginBuildState::Stale { .. }
     ));
-    write_at(&root.join("current.json"), &descriptor, epoch(40));
+    write_at(
+        &role_image_root(&project, RuntimeRole::Client).join("current.json"),
+        &receipt,
+        epoch(40),
+    );
     assert_eq!(modified_time(&image.executable), Some(epoch(20)));
-    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
+    assert_eq!(
+        native_plugin_build_state(&project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
 }
 
 #[test]
@@ -179,7 +210,10 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
         .set_modified(epoch(10))
         .unwrap();
     write_plugin_artifact(&project, epoch(30));
-    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
+    assert_eq!(
+        native_plugin_build_state(&project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
     std::fs::File::options()
         .write(true)
         .open(&workspace_manifest)
@@ -187,7 +221,7 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
         .set_modified(epoch(40))
         .unwrap();
     assert_eq!(
-        native_plugin_build_state(&project),
+        native_plugin_build_state(&project, RuntimeRole::Client),
         NativePluginBuildState::Stale {
             plugin: PACKAGE_NAME.to_owned(),
             newest_source: workspace_manifest
@@ -207,7 +241,7 @@ fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
     write_at(&declaration, &contents, epoch(10));
     write_plugin_artifact(&project, epoch(20));
     assert_eq!(
-        native_plugin_build_state(&project),
+        native_plugin_build_state(&project, RuntimeRole::Client),
         NativePluginBuildState::NeverBuilt {
             plugin: PACKAGE_NAME.to_owned()
         }
@@ -218,7 +252,10 @@ fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
     let pointer = editor_native::pointer(&project);
     let published = std::fs::read_to_string(&pointer).unwrap();
     write_at(&pointer, &published, epoch(20));
-    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
+    assert_eq!(
+        native_plugin_build_state(&project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
 
     // Only the editor's build fell behind the source, in any language the
     // plugin's `build.rs` compiles.
@@ -232,20 +269,23 @@ fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
         write_plugin_artifact(&project, epoch(built));
         assert!(
             matches!(
-                native_plugin_build_state(&project),
+                native_plugin_build_state(&project, RuntimeRole::Client),
                 NativePluginBuildState::Stale { .. }
             ),
             "{source}"
         );
         write_at(&pointer, &published, epoch(built));
-        assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
+        assert_eq!(
+            native_plugin_build_state(&project, RuntimeRole::Client),
+            NativePluginBuildState::Fresh
+        );
     }
 
     // Built with other features than the manifest now selects.
     let contents = contents.replace("editor = true", "editor = true, default-features = false");
     write_at(&declaration, &contents, epoch(10));
     assert!(matches!(
-        native_plugin_build_state(&project),
+        native_plugin_build_state(&project, RuntimeRole::Client),
         NativePluginBuildState::InvalidImage { .. }
     ));
 }
@@ -255,7 +295,10 @@ fn a_project_without_native_plugins_never_needs_a_rebuild() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
     // No manifest at all.
-    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::NoPlugins);
+    assert_eq!(
+        native_plugin_build_state(project, RuntimeRole::Client),
+        NativePluginBuildState::NoPlugins
+    );
 
     // A manifest with an empty `[native_plugins]` table is the ordinary case
     // for a project that never adopted Rust scripting.
@@ -264,7 +307,7 @@ fn a_project_without_native_plugins_never_needs_a_rebuild() {
         "[project]\nname = \"no-plugins\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
         epoch(10),
     );
-    let state = native_plugin_build_state(project);
+    let state = native_plugin_build_state(project, RuntimeRole::Client);
     assert_eq!(state, NativePluginBuildState::NoPlugins);
     assert!(!state.needs_rebuild());
 }
@@ -279,7 +322,10 @@ fn a_declared_plugin_whose_path_does_not_resolve_reports_no_plugins() {
         epoch(10),
     );
 
-    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::NoPlugins);
+    assert_eq!(
+        native_plugin_build_state(project, RuntimeRole::Client),
+        NativePluginBuildState::NoPlugins
+    );
 }
 
 #[test]
@@ -289,7 +335,7 @@ fn a_plugin_without_a_compiled_library_reports_never_built() {
     write_plugin_project(project, epoch(10));
     write_plugin_source(project, "src/lib.rs", epoch(10));
 
-    let state = native_plugin_build_state(project);
+    let state = native_plugin_build_state(project, RuntimeRole::Client);
     assert_eq!(
         state,
         NativePluginBuildState::NeverBuilt {
@@ -309,12 +355,15 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
     write_plugin_project(project, epoch(10));
     write_plugin_source(project, "src/lib.rs", epoch(20));
     write_plugin_artifact(project, epoch(30));
-    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::Fresh);
+    assert_eq!(
+        native_plugin_build_state(project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
 
     // A source edited after the build wins, and is the one reported.
     write_plugin_source(project, "src/systems/spin.rs", epoch(40));
     assert_eq!(
-        native_plugin_build_state(project),
+        native_plugin_build_state(project, RuntimeRole::Client),
         NativePluginBuildState::Stale {
             plugin: PACKAGE_NAME.to_string(),
             newest_source: plugin_dir(project).join("src/systems/spin.rs"),
@@ -323,14 +372,17 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
 
     // The crate manifest counts as a source: editing it alone goes stale.
     write_plugin_artifact(project, epoch(50));
-    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::Fresh);
+    assert_eq!(
+        native_plugin_build_state(project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
     write_at(
         &plugin_dir(project).join("Cargo.toml"),
         &std::fs::read_to_string(plugin_dir(project).join("Cargo.toml")).expect("read plugin manifest"),
         epoch(60),
     );
     assert_eq!(
-        native_plugin_build_state(project),
+        native_plugin_build_state(project, RuntimeRole::Client),
         NativePluginBuildState::Stale {
             plugin: PACKAGE_NAME.to_string(),
             newest_source: plugin_dir(project).join("Cargo.toml"),
@@ -339,7 +391,10 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
 
     // So does the lockfile: a different resolved graph is a different build.
     write_plugin_artifact(project, epoch(70));
-    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::Fresh);
+    assert_eq!(
+        native_plugin_build_state(project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
     let lockfile = project.join("Cargo.lock");
     write_at(
         &lockfile,
@@ -347,7 +402,7 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
         epoch(80),
     );
     assert_eq!(
-        native_plugin_build_state(project),
+        native_plugin_build_state(project, RuntimeRole::Client),
         NativePluginBuildState::Stale {
             plugin: PACKAGE_NAME.to_string(),
             newest_source: project.join("Cargo.lock"),
@@ -365,7 +420,10 @@ fn cargo_build_products_do_not_count_as_sources() {
     write_plugin_source(project, "target/debug/build/probe/out/generated.rs", epoch(30));
     write_plugin_source(project, "target/.rustc_info.toml", epoch(30));
 
-    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::Fresh);
+    assert_eq!(
+        native_plugin_build_state(project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
 }
 
 #[test]
@@ -376,7 +434,7 @@ fn a_library_built_at_the_same_instant_as_its_sources_is_fresh() {
     write_plugin_source(project, "src/lib.rs", epoch(10));
     write_plugin_artifact(project, epoch(10));
 
-    let state = native_plugin_build_state(project);
+    let state = native_plugin_build_state(project, RuntimeRole::Client);
     assert_eq!(state, NativePluginBuildState::Fresh);
     assert!(!state.needs_rebuild());
 }
@@ -405,8 +463,6 @@ fn build_c_library(project: &Path, key: &str, flags: &[&str]) -> String {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
-    use acacia_project::native_plugins::TARGET_TRIPLE;
-
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().canonicalize().unwrap();
     let library = build_c_library(&project, "c_plugin", &[]);
@@ -424,25 +480,28 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
         "c_plugin = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
     ));
     assert_eq!(
-        native_plugin_build_state(&project),
+        native_plugin_build_state(&project, RuntimeRole::Client),
         NativePluginBuildState::NeverBuilt {
             plugin: "c_plugin".to_owned()
         }
     );
 
     editor_native::build(&project, &manifest, &|| false).unwrap();
-    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
+    assert_eq!(
+        native_plugin_build_state(&project, RuntimeRole::Client),
+        NativePluginBuildState::Fresh
+    );
 
     // Replaced by another build of the library, whatever its timestamp.
     build_c_library(&project, "c_plugin", &["-O2"]);
     assert!(
         matches!(
-            native_plugin_build_state(&project),
+            native_plugin_build_state(&project, RuntimeRole::Client),
             NativePluginBuildState::InvalidImage { plugin, reason }
                 if plugin == "c_plugin" && reason.contains("rebuild")
         ),
         "{:?}",
-        native_plugin_build_state(&project)
+        native_plugin_build_state(&project, RuntimeRole::Client)
     );
 
     // A map without this machine's target says so, not that all is well.
@@ -451,19 +510,116 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
     );
     assert!(
         matches!(
-            native_plugin_build_state(&project),
+            native_plugin_build_state(&project, RuntimeRole::Client),
             NativePluginBuildState::InvalidImage { plugin, reason }
                 if plugin == "c_plugin" && reason.contains(TARGET_TRIPLE)
         ),
         "{:?}",
-        native_plugin_build_state(&project)
+        native_plugin_build_state(&project, RuntimeRole::Client)
     );
 
     // A library the editor does not load has nothing to build.
     declare(&format!(
         "c_plugin = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
     ));
-    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::NoPlugins);
+    assert_eq!(
+        native_plugin_build_state(&project, RuntimeRole::Client),
+        NativePluginBuildState::NoPlugins
+    );
+}
+
+/// The prebuilt child is a client, so a server without a Rust plugin still
+/// needs an image, and an image of the client is none for the server.
+#[test]
+fn a_server_needs_its_own_image_in_every_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    let states = || [RuntimeRole::Client, RuntimeRole::Server].map(|role| native_plugin_build_state(&project, role));
+    write_at(
+        &project.join("acacia.toml"),
+        "[project]\nname = \"no-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+         [build.features]\nparallel = false\n",
+        epoch(10),
+    );
+    let never_built = NativePluginBuildState::NeverBuilt {
+        plugin: "project-play".to_owned(),
+    };
+    assert_eq!(states(), [never_built.clone(), never_built.clone()]);
+
+    publish_image(&project, RuntimeRole::Client, epoch(20));
+    assert_eq!(states(), [NativePluginBuildState::Fresh, never_built]);
+    publish_image(&project, RuntimeRole::Server, epoch(20));
+    assert_eq!(states(), [NativePluginBuildState::Fresh, NativePluginBuildState::Fresh]);
+
+    write_at(
+        &project.join("acacia.toml"),
+        "[project]\nname = \"no-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        epoch(10),
+    );
+    let [client, server] = states();
+    assert_eq!(client, NativePluginBuildState::NoPlugins);
+    assert!(
+        matches!(&server, NativePluginBuildState::InvalidImage { plugin, reason }
+            if plugin == "project-play" && reason.contains("Play server image")),
+        "{server:?}"
+    );
+}
+
+/// A server's build makes its own library of a plugin and none for the editor.
+#[test]
+fn a_plugin_library_is_measured_for_the_role_that_loads_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    write_plugin_project(&project, epoch(10));
+    let declaration = project.join("acacia.toml");
+    let contents = std::fs::read_to_string(&declaration)
+        .unwrap()
+        .replace("importers = false", "importers = false, editor = true");
+    write_at(&declaration, &contents, epoch(10));
+    let server = || native_plugin_build_state(&project, RuntimeRole::Server);
+    write_plugin_artifact(&project, epoch(20));
+    publish_image(&project, RuntimeRole::Server, epoch(20));
+    assert_eq!(
+        server(),
+        NativePluginBuildState::NeverBuilt {
+            plugin: PACKAGE_NAME.to_owned()
+        }
+    );
+
+    write_role_plugin_artifact(&project, RuntimeRole::Server, epoch(20));
+    assert_eq!(server(), NativePluginBuildState::Fresh);
+    write_plugin_source(&project, "src/lib.rs", epoch(30));
+    write_plugin_artifact(&project, epoch(40));
+    assert_eq!(
+        server(),
+        NativePluginBuildState::Stale {
+            plugin: PACKAGE_NAME.to_owned(),
+            newest_source: plugin_dir(&project).join("src/lib.rs"),
+        }
+    );
+}
+
+/// The library of a plugin the project ships built is the editor's business
+/// alone: a server's build takes no copy of it.
+#[test]
+fn a_built_library_for_the_editor_asks_nothing_of_a_server() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    write_at(
+        &project.join("acacia.toml"),
+        "[project]\nname = \"built-library\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+         [native_plugins]\n\
+         c_plugin = { importers = false, editor = true, \
+         library = { x86_64-pc-windows-msvc = \"plugins/c_plugin.dll\" } }\n",
+        epoch(10),
+    );
+    publish_image(&project, RuntimeRole::Server, epoch(20));
+
+    assert!(native_plugin_build_state(&project, RuntimeRole::Client).needs_rebuild());
+    assert_eq!(
+        native_plugin_build_state(&project, RuntimeRole::Server),
+        NativePluginBuildState::Fresh
+    );
 }
 
 #[test]
@@ -484,7 +640,7 @@ fn projects_without_rust_use_the_prebuilt_child_only_for_the_default_selection()
             );
             std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
             assert_eq!(
-                native_plugin_build_state(project.path()),
+                native_plugin_build_state(project.path(), RuntimeRole::Client),
                 if needs_image {
                     NativePluginBuildState::NeverBuilt {
                         plugin: "project-play".to_owned(),

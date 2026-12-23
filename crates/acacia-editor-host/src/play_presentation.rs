@@ -9,7 +9,7 @@ use acacia_editor::session::{
 use acacia_editor_protocol::routes::PlayAction;
 
 use crate::background_work::BackgroundWorkCoordinator;
-use crate::builds::{BuildFollowUp, ScriptBuildStart};
+use crate::builds::{BuildFollowUp, BuildRoles, ScriptBuildStart};
 use crate::editor_events::{EditorEvents, PlayModeHook};
 use crate::game_view_metrics::RenderBufferMetrics;
 use crate::play_builds::PendingPlayBuilds;
@@ -18,6 +18,9 @@ use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUEST
 
 mod workflow;
 pub use workflow::{PlayBuildProgress, RebuildDecision};
+
+/// The children Play starts, whose builds it checks and asks for.
+const PLAY_ROLES: BuildRoles = BuildRoles::CLIENT;
 
 /// Which stop hooks this presentation still owes, independently of whether a
 /// backend has already died. Clones share the same delivery state.
@@ -96,7 +99,7 @@ impl PlayPresentation {
         let started = self
             .build_gate
             .borrow_mut()
-            .begin(std::path::Path::new(self.session.borrow().project_path()))?;
+            .begin(std::path::Path::new(self.session.borrow().project_path()), PLAY_ROLES)?;
         if started {
             let job = self.session.borrow().jobs().into_iter().rev().find(|job| {
                 job.status == EditorJobStatus::Running
@@ -149,17 +152,18 @@ impl PlayPresentation {
         }
         let mut start = {
             let mut session = self.session.borrow_mut();
-            if pending.native_plugins {
+            if pending.native_plugins.any() {
                 background.start_native_plugin_build(
                     &mut session,
-                    if pending.scripts {
-                        BuildFollowUp::ScriptsThenPlay
+                    pending.native_plugins,
+                    if pending.scripts.any() {
+                        BuildFollowUp::ScriptsThenPlay(pending.scripts)
                     } else {
                         BuildFollowUp::Play
                     },
                 )
-            } else if pending.scripts {
-                background.start_script_build(&mut session, true)
+            } else if pending.scripts.any() {
+                background.start_script_build(&mut session, pending.scripts, true)
             } else {
                 drop(session);
                 self.apply(surface, PlayAction::Enter)?;
@@ -174,7 +178,7 @@ impl PlayPresentation {
             // empty build still completes the user's request to enter Play.
             self.apply(surface, PlayAction::Enter)?;
         } else {
-            let label = match (pending.native_plugins, pending.scripts) {
+            let label = match (pending.native_plugins.any(), pending.scripts.any()) {
                 (true, true) => "Build Plugins and Build Scripts",
                 (true, false) => "Build Plugins",
                 _ => "Build Scripts",
@@ -211,8 +215,8 @@ impl PlayPresentation {
                 .build_then_play(
                     background,
                     PendingPlayBuilds {
-                        native_plugins: true,
-                        scripts: false,
+                        native_plugins: PLAY_ROLES,
+                        scripts: BuildRoles::default(),
                     },
                     surface,
                 ),

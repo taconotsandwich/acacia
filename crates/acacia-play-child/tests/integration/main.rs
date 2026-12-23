@@ -111,7 +111,7 @@ second = { path = "script_second", importers = false }
 
 fn build(root: &Path) {
     let manifest = ProjectManifest::load(root).unwrap();
-    build_runtime_plugins(root, &manifest, &|| false).unwrap();
+    build_runtime_plugins(root, &manifest, acacia_asset::RuntimeRole::Client, &|| false).unwrap();
 }
 
 fn has(backend: &PlayChild, name: &str) -> bool {
@@ -199,7 +199,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     std::fs::write(first.join("script_first/src/lib.rs"), "invalid Rust").unwrap();
     let before = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
     let manifest = ProjectManifest::load(&first).unwrap();
-    assert!(build_runtime_plugins(&first, &manifest, &|| false).is_err());
+    assert!(build_runtime_plugins(&first, &manifest, acacia_asset::RuntimeRole::Client, &|| false).is_err());
     let after = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
     assert_eq!(
         before.executable, after.executable,

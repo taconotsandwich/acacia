@@ -115,6 +115,7 @@ pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, la
             acacia_editor::project::run_build_scripts_blocking(
                 &acacia_editor::project::BuildScriptsParams {
                     project_dir: project.path().into(),
+                    role: acacia_asset::RuntimeRole::Client,
                 },
                 &acacia_editor::project::BuildCancelHandle::new(),
                 |_| {},

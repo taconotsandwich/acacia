@@ -31,9 +31,9 @@ Package: none. Zone: tooling.
 | `play_plan` | `PlayPlan`, `InstanceSpec`, `InstanceTarget`, `InstanceView`: the `[[plans.<name>.instance]]` tables as written, and the name rule (`PlayNameError`); `src/play_plan/resolved.rs` checks and expands them (`ResolvedPlan`, `ResolvedInstance`, `PlayPlanError`); `src/play_plan/launch_text.rs` parses the references in launch values (`LaunchReference`, `ReferenceSource`, `LaunchTextError`) |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog of `acacia_paths::engine_source_root`, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies and gives a plugin's `acacia` dependency the dimensions the project's packages imply |
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `apply_runtime_role`, the only code that sets or clears `ACACIA_SERVER` on a Cargo command (plugin builds, cargo graph probes, the Play and editor images), from a `RuntimeRole`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate of any kind that names an engine crate other than `acacia` |
-| `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`; `ProjectTestImage` (`App` builds with `project-tests` in the folder `tests`, `Editor` with `editor-project-tests` in `editor-tests`); `ProjectPlayImage`, whose `load_for_play` leaves a client that needs no image to the prebuilt child and whose `load_server_for_play` always answers with an image or an error; `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
+| `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`; `ProjectTestImage` (`App` builds with `project-tests` in the folder `tests`, `Editor` with `editor-project-tests` in `editor-tests`); `ProjectPlayImage`, whose `load_for_play` leaves a client that needs no image to the prebuilt child and whose `load_server_for_play` always answers with an image or an error; `role_image_root`, the folder of a role's images; `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
-| `engine_snapshot`, `engine_source`, `shared_build`, `image_store`, `host_artifact`, `runtime_build` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy; `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `ImageLease`; `prepare_host_importer_artifacts`; `build_runtime_plugins`, `build_plugin_library`, `build_server_play_image` |
+| `engine_snapshot`, `engine_source`, `shared_build`, `image_store`, `host_artifact`, `runtime_build` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy; `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `ImageLease`; `prepare_host_importer_artifacts`; `build_runtime_plugins`, `build_plugin_library` |
 | `native_build`, `platform`, `native_plugin_features` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain`; minimum OS versions shared across builds, bundles and native build steps (`MACOS_MIN_OS_VERSION`, `IOS_MIN_OS_VERSION`, `ANDROID_MIN_OS_VERSION`, `default_min_os_version`); `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |
 | `bundle_staging` | `stage_native_libraries`, `stage_resources`, `stage_editor_play_native_payload`, `StagedDestinations` |
 | `classification` | `tag_reference_changes`, `apply_changes`, `ClassificationError`, `TagMembershipRenameError`: tag renames as checked, reversible file edits (`FileChange` is one file's bytes before and after) |
@@ -51,27 +51,28 @@ Package: none. Zone: tooling.
   `ResolvedInstance` gives its launch values or the first reference with none.
 - `DeclaredNativePlugin`: a `[native_plugins]` crate as its manifests
   declare it; in a runtime project, only one that passed `engine_dependencies`.
-- `ResolvedNativePlugin`: a `DeclaredNativePlugin` after `cargo metadata`
-  and `cargo tree`, adding `workspace_root`, `target_directory` and
+- `ResolvedNativePlugin`: a `DeclaredNativePlugin` after `cargo metadata` and
+  `cargo tree` for one `role`, adding `workspace_root`, `target_directory` and
   `links_script_api` (Play links it into the image, not as a library; see
-  `cargo_graph`). `dylib_path` is the one rule for its dev-profile library,
-  shared by `build_runtime_plugins`, Play and the freshness check.
+  `cargo_graph`). `dylib_path` is the one rule for its dev-profile library, a server's
+  in its own folder, for `build_runtime_plugins`, Play and the freshness check.
 - `ProjectImageBuild`: one Play or inspection image build, with its role's
   build lock and a `SharedBuildDir`; publishes a `ProjectPlayImage` for Play.
 
 ## Flow
 
-`build_runtime_plugins` resolves the plugins, then `build_plugin_library` builds each one that does not
-link the script API under its own build lock. Script crates go to `ProjectImageBuild::generate`, which
-pins `EngineSource` (the engine source they build against, with its `EngineBuildIdentity`), picks the
-shared build directory and writes a generated crate whose Play and test manifests forward `gamepad`,
-`input-maps` and `node-references` to `acacia-play-child` and `acacia-runtime`, and whose `main.rs` names
-the role and its `engine_packages_for_role`. A client links them through the child's `presentation` and
-`editor-package-*`; a server has neither, and its `server_runtime_features` go to `acacia-runtime`.
-`ProjectImageBuild::command` builds it; `publish` copies the executable into its digest directory, checks
-`--emit-script-manifests` and `--emit-editor-declarations` and writes `current.json` last.
-`editor_native::build` then publishes editor plugins. `build_server_play_image` builds the server's image
-alone, with or without scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
+`build_runtime_plugins` resolves the plugins for one role, then `build_plugin_library` builds each that
+does not link the script API, with that role's features, under its own build lock. Script crates go to
+`ProjectImageBuild::generate`, which pins `EngineSource` (the engine source they build against, with its
+`EngineBuildIdentity`), picks the shared build directory and writes a generated crate whose Play and test
+manifests forward `gamepad`, `input-maps` and `node-references` to `acacia-play-child` and
+`acacia-runtime`, and whose `main.rs` names the role and its `engine_packages_for_role`. A client links
+them through the child's `presentation` and `editor-package-*`; a server has neither, and its
+`server_runtime_features` go to `acacia-runtime`. `ProjectImageBuild::command` builds it; `publish` copies
+the executable into its digest directory, checks `--emit-script-manifests` and
+`--emit-editor-declarations` and writes `current.json` last. A client's build ends with
+`editor_native::build`, which publishes editor plugins; a server's always publishes an image, with or
+without scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild` too.
 
 ## Invariants and decisions
 
