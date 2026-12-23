@@ -43,7 +43,7 @@ impl Host for GameplayHost {
     }
     fn execute_ui(
         &mut self,
-        _: &std::collections::BTreeMap<String, acacia_script_rs::script::NodeRef>,
+        _: &std::collections::BTreeMap<String, acacia_script_rs::script::NodeId>,
         _: &acacia_test::UITestTarget,
         _: acacia_test::UITestAction,
     ) -> Result<(), acacia_test::TestFailure> {

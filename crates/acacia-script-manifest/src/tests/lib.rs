@@ -16,7 +16,7 @@ fn canonical_text_sorts_object_keys() {
         abi_revision: SCRIPT_ABI_REVISION,
         scripts: vec![script_json(
             "fixture::Alpha",
-            &[("target", "node_ref"), ("speed", "f32")],
+            &[("target", "node_id"), ("speed", "f32")],
         )],
         data: vec![DataJson {
             name: "fixture::Palette".to_string(),
@@ -56,7 +56,7 @@ fn canonical_text_parses_back_to_the_same_document() {
         schema: SCRIPT_MANIFEST_JSON_SCHEMA,
         abi_revision: SCRIPT_ABI_REVISION,
         scripts: vec![
-            script_json("fixture::Alpha", &[("target", "node_ref")]),
+            script_json("fixture::Alpha", &[("target", "node_id")]),
             script_json("fixture::Zulu", &[("label", "string")]),
         ],
         data: Vec::new(),
@@ -162,7 +162,7 @@ fn field_kind_discriminants_are_pinned_and_dense() {
         FieldKind::Vec3,
         FieldKind::Vec4,
         FieldKind::Quat,
-        FieldKind::NodeRef,
+        FieldKind::NodeId,
         FieldKind::AssetRef,
         FieldKind::Table,
         FieldKind::Enum,

@@ -23,7 +23,7 @@ mod with_the_asset_stack {
     use acacia_loader::{AssetServer, Bytes, BytesLoader, Text, TextLoader};
     use acacia_scripting_core::assets::asset_handles;
 
-    use crate::ctx::{AssetError, AssetSeam, ScriptCtx, ScriptSeams};
+    use crate::ctx::{AssetError, AssetSeam, Assets, ScriptCtx, ScriptSeams};
     use crate::mask::Callback;
 
     const TEXT_KEY: &str = "project://assets/texts/story.txt";
@@ -51,7 +51,19 @@ mod with_the_asset_stack {
             }
         }
 
-        pub(super) fn with_entry(mut self, id: AssetId, key: &str, type_name: &str) -> Self {
+        pub(super) fn with_entry(self, id: AssetId, key: &str, type_name: &str) -> Self {
+            self.with_linked_entry(id, key, type_name, &[], &[])
+        }
+
+        /// An entry that also declares catalog dependencies and labels.
+        pub(super) fn with_linked_entry(
+            mut self,
+            id: AssetId,
+            key: &str,
+            type_name: &str,
+            dependencies: &[AssetId],
+            labels: &[&str],
+        ) -> Self {
             self.entries.push(CatalogEntry {
                 asset_id: id,
                 type_name: type_name.to_string(),
@@ -59,9 +71,9 @@ mod with_the_asset_stack {
                 offset: 0,
                 compressed_size: 0,
                 uncompressed_size: 0,
-                dependencies: Vec::new(),
+                dependencies: dependencies.to_vec(),
                 keys: vec![key.to_string()],
-                labels: Vec::new(),
+                labels: labels.iter().map(|label| label.to_string()).collect(),
             });
             self
         }
@@ -245,7 +257,10 @@ mod with_the_asset_stack {
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
         assert!(matches!(ctx.load_asset::<Text>(TEXT_KEY), Err(AssetError::Unavailable)));
-        assert!(matches!(ctx.asset_path(fixture.text), Err(AssetError::Unavailable)));
+        assert!(matches!(
+            Assets::get_path(&ctx, fixture.text),
+            Err(AssetError::Unavailable)
+        ));
         assert_eq!(tabled(fixture.text), 0);
     }
 
@@ -292,12 +307,96 @@ mod with_the_asset_stack {
         let seams = seams();
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        assert_eq!(ctx.asset_type_name(fixture.binary).unwrap(), Bytes::TYPE_NAME);
-        assert_eq!(ctx.asset_path(fixture.binary).unwrap(), BINARY_KEY);
+        assert_eq!(
+            Assets::get_catalog_type(&ctx, fixture.binary).unwrap(),
+            Bytes::TYPE_NAME
+        );
+        assert_eq!(Assets::get_path(&ctx, fixture.binary).unwrap(), BINARY_KEY);
 
         let unknown = AssetId::new();
-        assert!(matches!(ctx.asset_type_name(unknown), Err(AssetError::AssetIdNotFound)));
-        assert!(matches!(ctx.asset_path(unknown), Err(AssetError::AssetIdNotFound)));
+        assert!(matches!(
+            Assets::get_catalog_type(&ctx, unknown),
+            Err(AssetError::AssetIdNotFound)
+        ));
+        assert!(matches!(
+            Assets::get_path(&ctx, unknown),
+            Err(AssetError::AssetIdNotFound)
+        ));
+    }
+
+    /// Dependencies read both ways off the catalog, and a label or content
+    /// group loads every asset it names into one group handle that counts what
+    /// arrived and what failed, with the loader's reason for each failure.
+    #[test]
+    fn labels_groups_and_dependencies_answer_from_the_catalog() {
+        let story = AssetId::new();
+        let cover = AssetId::new();
+        let preface = AssetId::new();
+        let broken = AssetId::new();
+        let mut server = AssetServer::new();
+        server.register_loader(TextLoader);
+        server.add_catalog(
+            TestCatalog::new()
+                .with_linked_entry(story, TEXT_KEY, Text::TYPE_NAME, &[cover], &[])
+                .with_linked_entry(
+                    cover,
+                    "project://assets/texts/cover.txt",
+                    Text::TYPE_NAME,
+                    &[],
+                    &["intro", "art"],
+                )
+                .with_linked_entry(
+                    preface,
+                    "project://assets/texts/preface.txt",
+                    Text::TYPE_NAME,
+                    &[],
+                    &["intro"],
+                )
+                .with_linked_entry(broken, BROKEN_KEY, Text::TYPE_NAME, &[], &["art"]),
+        );
+        for (id, bytes) in [(cover, b"cover".as_slice()), (preface, b"preface".as_slice())] {
+            assert_eq!(server.load_from_bytes::<Text>(id, bytes).state(), AssetState::Loaded);
+        }
+        assert_eq!(
+            server.load_from_bytes::<Text>(broken, &[0xff, 0xfe]).state(),
+            AssetState::Failed
+        );
+        let mut world = World::new();
+        world.insert_resource(server);
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut world, &seams);
+
+        assert_eq!(Assets::get_dependencies(&ctx, story).unwrap(), vec![cover]);
+        assert_eq!(Assets::get_dependencies(&ctx, cover).unwrap(), Vec::<AssetId>::new());
+        assert_eq!(Assets::get_dependents(&ctx, cover).unwrap(), vec![story]);
+
+        let intro = Assets::load_label(&ctx, "intro").unwrap();
+        assert_eq!(intro.total_count(), 2);
+        assert_eq!(intro.loaded_count(), 2);
+        assert_eq!(intro.failed_count(), 0);
+        assert_eq!(intro.progress(), 1.0);
+        assert!(intro.is_done());
+        assert!(!intro.has_failed());
+        assert!(intro.errors().is_empty());
+
+        let art = Assets::preload_label(&ctx, "art").unwrap();
+        assert_eq!((art.total_count(), art.loaded_count(), art.failed_count()), (2, 1, 1));
+        assert!(art.is_done());
+        assert!(art.has_failed());
+        let errors = art.errors();
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].id, broken);
+        assert!(!errors[0].message.is_empty());
+
+        let group = Assets::load_group(&ctx, 1).unwrap();
+        assert_eq!(group.total_count(), 4);
+        assert_eq!(Assets::load_group(&ctx, 2).unwrap().total_count(), 0);
+
+        drop(intro);
+        drop(art);
+        drop(group);
+        assert_eq!(Assets::unload_label(&ctx, "intro").unwrap(), 2);
+        assert_eq!(Assets::unload_label(&ctx, "nothing").unwrap(), 0);
     }
 
     /// The reference is per handle, not per asset: a clone takes one of its own,
@@ -406,7 +505,7 @@ mod with_the_asset_stack {
 
         let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
         assert_eq!(handle.text().unwrap(), "hello");
-        assert_eq!(ctx.asset_path(fixture.text).unwrap(), TEXT_KEY);
+        assert_eq!(Assets::get_path(&ctx, fixture.text).unwrap(), TEXT_KEY);
     }
 }
 
@@ -424,7 +523,7 @@ mod without_the_asset_stack {
     use acacia_ecs::{World, WorldAccess};
     use acacia_loader::Text;
 
-    use crate::ctx::{AssetError, ScriptCtx, ScriptSeams};
+    use crate::ctx::{AssetError, Assets, ScriptCtx, ScriptSeams};
 
     #[test]
     fn every_entry_is_unavailable() {
@@ -439,7 +538,28 @@ mod without_the_asset_stack {
             Err(AssetError::Unavailable)
         ));
         assert!(matches!(ctx.load_asset_by_id::<Text>(id), Err(AssetError::Unavailable)));
-        assert!(matches!(ctx.asset_type_name(id), Err(AssetError::Unavailable)));
-        assert!(matches!(ctx.asset_path(id), Err(AssetError::Unavailable)));
+        assert!(matches!(
+            Assets::get_catalog_type(&ctx, id),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(Assets::get_path(&ctx, id), Err(AssetError::Unavailable)));
+        assert!(matches!(
+            Assets::get_dependencies(&ctx, id),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(Assets::get_dependents(&ctx, id), Err(AssetError::Unavailable)));
+        assert!(matches!(
+            Assets::load_label(&ctx, "intro"),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(
+            Assets::preload_label(&ctx, "intro"),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(Assets::load_group(&ctx, 1), Err(AssetError::Unavailable)));
+        assert!(matches!(
+            Assets::unload_label(&ctx, "intro"),
+            Err(AssetError::Unavailable)
+        ));
     }
 }

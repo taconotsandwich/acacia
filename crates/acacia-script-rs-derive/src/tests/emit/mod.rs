@@ -157,7 +157,7 @@ fn full_script() -> ScriptInput {
                 #[field]
                 waypoints: Vec<f32>,
                 #[field]
-                target: NodeRef,
+                target: NodeId,
                 cached_step: u32,
             }
         },

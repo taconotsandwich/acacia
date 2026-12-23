@@ -25,9 +25,11 @@
 //!   [`children`](ScriptCtx::children), [`is_alive`](ScriptCtx::is_alive);
 //!   world-wide node queries ([`world`]) through [`World`].
 //! - **Structural commands** ([`commands`]): [`instantiate`](ScriptCtx::instantiate),
-//!   [`set_parent`](ScriptCtx::set_parent), [`destroy`](ScriptCtx::destroy),
+//!   [`reparent`](ScriptCtx::reparent), [`teleport_3d`](ScriptCtx::teleport_3d),
+//!   [`destroy`](ScriptCtx::destroy),
 //!   [`destroy_delayed`](ScriptCtx::destroy_delayed),
-//!   [`set_enabled`](ScriptCtx::set_enabled). Every one rides the *same*
+//!   [`set_enabled`](ScriptCtx::set_enabled), and the node creation on
+//!   [`World`]. Every one rides the *same*
 //!   deferred command queue the managed C# packets use. Alongside them sits
 //!   [`set_script_enabled`](ScriptCtx::set_script_enabled), which is *not* a
 //!   world mutation at all but a flip of this instance's own lifecycle bit (see
@@ -37,15 +39,22 @@
 //!   [`save_system`](ScriptCtx::save_system) and options documents through
 //!   [`options`](ScriptCtx::options), in the store the managed `SaveSystem` and
 //!   `Options` use. Both hand back handles that hold the store, not the world.
+//! - **Application** ([`application`]): [`Application`], the play state, quit
+//!   request and frame-demand policies over the host's `AppExit` and
+//!   `FrameDemand` resources.
+//! - **Logging** ([`debug`]): [`Debug`], lines written through the host's
+//!   [`DebugSeam`] to the log path managed `Debug.Log` reaches.
 //!
 //! The time types match the engine's authoritative [`acacia_app::Time`]
 //! resource: `delta_time` and `fixed_delta_time` are `f32` seconds, `elapsed`
 //! is `f64` seconds.
 
+mod application;
 mod assets;
 mod behavior;
 mod commands;
 mod components;
+mod debug;
 mod declared_view;
 mod events;
 mod hierarchy;
@@ -72,8 +81,13 @@ use crate::mask::Callback;
 use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
-pub use assets::{AssetError, AssetHandle, AssetSeam, DataError, NodeAsset, SpawnOptions, SpawnPlacement};
-pub use commands::CommandSeam;
+pub use application::Application;
+pub use assets::{
+    AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, AssetSeam, Assets, DataError, NodeAsset, SpawnOptions,
+    SpawnPlacement,
+};
+pub use commands::{CommandSeam, ReparentMode};
+pub use debug::{Debug, DebugSeam};
 pub use events::{EventStream, Events};
 pub use persistence::{
     AutoSaveConfig, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,

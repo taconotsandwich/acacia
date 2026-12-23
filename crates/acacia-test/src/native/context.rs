@@ -1,7 +1,7 @@
 use super::TestInput;
 use super::TestPhase;
 use crate::{FailureKind, TestCommand, TestFailure};
-use acacia_script_host::reference::NodeRef;
+use acacia_script_host::reference::NodeId;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 pub trait TestValue: crate::engine::TestValueSeal {}
@@ -10,12 +10,12 @@ impl<T: crate::engine::TestValueSeal + ?Sized> TestValue for T {}
 
 #[derive(Default)]
 pub struct TestFixture {
-    aliases: BTreeMap<String, NodeRef>,
+    aliases: BTreeMap<String, NodeId>,
 }
 
 impl TestFixture {
     #[track_caller]
-    pub fn node(&self, alias: &str) -> Result<NodeRef, TestFailure> {
+    pub fn node(&self, alias: &str) -> Result<NodeId, TestFailure> {
         self.aliases
             .get(alias)
             .copied()
@@ -46,7 +46,7 @@ impl TestContext {
     pub(crate) fn drain_commands(&mut self) -> Vec<TestCommand> {
         std::mem::take(&mut *self.commands.0.borrow_mut())
     }
-    pub(crate) fn new(aliases: BTreeMap<String, NodeRef>) -> Self {
+    pub(crate) fn new(aliases: BTreeMap<String, NodeId>) -> Self {
         let commands = CommandQueue::default();
         Self {
             fixture: TestFixture { aliases },

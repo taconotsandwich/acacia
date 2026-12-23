@@ -108,7 +108,7 @@ pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::regi
 /// The same projection
 /// [`NativeScriptRegistry::script_reference_fields`](crate::registry::NativeScriptRegistry::script_reference_fields)
 /// takes off registered host tables, taken off the document instead: every
-/// `node_ref` field of every script, under the script's derived name, every
+/// `node_id` field of every script, under the script's derived name, every
 /// renamed field's former keys and every renamed script's former names. A consumer
 /// that reads the JSON therefore learns exactly what a consumer that loaded the
 /// plugin learned, and the differential over the two producers keeps proving the
@@ -119,7 +119,7 @@ pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::regi
 pub fn document_script_reference_fields(
     document: &ScriptManifestJson,
 ) -> Result<ScriptReferenceFieldRegistry, crate::registry::ScriptReferenceFieldError> {
-    let node_ref = FieldKind::NodeRef.as_str();
+    let node_ref = FieldKind::NodeId.as_str();
     let mut references = ScriptReferenceFieldRegistry::new();
     for script in &document.scripts {
         let fields = script

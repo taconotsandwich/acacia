@@ -1,5 +1,5 @@
 use alloc::format;
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use acacia_core::__private::collections::HashMap;
@@ -12,7 +12,7 @@ use acacia_scripting_core::script_commands::{self, CoreCommand, WorldCommand};
 use acacia_scripting_core::spawn::SpawnOptions;
 use uuid::Uuid;
 
-use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile, NodeInstantiationOptions};
+use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile, NodeInstantiationOptions, NodeRootPlacement};
 
 mod placement;
 
@@ -100,6 +100,93 @@ pub fn enqueue_node_file(
     script_commands::push_command(CoreCommand::World(command));
     reservations.queued = true;
     Ok(root)
+}
+
+/// Reserve a blank node of `dimension` (its wire code) on the host command
+/// queue, named `name` when one is given and placed and parented as `options`
+/// says: the twin of the managed `World.CreateNode`. Like a spawned asset it
+/// materializes at the callback's flush barrier: until then it is pending, and
+/// commands aimed at it queue behind it.
+///
+/// Placement is checked as a spawn's root placement is, so a general node
+/// takes none. A placed node, or one asked to keep its world pose, lands under
+/// its parent at that world pose.
+pub fn enqueue_node(
+    world: &World,
+    name: Option<&str>,
+    dimension: u8,
+    options: SpawnOptions,
+) -> Result<Entity, StatusCode> {
+    if !script_commands::is_deferred_for(world) {
+        return Err(failure(
+            StatusCode::InvalidArgument,
+            "node creation requires a deferred world scope",
+        ));
+    }
+    let dimension = acacia_node::engine::node_dimension_from_u8(dimension)
+        .ok_or_else(|| failure(StatusCode::InvalidArgument, "invalid node dimension code"))?;
+    acacia_node::validate_node_initialization(world, None, dimension)
+        .map_err(|e| failure(StatusCode::DimensionMismatch, &e.to_string()))?;
+    let local = placement::placement_transform(Uuid::nil(), dimension, options.placement)?;
+    validate_parent(world, options.parent, dimension)?;
+    if let Some(mut hooks) =
+        WorldAccess::from_shared(world).get_resource_mut::<acacia_ecs::node_guard::NodeGuardHooks>()
+    {
+        hooks.pending_dimension_lookup = Some(script_commands::pending_node_dimension);
+    }
+    let entity = WorldAccess::from_shared(world).reserve_entity();
+    let name = name.map(String::from);
+    let command = WorldCommand::new(alloc::vec![entity], move |world| {
+        apply_create(world, entity, name, dimension, local, options)
+    })
+    .with_node_dimension(entity, acacia_node::engine::node_dimension_as_u8(dimension));
+    script_commands::push_command(CoreCommand::World(command));
+    Ok(entity)
+}
+
+fn apply_create(
+    world: &mut World,
+    entity: Entity,
+    name: Option<String>,
+    dimension: NodeDimension,
+    local: Option<NodeRootPlacement>,
+    options: SpawnOptions,
+) -> StatusCode {
+    if let Err(status) = validate_parent(world, options.parent, dimension) {
+        return status;
+    }
+    world.flush_reserved_entity(entity);
+    if let Err(error) = acacia_node::initialize_node(world, entity, dimension) {
+        world.despawn(entity);
+        return failure(StatusCode::InvalidArgument, &error.to_string());
+    }
+    if let Some(name) = name {
+        world.add_component(entity, acacia_ecs::Name(name));
+    }
+    #[cfg(feature = "dimension-2d")]
+    if let Some(NodeRootPlacement::D2(transform)) = local {
+        world.add_component(entity, transform);
+    }
+    #[cfg(feature = "dimension-3d")]
+    if let Some(NodeRootPlacement::D3(transform)) = local {
+        world.add_component(entity, transform);
+    }
+    let status = match options.parent {
+        Some(parent) if options.keep_world_pose || local.is_some() => {
+            script_commands::reparent_keeping_world_pose(world, entity, Some(parent))
+        }
+        Some(parent) => {
+            world.set_parent(entity, parent);
+            StatusCode::Ok
+        }
+        None => StatusCode::Ok,
+    };
+    world.propagate_active_hierarchy();
+    #[cfg(feature = "dimension-2d")]
+    world.propagate_transforms_2d();
+    #[cfg(feature = "dimension-3d")]
+    world.propagate_transforms_3d();
+    status
 }
 
 struct SpawnReservations<'w> {

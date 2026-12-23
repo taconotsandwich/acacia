@@ -9,7 +9,7 @@ use {
 
 fn perform(
     world: &mut World,
-    aliases: &BTreeMap<String, NodeRef>,
+    aliases: &BTreeMap<String, NodeId>,
     target: &UITestTarget,
     action: UITestAction,
     pending: &mut PendingInput,
@@ -47,7 +47,7 @@ fn window_action(
     .unwrap();
 }
 
-fn two_windows() -> (World, BTreeMap<String, NodeRef>) {
+fn two_windows() -> (World, BTreeMap<String, NodeId>) {
     let (mut world, aliases) = fixture(1.0);
     let canvas = mount_canvas_in(&mut world, CHOICE_MARKUP);
     world
@@ -355,12 +355,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// The [`CHROME`] canvas as `Chrome` at sort order 11, and the [`PAGE`]
 /// canvas as `Page` at sort order 10, mounted at the chrome's
 /// `#browser-content`.
-fn mounted_page() -> (World, BTreeMap<String, NodeRef>) {
+fn mounted_page() -> (World, BTreeMap<String, NodeId>) {
     mounted_page_in(CHROME)
 }
 
 /// [`mounted_page`] with the chrome written as `chrome`.
-fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
+fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeId>) {
     let (mut world, aliases) = fixture_markup(1.0, chrome);
     let chrome = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     let content = UIDocumentStore::with_instance_mut(&mut world, chrome, |world, state| {
@@ -369,7 +369,7 @@ fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
     })
     .unwrap();
     let entity = mount_canvas_in(&mut world, PAGE);
-    let node = NodeRef::from_uuid(world.assign_id(entity));
+    let node = NodeId::new(world.assign_id(entity));
     UIDocumentStore::with_instance_mut(&mut world, entity, |world, page| {
         page.sort_order = 10;
         page.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(

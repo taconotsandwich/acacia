@@ -8,7 +8,7 @@ error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
   = note: a collection `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
   = note: nested collections (a `Vec` of `Vec`) are not supported
   = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
-            NodeRef
+            NodeId
             Quat
             String
             Vec2
@@ -29,7 +29,7 @@ error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
   = note: a collection `#[field]` element must be one of the supported scalar, reference, `#[serializable]` struct or `#[serializable]` unit enum `#[field]` types
   = note: nested collections (a `Vec` of `Vec`) are not supported
   = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
-            NodeRef
+            NodeId
             Quat
             String
             Vec2

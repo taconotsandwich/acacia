@@ -12,7 +12,8 @@ use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiTransform3D, FfiVec3};
 use acacia_ffi_abi::{In, Out, required};
 
-use super::{Transform3dOps, teleport_status};
+use super::Transform3dOps;
+use crate::script_commands::teleport_status;
 
 fn local_transform_3d(entity: FfiEntity) -> Result<Transform3D, StatusCode> {
     read_local::<Transform3dOps>(entity)
@@ -69,7 +70,10 @@ fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> Status
     }
     if script_commands::is_deferred() {
         script_commands::overlay_record_transform(entity, transform);
-        access::enqueue(CoreCommand::TeleportTransform { entity, transform });
+        access::enqueue(CoreCommand::TeleportTransform {
+            entity,
+            transform: transform.into(),
+        });
         return StatusCode::Ok;
     }
     with_world_mut(|world| teleport_status(world.teleport_transform_3d(entity, transform.into()))).unwrap_or_else(

@@ -68,7 +68,7 @@ help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for
    |
  6 | struct Widget;
    | ^^^^^^^^^^^^^
-   = note: supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeRef and AssetRef<T>
+   = note: supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeId and AssetRef<T>
    = note: a `#[serializable]` struct whose members are all supported `#[field]` types, and a `#[serializable]` unit enum, are supported too
    = note: a `Vec<T>`, `BTreeSet<T>`, `HashSet<T>`, `BTreeMap<K, V>` or `HashMap<K, V>` of those is also supported; no other collection is
    = help: the following other types implement trait `acacia_script_rs::__private::FieldValue`:
@@ -76,7 +76,7 @@ help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for
              BTreeSet<T>
              HashMap<K, V, S>
              HashSet<T, S>
-             NodeRef
+             NodeId
              Quat
              String
              Vec2
@@ -93,7 +93,7 @@ help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for
    |
  6 | struct Widget;
    | ^^^^^^^^^^^^^
-   = note: supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeRef and AssetRef<T>
+   = note: supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeId and AssetRef<T>
    = note: a `#[serializable]` struct whose members are all supported `#[field]` types, and a `#[serializable]` unit enum, are supported too
    = note: a `Vec<T>`, `BTreeSet<T>`, `HashSet<T>`, `BTreeMap<K, V>` or `HashMap<K, V>` of those is also supported; no other collection is
    = help: the following other types implement trait `acacia_script_rs::__private::FieldValue`:
@@ -101,7 +101,7 @@ help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for
              BTreeSet<T>
              HashMap<K, V, S>
              HashSet<T, S>
-             NodeRef
+             NodeId
              Quat
              String
              Vec2

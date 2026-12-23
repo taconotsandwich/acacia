@@ -46,7 +46,7 @@ impl ScriptCtx<'_> {
     /// error, and a key the file leaves out keeps `T`'s default.
     pub fn load_data<T: Asset + TreeObject>(&self, asset: AssetRef<T>) -> Result<T, DataError> {
         let id = asset.id();
-        if self.asset_type_name(id)? != T::TYPE_NAME {
+        if super::Assets::get_catalog_type(self, id)? != T::TYPE_NAME {
             return Err(AssetError::WrongType.into());
         }
         let seam = self.asset_seam();

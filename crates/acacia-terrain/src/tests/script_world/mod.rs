@@ -4,6 +4,7 @@ use acacia_core::{AssetId, HeightmapFormat};
 use acacia_ecs::Entity;
 use acacia_image::Texture;
 use acacia_loader::Handle;
+use acacia_script_host::ctx::ReparentMode;
 use acacia_script_host::test_harness::ScriptHarness;
 use glam::{UVec2, Vec2, Vec3};
 
@@ -71,7 +72,7 @@ fn terrain_with_data(data: Handle<TerrainData>, cells: &[UVec2]) -> (ScriptHarne
         .collect();
     harness.ctx(terrain, |ctx| {
         for tile in tiles {
-            ctx.set_parent(tile, terrain);
+            ctx.reparent(tile, Some(terrain), ReparentMode::KeepLocalPose);
         }
     });
     (harness, terrain)

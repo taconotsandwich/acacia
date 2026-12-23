@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::Name;
-use acacia_script_host::{reference::NodeRef, runners::run_native_update};
+use acacia_script_host::{reference::NodeId, runners::run_native_update};
 use std::collections::BTreeMap;
 
 struct FixtureCase {
@@ -72,7 +72,7 @@ static CANCEL: fn() -> TestRegistration = || {
 
 fn prepare_alias(world: &mut acacia_ecs::World, id: &str) -> acacia_ecs::Entity {
     clear().unwrap();
-    let reference = NodeRef::from_uuid("be5cce24-6b79-4d8f-bec1-f453273e56af".parse().unwrap());
+    let reference = NodeId::new("be5cce24-6b79-4d8f-bec1-f453273e56af".parse().unwrap());
     let subject = world.spawn();
     world.assign_specific_id(subject, reference.value());
     world.add_component(subject, Name("initial".into()));

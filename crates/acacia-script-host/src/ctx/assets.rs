@@ -20,7 +20,7 @@
 //! every context, and a script's asset operation is an ordinary in-process
 //! indirect call into the image that owns the table.
 //!
-//! The seam names the fifteen *operations* rather than forwarding an
+//! The seam names the twenty-six *operations* rather than forwarding an
 //! `AssetOpError` or a `AssetState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
@@ -31,8 +31,8 @@
 //!
 //! # Why owned buffers cross as out-parameters
 //!
-//! Six entries answer with text or bytes, and none of them returns an owned
-//! `String` or `Vec<u8>`. The answer would be allocated in the image that owns
+//! Nine entries answer with text, bytes or ids, and none of them returns an
+//! owned `String` or `Vec`. The answer would be allocated in the image that owns
 //! the table and dropped in the image that called, so the buffer would be freed
 //! through allocator state that never allocated it. So the caller allocates and
 //! owns the buffer, passes it by `&mut`, and the far side appends into it. Each
@@ -50,6 +50,12 @@ use acacia_ecs::{Entity, World};
 use acacia_scripting_core::StatusCode;
 pub use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 
+/// The catalog queries and the label and group loads, the twin of the managed
+/// static `Assets` class. Each takes the context it runs in, which reaches the
+/// world's asset server through [`AssetSeam`].
+#[derive(Debug)]
+pub struct Assets;
+
 /// The catalog marker used to load reusable node assets from a script plugin.
 #[derive(Debug)]
 pub struct NodeAsset;
@@ -60,16 +66,20 @@ impl acacia_core::Asset for NodeAsset {
 
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
-    AssetOpError, add_asset_ref, asset_path, binary_asset, handle_asset_id, handle_error_message, handle_progress,
-    handle_state, load_by_id, load_by_key, raw_bytes, release_asset_handle, text_asset, type_name_for_id,
-    with_loaded_asset,
+    AssetOpError, add_asset_ref, asset_path, binary_asset, dependency_at, dependency_count, dependent_at,
+    dependent_count, dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed,
+    group_loaded_count, group_total_count, handle_asset_id, handle_error_message, handle_progress, handle_state,
+    load_by_id, load_by_key, load_group, load_label, preload_label, raw_bytes, release_asset_handle, text_asset,
+    type_name_for_id, unload_label, with_loaded_asset,
 };
 
 mod ctx_api;
 mod data;
+mod group;
 mod handle;
 
 pub use data::DataError;
+pub use group::{AssetGroupHandle, AssetLoadError};
 pub use handle::AssetHandle;
 
 #[cfg(test)]
@@ -124,9 +134,10 @@ pub enum AssetError {
 
 /// The one place an `AssetOpError` becomes the code that crosses the seam.
 ///
-/// No entry on this seam takes group-table or index arguments, so a script
-/// cannot distinguish those errors from an invalid asset handle. They all
-/// collapse onto [`AssetError::InvalidHandle`]. The payloads go the same
+/// A stale group handle, an asset handle where a group handle belongs and an
+/// error index past the end all mean the handle has nothing more to answer, so
+/// they collapse onto [`AssetError::InvalidHandle`]; the dependency entries
+/// walk only the indices the count answered, so theirs never arise. The payloads go the same
 /// way: a missing asset's id or key is the one the caller just passed, the
 /// type name in `NotLoaded` is fixed per entry, and the loader error in `Asset`
 /// is a `String`-carrying enum that could not cross by value anyway.
@@ -148,6 +159,9 @@ fn flatten(error: AssetOpError) -> AssetError {
 }
 
 type VisitLoadedAsset = fn(u64, &mut dyn FnMut(&dyn Any)) -> Result<(), AssetError>;
+
+/// A group handle's total, loaded and failed asset counts.
+type CountGroup = fn(u64) -> Result<(usize, usize, usize), AssetError>;
 
 /// The asset operations a [`ScriptCtx`](super::ScriptCtx) issues, as pointers
 /// into the image that owns the asset handle table.
@@ -197,6 +211,30 @@ pub struct AssetSeam {
     raw_bytes: fn(&World, AssetId, &mut Vec<u8>) -> Result<(), AssetError>,
     /// Visit the resident payload while its owning image keeps it alive.
     with_loaded: VisitLoadedAsset,
+    /// Replace the buffer with the catalog dependencies an asset id declares.
+    dependencies: fn(&World, AssetId, &mut Vec<AssetId>) -> Result<(), AssetError>,
+    /// Replace the buffer with the catalog assets that declare a dependency on
+    /// an asset id.
+    dependents: fn(&World, AssetId, &mut Vec<AssetId>) -> Result<(), AssetError>,
+    /// Load every asset carrying a label, answering with the group handle.
+    load_label: fn(&World, &str) -> Result<u64, AssetError>,
+    /// Load every asset carrying a label at critical priority, pinned.
+    preload_label: fn(&World, &str) -> Result<u64, AssetError>,
+    /// Load every asset in a content group, answering with the group handle.
+    load_group: fn(&World, u32) -> Result<u64, AssetError>,
+    /// Unload every cached asset carrying a label, answering how many went.
+    unload_label: fn(&World, &str) -> Result<usize, AssetError>,
+    /// A group handle's total, loaded and failed asset counts.
+    group_counts: CountGroup,
+    /// Whether any asset of a group handle failed to load.
+    group_has_failed: fn(u64) -> Result<bool, AssetError>,
+    /// How many detailed errors a group handle carries.
+    group_error_count: fn(u64) -> Result<usize, AssetError>,
+    /// Replace the buffer with one of a group handle's error messages,
+    /// answering with the id of the asset that failed.
+    group_error: fn(u64, usize, &mut String) -> Result<AssetId, AssetError>,
+    /// Forget a group handle, releasing every asset reference it held.
+    dispose_group: fn(u64) -> Result<(), AssetError>,
 }
 
 impl AssetSeam {
@@ -226,6 +264,17 @@ impl AssetSeam {
             path: |_, _, _| Err(AssetError::Unavailable),
             raw_bytes: |_, _, _| Err(AssetError::Unavailable),
             with_loaded: |_, _| Err(AssetError::Unavailable),
+            dependencies: |_, _, _| Err(AssetError::Unavailable),
+            dependents: |_, _, _| Err(AssetError::Unavailable),
+            load_label: |_, _| Err(AssetError::Unavailable),
+            preload_label: |_, _| Err(AssetError::Unavailable),
+            load_group: |_, _| Err(AssetError::Unavailable),
+            unload_label: |_, _| Err(AssetError::Unavailable),
+            group_counts: |_| Err(AssetError::Unavailable),
+            group_has_failed: |_| Err(AssetError::Unavailable),
+            group_error_count: |_| Err(AssetError::Unavailable),
+            group_error: |_, _, _| Err(AssetError::Unavailable),
+            dispose_group: |_| Err(AssetError::Unavailable),
         }
     }
 
@@ -285,6 +334,40 @@ impl AssetSeam {
                 out.extend_from_slice(&bytes);
                 Ok(())
             },
+            dependencies: |world, id, out| {
+                out.clear();
+                for index in 0..dependency_count(world, id).map_err(flatten)? {
+                    out.push(dependency_at(world, id, index).map_err(flatten)?);
+                }
+                Ok(())
+            },
+            dependents: |world, id, out| {
+                out.clear();
+                for index in 0..dependent_count(world, id).map_err(flatten)? {
+                    out.push(dependent_at(world, id, index).map_err(flatten)?);
+                }
+                Ok(())
+            },
+            load_label: |world, label| load_label(world, label).map_err(flatten),
+            preload_label: |world, label| preload_label(world, label).map_err(flatten),
+            load_group: |world, group| load_group(world, acacia_loader::catalog::GroupId(group)).map_err(flatten),
+            unload_label: |world, label| unload_label(world, label).map_err(flatten),
+            group_counts: |handle| {
+                Ok((
+                    group_total_count(handle).map_err(flatten)?,
+                    group_loaded_count(handle).map_err(flatten)?,
+                    group_failed_count(handle).map_err(flatten)?,
+                ))
+            },
+            group_has_failed: |handle| group_has_failed(handle).map_err(flatten),
+            group_error_count: |handle| group_error_count(handle).map_err(flatten),
+            group_error: |handle, index, out| {
+                let (id, message) = group_error_at(handle, index).map_err(flatten)?;
+                out.clear();
+                out.push_str(&message);
+                Ok(id)
+            },
+            dispose_group: |handle| dispose_group(handle).map_err(flatten),
         }
     }
 

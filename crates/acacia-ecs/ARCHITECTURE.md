@@ -40,7 +40,7 @@ Package: `acacia-core`. Zone: runtime.
 | `command`, `event`, `resource`, `change_detection`, `dynamic` | Deferred commands, events, resources, change stamps, runtime-typed components |
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
 | `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter`, `RenderLayers` |
-| `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components (private fields behind accessors), propagation, teleport resets; `WorldTransform3D` answers world axes and point and direction conversions, and `Transform3D` moves, rotates, looks at and takes a world pose against its parent's world transform |
+| `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components (private fields behind accessors), propagation, teleport resets; `WorldTransform3D` answers world axes and point and direction conversions; `Transform3D` moves, rotates and looks at, and both local transforms take a world pose against their parent's world transform |
 | `engine`, `src/script.rs` | Cross-crate engine helpers (`QueryPolicySeal`, `collision_filter_matches_query`, `register_tags`, `world_transform_{2d,3d}`, `TRANSFORM_*_OFFSET`); opt-in script API re-exports |
 | `src/proofs/` | Kani proofs of the activity, layer, policy and tag bit rules, compiled only under `cfg(kani)` |
 

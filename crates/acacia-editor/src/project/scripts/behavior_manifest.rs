@@ -129,7 +129,7 @@ pub(in crate::project) fn load_script_behavior_manifest(
 /// (re)written from the built plugin dylibs by the host, so it is simply "no
 /// native scripts yet".
 ///
-/// Reference (`NodeRef`/`AssetRef`) fields on native scripts author as inline
+/// Reference (`NodeId`/`AssetRef`) fields on native scripts author as inline
 /// UUID strings in the node's script table - authored, seeded, and written back
 /// through the ordinary field machinery - and deliberately stay out of the C#
 /// serialized-reference graph (`node.refs`), which is field-map driven.

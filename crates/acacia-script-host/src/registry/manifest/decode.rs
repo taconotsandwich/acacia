@@ -41,7 +41,7 @@ pub(super) fn check_default_value(
             FieldKind::Vec3 => table.read_list::<Vec3>(key).map(drop),
             FieldKind::Vec4 => table.read_list::<Vec4>(key).map(drop),
             FieldKind::Quat => table.read_list::<Quat>(key).map(drop),
-            FieldKind::NodeRef | FieldKind::AssetRef => {
+            FieldKind::NodeId | FieldKind::AssetRef => {
                 let texts = table.read_list::<String>(key)?;
                 for (index, text) in texts.iter().flatten().enumerate() {
                     check_ref_uuid(text, &format!("{key}[{index}]"))?;
@@ -91,7 +91,7 @@ pub(super) fn check_default_value(
             FieldKind::Vec3 => table.read_vec3(key).map(drop),
             FieldKind::Vec4 => table.read_vec4(key).map(drop),
             FieldKind::Quat => table.read_quat(key).map(drop),
-            FieldKind::NodeRef | FieldKind::AssetRef => {
+            FieldKind::NodeId | FieldKind::AssetRef => {
                 if let Some(text) = table.read_string(key)? {
                     check_ref_uuid(&text, key)?;
                 }

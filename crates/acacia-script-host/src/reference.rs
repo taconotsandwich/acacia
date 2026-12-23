@@ -3,7 +3,7 @@
 //! Two `#[field]` types let a script hold a reference the editor resolves at
 //! authoring time and the runtime resolves at play time:
 //!
-//! - [`NodeRef`] - a reference to another node in the same world. Authored as
+//! - [`NodeId`] - a reference to another node in the same world. Authored as
 //!   the target node's UUID (the same id the node file assigns), stored inline
 //!   in the script's field table as a string. At play time
 //!   [`ScriptCtx::resolve_node`](crate::ctx::ScriptCtx::resolve_node) turns the stored
@@ -26,44 +26,46 @@ use core::fmt;
 use core::str::FromStr;
 use uuid::Uuid;
 
-/// A reference to another node, authored as that node's UUID.
+/// A node's stable identity: the UUID its node file assigns, the twin of the
+/// managed `NodeId`.
 ///
-/// A `NodeRef` stores only the authored target id; it is deliberately *not* an
-/// [`Entity`](acacia_ecs::Entity), because entity handles are per-play-session
-/// and a `NodeRef` must round-trip through the authored node file. The default
-/// (`NodeRef::UNSET`) is the nil UUID, meaning "no target". Resolve it to the
-/// live entity inside a callback with
-/// [`ScriptCtx::resolve_node`](crate::ctx::ScriptCtx::resolve_node), which consults the
-/// world's authored-id -> entity map (populated as the node file loads).
+/// A `NodeId` is deliberately *not* an [`Entity`](acacia_ecs::Entity), because
+/// entity handles are per-play-session and a `NodeId` must round-trip through
+/// the authored node file; a script field holding one references that node.
+/// The default ([`NodeId::NIL`]) is the nil UUID, meaning "no node". Resolve it
+/// to the live entity inside a callback with
+/// [`ScriptCtx::resolve_node`](crate::ctx::ScriptCtx::resolve_node), which
+/// consults the world's authored-id -> entity map (populated as the node file
+/// loads).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct NodeRef {
-    /// The authored target node UUID; nil when unset.
+pub struct NodeId {
+    /// The node's UUID; nil when there is none.
     id: Uuid,
 }
 
-impl NodeRef {
-    /// The unset reference (the nil UUID; no target).
-    pub const UNSET: NodeRef = NodeRef { id: Uuid::nil() };
+impl NodeId {
+    /// No node: the nil UUID.
+    pub const NIL: NodeId = NodeId { id: Uuid::nil() };
 
-    /// A reference to the node with the given authored `uuid`.
-    pub fn from_uuid(uuid: Uuid) -> NodeRef {
-        NodeRef { id: uuid }
+    /// The id of the node whose authored UUID is `uuid`.
+    pub fn new(uuid: Uuid) -> NodeId {
+        NodeId { id: uuid }
     }
 
-    /// The authored target UUID (nil when [unset](NodeRef::is_unset)).
+    /// The node's UUID (nil when [nil](NodeId::is_nil)).
     pub fn value(&self) -> Uuid {
         self.id
     }
 
-    /// Whether this reference has no target (the nil UUID).
-    pub fn is_unset(&self) -> bool {
+    /// Whether this names no node (the nil UUID).
+    pub fn is_nil(&self) -> bool {
         self.id.is_nil()
     }
 }
 
-impl Default for NodeRef {
-    fn default() -> NodeRef {
-        NodeRef::UNSET
+impl Default for NodeId {
+    fn default() -> NodeId {
+        NodeId::NIL
     }
 }
 

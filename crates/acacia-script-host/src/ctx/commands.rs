@@ -19,7 +19,7 @@
 //! own queue functions, hands it to every context, and a script's verb is an
 //! ordinary in-process indirect call into the image that owns the queue.
 //!
-//! The seam names the five *verbs* rather than forwarding a [`CoreCommand`]:
+//! The seam names the *verbs* rather than forwarding a [`CoreCommand`]:
 //! the enum's shape depends on `acacia-scripting-core`'s feature set, which
 //! differs between the two images (the host builds it with `managed` and both
 //! dimensions, a plugin with neither), so the value cannot cross. The verbs are
@@ -34,15 +34,27 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
+use acacia_core::NodePose3D;
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::script_commands::{self, CoreCommand};
+use acacia_scripting_core::spawn::SpawnOptions;
+use glam::{Quat, Vec3};
 
 use super::{INSTANTIATE_GUIDANCE, ScriptCtx};
 
 #[cfg(test)]
 #[path = "../tests/ctx/commands/mod.rs"]
 mod tests;
+
+/// How [`ScriptCtx::reparent`] treats the node's pose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReparentMode {
+    /// Keep the local pose, so the node moves with its new parent.
+    KeepLocalPose,
+    /// Keep the world pose, so the node stays where it is.
+    KeepWorldPose,
+}
 
 /// One deferred world mutation pushed through [`CommandSeam`].
 pub(crate) type WorldCommandOp = Box<dyn FnOnce(&mut World) + Send + Sync>;
@@ -79,6 +91,18 @@ pub struct CommandSeam {
     destroy_delayed: fn(Entity, f32),
     /// Enqueue a reparent of `child` under `parent`.
     set_parent: fn(Entity, Entity),
+    /// Enqueue making `child` a root.
+    remove_parent: fn(Entity),
+    /// Enqueue a reparent of `child` under `parent`, or to a root when it is
+    /// `None`, that keeps `child`'s world pose.
+    reparent_keeping_world_pose: fn(Entity, Option<Entity>),
+    /// Enqueue a teleport of `entity`'s local 3D pose; refused where the
+    /// owning image has no 3D package.
+    teleport_3d: fn(Entity, NodePose3D) -> StatusCode,
+    /// Reserve a blank node of a dimension wire code, with an optional name,
+    /// and enqueue its creation; refused where the owning image has no node
+    /// stack.
+    create_node: fn(&World, Option<&str>, u8, SpawnOptions) -> Result<Entity, StatusCode>,
     /// Enqueue an activeness flip on `entity`.
     set_active: fn(Entity, bool),
     /// Enqueue a deep clone of `source`'s subtree onto the reserved `root`.
@@ -103,6 +127,15 @@ impl CommandSeam {
                 script_commands::push_command(CoreCommand::DespawnRecursiveDelayed { entity, delay_secs })
             },
             set_parent: |child, parent| script_commands::push_command(CoreCommand::SetParent { child, parent }),
+            remove_parent: |child| script_commands::push_command(CoreCommand::RemoveParent(child)),
+            reparent_keeping_world_pose: |child, parent| {
+                script_commands::push_command(CoreCommand::ReparentKeepingWorldPose { child, parent })
+            },
+            teleport_3d: local_teleport_3d,
+            #[cfg(feature = "assets")]
+            create_node: acacia_scripting_ffi::script_spawn::enqueue_node,
+            #[cfg(not(feature = "assets"))]
+            create_node: |_, _, _, _| Err(StatusCode::NotReady),
             set_active: |entity, active| script_commands::push_command(CoreCommand::SetActive { entity, active }),
             clone_recursive_into: |source, root| {
                 script_commands::push_command(CoreCommand::CloneRecursiveInto { source, root })
@@ -134,10 +167,88 @@ impl CommandSeam {
     }
 }
 
+/// The local arm of [`CommandSeam::teleport_3d`].
+#[cfg(feature = "dimension-3d")]
+fn local_teleport_3d(entity: Entity, pose: NodePose3D) -> StatusCode {
+    let transform = acacia_ecs::transform3d::Transform3D::identity()
+        .with_local_position(pose.position)
+        .with_local_rotation(pose.rotation)
+        .with_local_scale(pose.scale);
+    script_commands::push_command(CoreCommand::TeleportTransform { entity, transform });
+    StatusCode::Ok
+}
+
+/// The local arm of [`CommandSeam::teleport_3d`] in an image with no 3D
+/// package, where no node has a 3D pose to teleport.
+#[cfg(not(feature = "dimension-3d"))]
+fn local_teleport_3d(_entity: Entity, _pose: NodePose3D) -> StatusCode {
+    StatusCode::DimensionMismatch
+}
+
 impl Default for CommandSeam {
     fn default() -> Self {
         Self::local()
     }
+}
+
+#[cfg(feature = "node-components")]
+impl super::World {
+    /// Reserve a blank node of `dimension` and enqueue its creation, placed and
+    /// parented as `options` says. Like [`World::spawn`](super::World::spawn)
+    /// the node is pending until this exclusive callback's flush barrier:
+    /// commands aimed at it queue behind it, and reads see it unspawned.
+    ///
+    /// Placement must be of the node's own dimension, so a general node, which
+    /// has no transform, takes none; any other answers
+    /// [`StatusCode::DimensionMismatch`]. A placed node, or one asked to keep
+    /// its world pose, lands under its parent at that world pose.
+    pub fn create_node(
+        ctx: &mut ScriptCtx<'_>,
+        dimension: acacia_node::NodeDimension,
+        options: SpawnOptions,
+    ) -> Result<Entity, StatusCode> {
+        enqueue_created_node(ctx, "World::create_node", None, dimension, options)
+    }
+
+    /// [`create_node`](Self::create_node), naming the node `name`. An empty or
+    /// blank name is refused with [`StatusCode::InvalidArgument`].
+    pub fn create_node_named(
+        ctx: &mut ScriptCtx<'_>,
+        name: &str,
+        dimension: acacia_node::NodeDimension,
+        options: SpawnOptions,
+    ) -> Result<Entity, StatusCode> {
+        if name.trim().is_empty() {
+            return Err(StatusCode::InvalidArgument);
+        }
+        enqueue_created_node(ctx, "World::create_node_named", Some(name), dimension, options)
+    }
+}
+
+/// Reserve and enqueue a blank node through the context's seam. Reserving an
+/// entity mutates the allocator, so a declared script raises the designed
+/// violation [`instantiate`](ScriptCtx::instantiate) raises.
+#[cfg(feature = "node-components")]
+fn enqueue_created_node(
+    ctx: &mut ScriptCtx<'_>,
+    operation: &'static str,
+    name: Option<&str>,
+    dimension: acacia_node::NodeDimension,
+    options: SpawnOptions,
+) -> Result<Entity, StatusCode> {
+    if let Some(view) = ctx.declared_view() {
+        view.structural_violation(operation, INSTANTIATE_GUIDANCE);
+    }
+    let seam = *ctx.seams().commands();
+    if !seam.is_deferred() {
+        return Err(StatusCode::InvalidArgument);
+    }
+    (seam.create_node)(
+        ctx.world_ref(),
+        name,
+        acacia_node::engine::node_dimension_as_u8(dimension),
+        options,
+    )
 }
 
 impl ScriptCtx<'_> {
@@ -187,10 +298,40 @@ impl ScriptCtx<'_> {
         Ok(root)
     }
 
-    /// Reparent `node` under `parent`. Deferred like every command here; the
-    /// apply arm validates the edge before wiring it.
-    pub fn set_parent(&mut self, node: Entity, parent: Entity) {
-        self.enqueue(|seam| (seam.set_parent)(node, parent));
+    /// Move `node` under `parent`, or make it a root when `parent` is `None`.
+    ///
+    /// Deferred like every command here; the apply arm validates the edge
+    /// before wiring it, so a cycle or a 2D node under a 3D parent (or the
+    /// reverse) wires nothing. [`ReparentMode::KeepWorldPose`] reads the world
+    /// pose at the flush, after every command queued ahead of it, and gives
+    /// `node` the local pose that keeps it there; a general node has no pose
+    /// and reparents plainly, and under a general parent the world pose
+    /// becomes the local pose.
+    pub fn reparent(&mut self, node: Entity, parent: Option<Entity>, mode: ReparentMode) {
+        match (mode, parent) {
+            (ReparentMode::KeepLocalPose, Some(parent)) => self.enqueue(|seam| (seam.set_parent)(node, parent)),
+            (ReparentMode::KeepLocalPose, None) => self.enqueue(|seam| (seam.remove_parent)(node)),
+            (ReparentMode::KeepWorldPose, parent) => {
+                self.enqueue(|seam| (seam.reparent_keeping_world_pose)(node, parent))
+            }
+        }
+    }
+
+    /// Set `node`'s local 3D pose without its jump contributing object motion.
+    ///
+    /// Deferred like every command here: the pose lands at the flush barrier,
+    /// which refuses a node of another dimension and a teleport after the
+    /// render motion snapshot is sealed. A host with no 3D package answers
+    /// [`StatusCode::DimensionMismatch`] at once.
+    pub fn teleport_3d(&mut self, node: Entity, position: Vec3, rotation: Quat, scale: Vec3) -> Result<(), StatusCode> {
+        let seam = *self.seams().commands();
+        if !seam.is_deferred() {
+            panic!("structural commands require a deferred callback scope");
+        }
+        match (seam.teleport_3d)(node, NodePose3D::new(position, rotation, scale)) {
+            StatusCode::Ok => Ok(()),
+            status => Err(status),
+        }
     }
 
     /// Destroy `node` and its descendants.

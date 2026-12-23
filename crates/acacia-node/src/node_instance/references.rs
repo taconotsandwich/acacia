@@ -17,7 +17,7 @@ use crate::load::remap::remap_component_node_refs;
 use crate::registry::NodeComponentRegistry;
 use crate::{NodeData, NodeError, NodeFile};
 
-/// Remap NodeRef values inside the scripts on expanded node-instance members. A
+/// Remap NodeId values inside the scripts on expanded node-instance members. A
 /// script that `references` does not own is left as it is, for the load to
 /// judge; `validate_script_owners` rejects one.
 ///

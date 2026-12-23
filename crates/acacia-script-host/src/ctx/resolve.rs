@@ -61,7 +61,7 @@ use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource}
 use crate::access::{
     EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor, event_name, resource_name,
 };
-use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam};
+use crate::ctx::{AssetSeam, CommandSeam, DebugSeam, PersistenceSeam};
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -323,6 +323,7 @@ pub struct ScriptSeams {
     commands: CommandSeam,
     assets: AssetSeam,
     persistence: PersistenceSeam,
+    debug: DebugSeam,
 }
 
 impl ScriptSeams {
@@ -336,6 +337,7 @@ impl ScriptSeams {
             commands: CommandSeam::local(),
             assets: AssetSeam::default(),
             persistence: PersistenceSeam::default(),
+            debug: DebugSeam::default(),
         }
     }
 
@@ -372,6 +374,14 @@ impl ScriptSeams {
         self
     }
 
+    /// Point [`Debug`](super::Debug) lines at `debug` instead of this image's
+    /// own log path. Left alone, seams write where this image logs, and in a
+    /// build without the `assets` feature nowhere.
+    pub fn with_debug(mut self, debug: DebugSeam) -> Self {
+        self.debug = debug;
+        self
+    }
+
     /// The component-id resolver.
     pub fn components(&self) -> &ComponentIds {
         &self.components
@@ -404,6 +414,12 @@ impl ScriptSeams {
     pub fn persistence(&self) -> &PersistenceSeam {
         &self.persistence
     }
+
+    /// The debug seam: the image whose log path [`Debug`](super::Debug) lines
+    /// are written through.
+    pub fn debug(&self) -> &DebugSeam {
+        &self.debug
+    }
 }
 
 impl Default for ScriptSeams {
@@ -418,6 +434,7 @@ impl Default for ScriptSeams {
             commands: CommandSeam::local(),
             assets: AssetSeam::default(),
             persistence: PersistenceSeam::default(),
+            debug: DebugSeam::default(),
         }
     }
 }

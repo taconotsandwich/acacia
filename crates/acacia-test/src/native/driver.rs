@@ -1,7 +1,7 @@
 use super::{ScriptTest, TEST_REGISTRATIONS, TestContext, TestPhase, TestStep};
 use crate::{FailureKind, TestCommand, TestDescriptor, TestFailure, TestOptions, TestStatus};
 use acacia_ecs::Entity;
-use acacia_script_rs::script::{FixedUpdate, NodeRef, OnDestroy, ScriptCtx, Update, script};
+use acacia_script_rs::script::{FixedUpdate, NodeId, OnDestroy, ScriptCtx, Update, script};
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
@@ -37,11 +37,7 @@ thread_local! {
     static ACTIVE: RefCell<Option<ActiveTest>> = const { RefCell::new(None) };
 }
 
-pub fn begin(
-    id: &str,
-    aliases: BTreeMap<String, NodeRef>,
-    options: TestOptions,
-) -> Result<TestDescriptor, TestFailure> {
+pub fn begin(id: &str, aliases: BTreeMap<String, NodeId>, options: TestOptions) -> Result<TestDescriptor, TestFailure> {
     super::discover()?;
     options
         .validate()

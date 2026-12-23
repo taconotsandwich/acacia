@@ -3,7 +3,7 @@
 //! fields a task type declares, and the reader its decode function asks.
 
 use acacia_core::{Asset, AssetId, AssetRef};
-use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::ctx::{Assets, ScriptCtx};
 
 use super::error::{BehaviorBindingProblem, BehaviorBindingProblemKind};
 
@@ -240,7 +240,7 @@ impl BehaviorTaskField {
                 }
             }
             ConfigValue::AssetRef(asset) => {
-                let reason = match cx.asset_type_name(*asset) {
+                let reason = match Assets::get_catalog_type(cx, *asset) {
                     Ok(type_name) if type_name == self.asset_type => return,
                     Ok(_) => String::from("."),
                     Err(error) => format!(": {error}"),

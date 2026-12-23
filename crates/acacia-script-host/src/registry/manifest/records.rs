@@ -127,7 +127,7 @@ fn check_shape(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(
     } else if meta.container == FieldContainer::Dictionary && !dictionary_rows(meta.children) {
         "a dictionary whose rows are not one `Key` and one `Value`"
     } else if meta.container == FieldContainer::Dictionary
-        && matches!(meta.children[0].kind, FieldKind::NodeRef | FieldKind::AssetRef)
+        && matches!(meta.children[0].kind, FieldKind::NodeId | FieldKind::AssetRef)
     {
         "a dictionary key that is a reference"
     } else if !elements_flatten(meta) {

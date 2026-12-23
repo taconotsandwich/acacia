@@ -17,7 +17,7 @@ use acacia_script_host::{
     registry::NativeScriptRegistry,
 };
 use acacia_script_rs::script::{
-    Awake, FixedUpdate, LateUpdate, NodeRef, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
+    Awake, FixedUpdate, LateUpdate, NodeId, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
     OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, ScriptCtx, Start,
     Update, script, script_methods,
 };
@@ -150,7 +150,7 @@ struct Holder {
     #[field]
     name: String,
     #[field]
-    target: NodeRef,
+    target: NodeId,
     // A plain (non-authored) member must be preserved untouched alongside the
     // `#[field]` ones.
     _internal: bool,
@@ -171,7 +171,7 @@ struct Collector {
     #[field]
     waypoints: Vec<Vec3>,
     #[field]
-    targets: Vec<NodeRef>,
+    targets: Vec<NodeId>,
     // A scalar alongside the lists, so the record has to keep the two apart.
     #[field]
     label: String,

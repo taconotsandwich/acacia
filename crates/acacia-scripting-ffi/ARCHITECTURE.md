@@ -27,11 +27,11 @@ Package: `acacia-core`. Zone: runtime.
 | `plugin` | `ScriptingPlugin`; `src/plugin/schedule.rs` installs the script clock, application signals and network ordering |
 | `lifecycle_graph` | Builds the managed frame nodes; runs one-shot enable, disable and attach event waves |
 | `systems` | `ScriptDispatchIndex`, the sequential phase runners, dispatch guards, and the teardown, clone and activity observers |
-| `ffi` | The `extern "C"` exports, a submodule per area; `src/ffi/script.rs` holds registration, attach, fields, the fixed arena, overlays, RPC and the packet exchange |
+| `ffi` | The `extern "C"` exports, a submodule per area; `src/ffi/script.rs` holds registration, attach, fields, the fixed arena, overlays, RPC and the packet exchange; `ffi::debug::write_log` is the log path `acacia_debug_log` and Rust `Debug` share |
 | `package_hooks` | Owner-keyed hook registries; `package_hooks::data_assets` holds data-asset prepare hooks |
 | `domain_commands` | Thread-local buffer of type-erased `DomainCommand`s applied after dispatch |
 | `node_persistence` | Installs `ManagedScriptFieldReaders`, which node saving uses to read managed script fields |
-| `script_spawn` | Queues node asset and node file spawns with placement |
+| `script_spawn` | Queues node asset and node file spawns with placement, and `enqueue_node`, the creation of an empty node of one dimension |
 | `test_fixtures` | `acacia_launch_values_test_world_install`, a world with or without `LaunchValues` for the C# tests |
 | `test_support` | `Slot` and `property` helpers behind `test-support` |
 

@@ -27,12 +27,13 @@
 //! image boundary the two sides do not agree on.
 
 use alloc::string::String;
+use alloc::vec::Vec;
 
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 
 use super::super::ScriptCtx;
-use super::{AssetError, AssetHandle, AssetSeam};
+use super::{AssetError, AssetGroupHandle, AssetHandle, AssetSeam, Assets};
 
 impl ScriptCtx<'_> {
     /// The asset seam these operations route through, copied out of the host
@@ -93,30 +94,78 @@ impl ScriptCtx<'_> {
     /// [`AssetError::WrongType`] without taking a reference to anything. That
     /// makes this the entry to prefer wherever an id is available.
     pub fn load_asset_by_id<T: Asset>(&self, id: AssetId) -> Result<AssetHandle<T>, AssetError> {
-        if self.asset_type_name(id)? != T::TYPE_NAME {
+        if Assets::get_catalog_type(self, id)? != T::TYPE_NAME {
             return Err(AssetError::WrongType);
         }
         let seam = self.asset_seam();
         let raw = self.with_world(|world| seam.load_id(world, id))?;
         Ok(AssetHandle::adopt(raw, id, seam))
     }
+}
 
+impl Assets {
     /// The catalog type name recorded for `id`, e.g. `acacia.loader.text`.
     ///
     /// This is the same name [`Asset::TYPE_NAME`] carries, so a script can ask
     /// what an id is before deciding how to load it.
-    pub fn asset_type_name(&self, id: AssetId) -> Result<String, AssetError> {
-        let seam = self.asset_seam();
+    pub fn get_catalog_type(ctx: &ScriptCtx<'_>, id: AssetId) -> Result<String, AssetError> {
+        let seam = ctx.asset_seam();
         let mut name = String::new();
-        self.with_world(|world| seam.type_name(world, id, &mut name))?;
+        ctx.with_world(|world| seam.type_name(world, id, &mut name))?;
         Ok(name)
     }
 
     /// The first catalog key recorded for `id`.
-    pub fn asset_path(&self, id: AssetId) -> Result<String, AssetError> {
-        let seam = self.asset_seam();
+    pub fn get_path(ctx: &ScriptCtx<'_>, id: AssetId) -> Result<String, AssetError> {
+        let seam = ctx.asset_seam();
         let mut path = String::new();
-        self.with_world(|world| seam.path(world, id, &mut path))?;
+        ctx.with_world(|world| seam.path(world, id, &mut path))?;
         Ok(path)
+    }
+
+    /// The catalog dependencies `id` declares.
+    pub fn get_dependencies(ctx: &ScriptCtx<'_>, id: AssetId) -> Result<Vec<AssetId>, AssetError> {
+        let seam = ctx.asset_seam();
+        let mut ids = Vec::new();
+        ctx.with_world(|world| (seam.dependencies)(world, id, &mut ids))?;
+        Ok(ids)
+    }
+
+    /// The catalog assets that declare a dependency on `id`.
+    pub fn get_dependents(ctx: &ScriptCtx<'_>, id: AssetId) -> Result<Vec<AssetId>, AssetError> {
+        let seam = ctx.asset_seam();
+        let mut ids = Vec::new();
+        ctx.with_world(|world| (seam.dependents)(world, id, &mut ids))?;
+        Ok(ids)
+    }
+
+    /// Load every asset carrying `label`.
+    pub fn load_label(ctx: &ScriptCtx<'_>, label: &str) -> Result<AssetGroupHandle, AssetError> {
+        let seam = ctx.asset_seam();
+        let raw = ctx.with_world(|world| (seam.load_label)(world, label))?;
+        Ok(AssetGroupHandle::adopt(raw, seam))
+    }
+
+    /// Load every asset carrying `label` at critical priority, so none of
+    /// them is evicted.
+    pub fn preload_label(ctx: &ScriptCtx<'_>, label: &str) -> Result<AssetGroupHandle, AssetError> {
+        let seam = ctx.asset_seam();
+        let raw = ctx.with_world(|world| (seam.preload_label)(world, label))?;
+        Ok(AssetGroupHandle::adopt(raw, seam))
+    }
+
+    /// Load every asset in the content group `group_id`.
+    pub fn load_group(ctx: &ScriptCtx<'_>, group_id: u32) -> Result<AssetGroupHandle, AssetError> {
+        let seam = ctx.asset_seam();
+        let raw = ctx.with_world(|world| (seam.load_group)(world, group_id))?;
+        Ok(AssetGroupHandle::adopt(raw, seam))
+    }
+
+    /// Unload every cached asset carrying `label`, answering how many went.
+    /// An asset still loading is left to finish, and handles scripts hold stay
+    /// valid.
+    pub fn unload_label(ctx: &ScriptCtx<'_>, label: &str) -> Result<usize, AssetError> {
+        let seam = ctx.asset_seam();
+        ctx.with_world(|world| (seam.unload_label)(world, label))
     }
 }

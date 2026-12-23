@@ -6,7 +6,7 @@ use std::{
 
 use acacia_app::LaunchValues;
 use acacia_runtime::{TestAppMode, TestAppOptions};
-use acacia_script_host::reference::NodeRef;
+use acacia_script_host::reference::NodeId;
 use acacia_test::{
     FailureKind, ProjectTestWorker, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
     TestSessionRequest, TestSessionResponse, native,
@@ -189,7 +189,7 @@ impl PlayerWorker {
             ));
         }
         let mut descriptor = native::discover()?.into_iter().find(|test| test.id == id);
-        let mut aliases = BTreeMap::<String, NodeRef>::new();
+        let mut aliases = BTreeMap::<String, NodeId>::new();
         let (evidence, user_root) = if let Some(remote) = &self.remote {
             let user = tempfile::tempdir().map_err(setup)?;
             let user_root = user.path().to_owned();

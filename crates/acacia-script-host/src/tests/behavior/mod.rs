@@ -43,7 +43,7 @@ enum Mode {
     PredicatePanic,
     PredicateWrongType,
     #[cfg(feature = "assets")]
-    AssetReady(crate::ctx::AssetHandle<acacia_loader::Text>),
+    AssetReady(Box<crate::ctx::AssetHandle<acacia_loader::Text>>),
 }
 #[derive(Clone, Default)]
 struct State {
@@ -598,7 +598,7 @@ fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
         assert!(acacia_loader::engine::handle_set_loading(&loader));
         let handle = crate::ctx::AssetHandle::<Text>::adopt(raw, id, crate::ctx::AssetSeam::local());
 
-        let running = f.start(0, Mode::AssetReady(handle.clone()));
+        let running = f.start(0, Mode::AssetReady(Box::new(handle.clone())));
         let r0 = f.tick(0, BehaviorPhase::Update);
         assert!(r0.failures.is_empty());
         assert_eq!(r0.steps, 1);
@@ -614,7 +614,7 @@ fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
         assert_eq!(running.status(), BehaviorStatus::Completed);
         assert_eq!(f.state(0).value, 7);
 
-        let immediate = f.start(0, Mode::AssetReady(handle));
+        let immediate = f.start(0, Mode::AssetReady(Box::new(handle)));
         let r3 = f.tick(3, BehaviorPhase::Update);
         assert!(r3.failures.is_empty());
         assert_eq!(r3.steps, 2);

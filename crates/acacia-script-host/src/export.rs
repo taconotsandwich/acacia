@@ -90,7 +90,7 @@ pub use crate::fields::{
 
 // The reference `#[field]` type, re-exported so the derive names it (and any
 // author-supplied default expression that mentions it) through `__private`.
-pub use crate::reference::NodeRef;
+pub use crate::reference::NodeId;
 
 // The engine `Component` trait, re-exported so the `#[script]` expansion can emit
 // `impl Component for <Script>` naming only `acacia-script-rs`. A script struct

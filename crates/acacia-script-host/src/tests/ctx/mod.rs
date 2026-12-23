@@ -32,6 +32,7 @@ use crate::registry::records::ScriptRecord;
 use crate::storage::register_script_components;
 use acacia_scripting_core::ScriptTypeId;
 
+mod application;
 mod assets;
 mod callback_context;
 mod component_access;
@@ -100,7 +101,7 @@ fn attach_value<T: Send + Sync + 'static>(world: &mut World, entity: Entity, cid
         .expect("insert must succeed");
 }
 
-/// Register the trio `set_parent` / `set_active` touch, so hierarchy tests can
+/// Register the trio `reparent` / `set_active` touch, so hierarchy tests can
 /// build real edges.
 fn register_hierarchy(world: &mut World) {
     world.register_component::<Parent>("Parent");

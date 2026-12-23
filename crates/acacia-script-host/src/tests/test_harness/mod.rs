@@ -13,7 +13,7 @@ use crate::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
     OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, Start, Update,
 };
-use crate::ctx::ScriptCtx;
+use crate::ctx::{ReparentMode, ScriptCtx};
 use crate::export::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
 use crate::field_access::{CaptureScriptFields, ScriptFieldValues};
 use crate::test_support::{record, registry_of};
@@ -326,7 +326,9 @@ fn destroy_tears_the_subtree_down() {
     let (mut harness, parent) = pulse(1.0);
     let child = harness.spawn();
     harness.attach(child, Pulse::default());
-    harness.ctx(parent, |cx| cx.set_parent(child, parent));
+    harness.ctx(parent, |cx| {
+        cx.reparent(child, Some(parent), ReparentMode::KeepLocalPose)
+    });
     assert_eq!(harness.ctx(parent, |cx| cx.parent(child)), Some(parent));
     drain(&mut harness, parent);
     let keeper = harness.spawn();

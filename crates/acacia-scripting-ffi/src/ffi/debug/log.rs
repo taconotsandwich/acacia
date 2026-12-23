@@ -58,74 +58,92 @@ pub unsafe extern "C" fn acacia_debug_log(
         };
         // SAFETY: C# passes `file_ptr` as `file_len` readable bytes. Only the log
         // collector uses the file, so its error is reported there.
-        let file = unsafe { utf8(file_ptr, file_len) };
-
-        // Push to the log collector if one is registered.
-        let sender = LOG_COLLECTOR_SENDER.lock().ok().and_then(|guard| guard.clone());
-        if let Some(sender) = sender {
-            let file = match file {
-                Ok(file) => file,
-                Err(err) => {
+        let source = match unsafe { utf8(file_ptr, file_len) } {
+            Ok("") => acacia_console::LogSource::Engine,
+            Ok(file) => acacia_console::LogSource::CSharp {
+                file: file.to_string(),
+                line,
+            },
+            Err(err) => {
+                if log_collector().is_some() {
                     report("file_ptr", err);
                     return;
                 }
-            };
-            let source = if file.is_empty() {
                 acacia_console::LogSource::Engine
-            } else {
-                acacia_console::LogSource::CSharp {
-                    file: file.to_string(),
-                    line,
-                }
-            };
-            let log_level = match level {
-                0 => acacia_console::LogLevel::Log,
-                1 => acacia_console::LogLevel::Warning,
-                2 => acacia_console::LogLevel::Error,
-                3 => acacia_console::LogLevel::Verbose,
-                4 => acacia_console::LogLevel::Assert,
-                _ => unreachable!("validated debug log level"),
-            };
-            let entry = acacia_console::LogEntry {
-                id: 0,
-                timestamp_ms: current_timestamp_ms(),
-                frame_number: current_frame_number(),
-                level: log_level,
-                category: if category.is_empty() {
-                    "General".into()
-                } else {
-                    category.into()
-                },
-                message: msg.into(),
-                source,
-                stack_trace: if level == 2 || level == 4 {
-                    Some(String::new())
-                } else {
-                    None
-                },
-                context_entity: if context_entity == 0 {
-                    None
-                } else {
-                    // Interpret the raw u64 as an Entity handle.
-                    Some(acacia_core::Entity::new(
-                        context_entity as u32,
-                        (context_entity >> 32) as u32,
-                    ))
-                },
-            };
-            sender.send(entry);
-        }
-
-        // Also log via tracing for stdout/file output.
-        match level {
-            0 => tracing::info!(category = category, "[{category}] {msg}"),
-            1 => tracing::warn!(category = category, "[{category}] {msg}"),
-            2 => tracing::error!(category = category, "[{category}] {msg}"),
-            3 => tracing::trace!(category = category, "[{category}] {msg}"),
-            4 => tracing::error!(category = category, "[Assert] {msg}"),
-            _ => unreachable!("validated debug log level"),
-        }
+            }
+        };
+        let context_entity = (context_entity != 0)
+            .then(|| acacia_core::Entity::new(context_entity as u32, (context_entity >> 32) as u32));
+        write_log(log_level(level), msg, category, source, context_entity);
     })
+}
+
+/// The console level of a validated wire level.
+fn log_level(level: u8) -> acacia_console::LogLevel {
+    match level {
+        0 => acacia_console::LogLevel::Log,
+        1 => acacia_console::LogLevel::Warning,
+        2 => acacia_console::LogLevel::Error,
+        3 => acacia_console::LogLevel::Verbose,
+        4 => acacia_console::LogLevel::Assert,
+        _ => unreachable!("validated debug log level"),
+    }
+}
+
+/// Write one script log entry: to the console collector when one is
+/// registered, and to tracing for stdout and file output. Managed
+/// `Debug.Log` reaches it through [`acacia_debug_log`] and Rust `Debug`
+/// through its seam, so both languages log alike. An empty `category` is
+/// `General`; an error or assert entry carries an empty stack trace.
+pub fn write_log(
+    level: acacia_console::LogLevel,
+    message: &str,
+    category: &str,
+    source: acacia_console::LogSource,
+    context_entity: Option<acacia_core::Entity>,
+) {
+    let category = if category.is_empty() { "General" } else { category };
+    if let Some(sender) = log_collector() {
+        sender.send(acacia_console::LogEntry {
+            id: 0,
+            timestamp_ms: current_timestamp_ms(),
+            frame_number: current_frame_number(),
+            level,
+            category: category.into(),
+            message: message.into(),
+            source,
+            stack_trace: matches!(
+                level,
+                acacia_console::LogLevel::Error | acacia_console::LogLevel::Assert
+            )
+            .then(String::new),
+            context_entity,
+        });
+    }
+    match level {
+        acacia_console::LogLevel::Log => tracing::info!(category = category, "[{category}] {message}"),
+        acacia_console::LogLevel::Warning => tracing::warn!(category = category, "[{category}] {message}"),
+        acacia_console::LogLevel::Error => tracing::error!(category = category, "[{category}] {message}"),
+        acacia_console::LogLevel::Verbose => tracing::trace!(category = category, "[{category}] {message}"),
+        acacia_console::LogLevel::Assert => tracing::error!(category = category, "[Assert] {message}"),
+    }
+}
+
+/// A Rust script's `Debug` line, written by [`write_log`]: `level` in the
+/// [`acacia_debug_log`] wire order (0 to 4), its source the script's calling
+/// `file` and `line`, its context the `node` the script runs on.
+pub fn write_script_log(level: u8, message: &str, category: &str, file: &str, line: u32, node: acacia_core::Entity) {
+    let source = acacia_console::LogSource::Rust {
+        module: String::new(),
+        file: file.to_string(),
+        line,
+    };
+    write_log(log_level(level), message, category, source, Some(node));
+}
+
+/// The registered console collector's sender, if any.
+fn log_collector() -> Option<acacia_console::LogCollectorSender> {
+    LOG_COLLECTOR_SENDER.lock().ok().and_then(|guard| guard.clone())
 }
 
 /// Global log collector sender, initialized when the scripting runtime starts.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::ctx::ReparentMode;
 use crate::{mask::Callback, reference::NodePath};
 use acacia_ecs::Access;
 
@@ -61,7 +62,7 @@ fn set_parent_defers_until_flush() {
     let seams = ScriptSeams::default();
     {
         let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        ctx.set_parent(child, root);
+        ctx.reparent(child, Some(root), ReparentMode::KeepLocalPose);
         assert_eq!(ctx.parent(child), None, "not wired before flush");
     }
     assert!(world.get_component::<Parent>(child).is_none());

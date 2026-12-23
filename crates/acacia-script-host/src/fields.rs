@@ -54,7 +54,7 @@ pub use acacia_script_fields::authored_fields::{AuthoredFieldError, AuthoredScri
 
 use acacia_script_manifest::{FieldContainer, FieldKind};
 
-use crate::reference::NodeRef;
+use crate::reference::NodeId;
 use crate::registry::records::{DeserializeStatus, FieldMeta};
 
 mod collections;
@@ -79,7 +79,7 @@ pub use nested::{
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a supported `#[field]` type",
     label = "unsupported `#[field]` type",
-    note = "supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeRef and AssetRef<T>",
+    note = "supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeId and AssetRef<T>",
     note = "a `#[serializable]` struct whose members are all supported `#[field]` types, and a `#[serializable]` unit enum, are supported too",
     note = "a `Vec<T>`, `BTreeSet<T>`, `HashSet<T>`, `BTreeMap<K, V>` or `HashMap<K, V>` of those is also supported; no other collection is"
 )]
@@ -250,11 +250,11 @@ fn authored_ref_uuid(id: Uuid) -> Value {
 /// A node reference: authored as the target node's UUID string, resolved to a
 /// live entity at play time via
 /// [`ScriptCtx::resolve_node`](crate::ctx::ScriptCtx::resolve_node).
-impl FieldValue for NodeRef {
-    const KIND: FieldKind = FieldKind::NodeRef;
+impl FieldValue for NodeId {
+    const KIND: FieldKind = FieldKind::NodeId;
 
     fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
-        Ok(read_ref_uuid(fields, key, "NodeRef")?.map(NodeRef::from_uuid))
+        Ok(read_ref_uuid(fields, key, "NodeId")?.map(NodeId::new))
     }
 
     fn to_authored(&self) -> Value {
@@ -262,15 +262,15 @@ impl FieldValue for NodeRef {
     }
 }
 
-impl FieldElement for NodeRef {
+impl FieldElement for NodeId {
     fn read_authored_list(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Vec<Self>>, AuthoredFieldError> {
-        Ok(read_ref_uuid_list(fields, key, "NodeRef")?.map(|ids| ids.into_iter().map(NodeRef::from_uuid).collect()))
+        Ok(read_ref_uuid_list(fields, key, "NodeId")?.map(|ids| ids.into_iter().map(NodeId::new).collect()))
     }
 }
 
 /// An asset reference: the handle *is* the asset id, so the deserialized value is
 /// already the usable handle - there is no separate runtime resolution step.
-/// Authored as the asset's UUID string, exactly like [`NodeRef`].
+/// Authored as the asset's UUID string, exactly like [`NodeId`].
 impl<T: Asset> FieldValue for AssetRef<T> {
     const KIND: FieldKind = FieldKind::AssetRef;
     const ASSET_TYPE: Option<&'static str> = Some(T::TYPE_NAME);

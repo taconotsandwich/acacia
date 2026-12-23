@@ -38,7 +38,7 @@ fn deserialize_thunk_applies_authored_fields() {
     assert!(status.is_ok());
     assert_eq!(h.label, 7);
     assert_eq!(h.name, "knob");
-    assert!(h.target.is_unset(), "an unauthored reference stays unset");
+    assert!(h.target.is_nil(), "an unauthored reference stays unset");
     assert!(!h._internal, "a non-#[field] member stays Default");
 
     // A wrong-typed authored value (a string where `label: u32` is expected) is a
@@ -63,7 +63,7 @@ fn the_derive_emits_runtime_field_metadata() {
     let holder = registry.get(id_of(&derived("Holder"))).unwrap();
 
     // Field metadata is emitted in declaration order, each with the right kind -
-    // including the reference field's `NodeRef` kind. The non-`#[field]` member
+    // including the reference field's `NodeId` kind. The non-`#[field]` member
     // (`_internal`) is absent.
     let fields = holder.fields();
     let named: Vec<(&str, FieldKind, bool)> = fields
@@ -75,7 +75,7 @@ fn the_derive_emits_runtime_field_metadata() {
         [
             ("label", FieldKind::U32, false),
             ("name", FieldKind::String, false),
-            ("target", FieldKind::NodeRef, false),
+            ("target", FieldKind::NodeId, false),
         ]
     );
 
@@ -104,7 +104,7 @@ fn the_derive_stamps_list_fields_as_element_kind_plus_arity() {
             ("weights", FieldKind::F32, true),
             ("tags", FieldKind::String, true),
             ("waypoints", FieldKind::Vec3, true),
-            ("targets", FieldKind::NodeRef, true),
+            ("targets", FieldKind::NodeId, true),
             ("label", FieldKind::String, false),
         ]
     );

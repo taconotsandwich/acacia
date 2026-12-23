@@ -8,7 +8,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 input { position: absolute; margin: 0; left: 8px; top: 8px; width: 32px; height: 32px; }
 </style></head><body><input id="choice" type="checkbox"></body></html>"#;
 
-fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeRef>) {
+fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeId>) {
     fixture_markup(scale_factor, CHOICE_MARKUP)
 }
 
@@ -43,7 +43,7 @@ fn mount_canvas_in(world: &mut World, markup: &str) -> acacia_core::Entity {
     canvas
 }
 
-fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, NodeRef>) {
+fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, NodeId>) {
     let mut world = World::new();
     world.insert_resource(WindowState {
         width: 200,
@@ -58,7 +58,7 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_text::FontSystem::new());
     let canvas = mount_canvas_in(&mut world, markup);
-    let node = NodeRef::from_uuid(world.assign_id(canvas));
+    let node = NodeId::new(world.assign_id(canvas));
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

@@ -26,13 +26,13 @@ Package: `acacia-core`. Zone: runtime.
 | `export` (`src/export.rs`), `fields`, `field_access` | Macro support, re-exported by `acacia-script-rs::__private`: `SCRIPT_RECORD_BUILDERS`, `DATA_RECORD_BUILDERS`, `OPTIONS_SCHEMA_BUILDERS`, the `Probe` callback probes, `make_record`; `FieldValue`, `FieldElement`, `DeserializeFields`, `field_deserialize_thunk`; generated `ScriptFieldAccess` |
 | `registry` | `NativeScriptRegistry`, `NativeDataRegistry` (each `DataTypeEntry` names the `header` its data assets carry as their catalog type), `ForeignClaims`; `ScriptRecord`, the thunk types in `src/registry/records.rs`, with `SCRIPT_ABI_REVISION` from `acacia-script-manifest`; `src/registry/linked.rs`, the staging core every path shares |
 | `storage`, `access` | `register_script_components`; `resolve_script_access`, declared names to an `Access`; the `ResourceAccessRegistry` and `EventAccessRegistry` allowlists |
-| `ctx` | `ScriptCtx` and `ScriptSeams`: components, resources, events (`Events` reads a stream and, from exclusive callbacks only, sends into the same ECS queue), hierarchy, `World` (node asset spawns; roots, name, absolute path and tag searches over the nodes acacia-node marks, found by the marker's registered name), commands (`CommandSeam`), assets (`AssetSeam`), saves and options (`PersistenceSeam` finds the world's `PersistenceStore` once; the `SaveSystem`, `Options` and `PersistenceRegistry` handles hold that store, not the world, and work on any thread: `_async` calls keep the store worker's start order, the others run on the caller, `on_changed` handlers on the saving thread, and a handle that found no store answers every call `Unavailable` or `NotConfigured`; `Options` reads never write, its saves return the write's `SaveTask<()>`, and every call is bounded on `OptionsType`); `DeclaredView` and `Violation` gate declared scripts |
+| `ctx` | `ScriptCtx` and `ScriptSeams`: components, resources, events (`Events` reads a stream and, from exclusive callbacks only, sends into the same ECS queue), hierarchy, `World` (node asset spawns and `create_node`; roots, name, absolute path and tag searches over the nodes acacia-node marks, found by the marker's registered name), commands (`CommandSeam`: `reparent` by `ReparentMode`, `teleport_3d`, node creation), assets (`AssetSeam`; `Assets` catalog queries and label and group loads into an `AssetGroupHandle`), `Application` over `AppExit` and `FrameDemand`, `Debug` lines through `DebugSeam` to the log path managed `Debug` reaches, saves and options (`PersistenceSeam` finds the world's `PersistenceStore` once; the `SaveSystem`, `Options` and `PersistenceRegistry` handles hold that store, not the world, and work on any thread: `_async` calls keep the store worker's start order, the others run on the caller, `on_changed` handlers on the saving thread, and a handle that found no store answers every call `Unavailable` or `NotConfigured`; `Options` reads never write, its saves return the write's `SaveTask<()>`, and every call is bounded on `OptionsType`); `DeclaredView` and `Violation` gate declared scripts |
 | `attach`, `lifecycle`, `transitions` | `attach_pending_native_scripts` and `#[script(requires(..))]`; `NativeScriptStates`; `OnEnable` and `OnDisable` at the barrier that lands a toggle |
 | `runners`, `application`, `schedule`, `invoke` | The fixed, update (fused `Start`) and late runners and the application-signal runner; their phases and node keys; `invoke_callback`, the one dispatch primitive |
 | `parallel`, `teardown`, `behavior` | `DeclaredScriptNode` and `install_declared_script_nodes`; the despawn observer and `detach_native_script` (`DetachNativeScriptError`); `Behaviors`, `pump_behaviors`, `install_behavior_systems` |
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
 | `ui` | Per-canvas `Document` (`ScriptCtx::ui_document`) and bound script methods (`ScriptCtx::ui_listener` -> `UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; teardown removes an instance's listeners, and a listener of an attached but disabled instance waits until it is enabled |
-| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference`, `engine` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath`; cross-crate `ScriptCtx` constructors (`new_script_ctx`, `new_declared_script_ctx`, `script_ctx_with_unscaled_timing`) |
+| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference`, `engine` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeId`, `NodePath`; cross-crate `ScriptCtx` constructors (`new_script_ctx`, `new_declared_script_ctx`, `script_ctx_with_unscaled_timing`) |
 | `test_harness` | `ScriptHarness`: a world wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs each frame phase as boot installs it (declared nodes, then the exclusive runner) on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
 
 ## Key types
@@ -80,7 +80,7 @@ Package: `acacia-core`. Zone: runtime.
    engine image links a plugin through that plugin's `acacia-script-rs`.
 4. Identity never crosses an image as `ComponentTypeId::of` or `TypeId`:
    components, resources and events resolve by name through host tables.
-   `AssetSeam` has a `local` arm only with `assets`; `PersistenceSeam` uses
+   `AssetSeam` and `DebugSeam` have a `local` arm only with `assets`; `PersistenceSeam` uses
    the seam a host registers (`register_persistence_seam`), else
    `PersistenceSeam::unavailable`. `AssetError` implements `Display` and
    `core::error::Error` with one message per code, so a game logs `{error}`.
@@ -122,7 +122,7 @@ Package: `acacia-core`. Zone: runtime.
 - `test-harness` (adds `plugin`): `test_harness` with `std`, for games'
   tests through `acacia-test`'s `native` and for the unit tests.
 - `assets` (adds `acacia-loader`, `acacia-scripting-ffi`): the local asset
-  seam arm, from `acacia-runtime`'s `scripting-rs`. `node-components` (adds
+  and debug seam arms, from `acacia-runtime`'s `scripting-rs`. `node-components` (adds
   `acacia-node`): attach adds required engine components, for `acacia-boot`.
 - `replication` (for `acacia-net`) compiles `replication`; `profiler`
   makes `Profiler` record through `acacia-profiler`; `ui`: Rust script UI

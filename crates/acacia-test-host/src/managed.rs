@@ -3,7 +3,7 @@ use std::{
     path::Path,
 };
 
-use acacia_script_host::reference::NodeRef;
+use acacia_script_host::reference::NodeId;
 use acacia_test::{
     TestCommand, TestDescriptor, TestDescriptorError, TestFailure, TestLanguage, TestProgress, TestStatus,
 };
@@ -69,7 +69,7 @@ pub fn parse_discovery(response: &str) -> Result<Vec<TestDescriptor>, ManagedTes
 pub fn start(
     backend: &mut dyn Host,
     id: &str,
-    aliases: &BTreeMap<String, NodeRef>,
+    aliases: &BTreeMap<String, NodeId>,
     artifact_root: &Path,
     editor_callback: Option<usize>,
 ) -> Result<TestProgress, ManagedTestError> {

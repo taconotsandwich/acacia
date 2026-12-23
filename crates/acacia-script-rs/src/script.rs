@@ -11,11 +11,11 @@ pub use acacia_script_host::callbacks::{
     OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, Start, Update,
 };
 pub use acacia_script_host::ctx::{
-    AssetHandle, EventStream, Events, NodeAsset, Options, OptionsType, SaveMetadata, SaveSystem, ScriptCtx,
-    SpawnOptions, World,
+    Application, AssetGroupHandle, AssetHandle, AssetLoadError, Assets, Debug, EventStream, Events, NodeAsset, Options,
+    OptionsType, ReparentMode, SaveMetadata, SaveSystem, ScriptCtx, SpawnOptions, World,
 };
 pub use acacia_script_host::profiler::{Profiler, ProfilerScope};
-pub use acacia_script_host::reference::{NodePath, NodeRef};
+pub use acacia_script_host::reference::{NodeId, NodePath};
 pub use acacia_script_host::registry::records::InspectorAttribute;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{data, inspector_attribute, options, script, script_methods, serializable};

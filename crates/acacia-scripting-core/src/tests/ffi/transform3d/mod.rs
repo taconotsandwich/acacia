@@ -1,3 +1,4 @@
+use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
 use acacia_ffi_abi::Out;
 

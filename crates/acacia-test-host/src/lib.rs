@@ -59,7 +59,7 @@ pub trait Host {
     fn capture_frame(&mut self) -> CaptureFuture<'_>;
     fn execute_ui(
         &mut self,
-        aliases: &std::collections::BTreeMap<String, acacia_script_host::reference::NodeRef>,
+        aliases: &std::collections::BTreeMap<String, acacia_script_host::reference::NodeId>,
         target: &acacia_test::UITestTarget,
         action: acacia_test::UITestAction,
     ) -> Result<(), acacia_test::TestFailure>;

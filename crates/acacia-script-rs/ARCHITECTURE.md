@@ -10,7 +10,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns the game-facing surface, one explicit `pub use` per item: `script`
   re-exports the lifecycle traits, `ScriptCtx` and its handles, `Behavior`,
-  `Profiler`, `NodeRef` and the macros; `script::editor` holds the editor
+  `Profiler`, `NodeId` and the macros; `script::editor` holds the editor
   attributes (`plugin` only). A script names an editor icon by its string,
   as C# does, so `EditorIcons` is in `__private` only, for the default
   icon the derive output names.
@@ -33,10 +33,11 @@ Package: `acacia-core`. Zone: runtime.
 ## Key types
 
 - `script`: `Update` and the other lifecycle traits, `ScriptCtx`, `Behavior`,
-  `Events`, `World`, `NodeRef`, `Options`, `OptionsType`, `SaveSystem`, `Profiler`,
-  `Time`, and the macros. `OptionsType` is the bound of every
-  options call: `#[options]` implements it, so `get` refuses a
-  `#[serializable]` type that is not an options type at compile time.
+  `Events`, `World`, `ReparentMode`, `Application`, `Debug`, `NodeId`,
+  `Options`, `OptionsType`, `SaveSystem`, `Profiler`, `Time`, and the macros.
+  `OptionsType` is the bound of every options call: `#[options]` implements
+  it, so `get` refuses a `#[serializable]` type that is not an options type at
+  compile time.
 - `__private`: the names the derive output expands to; not a public API.
 
 ## Invariants and decisions

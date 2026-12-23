@@ -5,10 +5,8 @@ use acacia_core::Entity;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_script_fields::node_guard::DIMENSION_3D;
 
-use crate::error_buffer::set_last_error;
 use crate::ffi::transform_shared::TransformOverlayOps;
 use crate::script_commands::{self, CoreCommand, PendingTransform3D};
-use crate::status::StatusCode;
 use crate::types::{FfiQuat, FfiTransform3D, FfiVec3};
 
 struct Transform3dOps;
@@ -83,16 +81,3 @@ impl TransformOverlayOps for Transform3dOps {
 #[cfg(test)]
 #[path = "../tests/ffi/transform3d/mod.rs"]
 mod tests;
-
-pub(crate) fn teleport_status(result: Result<(), acacia_ecs::TransformTeleportError>) -> StatusCode {
-    match result {
-        Ok(()) => StatusCode::Ok,
-        Err(error) => {
-            set_last_error(error.message());
-            match error {
-                acacia_ecs::TransformTeleportError::EntityDead => StatusCode::EntityDead,
-                acacia_ecs::TransformTeleportError::RenderSnapshotInUse => StatusCode::NotReady,
-            }
-        }
-    }
-}
