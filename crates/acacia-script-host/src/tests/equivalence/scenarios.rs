@@ -20,7 +20,7 @@ use super::{
 };
 use crate::callbacks::{FixedUpdate, LateUpdate, Start, Update};
 use crate::ctx::ScriptCtx;
-use crate::reference::NodeRef;
+use crate::reference::NodeId;
 use crate::registry::NativeScriptRegistry;
 use crate::test_support::cid_of;
 
@@ -314,7 +314,7 @@ fn snapshot_positions(world: &World) -> Vec<u32> {
 
 static RESOLVE_UUID: Mutex<Option<uuid::Uuid>> = Mutex::new(None);
 
-/// Resolves a `NodeRef` (authored UUID) each frame and bumps that node's
+/// Resolves a `NodeId` (authored UUID) each frame and bumps that node's
 /// `Position` - exercising `resolve_node`, which needs no per-component
 /// declaration (the id map is frozen under the widened structural read).
 #[derive(Default, Clone)]
@@ -322,7 +322,7 @@ struct Referencer;
 impl Update for Referencer {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let uuid = RESOLVE_UUID.lock().unwrap().expect("uuid set");
-        if let Some(target) = cx.resolve_node(NodeRef::from_uuid(uuid))
+        if let Some(target) = cx.resolve_node(NodeId::new(uuid))
             && let Some(p) = cx.get_on_mut::<Position>(target)
         {
             p.x += 2.0;

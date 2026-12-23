@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::InstanceRootMeta;
 use crate::{NodeError, NodeFile};
 
-/// Validate every authored script owner and remap NodeRef values inside
+/// Validate every authored script owner and remap NodeId values inside
 /// expanded node-instance members.
 ///
 /// `InstanceRootMeta` supplies occurrence-scoped source UUID mappings, so two

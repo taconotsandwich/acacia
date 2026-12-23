@@ -319,7 +319,7 @@ pub enum FieldKind {
     /// A quaternion.
     Quat = 16,
     /// A reference to another node.
-    NodeRef = 17,
+    NodeId = 17,
     /// A reference to an asset of the field's declared asset type.
     AssetRef = 18,
     /// A `#[serializable]` struct, its members in [`FieldJson::fields`].
@@ -348,7 +348,7 @@ impl FieldKind {
         Self::Vec3,
         Self::Vec4,
         Self::Quat,
-        Self::NodeRef,
+        Self::NodeId,
         Self::AssetRef,
         Self::Table,
         Self::Enum,
@@ -374,7 +374,7 @@ impl FieldKind {
             Self::Vec3 => "vec3",
             Self::Vec4 => "vec4",
             Self::Quat => "quat",
-            Self::NodeRef => "node_ref",
+            Self::NodeId => "node_id",
             Self::AssetRef => "asset_ref",
             Self::Table => "table",
             Self::Enum => "enum",

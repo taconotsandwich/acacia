@@ -22,7 +22,7 @@ fn field_metadata_round_trips_through_the_registry() {
             replication: acacia_script_fields::ReplicationPolicy::NONE,
             name: "target",
             asset_type: None,
-            kind: FieldKind::NodeRef,
+            kind: FieldKind::NodeId,
             container: FieldContainer::Single,
             attributes: &[],
             former_names: &[],
@@ -57,7 +57,7 @@ fn field_metadata_round_trips_through_the_registry() {
     assert_eq!(fields[0].kind, FieldKind::F32);
     assert_eq!(fields[0].container, FieldContainer::Single);
     assert_eq!(fields[1].name, "target");
-    assert_eq!(fields[1].kind, FieldKind::NodeRef);
+    assert_eq!(fields[1].kind, FieldKind::NodeId);
     assert_eq!(fields[1].container, FieldContainer::Single);
     // The list field keeps its element kind and adds the arity, so a consumer
     // that only understands kinds still reads `Vec3` here.
@@ -233,7 +233,7 @@ fn duplicate_field_names_are_rejected() {
             replication: acacia_script_fields::ReplicationPolicy::NONE,
             name: "target",
             asset_type: None,
-            kind: FieldKind::NodeRef,
+            kind: FieldKind::NodeId,
             container: FieldContainer::Single,
             attributes: &[],
             former_names: &[],
@@ -244,7 +244,7 @@ fn duplicate_field_names_are_rejected() {
             replication: acacia_script_fields::ReplicationPolicy::NONE,
             name: "target",
             asset_type: None,
-            kind: FieldKind::NodeRef,
+            kind: FieldKind::NodeId,
             container: FieldContainer::Single,
             attributes: &[],
             former_names: &[],
@@ -464,7 +464,7 @@ static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
     replication: acacia_script_fields::ReplicationPolicy::NONE,
     name: "target",
     asset_type: None,
-    kind: FieldKind::NodeRef,
+    kind: FieldKind::NodeId,
     container: FieldContainer::Single,
     attributes: &[],
     former_names: &[],

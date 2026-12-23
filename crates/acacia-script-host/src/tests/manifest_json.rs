@@ -101,7 +101,7 @@ fn a_parsed_document_projects_the_node_reference_fields() {
     let mut scripts = vec![
         script_json(
             "fixture::Alpha",
-            &[("target", "node_ref"), ("speed", "f32"), ("owner", "node_ref")],
+            &[("target", "node_id"), ("speed", "f32"), ("owner", "node_id")],
         ),
         script_json("fixture::Zulu", &[("label", "string")]),
     ];
@@ -128,7 +128,7 @@ fn a_parsed_document_projects_the_node_reference_fields() {
                 ScriptReferenceField::direct("owner"),
             ][..]
         ),
-        "every node_ref field is declared, in the document's own field order"
+        "every node_id field is declared, in the document's own field order"
     );
     // A script without references still owns its (empty) entry, so a node that
     // names it is not mistaken for one no script host owns.
@@ -169,7 +169,7 @@ fn every_field_kind_renders_and_parses_through_manifest() {
         FieldKind::Vec3,
         FieldKind::Vec4,
         FieldKind::Quat,
-        FieldKind::NodeRef,
+        FieldKind::NodeId,
         FieldKind::AssetRef,
         FieldKind::Table,
         FieldKind::Enum,

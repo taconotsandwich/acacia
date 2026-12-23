@@ -261,7 +261,7 @@ fn malformed_dictionary_shapes_are_rejected() {
         },
         leaf("Value", FieldKind::I32),
     ];
-    static NODE_KEY: [FieldMeta; 2] = [leaf("Key", FieldKind::NodeRef), leaf("Value", FieldKind::I32)];
+    static NODE_KEY: [FieldMeta; 2] = [leaf("Key", FieldKind::NodeId), leaf("Value", FieldKind::I32)];
     static ASSET_KEY: [FieldMeta; 2] = [leaf("Key", FieldKind::AssetRef), leaf("Value", FieldKind::I32)];
     static HOLLOW_VALUE: [FieldMeta; 2] = [
         leaf("Key", FieldKind::String),

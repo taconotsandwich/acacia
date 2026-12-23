@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::Path, time::Duration};
 use web_time::Instant;
 
-use acacia_script_host::reference::NodeRef;
+use acacia_script_host::reference::NodeId;
 #[cfg(feature = "native")]
 use acacia_test::native;
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus};
@@ -17,11 +17,11 @@ pub struct TestSession {
     status: TestStatus,
     failures: Vec<TestFailure>,
     evidence: Evidence,
-    aliases: BTreeMap<String, NodeRef>,
+    aliases: BTreeMap<String, NodeId>,
 }
 
 impl TestSession {
-    pub fn new(descriptor: TestDescriptor, evidence: Evidence, aliases: BTreeMap<String, NodeRef>) -> Self {
+    pub fn new(descriptor: TestDescriptor, evidence: Evidence, aliases: BTreeMap<String, NodeId>) -> Self {
         Self {
             descriptor,
             started: None,
@@ -53,7 +53,7 @@ impl TestSession {
     pub fn artifact_root(&self) -> &Path {
         &self.evidence.root
     }
-    pub fn aliases(&self) -> &BTreeMap<String, NodeRef> {
+    pub fn aliases(&self) -> &BTreeMap<String, NodeId> {
         &self.aliases
     }
 

@@ -8626,8 +8626,8 @@ acacia-script-rs	Acacia.Engine	attribute		script	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		script_methods	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		serializable	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	const	InspectorAttribute	NAME		script
+acacia-script-rs	Acacia.Engine	const	NodeId	NIL		script
 acacia-script-rs	Acacia.Engine	const	NodePath	THIS		script
-acacia-script-rs	Acacia.Engine	const	NodeRef	UNSET		script
 acacia-script-rs	Acacia.Engine	data_enum	BehaviorStep			script
 acacia-script-rs	Acacia.Engine	field	BehaviorInput	instantiated		script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset	self|fallible	script
@@ -8653,12 +8653,12 @@ acacia-script-rs	Acacia.Engine	method	Events	read	ctx	script
 acacia-script-rs	Acacia.Engine	method	Events	send	ctx	script
 acacia-script-rs	Acacia.Engine	method	FixedUpdate	fixed_update	trait	script
 acacia-script-rs	Acacia.Engine	method	LateUpdate	late_update	trait	script
+acacia-script-rs	Acacia.Engine	method	NodeId	is_nil	self	script
+acacia-script-rs	Acacia.Engine	method	NodeId	new	assoc	script
+acacia-script-rs	Acacia.Engine	method	NodeId	value	self	script
 acacia-script-rs	Acacia.Engine	method	NodePath	is_self	self	script
 acacia-script-rs	Acacia.Engine	method	NodePath	new	assoc|fallible	script
 acacia-script-rs	Acacia.Engine	method	NodePath	value	self	script
-acacia-script-rs	Acacia.Engine	method	NodeRef	from_uuid	assoc	script
-acacia-script-rs	Acacia.Engine	method	NodeRef	is_unset	self	script
-acacia-script-rs	Acacia.Engine	method	NodeRef	value	self	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationFocusGained	on_application_focus_gained	trait	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationFocusLost	on_application_focus_lost	trait	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationQuit	on_application_quit	trait	script
@@ -8768,8 +8768,8 @@ acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	scr
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
 acacia-script-rs	Acacia.Engine	struct	Events			script
 acacia-script-rs	Acacia.Engine	struct	NodeAsset			script
+acacia-script-rs	Acacia.Engine	struct	NodeId			script
 acacia-script-rs	Acacia.Engine	struct	NodePath			script
-acacia-script-rs	Acacia.Engine	struct	NodeRef			script
 acacia-script-rs	Acacia.Engine	struct	Options			script
 acacia-script-rs	Acacia.Engine	struct	Profiler			script
 acacia-script-rs	Acacia.Engine	struct	ProfilerScope			script

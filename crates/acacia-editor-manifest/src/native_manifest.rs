@@ -383,7 +383,7 @@ fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<Fie
         FieldKind::Vec3 => FieldType::Vec3,
         FieldKind::Vec4 => FieldType::Vec4,
         FieldKind::Quat => FieldType::Quat,
-        FieldKind::NodeRef => FieldType::EntityRef,
+        FieldKind::NodeId => FieldType::EntityRef,
         FieldKind::AssetRef => {
             let name = field
                 .asset_type

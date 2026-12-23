@@ -305,7 +305,7 @@ fn field_tag(kind: FieldKind) -> u8 {
         FieldKind::I8 => 14,
         FieldKind::U16 => 15,
         FieldKind::AssetRef => 17,
-        FieldKind::NodeRef => 18,
+        FieldKind::NodeId => 18,
         // Rust enums are stored by member name, which the field reader accepts
         // alongside the integer C# stores.
         FieldKind::Enum => DYNAMIC_TAG_STRING,

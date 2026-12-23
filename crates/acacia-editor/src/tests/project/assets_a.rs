@@ -365,7 +365,7 @@ fn native_manifest_parses_scripts_with_reference_fields() {
     // is no sibling descriptor manifest to join. A parsed behaviour must arrive as
     // an ordinary, language-agnostic `ScriptBehaviorEntry`: any dimension (so it
     // attaches anywhere), with a typed field per `#[field]`, including the v1
-    // reference fields (`NodeRef` -> `EntityRef`, `AssetRef` -> `AssetRef`) whose
+    // reference fields (`NodeId` -> `EntityRef`, `AssetRef` -> `AssetRef`) whose
     // honest default is the empty UUID string. That is exactly what lets a Rust
     // script ride the existing attach / seed / field-editor / write-back path.
     let json = serde_json::json!({

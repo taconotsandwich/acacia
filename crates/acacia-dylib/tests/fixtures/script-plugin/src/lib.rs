@@ -30,7 +30,7 @@ use acacia::app::Time;
 use acacia::core::{Asset, AssetRef, Resource};
 use acacia::input::Input;
 use acacia::plugin::export_plugin;
-use acacia::script::{data, script, NodeRef, OnDestroy, ScriptCtx, Update};
+use acacia::script::{data, script, NodeId, OnDestroy, ScriptCtx, Update};
 
 // The dylib's statics are process-global and shared across every load of this
 // file in the process; `script_plugin_reset` zeroes them so a test can start from
@@ -90,7 +90,7 @@ impl Default for WeaponStatsV2 {
 
 /// A native script carrying one `#[field]` of every editor-relevant flavour: a
 /// scalar, a heap-owning `String` (which exercises the derived clone/drop thunks
-/// across the ABI), and the two v1 reference kinds (`NodeRef` -> the editor's
+/// across the ABI), and the two v1 reference kinds (`NodeId` -> the editor's
 /// node picker, `AssetRef` -> the asset picker). The host extracts all of these
 /// into the native behaviour manifest, so this fixture is what proves the whole
 /// derive -> ABI -> registry -> manifest field path end to end.
@@ -116,7 +116,7 @@ struct Ticker {
     label: String,
     /// A node reference field (authored node UUID).
     #[field]
-    target: NodeRef,
+    target: NodeId,
     /// An asset reference field (authored asset UUID).
     #[field]
     texture: AssetRef<Texture>,
@@ -168,7 +168,7 @@ struct Trail {
     #[field]
     tags: Vec<String>,
     #[field]
-    targets: Vec<NodeRef>,
+    targets: Vec<NodeId>,
 }
 
 impl Default for Trail {

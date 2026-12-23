@@ -4,7 +4,7 @@ use acacia_app::{App, ControlledClock};
 use acacia_ecs::{Name, World};
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_host::reference::NodeRef;
+use acacia_script_host::reference::NodeId;
 use acacia_test::{FailureKind, TestFailure, TestHost, TestResult, TestStatus, native};
 
 use super::ApplicationHost;
@@ -15,7 +15,7 @@ use crate::{Host, TestSession, evidence::Evidence};
 pub async fn run_native(
     mut app: App,
     id: &str,
-    aliases: BTreeMap<String, NodeRef>,
+    aliases: BTreeMap<String, NodeId>,
     evidence: Evidence,
 ) -> Result<TestResult, TestFailure> {
     let setup = |message: String| TestFailure::new(FailureKind::Setup, message);

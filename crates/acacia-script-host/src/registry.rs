@@ -500,8 +500,8 @@ impl NativeScriptRegistry {
                     node_ref_field(
                         &field.name,
                         field.container,
-                        field.kind == FieldKind::NodeRef,
-                        map_value == Some(FieldKind::NodeRef),
+                        field.kind == FieldKind::NodeId,
+                        map_value == Some(FieldKind::NodeId),
                     )
                 })
                 .collect();

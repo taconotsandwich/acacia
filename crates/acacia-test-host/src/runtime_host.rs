@@ -11,7 +11,7 @@ pub(crate) use native::append_driver;
 pub use native::run_native;
 
 use crate::{Host, HostError};
-use acacia_script_host::reference::NodeRef;
+use acacia_script_host::reference::NodeId;
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -199,7 +199,7 @@ impl Host for ApplicationHost {
 
     fn execute_ui(
         &mut self,
-        aliases: &BTreeMap<String, NodeRef>,
+        aliases: &BTreeMap<String, NodeId>,
         target: &acacia_test::UITestTarget,
         action: UITestAction,
     ) -> Result<(), TestFailure> {

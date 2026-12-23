@@ -151,7 +151,7 @@ fn field_kinds_match_their_types() {
     assert_eq!(<String as FieldValue>::KIND, FieldKind::String);
     assert_eq!(<Vec3 as FieldValue>::KIND, FieldKind::Vec3);
     assert_eq!(<Quat as FieldValue>::KIND, FieldKind::Quat);
-    assert_eq!(<NodeRef as FieldValue>::KIND, FieldKind::NodeRef);
+    assert_eq!(<NodeId as FieldValue>::KIND, FieldKind::NodeId);
     assert_eq!(<AssetRef<TestAsset> as FieldValue>::KIND, FieldKind::AssetRef);
 }
 
@@ -167,7 +167,7 @@ fn a_u64_beyond_i64_reads_from_its_canonical_decimal_string() {
     assert_eq!(<u64 as FieldValue>::read_authored(&fields, "k").unwrap(), Some(big));
 }
 
-// ---- Reference fields: NodeRef and AssetRef --------------------------------
+// ---- Reference fields: NodeId and AssetRef --------------------------------
 
 /// A stand-in asset type for the `AssetRef<T>` field tests.
 struct TestAsset;
@@ -198,16 +198,16 @@ fn node_ref_reads_an_authored_uuid() {
     )]))
     .unwrap();
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
-    let read = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
+    let read = <NodeId as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
     assert_eq!(read.value(), id);
-    assert!(!read.is_unset());
+    assert!(!read.is_nil());
 }
 
 #[test]
 fn an_empty_node_ref_reads_as_explicitly_unset() {
     let fields = parse("k = \"\"\n");
-    let read = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
-    assert!(read.is_unset());
+    let read = <NodeId as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
+    assert!(read.is_nil());
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn an_absent_reference_is_none_not_unset() {
     // Absent -> None (keep the member's Default); an empty string -> an explicit
     // unset. The two are deliberately distinct.
     let fields = parse("other = 1\n");
-    assert_eq!(<NodeRef as FieldValue>::read_authored(&fields, "k").unwrap(), None);
+    assert_eq!(<NodeId as FieldValue>::read_authored(&fields, "k").unwrap(), None);
     assert_eq!(
         <AssetRef<TestAsset> as FieldValue>::read_authored(&fields, "k").unwrap(),
         None
@@ -225,10 +225,10 @@ fn an_absent_reference_is_none_not_unset() {
 #[test]
 fn a_malformed_reference_uuid_is_a_type_mismatch() {
     let fields = parse("k = \"not-a-uuid\"\n");
-    let err = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap_err();
+    let err = <NodeId as FieldValue>::read_authored(&fields, "k").unwrap_err();
     assert!(matches!(
         err,
-        AuthoredFieldError::TypeMismatch { expected, .. } if expected == "NodeRef"
+        AuthoredFieldError::TypeMismatch { expected, .. } if expected == "NodeId"
     ));
 }
 
@@ -236,16 +236,16 @@ fn a_malformed_reference_uuid_is_a_type_mismatch() {
 fn a_reference_tolerates_ascii_padding_only() {
     let uuid = "0b7ff2b4-3d2f-4c62-9e3a-6f5f2c1a9d84";
     let fields = parse(&format!("k = \" {uuid} \"\n"));
-    let read = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
+    let read = <NodeId as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
     assert_eq!(read.value().to_string(), uuid);
 
     // A no-break space rides into `Uuid::parse_str`, which rejects it - the
     // same answer the host's `check_ref_uuid` gives at registration.
     let fields = parse(&format!("k = \"\u{a0}{uuid}\"\n"));
-    let err = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap_err();
+    let err = <NodeId as FieldValue>::read_authored(&fields, "k").unwrap_err();
     assert!(matches!(
         err,
-        AuthoredFieldError::TypeMismatch { expected, .. } if expected == "NodeRef"
+        AuthoredFieldError::TypeMismatch { expected, .. } if expected == "NodeId"
     ));
 }
 
@@ -284,7 +284,7 @@ fn a_vec_field_carries_its_element_kind_and_the_list_arity() {
     assert_eq!(<Vec<bool> as FieldValue>::KIND, FieldKind::Bool);
     assert_eq!(<Vec<u64> as FieldValue>::KIND, FieldKind::U64);
     assert_eq!(<Vec<char> as FieldValue>::KIND, FieldKind::Char);
-    assert_eq!(<Vec<NodeRef> as FieldValue>::KIND, FieldKind::NodeRef);
+    assert_eq!(<Vec<NodeId> as FieldValue>::KIND, FieldKind::NodeId);
     assert_eq!(<Vec<AssetRef<TestAsset>> as FieldValue>::KIND, FieldKind::AssetRef);
 }
 
@@ -388,12 +388,12 @@ fn reference_lists_read_and_report_like_their_scalars() {
     .unwrap();
     let f = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
 
-    let nodes = <Vec<NodeRef> as FieldValue>::read_authored(&f, "nodes")
+    let nodes = <Vec<NodeId> as FieldValue>::read_authored(&f, "nodes")
         .unwrap()
         .unwrap();
     assert_eq!(nodes.len(), 2);
     assert_eq!(nodes[0].value(), a);
-    assert!(nodes[1].is_unset());
+    assert!(nodes[1].is_nil());
 
     let assets = <Vec<AssetRef<TestAsset>> as FieldValue>::read_authored(&f, "assets")
         .unwrap()
@@ -401,11 +401,11 @@ fn reference_lists_read_and_report_like_their_scalars() {
     assert_eq!(assets.len(), 1);
     assert_eq!(assets[0].id().value(), b);
 
-    let err = <Vec<NodeRef> as FieldValue>::read_authored(&f, "broken").unwrap_err();
+    let err = <Vec<NodeId> as FieldValue>::read_authored(&f, "broken").unwrap_err();
     assert!(matches!(
         err,
         AuthoredFieldError::TypeMismatch { ref field, expected, .. }
-            if field == "broken[0]" && expected == "NodeRef"
+            if field == "broken[0]" && expected == "NodeId"
     ));
 }
 

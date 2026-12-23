@@ -54,7 +54,7 @@ pub mod __private {
         EMPTY_FIELDS, EditorWindowInstances, EnableableComponent, FieldAttribute, FieldContainer, FieldElement,
         FieldKind, FieldMeta, FieldTable, FieldValue, FixedUpdateSlot, FixedUpdateSlotFallback, InspectorArgument,
         InspectorAttribute, InspectorValue, LateUpdateSlot, LateUpdateSlotFallback, LayoutClaim, MethodSlot,
-        MethodSlotFallback, NodeRef, OPTIONS_SCHEMA_BUILDERS, OnApplicationFocusGainedSlot,
+        MethodSlotFallback, NodeId, OPTIONS_SCHEMA_BUILDERS, OnApplicationFocusGainedSlot,
         OnApplicationFocusGainedSlotFallback, OnApplicationFocusLostSlot, OnApplicationFocusLostSlotFallback,
         OnApplicationQuitSlot, OnApplicationQuitSlotFallback, OnApplicationResumedSlot,
         OnApplicationResumedSlotFallback, OnApplicationSuspendedSlot, OnApplicationSuspendedSlotFallback,

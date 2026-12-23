@@ -23,7 +23,7 @@ use acacia_physics3d::Rigidbody3D;
 use acacia_physics3d::events::CollisionEvent3D;
 #[cfg(feature = "acacia-physics3d")]
 use acacia_script_rs::script::Events;
-use acacia_script_rs::script::{NodeRef, OnDestroy, ScriptCtx, Update, data, script};
+use acacia_script_rs::script::{NodeId, OnDestroy, ScriptCtx, Update, data, script};
 
 /// The fixture identities, as the derives spell them: `<crate>::<Type>`.
 pub(super) const TICKER: &str = "acacia_runtime::Ticker";
@@ -120,7 +120,7 @@ struct Ticker {
     label: String,
     /// A node reference field (authored node UUID).
     #[field]
-    target: NodeRef,
+    target: NodeId,
     /// Non-`#[field]` internal state; bumped each update, absent from the record.
     ticks: u32,
 }
@@ -164,7 +164,7 @@ struct Trail {
     #[field]
     tags: Vec<String>,
     #[field]
-    targets: Vec<NodeRef>,
+    targets: Vec<NodeId>,
 }
 
 impl Default for Trail {

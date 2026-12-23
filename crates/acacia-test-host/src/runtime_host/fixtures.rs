@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::{IncludeInactive, Name, World};
 use acacia_runtime::AppBootInfo;
-use acacia_script_host::reference::NodeRef;
+use acacia_script_host::reference::NodeId;
 #[cfg(any(test, feature = "managed"))]
 use acacia_test::TestDescriptor;
 use acacia_test::{FailureKind, TestFailure, TestOptions, TestPresentation};
@@ -49,7 +49,7 @@ pub(crate) fn collect_managed_logs() -> acacia_app::console_plugin::LogReceiverR
     acacia_app::console_plugin::LogReceiverResource(acacia_script_cs::ffi::debug::init_log_collector())
 }
 
-pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
+pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeId> {
     let mut nodes = Vec::new();
     world.for_each_component::<Name>(IncludeInactive, |entity, name| {
         if let Some(id) = world.get_entity_id(entity) {
@@ -58,7 +58,7 @@ pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
     });
     acacia_test::fixture_aliases(nodes)
         .into_iter()
-        .map(|(alias, id)| (alias, NodeRef::from_uuid(id)))
+        .map(|(alias, id)| (alias, NodeId::new(id)))
         .collect()
 }
 

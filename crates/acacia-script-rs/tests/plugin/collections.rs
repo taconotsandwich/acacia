@@ -12,7 +12,7 @@ use acacia_script_host::{
     export::AuthoredFieldError, export::AuthoredScriptFields, export::CaptureScriptFields, export::DeserializeFields,
 };
 use acacia_script_manifest::FieldContainer;
-use acacia_script_rs::script::{NodeRef, script, serializable};
+use acacia_script_rs::script::{NodeId, script, serializable};
 
 use super::{derived, load};
 
@@ -52,7 +52,7 @@ struct Inventory {
     #[field]
     cells: BTreeMap<Cell, String>,
     #[field]
-    doors: BTreeMap<String, NodeRef>,
+    doors: BTreeMap<String, NodeId>,
 }
 
 fn authored(entries: &[(&str, Value)]) -> AuthoredScriptFields {

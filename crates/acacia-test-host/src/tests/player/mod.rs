@@ -16,8 +16,8 @@ fn ambiguous_names_do_not_hide_stable_node_aliases() {
     world.add_component(misleading, Name(id.to_string()));
     let aliases = boot::aliases(&world);
     assert!(!aliases.contains_key("duplicate"));
-    assert_eq!(aliases[&id.to_string()], NodeRef::from_uuid(id));
-    assert_eq!(aliases[&second_id.to_string()], NodeRef::from_uuid(second_id));
+    assert_eq!(aliases[&id.to_string()], NodeId::new(id));
+    assert_eq!(aliases[&second_id.to_string()], NodeId::new(second_id));
 }
 
 #[test]

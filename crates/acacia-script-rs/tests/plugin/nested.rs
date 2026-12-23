@@ -10,7 +10,7 @@ use acacia_script_host::{
     export::AuthoredFieldError, export::AuthoredScriptFields, export::CaptureScriptFields, export::DeserializeFields,
 };
 use acacia_script_manifest::FieldContainer;
-use acacia_script_rs::script::{NodeRef, script, serializable};
+use acacia_script_rs::script::{NodeId, script, serializable};
 
 use super::{derived, id_of, load};
 
@@ -51,7 +51,7 @@ struct Squad {
     #[field]
     moods: Vec<Mood>,
     #[field]
-    targets: Vec<NodeRef>,
+    targets: Vec<NodeId>,
 }
 
 fn authored(entries: &[(&str, Value)]) -> AuthoredScriptFields {

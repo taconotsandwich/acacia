@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path};
 
 use acacia_editor_play::PlayError;
 use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings};
-use acacia_script_host::reference::NodeRef;
+use acacia_script_host::reference::NodeId;
 use uuid::Uuid;
 
 pub(super) fn empty() -> NodeFile {
@@ -36,10 +36,10 @@ pub(super) fn load(project_root: &Path, path: &str) -> Result<NodeFile, PlayErro
     toml::from_str(&text).map_err(|error| PlayError::backend(format!("parse fixture {}: {error}", path.display())))
 }
 
-pub(super) fn aliases(world: &NodeFile) -> BTreeMap<String, NodeRef> {
+pub(super) fn aliases(world: &NodeFile) -> BTreeMap<String, NodeId> {
     acacia_test::fixture_aliases(world.nodes.iter().map(|node| (node.id, node.name.to_string())))
         .into_iter()
-        .map(|(alias, id)| (alias, NodeRef::from_uuid(id)))
+        .map(|(alias, id)| (alias, NodeId::new(id)))
         .collect()
 }
 

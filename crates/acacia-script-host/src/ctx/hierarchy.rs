@@ -14,14 +14,14 @@ use acacia_ecs::{Children, Entity, Name, Parent, WorldAccess};
 
 use super::ScriptCtx;
 use crate::access::read_component;
-use crate::reference::{NodePath, NodeRef};
+use crate::reference::{NodeId, NodePath};
 
 impl ScriptCtx<'_> {
-    /// Resolve an authored [`NodeRef`] to its live [`Entity`], or `None` when the
-    /// reference is [unset](NodeRef::is_unset) or its target node is not present
+    /// Resolve an authored [`NodeId`] to its live [`Entity`], or `None` when the
+    /// id is [nil](NodeId::is_nil) or its node is not present
     /// in the world (never loaded, or already destroyed).
     ///
-    /// A `NodeRef` stores the target node's authored UUID; the world assigns each
+    /// A `NodeId` stores the target node's authored UUID; the world assigns each
     /// loaded node that same UUID (`assign_specific_id`), so this is a direct
     /// lookup through the world's authored-id -> entity map. It is the runtime
     /// half of the reference field: the editor writes the target's UUID at author
@@ -34,11 +34,11 @@ impl ScriptCtx<'_> {
     /// `world_structural_allocation_read`, which the scheduler serializes
     /// against every such writer - so reading the map during a parallel window
     /// is sound too.
-    pub fn resolve_node(&self, node_ref: NodeRef) -> Option<Entity> {
-        if node_ref.is_unset() {
+    pub fn resolve_node(&self, node: NodeId) -> Option<Entity> {
+        if node.is_nil() {
             return None;
         }
-        self.world_access().lookup_by_id(node_ref.value())
+        self.world_access().lookup_by_id(node.value())
     }
 
     /// The parent of `node`, or `None` if it is a root (or dead).
