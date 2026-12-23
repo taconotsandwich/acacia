@@ -1,4 +1,5 @@
 use super::*;
+use acacia_mesh::Mesh;
 
 pub(super) struct CollectionResources<'a> {
     pub gpu: &'a GpuDevice,
@@ -38,6 +39,57 @@ pub(super) struct MeshLod {
     /// The `LodCrossfade` factor: how far the entity has faded toward
     /// `level + 1`.
     pub crossfade: f32,
+}
+
+/// The mesh a skinned entity draws: a LOD level of its base mesh, or the
+/// base mesh itself.
+struct SkinnedLevel<'a> {
+    mesh: Arc<Mesh>,
+    /// For a LOD level, the base vertex each of its vertices reads the
+    /// renderer's inputs from.
+    source_vertices: Option<&'a [u32]>,
+    gpu_mesh: GpuMesh,
+}
+
+/// The mesh a skinned entity with base mesh `base`, deformed by `renderer`,
+/// draws at LOD `level`: `base` at level 0, else `base`'s `lods[level - 1]`.
+/// That level's mesh needs to be uploaded and its source vertices to map it
+/// onto `base` for `renderer` ([`SkinnedMeshGpuStore::maps_level`]); until
+/// then, and without LOD meshes, the entity draws `base`.
+fn skinned_level<'a>(
+    res: &mut CollectionResources<'_>,
+    mesh_filter: &MeshFilter,
+    renderer: &SkinnedMeshRenderer,
+    base: &'a Arc<Mesh>,
+    level: u8,
+) -> Option<SkinnedLevel<'a>> {
+    let selected = mesh_filter.lod_mesh(level);
+    if selected.id() != mesh_filter.mesh().id()
+        && let Some(lod) = usize::from(level)
+            .checked_sub(1)
+            .and_then(|index| acacia_mesh::engine::lods(base).get(index))
+        && let Some(mesh) = selected.get()
+        && SkinnedMeshGpuStore::maps_level(renderer, base, &mesh, &lod.source_vertices)
+        && let Some(gpu_mesh) = res
+            .mesh_gpu_store
+            .get_or_upload(selected, res.gpu, res.buffers)
+            .cloned()
+    {
+        return Some(SkinnedLevel {
+            mesh,
+            source_vertices: Some(&lod.source_vertices),
+            gpu_mesh,
+        });
+    }
+    let gpu_mesh = res
+        .mesh_gpu_store
+        .get_or_upload(mesh_filter.mesh(), res.gpu, res.buffers)
+        .cloned()?;
+    Some(SkinnedLevel {
+        mesh: Arc::clone(base),
+        source_vertices: None,
+        gpu_mesh,
+    })
 }
 
 /// The next coarser LOD level of a crossfading mesh, drawn over the
@@ -322,6 +374,8 @@ pub(super) fn collect_mesh_entity(
     );
 }
 
+/// Collects a skinned entity's draw at LOD `lod_level`. Its deformed
+/// vertices belong to one level, so it never crossfades between levels.
 pub(super) fn collect_skinned_entity(
     res: &mut CollectionResources<'_>,
     table: &InstanceTable,
@@ -329,6 +383,7 @@ pub(super) fn collect_skinned_entity(
     live_skinned_entities: &mut HashSet<Entity>,
     skinned_renderer: &SkinnedMeshRenderer,
     input: MeshCollectInput<'_>,
+    lod_level: u8,
 ) {
     let Some(slot) = table.slot_of(input.entity) else {
         return;
@@ -352,30 +407,28 @@ pub(super) fn collect_skinned_entity(
         return;
     };
 
-    let Some(mesh) = input.mesh_filter.mesh().get() else {
+    let Some(base) = input.mesh_filter.mesh().get() else {
         return;
     };
     let (bounds_center, bounds_radius) =
-        render_bounding_sphere(&mesh.bounds(), input.transform, Some(skinned_renderer));
-    let Some(gpu_mesh) = res
-        .mesh_gpu_store
-        .get_or_upload(input.mesh_filter.mesh(), res.gpu, res.buffers)
-        .cloned()
-    else {
+        render_bounding_sphere(&base.bounds(), input.transform, Some(skinned_renderer));
+    let Some(level) = skinned_level(res, input.mesh_filter, skinned_renderer, &base, lod_level) else {
         return;
     };
     let skinned_vertex_buffer = if let Some(prepared) = skinned_gpu_store.get_current(
         input.entity,
-        &mesh,
+        &level.mesh,
         acacia_render3d::engine::skinned_mesh_geometry_revision(skinned_renderer),
     ) {
         prepared
     } else {
         let Some(prepared) = skinned_gpu_store.prepare(
             input.entity,
-            Arc::clone(&mesh),
+            &base,
+            Arc::clone(&level.mesh),
+            level.source_vertices,
             skinned_renderer,
-            gpu_mesh.vertex_buffer,
+            level.gpu_mesh.vertex_buffer,
             res.gpu,
             res.buffers,
             res.uploads,
@@ -398,7 +451,7 @@ pub(super) fn collect_skinned_entity(
         entity_index: input.entity.index(),
         meta: input.renderer.into(),
         prepared,
-        gpu_mesh,
+        gpu_mesh: level.gpu_mesh,
         vertex_buffer_override: Some(skinned_vertex_buffer),
         previous_vertex_buffer,
         moving,
@@ -406,7 +459,7 @@ pub(super) fn collect_skinned_entity(
         bounds_center,
         bounds_radius,
         slot,
-        crossfade: input.crossfade,
+        crossfade: false,
         visible: input.visible,
         draw_lists: res.draw_lists,
         shadow_casters: input.shadow_casters,

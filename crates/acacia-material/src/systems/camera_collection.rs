@@ -147,7 +147,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 {
                     continue;
                 }
-                let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
+                let lod_level = world.get_component::<LodIndex>(entity).map_or(0, |l| l.0);
                 collect_skinned_entity(
                     &mut res,
                     &table,
@@ -160,10 +160,11 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                         transform: &transform,
                         mesh_filter: &mesh_filter,
                         renderer: &renderer,
-                        crossfade,
+                        crossfade: false,
                         visible: true,
                         shadow_casters: None,
                     },
+                    lod_level,
                 );
             }
             store.cleanup_stale(&live_skinned_entities, res.buffers);

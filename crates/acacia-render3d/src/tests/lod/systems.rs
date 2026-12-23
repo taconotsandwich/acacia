@@ -497,6 +497,31 @@ fn lod_select_uses_the_mesh_lod_thresholds() {
 }
 
 #[test]
+fn lod_select_switches_skinned_levels_without_a_crossfade() {
+    let thresholds = [0.4, 0.15];
+    let select = |distance: f32| {
+        let mut world = make_lod_world();
+        world.register_component::<crate::SkinnedMeshRenderer>("SkinnedMeshRenderer");
+        insert_frame_target(&mut world, 1920, 1080);
+        spawn_test_camera(&mut world);
+        let mesh = make_unit_mesh_handle_with_thresholds(&thresholds);
+        let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, -distance), mesh, 2);
+        world.add_component(entity, crate::SkinnedMeshRenderer::default());
+        run_lod_select(&mut world);
+        let level = world.get_component::<LodIndex>(entity).expect("LodIndex is written").0;
+        let crossfade = world
+            .get_component::<LodCrossfade>(entity)
+            .expect("LodCrossfade is written")
+            .0;
+        (level, crossfade)
+    };
+
+    // Inside the band a mesh would be halfway through its crossfade.
+    assert_eq!(select(3f32.sqrt() * 1080.0 / 432.0), (0, 0.0));
+    assert_eq!(select(6.0), (1, 0.0));
+}
+
+#[test]
 fn lod_select_uses_geometric_thresholds_without_mesh_lod_thresholds() {
     // ~312 px stays above the geometric 256 px band; ~234 px falls below it.
     assert_eq!(select_unit_mesh_lod(&[], 2, 6.0), (0, 0.0));

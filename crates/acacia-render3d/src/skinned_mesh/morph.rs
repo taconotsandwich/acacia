@@ -93,6 +93,43 @@ impl MorphTargetSet {
         (min.is_finite() && max.is_finite() && magnitude.is_finite() && magnitude >= 0.0).then(|| Aabb3D::new(min, max))
     }
 
+    /// These targets for a LOD level whose vertex `i` is base vertex
+    /// `source_vertices[i]`, in the same target order. A base vertex past
+    /// `vertex_count` or past a target's deltas has no delta, as the kernel
+    /// reads none for it.
+    pub(super) fn for_level(&self, source_vertices: &[u32]) -> Self {
+        let vertex_count = self.vertex_count() as usize;
+        let gather = |deltas: &[[f32; 3]]| -> Vec<[f32; 3]> {
+            if deltas.is_empty() {
+                return Vec::new();
+            }
+            source_vertices
+                .iter()
+                .map(|&source| {
+                    let source = source as usize;
+                    if source < vertex_count {
+                        deltas.get(source).copied().unwrap_or_default()
+                    } else {
+                        [0.0; 3]
+                    }
+                })
+                .collect()
+        };
+        let targets = (0..self.target_count())
+            .map(|index| {
+                let deltas = self.target(index);
+                LevelTarget {
+                    positions: gather(deltas.positions),
+                    normals: gather(deltas.normals),
+                }
+            })
+            .collect();
+        Self::new(Arc::new(LevelTargets {
+            vertex_count: source_vertices.len() as u32,
+            targets,
+        }))
+    }
+
     /// Every target's deltas as [`MORPH_DELTA_WORDS`] words per vertex, target
     /// after target. Short targets are zero-filled and long ones truncated.
     pub(super) fn delta_words(&self) -> Option<Vec<u32>> {
@@ -124,6 +161,36 @@ impl std::fmt::Debug for MorphTargetSet {
             .field("vertex_count", &self.vertex_count())
             .field("target_count", &self.target_count())
             .finish()
+    }
+}
+
+/// A morph asset's position and normal deltas gathered onto a LOD level.
+struct LevelTargets {
+    vertex_count: u32,
+    targets: Vec<LevelTarget>,
+}
+
+/// One target's deltas for each vertex of a LOD level.
+struct LevelTarget {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+}
+
+impl MorphTargetSource for LevelTargets {
+    fn vertex_count(&self) -> u32 {
+        self.vertex_count
+    }
+
+    fn target_count(&self) -> usize {
+        self.targets.len()
+    }
+
+    fn target(&self, index: usize) -> MorphTargetDeltas<'_> {
+        let target = &self.targets[index];
+        MorphTargetDeltas {
+            positions: &target.positions,
+            normals: &target.normals,
+        }
     }
 }
 
