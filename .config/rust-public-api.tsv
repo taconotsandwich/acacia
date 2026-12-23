@@ -5043,6 +5043,8 @@ acacia-input	Acacia.Engine	enum	TouchPhase			script
 acacia-input	Acacia.Engine	field	ActionEvent	action		script
 acacia-input	Acacia.Engine	field	ActionEvent	device		script
 acacia-input	Acacia.Engine	field	ActionEvent	event		script
+acacia-input	Acacia.Engine	field	ActionEvent	frame		script
+acacia-input	Acacia.Engine	field	ActionEvent	timestamp		script
 acacia-input	Acacia.Engine	field	ActionEvent	user		script
 acacia-input	Acacia.Engine	field	ActionEvent	value		script
 acacia-input	Acacia.Engine	field	ControlScheme	name		script
@@ -5282,7 +5284,7 @@ acacia-input	Acacia.Engine	method	TouchscreenDevice	get_primary	self|fallible	sc
 acacia-input	Acacia.Engine	method	TouchscreenDevice	get_touch	self|fallible	script
 acacia-input	Acacia.Engine	method	TouchscreenDevice	is_available	self	script
 acacia-input	Acacia.Engine	method	TouchscreenDevice	touch_count	self	script
-acacia-input	Acacia.Engine	struct	ActionEvent		pub_fields=user,action,event,value,device	script
+acacia-input	Acacia.Engine	struct	ActionEvent		pub_fields=user,action,event,value,device,timestamp,frame	script
 acacia-input	Acacia.Engine	struct	ActionId			script
 acacia-input	Acacia.Engine	struct	ControlId			script
 acacia-input	Acacia.Engine	struct	ControlScheme			script

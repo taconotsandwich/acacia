@@ -153,6 +153,8 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
                 event: crate::InputActionEvent::Performed,
                 value: InputValue::Bool(true),
                 device: Some(InputDeviceId(20)),
+                timestamp: std::time::Duration::from_millis(125),
+                frame: 1,
             }]
         );
     }
