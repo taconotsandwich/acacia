@@ -42,6 +42,16 @@ fn instance_list(waiting: &[String], exits: &[InstanceExit]) -> String {
     waiting.chain(exits).collect::<Vec<_>>().join(", ")
 }
 
+impl RunError {
+    /// The end of an instance that this error is about, if there is one.
+    pub fn instance_exit(&self) -> Option<&InstanceExit> {
+        match self {
+            Self::PlanValueNeverPublished { exit, .. } | Self::PlanCompanionEnded { exit } => Some(exit),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum RunError {
     #[error(transparent)]
@@ -137,6 +147,33 @@ pub enum RunError {
         /// The project's plans, in alphabetical order.
         existing: Vec<String>,
     },
+
+    #[error("plan '{plan}' has no instance '{instance}'; its instances are: {}", .existing.join(", "))]
+    UnknownPlanInstance {
+        plan: String,
+        instance: String,
+        /// The plan's instances, in its order.
+        existing: Vec<String>,
+    },
+
+    #[error(
+        "instance '{instance}' runs on the web, and only a native instance can be replaced; replace another \
+         instance, or set its target to 'native'"
+    )]
+    PlanReplacedOnWeb { instance: String },
+
+    #[error(
+        "instance '{instance}' refers to '{{{replaced}:{key}}}', and what replaces '{replaced}' publishes nothing; \
+         replace another instance, or remove the reference"
+    )]
+    PlanReplacedReference {
+        instance: String,
+        replaced: String,
+        key: String,
+    },
+
+    #[error("{exit} before the game beside it did")]
+    PlanCompanionEnded { exit: InstanceExit },
 
     #[error(
         "instance '{instance}' is a headless native client, and `acacia run --plan` starts a native client only \

@@ -14,6 +14,7 @@ use acacia_web_bundle_server::HeadlessBrowserError;
 use super::browser::launch_query;
 use crate::error::RunError;
 
+pub(super) mod companions;
 pub(super) mod supervisor;
 
 /// The launch value that names the world a game starts in.
@@ -189,27 +190,42 @@ fn by_launch_key(
         .collect()
 }
 
+/// What builds made for each pair of role and target.
+#[derive(Default)]
+struct Products(Vec<((RuntimeRole, InstanceTarget), PathBuf)>);
+
+impl Products {
+    /// What `instance` runs, which `build` makes for the first one of its role
+    /// and target.
+    fn of(
+        &mut self,
+        instance: &ResolvedInstance,
+        build: impl FnOnce(RuntimeRole, InstanceTarget) -> Result<PathBuf, RunError>,
+    ) -> Result<PathBuf, RunError> {
+        let game = (instance.role(), instance.target());
+        if let Some((_, product)) = self.0.iter().find(|(of, _)| *of == game) {
+            return Ok(product.clone());
+        }
+        let product = build(game.0, game.1)?;
+        self.0.push((game, product.clone()));
+        Ok(product)
+    }
+}
+
 /// Every instance of `plan` with what it runs, which `build` makes once for
 /// each pair of role and target the plan uses.
 pub(super) fn build_roles(
     plan: &ResolvedPlan,
     mut build: impl FnMut(RuntimeRole, InstanceTarget) -> Result<PathBuf, RunError>,
 ) -> Result<Vec<InstanceLaunch<'_>>, RunError> {
-    let mut built: Vec<((RuntimeRole, InstanceTarget), PathBuf)> = Vec::new();
-    let mut launches = Vec::new();
-    for instance in plan.instances() {
-        let game = (instance.role(), instance.target());
-        let product = match built.iter().find(|(of, _)| *of == game) {
-            Some((_, product)) => product.clone(),
-            None => {
-                let product = build(game.0, game.1)?;
-                built.push((game, product.clone()));
-                product
-            }
-        };
-        launches.push(InstanceLaunch { instance, product });
-    }
-    Ok(launches)
+    let mut products = Products::default();
+    plan.instances()
+        .iter()
+        .map(|instance| {
+            let product = products.of(instance, &mut build)?;
+            Ok(InstanceLaunch { instance, product })
+        })
+        .collect()
 }
 
 #[cfg(test)]

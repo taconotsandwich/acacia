@@ -9,22 +9,23 @@ use std::{
     process::{Command, ExitStatus, Stdio},
     sync::{
         Arc,
-        atomic::AtomicBool,
-        mpsc::{Receiver, SyncSender, sync_channel},
+        atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, Sender, SyncSender, sync_channel},
     },
     thread,
     time::{Duration, Instant},
 };
 
 use acacia_app::engine::PublishedValue;
-use acacia_project::play_plan::{InstanceView, ReferenceSource};
+use acacia_project::play_plan::{InstanceView, ReferenceSource, ResolvedInstance};
 use acacia_web_bundle_server::{
     HeadlessBrowser, PageConsole, PageConsoleLevel, WebBundleRoutes, WebBundleServer, WebBundleServerOptions,
 };
 
 use super::{
-    INSTANCE_NAME, InstanceLaunch, Published, Session, environment, is_page_in_window, is_web, missing_references,
-    page_query, page_session,
+    INSTANCE_NAME, InstanceLaunch, Published, Session,
+    companions::{Caller, CompanionEvent},
+    environment, is_page_in_window, is_web, missing_references, page_query, page_session,
 };
 use crate::{
     error::{InstanceExit, RunError},
@@ -44,13 +45,18 @@ const LINE_QUEUE: usize = 1024;
 /// Starts the program that opens the page at an address.
 type OpenPage<'a> = &'a dyn Fn(&str) -> Result<PageOpener, RunError>;
 
+/// Takes each line that an instance prints, or that the run says about it.
+trait ShowLine {
+    fn show(&mut self, stream: Stream, instance: &str, text: &str) -> io::Result<()>;
+}
+
 /// Where the run shows what its instances print.
 pub(in crate::run) struct Output<'a> {
     pub(in crate::run) stdout: &'a mut dyn Write,
     pub(in crate::run) stderr: &'a mut dyn Write,
 }
 
-impl Output<'_> {
+impl ShowLine for Output<'_> {
     fn show(&mut self, stream: Stream, instance: &str, text: &str) -> io::Result<()> {
         let output = match stream {
             Stream::Stdout => &mut self.stdout,
@@ -58,6 +64,18 @@ impl Output<'_> {
         };
         output.write_all(format!("[{instance}] {text}\n").as_bytes())?;
         output.flush()
+    }
+}
+
+/// The caller takes the lines when it wants them, so it never holds an
+/// instance up. Once it is gone, nobody reads them.
+impl ShowLine for Sender<CompanionEvent> {
+    fn show(&mut self, _: Stream, instance: &str, text: &str) -> io::Result<()> {
+        let _ = self.send(CompanionEvent::Line {
+            instance: instance.to_owned(),
+            text: text.to_owned(),
+        });
+        Ok(())
     }
 }
 
@@ -159,12 +177,15 @@ impl Pages {
 
 struct Supervisor<'plan, 'output> {
     instances: Vec<Instance<'plan>>,
+    /// The instance whose game the caller runs itself, while it waits for its
+    /// launch values.
+    replaced: Option<&'plan ResolvedInstance>,
     pages: Option<Pages>,
     open_page: OpenPage<'plan>,
     headless_browser: Option<&'plan Path>,
     session: Session,
     published: Published,
-    output: Output<'output>,
+    output: &'output mut dyn ShowLine,
     /// Cloned for each reading thread; the one here keeps `events` open while
     /// no instance runs.
     sender: SyncSender<StreamEvent>,
@@ -186,38 +207,77 @@ pub(in crate::run) fn supervise<'a>(
     smoke: Option<Duration>,
     cancellation: &AtomicBool,
     server_shutdown: Duration,
-    output: Output<'_>,
+    mut output: Output<'_>,
 ) -> Result<(), RunError> {
-    let pages = Pages::serve(launches)?;
-    let (sender, events) = sync_channel(LINE_QUEUE);
-    let mut supervisor = Supervisor {
-        instances: launches
-            .iter()
-            .map(|launch| Instance {
-                launch,
-                state: State::Waiting,
-                open_streams: 0,
-                query: String::new(),
-                lost_lines: false,
-            })
-            .collect(),
-        session: pages.as_ref().map_or_else(Session::new, |pages| {
-            page_session(format!("http://{}", pages.server.address()))
-        }),
-        pages,
-        open_page,
-        headless_browser,
-        published: Published::new(),
-        output,
-        sender,
-        events,
-    };
+    let mut supervisor = Supervisor::new(launches, None, open_page, headless_browser, &mut output)?;
     let ended = supervisor.run(smoke, cancellation);
     supervisor.stop(server_shutdown);
     ended
 }
 
-impl Supervisor<'_, '_> {
+/// Run the instances beside `replaced`, whose game `caller` runs itself, until
+/// it stops them or one ends that its game needs, and tell it what happens.
+/// They end as those of [`supervise`] do.
+pub(super) fn accompany<'a>(
+    launches: &'a [InstanceLaunch<'a>],
+    replaced: &'a ResolvedInstance,
+    open_page: OpenPage<'a>,
+    headless_browser: Option<&'a Path>,
+    server_shutdown: Duration,
+    caller: &Caller,
+) {
+    let tell_end = |error| {
+        let _ = caller.events.send(CompanionEvent::Ended(error));
+    };
+    let mut output = caller.events.clone();
+    match Supervisor::new(launches, Some(replaced), open_page, headless_browser, &mut output) {
+        Ok(mut supervisor) => {
+            if let Err(error) = supervisor.accompany(caller) {
+                tell_end(error);
+            }
+            supervisor.stop(server_shutdown);
+        }
+        Err(error) => tell_end(error),
+    }
+}
+
+impl<'plan, 'output> Supervisor<'plan, 'output> {
+    /// A supervisor of `launches`, none of them started yet, with the server of
+    /// their pages.
+    fn new(
+        launches: &'plan [InstanceLaunch<'plan>],
+        replaced: Option<&'plan ResolvedInstance>,
+        open_page: OpenPage<'plan>,
+        headless_browser: Option<&'plan Path>,
+        output: &'output mut dyn ShowLine,
+    ) -> Result<Self, RunError> {
+        let pages = Pages::serve(launches)?;
+        let (sender, events) = sync_channel(LINE_QUEUE);
+        Ok(Self {
+            instances: launches
+                .iter()
+                .map(|launch| Instance {
+                    launch,
+                    state: State::Waiting,
+                    open_streams: 0,
+                    query: String::new(),
+                    lost_lines: false,
+                })
+                .collect(),
+            replaced,
+            session: pages.as_ref().map_or_else(Session::new, |pages| {
+                page_session(format!("http://{}", pages.server.address()))
+            }),
+            pages,
+            open_page,
+            headless_browser,
+            published: Published::new(),
+            output,
+            sender,
+            events,
+        })
+    }
+
     fn run(&mut self, smoke: Option<Duration>, cancellation: &AtomicBool) -> Result<(), RunError> {
         check_cancellation(cancellation)?;
         self.announce_waiting()?;
@@ -228,10 +288,7 @@ impl Supervisor<'_, '_> {
             let wait = smoke_end.map_or(CANCELLATION_POLL, |end| {
                 end.saturating_duration_since(Instant::now()).min(CANCELLATION_POLL)
             });
-            self.take_output(wait)?;
-            self.start_ready()?;
-            self.check_openers()?;
-            let plan_ended = self.settle_exits()?;
+            let plan_ended = self.advance(wait)?;
             match smoke_end {
                 Some(end) if plan_ended || Instant::now() >= end => return self.smoke_outcome(),
                 None if plan_ended => return self.outcome(),
@@ -240,9 +297,75 @@ impl Supervisor<'_, '_> {
         }
     }
 
+    /// Run the instances until `caller` stops them, and hand it the launch
+    /// values of the replaced one once each has a value.
+    fn accompany(&mut self, caller: &Caller) -> Result<(), RunError> {
+        self.announce_waiting()?;
+        self.start_ready()?;
+        let mut asked = false;
+        while !caller.stopped.load(Ordering::Acquire) {
+            asked |= caller.settle.swap(false, Ordering::AcqRel);
+            self.hand_over_values(&caller.events)?;
+            self.advance(CANCELLATION_POLL)?;
+            self.check_needed()?;
+            if asked && !self.drains() {
+                asked = false;
+                let _ = caller.events.send(CompanionEvent::Settled);
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the last output of an instance that ended is still waited for.
+    fn drains(&self) -> bool {
+        self.instances
+            .iter()
+            .any(|instance| matches!(instance.state, State::Draining { .. }))
+    }
+
+    fn hand_over_values(&mut self, events: &Sender<CompanionEvent>) -> Result<(), RunError> {
+        if let Some(replaced) = self.replaced
+            && let Ok(values) = replaced.launch_values(&self.published, &self.session)
+        {
+            let environment = environment(replaced, values)?;
+            self.replaced = None;
+            let _ = events.send(CompanionEvent::Ready { environment });
+        }
+        Ok(())
+    }
+
+    /// Fail once an instance ended that the caller's game needs: one that
+    /// failed, or an essential one.
+    fn check_needed(&self) -> Result<(), RunError> {
+        let needed = self.instances.iter().find_map(|instance| match instance.state {
+            State::Ended(status) if !status.success() || instance.launch.instance.essential() => instance.exit(),
+            _ => None,
+        });
+        needed.map_or(Ok(()), |exit| Err(RunError::PlanCompanionEnded { exit }))
+    }
+
+    /// Show what the instances print within `wait`, start those that became
+    /// ready, and take note of the exits. Whether the plan ended with them.
+    fn advance(&mut self, wait: Duration) -> Result<bool, RunError> {
+        self.take_output(wait)?;
+        self.start_ready()?;
+        self.check_openers()?;
+        self.settle_exits()
+    }
+
+    /// Every instance that waits for a value, the replaced one among them.
+    fn waiting(&self) -> Vec<&'plan ResolvedInstance> {
+        self.instances
+            .iter()
+            .filter(|instance| matches!(instance.state, State::Waiting))
+            .map(|instance| instance.launch.instance)
+            .chain(self.replaced)
+            .collect()
+    }
+
     fn announce_waiting(&mut self) -> io::Result<()> {
-        for instance in &self.instances {
-            let (missing, _) = missing_references(instance.launch.instance, &self.published, &self.session);
+        for instance in self.waiting() {
+            let (missing, _) = missing_references(instance, &self.published, &self.session);
             let awaited: Vec<String> = missing
                 .into_iter()
                 .filter_map(|reference| match reference.source {
@@ -428,11 +551,8 @@ impl Supervisor<'_, '_> {
     /// publish.
     fn check_awaited(&self, ended: usize, status: ExitStatus) -> Result<(), RunError> {
         let ended = self.instances[ended].name();
-        for waiting in &self.instances {
-            if !matches!(waiting.state, State::Waiting) {
-                continue;
-            }
-            let (missing, _) = missing_references(waiting.launch.instance, &self.published, &self.session);
+        for waiting in self.waiting() {
+            let (missing, _) = missing_references(waiting, &self.published, &self.session);
             for reference in missing {
                 if matches!(&reference.source, ReferenceSource::Instance(name) if name == ended) {
                     return Err(RunError::PlanValueNeverPublished {
@@ -467,9 +587,8 @@ impl Supervisor<'_, '_> {
     fn smoke_outcome(&self) -> Result<(), RunError> {
         let exits: Vec<InstanceExit> = self.exits().collect();
         let waiting: Vec<String> = self
-            .instances
+            .waiting()
             .iter()
-            .filter(|instance| matches!(instance.state, State::Waiting))
             .map(|instance| instance.name().to_owned())
             .collect();
         if exits.is_empty() && waiting.is_empty() {

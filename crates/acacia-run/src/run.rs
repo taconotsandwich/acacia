@@ -38,6 +38,8 @@ mod plan;
 mod web;
 mod web_relay;
 
+pub use plan::companions::{CompanionEvent, CompanionLaunch, CompanionPlan, Companions, GameBuilds};
+
 use android::run_android;
 use ios::run_ios_simulator;
 #[cfg(test)]
@@ -152,12 +154,8 @@ pub fn cmd_run_plan(
     let smoke = smoke_duration(smoke_seconds)?;
     let plan = plan::resolve_plan(&ProjectManifest::load(project_dir)?, plan)?;
     let headless_browser = plan::headless_browser(&plan, HeadlessBrowser::locate)?;
-    let launches = plan::build_roles(&plan, |role, runs_on| match (role, runs_on) {
-        (RuntimeRole::Client, InstanceTarget::Web) => web::build_bundle(project_dir, profile, &cancellation),
-        (RuntimeRole::Client, InstanceTarget::Native) => {
-            desktop::build_player(project_dir, profile, target, &cancellation)
-        }
-        (RuntimeRole::Server, _) => build_server(project_dir, profile, target, overrides.clone(), &cancellation),
+    let launches = plan::build_roles(&plan, |role, runs_on| {
+        build_game(project_dir, profile, target, &overrides, &cancellation, role, runs_on)
     })?;
     let output = plan::supervisor::Output {
         stdout: &mut io::stdout(),
@@ -172,6 +170,26 @@ pub fn cmd_run_plan(
         SERVER_SHUTDOWN,
         output,
     )
+}
+
+/// Build what the instances of a plan with this role and target run: an
+/// executable of `target`, which names this host, or a Web bundle.
+fn build_game(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    overrides: &EnvOverrides,
+    cancellation: &Arc<AtomicBool>,
+    role: RuntimeRole,
+    runs_on: InstanceTarget,
+) -> Result<PathBuf, RunError> {
+    match (role, runs_on) {
+        (RuntimeRole::Client, InstanceTarget::Web) => web::build_bundle(project_dir, profile, cancellation),
+        (RuntimeRole::Client, InstanceTarget::Native) => {
+            desktop::build_player(project_dir, profile, target, cancellation)
+        }
+        (RuntimeRole::Server, _) => build_server(project_dir, profile, target, overrides.clone(), cancellation),
+    }
 }
 
 /// Build the server of `target`, until the run is cancelled, and find its
