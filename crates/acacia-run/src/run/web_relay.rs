@@ -21,7 +21,8 @@ use super::browser::launch_query;
 use crate::error::RunError;
 use crate::run::RunInspectConfig;
 
-/// The path at which the relay takes the WebSocket of the player's page.
+/// The path at which the relay takes the WebSocket of the player's page, with
+/// the relay's player secret as one more segment.
 const PLAYER_PATH: &str = "/__acacia/inspect/player";
 const POLL_TICK: Duration = Duration::from_millis(15);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -171,11 +172,15 @@ fn lock(hub: &Mutex<RelayHub>) -> MutexGuard<'_, RelayHub> {
     hub.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Hosts an authenticated WebSocket relay between the browser WASM player (`/__acacia/inspect/player`)
+/// Hosts an authenticated WebSocket relay between the browser WASM player (`/__acacia/inspect/player/<secret>`)
 /// and native `RemoteInspectionClient` callers connecting over TCP or WebSocket.
 pub(super) struct WebInspectRelay {
     local_addr: SocketAddr,
     token: InspectToken,
+    /// The last segment of the player's path, which only the page's address
+    /// holds: whoever took the player's place would read the next
+    /// `ClientHello`, and with it the token.
+    player_secret: InspectToken,
     hub: Arc<Mutex<RelayHub>>,
     stop: Arc<AtomicBool>,
     workers: Mutex<Vec<JoinHandle<()>>>,
@@ -192,6 +197,7 @@ impl WebInspectRelay {
         let relay = Arc::new(Self {
             local_addr,
             token: config.token,
+            player_secret: InspectToken::generate(),
             hub: Arc::default(),
             stop: Arc::new(AtomicBool::new(false)),
             workers: Mutex::new(Vec::new()),
@@ -215,12 +221,25 @@ impl WebInspectRelay {
     }
 
     /// The launch values of the player's page, as the query of its address: the
-    /// path of this relay on the page's own host, and the token.
+    /// player's path of this relay on the page's own host, and the token.
     pub(super) fn player_query_suffix(&self) -> String {
         launch_query([
-            ("inspect.connect", PLAYER_PATH),
+            ("inspect.connect", self.player_path().as_str()),
             ("inspect.token", self.token.to_hex().as_str()),
         ])
+    }
+
+    fn player_path(&self) -> String {
+        format!("{PLAYER_PATH}/{}", self.player_secret.to_hex())
+    }
+
+    /// Whether `path` is the player's. The secret is compared in constant time,
+    /// so how long a wrong one takes to refuse tells nothing about it.
+    fn is_player_path(&self, path: &str) -> bool {
+        path.strip_prefix(PLAYER_PATH)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .and_then(|secret| InspectToken::from_hex(secret).ok())
+            .is_some_and(|secret| secret == self.player_secret)
     }
 
     fn handle_player_ws(self: &Arc<Self>, stream: ReplayStream) {
@@ -291,8 +310,8 @@ impl WebInspectRelay {
 impl WebBundleRoutes for WebInspectRelay {
     fn upgrade(self: Arc<Self>, path: &str, stream: ReplayStream) -> Result<(), ReplayStream> {
         match path {
-            PLAYER_PATH => self.handle_player_ws(stream),
             "/__acacia/inspect/client" => self.handle_client_ws(stream),
+            path if self.is_player_path(path) => self.handle_player_ws(stream),
             _ => return Err(stream),
         }
         Ok(())

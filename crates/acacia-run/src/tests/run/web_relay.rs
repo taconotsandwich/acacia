@@ -38,24 +38,39 @@ enum Route {
 
 const ROUTES: [Route; 3] = [Route::Tcp, Route::PortWebSocket, Route::PageWebSocket];
 
-/// A connection the way the page server hands it to the relay at `path`, and
-/// what the relay answered.
-fn upgrade_from_page(relay: &Arc<WebInspectRelay>, path: &str) -> (TcpStream, Result<(), ReplayStream>) {
+/// The two ends of a connection: ours, and theirs for the page server to offer
+/// the relay. Neither waits longer than `WAIT`, as the page server's do not.
+fn page_connection() -> (TcpStream, TcpStream) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let ours = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
-    ours.set_read_timeout(Some(WAIT)).unwrap();
     let (theirs, _) = listener.accept().unwrap();
-    (
-        ours,
-        Arc::clone(relay).upgrade(path, ReplayStream::new(Vec::new(), theirs)),
-    )
+    for stream in [&ours, &theirs] {
+        stream.set_read_timeout(Some(WAIT)).unwrap();
+        stream.set_write_timeout(Some(WAIT)).unwrap();
+    }
+    (ours, theirs)
 }
 
-/// A WebSocket through the page server's path `path`, which the relay takes.
+/// Offers the relay `theirs` the way the page server does at `path`, and says
+/// whether it took it.
+fn offer_from_page(relay: &Arc<WebInspectRelay>, path: &str, theirs: TcpStream) -> bool {
+    Arc::clone(relay)
+        .upgrade(path, ReplayStream::new(Vec::new(), theirs))
+        .is_ok()
+}
+
+/// A WebSocket that the relay takes at the page server's path `path`. The page
+/// server offers it from a thread of its own, since the relay may read the
+/// request before it answers.
 fn page_websocket(relay: &Arc<WebInspectRelay>, path: &str) -> WebSocket<TcpStream> {
-    let (stream, upgraded) = upgrade_from_page(relay, path);
-    assert!(upgraded.is_ok(), "{path}");
-    tungstenite::client(format!("ws://localhost{path}"), stream).unwrap().0
+    let (ours, theirs) = page_connection();
+    let offering = {
+        let (relay, path) = (Arc::clone(relay), path.to_owned());
+        std::thread::spawn(move || offer_from_page(&relay, &path, theirs))
+    };
+    let socket = tungstenite::client(format!("ws://localhost{path}"), ours);
+    assert!(offering.join().unwrap(), "{path}");
+    socket.unwrap().0
 }
 
 enum TestClient {
@@ -214,6 +229,67 @@ fn an_admitted_client_takes_the_place_of_the_last_and_a_refused_one_takes_none()
         let ping = encode_frame(&WireMessage::Ping { seq: 3 }).unwrap();
         assert_eq!(player.frames.recv_timeout(WAIT), Ok(ping), "{route:?}");
     }
+    relay.shutdown();
+}
+
+#[test]
+fn only_the_path_with_the_relay_secret_takes_the_player_and_the_newest_wins() {
+    let relay = relay_with(&InspectToken::generate());
+    let path = relay.player_path();
+    let secret = relay.player_secret.to_hex();
+    for refused in [
+        PLAYER_PATH.to_owned(),
+        format!("{PLAYER_PATH}/"),
+        format!("{PLAYER_PATH}{secret}"),
+        format!("{PLAYER_PATH}/{}", InspectToken::generate().to_hex()),
+        format!("{PLAYER_PATH}/{}", &secret[1..]),
+        format!("{path}/"),
+    ] {
+        let (_ours, theirs) = page_connection();
+        assert!(!offer_from_page(&relay, &refused, theirs), "{refused}");
+    }
+    assert!(lock(&relay.hub).player.is_none());
+
+    let client = Attachment::new(&relay.hub, Side::Client);
+    let frame_of = |message| encode_frame(&message).unwrap();
+    let mut older = TestClient::WebSocket(Box::new(page_websocket(&relay, &path)));
+    older.send(&WireMessage::Pong { seq: 1 });
+    assert_eq!(
+        client.frames.recv_timeout(WAIT),
+        Ok(frame_of(WireMessage::Pong { seq: 1 }))
+    );
+
+    let mut newer = TestClient::WebSocket(Box::new(page_websocket(&relay, &path)));
+    newer.send(&WireMessage::Pong { seq: 2 });
+    assert_eq!(
+        client.frames.recv_timeout(WAIT),
+        Ok(frame_of(WireMessage::Pong { seq: 2 }))
+    );
+    assert!(older.ends());
+    client.forward(frame_of(WireMessage::Ping { seq: 3 }));
+    assert_eq!(newer.recv(), WireMessage::Ping { seq: 3 });
+    relay.shutdown();
+}
+
+#[test]
+fn a_reloaded_player_gets_the_hello_of_the_admitted_client_before_its_frames() {
+    let token = InspectToken::generate();
+    let relay = relay_with(&token);
+    let path = relay.player_path();
+    let mut older = TestClient::WebSocket(Box::new(page_websocket(&relay, &path)));
+    let mut client = TestClient::connect(&relay, Route::Tcp);
+    client.send(&hello(&token));
+    assert_eq!(older.recv(), hello(&token));
+    client.send(&WireMessage::Ping { seq: 1 });
+    assert_eq!(older.recv(), WireMessage::Ping { seq: 1 });
+
+    let mut newer = TestClient::WebSocket(Box::new(page_websocket(&relay, &path)));
+    assert_eq!(newer.recv(), hello(&token));
+    assert!(older.ends());
+    client.send(&WireMessage::Ping { seq: 2 });
+    assert_eq!(newer.recv(), WireMessage::Ping { seq: 2 });
+    newer.send(&WireMessage::Pong { seq: 2 });
+    assert_eq!(client.recv(), WireMessage::Pong { seq: 2 });
     relay.shutdown();
 }
 

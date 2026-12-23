@@ -5,6 +5,9 @@ use std::time::Instant;
 
 use super::*;
 
+/// How long a test waits on a socket before it fails.
+const SOCKET_WAIT: Duration = Duration::from_secs(10);
+
 #[test]
 fn a_web_run_serves_until_it_is_cancelled() {
     #[cfg(unix)]
@@ -48,9 +51,17 @@ fn the_relay_takes_only_its_own_websocket_paths() {
     })
     .unwrap();
     let server = start_server(temp.path(), None, Some(&relay)).unwrap();
+    let player_path = page_player_path(&relay);
+    let other_secret = format!(
+        "/__acacia/inspect/player/{}",
+        acacia_inspection::InspectToken::generate().to_hex()
+    );
 
     for (path, answer) in [
-        ("/__acacia/inspect/player", "HTTP/1.1 101 "),
+        (player_path.as_str(), "HTTP/1.1 101 "),
+        ("/__acacia/inspect/player", "HTTP/1.1 404 "),
+        ("/__acacia/inspect/player/", "HTTP/1.1 404 "),
+        (other_secret.as_str(), "HTTP/1.1 404 "),
         ("/__acacia/inspect/client", "HTTP/1.1 101 "),
         ("/__acacia/inspect/other", "HTTP/1.1 404 "),
         ("/", "HTTP/1.1 200 "),
@@ -122,8 +133,28 @@ fn a_web_run_ends_when_its_page_cannot_be_opened() {
     assert!(TcpStream::connect(address).is_err());
 }
 
+/// The launch values the relay writes into the address of the player's page.
+fn page_launch_values(relay: &WebInspectRelay) -> Vec<(String, String)> {
+    relay
+        .player_query_suffix()
+        .strip_prefix('?')
+        .unwrap()
+        .split('&')
+        .map(|parameter| parameter.split_once('=').unwrap())
+        .map(|(name, value)| (name.to_owned(), value.replace("%2F", "/")))
+        .collect()
+}
+
+/// The path at which the player's page connects to the relay.
+fn page_player_path(relay: &WebInspectRelay) -> String {
+    let values = page_launch_values(relay);
+    assert_eq!(values[0].0, "inspect.connect");
+    values[0].1.clone()
+}
+
 fn request(address: std::net::SocketAddr, request: &str) -> String {
     let mut client = TcpStream::connect(address).unwrap();
+    client.set_read_timeout(Some(SOCKET_WAIT)).unwrap();
     client.write_all(request.as_bytes()).unwrap();
     client.shutdown(std::net::Shutdown::Write).unwrap();
     let mut response = String::new();
@@ -156,7 +187,19 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
         serve(server, None, Some(Duration::from_secs(4)), &AtomicBool::new(false)).unwrap();
     });
 
-    // Simulated WASM player dialing outbound to `/__acacia/inspect/player`.
+    let player_path = page_player_path(&relay);
+    let secret = player_path.strip_prefix("/__acacia/inspect/player/").unwrap();
+    assert!(InspectToken::from_hex(secret).is_ok(), "{player_path}");
+    assert_ne!(secret, token.to_hex());
+    assert_eq!(
+        page_launch_values(&relay),
+        [
+            ("inspect.connect".to_owned(), player_path.clone()),
+            ("inspect.token".to_owned(), token.to_hex()),
+        ]
+    );
+
+    // Simulated WASM player dialing outbound to the path its page names.
     let player_stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let player_stop_clone = Arc::clone(&player_stop);
     let player_token = token.clone();
@@ -164,7 +207,7 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
     let player_thread = std::thread::spawn(move || {
         let tcp = TcpStream::connect(http_addr).unwrap();
         tcp.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
-        let (mut ws, _) = tungstenite::client(format!("ws://{http_addr}/__acacia/inspect/player"), tcp).unwrap();
+        let (mut ws, _) = tungstenite::client(format!("ws://{http_addr}{player_path}"), tcp).unwrap();
         let mut authed = false;
         while !player_stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
             match ws.read() {
@@ -223,21 +266,6 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
             tcp_addr,
             token.to_hex()
         )
-    );
-    let query = relay.player_query_suffix();
-    let parameters: Vec<_> = query
-        .strip_prefix('?')
-        .unwrap()
-        .split('&')
-        .map(|parameter| parameter.split_once('=').unwrap())
-        .map(|(name, value)| (name, value.replace("%2F", "/")))
-        .collect();
-    assert_eq!(
-        parameters,
-        [
-            ("inspect.connect", "/__acacia/inspect/player".to_owned()),
-            ("inspect.token", token.to_hex()),
-        ]
     );
     let mut tcp_client = RemoteInspectionClient::connect(RemoteEndpoint::Tcp(tcp_addr), token.clone());
     assert_eq!(tcp_client.wait_connected(Duration::from_secs(3)), Ok(session));
@@ -387,6 +415,7 @@ fn the_relay_waits_out_the_handshake_before_it_takes_a_short_prefix_for_tcp() {
     .unwrap();
     let started = Instant::now();
     let mut client = TcpStream::connect(relay.local_addr()).unwrap();
+    client.set_read_timeout(Some(SOCKET_WAIT)).unwrap();
     client.write_all(b"GE").unwrap();
     client.shutdown(std::net::Shutdown::Write).unwrap();
 

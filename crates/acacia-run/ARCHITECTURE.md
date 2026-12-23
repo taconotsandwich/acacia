@@ -56,8 +56,8 @@ Package: none. Zone: tooling.
 - `InstanceLaunch`: a `ResolvedInstance` with its executable, or with the
   bundle directory of a web one.
 - `WebInspectRelay`: bridges the browser player's WebSocket at
-  `/__acacia/inspect/player` and native `RemoteInspectionClient` peers,
-  over raw TCP on the inspect address or WebSocket at
+  `/__acacia/inspect/player/<secret>` and native `RemoteInspectionClient`
+  peers, over raw TCP on the inspect address or WebSocket at
   `/__acacia/inspect/client`, between the newest player and the newest
   admitted client; one that leaves detaches only itself.
 
@@ -111,9 +111,10 @@ another waits for. A plan of pages alone runs until it is cancelled.
    published last is not missed. A descendant that left the containment can
    hold that output open, so the wait ends after `OUTPUT_GRACE`.
 9. The player has one socket and one `authenticated` flag for all clients,
-   so the relay attaches only clients that show the token, in an opening
-   `ClientHello`, or gives them `AuthRejected`. Every player gets that hello
-   first. Timeouts and `MAX_` constants bound handshakes and queues.
+   so the relay attaches only peers that show a secret, compared in constant
+   time: a player the relay's, in its path; a client the token, in an
+   opening `ClientHello`, or it gets `AuthRejected`. Every player gets that
+   hello first. Timeouts and `MAX_` constants bound handshakes and queues.
 
 ## Dependencies
 
