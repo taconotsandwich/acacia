@@ -3,7 +3,7 @@ using Acacia.Engine;
 namespace Acacia.Editor.Assets;
 
 /// <summary>Editor asset database facade.</summary>
-public static class EditorAssets
+public static partial class EditorAssets
 {
     public static IReadOnlyList<AssetFolderInfo> GetFolders(string path) =>
         EditorApi.Invoke<IReadOnlyList<AssetFolderInfo>>(

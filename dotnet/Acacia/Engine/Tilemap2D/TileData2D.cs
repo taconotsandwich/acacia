@@ -2,14 +2,16 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Tilemap2D;
 
-/// <summary>A tile grid decoded from and encoded to <see cref="TileData2DAsset"/> bytes.</summary>
+/// <summary>A tile grid, the cell data a <see cref="TileData2DAsset"/> holds.</summary>
 /// <remarks>
 /// The grid a <see cref="Tilemap2D"/> edits, with the same rules: tiles live
 /// inside <see cref="CellBounds"/>, every cell outside reads as empty, and
 /// writing a tile outside grows the bounds to hold it. Cells are
 /// <see cref="TileCell2D"/> values whose tile ids are not checked against a
 /// tileset: the data names none. Backed by a native handle; release it with
-/// <see cref="Dispose"/>.
+/// <see cref="Dispose"/>. The asset byte codec is internal to the engine
+/// and the editor, since building asset bytes is authoring; an editor
+/// script saves the grid with <c>EditorAssets.WriteTileData</c>.
 /// </remarks>
 public sealed class TileData2D : IDisposable
 {
@@ -29,7 +31,7 @@ public sealed class TileData2D : IDisposable
 
     /// <summary>Decodes <see cref="TileData2DAsset"/> bytes.</summary>
     /// <exception cref="InvalidDataException">The bytes are not a TileData2D payload.</exception>
-    public static unsafe TileData2D FromBytes(ReadOnlySpan<byte> bytes)
+    internal static unsafe TileData2D FromBytes(ReadOnlySpan<byte> bytes)
     {
         ulong handle;
         fixed (byte* ptr = bytes)
@@ -40,7 +42,7 @@ public sealed class TileData2D : IDisposable
     }
 
     /// <summary>Encodes the grid as <see cref="TileData2DAsset"/> bytes.</summary>
-    public unsafe byte[] ToBytes()
+    internal unsafe byte[] ToBytes()
     {
         ThrowIfDisposed();
         int length;

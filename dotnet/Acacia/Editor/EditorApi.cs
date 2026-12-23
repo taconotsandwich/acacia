@@ -20,17 +20,19 @@ internal static class EditorApi
         (InstalledBridge.Value as EditorHostBridge)?.NativeHost ?? throw new EditorBridgeUnavailableException();
 #endif
 
-    internal static T Invoke<T>(string api, params EditorApiArgument[] arguments)
-    {
-        var bridge = InstalledBridge.Value ?? throw new EditorBridgeUnavailableException();
-        return bridge.Invoke<T>(api, ToArgumentDictionary(arguments));
-    }
+    internal static T Invoke<T>(string api, params EditorApiArgument[] arguments) =>
+        Bridge.Invoke<T>(api, ToArgumentDictionary(arguments));
 
-    internal static void Invoke(string api, params EditorApiArgument[] arguments)
-    {
-        var bridge = InstalledBridge.Value ?? throw new EditorBridgeUnavailableException();
-        bridge.Invoke(api, ToArgumentDictionary(arguments));
-    }
+    internal static void Invoke(string api, params EditorApiArgument[] arguments) =>
+        Bridge.Invoke(api, ToArgumentDictionary(arguments));
+
+    /// <summary>
+    /// Throws <see cref="EditorBridgeUnavailableException"/> when no bridge is installed, for
+    /// a facade member that does work of its own before its first <c>Invoke</c>.
+    /// </summary>
+    internal static void RequireBridge() => _ = Bridge;
+
+    private static IEditorBridge Bridge => InstalledBridge.Value ?? throw new EditorBridgeUnavailableException();
 
     internal static EditorApiArgument Arg(string name, object? value) => new(name, value);
 
