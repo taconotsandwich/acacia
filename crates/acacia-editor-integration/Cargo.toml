@@ -212,6 +212,7 @@ acacia-import-obj = [
 ]
 acacia-terrain2d = [
     "acacia-rendering2d",
+    "dep:acacia-curve",
     "acacia-runtime/acacia-terrain2d",
     "acacia-editor-manifest?/editor-package-acacia-terrain2d",
     "acacia-editor-shaders?/acacia-terrain2d",

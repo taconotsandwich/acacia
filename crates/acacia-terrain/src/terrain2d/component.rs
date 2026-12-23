@@ -1,9 +1,12 @@
 use acacia_core::{AssetId, Color, Rect};
+use acacia_curve::engine::spline_segment_at;
+use acacia_curve::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::Vec2;
 
-use super::{ShapeMeshSettings, ShapePoint, ShapePointError, ShapeProfile, ShapeTangentMode, outline};
+use super::point_style::ShapeSpline;
+use super::{ShapeMeshSettings, ShapePointStyle, ShapeProfile, outline};
 
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
@@ -16,8 +19,6 @@ use super::{ShapeMeshSettings, ShapePoint, ShapePointError, ShapeProfile, ShapeT
 pub struct Terrain2D {
     #[node_component(rename = "Profile")]
     pub(crate) profile: Handle<ShapeProfile>,
-    #[node_component(rename = "IsOpenEnded")]
-    pub(crate) is_open_ended: bool,
     #[node_component(rename = "SplineDetail", default = 16)]
     pub(crate) spline_detail: u32,
     #[node_component(rename = "CornerAngleThreshold", default = 30.0)]
@@ -41,7 +42,7 @@ pub struct Terrain2D {
     #[node_component(rename = "ColliderOffset")]
     pub(crate) collider_offset: f32,
     #[node_component(rename = "Points", group = super::descriptor::PointValues)]
-    points: Vec<ShapePoint>,
+    pub(super) shape: ShapeSpline,
     #[node_component(skip)]
     revision: u64,
     #[node_component(skip)]
@@ -52,7 +53,6 @@ impl Default for Terrain2D {
     fn default() -> Self {
         Self {
             profile: Handle::new(AssetId::NIL),
-            is_open_ended: false,
             spline_detail: 16,
             corner_angle_threshold: 30.0,
             fill_pixels_per_unit: 100.0,
@@ -64,7 +64,7 @@ impl Default for Terrain2D {
             update_collider: true,
             collider_detail: 8,
             collider_offset: 0.0,
-            points: Vec::new(),
+            shape: ShapeSpline::default(),
             revision: 0,
             bounds: Rect::ZERO,
         }
@@ -74,7 +74,11 @@ impl Default for Terrain2D {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum TerrainError {
     #[error(transparent)]
-    Point(#[from] ShapePointError),
+    Spline(#[from] SplineError),
+    #[error("shape point height must be finite and non-negative")]
+    PointHeight,
+    #[error("shape point styles must number the spline's points")]
+    PointStyleCount,
     #[error("shape point index is out of range")]
     PointIndex,
     #[error("shape detail must be in 1..=64")]
@@ -98,19 +102,6 @@ impl Terrain2D {
 
     pub fn with_profile(mut self, profile: Handle<ShapeProfile>) -> Self {
         self.profile = profile;
-        self
-    }
-
-    pub fn is_open_ended(&self) -> bool {
-        self.is_open_ended
-    }
-
-    pub fn set_is_open_ended(&mut self, is_open_ended: bool) {
-        self.is_open_ended = is_open_ended;
-    }
-
-    pub fn with_is_open_ended(mut self, is_open_ended: bool) -> Self {
-        self.is_open_ended = is_open_ended;
         self
     }
 
@@ -284,64 +275,115 @@ impl Terrain2D {
         Ok(self)
     }
 
-    pub fn get_points(&self) -> &[ShapePoint] {
-        &self.points
+    /// The spline the terrain's outline follows; it is closed unless the shape is an
+    /// open line.
+    pub fn spline(&self) -> &Spline2D {
+        &self.shape.spline
     }
 
-    pub fn point(&self, index: usize) -> Option<ShapePoint> {
-        self.points.get(index).copied()
+    /// The style of each point of [`Self::spline`], in point order.
+    pub fn point_styles(&self) -> &SplineData<ShapePointStyle> {
+        &self.shape.styles
     }
 
-    pub fn set_points(&mut self, points: &[ShapePoint]) -> Result<(), TerrainError> {
-        for point in points {
-            point.validate_fields()?;
-        }
-        if self.points != points {
-            self.points = points.to_vec();
-            self.revision = self.revision.wrapping_add(1);
-        }
+    /// Replaces the spline and the style of each of its points; refused when the styles
+    /// do not number the points or a height is invalid.
+    pub fn set_spline(
+        &mut self,
+        spline: Spline2D,
+        point_styles: SplineData<ShapePointStyle>,
+    ) -> Result<(), TerrainError> {
+        let shape = ShapeSpline {
+            spline,
+            styles: point_styles,
+        };
+        shape.validate()?;
+        self.replace_shape(shape);
         Ok(())
     }
 
-    pub fn set_point(&mut self, index: usize, mut point: ShapePoint) -> Result<(), TerrainError> {
-        point.validate_fields()?;
+    pub fn point(&self, index: usize) -> Option<SplinePoint2D> {
+        self.shape.spline.points().get(index).copied()
+    }
+
+    /// Replaces point `index` and its style. Changing one tangent of a `Continuous`
+    /// point turns the other to face it, keeping that tangent's length.
+    pub fn set_point(
+        &mut self,
+        index: usize,
+        mut point: SplinePoint2D,
+        style: ShapePointStyle,
+    ) -> Result<(), TerrainError> {
+        style.validate()?;
         let previous = self.point(index).ok_or(TerrainError::PointIndex)?;
-        if point.mode == ShapeTangentMode::Continuous {
-            if point.right_tangent != previous.right_tangent && point.left_tangent == previous.left_tangent {
-                point.left_tangent = -point.right_tangent.normalize_or_zero() * point.left_tangent.length();
-            } else if point.left_tangent != previous.left_tangent && point.right_tangent == previous.right_tangent {
-                point.right_tangent = -point.left_tangent.normalize_or_zero() * point.right_tangent.length();
+        if point.mode == SplineTangentMode::Continuous {
+            if point.out_tangent != previous.out_tangent && point.in_tangent == previous.in_tangent {
+                point.in_tangent = -point.out_tangent.normalize_or_zero() * point.in_tangent.length();
+            } else if point.in_tangent != previous.in_tangent && point.out_tangent == previous.out_tangent {
+                point.out_tangent = -point.in_tangent.normalize_or_zero() * point.out_tangent.length();
             }
         }
-        point.validate_fields()?;
-        if previous != point {
-            self.points[index] = point;
-            self.revision = self.revision.wrapping_add(1);
-        }
-        Ok(())
+        self.edit_points(|points, styles| {
+            points[index] = point;
+            styles[index] = style;
+        })
     }
 
-    pub fn insert_point(&mut self, index: usize, point: ShapePoint) -> Result<(), TerrainError> {
-        point.validate_fields()?;
-        if index > self.points.len() {
+    pub fn insert_point(
+        &mut self,
+        index: usize,
+        point: SplinePoint2D,
+        style: ShapePointStyle,
+    ) -> Result<(), TerrainError> {
+        style.validate()?;
+        if index > self.shape.spline.points().len() {
             return Err(TerrainError::PointIndex);
         }
-        self.points.insert(index, point);
-        self.revision = self.revision.wrapping_add(1);
-        Ok(())
+        self.edit_points(|points, styles| {
+            points.insert(index, point);
+            styles.insert(index, style);
+        })
     }
 
     pub fn remove_point(&mut self, index: usize) -> Result<(), TerrainError> {
-        if index >= self.points.len() {
+        if index >= self.shape.spline.points().len() {
             return Err(TerrainError::PointIndex);
         }
-        self.points.remove(index);
-        self.revision = self.revision.wrapping_add(1);
-        Ok(())
+        self.edit_points(|points, styles| {
+            points.remove(index);
+            styles.remove(index);
+        })
     }
 
+    /// Fills `results` with the outline the terrain draws, flattened at its spline
+    /// detail.
     pub fn get_outline(&self, results: &mut Vec<Vec2>) {
-        outline::compute(&self.points, self.is_open_ended, self.spline_detail, results);
+        outline::compute(&self.shape.spline, self.spline_detail, results);
+    }
+
+    /// Fills `results` (cleared first) with the outline a terrain on `spline` draws: a
+    /// straight side flattens to its end point and a curved segment to `detail` samples,
+    /// `detail` taken within 1..=64. A closed outline runs counterclockwise from the
+    /// first point without repeating it; a closed spline needs three points and an open
+    /// one two, or the outline is empty.
+    pub fn compute_outline(spline: &Spline2D, detail: u32, results: &mut Vec<Vec2>) {
+        outline::compute(spline, detail, results);
+    }
+
+    /// Where `Spline2D::split` at `fraction` inserts its point, and the style that
+    /// point takes: the height blends between the segment's ends, the sprite variant is
+    /// the segment start's and the corner flag is set. A point without a style reads
+    /// as the default style; `None` when the spline has no segment.
+    pub fn split_style(
+        spline: &Spline2D,
+        point_styles: &SplineData<ShapePointStyle>,
+        fraction: f32,
+    ) -> Option<(usize, ShapePointStyle)> {
+        let count = spline.points().len();
+        let (segment, u) = spline_segment_at(count, spline.closed(), fraction)?;
+        let style = |index: usize| point_styles.get(index).copied().unwrap_or_default();
+        let inserted = ShapePointStyle::between(&style(segment), &style((segment + 1) % count), u);
+        Some((segment + 1, inserted))
     }
 
     pub fn local_bounds(&self) -> Rect {
@@ -369,15 +411,38 @@ impl Terrain2D {
         {
             return Err(TerrainError::NonFinite);
         }
-        for point in &self.points {
-            point.validate_fields()?;
-        }
+        self.shape.validate()
+    }
+
+    /// Applies `edit` to copies of the points and styles and keeps the result when the
+    /// points still form a spline.
+    fn edit_points(
+        &mut self,
+        edit: impl FnOnce(&mut Vec<SplinePoint2D>, &mut Vec<ShapePointStyle>),
+    ) -> Result<(), TerrainError> {
+        let mut points = self.shape.spline.points().to_vec();
+        let mut styles = self.shape.styles.values().to_vec();
+        edit(&mut points, &mut styles);
+        let spline = Spline2D::default()
+            .with_points(points)?
+            .with_closed(self.shape.spline.closed());
+        self.replace_shape(ShapeSpline {
+            spline,
+            styles: SplineData::new(styles),
+        });
         Ok(())
+    }
+
+    /// Stores `shape`, counting a revision when it differs.
+    fn replace_shape(&mut self, shape: ShapeSpline) {
+        if self.shape != shape {
+            self.shape = shape;
+            self.revision = self.revision.wrapping_add(1);
+        }
     }
 
     pub(super) fn mesh_settings(&self) -> ShapeMeshSettings {
         ShapeMeshSettings {
-            open_ended: self.is_open_ended,
             spline_detail: self.spline_detail,
             corner_angle_threshold: self.corner_angle_threshold,
             fill_pixels_per_unit: self.fill_pixels_per_unit,

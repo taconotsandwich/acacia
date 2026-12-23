@@ -10,6 +10,7 @@ default = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }

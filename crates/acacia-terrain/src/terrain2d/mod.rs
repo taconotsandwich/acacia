@@ -9,10 +9,10 @@ mod edges;
 mod fill;
 mod mesh;
 mod mesh_cache;
-pub mod outline;
+mod outline;
 mod plugin;
+mod point_style;
 mod point_values;
-mod points;
 mod profile;
 #[cfg(feature = "render-2d")]
 mod render;
@@ -34,9 +34,8 @@ pub use mesh::{
     ShapeMeshSettings, ShapeVertex,
 };
 pub use mesh_cache::{ShapeMeshCache, rebuild_terrain_2d_mesh_system};
-pub use outline::OutlineNearest;
 pub use plugin::TerrainPlugin2D;
-pub use points::{ShapePoint, ShapePointError, ShapeTangentMode, minimum_point_count, segment_count};
+pub use point_style::ShapePointStyle;
 pub use profile::{
     SHAPE_PROFILE_TYPE_NAME, ShapeAngleRange, ShapeCornerKind, ShapeCornerSprite, ShapeFill, ShapeProfile,
     ShapeProfileError, ShapeProfileLoader, StoredShapeAngleRange, StoredShapeCorner, StoredShapeFill,

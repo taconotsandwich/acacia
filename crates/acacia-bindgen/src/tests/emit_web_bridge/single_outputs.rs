@@ -163,7 +163,7 @@ fn full_api_outputs_after_a_buffer_length_are_one_value() {
         ("acacia_tilemap2d_tile_property_string", "out_len"),
         ("acacia_tilemap2d_tile_property_string", "out_found"),
         ("acacia_tilemap3d_get_used_cells", "out_count"),
-        ("acacia_shape_outline_find_nearest", "out_distance"),
+        ("acacia_terrain2d_split_style", "out_style"),
     ] {
         let pointer = full_api_pointer(&model, function, parameter);
         assert_eq!(pointer.length_param, None, "{function}.{parameter}");
@@ -235,7 +235,6 @@ fn full_api_fixed_arrays_cover_every_element() {
         ("acacia_lightmap_data_values", "out_dimensions", 8),
         ("acacia_probe_volume_data_values", "out_dimensions", 12),
         ("acacia_reflection_probe_data_values", "out_dimensions", 8),
-        ("acacia_shape_outline_evaluate", "out_xy", 8),
         ("acacia_asset_reload_ref", "asset_id_ptr", 16),
         ("acacia_mesh_asset_bounds", "out_ptr", 24),
         ("acacia_material_asset_base_color", "out_ptr", 16),

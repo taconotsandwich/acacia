@@ -11,6 +11,7 @@ default = ["plugin"]
 # script runtime. The headless editor CLI links only the routes and their
 # host handlers, so it leaves them out and does not reach the script runtime.
 plugin = [
+    "dep:acacia-curve",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
     "dep:acacia-terrain",

@@ -207,7 +207,7 @@ rotation = 0.0
 scale = [1.0, 1.0]
 
 [node.components.Terrain2D]
-IsOpenEnded = false
+Closed = true
 SplineDetail = 16
 CornerAngleThreshold = 30.0
 FillPixelsPerUnit = 100.0
@@ -219,9 +219,9 @@ UpdateCollider = true
 ColliderDetail = 8
 ColliderOffset = 0.0
 Points = [
-    {{ PositionX = -2.0, PositionY = 0.0, TangentMode = "Linear", Height = 1.0, Corner = true }},
-    {{ PositionX = 2.0, PositionY = 0.0, TangentMode = "Linear", Height = 1.0, Corner = true }},
-    {{ PositionX = 0.0, PositionY = 2.0, TangentMode = "Linear", Height = 1.0, Corner = true }},
+    {{ Position = [-2.0, 0.0], Mode = "Linear", Height = 1.0, SpriteVariant = 0, Corner = true }},
+    {{ Position = [2.0, 0.0], Mode = "Linear", Height = 1.0, SpriteVariant = 0, Corner = true }},
+    {{ Position = [0.0, 2.0], Mode = "Linear", Height = 1.0, SpriteVariant = 0, Corner = true }},
 ]
 "#,
         format = acacia_node::NODE_FILE_FORMAT

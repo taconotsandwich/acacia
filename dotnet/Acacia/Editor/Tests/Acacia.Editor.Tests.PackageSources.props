@@ -26,7 +26,7 @@
     <Compile Include="AuthoredValuesTestScript.cs" />
     <Compile Include="AuthoredValuesMode.cs" />
     <Compile Include="AuthoredValuesLayers.cs" />
-    <Compile Include="EditorApiSurfaceTests.ShapeOutline.cs" />
+    <Compile Include="EditorApiSurfaceTests.Terrain2D.cs" />
     <Compile Include="EditorApiSurfaceTests.Spline2D.cs" />
     <Compile Include="EditorApiSurfaceTests.Terrain2DSurfaces.cs" />
   </ItemGroup>

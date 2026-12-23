@@ -4,6 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use crate::editor_driver::managed_session_turn;
+use acacia_curve::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_editor::{
     session::EditorSession,
     state::{EditorState, Node, NodeDimension},
@@ -24,7 +25,7 @@ use acacia_editor_protocol::{
 };
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, outline};
+use acacia_terrain::terrain2d::{ShapePointStyle, Terrain2D};
 use acacia_terrain2d_editor as _;
 use glam::{Mat4, Vec2};
 
@@ -33,10 +34,24 @@ mod edges;
 
 const TOOL: &str = "acacia.terrain2d.shape";
 
-fn square() -> Vec<ShapePoint> {
+fn linear(position: Vec2) -> SplinePoint2D {
+    SplinePoint2D {
+        position,
+        ..SplinePoint2D::default()
+    }
+}
+
+fn square() -> Vec<SplinePoint2D> {
     [(-0.75, -0.75), (0.75, -0.75), (0.75, 0.75), (-0.75, 0.75)]
-        .map(|(x, y)| ShapePoint::linear(Vec2::new(x, y)))
+        .map(|(x, y)| linear(Vec2::new(x, y)))
         .to_vec()
+}
+
+fn spline(points: &[SplinePoint2D], closed: bool) -> Spline2D {
+    Spline2D::default()
+        .with_points(points.to_vec())
+        .unwrap()
+        .with_closed(closed)
 }
 
 /// A live editor whose World View shows one Terrain2D, selected, framed so a
@@ -50,7 +65,7 @@ struct ShapeTools {
 }
 
 impl ShapeTools {
-    fn new(points: &[ShapePoint], open: bool) -> Self {
+    fn new(points: &[SplinePoint2D], closed: bool) -> Self {
         crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
         let assembly = build_fixture_assembly(
@@ -59,8 +74,12 @@ impl ShapeTools {
             &[("ShapeToolFixture.cs", "public static class ShapeToolFixture {}")],
         );
         let mut terrain = Terrain2D::default();
-        terrain.set_is_open_ended(open);
-        terrain.set_points(points).unwrap();
+        terrain
+            .set_spline(
+                spline(points, closed),
+                SplineData::new(vec![ShapePointStyle::default(); points.len()]),
+            )
+            .unwrap();
         let id = uuid::Uuid::new_v4().to_string();
         let mut node =
             Node::new_with_dimension(&id, "Terrain", NodeDimension::D2).with_transform_2d(Default::default());
@@ -148,13 +167,18 @@ impl ShapeTools {
         self.clear_undo();
     }
 
-    fn points(&self) -> Vec<ShapePoint> {
+    fn terrain(&self) -> Terrain2D {
         let frame = self.thread.handle().read();
         let node = frame.snapshot.nodes.iter().find(|node| node.id == self.node).unwrap();
-        Terrain2D::decode_component(&node.components["Terrain2D"])
-            .unwrap()
-            .get_points()
-            .to_vec()
+        Terrain2D::decode_component(&node.components["Terrain2D"]).unwrap()
+    }
+
+    fn points(&self) -> Vec<SplinePoint2D> {
+        self.terrain().spline().points().to_vec()
+    }
+
+    fn styles(&self) -> Vec<ShapePointStyle> {
+        self.terrain().point_styles().values().to_vec()
     }
 
     fn can_undo(&self) -> bool {
@@ -204,7 +228,7 @@ impl ShapeTools {
 fn dragging_a_point_moves_it_live_and_undoes_in_one_step() {
     let _turn = managed_session_turn();
     let before = square();
-    let tools = ShapeTools::new(&before, false);
+    let tools = ShapeTools::new(&before, true);
     tools.activate();
     tools.pointer(WorldPointerPhase::Down, before[0].position);
     tools.pointer(WorldPointerPhase::Move, Vec2::new(-0.5, -0.25));
@@ -221,29 +245,33 @@ fn dragging_a_point_moves_it_live_and_undoes_in_one_step() {
 fn clicking_the_outline_inserts_a_point_without_changing_the_shape() {
     let _turn = managed_session_turn();
     let mut before = square();
-    before[0].mode = ShapeTangentMode::Broken;
-    before[0].right_tangent = Vec2::new(0.5, 0.5);
-    before[1].mode = ShapeTangentMode::Broken;
-    before[1].left_tangent = Vec2::new(-0.5, 0.5);
-    let tools = ShapeTools::new(&before, false);
+    before[0].mode = SplineTangentMode::Broken;
+    before[0].out_tangent = Vec2::new(0.5, 0.5);
+    before[1].mode = SplineTangentMode::Broken;
+    before[1].in_tangent = Vec2::new(-0.5, 0.5);
+    let tools = ShapeTools::new(&before, true);
     tools.activate();
-    tools.click(outline::evaluate(&before, false, 0, 0.5).unwrap());
+    let original = spline(&before, true);
+    // The middle of the first of four segments.
+    tools.click(original.position_at(0.125));
     let after = tools.points();
     assert_eq!(after.len(), before.len() + 1);
+    let split = spline(&after, true);
     for index in 0..=20 {
         let t = index as f32 / 20.0;
-        let expected = outline::evaluate(&before, false, 0, t).unwrap();
+        let expected = original.position_at(t / 4.0);
+        // The first segment is now the first two of five, each half of it.
         let actual = if t <= 0.5 {
-            outline::evaluate(&after, false, 0, t * 2.0)
+            split.position_at(t * 2.0 / 5.0)
         } else {
-            outline::evaluate(&after, false, 1, (t - 0.5) * 2.0)
-        }
-        .unwrap();
+            split.position_at((1.0 + (t - 0.5) * 2.0) / 5.0)
+        };
         assert!(
             expected.distance(actual) < 0.0001,
             "{index}: {expected:?} != {actual:?}"
         );
     }
+    assert_eq!(tools.styles().len(), after.len());
     assert!(tools.undo());
     assert_eq!(tools.points(), before);
 }
@@ -251,7 +279,7 @@ fn clicking_the_outline_inserts_a_point_without_changing_the_shape() {
 #[test]
 fn delete_keeps_three_points_on_a_closed_shape() {
     let _turn = managed_session_turn();
-    let tools = ShapeTools::new(&square(), false);
+    let tools = ShapeTools::new(&square(), true);
     tools.activate();
     tools.click(tools.points()[0].position);
     tools.key("Delete");
@@ -264,24 +292,26 @@ fn delete_keeps_three_points_on_a_closed_shape() {
 #[test]
 fn mode_keys_set_the_tangent_mode() {
     let _turn = managed_session_turn();
-    let tools = ShapeTools::new(&square(), false);
+    let tools = ShapeTools::new(&square(), true);
     tools.activate();
     tools.click(tools.points()[0].position);
     tools.key("Digit2");
-    assert_eq!(tools.points()[0].mode, ShapeTangentMode::Continuous);
-    assert!(tools.points()[0].left_tangent.length() > 0.0);
-    assert!(tools.points()[0].right_tangent.length() > 0.0);
+    assert_eq!(tools.points()[0].mode, SplineTangentMode::Continuous);
+    assert!(tools.points()[0].in_tangent.length() > 0.0);
+    assert!(tools.points()[0].out_tangent.length() > 0.0);
     tools.key("Digit3");
-    assert_eq!(tools.points()[0].mode, ShapeTangentMode::Broken);
+    assert_eq!(tools.points()[0].mode, SplineTangentMode::Broken);
     tools.key("Digit1");
-    assert_eq!(tools.points()[0].mode, ShapeTangentMode::Linear);
+    assert_eq!(tools.points()[0].mode, SplineTangentMode::Linear);
+    tools.key("Digit4");
+    assert_eq!(tools.points()[0].mode, SplineTangentMode::Auto);
 }
 
 #[test]
 fn escape_restores_the_points_of_a_drag() {
     let _turn = managed_session_turn();
     let before = square();
-    let tools = ShapeTools::new(&before, false);
+    let tools = ShapeTools::new(&before, true);
     tools.activate();
     tools.pointer(WorldPointerPhase::Down, before[0].position);
     tools.pointer(WorldPointerPhase::Move, Vec2::new(-0.5, -0.25));
@@ -298,7 +328,7 @@ fn escape_restores_the_points_of_a_drag() {
 #[test]
 fn create_closed_terrain2d_makes_a_square() {
     let _turn = managed_session_turn();
-    let tools = ShapeTools::new(&square(), false);
+    let tools = ShapeTools::new(&square(), true);
     tools
         .with(|services| services.execute_extension_command("menu:Create/2D/Terrain 2D (Closed)"))
         .unwrap();
@@ -309,9 +339,10 @@ fn create_closed_terrain2d_makes_a_square() {
         let created = snapshot.nodes.iter().find(|node| node.id != tools.node).unwrap();
         assert_eq!(created.dimension, NodeDimension::D2);
         let terrain = Terrain2D::decode_component(&created.components["Terrain2D"]).unwrap();
-        assert!(!terrain.is_open_ended());
-        let points = terrain.get_points();
+        assert!(terrain.spline().closed());
+        let points = terrain.spline().points();
         assert_eq!(points.len(), 4);
+        assert_eq!(terrain.point_styles().len(), 4);
         assert_eq!(points[0].position.y, points[1].position.y);
         assert_eq!(points[1].position.x, points[2].position.x);
         assert_eq!(points[2].position.y, points[3].position.y);

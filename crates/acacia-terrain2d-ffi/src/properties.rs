@@ -9,26 +9,6 @@ use crate::types::invalid;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_is_open_ended(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
-    acacia_ffi_abi::guard(|| get_property(entity, out_value, |terrain| u8::from(terrain.is_open_ended())))
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_set_is_open_ended(entity: FfiEntity, value: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if value > 1 {
-            return invalid("shape flag must be zero or one");
-        }
-        mutate(entity, move |terrain| {
-            terrain.set_is_open_ended(value != 0);
-            Ok(())
-        })
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_spline_detail(entity: FfiEntity, out_value: Out<'_, i32>) -> StatusCode {
     acacia_ffi_abi::guard(|| get_property(entity, out_value, |terrain| terrain.spline_detail() as i32))
 }

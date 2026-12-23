@@ -1,8 +1,8 @@
 //! The mesh a Terrain2D draws: a textured fill, strips of edge sprites
 //! chosen by the outline's angle, and corner quads.
 //!
-//! [`ShapeMesh::build`] is pure: it reads the points, the settings, the
-//! profile and the profile's loaded sprites, and returns local-space
+//! [`ShapeMesh::build`] is pure: it reads the spline, its point styles, the
+//! settings, the profile and the profile's loaded sprites, and returns local-space
 //! geometry. Texture coordinates are in texels (atlas pixels for edges and
 //! corners, `position * fill_pixels_per_unit` for the fill); the renderer
 //! divides them by the bound texture's size, so the mesh does not need the
@@ -10,15 +10,17 @@
 
 use acacia_core::AssetId;
 use acacia_core::Rect;
+use acacia_curve::engine::spline2d_segment;
+use acacia_curve::{Spline2D, SplineData};
 use acacia_loader::Handle;
 use acacia_render2d::Sprite;
 use glam::Vec2;
 
+use super::ShapePointStyle;
 use super::corners::place_corners;
 use super::edges::build_edges;
 use super::fill::build_fill;
-use super::outline::{bezier_segment, clamp_detail, is_straight, normalize_winding, segment_ends};
-use super::points::{ShapePoint, segment_count};
+use super::outline::{clamp_detail, counterclockwise, drawn_segment_count, is_straight, reversed_order};
 use super::profile::ShapeProfile;
 
 /// The default samples per curved segment.
@@ -37,8 +39,6 @@ const MERGE_DISTANCE_SQUARED: f32 = 1e-12;
 /// The Terrain2D settings the mesh depends on.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShapeMeshSettings {
-    /// Open shapes have no fill and no corners at their two ends.
-    pub open_ended: bool,
     /// Samples per curved segment, clamped to the outline's detail range.
     pub spline_detail: u32,
     /// The turn, in degrees, a joint must exceed to take a corner sprite.
@@ -52,7 +52,6 @@ pub struct ShapeMeshSettings {
 impl Default for ShapeMeshSettings {
     fn default() -> Self {
         Self {
-            open_ended: false,
             spline_detail: DEFAULT_SPLINE_DETAIL,
             corner_angle_threshold: DEFAULT_CORNER_ANGLE_THRESHOLD,
             fill_pixels_per_unit: DEFAULT_FILL_PIXELS_PER_UNIT,
@@ -109,15 +108,18 @@ impl Default for ShapeMesh {
 }
 
 impl ShapeMesh {
-    /// Builds the mesh of a shape. `sprites` resolves a sprite asset to its
-    /// loaded data; a sprite it cannot resolve is left out.
+    /// Builds the mesh of the shape `spline` outlines, a closed spline giving a filled
+    /// shape and an open one a line without fill or end corners. A point without a
+    /// style in `point_styles` draws with the default style. `sprites` resolves a
+    /// sprite asset to its loaded data; a sprite it cannot resolve is left out.
     pub fn build<'a>(
-        points: &[ShapePoint],
+        spline: &Spline2D,
+        point_styles: &SplineData<ShapePointStyle>,
         settings: &ShapeMeshSettings,
         profile: &ShapeProfile,
         sprites: impl Fn(AssetId) -> Option<&'a Sprite>,
     ) -> Self {
-        let Some(outline) = FlatOutline::new(points, settings, profile) else {
+        let Some(outline) = FlatOutline::new(spline, point_styles, settings, profile) else {
             return Self::default();
         };
         let frame = |handle: &Handle<Sprite>| sprites(handle.id()).and_then(SpriteFrame::of);
@@ -204,42 +206,67 @@ impl FlatSegment {
     }
 }
 
+/// One point of the outline in outline order, with its style.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct OutlinePoint {
+    pub position: Vec2,
+    pub style: ShapePointStyle,
+}
+
 /// The outline as the mesh builders read it: counterclockwise when closed,
 /// one [`FlatSegment`] per shape segment.
 #[derive(Debug, Clone)]
 pub(super) struct FlatOutline {
     pub closed: bool,
     /// The points in outline order (reversed when the winding was).
-    pub points: Vec<ShapePoint>,
+    pub points: Vec<OutlinePoint>,
     pub segments: Vec<FlatSegment>,
 }
 
 impl FlatOutline {
-    fn new(points: &[ShapePoint], settings: &ShapeMeshSettings, profile: &ShapeProfile) -> Option<Self> {
-        let open = settings.open_ended;
-        let count = segment_count(points.len(), open);
+    fn new(
+        spline: &Spline2D,
+        point_styles: &SplineData<ShapePointStyle>,
+        settings: &ShapeMeshSettings,
+        profile: &ShapeProfile,
+    ) -> Option<Self> {
+        let count = drawn_segment_count(spline);
         if count == 0 {
             return None;
         }
         let detail = clamp_detail(settings.spline_detail);
-        let authored = points;
-        let normalized = normalize_winding(points, open, detail);
-        let reversed = matches!(&normalized, std::borrow::Cow::Owned(_));
-        let points = normalized.into_owned();
-        let closed = !open;
+        let reversed = counterclockwise(spline, detail);
+        let point_count = spline.points().len();
+        let order: Vec<usize> = if reversed.is_some() {
+            reversed_order(point_count).collect()
+        } else {
+            (0..point_count).collect()
+        };
+        let points: Vec<OutlinePoint> = order
+            .iter()
+            .map(|&index| OutlinePoint {
+                position: spline.points()[index].position,
+                style: point_styles.get(index).copied().unwrap_or_default(),
+            })
+            .collect();
+        let path = reversed.as_ref().unwrap_or(spline);
+        let closed = spline.closed();
         let segments = (0..count)
-            .map(|segment| {
-                let (start, end) = segment_ends(&points, segment);
-                let steps = if is_straight(start, end) { 1 } else { detail };
-                let curve = bezier_segment(start, end);
+            .map_while(|segment| spline2d_segment(path, segment).map(|curve| (segment, curve)))
+            .map(|(segment, curve)| {
+                let (start, end) = (&points[segment], &points[(segment + 1) % point_count]);
+                let steps = if is_straight(path, segment) { 1 } else { detail };
                 let mut samples = vec![start.position];
-                let mut heights = vec![start.height];
+                let mut heights = vec![start.style.height];
                 for step in 1..=steps {
                     let t = step as f32 / steps as f32;
                     let (position, height) = if step == steps {
-                        (end.position, end.height)
+                        (end.position, end.style.height)
                     } else {
-                        (curve.value(t), start.height + (end.height - start.height) * t)
+                        (
+                            curve.value(t),
+                            start.style.height + (end.style.height - start.style.height) * t,
+                        )
                     };
                     let last = samples.len() - 1;
                     if samples[last].distance_squared(position) > MERGE_DISTANCE_SQUARED {
@@ -254,16 +281,14 @@ impl FlatOutline {
                 let range = (samples.len() > 1 && chord.length_squared() > MERGE_DISTANCE_SQUARED)
                     .then(|| outer_normal_angle(outer_normal(chord, closed)))
                     .and_then(|degrees| profile.range_index_for_angle(degrees));
+                // A reversed segment runs from the authored segment's end to its start,
+                // so the authored start, whose variant the segment draws, is its end.
+                let authored_start = if reversed.is_some() { end } else { start };
                 FlatSegment {
                     samples,
                     heights,
                     range,
-                    sprite_variant: authored[if reversed {
-                        authored.len() - 1 - segment
-                    } else {
-                        segment
-                    }]
-                    .sprite_variant,
+                    sprite_variant: authored_start.style.sprite_variant,
                 }
             })
             .collect();

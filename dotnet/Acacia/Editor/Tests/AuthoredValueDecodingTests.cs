@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Terrain2D;
+using Acacia.Engine.Curves;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -206,27 +206,25 @@ public sealed class AuthoredValueDecodingTests
     [InlineData("1")]
     [InlineData(" Linear")]
     [InlineData("Linear, Continuous")]
-    public void NativeEditorHost_ReadsAShapePointModeByTheReaderRule(string mode)
+    public void NativeEditorHost_ReadsASplinePointModeByTheReaderRule(string mode)
     {
         Assert.EndsWith(
-            $"Field 'mode': '{mode}' is not a ShapeTangentMode member.",
-            DecodeError<ShapePoint[]>(ShapePoints(mode))
+            $"Field 'mode': '{mode}' is not a SplineTangentMode member.",
+            DecodeError<SplinePoint2D[]>(SplinePoints(mode))
         );
 
-        Assert.Equal(ShapeTangentMode.Broken, Decode<ShapePoint[]>(ShapePoints("Broken"))[0].Mode);
-        Assert.Equal(ShapeTangentMode.Continuous, Decode<ShapePoint[]>(ShapePoints("continuous"))[0].Mode);
+        Assert.Equal(SplineTangentMode.Broken, Decode<SplinePoint2D[]>(SplinePoints("Broken"))[0].Mode);
+        Assert.Equal(SplineTangentMode.Continuous, Decode<SplinePoint2D[]>(SplinePoints("continuous"))[0].Mode);
+        Assert.Equal(SplineTangentMode.Auto, Decode<SplinePoint2D[]>(SplinePoints("Auto"))[0].Mode);
     }
 
-    private static string ShapePoints(string mode) => $$"""
+    private static string SplinePoints(string mode) => $$"""
         [
           {
             "position": [0, 0],
-            "left_tangent": [0, 0],
-            "right_tangent": [0, 0],
-            "mode": "{{mode}}",
-            "height": 1.0,
-            "sprite_variant": 0,
-            "corner": true
+            "in_tangent": [0, 0],
+            "out_tangent": [0, 0],
+            "mode": "{{mode}}"
           }
         ]
         """;

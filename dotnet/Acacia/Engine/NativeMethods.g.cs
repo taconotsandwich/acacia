@@ -42004,52 +42004,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_is_open_ended")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain2d_get_is_open_ended_native(Entity entity, IntPtr out_value);
-
-    internal static StatusCode acacia_terrain2d_get_is_open_ended(Entity entity, IntPtr out_value)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_terrain2d_get_is_open_ended_native(entity, out_value);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_terrain2d_get_is_open_ended_native(entity, out_value);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_is_open_ended", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_is_open_ended")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain2d_set_is_open_ended_native(Entity entity, byte value);
-
-    internal static StatusCode acacia_terrain2d_set_is_open_ended(Entity entity, byte value)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_terrain2d_set_is_open_ended_native(entity, value);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_terrain2d_set_is_open_ended_native(entity, value);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_is_open_ended", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_spline_detail")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_terrain2d_get_spline_detail_native(Entity entity, IntPtr out_value);
@@ -42627,18 +42581,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain2d_get_point_native(Entity entity, int index, IntPtr out_point);
+    private static partial StatusCode acacia_terrain2d_get_point_native(Entity entity, int index, IntPtr out_point, IntPtr out_style);
 
-    internal static StatusCode acacia_terrain2d_get_point(Entity entity, int index, IntPtr out_point)
+    internal static StatusCode acacia_terrain2d_get_point(Entity entity, int index, IntPtr out_point, IntPtr out_style)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain2d_get_point_native(entity, index, out_point);
+            return acacia_terrain2d_get_point_native(entity, index, out_point, out_style);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain2d_get_point_native(entity, index, out_point);
+            return acacia_terrain2d_get_point_native(entity, index, out_point, out_style);
         }
         finally
         {
@@ -42650,18 +42604,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain2d_set_point_native(Entity entity, int index, IntPtr point);
+    private static partial StatusCode acacia_terrain2d_set_point_native(Entity entity, int index, IntPtr point, IntPtr style);
 
-    internal static StatusCode acacia_terrain2d_set_point(Entity entity, int index, IntPtr point)
+    internal static StatusCode acacia_terrain2d_set_point(Entity entity, int index, IntPtr point, IntPtr style)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain2d_set_point_native(entity, index, point);
+            return acacia_terrain2d_set_point_native(entity, index, point, style);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain2d_set_point_native(entity, index, point);
+            return acacia_terrain2d_set_point_native(entity, index, point, style);
         }
         finally
         {
@@ -42673,18 +42627,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_insert_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain2d_insert_point_native(Entity entity, int index, IntPtr point);
+    private static partial StatusCode acacia_terrain2d_insert_point_native(Entity entity, int index, IntPtr point, IntPtr style);
 
-    internal static StatusCode acacia_terrain2d_insert_point(Entity entity, int index, IntPtr point)
+    internal static StatusCode acacia_terrain2d_insert_point(Entity entity, int index, IntPtr point, IntPtr style)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain2d_insert_point_native(entity, index, point);
+            return acacia_terrain2d_insert_point_native(entity, index, point, style);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain2d_insert_point_native(entity, index, point);
+            return acacia_terrain2d_insert_point_native(entity, index, point, style);
         }
         finally
         {
@@ -42717,47 +42671,49 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_points")]
+    /// <summary>Copy a terrain's spline points and their styles; null buffers only ask for the count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_get_spline")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_terrain2d_get_points_native(Entity entity, IntPtr out_points, int capacity);
+    private static partial StatusCode acacia_terrain2d_get_spline_native(Entity entity, IntPtr out_points, IntPtr out_styles, uint capacity, IntPtr out_count, IntPtr out_closed);
 
-    internal static int acacia_terrain2d_get_points(Entity entity, IntPtr out_points, int capacity)
+    internal static StatusCode acacia_terrain2d_get_spline(Entity entity, IntPtr out_points, IntPtr out_styles, uint capacity, IntPtr out_count, IntPtr out_closed)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain2d_get_points_native(entity, out_points, capacity);
+            return acacia_terrain2d_get_spline_native(entity, out_points, out_styles, capacity, out_count, out_closed);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain2d_get_points_native(entity, out_points, capacity);
+            return acacia_terrain2d_get_spline_native(entity, out_points, out_styles, capacity, out_count, out_closed);
         }
         finally
         {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_points", __ffiStart);
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_get_spline", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_points")]
+    /// <summary>Replace a terrain's spline and the style of each of its points.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_set_spline")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain2d_set_points_native(Entity entity, IntPtr points, int count);
+    private static partial StatusCode acacia_terrain2d_set_spline_native(Entity entity, IntPtr points, IntPtr styles, uint count, byte closed);
 
-    internal static StatusCode acacia_terrain2d_set_points(Entity entity, IntPtr points, int count)
+    internal static StatusCode acacia_terrain2d_set_spline(Entity entity, IntPtr points, IntPtr styles, uint count, byte closed)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain2d_set_points_native(entity, points, count);
+            return acacia_terrain2d_set_spline_native(entity, points, styles, count, closed);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain2d_set_points_native(entity, points, count);
+            return acacia_terrain2d_set_spline_native(entity, points, styles, count, closed);
         }
         finally
         {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_points", __ffiStart);
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_set_spline", __ffiStart);
         }
     }
 
@@ -42809,116 +42765,49 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_compute")]
+    /// <summary>The outline a terrain on a spline draws, as packed (x, y) pairs; returns the vector count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_compute_outline")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_shape_outline_compute_native(IntPtr points, int count, byte open_ended, int detail, IntPtr out_xy, int capacity);
+    private static partial int acacia_terrain2d_compute_outline_native(IntPtr points, uint count, byte closed, int detail, IntPtr out_xy, int capacity);
 
-    internal static int acacia_shape_outline_compute(IntPtr points, int count, byte open_ended, int detail, IntPtr out_xy, int capacity)
+    internal static int acacia_terrain2d_compute_outline(IntPtr points, uint count, byte closed, int detail, IntPtr out_xy, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_shape_outline_compute_native(points, count, open_ended, detail, out_xy, capacity);
+            return acacia_terrain2d_compute_outline_native(points, count, closed, detail, out_xy, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_shape_outline_compute_native(points, count, open_ended, detail, out_xy, capacity);
+            return acacia_terrain2d_compute_outline_native(points, count, closed, detail, out_xy, capacity);
         }
         finally
         {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_compute", __ffiStart);
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_compute_outline", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_evaluate")]
+    /// <summary>Where splitting a spline inserts its point, and the style a terrain gives it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain2d_split_style")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_shape_outline_evaluate_native(IntPtr points, int count, byte open_ended, int segment, float t, IntPtr out_xy);
+    private static partial StatusCode acacia_terrain2d_split_style_native(IntPtr points, IntPtr styles, uint count, byte closed, float fraction, IntPtr out_found, IntPtr out_index, IntPtr out_style);
 
-    internal static StatusCode acacia_shape_outline_evaluate(IntPtr points, int count, byte open_ended, int segment, float t, IntPtr out_xy)
+    internal static StatusCode acacia_terrain2d_split_style(IntPtr points, IntPtr styles, uint count, byte closed, float fraction, IntPtr out_found, IntPtr out_index, IntPtr out_style)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_shape_outline_evaluate_native(points, count, open_ended, segment, t, out_xy);
+            return acacia_terrain2d_split_style_native(points, styles, count, closed, fraction, out_found, out_index, out_style);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_shape_outline_evaluate_native(points, count, open_ended, segment, t, out_xy);
+            return acacia_terrain2d_split_style_native(points, styles, count, closed, fraction, out_found, out_index, out_style);
         }
         finally
         {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_evaluate", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_find_nearest")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_shape_outline_find_nearest_native(IntPtr points, int count, byte open_ended, int detail, float x, float y, IntPtr out_found, IntPtr out_segment, IntPtr out_t, IntPtr out_distance);
-
-    internal static StatusCode acacia_shape_outline_find_nearest(IntPtr points, int count, byte open_ended, int detail, float x, float y, IntPtr out_found, IntPtr out_segment, IntPtr out_t, IntPtr out_distance)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_shape_outline_find_nearest_native(points, count, open_ended, detail, x, y, out_found, out_segment, out_t, out_distance);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_shape_outline_find_nearest_native(points, count, open_ended, detail, x, y, out_found, out_segment, out_t, out_distance);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_find_nearest", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_split")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_shape_outline_split_native(IntPtr start, IntPtr end, float t, IntPtr out_start, IntPtr out_inserted, IntPtr out_end);
-
-    internal static StatusCode acacia_shape_outline_split(IntPtr start, IntPtr end, float t, IntPtr out_start, IntPtr out_inserted, IntPtr out_end)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_shape_outline_split_native(start, end, t, out_start, out_inserted, out_end);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_shape_outline_split_native(start, end, t, out_start, out_inserted, out_end);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_split", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shape_outline_is_clockwise")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_shape_outline_is_clockwise_native(IntPtr xy, int count);
-
-    internal static byte acacia_shape_outline_is_clockwise(IntPtr xy, int count)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_shape_outline_is_clockwise_native(xy, count);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_shape_outline_is_clockwise_native(xy, count);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_shape_outline_is_clockwise", __ffiStart);
+            FfiCallProfiler.Record("Terrain2D", FfiCallMode.Direct, "acacia_terrain2d_split_style", __ffiStart);
         }
     }
 

@@ -237,7 +237,7 @@ typedef struct acacia_ffi_spline_nearest2_d acacia_ffi_spline_nearest2_d;
 typedef struct acacia_ffi_spline_nearest3_d acacia_ffi_spline_nearest3_d;
 typedef struct acacia_terrain_physics acacia_terrain_physics;
 typedef struct acacia_terrain_settings acacia_terrain_settings;
-typedef struct acacia_ffi_shape_point acacia_ffi_shape_point;
+typedef struct acacia_ffi_shape_point_style acacia_ffi_shape_point_style;
 typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
 typedef struct acacia_clock_state acacia_clock_state;
 typedef struct acacia_tween_start_ffi acacia_tween_start_ffi;
@@ -2332,19 +2332,13 @@ struct acacia_reflection_probe {
     uint32_t culling_mask;
 };
 
-struct acacia_ffi_shape_point {
-    float position_x;
-    float position_y;
-    float left_tangent_x;
-    float left_tangent_y;
-    float right_tangent_x;
-    float right_tangent_y;
+struct acacia_ffi_shape_point_style {
     float height;
     int32_t sprite_variant;
-    uint8_t mode;
     uint8_t corner;
-    uint8_t reserved0;
-    uint8_t reserved1;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
 };
 
 struct acacia_entity {
@@ -4955,8 +4949,6 @@ acacia_status_code acacia_terrain3d_write_heights(acacia_entity entity, uint32_t
 acacia_status_code acacia_terrain3d_read_heights(acacia_entity entity, uint32_t x, uint32_t y, uint32_t region_x, uint32_t region_y, uint32_t region_w, uint32_t region_h, float* out_heights_ptr, uint32_t out_heights_len);
 acacia_status_code acacia_terrain3d_release_tile(acacia_entity entity, uint32_t x, uint32_t y);
 acacia_status_code acacia_terrain3d_get_tile_state(acacia_entity entity, uint32_t x, uint32_t y, uint32_t* out_state);
-acacia_status_code acacia_terrain2d_get_is_open_ended(acacia_entity entity, uint8_t* out_value);
-acacia_status_code acacia_terrain2d_set_is_open_ended(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_terrain2d_get_spline_detail(acacia_entity entity, int32_t* out_value);
 acacia_status_code acacia_terrain2d_set_spline_detail(acacia_entity entity, int32_t value);
 acacia_status_code acacia_terrain2d_get_corner_angle_threshold(acacia_entity entity, float* out_value);
@@ -4982,19 +4974,16 @@ acacia_status_code acacia_terrain2d_set_profile(acacia_entity entity, const uint
 acacia_status_code acacia_terrain2d_get_color(acacia_entity entity, acacia_color* out_value);
 acacia_status_code acacia_terrain2d_set_color(acacia_entity entity, const acacia_color* value);
 int32_t acacia_terrain2d_get_point_count(acacia_entity entity);
-acacia_status_code acacia_terrain2d_get_point(acacia_entity entity, int32_t index, acacia_ffi_shape_point* out_point);
-acacia_status_code acacia_terrain2d_set_point(acacia_entity entity, int32_t index, const acacia_ffi_shape_point* point);
-acacia_status_code acacia_terrain2d_insert_point(acacia_entity entity, int32_t index, const acacia_ffi_shape_point* point);
+acacia_status_code acacia_terrain2d_get_point(acacia_entity entity, int32_t index, acacia_ffi_spline_point2_d* out_point, acacia_ffi_shape_point_style* out_style);
+acacia_status_code acacia_terrain2d_set_point(acacia_entity entity, int32_t index, const acacia_ffi_spline_point2_d* point, const acacia_ffi_shape_point_style* style);
+acacia_status_code acacia_terrain2d_insert_point(acacia_entity entity, int32_t index, const acacia_ffi_spline_point2_d* point, const acacia_ffi_shape_point_style* style);
 acacia_status_code acacia_terrain2d_remove_point(acacia_entity entity, int32_t index);
-int32_t acacia_terrain2d_get_points(acacia_entity entity, acacia_ffi_shape_point* out_points, int32_t capacity);
-acacia_status_code acacia_terrain2d_set_points(acacia_entity entity, const acacia_ffi_shape_point* points, int32_t count);
+acacia_status_code acacia_terrain2d_get_spline(acacia_entity entity, acacia_ffi_spline_point2_d* out_points, acacia_ffi_shape_point_style* out_styles, uint32_t capacity, uint32_t* out_count, uint8_t* out_closed);
+acacia_status_code acacia_terrain2d_set_spline(acacia_entity entity, const acacia_ffi_spline_point2_d* points, const acacia_ffi_shape_point_style* styles, uint32_t count, uint8_t closed);
 int32_t acacia_terrain2d_get_outline(acacia_entity entity, float* out_xy, int32_t capacity);
 acacia_status_code acacia_terrain2d_get_local_bounds(acacia_entity entity, float* out_bounds);
-int32_t acacia_shape_outline_compute(const acacia_ffi_shape_point* points, int32_t count, uint8_t open_ended, int32_t detail, float* out_xy, int32_t capacity);
-acacia_status_code acacia_shape_outline_evaluate(const acacia_ffi_shape_point* points, int32_t count, uint8_t open_ended, int32_t segment, float t, float* out_xy);
-acacia_status_code acacia_shape_outline_find_nearest(const acacia_ffi_shape_point* points, int32_t count, uint8_t open_ended, int32_t detail, float x, float y, uint8_t* out_found, int32_t* out_segment, float* out_t, float* out_distance);
-acacia_status_code acacia_shape_outline_split(const acacia_ffi_shape_point* start, const acacia_ffi_shape_point* end, float t, acacia_ffi_shape_point* out_start, acacia_ffi_shape_point* out_inserted, acacia_ffi_shape_point* out_end);
-uint8_t acacia_shape_outline_is_clockwise(const float* xy, int32_t count);
+int32_t acacia_terrain2d_compute_outline(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, int32_t detail, float* out_xy, int32_t capacity);
+acacia_status_code acacia_terrain2d_split_style(const acacia_ffi_spline_point2_d* points, const acacia_ffi_shape_point_style* styles, uint32_t count, uint8_t closed, float fraction, uint8_t* out_found, int32_t* out_index, acacia_ffi_shape_point_style* out_style);
 acacia_status_code acacia_terrain2d_test_world_attach(acacia_entity entity);
 acacia_status_code acacia_physics2d_test_world_register_components(void);
 acacia_status_code acacia_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);

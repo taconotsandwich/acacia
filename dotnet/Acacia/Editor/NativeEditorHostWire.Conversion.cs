@@ -171,8 +171,8 @@ internal static partial class NativeEditorHostWire
             return value;
         }
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-        if (TryShapeOutlineValue(value, nonNullableExpectedType, out var outlineValue))
-            return outlineValue;
+        if (TryTerrain2DValue(value, nonNullableExpectedType, out var terrainValue))
+            return terrainValue;
         if (TrySpline2DValue(value, nonNullableExpectedType, out var splineValue))
             return splineValue;
 #endif

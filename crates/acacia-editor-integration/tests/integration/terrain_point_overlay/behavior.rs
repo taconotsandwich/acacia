@@ -1,6 +1,6 @@
 use super::*;
+use acacia_curve::SplineTangentMode;
 use acacia_editor::panels::{PanelAvailability, VIEWPORT};
-use acacia_terrain::terrain2d::ShapeTangentMode;
 
 impl PointEditor {
     fn edit(&mut self, id: &str, value: &str, finish: UIEventKey) {
@@ -58,6 +58,7 @@ impl PointEditor {
             "point-linear",
             "point-continuous",
             "point-broken",
+            "point-auto",
             "point-corner",
         ] {
             let (_, document) = store
@@ -141,14 +142,14 @@ fn controls_edit_local_values_and_match_keyboard_interpolation() {
         editor.edit(field, value, UIEventId::Focus.at(UIEventPhase::End));
         let after = editor.points();
         assert_eq!(&after[1..], &before[1..]);
-        assert_eq!(after[0].height, before[0].height);
-        assert_eq!(after[0].corner, before[0].corner);
-        assert_eq!(after[0].left_tangent, before[0].left_tangent);
-        assert_eq!(after[0].right_tangent, before[0].right_tangent);
+        assert_eq!(after[0].style.height, before[0].style.height);
+        assert_eq!(after[0].style.corner, before[0].style.corner);
+        assert_eq!(after[0].point.in_tangent, before[0].point.in_tangent);
+        assert_eq!(after[0].point.out_tangent, before[0].point.out_tangent);
         match field {
-            "point-x" => assert_eq!(after[0].position.x, 0.125),
-            "point-y" => assert_eq!(after[0].position.y, -0.25),
-            _ => assert_eq!(after[0].sprite_variant, -5),
+            "point-x" => assert_eq!(after[0].point.position.x, 0.125),
+            "point-y" => assert_eq!(after[0].point.position.y, -0.25),
+            _ => assert_eq!(after[0].style.sprite_variant, -5),
         }
         editor.undo();
         assert_eq!(editor.points(), before);
@@ -166,19 +167,20 @@ fn controls_edit_local_values_and_match_keyboard_interpolation() {
         assert_eq!(editor.text(field), value);
     }
     for (id, key, mode) in [
-        ("point-continuous", "Digit2", ShapeTangentMode::Continuous),
-        ("point-broken", "Digit3", ShapeTangentMode::Broken),
-        ("point-linear", "Digit1", ShapeTangentMode::Linear),
+        ("point-continuous", "Digit2", SplineTangentMode::Continuous),
+        ("point-broken", "Digit3", SplineTangentMode::Broken),
+        ("point-linear", "Digit1", SplineTangentMode::Linear),
+        ("point-auto", "Digit4", SplineTangentMode::Auto),
     ] {
         let before = editor.points();
         editor.clear_undo();
         editor.click(id);
         let after = editor.points();
-        assert_eq!(after[0].mode, mode);
+        assert_eq!(after[0].point.mode, mode);
         assert_eq!(&after[1..], &before[1..]);
-        if mode != ShapeTangentMode::Linear {
-            assert!(after[0].left_tangent.length() > 0.0);
-            assert!(after[0].right_tangent.length() > 0.0);
+        if mode != SplineTangentMode::Linear {
+            assert!(after[0].point.in_tangent.length() > 0.0);
+            assert!(after[0].point.out_tangent.length() > 0.0);
         }
         editor.undo();
         assert_eq!(editor.points(), before);
@@ -298,7 +300,7 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
     assert_eq!(editor.points(), before);
     editor.clear_undo();
     editor.edit("point-height", "4", UIEventId::Submit.at(UIEventPhase::End));
-    assert_eq!(editor.points()[0].height, 4.0);
+    assert_eq!(editor.points()[0].style.height, 4.0);
     editor.undo();
     assert_eq!(editor.points(), before);
     assert!(

@@ -99,9 +99,9 @@ internal static partial class NativeEditorHostWire
             null => EditorHostWireValue.Null(),
             EditorHostWireValue typed => typed,
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-            Acacia.Engine.Terrain2D.ShapePoint typed => ShapePointWireValue(typed),
-            IReadOnlyList<Acacia.Engine.Terrain2D.ShapePoint> typed => EditorHostWireValue.List(
-                typed.Select(ShapePointWireValue).ToArray()
+            Acacia.Engine.Terrain2D.ShapePointStyle typed => ShapePointStyleWireValue(typed),
+            IReadOnlyList<Acacia.Engine.Terrain2D.ShapePointStyle> typed => EditorHostWireValue.List(
+                typed.Select(ShapePointStyleWireValue).ToArray()
             ),
             Vector2 typed => ToWireVector2(typed),
             IReadOnlyList<Vector2> typed => EditorHostWireValue.List(typed.Select(ToWireVector2).ToArray()),

@@ -2092,10 +2092,8 @@ requirements = [["acacia-terrain2d"]]
 files = [
   "Terrain2D/Terrain2D.cs",
   "Terrain2D/ShapeCornerKind.cs",
-  "Terrain2D/ShapePoint.cs",
-  "Terrain2D/ShapeTangentMode.cs",
-  "Terrain2D/IShapeOutlineQuery.cs",
-  "Terrain2D/ShapeOutline.cs",
+  "Terrain2D/ShapePointStyle.cs",
+  "Terrain2D/ITerrain2DQuery.cs",
   "Terrain2D/ShapeProfileAsset.cs",
   "Enablement/Terrain2D.g.cs",
 ]
@@ -2870,8 +2868,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-terrain2d"]]
 files = [
-  "Terrain2D/EditorShapeOutlineQuery.cs",
-  "Terrain2D/EditorShapeOutlineNearest.cs",
+  "Terrain2D/EditorTerrain2DQuery.cs",
+  "Terrain2D/EditorTerrain2DSplitStyle.cs",
   "Terrain2D/EditorSpline2DQuery.cs",
   "Terrain2D/EditorSpline2DSample.cs",
   "Terrain2D/EditorSpline2DNearest.cs",
@@ -2880,7 +2878,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-terrain2d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
-  "NativeEditorHostWire.ShapeOutline.cs",
+  "NativeEditorHostWire.Terrain2D.cs",
   "NativeEditorHostWire.Spline2D.cs",
   "EditorPluginBootstrap.Terrain2D.cs",
   "Terrain2D/ShapePointValues.cs",
@@ -4045,7 +4043,7 @@ files = [
   "AuthoredValuesTestScript.cs",
   "AuthoredValuesMode.cs",
   "AuthoredValuesLayers.cs",
-  "EditorApiSurfaceTests.ShapeOutline.cs",
+  "EditorApiSurfaceTests.Terrain2D.cs",
   "EditorApiSurfaceTests.Spline2D.cs",
   "EditorApiSurfaceTests.Terrain2DSurfaces.cs",
 ]

@@ -448,14 +448,14 @@
     <Compile Include="Authoring/ToolDrawContext.Mesh.cs" AcaciaEnginePackages="acacia-rendering3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))))">
-    <Compile Include="Terrain2D/EditorShapeOutlineQuery.cs" AcaciaEnginePackages="acacia-terrain2d" />
-    <Compile Include="Terrain2D/EditorShapeOutlineNearest.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/EditorTerrain2DQuery.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/EditorTerrain2DSplitStyle.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/EditorSpline2DQuery.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/EditorSpline2DSample.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/EditorSpline2DNearest.cs" AcaciaEnginePackages="acacia-terrain2d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="NativeEditorHostWire.ShapeOutline.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="NativeEditorHostWire.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="NativeEditorHostWire.Spline2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="EditorPluginBootstrap.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/ShapePointValues.cs" AcaciaEnginePackages="acacia-terrain2d" />

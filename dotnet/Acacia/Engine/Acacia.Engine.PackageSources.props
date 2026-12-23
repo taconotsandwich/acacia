@@ -1949,10 +1949,8 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))))">
     <Compile Include="Terrain2D/Terrain2D.cs" />
     <Compile Include="Terrain2D/ShapeCornerKind.cs" />
-    <Compile Include="Terrain2D/ShapePoint.cs" />
-    <Compile Include="Terrain2D/ShapeTangentMode.cs" />
-    <Compile Include="Terrain2D/IShapeOutlineQuery.cs" />
-    <Compile Include="Terrain2D/ShapeOutline.cs" />
+    <Compile Include="Terrain2D/ShapePointStyle.cs" />
+    <Compile Include="Terrain2D/ITerrain2DQuery.cs" />
     <Compile Include="Terrain2D/ShapeProfileAsset.cs" />
     <Compile Include="Enablement/Terrain2D.g.cs" />
   </ItemGroup>

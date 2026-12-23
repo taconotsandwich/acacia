@@ -29,11 +29,8 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_SHADER_GRAPH_COMPILE = "Acacia.Editor.Session.ShaderGraph.Compile";
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-    internal const string EDITOR_SESSION_SHAPE_OUTLINE_COMPUTE = "Acacia.Editor.Session.ShapeOutline.Compute";
-    internal const string EDITOR_SESSION_SHAPE_OUTLINE_EVALUATE = "Acacia.Editor.Session.ShapeOutline.Evaluate";
-    internal const string EDITOR_SESSION_SHAPE_OUTLINE_FIND_NEAREST = "Acacia.Editor.Session.ShapeOutline.FindNearest";
-    internal const string EDITOR_SESSION_SHAPE_OUTLINE_SPLIT = "Acacia.Editor.Session.ShapeOutline.Split";
-    internal const string EDITOR_SESSION_SHAPE_OUTLINE_IS_CLOCKWISE = "Acacia.Editor.Session.ShapeOutline.IsClockwise";
+    internal const string EDITOR_SESSION_TERRAIN2D_COMPUTE_OUTLINE = "Acacia.Editor.Session.Terrain2D.ComputeOutline";
+    internal const string EDITOR_SESSION_TERRAIN2D_SPLIT_STYLE = "Acacia.Editor.Session.Terrain2D.SplitStyle";
     internal const string EDITOR_SESSION_SPLINE2D_VALIDATE = "Acacia.Editor.Session.Spline2D.Validate";
     internal const string EDITOR_SESSION_SPLINE2D_LENGTH = "Acacia.Editor.Session.Spline2D.Length";
     internal const string EDITOR_SESSION_SPLINE2D_SAMPLE = "Acacia.Editor.Session.Spline2D.Sample";

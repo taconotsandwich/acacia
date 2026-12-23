@@ -51,7 +51,7 @@ None.
   `acacia-binary`, `acacia-core`, `acacia-ecs`, `acacia-editor-protocol`, `acacia-image`, `acacia-loader`,
   `acacia-node`, `glam`, `tempfile`, `toml`, `uuid`.
 - Optional domain and editor crates enabled by feature:
-  `acacia-animation3d`, `acacia-animation3d-editor`, `acacia-editor`,
+  `acacia-animation3d`, `acacia-animation3d-editor`, `acacia-curve`, `acacia-editor`,
   `acacia-editor-host`, `acacia-editor-shaders`,
   `acacia-editor-test-support`, `acacia-environment`,
   `acacia-environment-editor`, `acacia-gizmos`, `acacia-mesh`,
@@ -90,7 +90,7 @@ None.
   `acacia-navigation-core-editor`, `acacia-navigation3d`, and
   `acacia-navigation3d-editor`, forwarding World View navigation support.
 - `acacia-terrain2d`: implies `acacia-rendering2d` and enables
-  `acacia-terrain` and `acacia-terrain2d-editor`.
+  `acacia-curve`, `acacia-terrain` and `acacia-terrain2d-editor`.
 - `acacia-tilemap`: implies `acacia-rendering2d` and enables
   `acacia-tilemap`, `acacia-tilemap2d-editor`, and 2D tilemap fixtures.
 - `acacia-tilemap3d`: implies `acacia-rendering3d` and enables

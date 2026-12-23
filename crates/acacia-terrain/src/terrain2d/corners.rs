@@ -34,7 +34,7 @@ pub(super) fn place_corners(
         };
         let point_index = outline.end_point(incoming);
         let point = &outline.points[point_index];
-        if !point.corner || point.height <= 0.0 {
+        if !point.style.corner || point.style.height <= 0.0 {
             continue;
         }
         let (Some(d_in), Some(d_out)) = (segment.last_direction(), outline.segments[outgoing].first_direction()) else {
@@ -53,7 +53,7 @@ pub(super) fn place_corners(
         let Some(frame) = profile.corner_sprite(kind).and_then(frame) else {
             continue;
         };
-        let size = frame.size * point.height;
+        let size = frame.size * point.style.height;
         let min = point.position - frame.pivot * size;
         corners[point_index] = Some(PlacedCorner {
             frame,

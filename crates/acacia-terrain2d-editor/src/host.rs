@@ -1,4 +1,4 @@
-//! Answers the terrain2d routes. The shape outline and `Spline2D` queries are
+//! Answers the terrain2d routes. The `Terrain2D` and `Spline2D` queries are
 //! pure geometry that any session answers from the request alone; the shape
 //! tool lives in the managed editor, so only a running editor answers its
 //! routes.
@@ -9,7 +9,7 @@ use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute};
 
 use crate::routes::Terrain2DRoute;
-use crate::{outline, spline};
+use crate::{spline, terrain};
 
 const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-terrain2d",
@@ -58,7 +58,7 @@ fn answer(route: Terrain2DRoute, request: &EditorHostRequest) -> EditorHostRespo
     if spline::is_spline(route) {
         spline::answer(route, request)
     } else {
-        outline::answer(route, request)
+        terrain::answer(route, request)
     }
 }
 

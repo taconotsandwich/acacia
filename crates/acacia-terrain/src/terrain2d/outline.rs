@@ -1,175 +1,98 @@
-//! Pure geometry of a shape's outline: evaluating, flattening, splitting and
-//! hit-testing the cubic Bezier chain a list of [`ShapePoint`]s describes.
+//! Flattening a Terrain2D's spline into the outline it draws.
 //!
-//! A segment whose two ends are both [`ShapeTangentMode::Linear`] is a
-//! straight side and flattens to its end point only; any other segment
-//! flattens to `detail` uniform-parameter samples. Closed outlines are
-//! returned counterclockwise; open ones keep the points' direction.
-
-use std::borrow::Cow;
+//! A segment between two `Linear` points is a straight side and flattens to its end
+//! point only; any other segment flattens to `detail` samples at even parameters of the
+//! segment the spline itself samples. Closed outlines are returned counterclockwise;
+//! open ones keep the points' direction.
 
 use acacia_core::Geometry2D;
-use acacia_curve::engine::CubicSegment;
+use acacia_curve::engine::spline2d_segment;
+use acacia_curve::{Spline2D, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 
-use super::points::{ShapePoint, ShapeTangentMode, segment_count};
-
 /// The fewest samples a curved segment flattens to.
-pub const MIN_DETAIL: u32 = 1;
+pub(crate) const MIN_DETAIL: u32 = 1;
 /// The most samples a curved segment flattens to.
-pub const MAX_DETAIL: u32 = 64;
+pub(crate) const MAX_DETAIL: u32 = 64;
 
-/// The closest place on an outline to a query position.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct OutlineNearest {
-    /// The segment index, in the caller's point order.
-    pub segment: usize,
-    /// The curve parameter on that segment, in `[0, 1]`.
-    pub t: f32,
-    /// The distance from the query position to the outline.
-    pub distance: f32,
+/// How many segments a terrain draws: a closed shape needs three points and an open one
+/// two, so a closed pair of points, which a spline traces as two segments, draws nothing.
+pub(crate) fn drawn_segment_count(spline: &Spline2D) -> usize {
+    let minimum = if spline.closed() { 3 } else { 2 };
+    if spline.points().len() < minimum {
+        0
+    } else {
+        spline.segment_count()
+    }
 }
 
-/// Flattens the shape into `results` (cleared first). Closed outlines are
-/// made counterclockwise by signed area and start at the first point; the
-/// closing segment is implicit, so the first point is not repeated. Too few
-/// points (3 closed, 2 open) give an empty outline.
-pub fn compute(points: &[ShapePoint], open_ended: bool, detail: u32, results: &mut Vec<Vec2>) {
+/// Flattens the shape into `results` (cleared first). Closed outlines are made
+/// counterclockwise by signed area and start at the first point; the closing segment is
+/// implicit, so the first point is not repeated. Too few points give an empty outline.
+pub(crate) fn compute(spline: &Spline2D, detail: u32, results: &mut Vec<Vec2>) {
     results.clear();
-    let points = normalize_winding(points, open_ended, detail);
-    flatten(&points, open_ended, detail, results);
+    match counterclockwise(spline, detail) {
+        Some(reversed) => flatten(&reversed, detail, results),
+        None => flatten(spline, detail, results),
+    }
 }
 
-/// The position on segment `segment` at curve parameter `t` (clamped to
-/// `[0, 1]`), or `None` when the points have no such segment.
-pub fn evaluate(points: &[ShapePoint], open_ended: bool, segment: usize, t: f32) -> Option<Vec2> {
-    if segment >= segment_count(points.len(), open_ended) {
+/// The spline reversed when it is closed and its flattened outline winds clockwise:
+/// the first point stays first, the rest run backwards and each point's tangents swap
+/// sides, which traces the same curve the other way round. `None` keeps the spline as
+/// it is.
+pub(crate) fn counterclockwise(spline: &Spline2D, detail: u32) -> Option<Spline2D> {
+    if !spline.closed() || drawn_segment_count(spline) == 0 {
         return None;
     }
-    let (start, end) = segment_ends(points, segment);
-    let t = t.clamp(0.0, 1.0);
-    Some(if is_straight(start, end) {
-        start.position.lerp(end.position, t)
-    } else {
-        bezier_segment(start, end).value(t)
-    })
-}
-
-/// The closest place on the outline to `position`, with the segment index
-/// in the caller's point order, or `None` when the points draw nothing.
-/// Curved segments are measured against their `detail` samples.
-pub fn find_nearest(points: &[ShapePoint], open_ended: bool, detail: u32, position: Vec2) -> Option<OutlineNearest> {
-    let detail = clamp_detail(detail);
-    let mut best: Option<OutlineNearest> = None;
-    for segment in 0..segment_count(points.len(), open_ended) {
-        let (start, end) = segment_ends(points, segment);
-        let steps = if is_straight(start, end) { 1 } else { detail };
-        let curve = bezier_segment(start, end);
-        let mut previous = start.position;
-        for step in 1..=steps {
-            let t1 = step as f32 / steps as f32;
-            let next = curve.value(t1);
-            let chord = next - previous;
-            let length_squared = chord.length_squared();
-            let u = if length_squared > 0.0 {
-                ((position - previous).dot(chord) / length_squared).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let distance = position.distance(previous + chord * u);
-            if best.is_none_or(|best| distance < best.distance) {
-                let t0 = (step - 1) as f32 / steps as f32;
-                best = Some(OutlineNearest {
-                    segment,
-                    t: t0 + (t1 - t0) * u,
-                    distance,
-                });
-            }
-            previous = next;
-        }
-    }
-    best
-}
-
-/// Splits the segment from `start` to `end` at curve parameter `t` (clamped
-/// to `[0, 1]`) without changing its shape. Returns the updated start point,
-/// the inserted point and the updated end point. A straight segment inserts
-/// a linear point on the chord; a curved one inserts a continuous point.
-pub fn split(start: ShapePoint, end: ShapePoint, t: f32) -> (ShapePoint, ShapePoint, ShapePoint) {
-    let t = t.clamp(0.0, 1.0);
-    let height = start.height + (end.height - start.height) * t;
-    if is_straight(&start, &end) {
-        let inserted = ShapePoint {
-            position: start.position.lerp(end.position, t),
-            height,
-            sprite_variant: start.sprite_variant,
-            ..ShapePoint::default()
-        };
-        return (start, inserted, end);
-    }
-    let (before, after) = bezier_segment(&start, &end).split(t);
-    let [p0, p01, p012, mid] = before.points;
-    let [_, p123, p23, p3] = after.points;
-    let new_start = ShapePoint {
-        right_tangent: p01 - p0,
-        ..start
-    };
-    let inserted = ShapePoint {
-        position: mid,
-        left_tangent: p012 - mid,
-        right_tangent: p123 - mid,
-        mode: ShapeTangentMode::Continuous,
-        height,
-        sprite_variant: start.sprite_variant,
-        corner: true,
-    };
-    let new_end = ShapePoint {
-        left_tangent: p23 - p3,
-        ..end
-    };
-    (new_start, inserted, new_end)
-}
-
-/// The points in counterclockwise order for a closed shape: when the
-/// flattened outline winds clockwise, the chain is reversed (keeping the
-/// first point first) and each point's tangents swap sides, which traces the
-/// same curve the other way round. Open shapes are returned unchanged.
-pub(crate) fn normalize_winding(points: &[ShapePoint], open_ended: bool, detail: u32) -> Cow<'_, [ShapePoint]> {
-    if open_ended || segment_count(points.len(), open_ended) == 0 {
-        return Cow::Borrowed(points);
-    }
     let mut outline = Vec::new();
-    flatten(points, open_ended, detail, &mut outline);
+    flatten(spline, detail, &mut outline);
     if !Geometry2D::is_polygon_clockwise(&outline) {
-        return Cow::Borrowed(points);
+        return None;
     }
-    let mut reversed = Vec::with_capacity(points.len());
-    reversed.push(points[0].reversed());
-    reversed.extend(points[1..].iter().rev().map(ShapePoint::reversed));
-    Cow::Owned(reversed)
+    let points = spline.points();
+    let reversed = reversed_order(points.len())
+        .map(|index| SplinePoint2D {
+            in_tangent: points[index].out_tangent,
+            out_tangent: points[index].in_tangent,
+            ..points[index]
+        })
+        .collect();
+    Spline2D::default()
+        .with_points(reversed)
+        .ok()
+        .map(|reversed| reversed.with_closed(true))
 }
 
-/// Appends the flattened chain in the points' own order: the first point,
-/// then each segment's samples up to its end point. A closed chain stops
-/// before repeating the first point.
-pub(crate) fn flatten(points: &[ShapePoint], open_ended: bool, detail: u32, out: &mut Vec<Vec2>) {
-    let segments = segment_count(points.len(), open_ended);
+/// The authored index of each point of a reversed closed chain of `count` points: the
+/// first point, then the rest backwards.
+pub(crate) fn reversed_order(count: usize) -> impl Iterator<Item = usize> {
+    (0..count.min(1)).chain((1..count).rev())
+}
+
+/// Appends the flattened chain in the points' own order: the first point, then each
+/// segment's samples up to its end point. A closed chain stops before repeating the
+/// first point.
+pub(crate) fn flatten(spline: &Spline2D, detail: u32, out: &mut Vec<Vec2>) {
+    let segments = drawn_segment_count(spline);
     if segments == 0 {
         return;
     }
     let detail = clamp_detail(detail);
+    let points = spline.points();
     out.push(points[0].position);
     for segment in 0..segments {
-        let (start, end) = segment_ends(points, segment);
-        let closing = !open_ended && segment + 1 == segments;
-        if is_straight(start, end) {
+        let closing = spline.closed() && segment + 1 == segments;
+        if is_straight(spline, segment) {
             if !closing {
-                out.push(end.position);
+                out.push(points[segment + 1].position);
             }
             continue;
         }
+        let Some(curve) = spline2d_segment(spline, segment) else {
+            continue;
+        };
         let samples = if closing { detail - 1 } else { detail };
-        let curve = bezier_segment(start, end);
         out.extend((1..=samples).map(|step| curve.value(step as f32 / detail as f32)));
     }
 }
@@ -179,21 +102,11 @@ pub(crate) fn clamp_detail(detail: u32) -> u32 {
     detail.clamp(MIN_DETAIL, MAX_DETAIL)
 }
 
-/// Whether the segment between two points is a straight side.
-pub(crate) fn is_straight(start: &ShapePoint, end: &ShapePoint) -> bool {
-    start.mode == ShapeTangentMode::Linear && end.mode == ShapeTangentMode::Linear
-}
-
-/// The two end points of segment `segment`; the last segment of a closed
-/// chain ends at the first point.
-pub(crate) fn segment_ends(points: &[ShapePoint], segment: usize) -> (&ShapePoint, &ShapePoint) {
-    (&points[segment], &points[(segment + 1) % points.len()])
-}
-
-/// The cubic Bezier segment between two points: from `start` through its
-/// outgoing control and `end`'s incoming control to `end`.
-pub(crate) fn bezier_segment(start: &ShapePoint, end: &ShapePoint) -> CubicSegment<Vec2> {
-    CubicSegment::new([start.position, start.out_control(), end.in_control(), end.position])
+/// Whether segment `segment` is a straight side: both its ends are `Linear`.
+pub(crate) fn is_straight(spline: &Spline2D, segment: usize) -> bool {
+    let points = spline.points();
+    let end = (segment + 1) % points.len();
+    points[segment].mode == SplineTangentMode::Linear && points[end].mode == SplineTangentMode::Linear
 }
 
 #[cfg(test)]

@@ -1,10 +1,11 @@
 ---
 source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
+assertion_line: 87
 expression: value
 ---
 {
-  "describedRouteCount": 260,
-  "registeredRouteCount": 260,
+  "describedRouteCount": 261,
+  "registeredRouteCount": 261,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -448,7 +449,7 @@ expression: value
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.ShapeOutline.Compute",
+      "api": "Acacia.Editor.Session.Terrain2D.ComputeOutline",
       "arguments": [
         {
           "name": "points",
@@ -456,7 +457,7 @@ expression: value
           "type": "list<object>"
         },
         {
-          "name": "openEnded",
+          "name": "closed",
           "required": true,
           "type": "bool"
         },
@@ -473,7 +474,7 @@ expression: value
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.ShapeOutline.Evaluate",
+      "api": "Acacia.Editor.Session.Terrain2D.SplitStyle",
       "arguments": [
         {
           "name": "points",
@@ -481,72 +482,17 @@ expression: value
           "type": "list<object>"
         },
         {
-          "name": "openEnded",
-          "required": true,
-          "type": "bool"
-        },
-        {
-          "name": "segment",
-          "required": true,
-          "type": "u32"
-        },
-        {
-          "name": "t",
-          "required": true,
-          "type": "f32"
-        }
-      ],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "vec2",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.ShapeOutline.FindNearest",
-      "arguments": [
-        {
-          "name": "points",
+          "name": "styles",
           "required": true,
           "type": "list<object>"
         },
         {
-          "name": "openEnded",
+          "name": "closed",
           "required": true,
           "type": "bool"
         },
         {
-          "name": "detail",
-          "required": true,
-          "type": "i32"
-        },
-        {
-          "name": "position",
-          "required": true,
-          "type": "vec2"
-        }
-      ],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "object: { found, segment, t, distance }",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.ShapeOutline.Split",
-      "arguments": [
-        {
-          "name": "start",
-          "required": true,
-          "type": "object"
-        },
-        {
-          "name": "end",
-          "required": true,
-          "type": "object"
-        },
-        {
-          "name": "t",
+          "name": "fraction",
           "required": true,
           "type": "f32"
         }
@@ -554,22 +500,7 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [],
-      "result": "list<object>: updated start, inserted point, updated end",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.ShapeOutline.IsClockwise",
-      "arguments": [
-        {
-          "name": "outline",
-          "required": true,
-          "type": "list<vec2>"
-        }
-      ],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "bool",
+      "result": "object: { found, index, style }",
       "scope": "session"
     },
     {
@@ -706,6 +637,11 @@ expression: value
         },
         {
           "name": "point",
+          "required": true,
+          "type": "object"
+        },
+        {
+          "name": "style",
           "required": true,
           "type": "object"
         }
@@ -928,14 +864,14 @@ expression: value
           "type": "string"
         }
       ],
-      "kind": "command",
+      "kind": "command+value",
       "refresh": [
         "scripts"
       ],
       "requirements": [
         "open-project"
       ],
-      "result": "command result",
+      "result": "object { path: string }",
       "scope": "project"
     },
     {
@@ -4395,7 +4331,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { message: string, outputDir?: string | null, scriptAssembly?: string | null, behaviors?: list<string>, descriptorWarning?: string | null }",
+      "result": "object { message: string, outputDir: string | null, scriptAssembly: string | null, behaviors: list<string>, descriptorWarning: string | null }",
       "scope": "project"
     },
     {
@@ -4532,42 +4468,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { message: string, written?: list<string>, warnings?: list<string> }",
-      "scope": "project"
-    },
-    {
-      "api": "Acacia.Project.Clean",
-      "arguments": [
-        {
-          "name": "id",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "role",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "target",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "profile",
-          "required": false,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "refresh": [
-        "project",
-        "console"
-      ],
-      "requirements": [
-        "open-project"
-      ],
-      "result": "command result",
+      "result": "object { message: string, written: list<string>, warnings: list<string> }",
       "scope": "project"
     },
     {
@@ -5031,6 +4932,41 @@ expression: value
       "scope": "window"
     },
     {
+      "api": "Acacia.Project.Clean",
+      "arguments": [
+        {
+          "name": "id",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "profile",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "project",
+        "console"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { removed: list<string> }",
+      "scope": "project"
+    },
+    {
       "api": "Acacia.Project.Check",
       "arguments": [
         {
@@ -5061,7 +4997,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { checked: u64, errors: list<string>, duration_ms: f64 }",
       "scope": "project"
     },
@@ -5070,7 +5008,9 @@ expression: value
       "arguments": [],
       "kind": "query",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { ready: bool, duration_ms: f64, host: object { os: string, architecture: string }, checks: list<object { name: string, required: bool, available: bool, detail: string, duration_ms: f64 }> }",
       "scope": "project"
     },
@@ -5115,7 +5055,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "null",
       "scope": "project"
     },
@@ -5155,7 +5097,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "list<TestDescriptor>",
       "scope": "project"
     },
@@ -5260,7 +5204,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { run_id: string, discovered: u64, results: list<TestResult>, artifact_root: string, contract_coverage?: ContractCoverage }",
       "scope": "project"
     },
@@ -5269,7 +5215,9 @@ expression: value
       "arguments": [],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
       "scope": "project"
     },
@@ -5299,7 +5247,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { added: string, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
       "scope": "project"
     },
@@ -5314,7 +5264,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { removed: string }",
       "scope": "project"
     },
@@ -5329,7 +5281,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { updated: string | null, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
       "scope": "project"
     },
@@ -5338,7 +5292,9 @@ expression: value
       "arguments": [],
       "kind": "query",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { locked: bool, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
       "scope": "project"
     },
@@ -5353,7 +5309,9 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { path: string }",
       "scope": "project"
     },
@@ -5391,6 +5349,68 @@ expression: value
       "requirements": [],
       "result": "object { name: string, version: string, pushed: bool }",
       "scope": "project"
+    },
+    {
+      "api": "Acacia.Editor.Session.Jobs.Cancel",
+      "arguments": [
+        {
+          "name": "jobId",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "jobs"
+      ],
+      "requirements": [],
+      "result": "object Job",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Project.Jobs.ReadArtifact",
+      "arguments": [
+        {
+          "name": "artifact",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "u64"
+        },
+        {
+          "name": "maxBytes",
+          "required": false,
+          "type": "u64"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { text: string, offset: u64, nextOffset: u64 | null, totalBytes: u64 }",
+      "scope": "project"
+    },
+    {
+      "api": "Acacia.Editor.Session.Status",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { session: string, mode: string, pid: u64, project: string | null, ready: bool, projectOpen: bool, play: string, scripts: string, activeJobs: u64, dirty: bool, worldRevision: u64, assetsRevision: u64 }",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Close",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { closing: bool }",
+      "scope": "session"
     }
   ]
 }

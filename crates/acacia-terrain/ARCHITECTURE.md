@@ -1,9 +1,8 @@
 # acacia-terrain
 
-The terrain domain: the 3D heightmap terrain (`Terrain3D`, streamed tiles,
-clipmap rendering, colliders, sampling, brushes) and the 2D spline terrain
-(`Terrain2D`, a shape mesh drawn from a `ShapeProfile`). The two halves
-share the crate and nothing else.
+The terrain domain: the 3D heightmap terrain (`Terrain3D`, streamed tiles, clipmap
+rendering, colliders, sampling, brushes) and the 2D spline terrain (`Terrain2D`, a
+shape mesh drawn from a `ShapeProfile`). The two halves share the crate and nothing else.
 
 Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
@@ -29,7 +28,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 | `loader`, `stored` | `TerrainDirectoryLoader` for `*.acaciadata/` directories holding `terrain.toml`, and its `Stored*` types (`source`) |
 | `authoring` | `TerrainBrush`, the `TerrainTool` sculpt tools, `PaintTool`, `HoleTool`, `NoiseTool`, `StampTool`, `UndoStack`, `BrushGizmo`, `persist_tile_edits_system` |
 | `gpu_storage`, `upload`, `upload_system`, `layer_upload`, `render`, `forward`, `pipeline`, `render_resources`, `grid_mesh`, `view_buffer`, `debug`, `render_plugin` | `TerrainGpuStorage` (texture arrays and slot map per terrain), tile and layer uploads; forward, G-buffer, shadow and debug LOD features and pipelines, `ClipmapGridMesh`, per-view uniforms, `TerrainRenderSettings`, `TerrainRenderPlugin3D` |
-| `terrain2d` | `Terrain2D`, `ShapePoint`, `outline`, `ShapeProfile` and `ShapeProfileLoader`, `ShapeMesh` (fill, edges, corners), `ShapeMeshCache`, the collider sync, `TerrainRenderPlugin2D`, `SHAPE_SHADER_VARIANTS` |
+| `terrain2d` | `Terrain2D`, `ShapePointStyle`, the private `outline` flattening, the `point_values` codec, `ShapeProfile` and `ShapeProfileLoader`, `ShapeMesh` (fill, edges, corners), `ShapeMeshCache`, the collider sync, `TerrainRenderPlugin2D`, `SHAPE_SHADER_VARIANTS` |
 | `src/shaders/` | `terrain/*.wgsl` (3D) and `terrain2d.wgsl`; `build.rs` minifies them and the shared `shaders/` modules they include into `OUT_DIR` |
 | `src/script.rs`, `src/engine.rs` | `script::terrain2d`/`terrain3d` re-exports; `engine::terrain2d`/`terrain3d` validated check/apply hooks and asset accessors |
 
@@ -44,9 +43,9 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
   payload (heightmap and mips, splatmaps, `HoleMask`, normal map).
 - `TileState`: `Unloaded`, `Loading`, `Loaded`, `Active`; the legal edges
   are in `TileState::can_transition_to`.
-- `Terrain2D` and `ShapeProfile`: a chain of Bezier `ShapePoint`s, and the
-  asset holding the fill texture, edge sprites per angle range and corner
-  sprites. `ShapeMeshCache` holds the built `ShapeMesh`.
+- `Terrain2D` and `ShapeProfile`: a `Spline2D` with a `ShapePointStyle` per
+  point in a `SplineData`, and the asset holding the fill texture, edge
+  sprites per angle range and corner sprites. `ShapeMeshCache` holds the mesh.
 
 ## Flow
 
@@ -97,6 +96,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
    builds before its textures are resident. The 2D collider sync never
    adds a collider: it rewrites the `Edge`, or for a closed shape the
    `Polygon`, the entity carries, and warns once otherwise.
+   `Terrain2D` keeps one style per point; its closed outline winds counterclockwise.
 9. `authoring` and `shader-authoring` are tooling features no game edge
    turns on (`edge-feature-purity`). `terrain2d` selects only
    `dimension-2d`, `terrain3d` only `dimension-3d`, and each gate forwards
@@ -147,4 +147,4 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 - `TerrainPlugin3D`, `TerrainRenderPlugin3D`, `terrain2d::{TerrainPlugin2D,TerrainRenderPlugin2D}` (`acacia-runtime`, editor manifest).
 - `register_terrain_descriptor`, `terrain2d::register_terrain_2d_descriptor` (`acacia-build`); `TERRAIN_SHADER_VARIANTS`, `terrain2d::SHAPE_SHADER_VARIANTS`.
-- `script`: the script API, split as C# splits `Terrain2D` and `Terrain3D`: `script::terrain2d` (`terrain2d`) holds the shape terrain node, outline types and `TerrainError`, `script::terrain3d` (`terrain3d`) the heightmap terrain node, data assets, `StreamingConfig` and streaming source. `Terrain3D`'s collider material and collision groups read the loaded `TerrainData`, the values the C ABI's `acacia_terrain3d_get_physics` returns.
+- `script`: the script API, split as C# splits `Terrain2D` and `Terrain3D`: `script::terrain2d` (`terrain2d`) holds the shape terrain node, `ShapePointStyle` and `TerrainError`, `script::terrain3d` (`terrain3d`) the heightmap terrain node, data assets, `StreamingConfig` and streaming source. `Terrain3D`'s collider material and collision groups read the loaded `TerrainData`, the values the C ABI's `acacia_terrain3d_get_physics` returns.

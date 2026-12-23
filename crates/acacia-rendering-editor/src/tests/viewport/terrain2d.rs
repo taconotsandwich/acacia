@@ -40,10 +40,10 @@ pub fn terrain_world(profile: AssetId) -> NodeFile {
         "Terrain2D".into(),
         toml::from_str(&format!(
             "Profile = \"{profile}\"\n\
-             [[Points]]\nPositionX = -0.16\nPositionY = -0.16\n\
-             [[Points]]\nPositionX = 0.16\nPositionY = -0.16\n\
-             [[Points]]\nPositionX = 0.16\nPositionY = 0.16\n\
-             [[Points]]\nPositionX = -0.16\nPositionY = 0.16\n"
+             [[Points]]\nPosition = [-0.16, -0.16]\n\
+             [[Points]]\nPosition = [0.16, -0.16]\n\
+             [[Points]]\nPosition = [0.16, 0.16]\n\
+             [[Points]]\nPosition = [-0.16, 0.16]\n"
         ))
         .unwrap(),
     );

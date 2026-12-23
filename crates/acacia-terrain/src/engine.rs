@@ -5,11 +5,11 @@ pub mod terrain2d {
     use acacia_core::AssetId;
 
     use crate::terrain2d::{
-        ShapeAngleRange, ShapeCornerSprite, ShapeFill, ShapePoint, ShapePointError, ShapeProfile, ShapeProfileError,
+        ShapeAngleRange, ShapeCornerSprite, ShapeFill, ShapePointStyle, ShapeProfile, ShapeProfileError,
         StoredShapeProfile, Terrain2D, TerrainError,
     };
 
-    /// Validate all settings and control points of `terrain`.
+    /// Validate all settings, the spline and the point styles of `terrain`.
     pub fn validate_terrain_2d(terrain: &Terrain2D) -> Result<(), TerrainError> {
         terrain.validate_fields()
     }
@@ -30,9 +30,9 @@ pub mod terrain2d {
         *target = validated;
     }
 
-    /// Validate a single `ShapePoint`.
-    pub fn validate_shape_point(point: &ShapePoint) -> Result<(), ShapePointError> {
-        point.validate_fields()
+    /// Validate the style of one point: its height must be finite and non-negative.
+    pub fn validate_shape_point_style(style: &ShapePointStyle) -> Result<(), TerrainError> {
+        style.validate()
     }
 
     /// Construct a `ShapeProfile` from its parts.

@@ -25,7 +25,7 @@ impl ShapeTools {
 fn shift_selection_moves_a_group_and_box_selection_replaces_it() {
     let _turn = managed_session_turn();
     let original = square();
-    let tools = ShapeTools::new(&original, false);
+    let tools = ShapeTools::new(&original, true);
     tools.activate();
     tools.click(original[0].position);
     let shift = ToolModifiers {
@@ -55,21 +55,21 @@ fn shift_selection_moves_a_group_and_box_selection_replaces_it() {
 fn continuous_tangent_drag_mirrors_direction_and_preserves_the_other_length() {
     let _turn = managed_session_turn();
     let mut original = square();
-    original[0].mode = ShapeTangentMode::Continuous;
-    original[0].left_tangent = Vec2::new(-0.3, 0.0);
-    original[0].right_tangent = Vec2::new(0.2, 0.0);
-    let tools = ShapeTools::new(&original, false);
+    original[0].mode = SplineTangentMode::Continuous;
+    original[0].in_tangent = Vec2::new(-0.3, 0.0);
+    original[0].out_tangent = Vec2::new(0.2, 0.0);
+    let tools = ShapeTools::new(&original, true);
     tools.activate();
     tools.click(original[0].position);
-    let start = original[0].position + original[0].right_tangent;
+    let start = original[0].position + original[0].out_tangent;
     let end = original[0].position + Vec2::new(0.2, 0.2);
     tools.pointer(WorldPointerPhase::Down, start);
     tools.pointer(WorldPointerPhase::Move, end);
     tools.pointer(WorldPointerPhase::Up, end);
     let point = tools.points()[0];
-    assert!(point.right_tangent.distance(Vec2::new(0.2, 0.2)) < 0.0001);
-    assert!((point.left_tangent.length() - 0.3).abs() < 0.0001);
-    assert!(point.left_tangent.normalize().dot(point.right_tangent.normalize()) < -0.9999);
+    assert!(point.out_tangent.distance(Vec2::new(0.2, 0.2)) < 0.0001);
+    assert!((point.in_tangent.length() - 0.3).abs() < 0.0001);
+    assert!(point.in_tangent.normalize().dot(point.out_tangent.normalize()) < -0.9999);
     assert!(tools.undo());
     assert_eq!(tools.points(), original);
 }
@@ -78,30 +78,35 @@ fn continuous_tangent_drag_mirrors_direction_and_preserves_the_other_length() {
 fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indices() {
     let _turn = managed_session_turn();
     let original = square();
-    let tools = ShapeTools::new(&original, false);
+    let tools = ShapeTools::new(&original, true);
     tools.activate();
     tools.click(original[1].position);
     assert_eq!(tools.selected(), json!([1]));
-    let point = ShapePoint {
+    let point = SplinePoint2D {
+        position: Vec2::new(0.5, -0.5),
+        ..original[1]
+    };
+    let style = ShapePointStyle {
         height: 2.0,
         sprite_variant: 3,
         corner: false,
-        ..original[1]
     };
     let rejected = tools.request(
         acacia_terrain2d_editor::routes::api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
-        json!({"index": 0, "point": point}),
+        json!({"index": 0, "point": point, "style": style}),
     );
     assert!(!rejected.is_success());
     assert_eq!(tools.points(), original);
     let applied = tools.request(
         acacia_terrain2d_editor::routes::api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
-        json!({"index": 1, "point": point}),
+        json!({"index": 1, "point": point, "style": style}),
     );
     assert!(applied.is_success(), "{applied:?}");
     assert_eq!(tools.points()[1], point);
+    assert_eq!(tools.styles()[1], style);
     assert!(tools.undo());
     assert_eq!(tools.points(), original);
+    assert_eq!(tools.styles()[1], ShapePointStyle::default());
     assert!(!tools.can_undo());
 }
 
@@ -109,7 +114,7 @@ fn live_facade_edits_selected_metadata_in_one_undo_step_and_rejects_other_indice
 fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
     let _turn = managed_session_turn();
     let original = square();
-    let tools = ShapeTools::new(&original, false);
+    let tools = ShapeTools::new(&original, true);
     let node = tools.node.clone();
     assert!(tools.with(move |services| {
         services
@@ -139,11 +144,8 @@ fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
 #[test]
 fn open_creation_and_minimum_point_count() {
     let _turn = managed_session_turn();
-    let points = [
-        ShapePoint::linear(Vec2::new(-0.75, 0.0)),
-        ShapePoint::linear(Vec2::new(0.75, 0.0)),
-    ];
-    let tools = ShapeTools::new(&points, true);
+    let points = [linear(Vec2::new(-0.75, 0.0)), linear(Vec2::new(0.75, 0.0))];
+    let tools = ShapeTools::new(&points, false);
     tools.activate();
     tools.click(points[0].position);
     tools.key("Delete");
@@ -154,8 +156,8 @@ fn open_creation_and_minimum_point_count() {
     let frame = tools.thread.handle().read();
     let created = frame.snapshot.nodes.iter().find(|node| node.id != tools.node).unwrap();
     let terrain = Terrain2D::decode_component(&created.components["Terrain2D"]).unwrap();
-    assert!(terrain.is_open_ended());
-    assert_eq!(terrain.get_points().len(), 2);
+    assert!(!terrain.spline().closed());
+    assert_eq!(terrain.spline().points().len(), 2);
     assert!(tools.undo());
     assert_eq!(tools.thread.handle().read().snapshot.nodes.len(), 1);
 }
@@ -164,7 +166,7 @@ fn open_creation_and_minimum_point_count() {
 fn point_drag_uses_the_world_viewport_snap_settings() {
     let _turn = managed_session_turn();
     let original = square();
-    let tools = ShapeTools::new(&original, false);
+    let tools = ShapeTools::new(&original, true);
     let response = tools.request(
         "Acacia.Editor.Window.Viewport.SnapSettings",
         json!({

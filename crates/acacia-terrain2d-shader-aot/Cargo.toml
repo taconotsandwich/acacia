@@ -28,6 +28,7 @@ required-features = ["acacia-lighting2d"]
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
+acacia-curve = { path = "../acacia-curve" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-rhi = { path = "../acacia-rhi" }

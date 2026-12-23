@@ -50,7 +50,7 @@ internal static class EditorApi
         private bool _disposed;
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-        private readonly Acacia.Engine.Terrain2D.IShapeOutlineQuery? _previousOutline;
+        private readonly Acacia.Engine.Terrain2D.ITerrain2DQuery? _previousTerrain;
         private readonly Acacia.Engine.Curves.ISpline2DQuery? _previousSpline;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
@@ -61,8 +61,8 @@ internal static class EditorApi
         {
             _previous = previous;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-            _previousOutline = Acacia.Engine.Terrain2D.ShapeOutline.Query.Value;
-            Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = new Terrain2D.EditorShapeOutlineQuery();
+            _previousTerrain = Acacia.Engine.Terrain2D.Terrain2D.Query.Value;
+            Acacia.Engine.Terrain2D.Terrain2D.Query.Value = new Terrain2D.EditorTerrain2DQuery();
             _previousSpline = Acacia.Engine.Curves.Spline2D.Query.Value;
             Acacia.Engine.Curves.Spline2D.Query.Value = new Terrain2D.EditorSpline2DQuery();
 #endif
@@ -81,7 +81,7 @@ internal static class EditorApi
 
             InstalledBridge.Value = _previous;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-            Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = _previousOutline;
+            Acacia.Engine.Terrain2D.Terrain2D.Query.Value = _previousTerrain;
             Acacia.Engine.Curves.Spline2D.Query.Value = _previousSpline;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D

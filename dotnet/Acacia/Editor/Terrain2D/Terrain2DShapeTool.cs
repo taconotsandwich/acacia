@@ -5,6 +5,7 @@ using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
 using Acacia.Engine;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Terrain2D;
 
@@ -24,16 +25,18 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
 
     private readonly SortedSet<int> _selected = new();
     private NodeRef? _node;
-    private ShapePoint[] _points = Array.Empty<ShapePoint>();
+    private SplinePoint2D[] _points = Array.Empty<SplinePoint2D>();
+    private ShapePointStyle[] _styles = Array.Empty<ShapePointStyle>();
+    private Spline2D _spline = new();
     private Vector2[] _outline = Array.Empty<Vector2>();
-    private bool _open;
+    private bool _closed;
     private int _detail = 16;
     private Matrix3x2 _localToWorld = Matrix3x2.Identity;
     private Matrix3x2 _worldToLocal = Matrix3x2.Identity;
     private bool _invertible;
     private OperationScope? _operation;
-    private ShapePoint[]? _before;
-    private ShapePoint[]? _dragPoints;
+    private (SplinePoint2D[] Points, ShapePointStyle[] Styles)? _before;
+    private SplinePoint2D[]? _dragPoints;
     private Gesture _gesture;
     private int _handle;
     private bool _leftHandle;
@@ -101,8 +104,9 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     {
         if (_gesture != Gesture.None || _node is not { } target)
             return;
-        _points = ShapePointValues.Read(target);
-        _open = ShapePointValues.Get(target, "IsOpenEnded").BoolValue;
+        (_points, _styles) = ShapePointValues.Read(target);
+        _closed = ShapePointValues.Get(target, "Closed").BoolValue;
+        _spline = new Spline2D { Points = _points, Closed = _closed };
         _detail = checked((int)ShapePointValues.Get(target, "SplineDetail").IntValue);
         var transform = EditorApi.Invoke<NodePose2D>(
             RouteIds.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D,
@@ -121,7 +125,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     private void RebuildOutline()
     {
         var result = new List<Vector2>();
-        ShapeOutline.Compute(_points, _open, _detail, result);
+        Acacia.Engine.Terrain2D.Terrain2D.ComputeOutline(_spline, _detail, result);
         _outline = result.ToArray();
     }
 
@@ -138,11 +142,17 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
 
     internal bool CanEditPoint => _gesture == Gesture.None;
 
-    internal bool TryGetSelectedPoint(out NodeRef target, out int index, out ShapePoint point)
+    internal bool TryGetSelectedPoint(
+        out NodeRef target,
+        out int index,
+        out SplinePoint2D point,
+        out ShapePointStyle style
+    )
     {
         target = default;
         index = -1;
         point = default;
+        style = default;
         if (
             Active != this
             || _selected.Count != 1
@@ -156,34 +166,48 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             return false;
         target = current;
         point = _points[index];
+        style = _styles[index];
         return true;
     }
 
-    public void SetSelectedPoint(int index, ShapePoint point)
+    public void SetSelectedPoint(int index, SplinePoint2D point, ShapePointStyle style)
     {
         if (Active != this || _node is null || !_selected.Contains(index) || index >= _points.Length)
             throw new InvalidOperationException("The point must belong to the active tool's selection.");
         if (_gesture != Gesture.None)
             throw new InvalidOperationException("Finish the current shape gesture before editing a point.");
-        _ = point.ToNative();
+        _ = style.ToNative();
+        var points = _points.ToArray();
+        var styles = _styles.ToArray();
+        points[index] = point;
+        styles[index] = style;
         using var scope = EditorUndo.BeginOperationScope("Edit terrain point");
-        var next = _points.ToArray();
-        next[index] = point;
-        Write(next);
+        Write(points, styles);
     }
 
-    private void Write(ShapePoint[] next)
+    private void Write(SplinePoint2D[] points) => Write(points, _styles);
+
+    /// <summary>
+    /// Saves the points and their styles; the spline refuses invalid points before anything is written.
+    /// </summary>
+    private void Write(SplinePoint2D[] points, ShapePointStyle[] styles)
     {
-        if (_node is not { } target || _points.SequenceEqual(next))
+        if (_node is not { } target || (_points.SequenceEqual(points) && _styles.SequenceEqual(styles)))
             return;
-        ShapePointValues.Write(target, next);
-        _points = next;
+        var spline = new Spline2D { Points = points, Closed = _closed };
+        ShapePointValues.Write(target, points, styles);
+        _points = points;
+        _styles = styles;
+        _spline = spline;
         RebuildOutline();
     }
 
+    /// <summary>The fewest points the terrain draws with: three when closed, two when open.</summary>
+    private int MinimumPoints => _closed ? 3 : 2;
+
     private void BeginGesture(Gesture kind)
     {
-        _before = _points.ToArray();
+        _before = (_points.ToArray(), _styles.ToArray());
         _dragPoints = _points.ToArray();
         _operation = EditorUndo.BeginOperationScope("Move shape points");
         _gesture = kind;
@@ -210,7 +234,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         if (e.Key == Acacia.Engine.Input.Key.Escape)
         {
             if (_before is { } restore)
-                Write(restore);
+                Write(restore.Points, restore.Styles);
             EndGesture();
             Select(_selected.Where(index => index < _points.Length).ToArray());
             return ToolResponse.Handled;
@@ -219,20 +243,24 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             return ToolResponse.Ignored;
         if (e.Key is Acacia.Engine.Input.Key.Delete or Acacia.Engine.Input.Key.Backspace)
         {
-            if (_selected.Count > 0 && _points.Length - _selected.Count >= (_open ? 2 : 3))
+            if (_selected.Count > 0 && _points.Length - _selected.Count >= MinimumPoints)
             {
                 using var scope = EditorUndo.BeginOperationScope("Delete terrain points");
-                Write(_points.Where((_, index) => !_selected.Contains(index)).ToArray());
+                Write(
+                    _points.Where((_, index) => !_selected.Contains(index)).ToArray(),
+                    _styles.Where((_, index) => !_selected.Contains(index)).ToArray()
+                );
                 Select(Array.Empty<int>());
             }
             return ToolResponse.Handled;
         }
         var mode = e.Key switch
         {
-            Acacia.Engine.Input.Key.Digit1 => ShapeTangentMode.Linear,
-            Acacia.Engine.Input.Key.Digit2 => ShapeTangentMode.Continuous,
-            Acacia.Engine.Input.Key.Digit3 => ShapeTangentMode.Broken,
-            _ => (ShapeTangentMode?)null,
+            Acacia.Engine.Input.Key.Digit1 => SplineTangentMode.Linear,
+            Acacia.Engine.Input.Key.Digit2 => SplineTangentMode.Continuous,
+            Acacia.Engine.Input.Key.Digit3 => SplineTangentMode.Broken,
+            Acacia.Engine.Input.Key.Digit4 => SplineTangentMode.Auto,
+            _ => (SplineTangentMode?)null,
         };
         if (mode is null)
             return ToolResponse.Ignored;
@@ -246,28 +274,33 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         return ToolResponse.Handled;
     }
 
-    internal ShapePoint PointWithMode(int index, ShapeTangentMode mode)
+    /// <summary>
+    /// Point <paramref name="index"/> in <paramref name="mode"/>. A point leaving a mode
+    /// whose handles the spline derives, Linear or Auto, gets handles along the line
+    /// between its neighbours, a third of the way to each.
+    /// </summary>
+    internal SplinePoint2D PointWithMode(int index, SplineTangentMode mode)
     {
         var point = _points[index];
-        if (point.Mode == ShapeTangentMode.Linear && mode != ShapeTangentMode.Linear)
+        if (!HasHandles(point) && mode != SplineTangentMode.Linear)
         {
             var previous = _points[
-                _open ? Math.Max(index - 1, 0) : (index + _points.Length - 1) % _points.Length
+                _closed ? (index + _points.Length - 1) % _points.Length : Math.Max(index - 1, 0)
             ].Position;
             var following = _points[
-                _open ? Math.Min(index + 1, _points.Length - 1) : (index + 1) % _points.Length
+                _closed ? (index + 1) % _points.Length : Math.Min(index + 1, _points.Length - 1)
             ].Position;
             var direction = following - previous;
             if (direction.LengthSquared() > 0)
                 direction = Vector2.Normalize(direction);
             point = point with
             {
-                LeftTangent = -direction * Vector2.Distance(point.Position, previous) / 3,
-                RightTangent = direction * Vector2.Distance(point.Position, following) / 3,
+                InTangent = -direction * Vector2.Distance(point.Position, previous) / 3,
+                OutTangent = direction * Vector2.Distance(point.Position, following) / 3,
             };
         }
-        else if (mode == ShapeTangentMode.Continuous && point.RightTangent.LengthSquared() > 0)
-            point = point with { LeftTangent = -Vector2.Normalize(point.RightTangent) * point.LeftTangent.Length() };
+        else if (mode == SplineTangentMode.Continuous && point.OutTangent.LengthSquared() > 0)
+            point = point with { InTangent = -Vector2.Normalize(point.OutTangent) * point.InTangent.Length() };
         return point with { Mode = mode };
     }
 
@@ -281,15 +314,15 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         var neutral = new Color(0xa8 / 255f, 0xa5 / 255f, 0xb2 / 255f, 1f);
         for (int index = 1; index < _outline.Length; index++)
             draw.Line(World3(_outline[index - 1]), World3(_outline[index]), accent);
-        if (!_open && _outline.Length > 2)
+        if (_closed && _outline.Length > 2)
             draw.Line(World3(_outline[^1]), World3(_outline[0]), accent);
         for (int index = 0; index < _points.Length; index++)
         {
             var point = _points[index];
             draw.ScreenSquare(World3(point.Position), 8, _selected.Contains(index) ? accent : neutral);
-            if (!_selected.Contains(index) || point.Mode == ShapeTangentMode.Linear)
+            if (!_selected.Contains(index) || !HasHandles(point))
                 continue;
-            foreach (var tangent in new[] { point.LeftTangent, point.RightTangent })
+            foreach (var tangent in new[] { point.InTangent, point.OutTangent })
             {
                 var at = World3(point.Position + tangent);
                 draw.Line(World3(point.Position), at, neutral);
@@ -327,7 +360,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             return ToolResponse.Ignored;
         if (e.Phase == ToolPointerPhase.Move)
         {
-            _preview = Nearest(local, out _, out _, out var at) ? at : null;
+            _preview = Nearest(local, out _, out var at) ? at : null;
             return ToolResponse.Handled;
         }
         if (e.Phase == ToolPointerPhase.Down)
@@ -368,11 +401,11 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         foreach (int index in _selected)
         {
             var point = _points[index];
-            if (point.Mode == ShapeTangentMode.Linear)
+            if (!HasHandles(point))
                 continue;
             foreach (bool left in new[] { true, false })
             {
-                var tangent = left ? point.LeftTangent : point.RightTangent;
+                var tangent = left ? point.InTangent : point.OutTangent;
                 if (Vector2.Distance(Screen(point.Position + tangent), e.Position) > 6)
                     continue;
                 _handle = index;
@@ -381,17 +414,23 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
                 return ToolResponse.Captured;
             }
         }
-        if (Nearest(local, out int segment, out float t, out _))
+        if (
+            Nearest(local, out float fraction, out _)
+            && _spline.TrySplit(fraction, out var split)
+            && Acacia.Engine.Terrain2D.Terrain2D.TrySplitStyle(
+                _spline,
+                new SplineData<ShapePointStyle>(_styles),
+                fraction,
+                out int inserted,
+                out var style
+            )
+        )
         {
             BeginGesture(Gesture.Points);
-            int end = (segment + 1) % _points.Length;
-            ShapeOutline.Split(_points[segment], _points[end], t, out var start, out var inserted, out var finish);
-            var next = _points.ToList();
-            next[segment] = start;
-            next[end] = finish;
-            next.Insert(segment + 1, inserted);
-            _handle = segment + 1;
-            Write(next.ToArray());
+            var styles = _styles.ToList();
+            styles.Insert(inserted, style);
+            _handle = inserted;
+            Write(split.Points.ToArray(), styles.ToArray());
             Select(new[] { _handle });
             _dragPoints = _points.ToArray();
             return ToolResponse.Captured;
@@ -438,7 +477,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
                 original[_handle].Position
                 + (
                     _gesture == Gesture.Tangent
-                        ? (_leftHandle ? original[_handle].LeftTangent : original[_handle].RightTangent)
+                        ? (_leftHandle ? original[_handle].InTangent : original[_handle].OutTangent)
                         : Vector2.Zero
                 );
             var world = World(anchor + delta);
@@ -454,27 +493,37 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         else
         {
             var point = original[_handle];
-            var tangent = (_leftHandle ? point.LeftTangent : point.RightTangent) + delta;
-            var opposite = _leftHandle ? point.RightTangent : point.LeftTangent;
-            if (point.Mode == ShapeTangentMode.Continuous && tangent.LengthSquared() > 0)
+            var tangent = (_leftHandle ? point.InTangent : point.OutTangent) + delta;
+            var opposite = _leftHandle ? point.OutTangent : point.InTangent;
+            if (point.Mode == SplineTangentMode.Continuous && tangent.LengthSquared() > 0)
                 opposite = -Vector2.Normalize(tangent) * opposite.Length();
             next[_handle] = point with
             {
-                LeftTangent = _leftHandle ? tangent : opposite,
-                RightTangent = _leftHandle ? opposite : tangent,
+                InTangent = _leftHandle ? tangent : opposite,
+                OutTangent = _leftHandle ? opposite : tangent,
             };
         }
         Write(next);
     }
 
-    private bool Nearest(Vector2 local, out int segment, out float t, out Vector2 at)
+    /// <summary>
+    /// The place on the drawn shape nearest <paramref name="local"/>, when it lies within
+    /// eight pixels of the pointer; a shape below its fewest points draws nothing to hit.
+    /// </summary>
+    private bool Nearest(Vector2 local, out float fraction, out Vector2 at)
     {
+        fraction = 0f;
         at = default;
-        if (!ShapeOutline.FindNearest(_points, _open, _detail, local, out segment, out t, out _))
+        if (_points.Length < MinimumPoints || !_spline.TryClosestPoint(local, out var nearest))
             return false;
-        at = ShapeOutline.Evaluate(_points, _open, segment, t);
+        fraction = nearest.Fraction;
+        at = nearest.Position;
         return Vector2.Distance(Screen(at), _pointer.Position) <= 8;
     }
+
+    /// <summary>Whether the point has handles to drag; the spline derives Linear and Auto handles.</summary>
+    private static bool HasHandles(SplinePoint2D point) =>
+        point.Mode is not (SplineTangentMode.Linear or SplineTangentMode.Auto);
 
     private Vector2 Screen(Vector2 local)
     {

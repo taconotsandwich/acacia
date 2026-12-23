@@ -1,15 +1,15 @@
 acacia_editor_protocol::route_group! {
     pub enum Terrain2DRoute in "acacia-terrain2d";
     pub static ROUTES;
-    EDITOR_SESSION_SHAPE_OUTLINE_COMPUTE => ShapeOutlineCompute {
-        api: "Acacia.Editor.Session.ShapeOutline.Compute",
+    EDITOR_SESSION_TERRAIN2D_COMPUTE_OUTLINE => Terrain2DComputeOutline {
+        api: "Acacia.Editor.Session.Terrain2D.ComputeOutline",
         kind: Query,
         scope: Session,
         agent: true,
-        description: "Flatten a shape into a normalized outline.",
+        description: "Flatten a spline into the outline a Terrain2D on it draws.",
         arguments: [
-            ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
-            ("openEnded", "bool", true, "Whether the shape is open."),
+            ("points", "list<object>", true, "Spline points with position, in_tangent, out_tangent and mode."),
+            ("closed", "bool", true, "Whether the spline is closed."),
             ("detail", "i32", true, "Samples per curved segment, clamped to 1 through 64."),
         ],
         result: "list<vec2>",
@@ -17,66 +17,19 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
     }
-    EDITOR_SESSION_SHAPE_OUTLINE_EVALUATE => ShapeOutlineEvaluate {
-        api: "Acacia.Editor.Session.ShapeOutline.Evaluate",
+    EDITOR_SESSION_TERRAIN2D_SPLIT_STYLE => Terrain2DSplitStyle {
+        api: "Acacia.Editor.Session.Terrain2D.SplitStyle",
         kind: Query,
         scope: Session,
         agent: true,
-        description: "Evaluate a shape segment.",
+        description: "Find where splitting a spline inserts its point and the style a Terrain2D gives it.",
         arguments: [
-            ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
-            ("openEnded", "bool", true, "Whether the shape is open."),
-            ("segment", "u32", true, "Segment index in the original point order."),
-            ("t", "f32", true, "Finite curve parameter, clamped to zero through one."),
+            ("points", "list<object>", true, "Spline points with position, in_tangent, out_tangent and mode."),
+            ("styles", "list<object>", true, "One point style per spline point, with height, sprite_variant and corner."),
+            ("closed", "bool", true, "Whether the spline is closed."),
+            ("fraction", "f32", true, "Finite spline fraction to split at."),
         ],
-        result: "vec2",
-        requirements: [],
-        refresh: [],
-        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
-    }
-    EDITOR_SESSION_SHAPE_OUTLINE_FIND_NEAREST => ShapeOutlineFindNearest {
-        api: "Acacia.Editor.Session.ShapeOutline.FindNearest",
-        kind: Query,
-        scope: Session,
-        agent: true,
-        description: "Find the nearest point on a shape.",
-        arguments: [
-            ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
-            ("openEnded", "bool", true, "Whether the shape is open."),
-            ("detail", "i32", true, "Samples per curved segment, clamped to 1 through 64."),
-            ("position", "vec2", true, "Finite local query position."),
-        ],
-        result: "object: { found, segment, t, distance }",
-        requirements: [],
-        refresh: [],
-        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
-    }
-    EDITOR_SESSION_SHAPE_OUTLINE_SPLIT => ShapeOutlineSplit {
-        api: "Acacia.Editor.Session.ShapeOutline.Split",
-        kind: Query,
-        scope: Session,
-        agent: true,
-        description: "Split a segment without changing its curve.",
-        arguments: [
-            ("start", "object", true, "Starting ShapePoint."),
-            ("end", "object", true, "Ending ShapePoint."),
-            ("t", "f32", true, "Finite split parameter, clamped to zero through one."),
-        ],
-        result: "list<object>: updated start, inserted point, updated end",
-        requirements: [],
-        refresh: [],
-        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
-    }
-    EDITOR_SESSION_SHAPE_OUTLINE_IS_CLOCKWISE => ShapeOutlineIsClockwise {
-        api: "Acacia.Editor.Session.ShapeOutline.IsClockwise",
-        kind: Query,
-        scope: Session,
-        agent: true,
-        description: "Test the winding of a closed outline.",
-        arguments: [
-            ("outline", "list<vec2>", true, "Finite local outline vertices."),
-        ],
-        result: "bool",
+        result: "object: { found, index, style }",
         requirements: [],
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
@@ -181,7 +134,8 @@ acacia_editor_protocol::route_group! {
         description: "Edit one selected terrain point through the active tool and its undo scope.",
         arguments: [
             ("index", "u32", true, "Selected point index."),
-            ("point", "object", true, "ShapePoint in the shape's local space."),
+            ("point", "object", true, "Spline point with position, in_tangent, out_tangent and mode, in the shape's local space."),
+            ("style", "object", true, "Point style with height, sprite_variant and corner."),
         ],
         result: "command result",
         requirements: [],

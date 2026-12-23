@@ -5,9 +5,9 @@
 use acacia_curve::{Spline2D, SplinePoint2D};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use glam::Vec2;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::outline::arg;
 use crate::routes::Terrain2DRoute;
 
 /// Whether `route` is a `Spline2D` query.
@@ -73,6 +73,13 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
         }
         _ => Err("not a Spline2D query".into()),
     }
+}
+
+/// The request's argument `name`, read as `T`.
+pub(crate) fn arg<T: DeserializeOwned>(request: &EditorHostRequest, name: &str) -> Result<T, String> {
+    let value = request.arguments.get(name).ok_or_else(|| format!("missing '{name}'"))?;
+    let json = serde_json::to_value(value).map_err(|error| error.to_string())?;
+    serde_json::from_value(json).map_err(|error| format!("invalid '{name}': {error}"))
 }
 
 /// The spline through the request's `points`, refused as the runtime refuses them.

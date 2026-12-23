@@ -1,5 +1,6 @@
 use acacia_core::AssetId;
 use acacia_core::Rect;
+use acacia_curve::{Spline2D, SplineData, SplinePoint2D};
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_render2d::Sprite;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -8,9 +9,23 @@ use acacia_rendering_editor::viewport::test_support::terrain2d_picking::pick_at;
 use acacia_rendering_editor::viewport::test_support::terrain2d_picking::spawn_terrain_node;
 use acacia_terrain::terrain2d::ShapeAngleRange;
 use acacia_terrain::terrain2d::ShapeFill;
-use acacia_terrain::terrain2d::ShapePoint;
+use acacia_terrain::terrain2d::ShapePointStyle;
 use acacia_terrain::terrain2d::Terrain2D;
 use glam::Vec2;
+
+/// Gives `terrain` straight sides through `positions`, each point in the default style.
+fn set_linear(terrain: &mut Terrain2D, positions: &[Vec2], closed: bool) {
+    let points = positions
+        .iter()
+        .map(|&position| SplinePoint2D {
+            position,
+            ..SplinePoint2D::default()
+        })
+        .collect();
+    let spline = Spline2D::default().with_points(points).unwrap().with_closed(closed);
+    let styles = SplineData::new(vec![ShapePointStyle::default(); positions.len()]);
+    terrain.set_spline(spline, styles).unwrap();
+}
 
 #[test]
 fn clicking_inside_a_terrain2d_fill_selects_its_node() {
@@ -26,13 +41,7 @@ fn clicking_inside_a_terrain2d_fill_selects_its_node() {
         Vec::new(),
     )));
     // A right triangle, whose bounds hold points its fill does not.
-    terrain
-        .set_points(&[
-            ShapePoint::linear(Vec2::ZERO),
-            ShapePoint::linear(Vec2::X),
-            ShapePoint::linear(Vec2::Y),
-        ])
-        .unwrap();
+    set_linear(&mut terrain, &[Vec2::ZERO, Vec2::X, Vec2::Y], true);
     let transform = acacia_ecs::Transform2D::identity()
         .with_local_position(Vec2::new(0.5, 0.0))
         .with_local_rotation(0.0)
@@ -69,13 +78,7 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
         }],
         Vec::new(),
     )));
-    terrain.set_is_open_ended(true);
-    terrain
-        .set_points(&[
-            ShapePoint::linear(Vec2::new(-1.0, 0.0)),
-            ShapePoint::linear(Vec2::new(1.0, 0.0)),
-        ])
-        .unwrap();
+    set_linear(&mut terrain, &[Vec2::new(-1.0, 0.0), Vec2::new(1.0, 0.0)], false);
     let transform = acacia_ecs::Transform2D::identity()
         .with_local_position(Vec2::ZERO)
         .with_local_rotation(0.0)

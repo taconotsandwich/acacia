@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use acacia_curve::SplinePoint2D;
+
 use super::*;
 use crate::terrain2d::{ShapeAngleRange, ShapeCornerKind, ShapeCornerSprite, ShapeFill};
 
@@ -28,13 +30,43 @@ impl Sprites {
         self.0[&sprite].rect()
     }
 
-    fn build(&self, points: &[ShapePoint], settings: &ShapeMeshSettings, profile: &ShapeProfile) -> ShapeMesh {
-        ShapeMesh::build(points, settings, profile, |id| self.0.get(&id))
+    fn build(&self, shape: &Shape, settings: &ShapeMeshSettings, profile: &ShapeProfile) -> ShapeMesh {
+        let spline = Spline2D::default()
+            .with_points(shape.points.clone())
+            .unwrap()
+            .with_closed(shape.closed);
+        let styles = SplineData::new(shape.styles.clone());
+        ShapeMesh::build(&spline, &styles, settings, profile, |id| self.0.get(&id))
     }
 }
 
-fn linear(points: &[[f32; 2]]) -> Vec<ShapePoint> {
-    points.iter().map(|&p| ShapePoint::linear(Vec2::from(p))).collect()
+/// The spline points of a shape, a style per point and whether it closes.
+#[derive(Debug, Clone)]
+struct Shape {
+    points: Vec<SplinePoint2D>,
+    styles: Vec<ShapePointStyle>,
+    closed: bool,
+}
+
+impl Shape {
+    fn open(self) -> Self {
+        Self { closed: false, ..self }
+    }
+}
+
+/// A closed shape of linear points with the default style.
+fn linear(points: &[[f32; 2]]) -> Shape {
+    Shape {
+        points: points
+            .iter()
+            .map(|&position| SplinePoint2D {
+                position: Vec2::from(position),
+                ..SplinePoint2D::default()
+            })
+            .collect(),
+        styles: vec![ShapePointStyle::default(); points.len()],
+        closed: true,
+    }
 }
 
 fn range(start: f32, end: f32, order: i32, sprites: &[AssetId]) -> ShapeAngleRange {
@@ -124,7 +156,7 @@ fn square_scene() -> SquareScene {
     }
 }
 
-fn square() -> Vec<ShapePoint> {
+fn square() -> Shape {
     linear(&[[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]])
 }
 
@@ -221,12 +253,9 @@ fn run_fits_an_integer_number_of_copies() {
         angle_ranges: vec![range(-45.0, 45.0, 0, &[ground])],
         ..ShapeProfile::default()
     };
-    let settings = ShapeMeshSettings {
-        open_ended: true,
-        ..ShapeMeshSettings::default()
-    };
+    let settings = ShapeMeshSettings::default();
     // 10.3 units of one-unit sprites: ten copies, each stretched to 1.03.
-    let mesh = sprites.build(&linear(&[[0.0, 0.0], [10.3, 0.0]]), &settings, &profile);
+    let mesh = sprites.build(&linear(&[[0.0, 0.0], [10.3, 0.0]]).open(), &settings, &profile);
 
     let copies = batch(&mesh, sprites.atlas(ground));
     assert_eq!(copies.vertices.len(), 40);
@@ -247,8 +276,8 @@ fn run_fits_an_integer_number_of_copies() {
         angle_ranges: vec![range(-45.0, 45.0, 0, &[ground, alternate])],
         ..ShapeProfile::default()
     };
-    let mut points = linear(&[[0.0, 0.0], [5.0, 0.0], [10.3, 0.0]]);
-    points[1].sprite_variant = 1;
+    let mut points = linear(&[[0.0, 0.0], [5.0, 0.0], [10.3, 0.0]]).open();
+    points.styles[1].sprite_variant = 1;
     let mesh = sprites.build(&points, &settings, &profile);
     // Copies 0..=4 start before x = 5; copy 4 spans the joint, so it has
     // a third column there.
@@ -256,7 +285,7 @@ fn run_fits_an_integer_number_of_copies() {
     assert_eq!(batch(&mesh, sprites.atlas(alternate)).vertices.len(), 5 * 4);
 
     // Signed variants wrap within the same sprite list.
-    points[1].sprite_variant = -3;
+    points.styles[1].sprite_variant = -3;
     assert_eq!(sprites.build(&points, &settings, &profile), mesh);
 }
 
@@ -269,11 +298,10 @@ fn stretch_uv_uses_one_copy_per_run() {
         ..ShapeProfile::default()
     };
     let settings = ShapeMeshSettings {
-        open_ended: true,
         stretch_uv: true,
         ..ShapeMeshSettings::default()
     };
-    let mesh = sprites.build(&linear(&[[0.0, 0.0], [10.3, 0.0]]), &settings, &profile);
+    let mesh = sprites.build(&linear(&[[0.0, 0.0], [10.3, 0.0]]).open(), &settings, &profile);
 
     let strip = batch(&mesh, sprites.atlas(ground));
     assert_eq!(strip.vertices.len(), 4);
@@ -292,13 +320,10 @@ fn tiling_keeps_the_mitred_strip_boundary_with_varying_height() {
         angle_ranges: vec![range(-180.0, 180.0, 0, &[ground])],
         ..ShapeProfile::default()
     };
-    let mut points = linear(&[[0.0, 0.0], [4.0, 0.0], [4.0, 4.0]]);
-    points[1].height = 3.0;
-    points[2].height = 2.0;
-    let settings = ShapeMeshSettings {
-        open_ended: true,
-        ..ShapeMeshSettings::default()
-    };
+    let mut points = linear(&[[0.0, 0.0], [4.0, 0.0], [4.0, 4.0]]).open();
+    points.styles[1].height = 3.0;
+    points.styles[2].height = 2.0;
+    let settings = ShapeMeshSettings::default();
     let tiled = sprites.build(&points, &settings, &profile);
     let stretched = sprites.build(
         &points,
@@ -344,11 +369,8 @@ fn empty_sprite_range_emits_no_edges() {
         angle_ranges: vec![range(-180.0, 180.0, 0, &[])],
         ..ShapeProfile::default()
     };
-    let settings = ShapeMeshSettings {
-        open_ended: true,
-        ..ShapeMeshSettings::default()
-    };
-    let mesh = sprites.build(&linear(&[[0.0, 0.0], [4.0, 0.0]]), &settings, &profile);
+    let settings = ShapeMeshSettings::default();
+    let mesh = sprites.build(&linear(&[[0.0, 0.0], [4.0, 0.0]]).open(), &settings, &profile);
     assert!(mesh.edge_batches.is_empty());
     assert!(mesh.is_empty());
 }
@@ -362,8 +384,8 @@ fn clockwise_segments_keep_their_starting_sprite_variants() {
         ..ShapeProfile::default()
     };
     let mut points = linear(&[[0.0, 0.0], [0.0, 4.0], [4.0, 4.0], [4.0, 0.0]]);
-    for (variant, point) in points.iter_mut().enumerate() {
-        point.sprite_variant = variant as i32;
+    for (variant, style) in points.styles.iter_mut().enumerate() {
+        style.sprite_variant = variant as i32;
     }
     let mesh = sprites.build(&points, &ShapeMeshSettings::default(), &profile);
     // In the authored clockwise order, the left, top, right and bottom
@@ -432,7 +454,7 @@ fn corner_flag_off_keeps_the_joint() {
         ..
     } = square_scene();
     let mut points = square();
-    points[3].corner = false;
+    points.styles[3].corner = false;
     let mesh = sprites.build(&points, &ShapeMeshSettings::default(), &profile);
 
     assert!(
@@ -452,12 +474,8 @@ fn open_shape_has_no_fill() {
     let mut profile = fill_only();
     profile.angle_ranges = vec![range(-45.0, 45.0, 0, &[ground])];
     let points = linear(&[[0.0, 0.0], [4.0, 0.0], [4.0, 2.0]]);
-    let open = ShapeMeshSettings {
-        open_ended: true,
-        ..ShapeMeshSettings::default()
-    };
 
-    let mesh = sprites.build(&points, &open, &profile);
+    let mesh = sprites.build(&points.clone().open(), &ShapeMeshSettings::default(), &profile);
     assert!(mesh.fill_vertices.is_empty());
     assert!(mesh.fill_indices.is_empty());
     // The ground line still draws, facing up.

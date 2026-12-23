@@ -13,9 +13,9 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 259;
+const TOTAL_ROUTES: usize = 261;
 /// Routes the editor host serves on the session.
-const HOST_BOUND_ROUTES: usize = 207;
+const HOST_BOUND_ROUTES: usize = 209;
 /// Routes the editor services serve.
 const LIVE_BOUND_ROUTES: usize = 14;
 /// Routes C# editor code serves.
@@ -28,13 +28,13 @@ const WORKER_ROUTES: usize = 14;
 const LAUNCHER_APP_ROUTES: usize = 1;
 
 /// Host-bound routes per kind.
-const HOST_QUERY: usize = 52;
+const HOST_QUERY: usize = 54;
 const HOST_COMMAND: usize = 72;
 const HOST_COMMAND_VALUE: usize = 80;
 const HOST_JOB: usize = 3;
 
 /// Every route per kind, live, C#-served, built-in and worker routes included.
-const TOTAL_QUERY: usize = 72;
+const TOTAL_QUERY: usize = 74;
 const TOTAL_COMMAND: usize = 79;
 const TOTAL_COMMAND_VALUE: usize = 92;
 const TOTAL_JOB: usize = 16;
@@ -42,7 +42,7 @@ const TOTAL_JOB: usize = 16;
 /// Every route per scope.
 const PROJECT_ROUTES: usize = 22;
 const LAUNCHER_ROUTES: usize = 9;
-const SESSION_ROUTES: usize = 198;
+const SESSION_ROUTES: usize = 200;
 const WINDOW_ROUTES: usize = 30;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
@@ -51,7 +51,7 @@ const GROUP_LENGTHS: [(&str, usize); 27] = [
     ("application", 17),
     ("navigation", 1),
     ("graph", 1),
-    ("terrain2d", 8),
+    ("terrain2d", 10),
     ("authoring", 3),
     ("tilemap3d", 6),
     ("build", 5),
