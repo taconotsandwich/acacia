@@ -25,9 +25,11 @@
 //!   [`children`](ScriptCtx::children), [`is_alive`](ScriptCtx::is_alive);
 //!   world-wide node queries ([`world`]) through [`World`].
 //! - **Structural commands** ([`commands`]): [`instantiate`](ScriptCtx::instantiate),
-//!   [`set_parent`](ScriptCtx::set_parent), [`destroy`](ScriptCtx::destroy),
+//!   [`reparent`](ScriptCtx::reparent), [`teleport_3d`](ScriptCtx::teleport_3d),
+//!   [`destroy`](ScriptCtx::destroy),
 //!   [`destroy_delayed`](ScriptCtx::destroy_delayed),
-//!   [`set_enabled`](ScriptCtx::set_enabled). Every one rides the *same*
+//!   [`set_enabled`](ScriptCtx::set_enabled), and the node creation on
+//!   [`World`]. Every one rides the *same*
 //!   deferred command queue the managed C# packets use. Alongside them sits
 //!   [`set_script_enabled`](ScriptCtx::set_script_enabled), which is *not* a
 //!   world mutation at all but a flip of this instance's own lifecycle bit (see
@@ -73,7 +75,7 @@ use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
 pub use assets::{AssetError, AssetHandle, AssetSeam, DataError, NodeAsset, SpawnOptions, SpawnPlacement};
-pub use commands::CommandSeam;
+pub use commands::{CommandSeam, ReparentMode};
 pub use events::{EventStream, Events};
 pub use persistence::{
     AutoSaveConfig, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,

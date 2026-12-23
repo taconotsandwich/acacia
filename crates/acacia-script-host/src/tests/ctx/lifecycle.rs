@@ -1,4 +1,5 @@
 use super::*;
+use crate::ctx::ReparentMode;
 
 // ---- Structural commands: destroy callback deferral ------------------------
 
@@ -77,7 +78,7 @@ fn destroy_delayed_covers_a_child_reparented_earlier_in_the_callback() {
         let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         // The reparent is queued ahead of the destroy, so the subtree the
         // destroy collects at the flush already holds `child`.
-        ctx.set_parent(child, root);
+        ctx.reparent(child, Some(root), ReparentMode::KeepLocalPose);
         ctx.destroy_delayed(root, 0.5);
     }
     script_commands::flush_core_commands(&mut world);

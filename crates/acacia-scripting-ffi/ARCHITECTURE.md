@@ -31,7 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 | `package_hooks` | Owner-keyed hook registries; `package_hooks::data_assets` holds data-asset prepare hooks |
 | `domain_commands` | Thread-local buffer of type-erased `DomainCommand`s applied after dispatch |
 | `node_persistence` | Installs `ManagedScriptFieldReaders`, which node saving uses to read managed script fields |
-| `script_spawn` | Queues node asset and node file spawns with placement |
+| `script_spawn` | Queues node asset and node file spawns with placement, and `enqueue_node`, the creation of an empty node of one dimension |
 | `test_fixtures` | `acacia_launch_values_test_world_install`, a world with or without `LaunchValues` for the C# tests |
 | `test_support` | `Slot` and `property` helpers behind `test-support` |
 

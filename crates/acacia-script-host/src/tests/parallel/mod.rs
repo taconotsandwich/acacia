@@ -27,7 +27,7 @@ use super::install_declared_script_nodes;
 use crate::access::{ResourceAccessRegistry, resolve_script_access};
 use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{FixedUpdate, LateUpdate, OnDisable, OnEnable, Start, Update};
-use crate::ctx::ScriptCtx;
+use crate::ctx::{ReparentMode, ScriptCtx};
 use crate::export::{EMPTY_ACCESS, access_list, access_name};
 use crate::registry::NativeScriptRegistry;
 use crate::registry::records::{AccessList, AccessName, ScriptRecord};

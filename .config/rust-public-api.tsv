@@ -3039,6 +3039,7 @@ acacia-ecs	Acacia.Engine	method	Transform2D	local_scale	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	set_local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	set_local_rotation	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	set_local_scale	self	script
+acacia-ecs	Acacia.Engine	method	Transform2D	set_world_pose	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	to_world	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	with_local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform2D	with_local_rotation	self	script
@@ -8629,6 +8630,7 @@ acacia-script-rs	Acacia.Engine	const	InspectorAttribute	NAME		script
 acacia-script-rs	Acacia.Engine	const	NodeId	NIL		script
 acacia-script-rs	Acacia.Engine	const	NodePath	THIS		script
 acacia-script-rs	Acacia.Engine	data_enum	BehaviorStep			script
+acacia-script-rs	Acacia.Engine	enum	ReparentMode			script
 acacia-script-rs	Acacia.Engine	field	BehaviorInput	instantiated		script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset_ref	self	script
@@ -8720,15 +8722,16 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	load_data	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	options	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	parent	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	persistence_registry	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	reparent	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	resolve_node	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	resource	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	resource_mut	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	save_system	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_component_enabled	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_enabled	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_parent	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_script_enabled	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	start_behavior	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	teleport_3d	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_document	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_listener	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	unscaled_delta_time	self	script
@@ -8758,6 +8761,8 @@ acacia-script-rs	Acacia.Engine	method	Time	total_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_delta_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_total_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
+acacia-script-rs	Acacia.Engine	method	World	create_node	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	World	create_node_named	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	find_by_name	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	World	find_tags	ctx	script
 acacia-script-rs	Acacia.Engine	method	World	get_node	ctx|fallible	script
@@ -8798,6 +8803,8 @@ acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Complete	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Continue	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Instantiate	data	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Wait	data	script
+acacia-script-rs	Acacia.Engine	variant	ReparentMode	KeepLocalPose	unit	script
+acacia-script-rs	Acacia.Engine	variant	ReparentMode	KeepWorldPose	unit	script
 acacia-shader	Acacia.Engine	struct	Shader			script
 acacia-terrain	Acacia.Engine	data_enum	TerrainError			script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script

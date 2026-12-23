@@ -2,7 +2,7 @@
 //! and exclusive and the two end-worlds are asserted bit-identical. Together they
 //! cover every declared-arm operation the declared surface enables - component
 //! read/write (own and cross-entity), resource read, the deferred structural
-//! commands (`set_parent` / `destroy` / `destroy_delayed` / `set_enabled`), the
+//! commands (`reparent` / `destroy` / `destroy_delayed` / `set_enabled`), the
 //! `find_by_name` / `resolve_node` lookups, and the full Start / enabled / mask
 //! lifecycle.
 
@@ -19,7 +19,7 @@ use super::{
     snapshot, spawn_scripted,
 };
 use crate::callbacks::{FixedUpdate, LateUpdate, Start, Update};
-use crate::ctx::ScriptCtx;
+use crate::ctx::{ReparentMode, ScriptCtx};
 use crate::reference::NodeId;
 use crate::registry::NativeScriptRegistry;
 use crate::test_support::cid_of;
@@ -121,7 +121,7 @@ static REPARENT_TO: Mutex<Option<Entity>> = Mutex::new(None);
 static DISABLE_TARGET: Mutex<Option<Entity>> = Mutex::new(None);
 
 /// Reparents a victim and disables a target on its first tick, both through the
-/// deferred command queue - exercising `set_parent` and `set_enabled`.
+/// deferred command queue - exercising `reparent` and `set_enabled`.
 #[derive(Default, Clone)]
 struct Restructurer {
     done: bool,
@@ -134,7 +134,7 @@ impl Update for Restructurer {
         self.done = true;
         let victim = REPARENT_VICTIM.lock().unwrap().expect("victim set");
         let parent = REPARENT_TO.lock().unwrap().expect("parent set");
-        cx.set_parent(victim, parent);
+        cx.reparent(victim, Some(parent), ReparentMode::KeepLocalPose);
         let target = DISABLE_TARGET.lock().unwrap().expect("target set");
         cx.set_enabled(target, false);
     }

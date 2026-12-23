@@ -104,8 +104,14 @@ pub enum CoreCommand {
         child: Entity,
         parent: Entity,
     },
-    #[cfg(feature = "managed")]
     RemoveParent(Entity),
+    /// Reparent `child` under `parent`, or make it a root when `parent` is
+    /// `None`, keeping its world pose: [`reparent_keeping_world_pose`] at the
+    /// flush barrier.
+    ReparentKeepingWorldPose {
+        child: Entity,
+        parent: Option<Entity>,
+    },
     #[cfg(feature = "managed")]
     InsertComponentById {
         entity: Entity,
@@ -140,10 +146,13 @@ pub enum CoreCommand {
         entity: Entity,
         transform: FfiTransform3D,
     },
-    #[cfg(all(feature = "managed", feature = "dimension-3d"))]
+    /// Set `entity`'s local pose without its jump contributing object motion,
+    /// for the managed `acacia_transform3d_teleport` and
+    /// `ScriptCtx::teleport_3d`.
+    #[cfg(feature = "dimension-3d")]
     TeleportTransform {
         entity: Entity,
-        transform: FfiTransform3D,
+        transform: acacia_ecs::transform3d::Transform3D,
     },
     #[cfg(all(feature = "managed", feature = "dimension-3d"))]
     SetPosition {
@@ -506,6 +515,90 @@ pub fn push_reserved_world_command(
 }
 
 /// Flush all buffered core commands.
+/// Reparent `child` under `parent`, or make it a root when `parent` is
+/// `None`, so that its world pose stays where it was.
+///
+/// Transforms propagate first, so the pose read is the one every command
+/// ahead of this one left. A general node has no pose and reparents plainly;
+/// under a parent with no world pose of the child's dimension (a general
+/// parent, or none) the world pose becomes the local pose. An edge the
+/// hierarchy or the node kinds forbid wires nothing and answers
+/// [`StatusCode::InvalidArgument`] or [`StatusCode::DimensionMismatch`].
+pub fn reparent_keeping_world_pose(world: &mut acacia_ecs::World, child: Entity, parent: Option<Entity>) -> StatusCode {
+    if !world.is_alive(child) {
+        crate::error_buffer::set_last_error("cannot reparent a dead entity");
+        return StatusCode::EntityDead;
+    }
+    if let Some(parent) = parent {
+        if world.validate_parent_assignment(child, parent).is_err() {
+            crate::error_buffer::set_last_error("the new parent would make the hierarchy invalid");
+            return StatusCode::InvalidArgument;
+        }
+        if !acacia_script_fields::node_guard::edge_allowed(world, child, parent) {
+            crate::error_buffer::set_last_error("the new parent has an incompatible dimension");
+            return StatusCode::DimensionMismatch;
+        }
+    }
+    #[cfg(feature = "dimension-2d")]
+    let pose_2d = {
+        use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
+        world.propagate_transforms_2d();
+        world
+            .get_component::<Transform2D>(child)
+            .and(world.get_component::<WorldTransform2D>(child).map(|pose| *pose))
+    };
+    #[cfg(feature = "dimension-3d")]
+    let pose_3d = {
+        use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
+        world.propagate_transforms_3d();
+        world
+            .get_component::<Transform3D>(child)
+            .and(world.get_component::<WorldTransform3D>(child).map(|pose| *pose))
+    };
+    match parent {
+        Some(parent) => world.set_parent(child, parent),
+        None => world.remove_parent(child),
+    }
+    #[cfg(feature = "dimension-2d")]
+    if let Some(pose) = pose_2d {
+        use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
+        let parent_pose = parent
+            .and_then(|parent| world.get_component::<WorldTransform2D>(parent).map(|pose| *pose))
+            .unwrap_or_else(WorldTransform2D::identity);
+        if let Some(local) = world.get_component_mut::<Transform2D>(child) {
+            local.set_world_pose(&parent_pose, &pose);
+        }
+        world.propagate_transforms_2d();
+    }
+    #[cfg(feature = "dimension-3d")]
+    if let Some(pose) = pose_3d {
+        use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
+        let parent_pose = parent
+            .and_then(|parent| world.get_component::<WorldTransform3D>(parent).map(|pose| *pose))
+            .unwrap_or_else(WorldTransform3D::identity);
+        if let Some(local) = world.get_component_mut::<Transform3D>(child) {
+            local.set_world_pose(&parent_pose, &pose);
+        }
+        world.propagate_transforms_3d();
+    }
+    StatusCode::Ok
+}
+
+/// The status a refused teleport answers, with its message in the last error.
+#[cfg(feature = "dimension-3d")]
+pub(crate) fn teleport_status(result: Result<(), acacia_ecs::TransformTeleportError>) -> StatusCode {
+    match result {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => {
+            crate::error_buffer::set_last_error(error.message());
+            match error {
+                acacia_ecs::TransformTeleportError::EntityDead => StatusCode::EntityDead,
+                acacia_ecs::TransformTeleportError::RenderSnapshotInUse => StatusCode::NotReady,
+            }
+        }
+    }
+}
+
 pub fn flush_core_commands(world: &mut acacia_ecs::World) -> StatusCode {
     let commands = take_commands_for(world);
     apply_core_commands(world, commands)

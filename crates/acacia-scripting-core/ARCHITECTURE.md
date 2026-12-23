@@ -23,7 +23,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_error_get_last` |
 | `handle_ids`, `handle_tables` | One id space for asset, group, node-load and save handles; `AsyncOpTable` for in-flight async operations |
-| `script_commands` | `CoreCommand`, `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
+| `script_commands` | `CoreCommand` (with the hierarchy verbs `SetParent`, `RemoveParent` and `ReparentKeepingWorldPose`, and `TeleportTransform`), `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
 | `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time, events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_ptr` frames; `Ffi*` types and layout assertions |
 | `domain_ffi`, `scripted_component`, `checked_write`, `host_marker` | `domain_ffi_exports!` and export retention; whole-component and `check`/`apply` deferred reads and writes for domain exports; `acacia_ffi_main_program_marker` |
 | `dispatch`, `managed_dispatch`, `managed_phase_dispatch`, `managed_control_dispatch` | `ScriptDispatcher`, the managed play gate (`ManagedPlayError`), phase and control packets, poisoning |

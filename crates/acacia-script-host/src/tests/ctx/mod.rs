@@ -100,7 +100,7 @@ fn attach_value<T: Send + Sync + 'static>(world: &mut World, entity: Entity, cid
         .expect("insert must succeed");
 }
 
-/// Register the trio `set_parent` / `set_active` touch, so hierarchy tests can
+/// Register the trio `reparent` / `set_active` touch, so hierarchy tests can
 /// build real edges.
 fn register_hierarchy(world: &mut World) {
     world.register_component::<Parent>("Parent");

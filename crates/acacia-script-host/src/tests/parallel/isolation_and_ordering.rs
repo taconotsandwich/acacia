@@ -159,7 +159,7 @@ impl Update for DeferA {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let victim = DEF_VICTIM.lock().unwrap().expect("victim set");
         let parent = DEF_TARGET_A.lock().unwrap().expect("target set");
-        cx.set_parent(victim, parent);
+        cx.reparent(victim, Some(parent), ReparentMode::KeepLocalPose);
     }
 }
 #[derive(Default, Clone)]
@@ -168,7 +168,7 @@ impl Update for DeferB {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let victim = DEF_VICTIM.lock().unwrap().expect("victim set");
         let parent = DEF_TARGET_B.lock().unwrap().expect("target set");
-        cx.set_parent(victim, parent);
+        cx.reparent(victim, Some(parent), ReparentMode::KeepLocalPose);
     }
 }
 
@@ -231,7 +231,7 @@ impl Update for OrderedDeferA {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let victim = ORD_VICTIM.lock().unwrap().expect("victim set");
         let parent = ORD_TARGET_A.lock().unwrap().expect("target set");
-        cx.set_parent(victim, parent);
+        cx.reparent(victim, Some(parent), ReparentMode::KeepLocalPose);
     }
 }
 #[derive(Default, Clone)]
@@ -240,7 +240,7 @@ impl Update for OrderedDeferB {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let victim = ORD_VICTIM.lock().unwrap().expect("victim set");
         let parent = ORD_TARGET_B.lock().unwrap().expect("target set");
-        cx.set_parent(victim, parent);
+        cx.reparent(victim, Some(parent), ReparentMode::KeepLocalPose);
     }
 }
 

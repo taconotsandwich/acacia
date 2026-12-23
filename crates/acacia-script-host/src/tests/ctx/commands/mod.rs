@@ -15,7 +15,9 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::thread_local;
 
+use acacia_core::NodePose3D;
 use acacia_ecs::{Children, Entity, Parent, World, WorldAccess};
+use glam::{Quat, Vec3};
 
 use super::*;
 use crate::{ctx::ScriptCtx, ctx::ScriptSeams};
@@ -31,6 +33,10 @@ enum Recorded {
     Destroy(Entity),
     DestroyDelayed(Entity, f32),
     SetParent(Entity, Entity),
+    RemoveParent(Entity),
+    ReparentKeepingWorldPose(Entity, Option<Entity>),
+    Teleport3D(Entity, NodePose3D),
+    CreateNode(Option<String>, u8, Option<Entity>, bool),
     SetActive(Entity, bool),
     CloneRecursiveInto(Entity, Entity),
 }
@@ -65,6 +71,21 @@ fn sink_seam() -> CommandSeam {
         destroy: |entity| record(Recorded::Destroy(entity)),
         destroy_delayed: |entity, delay| record(Recorded::DestroyDelayed(entity, delay)),
         set_parent: |child, parent| record(Recorded::SetParent(child, parent)),
+        remove_parent: |child| record(Recorded::RemoveParent(child)),
+        reparent_keeping_world_pose: |child, parent| record(Recorded::ReparentKeepingWorldPose(child, parent)),
+        teleport_3d: |entity, pose| {
+            record(Recorded::Teleport3D(entity, pose));
+            StatusCode::Ok
+        },
+        create_node: |world, name, dimension, options| {
+            record(Recorded::CreateNode(
+                name.map(String::from),
+                dimension,
+                options.parent,
+                options.keep_world_pose,
+            ));
+            Ok(WorldAccess::from_shared(world).reserve_entity())
+        },
         set_active: |entity, active| record(Recorded::SetActive(entity, active)),
         clone_recursive_into: |source, root| record(Recorded::CloneRecursiveInto(source, root)),
         push_world_command: |_, _| {},
@@ -82,6 +103,13 @@ fn other_sink_seam() -> CommandSeam {
         destroy: |entity| record_other(Recorded::Destroy(entity)),
         destroy_delayed: |entity, delay| record_other(Recorded::DestroyDelayed(entity, delay)),
         set_parent: |child, parent| record_other(Recorded::SetParent(child, parent)),
+        remove_parent: |child| record_other(Recorded::RemoveParent(child)),
+        reparent_keeping_world_pose: |child, parent| record_other(Recorded::ReparentKeepingWorldPose(child, parent)),
+        teleport_3d: |entity, pose| {
+            record_other(Recorded::Teleport3D(entity, pose));
+            StatusCode::Ok
+        },
+        create_node: |_, _, _, _| Err(StatusCode::NotReady),
         set_active: |entity, active| record_other(Recorded::SetActive(entity, active)),
         clone_recursive_into: |source, root| record_other(Recorded::CloneRecursiveInto(source, root)),
         push_world_command: |_, _| {},
@@ -120,7 +148,7 @@ fn verbs_enqueue_through_the_installed_seam_not_the_local_queue() {
         let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.destroy(target);
         ctx.destroy_delayed(target, 2.5);
-        ctx.set_parent(target, prototype);
+        ctx.reparent(target, Some(prototype), ReparentMode::KeepLocalPose);
         ctx.set_enabled(target, false);
         ctx.instantiate(prototype).expect("prototype is clonable")
     };
@@ -190,7 +218,7 @@ fn seams_default_to_this_images_own_queue() {
         assert!(seams.commands().is_deferred(), "the local scope is open");
         ctx.destroy(target);
         ctx.destroy_delayed(target, 2.5);
-        ctx.set_parent(target, prototype);
+        ctx.reparent(target, Some(prototype), ReparentMode::KeepLocalPose);
         ctx.set_enabled(target, false);
         ctx.instantiate(prototype).expect("prototype is clonable")
     };
@@ -245,4 +273,125 @@ fn installing_a_seam_replaces_every_verb() {
     );
     assert!(drain_sink().is_empty(), "the replaced seam must receive nothing");
     assert!(script_commands::take_commands().is_empty());
+}
+
+/// Each reparent mode reaches its own seam verb: keeping the local pose is the
+/// plain edge (or root) write, keeping the world pose is the verb whose apply
+/// arm recomputes the local pose at the flush.
+#[test]
+fn reparent_modes_reach_their_own_seam_verbs() {
+    let (world, prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    let _ = script_commands::take_commands();
+    SINK_DEFERRED.with(|deferred| deferred.set(true));
+
+    let seams = ScriptSeams::default().with_commands(sink_seam());
+    {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        ctx.reparent(target, Some(prototype), ReparentMode::KeepLocalPose);
+        ctx.reparent(target, None, ReparentMode::KeepLocalPose);
+        ctx.reparent(target, Some(prototype), ReparentMode::KeepWorldPose);
+        ctx.reparent(target, None, ReparentMode::KeepWorldPose);
+    }
+
+    assert_eq!(
+        drain_sink(),
+        vec![
+            Recorded::SetParent(target, prototype),
+            Recorded::RemoveParent(target),
+            Recorded::ReparentKeepingWorldPose(target, Some(prototype)),
+            Recorded::ReparentKeepingWorldPose(target, None),
+        ]
+    );
+    assert!(script_commands::take_commands().is_empty());
+}
+
+/// The teleport reaches the seam with the pose it was given, and the seam's
+/// refusal comes back as the error.
+#[test]
+fn teleport_3d_reaches_the_installed_seam() {
+    let (world, _prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    let _ = script_commands::take_commands();
+    SINK_DEFERRED.with(|deferred| deferred.set(true));
+    let pose = NodePose3D::new(Vec3::new(1.0, 2.0, 3.0), Quat::from_rotation_z(0.25), Vec3::splat(2.0));
+
+    let seams = ScriptSeams::default().with_commands(sink_seam());
+    let result = {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        ctx.teleport_3d(target, pose.position, pose.rotation, pose.scale)
+    };
+
+    assert_eq!(result, Ok(()));
+    assert_eq!(drain_sink(), vec![Recorded::Teleport3D(target, pose)]);
+    assert!(script_commands::take_commands().is_empty());
+}
+
+/// Without a deferred scope the teleport is refused before it reaches the seam.
+#[test]
+fn teleport_3d_requires_a_deferred_scope() {
+    let (world, _prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    SINK_DEFERRED.with(|deferred| deferred.set(false));
+
+    let seams = ScriptSeams::default().with_commands(sink_seam());
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        let _ = ctx.teleport_3d(target, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
+    }));
+
+    SINK_DEFERRED.with(|deferred| deferred.set(true));
+    assert!(result.is_err(), "a teleport outside a deferred scope must panic");
+    assert!(drain_sink().is_empty());
+}
+
+/// The local teleport arm queues the managed packet with the pose as the
+/// local transform.
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn the_local_teleport_queues_the_teleport_packet() {
+    let (world, _prototype, target, caller) = world_with_nodes();
+    let _ = script_commands::take_commands();
+    script_commands::enter_deferred();
+    let position = Vec3::new(4.0, 5.0, 6.0);
+
+    let seams = ScriptSeams::default();
+    let result = {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        ctx.teleport_3d(target, position, Quat::IDENTITY, Vec3::splat(3.0))
+    };
+
+    let commands = script_commands::take_commands();
+    script_commands::exit_deferred();
+    assert_eq!(result, Ok(()));
+    assert_eq!(commands.len(), 1);
+    assert!(matches!(
+        commands[0],
+        CoreCommand::TeleportTransform { entity, transform }
+            if entity == target && transform.local_position() == position && transform.local_scale() == Vec3::splat(3.0)
+    ));
+}
+
+/// The local reparent arms queue the commands their modes name.
+#[test]
+fn the_local_reparent_queues_the_mode_commands() {
+    let (world, prototype, target, caller) = world_with_nodes();
+    let _ = script_commands::take_commands();
+    script_commands::enter_deferred();
+
+    let seams = ScriptSeams::default();
+    {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        ctx.reparent(target, None, ReparentMode::KeepLocalPose);
+        ctx.reparent(target, Some(prototype), ReparentMode::KeepWorldPose);
+    }
+
+    let commands = script_commands::take_commands();
+    script_commands::exit_deferred();
+    assert_eq!(commands.len(), 2);
+    assert!(matches!(commands[0], CoreCommand::RemoveParent(entity) if entity == target));
+    assert!(matches!(
+        commands[1],
+        CoreCommand::ReparentKeepingWorldPose { child, parent } if child == target && parent == Some(prototype)
+    ));
 }

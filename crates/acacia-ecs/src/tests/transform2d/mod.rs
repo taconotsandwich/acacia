@@ -401,3 +401,38 @@ fn decomposing_a_flipped_transform_round_trips() {
         );
     }
 }
+
+#[test]
+fn set_world_pose_lands_the_child_on_the_pose() {
+    let parent = WorldTransform2D::from_parts(Vec2::new(3.0, -1.0), 0.4, Vec2::splat(2.0));
+    let pose = WorldTransform2D::from_parts(Vec2::new(-2.0, 4.0), 1.1, Vec2::new(6.0, 1.5));
+    let mut child = Transform2D::identity();
+    child.set_world_pose(&parent, &pose);
+    let world = combine_2d(&parent, &child);
+    assert!(vec2_approx_eq(world.position, pose.position));
+    assert!(approx_eq(world.rotation, pose.rotation));
+    assert!(vec2_approx_eq(world.scale, pose.scale));
+}
+
+#[test]
+fn set_world_pose_keeps_a_y_flip_on_y() {
+    let parent = WorldTransform2D::from_parts(Vec2::ZERO, 0.0, Vec2::new(2.0, -2.0));
+    let pose = WorldTransform2D::from_parts(Vec2::new(1.0, 1.0), 0.3, Vec2::new(1.0, 2.0));
+    let mut child = Transform2D::identity();
+    child.set_world_pose(&parent, &pose);
+    assert!(child.local_scale().y < 0.0, "the parent's y flip is undone on y");
+    let world = combine_2d(&parent, &child);
+    assert!(vec2_approx_eq(world.position, pose.position));
+    assert!(approx_eq(world.rotation, pose.rotation));
+    assert!(vec2_approx_eq(world.scale, pose.scale));
+}
+
+#[test]
+fn set_world_pose_under_a_singular_parent_leaves_the_local_pose() {
+    let parent = WorldTransform2D::from_parts(Vec2::ZERO, 0.0, Vec2::new(0.0, 1.0));
+    let pose = WorldTransform2D::from_parts(Vec2::new(5.0, 5.0), 0.0, Vec2::ONE);
+    let local = Transform2D::identity().with_local_position(Vec2::new(1.0, 2.0));
+    let mut child = local;
+    child.set_world_pose(&parent, &pose);
+    assert_eq!(child, local);
+}

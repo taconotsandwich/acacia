@@ -4,7 +4,7 @@ use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile};
 use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension};
 use acacia_scripting_core::script_commands::{CoreCommand, DeferredWorldScope, flush_core_commands, push_command};
 use acacia_scripting_core::{StatusCode, spawn::SpawnOptions};
-use acacia_scripting_ffi::script_spawn::enqueue_node_file;
+use acacia_scripting_ffi::script_spawn::{enqueue_node, enqueue_node_file};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use uuid::Uuid;
 
@@ -457,4 +457,187 @@ fn a_foreign_world_is_rejected_before_allocation() {
     drop(scope);
     assert_eq!(first.alive_count(), 0);
     assert_eq!(second.alive_count(), 0);
+}
+
+fn create(
+    world: &mut World,
+    name: Option<&str>,
+    dimension: NodeDimension,
+    options: SpawnOptions,
+) -> Result<Entity, StatusCode> {
+    let mut scope = DeferredWorldScope::enter(world);
+    let node = enqueue_node(
+        scope.world(),
+        name,
+        acacia_node::engine::node_dimension_as_u8(dimension),
+        options,
+    );
+    scope.commit();
+    node
+}
+
+#[test]
+fn a_created_node_is_pending_then_materializes_with_its_name() {
+    let mut world = world();
+    let node = create(
+        &mut world,
+        Some("Hero"),
+        NodeDimension::General,
+        SpawnOptions::default(),
+    )
+    .unwrap();
+    assert!(world.is_reserved_entity(node));
+    assert_eq!(node_dimension(&world, node), Some(NodeDimension::General));
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    assert!(acacia_node::is_node_entity(&world, node));
+    assert_eq!(node_dimension(&world, node), Some(NodeDimension::General));
+    assert_eq!(
+        world
+            .get_component::<acacia_ecs::Name>(node)
+            .map(|name| name.0.to_string()),
+        Some("Hero".to_string())
+    );
+}
+
+#[test]
+fn a_created_node_without_a_name_has_none() {
+    let mut world = world();
+    let node = create(&mut world, None, NodeDimension::General, SpawnOptions::default()).unwrap();
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    assert!(world.get_component::<acacia_ecs::Name>(node).is_none());
+}
+
+#[test]
+fn a_created_node_goes_under_its_parent() {
+    let mut world = world();
+    let parent = acacia_node::create_node(&mut world, NodeDimension::General);
+    let node = create(
+        &mut world,
+        None,
+        NodeDimension::General,
+        SpawnOptions {
+            parent: Some(parent),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    assert_eq!(
+        world.get_component::<acacia_ecs::Parent>(node).map(|p| p.0),
+        Some(parent)
+    );
+}
+
+#[test]
+fn node_creation_refuses_an_unknown_dimension_and_placement_on_a_general_node() {
+    let mut world = world();
+    let mut scope = DeferredWorldScope::enter(&mut world);
+    assert_eq!(
+        enqueue_node(scope.world(), None, 9, SpawnOptions::default()),
+        Err(StatusCode::InvalidArgument)
+    );
+    let placed = SpawnOptions {
+        placement: Some(acacia_scripting_core::spawn::SpawnPlacement::D2(
+            acacia_core::NodePose2D::IDENTITY,
+        )),
+        ..Default::default()
+    };
+    assert_eq!(
+        enqueue_node(
+            scope.world(),
+            None,
+            acacia_node::engine::node_dimension_as_u8(NodeDimension::General),
+            placed,
+        ),
+        Err(StatusCode::DimensionMismatch)
+    );
+    scope.commit();
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn a_created_node_under_a_dead_parent_is_released_at_the_flush() {
+    let mut world = world();
+    let parent = acacia_node::create_node(&mut world, NodeDimension::General);
+    let node = create(
+        &mut world,
+        None,
+        NodeDimension::General,
+        SpawnOptions {
+            parent: Some(parent),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    world.despawn(parent);
+    assert_eq!(flush_core_commands(&mut world), StatusCode::EntityDead);
+    assert!(!world.is_alive(node));
+    assert!(!world.is_reserved_entity(node));
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn node_creation_outside_a_deferred_scope_is_refused() {
+    let world = world();
+    assert_eq!(
+        enqueue_node(
+            &world,
+            None,
+            acacia_node::engine::node_dimension_as_u8(NodeDimension::General),
+            SpawnOptions::default()
+        ),
+        Err(StatusCode::InvalidArgument)
+    );
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn a_placed_three_dimensional_node_keeps_its_world_pose_under_its_parent() {
+    use acacia_core::NodePose3D;
+    use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
+    use acacia_scripting_core::spawn::SpawnPlacement;
+    let mut world = world();
+    let parent = acacia_node::create_node(&mut world, NodeDimension::D3);
+    world.add_component(
+        parent,
+        Transform3D::identity()
+            .with_local_position(glam::Vec3::splat(10.0))
+            .with_local_scale(glam::Vec3::splat(2.0)),
+    );
+    let node = create(
+        &mut world,
+        None,
+        NodeDimension::D3,
+        SpawnOptions {
+            parent: Some(parent),
+            placement: Some(SpawnPlacement::D3(NodePose3D::new(
+                glam::Vec3::splat(20.0),
+                glam::Quat::IDENTITY,
+                glam::Vec3::ONE,
+            ))),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    let local = world.get_component::<Transform3D>(node).unwrap();
+    assert!((local.local_position() - glam::Vec3::splat(5.0)).length() < 1e-5);
+    let global = world.get_component::<WorldTransform3D>(node).unwrap();
+    assert!((global.position() - glam::Vec3::splat(20.0)).length() < 1e-5);
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn a_three_dimensional_node_under_a_two_dimensional_placement_is_refused() {
+    let mut world = world();
+    let placed = SpawnOptions {
+        placement: Some(acacia_scripting_core::spawn::SpawnPlacement::D2(
+            acacia_core::NodePose2D::IDENTITY,
+        )),
+        ..Default::default()
+    };
+    assert_eq!(
+        create(&mut world, None, NodeDimension::D3, placed),
+        Err(StatusCode::DimensionMismatch)
+    );
 }

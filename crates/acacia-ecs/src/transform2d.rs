@@ -87,6 +87,27 @@ impl Transform2D {
             scale: self.scale,
         }
     }
+
+    /// Give this node the world pose `pose`, under a parent whose world
+    /// transform is `parent` ([`WorldTransform2D::identity`] for a root).
+    ///
+    /// The local pose is the parent's inverse affine applied to the pose, so
+    /// propagation lands the node back on it; each flip stays on the axis
+    /// that carries it (see [`decompose_affine_2d`]). A parent of non-uniform
+    /// scale turned against the pose would need a shear no local pose holds,
+    /// and gets the nearest one. A parent whose affine cannot be inverted
+    /// leaves the local pose as it is.
+    pub fn set_world_pose(&mut self, parent: &WorldTransform2D, pose: &WorldTransform2D) {
+        let parent_affine = parent.affine();
+        if !parent_affine.is_finite() || parent_affine.matrix2.determinant() == 0.0 {
+            return;
+        }
+        let flip_y = (parent.scale.y < 0.0) != (pose.scale.y < 0.0);
+        let (scale, rotation, position) = decompose_affine_2d(parent_affine.inverse() * pose.affine(), flip_y);
+        self.position = position;
+        self.rotation = rotation;
+        self.scale = scale;
+    }
 }
 
 impl Default for Transform2D {

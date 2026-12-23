@@ -137,10 +137,15 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     world.set_parent(child, parent);
                 }
             }
-            #[cfg(feature = "managed")]
             CoreCommand::RemoveParent(child) => {
                 if world.is_alive(child) {
                     world.remove_parent(child);
+                }
+            }
+            CoreCommand::ReparentKeepingWorldPose { child, parent } => {
+                let status = super::reparent_keeping_world_pose(world, child, parent);
+                if first_error == StatusCode::Ok {
+                    first_error = status;
                 }
             }
             #[cfg(feature = "managed")]
@@ -213,7 +218,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
-            #[cfg(all(feature = "managed", feature = "dimension-3d"))]
+            #[cfg(feature = "dimension-3d")]
             CoreCommand::TeleportTransform { entity, transform } => {
                 let status = if !acacia_script_fields::node_guard::transform_insert_allowed(
                     world,
@@ -223,11 +228,12 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     crate::error_buffer::set_last_error("cannot teleport a node of a different dimension");
                     StatusCode::DimensionMismatch
                 } else {
-                    crate::ffi::transform3d::teleport_status(world.teleport_transform_3d(entity, transform.into()))
+                    super::teleport_status(world.teleport_transform_3d(entity, transform))
                 };
                 if first_error == StatusCode::Ok {
                     first_error = status;
                 }
+                #[cfg(feature = "managed")]
                 if status == StatusCode::NotReady {
                     // An accepted teleport crossed the shared render seal.
                     // Fail this batch through the existing managed fatal owner.

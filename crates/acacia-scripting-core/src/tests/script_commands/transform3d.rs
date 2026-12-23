@@ -170,3 +170,124 @@ fn flush_set_position() {
         "scale must be unchanged"
     );
 }
+
+fn posed_world() -> World {
+    let mut world = setup();
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<acacia_ecs::transform3d::WorldTransform3D>("WorldTransform3D");
+    world
+}
+
+/// Give `entity` the local pose `local` and a world pose for propagation to
+/// fill, as every 3D node carries.
+fn add_pose(world: &mut World, entity: Entity, local: Transform3D) {
+    world.add_component(entity, local);
+    world.add_component(entity, acacia_ecs::transform3d::WorldTransform3D::identity());
+}
+
+fn world_position(world: &World, entity: Entity) -> Vec3 {
+    world
+        .get_component::<acacia_ecs::transform3d::WorldTransform3D>(entity)
+        .expect("a propagated world pose")
+        .position()
+}
+
+#[test]
+fn flush_reparent_keeping_world_pose_keeps_the_world_position() {
+    let mut world = posed_world();
+    let parent = world.spawn();
+    add_pose(
+        &mut world,
+        parent,
+        Transform3D::identity()
+            .with_local_position(Vec3::new(10.0, 0.0, 0.0))
+            .with_local_scale(Vec3::splat(2.0)),
+    );
+    let child = world.spawn();
+    add_pose(
+        &mut world,
+        child,
+        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
+    );
+    world.propagate_transforms_3d();
+
+    push_command(CoreCommand::ReparentKeepingWorldPose {
+        child,
+        parent: Some(parent),
+    });
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+
+    assert_eq!(
+        world.get_component::<acacia_ecs::hierarchy::Parent>(child).map(|p| p.0),
+        Some(parent)
+    );
+    let local = world.get_component::<Transform3D>(child).expect("local pose");
+    assert!((local.local_position() - Vec3::new(-4.5, 1.0, 1.5)).length() < 1e-5);
+    assert!((world_position(&world, child) - Vec3::new(1.0, 2.0, 3.0)).length() < 1e-5);
+}
+
+#[test]
+fn flush_reparent_keeping_world_pose_to_no_parent_makes_the_world_pose_local() {
+    let mut world = posed_world();
+    let parent = world.spawn();
+    add_pose(
+        &mut world,
+        parent,
+        Transform3D::identity().with_local_position(Vec3::new(0.0, 5.0, 0.0)),
+    );
+    let child = world.spawn();
+    add_pose(
+        &mut world,
+        child,
+        Transform3D::identity().with_local_position(Vec3::new(1.0, 0.0, 0.0)),
+    );
+    world.set_parent(child, parent);
+    world.propagate_transforms_3d();
+
+    push_command(CoreCommand::ReparentKeepingWorldPose { child, parent: None });
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+
+    assert!(world.get_component::<acacia_ecs::hierarchy::Parent>(child).is_none());
+    let local = world.get_component::<Transform3D>(child).expect("local pose");
+    assert!((local.local_position() - Vec3::new(1.0, 5.0, 0.0)).length() < 1e-5);
+}
+
+#[test]
+fn flush_reparent_keeping_world_pose_refuses_a_mismatched_edge() {
+    let mut world = posed_world();
+    insert_flush_dim_hooks(&mut world);
+    world.register_component::<TestDim>("TestDimFlush");
+    let parent = world.spawn();
+    world.add_component(parent, TestDim(acacia_script_fields::node_guard::DIMENSION_2D));
+    let child = world.spawn();
+    world.add_component(child, TestDim(acacia_script_fields::node_guard::DIMENSION_3D));
+
+    push_command(CoreCommand::ReparentKeepingWorldPose {
+        child,
+        parent: Some(parent),
+    });
+    assert_eq!(flush_core_commands(&mut world), StatusCode::DimensionMismatch);
+    assert!(world.get_component::<acacia_ecs::hierarchy::Parent>(child).is_none());
+}
+
+#[test]
+fn flush_teleport_transform_sets_the_local_pose() {
+    let mut world = posed_world();
+    let entity = world.spawn();
+    add_pose(&mut world, entity, Transform3D::identity());
+    let pose = Transform3D::identity()
+        .with_local_position(Vec3::new(4.0, 5.0, 6.0))
+        .with_local_rotation(Quat::from_rotation_y(0.5));
+
+    push_command(CoreCommand::TeleportTransform {
+        entity,
+        transform: pose,
+    });
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+
+    assert_eq!(
+        world.get_component::<Transform3D>(entity).map(|local| *local),
+        Some(pose)
+    );
+    assert!((world_position(&world, entity) - Vec3::new(4.0, 5.0, 6.0)).length() < 1e-5);
+}
