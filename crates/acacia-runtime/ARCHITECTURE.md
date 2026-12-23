@@ -18,8 +18,8 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/launch.rs`, `src/project_time.rs`, `src/compute_bridge.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary picks server, windowed or headless by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `launch_values`, the Android launch file, the launch values of a page address, `add_packed_launch_values`, which native and web boot call as soon as they have the config to put the `[launch]` values of `runtime.bin` under the process's own, and the lines of published launch values; fixed timestep and controlled clock; `compute_bridge` (`RenderGraphComputeBridge` when `acacia-compute` + `acacia-rendering`); Plugin assembly: `pipeline`, `base`, `render`, `packages`, `tail` |
-| `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node; script asset references of scenes, data assets left out; the server's fixed-tick loop |
+| `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/launch.rs`, `src/project_time.rs`, `src/compute_bridge.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary runs a server or a client by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `launch_values`, the Android launch file, the launch values of a page address, `add_packed_launch_values`, which native and web boot call as soon as they have the config to put the `[launch]` values of `runtime.bin` under the process's own, and the lines of published launch values; fixed timestep and controlled clock; `compute_bridge` (`RenderGraphComputeBridge` when `acacia-compute` + `acacia-rendering`); Plugin assembly: `pipeline`, `base`, `render`, `packages`, `tail` |
+| `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/headless_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node; script asset references of scenes, data assets left out; the fixed-tick loop of a server and of a headless client |
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs`, `src/test_world.rs` (`test-fixtures`: the `acacia_test_world_*` exports; install builds a world with every enabled package but `acacia-tweening` (the managed tween suites choose their capacity) through the runtime plugin assembly up to the GPU stage plus the post wiring, with `acacia-rendering` assemble_renderers assembles its camera renderers at empty quality levels, and load_zone_profile loads a zone profile document into its asset server), `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration; Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs`, `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (launch values, app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction; `APPLICATION_PLUGINS`; `PlayerPersistence`, whose install also sets the store C# threads with no world bound reach (`acacia_persistence_ffi::set_store`), the shutdown hook that takes it back from them and then flushes the store, its flush when the application loses focus, on the web its drain of the queued writes, and its failed-write log each `LateUpdate`; `script_persistence_seam`, which hands Rust scripts the world's `SaveSystem`, `Options` and `PersistenceRegistry` as one `PersistenceStore` (a script's handle shares that store, so one kept past exit keeps the store and its worker alive); `RemoteInspectionPlugin`, serving the providers plugins registered before it, and in a browser the connection to the relay at `inspect.connect`; `init_logging` |
 
@@ -33,14 +33,14 @@ Package: `acacia-core`. Zone: runtime.
 - `PlayerComposition`: the plugins a packed player of the same project
   adds, in the same order, plus its renderer assembly, for an unpacked one.
   `PlayerGraphics` is `Open` from settings or a host-opened `Device`;
-  `PlayerOutput` is `Window` or `Offscreen`.
+  `PlayerOutput` is `Window`, `Offscreen` or `Headless`.
 
 ## Flow
 
 `build_app`, or `boot_web_app` in a browser, puts the `LaunchValues` in the world before `DefaultPlugins` (or
-`ServerPlugins`); `load_project` loads `RuntimeConfig`, with the world `world.startup` names if set (not on the web),
-and `add_platform_plugins_for_config` adds the plugins before the GPU, the device, then render, package and tail
-plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, window
+`ServerPlugins`); `load_project` loads `RuntimeConfig`, with the world `world.startup` and a client's
+output `instance.view` name if set (not on the web), and `add_platform_plugins_for_config` adds the plugins before the
+GPU, the device, then render, package and tail plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, window
 (`apply_window_settings`), fixed timestep, color space, audio output, application services, native plugins, C#
 scripts, Rust scripts, data pre-cache, renderer assembly, startup node, `prepare`, script routing and the attach
 pass. Once per process `install_video_backends` puts Vulkan Video (Linux, Windows; needs the device) or
@@ -69,8 +69,9 @@ VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
    including shutdown's unregistering of gameplay zone schemas.
 7. `validate_native_plugin_product`: a dylib product refuses embedded
    plugin metadata and the reverse, and an embedded product needs one.
-8. A server loads nodes packed without its absent packages' components;
-   its loop runs fixed ticks with a catch-up limit, counting dropped ticks.
+8. A server loads nodes packed without its absent packages' components. A headless client keeps every plugin
+   of its packages but gets no graphics device, audio output or input device, and draws nothing. `headless_loop`
+   runs both in fixed ticks with a catch-up limit, counting dropped ticks, until `AppExit`, Ctrl-C or SIGTERM.
 9. Renderers are baked at build time: `PlayerComposition::apply_renderers`, the one seam native and web boot call,
    assembles them before the startup node; malformed payloads fail boot and a server assembles none. A host that
    bakes them first, as the editor does, compiles against `render_feature_registry`, what the plugins register.
@@ -106,8 +107,8 @@ VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 - Package features and `scripting` are generated from the catalog
   (`CargoFeatureContext::Runtime`). `default` is hand-managed: the full
   player for cargo consumers; `acacia-build` passes `--no-default-features`
-  and the project's selection. `server`: `ServerPlugins`, `run_server`,
-  ctrlc. `internal-window`: `run_native`, `android_main`, the web entry.
+  and the project's selection. `server`: `ServerPlugins`, `run_server`.
+  `internal-window`: the window of `run_native`, `android_main`, the web entry.
   `scripting` (C#), `scripting-rs` (Rust, with UI listeners under
   `acacia-ui`); `native-plugin-dylib` (with `hot-reload`) or
   `native-plugin-embedded`. `application`: `APPLICATION_PLUGINS`,

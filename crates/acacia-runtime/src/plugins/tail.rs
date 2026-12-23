@@ -42,11 +42,16 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 }
 
 /// The player's window, or for a player its host runs offscreen, the screen
-/// the host presents its frames on, reported to the game as that window.
+/// the host presents its frames on, reported to the game as that window. A
+/// headless player reports the window it would have opened.
 #[cfg(all(feature = "internal-window", not(feature = "server")))]
 fn add_window_output(app: &mut App, config: &RuntimeConfig) {
     match config.output {
         crate::PlayerOutput::Window => app.add_plugin(acacia_winit::WinitPlugin),
         crate::PlayerOutput::Offscreen(screen) => app.add_plugin(crate::OffscreenScreenPlugin(screen)),
+        crate::PlayerOutput::Headless => {
+            let screen = crate::offscreen_screen::headless_screen(&app.world);
+            app.add_plugin(crate::OffscreenScreenPlugin(screen))
+        }
     };
 }

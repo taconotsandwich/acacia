@@ -493,6 +493,24 @@ fn a_cancelled_plan_asks_its_servers_to_end_and_terminates_its_players() {
 }
 
 #[test]
+fn a_headless_client_starts_with_its_view_and_is_asked_to_end() {
+    let games = Games::new();
+    let bot = format!(
+        "printf %s \"$ACACIA_INSTANCE_VIEW\" > view\n\
+         trap 'echo leaving; sleep 0.3; touch left; exit 0' TERM\n{}while :; do sleep 0.05; done",
+        running_as("bot")
+    );
+    let finished = games.run_until(&[("name = 'bot'\nview = 'headless'", &bot)], None, || {
+        games.path("bot.pid").exists()
+    });
+    assert!(matches!(finished.outcome, Err(RunError::Interrupted)));
+    assert_eq!(games.read("view"), "headless");
+    assert_eq!(finished.stdout, "[bot] leaving\n");
+    assert!(games.path("left").exists());
+    games.assert_gone(&["bot"]);
+}
+
+#[test]
 fn a_server_that_does_not_end_when_asked_is_terminated() {
     let mut games = Games::new();
     games.server_shutdown = Duration::from_millis(200);

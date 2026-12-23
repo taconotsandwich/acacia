@@ -69,6 +69,25 @@ pub fn set_offscreen_screen(world: &mut World, screen: OffscreenScreen) {
     report(world, screen, resized, previous.focused != screen.focused);
 }
 
+/// The screen a headless player reports: the window its player settings ask
+/// for, focused, since nothing can take the focus away from its game.
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "internal-window", not(feature = "server"))
+))]
+pub(crate) fn headless_screen(world: &World) -> OffscreenScreen {
+    let settings = world
+        .get_resource::<acacia_app::PlayerSettings>()
+        .map(|settings| settings.clone())
+        .unwrap_or_default();
+    OffscreenScreen {
+        width: settings.default_width,
+        height: settings.default_height,
+        scale_factor: 1.0,
+        focused: true,
+    }
+}
+
 /// Make the game's window the one the project's loaded player settings
 /// describe, titled with the project's name. The game of an offscreen player
 /// keeps the screen its host presents on.

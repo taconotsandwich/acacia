@@ -23,6 +23,11 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(all(feature = "acacia-input", not(feature = "server")))]
     if config.has_package("acacia-input") {
+        if config.output == crate::PlayerOutput::Headless {
+            // The input plugin opens the gamepads only when it makes this
+            // resource itself.
+            app.add_resource(acacia_input::engine::InputState::new().into_input());
+        }
         app.add_plugin(acacia_input::InputPlugin);
     }
     #[cfg(feature = "acacia-behavior")]

@@ -77,10 +77,11 @@ pub(crate) struct RuntimeConfig {
     /// render-capable builds read it.
     #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
     pub(crate) renderers: acacia_loader::RendererManifest,
-    /// Where the player's frames go. A packed player opens its window; a host
-    /// running the player's assembly offscreen reads the frames back itself
-    /// and reports the screen it presents them on in place of the window.
-    #[cfg_attr(any(not(feature = "internal-window"), feature = "server"), allow(dead_code))]
+    /// Where the player's frames go. A packed player opens its window, or
+    /// draws nothing when it is started headless; a host running the player's
+    /// assembly offscreen reads the frames back itself and reports the screen
+    /// it presents them on in place of the window.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) output: crate::PlayerOutput,
 }
 

@@ -44,6 +44,10 @@ fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphic
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-rendering", not(feature = "server")))]
     {
+        if config.output == crate::PlayerOutput::Headless {
+            crate::graphics::install_without_device(app);
+            return true;
+        }
         let installed = match graphics {
             PlayerGraphics::Open => crate::graphics::install(app, config)
                 .and_then(|()| acacia_gpu::GpuPlugin::try_build(app).map_err(|error| error.to_string())),

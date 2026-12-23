@@ -41,7 +41,7 @@ impl FakeClock {
     }
 }
 
-impl ServerClock for FakeClock {
+impl LoopClock for FakeClock {
     fn now(&self) -> Duration {
         self.now
     }
@@ -68,14 +68,14 @@ fn stop_if_fixed_update_stalls(mut count: ResMut<FrameCount>, exit: Res<AppExit>
 
 #[cfg(feature = "acacia-http-server")]
 #[test]
-fn fatal_http_service_error_stops_the_dedicated_server_loop() {
+fn fatal_http_service_error_stops_the_loop() {
     let mut app = App::new();
     app.add_plugin(acacia_http_server::HttpPlugin::new());
     app.world.insert_resource(FixedTimestep::default());
     app.world
         .resource::<acacia_http_server::HttpServer>()
         .report_fatal_error("required HTTP bind failed");
-    let timing = ServerLoopTiming {
+    let timing = HeadlessLoopTiming {
         tick_delta: Duration::from_millis(16),
         fixed_delta_secs: 0.016,
         max_catch_up_ticks: 1,
@@ -84,7 +84,7 @@ fn fatal_http_service_error_stops_the_dedicated_server_loop() {
     let error = advance_tick(&mut app, timing).unwrap_err();
     assert!(matches!(
         error,
-        ServerLoopError::HttpFatal(message) if message == "required HTTP bind failed"
+        HeadlessLoopError::HttpFatal(message) if message == "required HTTP bind failed"
     ));
 }
 
@@ -110,7 +110,7 @@ fn installs_default_fixed_timestep_and_runs_one_fixed_update_per_tick() {
 }
 
 #[test]
-fn non_round_tripping_rate_runs_exactly_one_fixed_update_per_server_tick() {
+fn non_round_tripping_rate_runs_exactly_one_fixed_update_per_tick() {
     let fixed_delta_secs = 1.0f32 / 144.0;
     assert!(Duration::from_secs_f32(fixed_delta_secs).as_secs_f32() < fixed_delta_secs);
 
@@ -173,7 +173,7 @@ fn preserves_project_fixed_timestep_configuration() {
 
     assert_eq!(
         timing,
-        ServerLoopTiming {
+        HeadlessLoopTiming {
             tick_delta: Duration::from_secs_f32(1.0 / 120.0),
             fixed_delta_secs: 1.0 / 120.0,
             max_catch_up_ticks: 3,
@@ -202,7 +202,7 @@ fn process_runner_always_runs_shutdown_hooks_after_tick_failure() {
 
     let result = with_shutdown(app, |app| drive(app, &mut clock));
 
-    assert!(matches!(result, Err(ServerLoopError::Tick(_))));
+    assert!(matches!(result, Err(HeadlessLoopError::Tick(_))));
     assert_eq!(*shutdown_calls.lock().unwrap(), 1);
 }
 
@@ -217,7 +217,7 @@ fn process_runner_runs_shutdown_hooks_during_unwind() {
     });
 
     let unwind = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let _ = with_shutdown::<()>(app, |_| panic!("server operation failed"));
+        let _ = with_shutdown::<()>(app, |_| panic!("loop operation failed"));
     }));
 
     assert!(unwind.is_err());
@@ -257,7 +257,7 @@ fn process_runner_reports_shutdown_failure_after_successful_run() {
 
     assert!(matches!(
         error,
-        ServerLoopError::Shutdown(ref shutdown)
+        HeadlessLoopError::Shutdown(ref shutdown)
             if matches!(
                 shutdown.failures(),
                 [hook]
@@ -273,11 +273,11 @@ fn process_runner_combines_run_and_shutdown_failures() {
     let mut app = App::new();
     app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".into()));
 
-    let error = with_shutdown::<()>(app, |_| Err(ServerLoopError::FixedUpdateDisabled)).unwrap_err();
+    let error = with_shutdown::<()>(app, |_| Err(HeadlessLoopError::FixedUpdateDisabled)).unwrap_err();
 
     match error {
-        ServerLoopError::RunAndShutdown { run, shutdown } => {
-            assert!(matches!(*run, ServerLoopError::FixedUpdateDisabled));
+        HeadlessLoopError::RunAndShutdown { run, shutdown } => {
+            assert!(matches!(*run, HeadlessLoopError::FixedUpdateDisabled));
             assert!(matches!(
                 shutdown.failures(),
                 [hook]
@@ -295,7 +295,7 @@ fn rejects_invalid_fixed_timestep_configuration() {
     let mut app = App::new();
     app.add_resource(FixedTimestep::with_fixed_delta(f32::NAN));
     let error = prepare_app(&mut app).unwrap_err();
-    assert!(matches!(error, ServerLoopError::InvalidFixedTimestep { .. }));
+    assert!(matches!(error, HeadlessLoopError::InvalidFixedTimestep { .. }));
 
     let mut app = App::new();
     let fixed = FixedTimestep {
@@ -304,7 +304,7 @@ fn rejects_invalid_fixed_timestep_configuration() {
     };
     app.add_resource(fixed);
     let error = prepare_app(&mut app).unwrap_err();
-    assert!(matches!(error, ServerLoopError::FixedUpdateDisabled));
+    assert!(matches!(error, HeadlessLoopError::FixedUpdateDisabled));
 }
 
 #[test]
@@ -317,7 +317,7 @@ fn rejects_failed_project_startup_before_the_first_tick() {
 
     assert!(matches!(
         error,
-        ServerLoopError::Startup(ref failure) if failure.summary().contains("startup world is invalid")
+        HeadlessLoopError::Startup(ref failure) if failure.summary().contains("startup world is invalid")
     ));
     assert!(std::error::Error::source(&error).is_some());
 }

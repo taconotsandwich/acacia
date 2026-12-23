@@ -206,31 +206,21 @@ fn assert_boots_with_launch_values(rs: &str) {
 }
 
 #[test]
-fn windowed_main_calls_run_native() {
-    let rs = render_host_main_rs(
-        &[plugin()],
-        &["acacia-window".to_string()],
-        RuntimeRole::Client,
-        TargetPlatform::MacOS,
-    );
-    assert!(rs.contains("extern crate project_plugin_0;"));
-    assert!(rs.contains("run_native(boot)"));
-    assert_boots_with_launch_values(&rs);
-    assert!(!rs.contains("run_headless_once("));
-    assert!(!rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
-}
-
-#[test]
-fn headless_main_calls_run_headless_once() {
-    let rs = render_host_main_rs(
-        &[plugin()],
-        &["acacia-core".to_string()],
-        RuntimeRole::Client,
-        TargetPlatform::MacOS,
-    );
-    assert!(rs.contains("run_headless_once(boot)"));
-    assert_boots_with_launch_values(&rs);
-    assert!(!rs.contains("run_native("));
+fn every_client_main_calls_run_native() {
+    for feature in ["acacia-window", "acacia-core"] {
+        let rs = render_host_main_rs(
+            &[plugin()],
+            &[feature.to_string()],
+            RuntimeRole::Client,
+            TargetPlatform::MacOS,
+        );
+        assert!(rs.contains("extern crate project_plugin_0;"));
+        assert!(rs.contains("run_native(boot)"));
+        assert_boots_with_launch_values(&rs);
+        assert!(!rs.contains("run_headless_once("));
+        assert!(!rs.contains("run_server("));
+        assert!(!rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
+    }
 }
 
 #[test]

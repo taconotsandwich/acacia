@@ -175,3 +175,32 @@ fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
     assert_eq!(pad.take(), [Call::Stop(PAD)]);
     app.shutdown().expect("audio and input shutdown");
 }
+
+#[test]
+fn a_headless_player_mixes_its_sound_and_opens_no_output() {
+    let config = RuntimeConfig {
+        engine_packages: ["acacia-core", "acacia-audio"].map(str::to_owned).to_vec(),
+        output: crate::PlayerOutput::Headless,
+        ..RuntimeConfig::default()
+    };
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    add_platform_plugins_before_gpu(&mut app, &config);
+    assert_eq!(
+        app.world.resource::<AudioMixerSettings>().output_mode,
+        AudioOutputMode::Realtime,
+        "the project itself asks for an output"
+    );
+    start_audio_output(&mut app, &config);
+    app.run_once();
+    app.update();
+
+    {
+        let audio = app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
+        assert_eq!(state.output_mode(), Some(AudioOutputMode::Manual));
+        assert!(state.output_format().is_none());
+        assert_eq!(state.output_error(), None);
+    }
+    app.shutdown().expect("audio shutdown");
+}

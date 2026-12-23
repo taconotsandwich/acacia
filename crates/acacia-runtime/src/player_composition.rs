@@ -12,20 +12,25 @@ use crate::RuntimeConfig;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::StartupError;
 
-/// Where a player's frames go: to the window it opens, or only to the frame
+/// Where a player's frames go: to the window it opens, only to the frame
 /// targets its host renders into and reads back, presented on a screen the
-/// host reports to the game in place of a window.
+/// host reports to the game in place of a window, or nowhere.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum PlayerOutput {
     #[default]
     Window,
     Offscreen(crate::OffscreenScreen),
+    /// The player runs its game and draws nothing. It opens no window, no
+    /// graphics device and no audio output, and reads no input device. The
+    /// game sees a focused window of the size its player settings ask for.
+    Headless,
 }
 
 /// The graphics device a player draws with: one it opens from its project's
 /// graphics settings, or one its host has already opened, together with the
 /// shader library baked for that device. A build with the `server` feature
-/// opens no graphics device and ignores either choice.
+/// and a player with [`PlayerOutput::Headless`] have no graphics device and
+/// ignore either choice.
 #[derive(Clone, Default)]
 pub enum PlayerGraphics {
     #[default]

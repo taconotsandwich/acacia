@@ -60,9 +60,6 @@ pub(super) fn resolve_plan(manifest: &ProjectManifest, name: &str) -> Result<Res
 /// Refuse an instance that this run could not start once the plan is built.
 fn check_instance(plan: &ResolvedPlan, instance: &ResolvedInstance) -> Result<(), RunError> {
     let name = || instance.name().to_owned();
-    if !is_web(instance) && !instance.role().is_server() && instance.view() == InstanceView::Headless {
-        return Err(RunError::PlanHeadlessClient { instance: name() });
-    }
     let session = if plan.instances().iter().any(is_web) {
         page_session(String::new())
     } else {

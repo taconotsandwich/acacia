@@ -59,22 +59,16 @@ fn a_plan_that_does_not_resolve_is_refused_by_its_name() {
 }
 
 #[test]
-fn a_headless_native_client_is_refused_by_its_name() {
-    let server = "name = 'server'\nrole = 'server'";
-    let error = resolved(&[server, "name = 'bot'\nview = 'headless'"]).unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "instance 'bot' is a headless native client, and `acacia run --plan` starts a native client only with a \
-         window; remove view 'headless'"
-    );
+fn a_client_runs_with_either_view_on_every_target() {
     let accepted = plan(&[
-        server,
+        "name = 'server'\nrole = 'server'",
         "name = 'client'\nview = 'window'",
+        "name = 'bot'\nview = 'headless'",
         "name = 'browser'\ntarget = 'web'",
-        "name = 'bot'\ntarget = 'web'\nview = 'headless'",
+        "name = 'page'\ntarget = 'web'\nview = 'headless'",
     ]);
     let names: Vec<&str> = accepted.instances().iter().map(ResolvedInstance::name).collect();
-    assert_eq!(names, ["server", "client", "browser", "bot"]);
+    assert_eq!(names, ["server", "client", "bot", "browser", "page"]);
 }
 
 #[test]

@@ -172,10 +172,10 @@ struct Supervisor<'plan, 'output> {
 }
 
 /// Run the instances until the plan ends, `smoke` is over or the run is
-/// cancelled. None of the processes runs any more afterwards: a player or a
-/// headless browser is terminated, and so is a server that does not end within
-/// `server_shutdown` once asked. A page in a window stays open, but its server
-/// is gone.
+/// cancelled. None of the processes runs any more afterwards: a player with a
+/// window or a headless browser is terminated, and so is a server or a headless
+/// player that does not end within `server_shutdown` once asked. A page in a
+/// window stays open, but its server is gone.
 ///
 /// `headless_browser` is the executable that a headless page runs in, which a
 /// plan with one needs.
@@ -480,12 +480,14 @@ impl Supervisor<'_, '_> {
     }
 
     /// End what still runs, and show what it prints until then. Nothing here
-    /// can fail the run: a server that could not be asked is terminated with
+    /// can fail the run: a process that could not be asked is terminated with
     /// those that did not heed it.
     fn stop(&mut self, server_shutdown: Duration) {
         for instance in &mut self.instances {
             match &instance.state {
-                State::Running(server) if instance.launch.instance.role().is_server() => {
+                // Both a server and a player without a window: neither has one
+                // to close, and both end in order on the request.
+                State::Running(server) if instance.launch.instance.view() == InstanceView::Headless => {
                     let _ = server.containment.request_stop();
                 }
                 State::Running(_) | State::Headless(_) => instance.state = State::Stopped,
@@ -514,7 +516,7 @@ impl Supervisor<'_, '_> {
         let _ = self.take_consoles();
     }
 
-    /// Whether a server that was asked to end still runs.
+    /// Whether a server or a headless player that was asked to end still runs.
     fn servers_run(&mut self) -> bool {
         let mut run = false;
         for instance in &mut self.instances {

@@ -139,12 +139,6 @@ pub enum RunError {
     },
 
     #[error(
-        "instance '{instance}' is a headless native client, and `acacia run --plan` starts a native client only \
-         with a window; remove view 'headless'"
-    )]
-    PlanHeadlessClient { instance: String },
-
-    #[error(
         "instance '{instance}' refers to '{{session:{key}}}', which this plan has no value for; the only session \
          value is '{{session:web.origin}}', in a plan with a web instance"
     )]
