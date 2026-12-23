@@ -428,6 +428,7 @@ mod wiring {
     pub(super) fn build_resource_access_registry() -> ResourceAccessRegistry {
         let mut resources = ResourceAccessRegistry::new();
         resources.register::<acacia_app::AppExit>();
+        resources.register::<acacia_app::LaunchValues>();
         resources.register::<acacia_app::Time>();
         resources.register::<acacia_ecs::FixedTimestep>();
         #[cfg(feature = "acacia-networking")]

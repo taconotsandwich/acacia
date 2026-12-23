@@ -75,8 +75,8 @@ fn serve_listener_boots_the_remote_player_with_its_launch_values() {
     let data = tempfile::tempdir().unwrap();
     super::super::tests::write_minimal_data_dir(data.path());
     let mut launch_values = LaunchValues::default();
-    launch_values.set(
-        acacia_app::LaunchKey::new("data.dir").unwrap(),
+    acacia_app::engine::LaunchValuesState::of_mut(&mut launch_values).set(
+        acacia_app::engine::LaunchKey::new("data.dir").unwrap(),
         data.path().to_str().unwrap(),
     );
     let project = tempfile::tempdir().unwrap();

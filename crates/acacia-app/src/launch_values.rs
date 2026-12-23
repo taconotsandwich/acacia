@@ -10,6 +10,9 @@ const PUBLISHED_PREFIX: &str = "acacia:published ";
 
 /// Why a launch key or value was refused. No message and no field holds a
 /// value, because a value can be a secret such as `inspect.token`.
+///
+/// A key is text here: a script reads this error, and [`LaunchKey`] is the
+/// host's.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum LaunchValueError {
     #[error(
@@ -18,15 +21,15 @@ pub enum LaunchValueError {
     )]
     InvalidKey { key: String },
     #[error("launch key `{key}` has no value: write `{key}=<value>`")]
-    MissingValue { key: LaunchKey },
+    MissingValue { key: String },
     /// The text has no `=` and is no key either. It may be a value whose key
     /// was forgotten, so the message does not repeat it.
     #[error("a launch value needs a key: write `<key>=<value>`, such as `net.listen=127.0.0.1:0`")]
     MissingKey,
     #[error("the value of launch key `{key}` holds a control character: a published value is one line of plain text")]
-    ControlCharacter { key: LaunchKey },
+    ControlCharacter { key: String },
     #[error("the value of launch key `{key}` is not UTF-8: a launch value is text")]
-    NotUtf8 { key: LaunchKey },
+    NotUtf8 { key: String },
 }
 
 /// The name of a launch value, `<namespace>.<name>`: two or more segments of
@@ -79,26 +82,27 @@ impl fmt::Display for LaunchKey {
     }
 }
 
-/// The text settings a process is started with, and the values it publishes
-/// while it runs, such as the port it bound.
+/// Engine-side state behind [`LaunchValues`], reached cross-crate through
+/// `acacia_app::engine::LaunchValuesState`: how a host fills the values and
+/// takes the published ones.
 ///
 /// A later [`set`](Self::set) of a key replaces the earlier one. A host
 /// applies its sources from the weakest to the strongest: `[launch]` in
 /// acacia.toml, the environment, `--set`, then the supervising process. The
-/// code default is the reader's own `unwrap_or` on [`get`](Self::get).
-///
-/// `Debug` shows the keys only, because a value can be a secret.
+/// code default is the reader's own `unwrap_or` on [`LaunchValues::get`].
 #[derive(Clone, Default)]
-pub struct LaunchValues {
+pub struct LaunchValuesState {
     values: BTreeMap<LaunchKey, String>,
     published: Vec<PublishedValue>,
 }
 
-impl Resource for LaunchValues {}
+impl LaunchValuesState {
+    pub fn of(values: &LaunchValues) -> &Self {
+        &values.state
+    }
 
-impl LaunchValues {
-    pub fn get(&self, key: &str) -> Option<&str> {
-        self.values.get(key).map(String::as_str)
+    pub fn of_mut(values: &mut LaunchValues) -> &mut Self {
+        &mut values.state
     }
 
     pub fn set(&mut self, key: LaunchKey, value: impl Into<String>) {
@@ -120,21 +124,11 @@ impl LaunchValues {
                 Some(value) => self.set(key, value),
                 None => {
                     let name = key.env_name();
-                    let error = LaunchValueError::NotUtf8 { key };
+                    let error = LaunchValueError::NotUtf8 { key: key.0 };
                     tracing::warn!("ignored {name}: {error}");
                 }
             }
         }
-    }
-
-    /// Set a value and queue it for the host, which prints it as a
-    /// [`PublishedValue`] line. That line is why a value holding a control
-    /// character is refused.
-    pub fn publish(&mut self, key: &str, value: impl Into<String>) -> Result<(), LaunchValueError> {
-        let published = PublishedValue::new(LaunchKey::new(key)?, value.into())?;
-        self.set(published.key.clone(), published.value.clone());
-        self.published.push(published);
-        Ok(())
     }
 
     /// Whether [`drain_published`](Self::drain_published) has a value to take.
@@ -148,12 +142,44 @@ impl LaunchValues {
     }
 }
 
+/// The text settings a process is started with, and the values it publishes
+/// while it runs, such as the port it bound.
+///
+/// A launch key is two or more segments joined by `.`, each one or more ASCII
+/// lowercase letters or digits, such as `net.listen`.
+///
+/// `Debug` shows the keys only, because a value can be a secret.
+#[derive(Clone, Default)]
+pub struct LaunchValues {
+    pub(crate) state: LaunchValuesState,
+}
+
+impl Resource for LaunchValues {}
+
+impl LaunchValues {
+    /// The value of `key`, or `None` when the key has no value or is not a
+    /// valid launch key.
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.state.values.get(key).map(String::as_str)
+    }
+
+    /// Set a value and queue it for the host, which prints it on one line for
+    /// the process that supervises this one. That line is why a value holding
+    /// a control character is refused.
+    pub fn publish(&mut self, key: &str, value: impl Into<String>) -> Result<(), LaunchValueError> {
+        let published = PublishedValue::new(LaunchKey::new(key)?, value.into())?;
+        self.state.set(published.key.clone(), published.value.clone());
+        self.state.published.push(published);
+        Ok(())
+    }
+}
+
 impl fmt::Debug for LaunchValues {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("LaunchValues")
-            .field("values", &self.values.keys())
-            .field("published", &self.published)
+            .field("values", &self.state.values.keys())
+            .field("published", &self.state.published)
             .finish()
     }
 }
@@ -175,7 +201,7 @@ pub struct PublishedValue {
 impl PublishedValue {
     fn new(key: LaunchKey, value: String) -> Result<Self, LaunchValueError> {
         if value.contains(char::is_control) {
-            return Err(LaunchValueError::ControlCharacter { key });
+            return Err(LaunchValueError::ControlCharacter { key: key.0 });
         }
         Ok(Self { key, value })
     }
@@ -210,7 +236,7 @@ impl fmt::Debug for PublishedValue {
 pub fn parse_assignment(text: &str) -> Result<(LaunchKey, String), LaunchValueError> {
     let Some((key, value)) = text.split_once('=') else {
         return Err(match LaunchKey::new(text) {
-            Ok(key) => LaunchValueError::MissingValue { key },
+            Ok(key) => LaunchValueError::MissingValue { key: key.0 },
             Err(_) => LaunchValueError::MissingKey,
         });
     };

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_app::{LaunchKey, PublishedValue};
+use acacia_app::engine::{LaunchKey, LaunchValuesState, PublishedValue};
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::{peek_last_error, set_last_error};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -40,7 +40,7 @@ fn publish(key: &[u8], value: &[u8]) -> StatusCode {
 fn world_with(values: &[(&str, &str)]) -> World {
     let mut launch = LaunchValues::default();
     for (key, value) in values {
-        launch.set(LaunchKey::new(key).expect("a valid key"), *value);
+        LaunchValuesState::of_mut(&mut launch).set(LaunchKey::new(key).expect("a valid key"), *value);
     }
     let mut world = World::new();
     world.insert_resource(launch);
@@ -53,9 +53,10 @@ fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
 }
 
 fn drain(world: &mut World) -> Vec<String> {
-    world
+    let values = world
         .get_resource_mut::<LaunchValues>()
-        .expect("the world has launch values")
+        .expect("the world has launch values");
+    LaunchValuesState::of_mut(values)
         .drain_published()
         .map(|published: PublishedValue| published.to_string())
         .collect()

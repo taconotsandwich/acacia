@@ -1,17 +1,17 @@
-use acacia_app::LaunchKey;
+use acacia_app::engine::{LaunchKey, LaunchValuesState};
 
 use super::*;
 
 fn listening_on(value: &str) -> LaunchValues {
     let mut values = LaunchValues::default();
-    values.set(LaunchKey::new("http.listen").expect("a valid key"), value);
+    LaunchValuesState::of_mut(&mut values).set(LaunchKey::new("http.listen").expect("a valid key"), value);
     values
 }
 
 #[test]
 fn from_launch_without_the_key_is_the_default() {
     let mut values = LaunchValues::default();
-    values.set(LaunchKey::new("net.listen").expect("a valid key"), "127.0.0.1:1");
+    LaunchValuesState::of_mut(&mut values).set(LaunchKey::new("net.listen").expect("a valid key"), "127.0.0.1:1");
 
     let options = HttpServerOptions::from_launch(&values).expect("no key is not an error");
 

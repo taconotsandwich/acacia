@@ -76,7 +76,6 @@ fn an_unknown_argument_is_left_alone_and_the_program_name_is_not_read() {
 
 #[test]
 fn a_malformed_set_fails_and_names_the_key_at_most() {
-    let key = |key| LaunchKey::new(key).unwrap();
     for (arguments, expected) in [
         (&["--set"][..], LaunchValueError::MissingKey),
         (&["--set="], LaunchValueError::MissingKey),
@@ -84,7 +83,7 @@ fn a_malformed_set_fails_and_names_the_key_at_most() {
         (
             &["--set", "inspect.token"],
             LaunchValueError::MissingValue {
-                key: key("inspect.token"),
+                key: "inspect.token".to_owned(),
             },
         ),
         (
@@ -120,7 +119,7 @@ fn a_set_value_that_is_not_utf8_fails_and_names_its_key() {
         assert_eq!(
             error,
             LaunchValueError::NotUtf8 {
-                key: LaunchKey::new("inspect.token").unwrap()
+                key: "inspect.token".to_owned()
             }
         );
         assert!(!format!("{error} {error:?}").contains(SECRET), "{error:?}");

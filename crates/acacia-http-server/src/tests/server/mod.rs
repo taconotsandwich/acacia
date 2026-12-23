@@ -1,4 +1,4 @@
-use acacia_app::LaunchKey;
+use acacia_app::engine::{LaunchKey, LaunchValuesState};
 
 use super::*;
 use crate::HttpServerOptions;
@@ -32,9 +32,11 @@ fn start(server: &HttpServer) -> SocketAddr {
 
 /// The lines the host prints for what was published since the last call.
 fn published(app: &mut App) -> Vec<String> {
-    app.world
+    let values = app
+        .world
         .get_resource_mut::<LaunchValues>()
-        .expect("the world has launch values")
+        .expect("the world has launch values");
+    LaunchValuesState::of_mut(values)
         .drain_published()
         .map(|value| value.to_string())
         .collect()
@@ -99,7 +101,7 @@ fn a_world_without_launch_values_runs_the_server_and_publishes_once_it_has_them(
 #[test]
 fn no_launch_key_starts_a_server() {
     let (mut app, server) = app_with_server(true);
-    let values = app.world.resource_mut::<LaunchValues>();
+    let values = LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>());
     for key in ["http.listen", "http.bound"] {
         values.set(LaunchKey::new(key).expect("a valid key"), "127.0.0.1:0");
     }

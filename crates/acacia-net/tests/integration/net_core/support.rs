@@ -2,7 +2,8 @@ use std::net::SocketAddr;
 pub(super) use std::time::{Duration, Instant};
 
 use super::Numbered;
-pub(super) use acacia_app::{App, LaunchKey, LaunchValues};
+pub(super) use acacia_app::engine::{LaunchKey, LaunchValuesState};
+pub(super) use acacia_app::{App, LaunchValues};
 pub(super) use acacia_net::core::plugin::TransportChoice;
 use acacia_net::engine::session_status;
 pub(super) use acacia_net::{
@@ -20,7 +21,7 @@ pub(super) fn addr(port: u16) -> SocketAddr {
 pub(super) fn launch_values(pairs: &[(&str, &str)]) -> LaunchValues {
     let mut values = LaunchValues::default();
     for (key, value) in pairs {
-        values.set(LaunchKey::new(key).expect("a valid key"), *value);
+        LaunchValuesState::of_mut(&mut values).set(LaunchKey::new(key).expect("a valid key"), *value);
     }
     values
 }

@@ -3,8 +3,8 @@
 
 use std::ffi::OsString;
 
-use acacia_app::launch_values::parse_assignment;
-use acacia_app::{LaunchKey, LaunchValueError, LaunchValues, PublishedValue};
+use acacia_app::engine::{LaunchKey, LaunchValuesState, PublishedValue, parse_assignment};
+use acacia_app::{LaunchValueError, LaunchValues};
 use acacia_ecs::World;
 
 /// Packed project data to use in place of the data discovered beside the
@@ -35,24 +35,21 @@ pub fn launch_values(
     args: impl IntoIterator<Item = OsString>,
 ) -> Result<LaunchValues, LaunchValueError> {
     let mut values = LaunchValues::default();
-    values.read_env(vars);
+    let state = LaunchValuesState::of_mut(&mut values);
+    state.read_env(vars);
     let mut args = args.into_iter().skip(1).peekable();
     while let Some(arg) = args.next() {
         let text = arg.to_string_lossy();
         if text == "--set" {
             let assignment = args.next().unwrap_or_default();
-            set(
-                &mut values,
-                &assignment.to_string_lossy(),
-                assignment.to_str().is_some(),
-            )?;
+            set(state, &assignment.to_string_lossy(), assignment.to_str().is_some())?;
         } else if let Some(assignment) = text.strip_prefix("--set=") {
-            set(&mut values, assignment, arg.to_str().is_some())?;
+            set(state, assignment, arg.to_str().is_some())?;
         } else if text == "--inspect" {
             let address = args.next_if(|next| !next.to_string_lossy().starts_with('-'));
-            set_inspect_listen(&mut values, &address.unwrap_or_default().to_string_lossy())?;
+            set_inspect_listen(state, &address.unwrap_or_default().to_string_lossy())?;
         } else if let Some(address) = text.strip_prefix("--inspect=") {
-            set_inspect_listen(&mut values, address)?;
+            set_inspect_listen(state, address)?;
         }
     }
     Ok(values)
@@ -61,16 +58,16 @@ pub fn launch_values(
 /// Apply one `<key>=<value>` argument. `is_utf8` is whether the argument was
 /// text to begin with: `assignment` is its lossy form, and a key that survived
 /// the conversion leaves the value as the part that did not.
-fn set(values: &mut LaunchValues, assignment: &str, is_utf8: bool) -> Result<(), LaunchValueError> {
+fn set(values: &mut LaunchValuesState, assignment: &str, is_utf8: bool) -> Result<(), LaunchValueError> {
     let (key, value) = parse_assignment(assignment)?;
     if !is_utf8 {
-        return Err(LaunchValueError::NotUtf8 { key });
+        return Err(LaunchValueError::NotUtf8 { key: key.to_string() });
     }
     values.set(key, value);
     Ok(())
 }
 
-fn set_inspect_listen(values: &mut LaunchValues, address: &str) -> Result<(), LaunchValueError> {
+fn set_inspect_listen(values: &mut LaunchValuesState, address: &str) -> Result<(), LaunchValueError> {
     let address = match address.trim() {
         "" => DEFAULT_INSPECT_LISTEN,
         address => address,
@@ -87,7 +84,8 @@ fn set_inspect_listen(values: &mut LaunchValues, address: &str) -> Result<(), La
 #[cfg(any(test, target_os = "android"))]
 pub(crate) fn launch_file_values(vars: impl IntoIterator<Item = (OsString, OsString)>, contents: &str) -> LaunchValues {
     let mut values = LaunchValues::default();
-    values.read_env(vars);
+    let state = LaunchValuesState::of_mut(&mut values);
+    state.read_env(vars);
     for (index, line) in contents.lines().map(str::trim).enumerate() {
         if line.is_empty() {
             continue;
@@ -95,7 +93,7 @@ pub(crate) fn launch_file_values(vars: impl IntoIterator<Item = (OsString, OsStr
         match parse_assignment(line) {
             Ok((key, value)) => match value.trim() {
                 "" => {}
-                value => values.set(key, value),
+                value => state.set(key, value),
             },
             Err(_) => tracing::warn!(
                 "skipped line {} of the launch file: it is no `<key>=<value>`",
@@ -123,11 +121,13 @@ pub(crate) fn print_published(world: &mut World) {
 fn take_published(world: &mut World) -> Vec<PublishedValue> {
     if !world
         .get_resource::<LaunchValues>()
-        .is_some_and(|values| values.has_published())
+        .is_some_and(|values| LaunchValuesState::of(&values).has_published())
     {
         return Vec::new();
     }
-    world.resource_mut::<LaunchValues>().drain_published().collect()
+    LaunchValuesState::of_mut(world.resource_mut::<LaunchValues>())
+        .drain_published()
+        .collect()
 }
 
 /// A supervisor may close the stream while the process runs on, and `println!`

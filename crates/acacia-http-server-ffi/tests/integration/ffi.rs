@@ -3,7 +3,8 @@ use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, LaunchKey, LaunchValues};
+use acacia_app::engine::{LaunchKey, LaunchValuesState};
+use acacia_app::{App, LaunchValues};
 use acacia_ecs::{Phase, World};
 use acacia_ffi_abi::{Out, out_value};
 use acacia_http_server::{
@@ -331,7 +332,7 @@ fn ffi_arguments_are_checked_before_the_server_is_reached() {
 fn launch_world(listen: Option<&str>) -> World {
     let mut values = LaunchValues::default();
     if let Some(listen) = listen {
-        values.set(LaunchKey::new("http.listen").expect("a valid key"), listen);
+        LaunchValuesState::of_mut(&mut values).set(LaunchKey::new("http.listen").expect("a valid key"), listen);
     }
     let mut world = World::new();
     world.insert_resource(values);
