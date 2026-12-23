@@ -114,17 +114,22 @@ impl AssetServer {
         self.priorities.get(&id).unwrap_or(PriorityTier::Normal)
     }
 
-    /// Refresh only reclaimable, currently installed allocations.
+    /// Refresh only reclaimable, currently installed allocations. An asset
+    /// that a loading or loaded asset depends on is not reclaimable until its
+    /// last dependent is gone, so a chain unloads from the top down.
     pub fn update_eviction_pool(&self) {
         let mut pool = self.eviction_pool.lock().expect("eviction_pool lock poisoned");
+        let handles = self.handles.snapshot();
+        let needed = self.needed_dependencies(&handles);
         let mut eligible = HashSet::new();
-        for (id, handle) in self.handles.snapshot() {
+        for (id, handle) in handles {
             let priority = self.priority_for_eviction(id);
             let readers = handle.allocation_state().is_some_and(|(_, readers)| readers);
             if handle.ref_count() == 0
                 && !readers
                 && priority != PriorityTier::Critical
                 && handle.state() == acacia_core::AssetState::Loaded
+                && !needed.contains(&id)
             {
                 let size = self.resident_footprint(id).map_or(0, crate::ResidentFootprint::bytes);
                 pool.refresh(id, size, priority);
@@ -134,13 +139,44 @@ impl AssetServer {
         pool.retain(|id| eligible.contains(&id));
     }
 
+    /// Every dependency of an asset that is loading or loaded among `handles`.
+    fn needed_dependencies(&self, handles: &[(AssetId, UntypedHandle)]) -> HashSet<AssetId> {
+        handles
+            .iter()
+            .filter(|(_, handle)| {
+                matches!(
+                    handle.state(),
+                    acacia_core::AssetState::Loading | acacia_core::AssetState::Loaded
+                )
+            })
+            .flat_map(|(id, _)| self.dependencies_of(*id))
+            .collect()
+    }
+
     /// Run eviction against the reclaimable cache budget. Payload readers
     /// remain valid; stale pool entries are rechecked under the registry lock.
+    /// Evicting an asset can free its dependencies, so the pool is refreshed
+    /// and drained again until the budget holds or a round frees nothing.
     pub fn run_eviction(&self, unreferenced_pool_budget_bytes: u64) -> Vec<AssetId> {
-        self.update_eviction_pool();
-        let mut pool = self.eviction_pool.lock().expect("eviction_pool lock poisoned");
         let mut evicted = Vec::new();
-        while pool.total_bytes() > unreferenced_pool_budget_bytes {
+        loop {
+            self.update_eviction_pool();
+            if self.eviction_pool_bytes() <= unreferenced_pool_budget_bytes {
+                return evicted;
+            }
+            let before = evicted.len();
+            self.drain_eviction_pool(unreferenced_pool_budget_bytes, &mut evicted);
+            if evicted.len() == before {
+                return evicted;
+            }
+        }
+    }
+
+    /// Evict pool candidates, appending them to `evicted`, until the pool is
+    /// within `budget_bytes` or empty.
+    fn drain_eviction_pool(&self, budget_bytes: u64, evicted: &mut Vec<AssetId>) {
+        let mut pool = self.eviction_pool.lock().expect("eviction_pool lock poisoned");
+        while pool.total_bytes() > budget_bytes {
             let Some(id) = pool.pop_candidate() else {
                 break;
             };
@@ -152,12 +188,12 @@ impl AssetServer {
             });
             if removed {
                 self.load_records.remove(&id);
+                self.discovered_dependencies.remove(&id);
                 self.priorities.remove(&id);
                 self.push_event_sync(AssetEvent::Unloaded { id });
                 evicted.push(id);
             }
         }
-        evicted
     }
 
     /// Enforce the total resident budget independently of the cache limit.

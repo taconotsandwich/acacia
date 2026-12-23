@@ -596,3 +596,61 @@ fn a_load_is_in_flight_until_its_dependencies_resolve() {
         "every load finished with the parent"
     );
 }
+
+/// A server holding a loaded parent whose decode named `child` as a
+/// dependency, and the loaded child, which nothing references.
+fn loaded_parent_with_child() -> (AssetServer, Handle<TextAsset>, AssetId, AssetId) {
+    let parent_id = AssetId::new();
+    let child_id = AssetId::new();
+    let (toml_str, provider) =
+        make_dep_catalog(&[(parent_id, "parent", &[]), (child_id, "child", &[])]);
+    let mut server = AssetServer::new();
+    server.register_loader(DepTextLoader);
+    server.add_catalog(TomlCatalog::from_toml(&toml_str).unwrap());
+    server.add_provider(provider);
+
+    let bytes = format!("parent|{child_id}");
+    let parent = server.load_from_bytes::<TextAsset>(parent_id, bytes.as_bytes());
+    let start = std::time::Instant::now();
+    while parent.state() != AssetState::Loaded {
+        assert!(
+            start.elapsed() < core::time::Duration::from_secs(5),
+            "timed out waiting for the parent, which is {:?}",
+            parent.state()
+        );
+        server.process_dependencies();
+        std::thread::sleep(core::time::Duration::from_millis(10));
+    }
+    let child = server.get_untyped_handle(child_id).expect("child was started");
+    assert_eq!((child.state(), child.ref_count()), (AssetState::Loaded, 0));
+    (server, parent, parent_id, child_id)
+}
+
+#[test]
+fn an_unreferenced_dependency_stays_while_its_parent_is_loaded() {
+    let (server, parent, _, child_id) = loaded_parent_with_child();
+
+    assert_eq!(server.run_eviction(0), Vec::<AssetId>::new());
+    assert!(server.get_untyped_handle(child_id).is_some());
+    assert_eq!(parent.get().unwrap().content, "parent");
+}
+
+#[test]
+fn one_eviction_run_frees_a_parent_and_then_its_dependency() {
+    let (server, parent, parent_id, child_id) = loaded_parent_with_child();
+    drop(parent);
+
+    assert_eq!(server.run_eviction(0), vec![parent_id, child_id]);
+    assert_eq!(server.dependents_of(child_id), Vec::<AssetId>::new());
+}
+
+#[test]
+fn an_eviction_run_within_budget_after_the_parent_keeps_the_dependency() {
+    let (server, parent, parent_id, child_id) = loaded_parent_with_child();
+    drop(parent);
+    server.update_eviction_pool();
+    let parent_bytes = server.eviction_pool_bytes();
+
+    assert_eq!(server.run_eviction(parent_bytes - 1), vec![parent_id]);
+    assert!(server.get_untyped_handle(child_id).is_some());
+}

@@ -90,9 +90,10 @@ runs `enforce_memory_budget` every 30 frames.
    dependencies are ready, then swaps it in one step; import refreshes
    reload dependencies before dependents. A failed reload sends
    `ReloadFailed` and leaves the old data live.
-5. Eviction takes only Loaded, unreferenced assets with no live reader:
-   Low, then Normal, then High, oldest first within a tier. Critical
-   assets, by default an `always_loaded` group's, are never evicted.
+5. Eviction takes only Loaded, unreferenced assets with no live reader
+   that no loading or loaded asset depends on: Low, then Normal, then
+   High, oldest first within a tier. Critical assets, by default an
+   `always_loaded` group's, are never evicted.
 6. `budget_mb` of 0 means no total budget; `unreferenced_pool_mb` (256
    by default) caps the unreferenced pool. Overshoot eviction cannot
    clear sends `MemoryPressureEvent` each time the overshoot changes.
