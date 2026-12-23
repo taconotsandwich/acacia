@@ -130,12 +130,15 @@ fn a_draw_outside_a_crossfade_or_out_of_view_dithers_nothing() {
     assert!(hidden.lit.is_empty());
 }
 
-/// The entities of [`lod_world`], each with a `LodIndex`, a `LodCrossfade`
-/// and LOD meshes of 30 and 60 indices unless noted.
+/// The entities of [`lod_world`], each with a `LodIndex`, a `LodCrossfade`,
+/// a primary mesh of 3 indices and LOD meshes of 30 and 60 indices unless
+/// noted: level 0 draws the primary mesh, levels 1 and 2 the LOD meshes.
 struct LodScene {
     world: World,
-    /// Lit, at level 0, crossfading.
+    /// Lit, at level 0, crossfading toward level 1.
     crossfading: Entity,
+    /// Lit, at level 1, crossfading toward level 2.
+    fading_out: Entity,
     /// Lit, at level 0, outside a crossfade.
     settled: Entity,
     /// Unlit, crossfading.
@@ -144,7 +147,7 @@ struct LodScene {
     deformed: Entity,
     /// Lit, crossfading at its last level.
     coarsest: Entity,
-    /// Lit, crossfading into a level still loading.
+    /// Lit, at level 1, crossfading into a level still loading.
     loading: Entity,
     /// Owner of a lit static instance batch.
     static_owner: Entity,
@@ -203,13 +206,14 @@ fn lod_world() -> Option<LodScene> {
     };
     let levels = || vec![loaded_mesh_handle(30), loaded_mesh_handle(60)];
     let crossfading = spawn(lit, 0, CROSSFADE, levels());
+    let fading_out = spawn(lit, 1, CROSSFADE, levels());
     let settled = spawn(lit, 0, 0.0, levels());
     let unlit_entity = spawn(unlit, 0, CROSSFADE, levels());
     let deformed = spawn(lit, 0, CROSSFADE, levels());
-    let coarsest = spawn(lit, 1, CROSSFADE, levels());
+    let coarsest = spawn(lit, 2, CROSSFADE, levels());
     let pending = acacia_loader::Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&pending);
-    let loading = spawn(lit, 0, CROSSFADE, vec![loaded_mesh_handle(30), pending]);
+    let loading = spawn(lit, 1, CROSSFADE, vec![loaded_mesh_handle(30), pending]);
 
     let camera = world.spawn();
     world.add_component(camera, make_camera());
@@ -238,7 +242,15 @@ fn lod_world() -> Option<LodScene> {
     sync_instance_table(&mut world);
 
     let mut visibility = VisibilityBitset3D::new();
-    for entity in [crossfading, settled, unlit_entity, deformed, coarsest, loading] {
+    for entity in [
+        crossfading,
+        fading_out,
+        settled,
+        unlit_entity,
+        deformed,
+        coarsest,
+        loading,
+    ] {
         visibility.set(entity.index(), true);
     }
     let mut overrides = MeshVertexOverrideStore::new();
@@ -265,6 +277,7 @@ fn lod_world() -> Option<LodScene> {
     Some(LodScene {
         world,
         crossfading,
+        fading_out,
         settled,
         unlit: unlit_entity,
         deformed,
@@ -275,15 +288,18 @@ fn lod_world() -> Option<LodScene> {
 }
 
 impl LodScene {
-    /// The draws collection must leave: both levels of the crossfading
-    /// entity with complementary factors, and one level with nothing
-    /// dithered for every other entity.
+    /// The draws collection must leave: both levels of each crossfading
+    /// entity with complementary factors, its current level and the next
+    /// coarser one, and one level with nothing dithered for every other
+    /// entity.
     fn expected_lit_draws(&self) -> Vec<(u32, u32, f32, bool)> {
         let mut draws = vec![
-            (self.crossfading.index(), 30, CROSSFADE, true),
-            (self.crossfading.index(), 60, -CROSSFADE, true),
-            (self.settled.index(), 30, 0.0, false),
-            (self.deformed.index(), 30, 0.0, true),
+            (self.crossfading.index(), 3, CROSSFADE, true),
+            (self.crossfading.index(), 30, -CROSSFADE, true),
+            (self.fading_out.index(), 30, CROSSFADE, true),
+            (self.fading_out.index(), 60, -CROSSFADE, true),
+            (self.settled.index(), 3, 0.0, false),
+            (self.deformed.index(), 3, 0.0, true),
             (self.coarsest.index(), 60, 0.0, true),
             (self.loading.index(), 30, 0.0, true),
             (self.static_owner.index(), 9, 0.0, false),
@@ -304,7 +320,7 @@ fn frame_collection_draws_both_levels_of_a_crossfading_mesh() {
 
     let draw_lists = scene.world.resource::<DrawLists>();
     assert_eq!(lod_draws(&draw_lists.lit), scene.expected_lit_draws());
-    assert_eq!(lod_draws(&draw_lists.unlit), [(scene.unlit.index(), 30, 0.0, true)]);
+    assert_eq!(lod_draws(&draw_lists.unlit), [(scene.unlit.index(), 3, 0.0, true)]);
     let table = scene.world.resource::<InstanceTable>();
     for draw in draw_lists.lit.iter().chain(&draw_lists.unlit) {
         if draw.instances.is_some() {
@@ -338,7 +354,7 @@ fn camera_collection_draws_both_levels_of_a_crossfading_mesh() {
     assert!(collect_draw_lists_for_camera(&mut scene.world, &job));
     let draw_lists = scene.world.resource::<DrawLists>();
     assert_eq!(lod_draws(&draw_lists.lit), scene.expected_lit_draws());
-    assert_eq!(lod_draws(&draw_lists.unlit), [(scene.unlit.index(), 30, 0.0, true)]);
+    assert_eq!(lod_draws(&draw_lists.unlit), [(scene.unlit.index(), 3, 0.0, true)]);
     drop(draw_lists);
 
     let materials = scene.world.remove_resource::<MaterialBindGroupStore>().unwrap();

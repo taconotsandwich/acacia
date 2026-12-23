@@ -432,9 +432,9 @@ fn visibility_filter_skips_invisible_entities() {
 /// resolved `GpuMesh` is identifiable by its index count.
 #[cfg(test)]
 /// The draw-build mesh resolution must return the GPU mesh for the selected
-/// LOD level (distinct `index_count`), fall back to the primary mesh at
-/// LOD 0 / when `lod_meshes` is empty, and fall back to the primary mesh
-/// when the selected LOD asset is not yet loaded. Runs on a real adapter so
+/// LOD level (distinct `index_count`): the primary mesh at LOD 0 and
+/// `lod_meshes[L - 1]` at LOD `L`, falling back to the primary mesh when
+/// `lod_meshes` is empty and when the selected LOD asset is not yet loaded. Runs on a real adapter so
 /// the upload path (and resulting `index_count`) is exercised end to end.
 #[test]
 fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
@@ -457,13 +457,13 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
 
     // Forced LOD index picks the matching LOD mesh's index_count.
     let lod1 = resolve_lod_gpu_mesh(&multi_lod, 1, &mut store, &gpu, &mut buffers).expect("LOD 1 mesh resolves");
-    assert_eq!(lod1.index_count, 60, "LOD 1 mesh selected by index");
-    let lod2 = resolve_lod_gpu_mesh(&multi_lod, 2, &mut store, &gpu, &mut buffers).expect("LOD 2 mesh resolves");
-    assert_eq!(lod2.index_count, 90, "LOD 2 mesh selected by index");
+    assert_eq!(lod1.index_count, 30, "LOD 1 maps to lod_meshes[0]");
+    let lod3 = resolve_lod_gpu_mesh(&multi_lod, 3, &mut store, &gpu, &mut buffers).expect("LOD 3 mesh resolves");
+    assert_eq!(lod3.index_count, 90, "LOD 3 maps to lod_meshes[2]");
 
-    // LOD 0 maps to the first LOD slot (highest detail), not the primary.
+    // LOD 0 draws the primary mesh, the full-detail one.
     let lod0 = resolve_lod_gpu_mesh(&multi_lod, 0, &mut store, &gpu, &mut buffers).expect("LOD 0 mesh resolves");
-    assert_eq!(lod0.index_count, 30, "LOD 0 maps to lod_meshes[0]");
+    assert_eq!(lod0.index_count, 3, "LOD 0 maps to the primary mesh");
 
     // Out-of-range index falls back to the primary mesh.
     let oob = resolve_lod_gpu_mesh(&multi_lod, 7, &mut store, &gpu, &mut buffers)
@@ -480,7 +480,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&loading);
     let pending_lod = MeshFilter::new(loaded_mesh_handle(7)).with_lod_meshes(vec![loading]);
-    let fallback = resolve_lod_gpu_mesh(&pending_lod, 0, &mut store, &gpu, &mut buffers)
+    let fallback = resolve_lod_gpu_mesh(&pending_lod, 1, &mut store, &gpu, &mut buffers)
         .expect("unloaded LOD mesh falls back to primary");
     assert_eq!(
         fallback.index_count, 7,

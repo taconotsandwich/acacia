@@ -209,7 +209,9 @@ fn incoming_lod(
     if lod.crossfade == 0.0 {
         return None;
     }
-    let handle = mesh_filter.lod_meshes().get(usize::from(lod.level) + 1)?;
+    // Level `L + 1` draws `lod_meshes[L]`; a level past them has no coarser
+    // mesh to fade toward.
+    let handle = mesh_filter.lod_meshes().get(usize::from(lod.level))?;
     let mesh = handle.get()?;
     let gpu_mesh = res
         .mesh_gpu_store

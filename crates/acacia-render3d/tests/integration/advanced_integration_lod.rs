@@ -85,9 +85,10 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     camera
 }
 
-fn spawn_lod_entity(world: &mut World, position: Vec3, lod_count: usize) -> Entity {
+/// A visible entity with `lod_meshes` LOD meshes, so levels `0..=lod_meshes`.
+fn spawn_lod_entity(world: &mut World, position: Vec3, lod_meshes: usize) -> Entity {
     let mesh = make_unit_mesh_handle();
-    let lods = (0..lod_count).map(|_| mesh.clone()).collect();
+    let lods = (0..lod_meshes).map(|_| mesh.clone()).collect();
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -110,7 +111,7 @@ fn three_meshes_at_lod_threshold_crossings_get_expected_indices() {
     let mut world = make_world();
     spawn_camera(&mut world, Vec3::ZERO);
 
-    let lod_count = 3;
+    let lod_meshes = 2;
 
     let close_size = LOD0_THRESHOLD * 4.0;
     let mid_size = (LOD0_THRESHOLD + LOD0_THRESHOLD * LOD_RATIO) * 0.5;
@@ -120,9 +121,9 @@ fn three_meshes_at_lod_threshold_crossings_get_expected_indices() {
     let mid_dist = distance_for_screen_size(mid_size);
     let far_dist = distance_for_screen_size(far_size);
 
-    let close = spawn_lod_entity(&mut world, Vec3::new(0.0, 0.0, close_dist), lod_count);
-    let mid = spawn_lod_entity(&mut world, Vec3::new(0.0, 0.0, mid_dist), lod_count);
-    let far = spawn_lod_entity(&mut world, Vec3::new(0.0, 0.0, far_dist), lod_count);
+    let close = spawn_lod_entity(&mut world, Vec3::new(0.0, 0.0, close_dist), lod_meshes);
+    let mid = spawn_lod_entity(&mut world, Vec3::new(0.0, 0.0, mid_dist), lod_meshes);
+    let far = spawn_lod_entity(&mut world, Vec3::new(0.0, 0.0, far_dist), lod_meshes);
 
     run_lod_system(&mut world);
 
@@ -152,7 +153,7 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
         "sanity check: boundary distance should land on threshold (got {measured})"
     );
 
-    let entity = spawn_lod_entity(&mut world, Vec3::new(0.0, 0.0, boundary_dist), 3);
+    let entity = spawn_lod_entity(&mut world, Vec3::new(0.0, 0.0, boundary_dist), 2);
     // First pass with no LodIndex stored (defaults to 0).
     run_lod_system(&mut world);
     let baseline = world.get_component::<LodIndex>(entity).unwrap().0;

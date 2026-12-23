@@ -634,7 +634,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
         mesh_entity,
         MeshFilter {
             mesh: base_mesh.clone(),
-            lod_meshes: vec![base_mesh.clone(), lod1_mesh],
+            lod_meshes: vec![lod1_mesh],
         },
     );
     world.insert(mesh_entity, MeshRenderer::default());
