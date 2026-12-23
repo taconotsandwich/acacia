@@ -19,10 +19,11 @@ Package: `acacia-core`. Zone: runtime.
   `DescriptorId` and descriptor key, with component groups.
 - Owns loading and instancing (`load_node_file`, `instantiate_node_file`),
   `NodeLoadPolicy`, `NodeDimension` and the dimension edge rule.
-- Owns node instance expansion (`expand_all_instances`, overrides, script
-  references inside expanded subtrees), `NodePlugin`, `LoadedNodeRegistry`,
-  `load_registered_node_file`, `NodeLoadOperation`, `load_node_async`,
-  `unload_node` and `ScenePreparers`.
+- Owns node instance expansion (`expand_all_instances`, overrides, and the
+  script and component node references inside expanded subtrees),
+  `NodePlugin`, `LoadedNodeRegistry`, `load_registered_node_file`,
+  `NodeLoadOperation`, `load_node_async`, `unload_node` and
+  `ScenePreparers`.
 - With `authoring`: `parse_node_file`, `save_node`, `three_way_merge`,
   `canonicalize_node_components`, `LazyNodeFile`.
 

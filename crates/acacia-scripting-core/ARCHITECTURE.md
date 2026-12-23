@@ -61,7 +61,9 @@ Package: `acacia-core`. Zone: runtime.
    `PendingTransform3D` and `PendingTransform2D` overlays give scripts
    read-your-writes on transforms.
 3. The driver calls `flush_core_commands`; any `SetActive` fires
-   `register_activity_observer` observers in the same drain.
+   `register_activity_observer` observers in the same drain. A command that
+   fails as it applies goes to the enclosing `CommandStatusScope`, or to the
+   log when there is none.
    `bail_if_managed_dispatch_failed` turns engine-access fatals into
    poison and a native panic.
 4. Control events go through `dispatch_controls`, or

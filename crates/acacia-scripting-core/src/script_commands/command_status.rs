@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 use core::marker::PhantomData;
 
-use crate::error_buffer::set_last_error;
+use crate::error_buffer::{peek_last_error, set_last_error};
 use crate::status::StatusCode;
 
 #[cfg(feature = "std")]
@@ -82,6 +82,19 @@ impl Drop for CommandStatusScope {
             let popped = with_command_status_scopes(|scopes| scopes.borrow_mut().pop());
             debug_assert!(popped.is_some(), "command status scope stack underflow");
         }
+    }
+}
+
+/// Report a queued command that failed as it applied, whose reason is the last
+/// error. The call that queued it has returned, so without an enclosing scope
+/// to take the failure, the log is the only place that can tell of it.
+pub(super) fn report_queued_failure(status: StatusCode) {
+    let error = peek_last_error();
+    if with_command_status_scopes(|scopes| scopes.borrow().is_empty()) {
+        #[cfg(feature = "managed")]
+        tracing::error!("a queued script command failed ({status:?}): {error}");
+    } else {
+        record_command_failure(status, error);
     }
 }
 

@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use super::*;
 
 #[test]
@@ -128,7 +130,6 @@ fn taking_commands_preserves_queue_capacity() {
 
 #[test]
 fn domain_mutations_follow_structural_order_and_rollback_with_the_scope() {
-    use std::sync::{Arc, Mutex};
     let _ = take_commands();
     let mut world = World::new();
     let entity = world.spawn();
@@ -165,6 +166,62 @@ fn nested_command_status_scope_does_not_poison_outer_scope() {
 
     assert_eq!(inner_status, StatusCode::InvalidArgument);
     assert_eq!(outer.finish(StatusCode::Ok), StatusCode::Ok);
+}
+
+/// The text of every error logged while it is the subscriber.
+#[derive(Clone, Default)]
+struct LoggedErrors(Arc<Mutex<Vec<String>>>);
+
+impl tracing::Subscriber for LoggedErrors {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        *metadata.level() == tracing::Level::ERROR
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        event.record(&mut |_: &tracing::field::Field, value: &dyn core::fmt::Debug| {
+            self.0.lock().unwrap().push(format!("{value:?}"));
+        });
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+fn queue_failure(reason: &'static str) {
+    push_reserved_world_command(Vec::new(), move |_| {
+        crate::error_buffer::set_last_error(reason);
+        StatusCode::InvalidArgument
+    });
+}
+
+#[test]
+fn a_queued_failure_is_logged_unless_a_status_scope_takes_it() {
+    let mut world = setup();
+    let logged = LoggedErrors::default();
+    tracing::subscriber::with_default(logged.clone(), || {
+        queue_failure("the first reason");
+        push_world_command(|_| {});
+        queue_failure("the second reason");
+        assert_eq!(flush_core_commands(&mut world), StatusCode::InvalidArgument);
+        assert_eq!(
+            logged.0.lock().unwrap().split_off(0),
+            [
+                "a queued script command failed (InvalidArgument): the first reason",
+                "a queued script command failed (InvalidArgument): the second reason",
+            ],
+        );
+
+        let scope = CommandStatusScope::enter();
+        queue_failure("the scope's reason");
+        flush_core_commands(&mut world);
+        crate::error_buffer::set_last_error("a later message");
+        assert_eq!(scope.finish(StatusCode::Ok), StatusCode::InvalidArgument);
+        assert_eq!(crate::error_buffer::peek_last_error(), "the scope's reason");
+        assert_eq!(*logged.0.lock().unwrap(), Vec::<String>::new());
+    });
 }
 
 #[test]

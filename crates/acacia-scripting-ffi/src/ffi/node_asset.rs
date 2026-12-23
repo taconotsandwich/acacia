@@ -6,7 +6,9 @@ use glam::{Quat, Vec2, Vec3};
 use acacia_ffi_abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
-use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands, is_deferred};
+use acacia_scripting_core::script_commands::{
+    CommandStatusScope, DeferredWorldScope, flush_core_commands, is_deferred,
+};
 use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode, report};
 
@@ -141,7 +143,7 @@ pub extern "C" fn acacia_node_asset_instantiate(handle: u64, options: FfiNodeSpa
                 let mut scope = DeferredWorldScope::enter(world);
                 let root = enqueue_node_asset(scope.world(), handle, options)?;
                 scope.commit();
-                let status = flush_core_commands(world);
+                let status = CommandStatusScope::capture(|| flush_core_commands(world));
                 if status == StatusCode::Ok {
                     Ok(root)
                 } else {

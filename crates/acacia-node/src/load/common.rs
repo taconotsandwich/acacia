@@ -245,6 +245,7 @@ pub(super) fn deserialize_sorted_node_components(
     sorted_nodes: &[&NodeData],
     uuid_to_entity: &HashMap<Uuid, Entity>,
     all_entities: &[Entity],
+    authoring_to_new: Option<&HashMap<Uuid, Uuid>>,
 ) -> Result<(), NodeError> {
     for node in sorted_nodes {
         let entity = match spawned_entity(uuid_to_entity, node.id) {
@@ -255,7 +256,7 @@ pub(super) fn deserialize_sorted_node_components(
             }
         };
 
-        if let Err(err) = deserialize_node_components(world, registry, entity, node) {
+        if let Err(err) = deserialize_node_components(world, registry, entity, node, authoring_to_new) {
             despawn_entities(world, all_entities);
             return Err(err);
         }
@@ -291,7 +292,7 @@ pub(super) fn attach_sorted_script_fields(
     uuid_to_entity: &HashMap<Uuid, Entity>,
     all_entities: &[Entity],
     reference_tables: &mut ReferenceTableMap,
-    remap_authoring_refs: bool,
+    authoring_to_new: Option<&HashMap<Uuid, Uuid>>,
 ) -> Result<(), NodeError> {
     #[cfg(feature = "managed-scripting")]
     if let Err(err) = attach_reference_tables(world, sorted_nodes, uuid_to_entity, reference_tables) {
@@ -301,16 +302,10 @@ pub(super) fn attach_sorted_script_fields(
     #[cfg(not(feature = "managed-scripting"))]
     let _ = reference_tables;
     #[cfg(not(feature = "scripting"))]
-    let _ = (world, sorted_nodes, uuid_to_entity, all_entities);
+    let _ = (world, sorted_nodes, uuid_to_entity, all_entities, authoring_to_new);
 
     #[cfg(feature = "scripting")]
     {
-        let authoring_to_new: Option<HashMap<Uuid, Uuid>> = remap_authoring_refs.then(|| {
-            uuid_to_entity
-                .iter()
-                .filter_map(|(authoring_id, entity)| world.get_entity_id(*entity).map(|new_id| (*authoring_id, new_id)))
-                .collect()
-        });
         for node in sorted_nodes {
             if node.scripts.is_empty() {
                 continue;
@@ -326,19 +321,14 @@ pub(super) fn attach_sorted_script_fields(
             for (script_name, value) in &node.scripts {
                 let script_table = value.as_table().expect("script tables were validated before spawning");
                 let enabled = component_table_enabled(script_table);
-                let payload = match encode_node_script_payload(
-                    world,
-                    node.id,
-                    script_name,
-                    script_table,
-                    authoring_to_new.as_ref(),
-                ) {
-                    Ok(payload) => payload,
-                    Err(err) => {
-                        despawn_entities(world, all_entities);
-                        return Err(err);
-                    }
-                };
+                let payload =
+                    match encode_node_script_payload(world, node.id, script_name, script_table, authoring_to_new) {
+                        Ok(payload) => payload,
+                        Err(err) => {
+                            despawn_entities(world, all_entities);
+                            return Err(err);
+                        }
+                    };
                 pending.insert_authored_fields_with_enabled(script_name.clone(), payload, enabled);
             }
             if !pending.scripts.is_empty() {
@@ -347,8 +337,6 @@ pub(super) fn attach_sorted_script_fields(
             }
         }
     }
-    #[cfg(not(feature = "scripting"))]
-    let _ = remap_authoring_refs;
     Ok(())
 }
 

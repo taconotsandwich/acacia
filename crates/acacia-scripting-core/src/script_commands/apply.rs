@@ -89,7 +89,20 @@ fn apply_deferred_component_value(
     }
 }
 
-/// Apply a vector of core commands to the world.
+/// Report the failure of one applied command and keep the pass's first.
+fn settle(first_error: &mut StatusCode, status: StatusCode) {
+    if status == StatusCode::Ok {
+        return;
+    }
+    super::report_queued_failure(status);
+    if *first_error == StatusCode::Ok {
+        *first_error = status;
+    }
+}
+
+/// Apply a vector of core commands to the world. A command that fails is
+/// reported to the enclosing `CommandStatusScope`, or logged when there is none,
+/// and the rest still apply. Returns the first failure.
 pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) -> StatusCode {
     let mut scope = DeferredWorldScope::enter(world);
     let mut commands = PendingCommands {
@@ -101,10 +114,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
         let world = commands.world();
         match cmd {
             CoreCommand::World(command) => {
-                let status = command.apply(world);
-                if first_error == StatusCode::Ok {
-                    first_error = status;
-                }
+                settle(&mut first_error, command.apply(world));
             }
             #[cfg(feature = "managed")]
             CoreCommand::Despawn(entity) => {
@@ -175,19 +185,15 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 if world.is_alive(root) && !world.is_alive(source) {
                     let status = StatusCode::EntityDead;
                     super::record_command_failure(status, format!("cannot clone dead source entity {source:?}"));
+                    settle(&mut first_error, status);
                     let _ = world.despawn(root);
-                    if first_error == StatusCode::Ok {
-                        first_error = status;
-                    }
                 } else if world.is_alive(source) && world.is_alive(root) {
                     let status = super::preflight_recursive_clone(world, source);
                     if status == StatusCode::Ok {
                         world.clone_entity_recursive_into(source, root);
                     } else {
+                        settle(&mut first_error, status);
                         let _ = world.despawn(root);
-                        if first_error == StatusCode::Ok {
-                            first_error = status;
-                        }
                     }
                 }
             }
@@ -225,9 +231,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 } else {
                     crate::ffi::transform3d::teleport_status(world.teleport_transform_3d(entity, transform.into()))
                 };
-                if first_error == StatusCode::Ok {
-                    first_error = status;
-                }
+                settle(&mut first_error, status);
                 if status == StatusCode::NotReady {
                     // An accepted teleport crossed the shared render seal.
                     // Fail this batch through the existing managed fatal owner.

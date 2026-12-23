@@ -188,6 +188,54 @@ fn an_entity_reference_must_resolve_to_a_node_and_blank_means_none() {
     assert_eq!(canvas.world_placement(), None);
 }
 
+/// A canvas and the node it stands on spawn together from one file, under new
+/// ids each time.
+#[test]
+fn a_spawned_world_space_canvas_stands_on_the_node_spawned_with_it() {
+    let (mut app, registry) = canvas_app();
+    let [root, canvas, placement] = [1, 2, 3].map(uuid::Uuid::from_u128);
+    let file = acacia_node::parse_node_file(&format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000009"
+name = "Arena"
+format_version = {format}
+
+[[node]]
+id = "{root}"
+name = "Arena"
+dimension = "general"
+
+[[node]]
+id = "{canvas}"
+name = "Canvas"
+dimension = "general"
+parent = "{root}"
+
+[node.components.UICanvas]
+RenderMode = "WorldSpace"
+WorldPlacement = "{placement}"
+
+[[node]]
+id = "{placement}"
+name = "Placement"
+dimension = "3d"
+parent = "{root}"
+"#,
+        format = acacia_node::NODE_FILE_FORMAT,
+    ))
+    .unwrap();
+
+    for _ in 0..2 {
+        let spawned =
+            acacia_node::instantiate_node_file_with_sources(&mut app.world, &registry, &file, Default::default())
+                .unwrap();
+        let entity = spawned.source_entities[&canvas];
+        let placed_on = app.world.get_component::<UICanvas>(entity).unwrap().world_placement();
+        assert_eq!(placed_on, Some(spawned.source_entities[&placement]));
+    }
+}
+
 #[test]
 fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     let (mut app, registry) = canvas_app();

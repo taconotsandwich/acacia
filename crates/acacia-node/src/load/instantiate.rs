@@ -139,6 +139,7 @@ fn instantiate_node_file_internal(
     }
 
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();
+    let mut authoring_to_new: HashMap<Uuid, Uuid> = HashMap::new();
     let mut all_entities = Vec::with_capacity(sorted_nodes.len());
     #[cfg(feature = "scripting")]
     let warnings: Vec<String> = missing_managed_script_warnings(world, &node_file.nodes);
@@ -155,7 +156,7 @@ fn instantiate_node_file_internal(
             }
             None => world.spawn(),
         };
-        world.assign_id(entity);
+        authoring_to_new.insert(node.id, world.assign_id(entity));
         uuid_to_entity.insert(node.id, entity);
         all_entities.push(entity);
     }
@@ -195,7 +196,14 @@ fn instantiate_node_file_internal(
     }
 
     // Third pass: deserialize components.
-    deserialize_sorted_node_components(world, registry, &sorted_nodes, &uuid_to_entity, &all_entities)?;
+    deserialize_sorted_node_components(
+        world,
+        registry,
+        &sorted_nodes,
+        &uuid_to_entity,
+        &all_entities,
+        Some(&authoring_to_new),
+    )?;
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
     attach_sorted_script_fields(
@@ -204,7 +212,7 @@ fn instantiate_node_file_internal(
         &uuid_to_entity,
         &all_entities,
         &mut reference_tables,
-        true,
+        Some(&authoring_to_new),
     )?;
 
     Ok(NodeInstantiationResult {

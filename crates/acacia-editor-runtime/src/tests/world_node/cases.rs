@@ -96,6 +96,55 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     );
 }
 
+/// A script on a placed scene refers to the nodes of that placement. A script
+/// that no host owns stays as authored, for the load to report.
+#[test]
+fn canonicalize_file_points_a_placed_script_at_its_own_nodes() {
+    let project = tempfile::tempdir().unwrap();
+    let target = Uuid::from_u128(0xB0);
+    let mut source = single_root_node_file("Holder");
+    let holder = source.nodes[0].id;
+    let mut child = single_root_node_file("Target").nodes.remove(0);
+    child.id = target;
+    child.parent = Some(holder);
+    source.nodes.push(child);
+    let mut fields = Table::new();
+    fields.insert("Target".to_string(), Value::String(target.to_string()));
+    for script in ["Owned", "Unowned"] {
+        source.nodes[0]
+            .scripts
+            .insert(script.to_string(), Value::Table(fields.clone()));
+    }
+    std::fs::create_dir_all(project.path().join("assets")).unwrap();
+    acacia_node::write_node_file(&project.path().join("assets/holder.acacia"), &source).unwrap();
+
+    let mut world = single_root_node_file("Placed");
+    let placed = world.nodes[0].id;
+    world.nodes[0].instance = Some("assets/holder.acacia".into());
+
+    let mut script_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
+    script_fields
+        .register_script(
+            "Owned",
+            vec![acacia_script_fields::ScriptReferenceField::direct("Target")],
+        )
+        .unwrap();
+    let registry = NodeComponentRegistry::new();
+    let (out, _logs) = canonicalize_file(&world, &registry, None, &script_fields, true, project.path()).unwrap();
+
+    let root = out.nodes.iter().find(|node| node.id == placed).unwrap();
+    let stored = |script: &str| {
+        root.scripts[script].as_table().unwrap()["Target"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let placed_target = acacia_node::remap_descendant_id(placed, target);
+    assert!(out.nodes.iter().any(|node| node.id == placed_target));
+    assert_eq!(stored("Owned"), placed_target.to_string());
+    assert_eq!(stored("Unowned"), target.to_string());
+}
+
 /// A component whose edit fails mid-way is put back, and the edit touches no
 /// other part of the live node.
 #[test]
