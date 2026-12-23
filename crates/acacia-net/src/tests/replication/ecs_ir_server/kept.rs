@@ -7,7 +7,11 @@ use crate::replication::{EcsIrEntityOwner, EcsIrWireError};
 use acacia_core::AssetId;
 #[cfg(feature = "native-script-replication")]
 use acacia_core::ComponentTypeId;
+use acacia_ecs::hierarchy::Parent;
 use acacia_node::{NodeDimension, NodeInstanceSource};
+
+#[cfg(not(target_arch = "wasm32"))]
+mod proptest_tests;
 
 const HEALTH: ScriptTypeId = ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID);
 /// A script type that requires [`HEALTH`].
@@ -41,6 +45,10 @@ const SCRIPTS: &[Script] = &[
 
 type Sent = Vec<(ConnectionId, EcsIrSnapshotBatch)>;
 
+/// A script as a client has it: the [`RuntimeScriptStorage::insertion`] that it
+/// was made for, and the value of its field.
+type Held = (u64, Vec<u8>);
+
 /// A server with the clients [`BOTH`], and a world of nodes.
 struct Scene {
     world: World,
@@ -50,6 +58,8 @@ struct Scene {
     asset: AssetId,
     /// Whether the last emit reached every client.
     covered: bool,
+    /// What each client made of all that it was sent.
+    clients: HashMap<ConnectionId, BTreeMap<EcsIrScriptKey, Held>>,
     #[cfg(feature = "native-script-replication")]
     beacon: ComponentTypeId,
 }
@@ -80,6 +90,11 @@ impl Scene {
         world.insert_resource(FieldMapResource::from_entries(entries.into()));
         world.insert_resource(ManagedScriptStore::new());
         world.insert_resource(NetworkEntityRegistry::new());
+        world.register_clone_observer(|world, source, copy| {
+            world
+                .resource_mut::<ManagedScriptStore>()
+                .clone_entity_storage(source, copy);
+        });
         #[cfg(feature = "native-script-replication")]
         let beacon = {
             use acacia_script_host::{registry::NativeScriptRegistry, storage::register_script_components};
@@ -97,6 +112,7 @@ impl Scene {
             bridge: bridge_with(&BOTH),
             asset: AssetId::new(),
             covered: false,
+            clients: BOTH.map(|peer| (peer, BTreeMap::new())).into(),
             #[cfg(feature = "native-script-replication")]
             beacon,
         }
@@ -117,20 +133,29 @@ impl Scene {
     }
 
     fn attach(&mut self, entity: Entity, script: Script) {
+        self.attach_with(entity, script, 0);
+    }
+
+    fn attach_with(&mut self, entity: Entity, script: Script, value: u32) {
         match script {
-            Script::Managed(script_type) => {
-                let slot = ScriptSlot::new(GCHandle(9), entity_bits(entity), CallbackMask::NONE);
-                self.world
-                    .resource_mut::<ManagedScriptStore>()
-                    .insert(entity, script_type, ManagedScriptEntry::new(slot, vec![0; 4]), 4)
-                    .unwrap();
-            }
+            Script::Managed(script_type) => self.insert(entity, script_type, GCHandle(9), value),
             #[cfg(feature = "native-script-replication")]
             Script::Beacon => self
                 .world
-                .add_boxed_component_by_id(entity, self.beacon, Box::new(Beacon::default()))
+                .add_boxed_component_by_id(entity, self.beacon, Box::new(Beacon { value }))
                 .unwrap(),
         }
+    }
+
+    /// Attaches a managed script. One whose object is still to be made has the
+    /// handle zero.
+    fn insert(&mut self, entity: Entity, script_type: ScriptTypeId, object: GCHandle, value: u32) {
+        let slot = ScriptSlot::new(object, entity_bits(entity), CallbackMask::NONE);
+        let fields = value.to_le_bytes().to_vec();
+        self.world
+            .resource_mut::<ManagedScriptStore>()
+            .insert(entity, script_type, ManagedScriptEntry::new(slot, fields), 4)
+            .unwrap();
     }
 
     fn detach(&mut self, entity: Entity, script: Script) {
@@ -145,6 +170,17 @@ impl Scene {
                 self.world.remove_component_by_id(entity, self.beacon).unwrap();
             }
         }
+    }
+
+    fn reattach(&mut self, entity: Entity, script: Script, value: u32) {
+        self.detach(entity, script);
+        self.attach_with(entity, script, value);
+    }
+
+    /// Copies `node` and the nodes below it, next to it.
+    fn copy(&mut self, node: Entity) -> Entity {
+        let parent = self.world.get_component::<Parent>(node).map(|parent| parent.0);
+        self.world.clone_entity_recursive(node, parent).unwrap()
     }
 
     fn has(&self, entity: Entity, script: Script) -> bool {
@@ -167,8 +203,16 @@ impl Scene {
         }
     }
 
-    /// Makes `entity` a node of the instance of `root`.
+    /// Makes `entity` a node of the instance of `root`, below it.
     fn join(&mut self, entity: Entity, root: Entity) {
+        self.join_in_place(entity, root);
+        if entity != root {
+            self.world.set_parent(entity, root);
+        }
+    }
+
+    /// Makes `entity` a node of the instance of `root`, wherever it is.
+    fn join_in_place(&mut self, entity: Entity, root: Entity) {
         for node in [entity, root] {
             let source = NodeInstanceSource {
                 asset_id: Some(self.asset),
@@ -177,9 +221,6 @@ impl Scene {
                 instance_root: root,
             };
             self.world.add_component(node, source);
-        }
-        if entity != root {
-            self.world.set_parent(entity, root);
         }
     }
 
@@ -197,9 +238,26 @@ impl Scene {
         self.world.resource::<NetworkEntityRegistry>().id_for(entity)
     }
 
+    fn key(&self, entity: Entity, script: Script) -> EcsIrScriptKey {
+        let script_type = match script {
+            Script::Managed(script_type) => script_type,
+            #[cfg(feature = "native-script-replication")]
+            Script::Beacon => {
+                let scripts = self.world.resource::<NativeScriptReplication>();
+                scripts.registry.iter().next().unwrap().type_id()
+            }
+        };
+        EcsIrScriptKey::new(self.id(entity).unwrap(), script_type.value()).unwrap()
+    }
+
     /// Leaves no room for a batch to `peer` until the next emit is over.
     fn block(&self, peer: ConnectionId) {
-        for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
+        self.leave_room(peer, 0);
+    }
+
+    /// Leaves room for so many batches to `peer` until the next emit is over.
+    fn leave_room(&self, peer: ConnectionId, batches: usize) {
+        for _ in batches..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
             self.bridge.enqueue_outbound(peer, vec![0]).unwrap();
         }
     }
@@ -218,9 +276,57 @@ impl Scene {
             .emit(&mut self.world, &self.catalog, ready, &self.bridge, &mutations);
         let mut sent = drain_snapshot_batches(&self.bridge);
         sent.sort_by_key(|(peer, _)| peer.0);
+        self.receive(&sent);
         self.check();
-        self.covered = emission?.journal_covered();
+        let emission = emission?;
+        assert!(emission.terminal_failures().is_empty());
+        self.covered = emission.journal_covered();
         Ok(sent)
+    }
+
+    /// Follows on each client what it was sent. A script that the client has is
+    /// written in place.
+    fn receive(&mut self, sent: &Sent) {
+        for (peer, batch) in sent {
+            let held = self.clients.get_mut(peer).unwrap();
+            held.retain(|key, _| !batch.despawns().contains(&key.entity()) && !batch.removed_scripts().contains(key));
+            let current = &self.server.kept.as_ref().unwrap().current;
+            for encoded in batch.scripts() {
+                let script = decode_script_snapshot(&self.catalog, encoded).unwrap();
+                let key = EcsIrScriptKey::new(script.entity(), script.script_type_id()).unwrap();
+                let [field] = script.fields() else {
+                    panic!("every script has one field");
+                };
+                let made = held
+                    .entry(key)
+                    .or_insert_with(|| (current.scripts[&key].insertion, Vec::new()));
+                made.1 = field.bytes().to_vec();
+            }
+        }
+        for (peer, held) in &mut self.clients {
+            if !self.server.peers.contains_key(peer) {
+                held.clear();
+            }
+        }
+    }
+
+    fn value(&self, key: EcsIrScriptKey, runtime: RuntimeScriptStorage) -> Vec<u8> {
+        let script_type = ScriptTypeId::from_raw_unchecked(key.script_type_id());
+        if let Some(managed) = self
+            .world
+            .resource::<ManagedScriptStore>()
+            .get(runtime.entity, script_type)
+        {
+            return managed.fixed_fields().to_vec();
+        }
+        #[cfg(feature = "native-script-replication")]
+        {
+            let world = acacia_ecs::WorldAccess::from_shared(&self.world);
+            let beacon = acacia_script_host::access::read_component::<Beacon>(world, runtime.entity, self.beacon);
+            beacon.unwrap().value.to_le_bytes().to_vec()
+        }
+        #[cfg(not(feature = "native-script-replication"))]
+        panic!("{key:?} is not attached")
     }
 
     /// Compares the kept scripts with those that a new state reads from the
@@ -236,6 +342,12 @@ impl Scene {
         update.unwrap();
         assert_eq!(kept.current.entities, rebuilt.current.entities);
         assert_eq!(kept.current.scripts, rebuilt.current.scripts);
+        assert!(
+            kept.current
+                .unsent_scripts
+                .iter()
+                .all(|key| kept.current.scripts.contains_key(key))
+        );
         assert_eq!(kept.current.node_groups, rebuilt.current.node_groups);
         assert_eq!(self.world.resource::<NetworkEntityRegistry>().state(), registered);
 
@@ -256,6 +368,33 @@ impl Scene {
             current.map(|current| current.entity).collect::<BTreeSet<_>>(),
             replicated
         );
+        self.check_spawn_groups(&kept.current, None);
+        for known in kept.current.entities.keys() {
+            self.check_spawn_groups(&kept.current, Some(*known));
+        }
+    }
+
+    /// Asserts that a client without any node, or with one, can make the groups
+    /// that it is given one after the other.
+    fn check_spawn_groups(&self, current: &CurrentScripts, known: Option<NetworkEntityId>) {
+        let ids = self.world.resource::<NetworkEntityRegistry>();
+        let mut waiting = current.entities.keys().copied().collect::<BTreeSet<_>>();
+        waiting.retain(|id| Some(*id) != known);
+        let spawns = waiting.iter().copied().collect::<Vec<_>>();
+        for (root, members) in ordered_spawn_groups(&self.world, current, &spawns).unwrap() {
+            assert!(members.contains(&root));
+            assert!(members.iter().all(|id| waiting.remove(id)));
+            let mut places = BTreeSet::new();
+            for id in members {
+                let entity = current.entities[&id].entity;
+                let parent = self.world.get_component::<Parent>(entity);
+                let parent = parent.and_then(|parent| ids.id_for(parent.0));
+                assert!(parent.is_none_or(|parent| !waiting.contains(&parent)));
+                let source = self.world.get_component::<NodeInstanceSource>(entity);
+                assert!(places.insert(source.map(|source| source.source_node)));
+            }
+        }
+        assert!(waiting.is_empty());
     }
 
     /// Asserts that every client has exactly what the server keeps.
@@ -263,10 +402,16 @@ impl Scene {
         assert_retained_counts(&self.server);
         let current = &self.server.kept.as_ref().unwrap().current;
         let owners = current.entities.iter().map(|(id, current)| (*id, current.owner));
+        let scripts = current
+            .scripts
+            .iter()
+            .map(|(key, runtime)| (*key, (runtime.insertion, self.value(*key, *runtime))))
+            .collect::<BTreeMap<_, _>>();
         for peer in BOTH {
             let baseline = &self.server.peers[&peer];
             assert!(baseline.known_entities.iter().eq(current.entities.keys()));
             assert!(baseline.scripts.keys().eq(current.scripts.keys()));
+            assert_eq!(self.clients[&peer], scripts);
             assert_eq!(baseline.owners, owners.clone().collect());
         }
     }
@@ -274,6 +419,14 @@ impl Scene {
 
 fn owners(sent: &Sent) -> Vec<(ConnectionId, &[EcsIrEntityOwner])> {
     sent.iter().map(|(peer, batch)| (*peer, batch.owners())).collect()
+}
+
+/// The scripts that `peer` lost and those that it was sent, by batch.
+fn scripts_sent(scene: &Scene, sent: &Sent, peer: ConnectionId) -> Vec<(Vec<EcsIrScriptKey>, Vec<EcsIrScriptKey>)> {
+    sent.iter()
+        .filter(|(to, _)| *to == peer)
+        .map(|(_, batch)| (batch.removed_scripts().to_vec(), snapshot_keys(&scene.catalog, batch)))
+        .collect()
 }
 
 #[test]
@@ -316,6 +469,122 @@ fn a_changed_script_is_told_apart_from_a_changed_membership() {
     assert_eq!(work(&scene), (0, 1, 3));
     scene.emit(&BOTH).unwrap();
     assert_eq!(work(&scene), (0, 0, 0));
+}
+
+#[test]
+fn a_script_attached_again_is_taken_from_each_client_and_sent_whole() {
+    for script in SCRIPTS {
+        for full_resync_required in [false, true] {
+            let mut scene = Scene::new();
+            let entity = scene.spawn(SCRIPTS);
+            scene.emit(&BOTH).unwrap();
+
+            scene.reattach(entity, *script, 7);
+            let sent = scene.emit_after(&BOTH, full_resync_required).unwrap();
+            let key = scene.key(entity, *script);
+            for peer in BOTH {
+                let whole = [(vec![key], Vec::new()), (Vec::new(), vec![key])];
+                assert_eq!(scripts_sent(&scene, &sent, peer), whole, "{script:?}");
+            }
+            scene.assert_sent();
+            assert!(scene.emit(&BOTH).unwrap().is_empty());
+            assert_eq!(scene.server.last_emit_work.fast_path_peers, 2);
+        }
+    }
+}
+
+#[test]
+fn a_client_without_room_gets_a_script_attached_again_later() {
+    for room in [0, 1] {
+        let mut scene = Scene::new();
+        let entity = scene.spawn(&[Script::Managed(HEALTH)]);
+        scene.emit(&BOTH).unwrap();
+        let key = scene.key(entity, Script::Managed(HEALTH));
+        let whole = [(vec![key], Vec::new()), (Vec::new(), vec![key])];
+
+        scene.reattach(entity, Script::Managed(HEALTH), 7);
+        scene.leave_room(SECOND, room);
+        let sent = scene.emit(&BOTH).unwrap();
+        assert!(!scene.covered);
+        assert_eq!(scripts_sent(&scene, &sent, FIRST), whole);
+        assert_eq!(scripts_sent(&scene, &sent, SECOND), whole[..room]);
+
+        let sent = scene.emit(&BOTH).unwrap();
+        assert!(scene.covered);
+        assert!(scripts_sent(&scene, &sent, FIRST).is_empty());
+        assert_eq!(scripts_sent(&scene, &sent, SECOND), whole[room..]);
+        scene.assert_sent();
+        assert!(scene.emit(&BOTH).unwrap().is_empty());
+    }
+}
+
+#[test]
+fn a_script_attached_again_is_sent_only_where_it_is_seen() {
+    let mut scene = Scene::new();
+    let entity = scene.spawn(&[Script::Managed(HEALTH)]);
+    let mut tracker = InterestTracker::new(InterestConfig::new(10.0));
+    tracker.track_entity(entity, Vec3::ZERO);
+    for peer in BOTH {
+        tracker.add_client(peer);
+    }
+    scene.world.insert_resource(tracker);
+    let look_from = |scene: &mut Scene, origins: [Vec3; 2]| {
+        let mut tracker = scene.world.remove_resource::<InterestTracker>().unwrap();
+        for (peer, origin) in BOTH.into_iter().zip(origins) {
+            tracker.set_view_origin(peer, origin);
+        }
+        tracker.tick(&World::new());
+        scene.world.insert_resource(tracker);
+    };
+    let far = Vec3::splat(100.0);
+    look_from(&mut scene, [Vec3::ZERO, far]);
+    scene.emit(&BOTH).unwrap();
+    let id = scene.id(entity).unwrap();
+    let key = scene.key(entity, Script::Managed(HEALTH));
+
+    scene.reattach(entity, Script::Managed(HEALTH), 7);
+    let sent = scene.emit(&BOTH).unwrap();
+    assert_eq!(scripts_sent(&scene, &sent, FIRST).len(), 2);
+    assert!(scripts_sent(&scene, &sent, SECOND).is_empty());
+
+    look_from(&mut scene, [far, Vec3::ZERO]);
+    scene.reattach(entity, Script::Managed(HEALTH), 8);
+    let sent = scene.emit(&BOTH).unwrap();
+    let [(FIRST, left), (SECOND, entered)] = &sent[..] else {
+        panic!("one client loses the node and the other gets it: {sent:?}");
+    };
+    assert_eq!(left.despawns(), [id]);
+    assert!(left.removed_scripts().is_empty() && left.scripts().is_empty());
+    assert_eq!(entered.spawns(), [id]);
+    assert_eq!(snapshot_keys(&scene.catalog, entered), [key]);
+    assert_eq!(scene.clients[&SECOND][&key].1, 8u32.to_le_bytes());
+    assert!(scene.clients[&FIRST].is_empty());
+}
+
+/// A copied node and a hot reload have the values of a script before its object.
+#[test]
+fn a_script_stays_with_the_clients_when_it_gets_another_object() {
+    let mut scene = Scene::new();
+    let entity = scene.spawn(&[]);
+    scene.insert(entity, HEALTH, GCHandle(0), 3);
+    scene.emit(&BOTH).unwrap();
+    let slot = ScriptSlot::new(GCHandle(9), entity_bits(entity), CallbackMask::NONE);
+    let give_object: [fn(&mut ManagedScriptStore, Entity, ScriptSlot); 2] = [
+        |store, entity, slot| assert!(store.adopt_neutralized(entity, HEALTH, slot, 4).unwrap()),
+        |store, entity, _| assert!(store.neutralize(entity, HEALTH).is_some()),
+    ];
+    for give_object in give_object {
+        give_object(scene.world.resource_mut::<ManagedScriptStore>(), entity, slot);
+        assert!(scene.emit(&BOTH).unwrap().is_empty());
+        assert_eq!(scene.server.last_emit_work.script_changes, 1);
+        scene.assert_sent();
+    }
+
+    scene.detach(entity, Script::Managed(HEALTH));
+    scene.insert(entity, HEALTH, GCHandle(0), 4);
+    let sent = scene.emit(&BOTH).unwrap();
+    assert_eq!(sent.len(), 2 * BOTH.len());
+    scene.assert_sent();
 }
 
 #[cfg(feature = "native-script-replication")]
@@ -398,7 +667,14 @@ fn an_emit_that_cannot_read_the_scripts_leaves_them_to_the_next_one() {
     let sent = scene.emit(&BOTH).unwrap();
     assert!(scene.covered);
     let joined = scene.id(joined).unwrap();
-    assert!(sent.iter().all(|(_, batch)| batch.spawns() == [joined]));
+    let health = scene.key(entity, Script::Managed(HEALTH));
+    for peer in BOTH {
+        let batches = sent.iter().filter(|(to, _)| *to == peer).map(|(_, batch)| batch);
+        let spawned = batches.clone().flat_map(EcsIrSnapshotBatch::spawns);
+        assert_eq!(spawned.collect::<Vec<_>>(), [&joined]);
+        let removed = batches.flat_map(EcsIrSnapshotBatch::removed_scripts);
+        assert_eq!(removed.collect::<Vec<_>>(), [&health]);
+    }
     scene.assert_sent();
 }
 
@@ -504,7 +780,8 @@ fn an_instance_is_replicated_as_long_as_one_of_its_nodes_has_a_script() {
     let current = |scene: &Scene| {
         let current = &scene.server.kept.as_ref().unwrap().current;
         let groups = current.node_groups.values().cloned().collect::<Vec<_>>();
-        (current.spawn_root(child_id), groups)
+        let ids = scene.world.resource::<NetworkEntityRegistry>();
+        (current.spawn_root(&ids, child_id), groups)
     };
     assert_eq!(current(&scene), (root_id, vec![BTreeSet::from([root_id, child_id])]));
 
@@ -591,7 +868,8 @@ fn a_node_without_an_asset_is_replicated_alone() {
     assert_eq!(scene.id(root), None);
     let id = scene.id(child).unwrap();
     let current = &server.kept.as_ref().unwrap().current;
-    assert_eq!(current.spawn_root(id), id);
+    let ids = scene.world.resource::<NetworkEntityRegistry>();
+    assert_eq!(current.spawn_root(&ids, id), id);
     assert!(current.node_groups.is_empty());
 }
 
@@ -639,191 +917,4 @@ fn references_lose_their_identities_with_their_table() {
     scene.attach(entity, Script::Managed(HEALTH));
     scene.emit(&BOTH).unwrap();
     assert_eq!(left(&scene), 0);
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-mod proptest_tests {
-    use proptest::prelude::*;
-
-    use super::*;
-
-    const SLOTS: usize = 6;
-
-    #[derive(Clone, Copy, Debug)]
-    enum Edit {
-        /// Despawns the entity of the slot, and spawns another one if set.
-        Replace(usize, bool),
-        /// Attaches a script and what it requires. One that is there is removed first.
-        Attach(usize, usize),
-        Detach(usize, usize),
-        Own(usize, Option<ConnectionId>),
-        Join(usize, usize),
-        Leave(usize),
-        Parent(usize, usize),
-        Tick(Tick),
-    }
-
-    #[derive(Clone, Copy, Debug)]
-    struct Tick {
-        ready: &'static [ConnectionId],
-        blocked: Option<ConnectionId>,
-        /// Whether the world drops its record of the despawned entities first.
-        lapsed: bool,
-        /// Whether the edits can leave scripts or instances that are refused.
-        broken: bool,
-    }
-
-    fn edit() -> impl Strategy<Value = Edit> {
-        let slot = || 0..SLOTS;
-        let pair = || (slot(), slot()).prop_map(|(a, b)| (a.max(b), a.min(b)));
-        let peer = || prop_oneof![Just(None), Just(Some(FIRST)), Just(Some(SECOND))];
-        let ready = prop_oneof![
-            1 => Just(&[][..]),
-            1 => Just(&BOTH[..1]),
-            3 => Just(&BOTH[..]),
-        ];
-        let tick = (ready, peer(), any::<bool>(), prop::bool::weighted(0.15));
-        prop_oneof![
-            2 => (slot(), prop::bool::weighted(0.8)).prop_map(|(slot, spawn)| Edit::Replace(slot, spawn)),
-            4 => (slot(), 0..SCRIPTS.len()).prop_map(|(slot, script)| Edit::Attach(slot, script)),
-            3 => (slot(), 0..SCRIPTS.len()).prop_map(|(slot, script)| Edit::Detach(slot, script)),
-            2 => (slot(), peer()).prop_map(|(slot, owner)| Edit::Own(slot, owner)),
-            3 => pair().prop_map(|(slot, root)| Edit::Join(slot, root)),
-            1 => slot().prop_map(Edit::Leave),
-            1 => pair().prop_map(|(child, parent)| Edit::Parent(child, parent)),
-            6 => tick.prop_map(|(ready, blocked, lapsed, broken)| {
-                Edit::Tick(Tick { ready, blocked, lapsed, broken })
-            }),
-        ]
-    }
-
-    /// A [`Scene`] whose entities the edits name by their slot.
-    struct Edited {
-        scene: Scene,
-        slots: [Option<Entity>; SLOTS],
-    }
-
-    impl Edited {
-        fn apply(&mut self, edit: Edit) {
-            let Self { scene, slots } = self;
-            match edit {
-                Edit::Replace(slot, spawn) => {
-                    if let Some(entity) = slots[slot].take() {
-                        scene.despawn(entity);
-                    }
-                    slots[slot] = spawn.then(|| scene.spawn(&[]));
-                }
-                Edit::Attach(slot, script) => {
-                    let Some(entity) = slots[slot] else { return };
-                    if matches!(SCRIPTS[script], Script::Managed(ARMOR)) && !scene.has(entity, SCRIPTS[0]) {
-                        scene.attach(entity, SCRIPTS[0]);
-                    }
-                    scene.detach(entity, SCRIPTS[script]);
-                    scene.attach(entity, SCRIPTS[script]);
-                }
-                Edit::Detach(slot, script) => {
-                    let Some(entity) = slots[slot] else { return };
-                    scene.detach(entity, SCRIPTS[script]);
-                }
-                Edit::Own(slot, owner) => {
-                    let Some(entity) = slots[slot] else { return };
-                    scene.own(entity, owner);
-                }
-                Edit::Join(slot, root) => {
-                    let (Some(entity), Some(root)) = (slots[slot], slots[root]) else {
-                        return;
-                    };
-                    scene.join(entity, root);
-                }
-                Edit::Leave(slot) => {
-                    let Some(entity) = slots[slot] else { return };
-                    scene.leave(entity);
-                }
-                Edit::Parent(child, parent) => {
-                    let (Some(child), Some(parent)) = (slots[child], slots[parent]) else {
-                        return;
-                    };
-                    // A node of an instance stays below its root, so that no two
-                    // instances can hold each other.
-                    if child != parent && scene.root_of(child).is_none_or(|root| root == child) {
-                        scene.world.set_parent(child, parent);
-                    }
-                }
-                Edit::Tick(tick) => self.tick(tick),
-            }
-        }
-
-        fn tick(&mut self, tick: Tick) {
-            if !tick.broken {
-                self.repair();
-            }
-            let scene = &mut self.scene;
-            if tick.lapsed {
-                scene.world.swap_events();
-                scene.world.swap_events();
-            }
-            if let Some(peer) = tick.blocked {
-                scene.block(peer);
-            }
-            match scene.emit(tick.ready) {
-                Ok(_) => assert!(scene.server.kept.is_some()),
-                // An instance is sent whole. A client that has a part of one
-                // gets the rest when it connects again.
-                Err(EcsIrServerError::InvalidNodeHierarchy) => {
-                    assert!(scene.server.kept.is_some());
-                    scene.emit(&[]).unwrap();
-                }
-                Err(_) => assert!(tick.broken && scene.server.kept.is_none()),
-            }
-        }
-
-        /// Takes away the scripts and instances that an emit refuses.
-        fn repair(&mut self) {
-            let scene = &mut self.scene;
-            for entity in self.slots.into_iter().flatten() {
-                if scene.has(entity, Script::Managed(ARMOR)) && !scene.has(entity, Script::Managed(HEALTH)) {
-                    scene.detach(entity, Script::Managed(ARMOR));
-                }
-                if scene
-                    .root_of(entity)
-                    .is_some_and(|root| scene.root_of(root) != Some(root))
-                {
-                    scene.leave(entity);
-                }
-            }
-        }
-    }
-
-    proptest! {
-        #[test]
-        fn the_kept_scripts_equal_the_world_after_every_tick(
-            edits in proptest::collection::vec(edit(), 1..60),
-        ) {
-            let mut edited = Edited {
-                scene: Scene::new(),
-                slots: [None; SLOTS],
-            };
-            for edit in edits {
-                edited.apply(edit);
-            }
-
-            edited.tick(Tick {
-                ready: &BOTH,
-                blocked: None,
-                lapsed: false,
-                broken: false,
-            });
-            let scene = &mut edited.scene;
-            scene.emit(&BOTH).unwrap();
-            prop_assert!(scene.covered);
-            scene.assert_sent();
-            prop_assert!(scene.emit(&BOTH).unwrap().is_empty());
-            let work = scene.server.last_emit_work;
-            prop_assert_eq!(
-                (work.script_changes, work.managed_scripts_compared, work.column_holders_walked),
-                (0, 0, 0)
-            );
-            prop_assert_eq!((work.membership_changes, work.fast_path_peers), (0, BOTH.len()));
-        }
-    }
 }

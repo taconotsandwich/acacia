@@ -66,7 +66,7 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
     let current = current_scripts(dependencies, &[dependent, prerequisite, known_update]);
     let baseline = PeerBaseline {
         owners: BTreeMap::new(),
-        scripts: BTreeMap::from([(known_update, SentScript::new(1, None))]),
+        scripts: BTreeMap::from([(known_update, SentScript::new(1, 1, None))]),
         script_scan_cursor: Some(dependent),
         ..PeerBaseline::default()
     };
@@ -85,7 +85,7 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
 fn updates_go_on_after_the_scan_cursor_while_its_script_exists() {
     let keys = [1, 2, 3].map(|id| EcsIrScriptKey::new(NetworkEntityId::new(id).unwrap(), 1).unwrap());
     let baseline = PeerBaseline {
-        scripts: keys.map(|key| (key, SentScript::new(1, None))).into(),
+        scripts: keys.map(|key| (key, SentScript::new(1, 1, None))).into(),
         script_scan_cursor: Some(keys[0]),
         ..PeerBaseline::default()
     };
@@ -185,7 +185,7 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     for key in order {
         let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(key, SentScript::new(1, None), bytes, None),
+            Change::Script(key, SentScript::new(1, 1, None), bytes, None),
             peer,
             &mut baseline,
             &mut pending,
@@ -234,8 +234,8 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
         initialized: true,
         known_entities: BTreeSet::from([entity]),
         scripts: BTreeMap::from([
-            (prerequisite, SentScript::new(1, None)),
-            (dependent, SentScript::new(1, None)),
+            (prerequisite, SentScript::new(1, 1, None)),
+            (dependent, SentScript::new(1, 1, None)),
         ]),
         ..PeerBaseline::default()
     };
@@ -291,7 +291,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     for key in add_order {
         let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(key, SentScript::new(1, None), bytes, None),
+            Change::Script(key, SentScript::new(1, 1, None), bytes, None),
             peer,
             &mut add_baseline,
             &mut add_pending,
@@ -330,8 +330,8 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
         initialized: true,
         known_entities: BTreeSet::from([entity]),
         scripts: BTreeMap::from([
-            (remove_prerequisite, SentScript::new(1, None)),
-            (remove_dependent, SentScript::new(1, None)),
+            (remove_prerequisite, SentScript::new(1, 1, None)),
+            (remove_dependent, SentScript::new(1, 1, None)),
         ]),
         ..PeerBaseline::default()
     };
@@ -378,7 +378,7 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
         scripts: keys
             .iter()
             .copied()
-            .map(|key| (key, SentScript::new(1, None)))
+            .map(|key| (key, SentScript::new(1, 1, None)))
             .collect(),
         acknowledging: BTreeSet::new(),
         script_scan_cursor: None,
@@ -395,6 +395,7 @@ fn current_scripts(dependencies: BTreeMap<u64, Vec<u64>>, keys: &[EcsIrScriptKey
         let runtime = RuntimeScriptStorage {
             entity: Entity::new(key.entity().value() as u32, 1),
             attachment_identity: 1,
+            insertion: 1,
         };
         current.scripts.insert(*key, runtime);
     }
@@ -520,11 +521,16 @@ fn live_required_storage_validation_follows_nonreplicated_transitive_requirement
         )
         .unwrap();
 
+    let attached = RuntimeScriptStorage {
+        entity,
+        attachment_identity: 1,
+        insertion: 1,
+    };
     assert_eq!(
         validate_live_required_script_storage(
             &script_types,
             &world.resource::<ManagedScriptStore>(),
-            &[(entity, ROOT, 1)],
+            &[(ROOT, attached)],
         ),
         Err(EcsIrServerError::MissingLiveRequiredScript {
             entity,

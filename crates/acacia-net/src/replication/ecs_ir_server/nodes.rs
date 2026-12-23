@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{ChangeRead, World};
@@ -65,7 +65,8 @@ impl NodeInstances {
     }
 
     /// Whether the instance of `root` is replicated: one replicated script opts
-    /// its entire authored instance into replication.
+    /// its entire authored instance into replication, and what is left of it
+    /// after its root is gone.
     pub(super) fn is_replicated(
         &self,
         world: &World,
@@ -83,6 +84,9 @@ impl NodeInstances {
         {
             return Ok(false);
         }
+        if !world.is_alive(root) {
+            return Ok(true);
+        }
         let asset = asset_of(root);
         let valid = self.root_of(root) == Some(root)
             && asset.is_some()
@@ -94,10 +98,12 @@ impl NodeInstances {
     }
 }
 
+/// The node of `id` as a client gets it, in the instance of `instance_root`.
 pub(super) fn snapshot(
     world: &World,
     current: &CurrentScripts,
     id: NetworkEntityId,
+    instance_root: NetworkEntityId,
     visible: &BTreeSet<NetworkEntityId>,
 ) -> Result<Option<EcsIrNode>, EcsIrServerError> {
     let entity = current.entities[&id].entity;
@@ -116,11 +122,7 @@ pub(super) fn snapshot(
         node.source = Some(EcsIrNodeSource {
             asset,
             source_node: source.source_node,
-            instance_root: registry
-                .id_for(source.instance_root)
-                .ok_or(EcsIrServerError::MissingNetworkIdentity {
-                    entity: source.instance_root,
-                })?,
+            instance_root,
         });
     }
     // A parent outside the replicated graph cannot be resolved by the peer.
@@ -174,39 +176,78 @@ pub(super) fn snapshot(
     Ok(Some(node))
 }
 
+/// The nodes that a client is given together, by the root of the instance they
+/// are sent in. A node comes after its parent, or with it.
+///
+/// A client makes an instance once, from its asset, where a node has one place.
+/// So a node that joins an instance the client has, and a copy of a node that
+/// the instance has already, are each sent as an instance of their own.
+///
+/// The nodes that are sent with the root cannot have another node between them,
+/// which would have to come after one of them and before another. So a node goes
+/// with the root only if its parent does. One whose parent is not in `spawns`
+/// goes with a root whose parent is not there either.
 pub(super) fn ordered_spawn_groups(
     world: &World,
     current: &CurrentScripts,
     spawns: &[NetworkEntityId],
-) -> Result<Vec<Vec<NetworkEntityId>>, EcsIrServerError> {
-    let mut groups = BTreeMap::<NetworkEntityId, Vec<NetworkEntityId>>::new();
-    for id in spawns {
-        groups.entry(current.spawn_root(*id)).or_default().push(*id);
-    }
+) -> Result<Vec<(NetworkEntityId, Vec<NetworkEntityId>)>, EcsIrServerError> {
     let registry = world.resource::<super::super::entity::NetworkEntityRegistry>();
+    let spawned = spawns.iter().copied().collect::<HashSet<_>>();
+    let parents = spawns
+        .iter()
+        .filter_map(|id| {
+            let parent = world.get_component::<acacia_ecs::hierarchy::Parent>(current.entities[id].entity)?;
+            let parent = registry.id_for(parent.0).filter(|parent| spawned.contains(parent))?;
+            Some((*id, parent))
+        })
+        .collect::<BTreeMap<_, _>>();
+    let mut children = HashMap::<NetworkEntityId, Vec<NetworkEntityId>>::new();
+    for (id, parent) in &parents {
+        children.entry(*parent).or_default().push(*id);
+    }
+
+    let place = |root, id: NetworkEntityId| {
+        let source = world.get_component::<NodeInstanceSource>(current.entities[&id].entity);
+        (root, source.map(|source| source.source_node))
+    };
+    let mut places = spawns
+        .iter()
+        .filter(|id| current.spawn_root(&registry, **id) == **id)
+        .map(|id| place(*id, *id))
+        .collect::<HashSet<_>>();
+    let mut groups = BTreeMap::<NetworkEntityId, Vec<NetworkEntityId>>::new();
+    let mut sent_in = HashMap::new();
+    let mut reached = spawns
+        .iter()
+        .copied()
+        .filter(|id| !parents.contains_key(id))
+        .collect::<VecDeque<_>>();
+    while let Some(id) = reached.pop_front() {
+        let root = current.spawn_root(&registry, id);
+        let beside_root = match parents.get(&id) {
+            Some(parent) => sent_in[parent] == root,
+            None => spawned.contains(&root) && !parents.contains_key(&root),
+        };
+        let with_root = beside_root && places.insert(place(root, id));
+        let root = if with_root { root } else { id };
+        groups.entry(root).or_default().push(id);
+        sent_in.insert(id, root);
+        reached.extend(children.remove(&id).unwrap_or_default());
+    }
+
     let mut dependencies = BTreeMap::<NetworkEntityId, BTreeSet<NetworkEntityId>>::new();
     let mut dependents = BTreeMap::<NetworkEntityId, BTreeSet<NetworkEntityId>>::new();
     for (root, members) in &groups {
-        if current
-            .node_groups
-            .get(root)
-            .is_some_and(|all| all.len() != members.len())
-        {
-            return Err(EcsIrServerError::InvalidNodeHierarchy);
-        }
-        let mut parents = BTreeSet::new();
-        for member in members {
-            let entity = current.entities[member].entity;
-            let parent = world
-                .get_component::<acacia_ecs::hierarchy::Parent>(entity)
-                .and_then(|parent| registry.id_for(parent.0))
-                .map(|parent| current.spawn_root(parent));
-            if let Some(parent) = parent.filter(|parent| parent != root && groups.contains_key(parent)) {
-                parents.insert(parent);
+        let mut before = BTreeSet::new();
+        for parent in members.iter().filter_map(|member| parents.get(member)) {
+            let parent = sent_in[parent];
+            if parent != *root {
+                before.insert(parent);
                 dependents.entry(parent).or_default().insert(*root);
             }
         }
-        dependencies.insert(*root, parents);
+        dependencies.insert(*root, before);
     }
     let mut ready: BTreeSet<_> = dependencies
         .iter()
@@ -214,7 +255,7 @@ pub(super) fn ordered_spawn_groups(
         .collect();
     let mut ordered = Vec::with_capacity(groups.len());
     while let Some(root) = ready.pop_first() {
-        ordered.push(groups.remove(&root).expect("ready group exists"));
+        ordered.push((root, groups.remove(&root).expect("ready group exists")));
         for dependent in dependents.remove(&root).unwrap_or_default() {
             let parents = dependencies.get_mut(&dependent).expect("dependent exists");
             parents.remove(&root);
@@ -223,7 +264,8 @@ pub(super) fn ordered_spawn_groups(
             }
         }
     }
-    if !groups.is_empty() {
+    let sent = ordered.iter().map(|(_, members)| members.len()).sum::<usize>();
+    if sent != spawns.len() {
         return Err(EcsIrServerError::InvalidNodeHierarchy);
     }
     Ok(ordered)

@@ -83,18 +83,8 @@ impl AssetLoads {
             let mut file = files[&asset].clone();
             acacia_node::node_file_root_dimension(&file)
                 .map_err(|error| EcsIrClientApplyError::NodeAsset(error.to_string()))?;
-            let source_root = file
-                .nodes
-                .iter()
-                .find(|node| node.parent.is_none())
-                .expect("validated root")
-                .id;
             let source_ids: HashSet<_> = file.nodes.iter().map(|node| node.id).collect();
-            if network_ids.get(&source_root) != Some(&root) || network_ids.keys().any(|id| !source_ids.contains(id)) {
-                return Err(EcsIrClientApplyError::NodeAsset(
-                    "asset layout does not match the authoritative instance".into(),
-                ));
-            }
+            let known = network_ids.keys().all(|id| source_ids.contains(id));
             // Late join and AOI reentry describe the surviving instance. Do not
             // recreate children the authority has already removed.
             if source_ids.len() != network_ids.len() {
@@ -108,6 +98,17 @@ impl AssetLoads {
                         node.parent = parents[&parent];
                     }
                 }
+            }
+            // A node that joined a running instance comes as the root of its own,
+            // wherever the asset has it.
+            let mut roots = file.nodes.iter().filter(|node| node.parent.is_none());
+            let rooted = roots
+                .next()
+                .is_some_and(|node| network_ids.get(&node.id) == Some(&root));
+            if !known || !rooted || roots.next().is_some() {
+                return Err(EcsIrClientApplyError::NodeAsset(
+                    "asset layout does not match the authoritative instance".into(),
+                ));
             }
             instances.push(LoadedInstance {
                 root,

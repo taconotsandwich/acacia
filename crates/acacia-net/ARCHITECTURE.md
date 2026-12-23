@@ -42,10 +42,9 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Key types
 
-- `NetSession`: the World's session resource. `start_client`,
-  `start_server`, `start_host` and `stop` drive it; each start advances
-  `SessionGeneration` (private counter, read via `value`).
-  `bound_endpoints` is what a server or host listens on, real ports included.
+- `NetSession`: the World's session resource. `start_client`, `start_server`,
+  `start_host` and `stop` drive it; each start advances `SessionGeneration` (read via
+  `value`). `bound_endpoints` is what a server or host listens on, real ports included.
 - `NetworkServerOptions`, `NetworkClientOptions`: what a start takes, built in
   code or from `LaunchValues`. `NetworkEndpoint`: one address, and its text.
 - `NetPlugin`: the builder. `transport`, `auth`, `same_thread`, and
@@ -86,8 +85,7 @@ Package: `acacia-networking`. Zone: runtime.
    inbox, `ENGINE_EVENT_QUEUE_CAPACITY` events, 64 MiB of simulated-link messages
    per direction and the `MAX_REPLICATION_BRIDGE_BATCHES` family. A payload is at
    most `MAX_APPLICATION_PAYLOAD_BYTES`.
-5. Ids hash names (xxh64), never `TypeId`, so peers built apart and C#
-   compute the same message type ids.
+5. Message type ids hash names (xxh64), never `TypeId`: C# and peers built apart agree.
 6. Each `NetInbox<T>` has one consumer.
 7. Interest and authority drop per-connection state on `NetEvent::Disconnected`;
    script replication drops that of a departed peer when it next receives.
@@ -101,20 +99,22 @@ Package: `acacia-networking`. Zone: runtime.
 12. A script snapshot names its type and fields by position in the agreed
     schema: only a catalog of that schema can read it. It holds the fields changed
     since the client's last one, or all of them after a full resync. The client
-    refuses fewer for a script it lacks or beside an input acknowledgement.
+    refuses fewer for a script it lacks or beside an input acknowledgement, and
+    writes them into one it has: a script attached again is removed a batch before.
 13. An emit does not walk the scripts when none was attached or removed: it keeps
     the replicated entities, scripts, owners and node instances (`KeptScripts`)
     and updates them from the change stamps of the ECS and the revisions of
     `ManagedScriptStore`. It reads the world anew after an error, a full resync, a
     new catalog, or another writer of `NetworkEntityRegistry`.
+14. A client makes a node instance whole, from its asset. A node is sent on its own if it
+    joins one the client has, copies a node of it, is below another one or lost its root.
 
 ## Dependencies
 
-- `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-events`,
-  `acacia-binary`, `acacia-inspection`, `acacia-net-derive`. With
-  `replication`: `acacia-node`, `acacia-loader`, `acacia-scripting-core`,
-  `acacia-script-fields`, `acacia-script-time`; `acacia-script-host` with
-  `native-script-replication`.
+- `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-events`, `acacia-binary`,
+  `acacia-inspection`, `acacia-net-derive`. With `replication`: `acacia-node`,
+  `acacia-loader`, `acacia-scripting-core`, `acacia-script-fields`,
+  `acacia-script-time`; `acacia-script-host` with `native-script-replication`.
 - `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`, `rustls`,
   `rcgen`, `webpki-roots`, `tokio`, `base64` with `quic`; `tokio-tungstenite`,
   `tokio-rustls` with `websocket`; `lz4_flex` with `compress`.

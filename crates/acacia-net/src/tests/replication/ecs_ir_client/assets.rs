@@ -238,3 +238,97 @@ fn late_join_does_not_recreate_an_authored_child_removed_by_the_server() {
             .is_none()
     );
 }
+
+/// The nodes `(id, place in the asset, root of the instance, parent)`.
+fn spawn_batch(
+    sequence: u64,
+    asset: acacia_core::AssetId,
+    nodes: &[(u64, uuid::Uuid, u64, Option<u64>)],
+) -> EcsIrSnapshotBatch {
+    let id = |raw| NetworkEntityId::new(raw).unwrap();
+    let nodes = nodes.iter().map(|(entity, source_node, instance_root, parent)| {
+        let mut node = EcsIrNode::new(id(*entity), NodeDimension::General);
+        node.source = Some(EcsIrNodeSource {
+            asset,
+            source_node: *source_node,
+            instance_root: id(*instance_root),
+        });
+        node.parent = parent.map(id);
+        node
+    });
+    let nodes = nodes.collect::<Vec<_>>();
+    EcsIrSnapshotBatch::new(
+        NonZeroU64::new(sequence).unwrap(),
+        Default::default(),
+        nodes.iter().map(|node| node.entity).collect(),
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap()
+    .with_nodes(nodes)
+    .unwrap()
+}
+
+#[test]
+fn a_node_that_joined_a_running_instance_is_made_from_its_place_in_the_asset() {
+    let mut fixture = RequiredFixture::new();
+    let mut file = node_assets::file();
+    let [root, child] = [0, 1].map(|index| file.nodes[index].id);
+    let mut below = file.nodes[1].clone();
+    below.id = uuid::Uuid::new_v4();
+    below.parent = Some(child);
+    file.nodes.push(below);
+    let (asset, _handle) = node_assets::install(&mut fixture.world, file, false);
+    let whole = spawn_batch(1, asset, &[(18, root, 18, None), (19, child, 18, Some(18))]);
+    let joined = spawn_batch(2, asset, &[(20, child, 20, Some(18))]);
+    for batch in [whole, joined] {
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
+            .unwrap();
+    }
+    assert_eq!(fixture.world.alive_count(), 3);
+    let [root, first, second] = [18, 19, 20].map(|id| {
+        let mappings = fixture.world.resource::<NetworkEntityMappings>();
+        mappings
+            .resolve(fixture.peer, NetworkEntityId::new(id).unwrap())
+            .unwrap()
+    });
+    for (node, instance_root) in [(first, root), (second, second)] {
+        let source = fixture.world.get_component::<NodeInstanceSource>(node).unwrap();
+        assert_eq!((source.source_node, source.instance_root), (child, instance_root));
+        let parent = fixture.world.get_component::<acacia_ecs::hierarchy::Parent>(node);
+        assert_eq!(parent.unwrap().0, root);
+    }
+}
+
+#[test]
+fn an_instance_that_its_asset_cannot_hold_is_refused() {
+    let mut fixture = RequiredFixture::new();
+    let mut file = node_assets::file();
+    let [root, child] = [0, 1].map(|index| file.nodes[index].id);
+    let mut sibling = file.nodes[1].clone();
+    sibling.id = uuid::Uuid::new_v4();
+    let sibling_id = sibling.id;
+    file.nodes.push(sibling);
+    let (asset, _handle) = node_assets::install(&mut fixture.world, file, false);
+    let unknown = uuid::Uuid::new_v4();
+    let refused = [
+        vec![(18, unknown, 18, None)],
+        vec![(18, root, 18, None), (19, unknown, 18, Some(18))],
+        vec![(18, root, 19, Some(19)), (19, child, 19, None)],
+        vec![(18, child, 18, None), (19, sibling_id, 18, Some(18))],
+    ];
+    for nodes in refused {
+        let batch = spawn_batch(1, asset, &nodes);
+        let applied = fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch);
+        let Err(EcsIrClientApplyError::NodeAsset(reason)) = applied else {
+            panic!("{nodes:?} was not refused: {applied:?}");
+        };
+        assert_eq!(reason, "asset layout does not match the authoritative instance");
+        assert_eq!(fixture.world.alive_count(), 0);
+    }
+}

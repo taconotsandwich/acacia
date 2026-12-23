@@ -264,6 +264,64 @@ fn removing_and_reattaching_a_native_script_preserves_its_managed_sibling() {
     assert_eq!((reattached.health, reattached.awake_health), (35, 35));
 }
 
+#[test]
+fn a_script_attached_again_in_one_tick_keeps_nothing_on_the_client() {
+    let mut source = Fixture::new(true);
+    let mut target = Fixture::new(true);
+    let entity = source.spawn(120, true);
+    let bridge = bridge();
+    let mut server = EcsIrServerReplication::new();
+    let mut client = EcsIrClientReplication::default();
+    emit(&mut server, &mut source, &bridge);
+    client
+        .apply_snapshot(&mut target.world, PEER, &target.catalog, &take_batch(&bridge))
+        .unwrap();
+    target.activate();
+    let network_id = source.world.resource::<NetworkEntityRegistry>().id_for(entity).unwrap();
+    let replica = target.replica(network_id);
+    let held = target.read(replica);
+    target.write(
+        replica,
+        Player {
+            local_label: "client only".into(),
+            local_counter: 9,
+            ..held
+        },
+    );
+
+    let type_id = source.registry.iter().next().unwrap().type_id();
+    acacia_script_host::teardown::detach_native_script(&mut source.world, &source.registry, entity, type_id).unwrap();
+    source.write(
+        entity,
+        Player {
+            health: 35,
+            ..Player::default()
+        },
+    );
+    let managed = source.world.resource_mut::<ManagedScriptStore>();
+    let mut again = managed.remove(entity, MANAGED).unwrap();
+    again.fixed_fields_mut().copy_from_slice(&36i32.to_le_bytes());
+    managed.insert(entity, MANAGED, again, 4).unwrap();
+    with_destroyed(|values| values.borrow_mut().clear());
+    emit(&mut server, &mut source, &bridge);
+    for _ in 0..2 {
+        client
+            .apply_snapshot(&mut target.world, PEER, &target.catalog, &take_batch(&bridge))
+            .unwrap();
+    }
+    assert!(bridge.next_outbound_len().unwrap().is_none());
+    with_destroyed(|values| assert_eq!(*values.borrow(), [120]));
+    target.activate();
+    let made = target.read(replica);
+    assert_eq!((made.health, made.awake_health, made.local_counter), (35, 35, 0));
+    assert!(made.local_label.is_empty() && made.name.is_empty() && made.inventory.is_empty());
+    let store = target.world.resource::<ManagedScriptStore>();
+    assert_eq!(
+        store.get(replica, MANAGED).unwrap().fixed_fields(),
+        &36i32.to_le_bytes()
+    );
+}
+
 fn mutate_before_commit(world: &mut World, operation: &mut dyn FnMut(&mut World)) -> bool {
     let (component, entity, mut value) = {
         let native = world.resource::<TestNativeColumn>();
