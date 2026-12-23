@@ -489,7 +489,7 @@ fn every_builtin_component_has_a_deliberate_package_attribution() {
     // package: `RenderLayers`, `Tags`, `Disabled`, and core zone volumes
     // `Zone2D` / `Zone3D` (`acacia-zone`). Any other name resolving to core
     // means a component was misattributed to the fallback.
-    const CORE_ALLOWLIST: &[&str] = &["RenderLayers", "Tags", "Disabled", "Zone2D", "Zone3D"];
+    const CORE_ALLOWLIST: &[&str] = &["RenderLayers", "Tags", "Disabled", "NodeRole", "Zone2D", "Zone3D"];
 
     let manifest = build_builtin_manifest();
     let drifted: Vec<&str> = manifest

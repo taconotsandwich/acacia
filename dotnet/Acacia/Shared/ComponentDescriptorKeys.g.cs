@@ -29,6 +29,7 @@ namespace Acacia.Shared
             "Name" => "acacia.core.Name",
             "Tags" => "acacia.core.Tags",
             "Disabled" => "acacia.core.Disabled",
+            "NodeRole" => "acacia.core.NodeRole",
             "Camera3D" => "acacia.render3d.Camera3D",
             "MeshFilter" => "acacia.render3d.MeshFilter",
             "MeshRenderer" => "acacia.render3d.MeshRenderer",

@@ -71,7 +71,8 @@ pub fn authoring_components() -> AuthoringComponents {
     let mut owners: HashMap<DescriptorId, &'static [&'static str]> = HashMap::new();
 
     // `ensure_node_runtime` registers the core node descriptors (`Disabled`,
-    // `RenderLayers`, `Tags`) and the dimension transform descriptors.
+    // `RenderLayers`, `Tags`, `NodeRole`) and the dimension transform
+    // descriptors.
     for descriptor in registry.descriptors() {
         let packages: &'static [&'static str] = match descriptor.name {
             "Transform2D" | "WorldTransform2D" => PACKAGES_2D,

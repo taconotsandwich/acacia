@@ -49,6 +49,37 @@ pub enum ComponentDimension {
     Requires3D,
 }
 
+/// The roles of a game, client and server, that something belongs to.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "authoring", serde(rename_all = "camelCase"))]
+pub enum RoleScope {
+    /// Belongs to both roles.
+    #[default]
+    Any,
+    /// Belongs to the client only.
+    Client,
+    /// Belongs to the server only.
+    Server,
+}
+
+impl RoleScope {
+    /// Whether what has this scope belongs to all of `role`: `Any` includes
+    /// every scope, and one role includes only itself.
+    pub fn includes(self, role: Self) -> bool {
+        self == Self::Any || self == role
+    }
+
+    /// The scope as node files and descriptors write it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Any => "any",
+            Self::Client => "client",
+            Self::Server => "server",
+        }
+    }
+}
+
 #[cfg(feature = "authoring")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -326,6 +357,7 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("Name", "acacia.core.Name"),
     ("Tags", "acacia.core.Tags"),
     ("Disabled", "acacia.core.Disabled"),
+    ("NodeRole", "acacia.core.NodeRole"),
     ("Camera3D", "acacia.render3d.Camera3D"),
     ("MeshFilter", "acacia.render3d.MeshFilter"),
     ("MeshRenderer", "acacia.render3d.MeshRenderer"),

@@ -36,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
 | `load` | `format`, `validation`, `node_name`, `components`, `common`, `tree`, `instantiate`, `remap`, `transforms` |
 | `node_instance` | Instance expansion, override merging, script layer normalization |
-| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, console |
+| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, `NodeRole` (the roles a node and its children are in), console |
 | `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy`; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
 | `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, three-way merge, descriptor-id form, skeleton reads |

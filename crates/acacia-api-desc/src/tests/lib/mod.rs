@@ -140,6 +140,39 @@ fn dimension_round_trips_through_json() {
 }
 
 #[test]
+fn a_role_scope_includes_a_role_when_it_covers_all_of_it() {
+    use RoleScope::{Any, Client, Server};
+
+    assert_eq!(RoleScope::default(), Any);
+    for (scope, role, included) in [
+        (Any, Any, true),
+        (Any, Client, true),
+        (Any, Server, true),
+        (Client, Any, false),
+        (Client, Client, true),
+        (Client, Server, false),
+        (Server, Any, false),
+        (Server, Client, false),
+        (Server, Server, true),
+    ] {
+        assert_eq!(scope.includes(role), included, "{scope:?} includes {role:?}");
+    }
+}
+
+#[test]
+fn role_scopes_are_written_in_lower_case() {
+    for (scope, text) in [
+        (RoleScope::Any, "any"),
+        (RoleScope::Client, "client"),
+        (RoleScope::Server, "server"),
+    ] {
+        assert_eq!(scope.as_str(), text);
+        #[cfg(feature = "authoring")]
+        assert_eq!(serde_json::to_value(scope).unwrap(), text);
+    }
+}
+
+#[test]
 #[cfg(feature = "authoring")]
 fn descriptor_without_dimension_field_is_rejected() {
     let key = DescriptorKey::new("acacia.core.Name").unwrap();

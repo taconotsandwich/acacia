@@ -7,7 +7,7 @@
 //! diagnostics reproduce the wording the hand-written descriptors used, so a
 //! migrated component keeps its error text.
 
-use acacia_api_desc::FieldType;
+use acacia_api_desc::{FieldType, RoleScope};
 use acacia_binary::Value;
 use acacia_core::{Asset, AssetId, AssetRef, ClockId};
 use acacia_loader::Handle;
@@ -106,6 +106,33 @@ impl DescriptorField for ClockId {
             return Err(field_error(component, field, "must be a clock name string"));
         };
         ClockId::new(text).map_err(|error| field_error(component, field, format!("must be a valid clock id: {error}")))
+    }
+}
+
+impl DescriptorField for RoleScope {
+    fn descriptor_field_type() -> FieldType {
+        acacia_api_desc::enum_field_type!(
+            [Self::Any, Self::Client, Self::Server]
+                .map(|scope| scope.as_str().to_string())
+                .to_vec()
+        )
+    }
+
+    fn descriptor_default() -> Self {
+        Self::Any
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(self.as_str().to_string())
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        match value.as_str() {
+            Some("any") => Ok(Self::Any),
+            Some("client") => Ok(Self::Client),
+            Some("server") => Ok(Self::Server),
+            _ => Err(field_error(component, field, "must be any, client or server")),
+        }
     }
 }
 

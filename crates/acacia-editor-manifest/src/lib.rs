@@ -293,7 +293,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         // (`NodePlugin` / `acacia-zone`). Naming them explicitly keeps them out
         // of the silent `_` fallback so the drift guard can treat core as a
         // deliberate attribution here and a bug everywhere else.
-        "RenderLayers" | "Tags" | "Disabled" | "Zone2D" | "Zone3D" => REQUIRED_ENGINE_PACKAGE,
+        "RenderLayers" | "Tags" | "Disabled" | "NodeRole" | "Zone2D" | "Zone3D" => REQUIRED_ENGINE_PACKAGE,
 
         _ => REQUIRED_ENGINE_PACKAGE,
     }

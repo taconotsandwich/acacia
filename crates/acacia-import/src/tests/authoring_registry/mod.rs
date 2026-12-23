@@ -30,6 +30,7 @@ fn authoring_registry_resolves_authorable_component_names() {
     for name in [
         "RenderLayers",
         "Tags",
+        "NodeRole",
         #[cfg(feature = "acacia-rendering3d")]
         "Camera3D",
         #[cfg(feature = "acacia-rendering3d")]
@@ -226,6 +227,7 @@ fn spot_check_descriptor_attributions() {
     #[cfg(feature = "acacia-environment3d")]
     assert_eq!(owner_of("VolumetricFog"), &["acacia-environment3d"][..]);
     assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);
+    assert_eq!(owner_of("NodeRole"), &["acacia-core"][..]);
 }
 
 /// Zone2D ships in every game whose runtime has 2D and Zone3D in every game
