@@ -72,7 +72,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
                     .get_resource::<Time>()
                     .map_or(0.0, |time| f64::from(time.delta_secs()))
             });
-        (fixed, fixed)
+        (fixed, fixed_step_real_secs(world, fixed))
     } else {
         world.get_resource::<Time>().map_or((0.0, 0.0), |time| {
             (f64::from(time.delta_secs()), f64::from(time.unscaled_delta_secs()))
@@ -108,10 +108,13 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
     };
     for custom_id in custom_clocks {
         let custom_delta = if phase == TweenUpdatePhase::FixedUpdate {
-            let paused_or_zero = world
-                .get_resource::<Time>()
-                .is_some_and(|time| time.clock(custom_id).is_none_or(|c| c.paused || c.scale == 0.0));
-            if paused_or_zero { 0.0 } else { game_delta }
+            // A custom clock runs at its own scale times real time, as `Time`
+            // steps it every frame.
+            world.get_resource::<Time>().map_or(real_delta, |time| {
+                time.clock(custom_id)
+                    .filter(|clock| !clock.paused)
+                    .map_or(0.0, |clock| real_delta * f64::from(clock.scale))
+            })
         } else {
             world
                 .get_resource::<Time>()
@@ -129,3 +132,19 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
         }
     }
 }
+
+/// Real seconds one fixed step stands for. A fixed step is `fixed` seconds of
+/// game time, and the game clock runs at its scale times real time. A step
+/// taken while the game clock is paused or stopped, which only a caller
+/// stepping by hand does, stands for `fixed` real seconds.
+fn fixed_step_real_secs(world: &World, fixed: f64) -> f64 {
+    let game_scale = world
+        .get_resource::<Time>()
+        .filter(|time| !time.paused())
+        .map_or(1.0, |time| f64::from(time.time_scale()));
+    if game_scale > 0.0 { fixed / game_scale } else { fixed }
+}
+
+#[cfg(all(test, feature = "dimension-3d"))]
+#[path = "../tests/runtime/schedule.rs"]
+mod tests;
