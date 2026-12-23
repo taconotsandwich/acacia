@@ -109,6 +109,7 @@ Package: `acacia-rendering`. Zone: runtime.
     engine-internal, grow by variant; the C ABI has one error-code table, C# adds codes.
 13. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
     only the first kind's are main; without one, the default output leads.
+14. Public culling masks are `acacia_app::RenderLayerMask`; `CurrentRenderCamera` and GPU data keep the raw `u32`.
 
 ## Dependencies
 

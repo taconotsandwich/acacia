@@ -24,6 +24,7 @@ pub mod plugin;
 #[cfg(feature = "profiler")]
 #[allow(clippy::std_instead_of_core)]
 pub mod profiler_plugin;
+mod render_layer_mask;
 pub mod settings;
 pub use controlled_clock::{ControlledClock, ControlledClockError};
 pub mod time;
@@ -50,6 +51,7 @@ pub use plugin::{Plugin, PluginGroup};
 pub use profiler_plugin::PendingGpuPassTimings;
 #[cfg(feature = "profiler")]
 pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes, profiler_frame_number};
+pub use render_layer_mask::RenderLayerMask;
 #[cfg(any(feature = "authoring", test))]
 pub use settings::{
     AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsSection,

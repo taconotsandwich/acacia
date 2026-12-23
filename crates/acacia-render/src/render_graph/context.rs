@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_ecs::World;
 use glam::Mat4;
 
@@ -157,7 +158,7 @@ fn resolve_camera(graph: &RhiRenderGraph, world: &World) -> AcaciaRenderCamera {
             .with_entity(current.entity)
             .with_kind(current.kind)
             .with_is_main(current.is_main)
-            .with_culling_mask(current.culling_mask);
+            .with_culling_mask(RenderLayerMask::new(current.culling_mask));
     }
     if let Some(output) = world.get_resource::<CurrentRenderCameraOutput>() {
         camera = camera

@@ -175,6 +175,9 @@ acacia-animation3d	Acacia.Engine	variant	SlotReplacement	Cut	unit	script
 acacia-animation3d	Acacia.Engine	variant	SlotReplacement	Reject	unit	script
 acacia-animation3d	Acacia.Engine	variant	TagEventType	Enter	unit	script
 acacia-animation3d	Acacia.Engine	variant	TagEventType	Exit	unit	script
+acacia-app	Acacia.Engine	const	RenderLayerMask	ALL		script
+acacia-app	Acacia.Engine	const	RenderLayerMask	DEFAULT		script
+acacia-app	Acacia.Engine	const	RenderLayerMask	NONE		script
 acacia-app	Acacia.Engine	data_enum	ClockError			script
 acacia-app	Acacia.Engine	data_enum	LaunchValueError			script
 acacia-app	Acacia.Engine	enum	ColorSpace			script
@@ -200,6 +203,12 @@ acacia-app	Acacia.Engine	method	CollisionSettings	with_layer_names	self	script
 acacia-app	Acacia.Engine	method	CollisionSettings	with_presets	self	script
 acacia-app	Acacia.Engine	method	LaunchValues	get	self|fallible	script
 acacia-app	Acacia.Engine	method	LaunchValues	publish	self|fallible	script
+acacia-app	Acacia.Engine	method	RenderLayerMask	get_mask	assoc|fallible	script
+acacia-app	Acacia.Engine	method	RenderLayerMask	layer_to_name	assoc|fallible	script
+acacia-app	Acacia.Engine	method	RenderLayerMask	name_to_layer	assoc|fallible	script
+acacia-app	Acacia.Engine	method	RenderLayerMask	names_to_mask	assoc|fallible	script
+acacia-app	Acacia.Engine	method	RenderLayerMask	new	assoc	script
+acacia-app	Acacia.Engine	method	RenderLayerMask	value	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	layer_names	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	set_layer_names	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	with_layer_names	self	script
@@ -238,6 +247,7 @@ acacia-app	Acacia.Engine	struct	ApplicationSuspendEvent		pub_fields=suspended	sc
 acacia-app	Acacia.Engine	struct	ClockState		pub_fields=scale,paused,delta_secs,elapsed_secs	script
 acacia-app	Acacia.Engine	struct	CollisionSettings			script
 acacia-app	Acacia.Engine	struct	LaunchValues			script
+acacia-app	Acacia.Engine	struct	RenderLayerMask			script
 acacia-app	Acacia.Engine	struct	RenderLayerSettings			script
 acacia-app	Acacia.Engine	struct	TagSettings			script
 acacia-app	Acacia.Engine	struct	Time			script

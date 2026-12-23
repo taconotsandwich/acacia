@@ -60,7 +60,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
             camera,
             acacia_render2d::Camera2D::default()
                 .with_priority(priority)
-                .with_culling_mask(layers.0),
+                .with_culling_mask(layers.0.into()),
         );
         renderer.app.world.add_component(camera, WorldTransform2D::default());
         cameras.push(camera);
@@ -91,7 +91,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         .world
         .get_component_mut::<acacia_render2d::Camera2D>(cameras[1])
         .unwrap()
-        .set_culling_mask(acacia_ecs::RenderLayers::DEFAULT.0 | second_layer.0);
+        .set_culling_mask((acacia_ecs::RenderLayers::DEFAULT.0 | second_layer.0).into());
     renderer.render_runtime();
     assert_eq!(counters(renderer.debug_stats()), [5; 5]);
     for entity in maps {

@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::AssetId;
 use acacia_ecs::Component;
 use acacia_node::DescriptorField;
@@ -128,17 +129,17 @@ impl Decal {
         self
     }
 
-    pub const fn layer_mask(&self) -> u32 {
-        self.layer_mask
+    pub const fn layer_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.layer_mask)
     }
 
-    pub fn set_layer_mask(&mut self, layer_mask: u32) {
-        self.layer_mask = layer_mask;
+    pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
+        self.layer_mask = layer_mask.value();
     }
 
     #[must_use]
-    pub const fn with_layer_mask(mut self, layer_mask: u32) -> Self {
-        self.layer_mask = layer_mask;
+    pub const fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
+        self.layer_mask = layer_mask.value();
         self
     }
 

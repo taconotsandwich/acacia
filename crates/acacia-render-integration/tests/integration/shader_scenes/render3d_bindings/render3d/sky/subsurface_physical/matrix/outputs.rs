@@ -119,7 +119,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             let mut vp = camera.viewport();
             vp.x = 0.5;
             camera.set_viewport(vp);
-            camera.set_culling_mask(2);
+            camera.set_culling_mask(acacia_app::RenderLayerMask::new(2));
             camera.set_priority(1);
             camera.set_render_type(CameraRenderType::Overlay);
             scene.app.world.add_component(b, camera);

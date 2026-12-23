@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Physics;
+using Acacia.Engine.Rendering;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -172,6 +173,12 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => PhysicsLayerMask.GetMask(32));
         Assert.Throws<ArgumentNullException>(() => PhysicsLayerMask.GetMask(null!));
         Assert.Throws<ArgumentException>(() => PhysicsLayerMask.GetMask(" "));
+        Assert.Throws<ArgumentNullException>(() => RenderLayerMask.NameToLayer(null!));
+        Assert.Throws<ArgumentException>(() => RenderLayerMask.NameToLayer(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderLayerMask.LayerToName(32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderLayerMask.GetMask(-1));
+        Assert.Throws<ArgumentNullException>(() => RenderLayerMask.NamesToMask(null!));
+        Assert.Throws<ArgumentException>(() => RenderLayerMask.NamesToMask(" "));
     }
 
     [Fact]

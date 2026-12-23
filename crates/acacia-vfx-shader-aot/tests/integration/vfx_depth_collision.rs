@@ -26,7 +26,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     app.world
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
-        .set_culling_mask(1);
+        .set_culling_mask(acacia_app::RenderLayerMask::new(1));
     app.world.register_component::<RenderLayers>("RenderLayers");
     assert!(
         app.world

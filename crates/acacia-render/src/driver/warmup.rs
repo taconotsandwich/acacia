@@ -6,7 +6,7 @@ pub(super) fn install_output_context(world: &mut World, output: &RenderOutputDes
         is_main: output.is_main_camera,
         target_texture: output.target_texture,
         kind: output.kind,
-        culling_mask: output.culling_mask,
+        culling_mask: output.culling_mask.value(),
     });
     match output.view {
         Some(view) => world.insert_resource(view),

@@ -2,6 +2,7 @@
 
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Gizmos;
 
@@ -55,7 +56,8 @@ public static class Gizmos2D
 
     public static GizmoScope2D WithGroup(GizmoGroup group) => WithStyle(Writer.CurrentStyle.WithGroup(group));
 
-    public static GizmoScope2D WithLayerMask(uint layerMask) => WithStyle(Writer.CurrentStyle.WithLayerMask(layerMask));
+    public static GizmoScope2D WithLayerMask(RenderLayerMask layerMask) =>
+        WithStyle(Writer.CurrentStyle.WithLayerMask(layerMask));
 
     public static GizmoScope2D WithPose(NodePose2D pose) => WithMatrix(GizmoCommandWriter.Pose2DToMatrix(pose));
 

@@ -562,7 +562,7 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
             .with_sort_criteria(sort)
             .with_override_material_pass_index(override_material_pass_index);
         match parse_bool_u8(has_culling_mask, "has_culling_mask") {
-            Ok(true) => desc = desc.with_culling_mask(culling_mask),
+            Ok(true) => desc = desc.with_culling_mask(culling_mask.into()),
             Ok(false) => {}
             Err(status) => return status,
         }
@@ -648,7 +648,7 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
                 };
                 let results = culling_results_from_raw(
                     entities,
-                    culling_results_mask,
+                    culling_results_mask.into(),
                     view_mat.unwrap_or(Mat4::IDENTITY),
                     proj_mat.unwrap_or(Mat4::IDENTITY),
                 );

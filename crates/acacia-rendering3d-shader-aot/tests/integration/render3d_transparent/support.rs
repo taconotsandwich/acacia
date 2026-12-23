@@ -1,7 +1,7 @@
 use std::mem::size_of;
 use std::sync::Arc;
 
-use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
 use acacia_core::{AssetId, Color, Entity, ShaderBackend};
 use acacia_ecs::{RenderLayers, World, WorldTransform3D};
 use acacia_gpu::{
@@ -87,7 +87,7 @@ impl TestScene {
                 })
                 .with_clear_mode(CameraClearMode::SolidColor)
                 .with_clear_color([0.0, 0.0, 0.0, 1.0])
-                .with_culling_mask(1),
+                .with_culling_mask(RenderLayerMask::new(1)),
         );
         app.world.add_component(camera, WorldTransform3D::identity());
         Self { app, target, camera }
@@ -299,7 +299,7 @@ pub(super) fn cpu_reference_order(
         .iter()
         .copied()
         .filter_map(|item| {
-            if (item.layer_mask & camera.culling_mask()) == 0 {
+            if (item.layer_mask & camera.culling_mask().value()) == 0 {
                 return None;
             }
             let slot = table.slot_of(item.entity).expect("table slot");
@@ -376,7 +376,7 @@ pub(super) fn wide_ortho_camera() -> Camera3D {
             near: 0.1,
             far: 200.0,
         })
-        .with_culling_mask(u32::MAX)
+        .with_culling_mask(RenderLayerMask::ALL)
         .with_clear_mode(CameraClearMode::SolidColor)
         .with_clear_color([0.0, 0.0, 0.0, 1.0])
 }

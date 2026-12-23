@@ -3,6 +3,7 @@ use crate::{
     CpuParticleSystem2D, GpuParticleSystem2D, ParticleCollisionEvent2D, ParticleDeathEvent2D,
     ParticleSystemFinishedEvent2D,
 };
+use acacia_app::RenderLayerMask;
 use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::AssetId;
 use acacia_core::AssetRef;
@@ -221,11 +222,14 @@ fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
     world.register_component::<acacia_ecs::RenderLayers>("RenderLayers");
     let first = spawn_camera_2d(&mut world, Vec2::ZERO);
-    world.get_component_mut::<Camera2D>(first).unwrap().set_culling_mask(1);
+    world
+        .get_component_mut::<Camera2D>(first)
+        .unwrap()
+        .set_culling_mask(RenderLayerMask::new(1));
     let last = spawn_camera_2d(&mut world, Vec2::new(1000.0, 0.0));
     let last_camera = world.get_component_mut::<Camera2D>(last).unwrap();
     last_camera.set_priority(1);
-    last_camera.set_culling_mask(2);
+    last_camera.set_culling_mask(RenderLayerMask::new(2));
     let near_first = spawn_emitter_2d(&mut world, effect_id, Vec2::new(10.0, 0.0));
     let near_last = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1005.0, 0.0));
     world.add_component(near_last, acacia_ecs::RenderLayers(2));

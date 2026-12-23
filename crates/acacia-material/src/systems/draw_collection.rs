@@ -224,7 +224,12 @@ pub fn collect_draw_lists(
             .filter_map(|(entity, layers)| {
                 camera
                     .as_ref()
-                    .is_none_or(|(_, camera, _)| layers.copied().unwrap_or_default().intersects(camera.culling_mask()))
+                    .is_none_or(|(_, camera, _)| {
+                        layers
+                            .copied()
+                            .unwrap_or_default()
+                            .intersects(camera.culling_mask().value())
+                    })
                     .then_some(entity)
             })
             .collect();

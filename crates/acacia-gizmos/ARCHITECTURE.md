@@ -101,6 +101,9 @@ Package: `acacia-rendering`. Zone: runtime.
    colors, so handles drawn outside the editor viewport match its gizmo.
    A hovered part moves `hover_white_mix` of the way toward white in
    oklab; a hovered or dragged axis or ring is one logical pixel wider.
+9. `GizmoStyle`, the `with_layer_mask` scopes and the renderer components
+   take `acacia_app::RenderLayerMask`; the GPU records,
+   `GizmoBatchTransform` and the command stream carry its raw `u32`.
 
 ## Dependencies
 

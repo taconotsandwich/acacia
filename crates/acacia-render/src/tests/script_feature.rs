@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
 
+use acacia_app::RenderLayerMask;
 use acacia_core::{Color, Entity};
 use acacia_ecs::World;
 use acacia_gpu::TextureFormat as GpuTextureFormat;
@@ -211,7 +212,7 @@ fn unified_rust_render_feature_records_passes_in_event_order_id_sequence() {
     assert_eq!(recorded_cameras[0].entity(), Some(cam_entity));
     assert_eq!(recorded_cameras[0].pixel_width(), 320);
     assert_eq!(recorded_cameras[0].pixel_height(), 180);
-    assert_eq!(recorded_cameras[0].culling_mask(), 0xFF);
+    assert_eq!(recorded_cameras[0].culling_mask(), RenderLayerMask::new(0xFF));
     assert!(recorded_cameras[0].is_main());
     assert_eq!(AcaciaRenderCamera::new(32, 32).viewport(), CameraViewport::FULL);
 }

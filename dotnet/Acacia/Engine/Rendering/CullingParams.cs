@@ -16,7 +16,7 @@ public sealed class CullingParams
 
     public Matrix4x4 ProjectionMatrix { get; }
 
-    public uint CullingMask { get; init; } = uint.MaxValue;
+    public RenderLayerMask CullingMask { get; init; } = RenderLayerMask.All;
 
     public CameraSourceKind? Kind { get; init; }
 

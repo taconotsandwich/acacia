@@ -205,7 +205,7 @@ impl GizmoCommandEncoder {
         self.push_f32(style.duration_secs);
         self.push_f32(crate::engine::depth_mode_occluded_alpha(style.depth_mode));
         self.push_u16(style.group.0);
-        self.push_u32(style.layer_mask);
+        self.push_u32(style.layer_mask.value());
     }
 
     pub fn pop_style(&mut self) {

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Frustum, MaterialPipelineKind};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
@@ -232,7 +233,7 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
             near: 0.1,
             far: 40.0,
         })
-        .with_culling_mask(1);
+        .with_culling_mask(RenderLayerMask::new(1));
 
     let tf_pos_z = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, 10.0),
@@ -476,7 +477,7 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
                 near: 0.1,
                 far: 200.0,
             })
-            .with_culling_mask(0xAA),
+            .with_culling_mask(RenderLayerMask::new(0xAA)),
     );
     world.add_component(
         cam,

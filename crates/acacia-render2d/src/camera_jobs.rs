@@ -78,7 +78,7 @@ pub(crate) fn camera2d_render_output(
         .with_target_texture(camera2d_target(&camera.camera))
         .with_renderer(camera.camera.renderer.asset())
         .with_kind(Some(CameraSourceKind::Camera2D))
-        .with_culling_mask(camera.camera.culling_mask)
+        .with_culling_mask(camera.camera.culling_mask())
         .with_zone_query(zone_query)
         .with_zone_anchor(zone_anchor)
 }

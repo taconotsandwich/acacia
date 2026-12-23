@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::RenderLayerMask;
 use acacia_core::AssetId;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
@@ -62,7 +63,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         Decal::default()
             .with_material(AssetId::new())
             .with_priority(20)
-            .with_layer_mask(u32::MAX)
+            .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::ALBEDO),
     );
 
@@ -73,7 +74,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         Decal::default()
             .with_material(AssetId::new())
             .with_priority(10)
-            .with_layer_mask(u32::MAX)
+            .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::ALBEDO),
     );
 
@@ -84,7 +85,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
         Decal::default()
             .with_material(AssetId::new())
             .with_priority(10)
-            .with_layer_mask(u32::MAX)
+            .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::NORMAL),
     );
 
@@ -113,7 +114,7 @@ fn collect_decal_render_items_skips_empty_channels() {
         Decal::default()
             .with_material(AssetId::new())
             .with_priority(0)
-            .with_layer_mask(u32::MAX)
+            .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::NONE),
     );
 
@@ -133,7 +134,7 @@ fn collect_decal_render_items_skips_disabled_decals() {
         Decal::default()
             .with_material(AssetId::new())
             .with_priority(0)
-            .with_layer_mask(u32::MAX)
+            .with_layer_mask(RenderLayerMask::ALL)
             .with_channels(DecalChannels::ALBEDO),
     );
 
@@ -157,7 +158,7 @@ fn collect_decal_render_items_filters_layer_mask() {
         Decal::default()
             .with_material(AssetId::new())
             .with_priority(0)
-            .with_layer_mask(0b0100)
+            .with_layer_mask(RenderLayerMask::new(0b0100))
             .with_channels(DecalChannels::ALBEDO),
     );
 
@@ -169,7 +170,7 @@ fn collect_decal_render_items_filters_layer_mask() {
         Decal::default()
             .with_material(AssetId::new())
             .with_priority(0)
-            .with_layer_mask(0b0100)
+            .with_layer_mask(RenderLayerMask::new(0b0100))
             .with_channels(DecalChannels::ALBEDO),
     );
 

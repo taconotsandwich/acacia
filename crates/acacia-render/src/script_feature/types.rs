@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Entity};
 
 use crate::camera::{CameraClearMode, CameraViewport};
@@ -13,7 +14,7 @@ pub struct AcaciaRenderCamera {
     viewport: CameraViewport,
     pixel_width: u32,
     pixel_height: u32,
-    culling_mask: u32,
+    culling_mask: RenderLayerMask,
     is_capture: bool,
     clear_mode: CameraClearMode,
     renderer: Option<AssetId>,
@@ -29,7 +30,7 @@ impl AcaciaRenderCamera {
             viewport: CameraViewport::FULL,
             pixel_width,
             pixel_height,
-            culling_mask: u32::MAX,
+            culling_mask: RenderLayerMask::ALL,
             is_capture: false,
             clear_mode: CameraClearMode::Sky,
             renderer: None,
@@ -80,11 +81,11 @@ impl AcaciaRenderCamera {
         self.pixel_height
     }
 
-    pub fn culling_mask(&self) -> u32 {
+    pub fn culling_mask(&self) -> RenderLayerMask {
         self.culling_mask
     }
 
-    pub fn with_culling_mask(mut self, culling_mask: u32) -> Self {
+    pub fn with_culling_mask(mut self, culling_mask: RenderLayerMask) -> Self {
         self.culling_mask = culling_mask;
         self
     }

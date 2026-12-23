@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::Color;
 use serde::{Deserialize, Serialize};
 
@@ -159,7 +160,7 @@ pub struct GizmoStyle {
     pub dash_period_px: f32,
     pub(crate) duration_secs: f32,
     pub group: GizmoGroup,
-    pub layer_mask: u32,
+    pub layer_mask: RenderLayerMask,
 }
 
 impl GizmoStyle {
@@ -174,7 +175,7 @@ impl GizmoStyle {
         dash_period_px: 12.0,
         duration_secs: 0.0,
         group: GizmoGroup::GENERAL,
-        layer_mask: u32::MAX,
+        layer_mask: RenderLayerMask::ALL,
     };
 
     /// Return a copy with `color` tint replaced.
@@ -242,7 +243,7 @@ impl GizmoStyle {
 
     /// Return a copy with camera culling mask replaced.
     #[must_use]
-    pub const fn with_layer_mask(mut self, layer_mask: u32) -> Self {
+    pub const fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
         self.layer_mask = layer_mask;
         self
     }

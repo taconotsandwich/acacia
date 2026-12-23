@@ -159,7 +159,7 @@ impl Scene {
         exposure.ev100 = 11.0;
         view.set_exposure(exposure);
         view.set_clear_color([0.0, 0.0, 0.0, 1.0]);
-        view.set_culling_mask(1);
+        view.set_culling_mask(acacia_app::RenderLayerMask::new(1));
         app.world.resource_mut::<RenderTargetSettings>().render_scale = scale;
         let target = FrameTargetDescriptor::game_view(width, height)
             .with_debug_readback()

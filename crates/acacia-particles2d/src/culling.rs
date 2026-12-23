@@ -30,7 +30,7 @@ impl CameraView2D {
                         .map(|target| ScreenSize::new(target.width, target.height))
                 };
                 (
-                    camera.culling_mask(),
+                    camera.culling_mask().value(),
                     transform.position(),
                     target.map(|size| viewport_rect(&camera, transform.position(), &size, &ppu)),
                 )

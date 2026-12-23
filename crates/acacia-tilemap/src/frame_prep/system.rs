@@ -227,7 +227,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         return;
     };
     let viewport = camera_viewport(world, camera);
-    let culling_mask = camera.camera.culling_mask();
+    let culling_mask = camera.camera.culling_mask().value();
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)

@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use acacia_app::RenderLayerMask;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use glam::Mat4;
@@ -18,20 +19,20 @@ pub type KindCuller = fn(&World, &CullingParams) -> Vec<Entity>;
 pub struct CullingParams {
     view_matrix: Mat4,
     projection_matrix: Mat4,
-    culling_mask: u32,
+    culling_mask: RenderLayerMask,
     kind: Option<CameraSourceKind>,
     camera_entity: Option<Entity>,
 }
 
 impl CullingParams {
     /// Construct culling parameters for `view_matrix` and `projection_matrix`
-    /// with all render layers enabled (`u32::MAX`) and all registered camera
+    /// with all render layers enabled ([`RenderLayerMask::ALL`]) and all registered camera
     /// kinds included.
     pub const fn new(view_matrix: Mat4, projection_matrix: Mat4) -> Self {
         Self {
             view_matrix,
             projection_matrix,
-            culling_mask: u32::MAX,
+            culling_mask: RenderLayerMask::ALL,
             kind: None,
             camera_entity: None,
         }
@@ -39,7 +40,7 @@ impl CullingParams {
 
     /// Restrict culling to entities whose [`acacia_ecs::RenderLayers`] intersect `culling_mask`.
     #[must_use]
-    pub const fn with_culling_mask(mut self, culling_mask: u32) -> Self {
+    pub const fn with_culling_mask(mut self, culling_mask: RenderLayerMask) -> Self {
         self.culling_mask = culling_mask;
         self
     }
@@ -69,7 +70,7 @@ impl CullingParams {
     }
 
     /// Render layer bitmask tested against each entity's `RenderLayers`.
-    pub const fn culling_mask(&self) -> u32 {
+    pub const fn culling_mask(&self) -> RenderLayerMask {
         self.culling_mask
     }
 
@@ -93,7 +94,7 @@ pub struct CullingResults {
     visible_entities: Vec<Entity>,
     visible_set: HashSet<Entity>,
     visible_indices: HashSet<u32>,
-    culling_mask: u32,
+    culling_mask: RenderLayerMask,
     view_matrix: Mat4,
     projection_matrix: Mat4,
 }
@@ -124,7 +125,7 @@ impl CullingResults {
     }
 
     /// Layer mask used when these results were produced.
-    pub const fn culling_mask(&self) -> u32 {
+    pub const fn culling_mask(&self) -> RenderLayerMask {
         self.culling_mask
     }
 
@@ -154,7 +155,7 @@ pub fn culling_results_from_visible(entities: Vec<Entity>, params: &CullingParam
 /// fields (used by engine cullers and FFI marshaling).
 pub fn culling_results_from_raw(
     mut entities: Vec<Entity>,
-    culling_mask: u32,
+    culling_mask: RenderLayerMask,
     view_matrix: Mat4,
     projection_matrix: Mat4,
 ) -> CullingResults {

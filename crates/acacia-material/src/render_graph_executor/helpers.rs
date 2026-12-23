@@ -178,7 +178,7 @@ pub(super) fn matches_culling_filter(
     {
         return false;
     }
-    let effective_mask = culling_mask.or_else(|| culling_results.map(CullingResults::culling_mask));
+    let effective_mask = culling_mask.or_else(|| culling_results.map(|results| results.culling_mask().value()));
     matches_culling_mask(table, slot, effective_mask)
 }
 

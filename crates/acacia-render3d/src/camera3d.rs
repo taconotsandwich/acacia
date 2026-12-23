@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_app::Time;
+use acacia_app::{RenderLayerMask, Time};
 use acacia_core::{Entity, Frustum};
 use acacia_ecs::{Active, Component, Resource, World, WorldTransform3D};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
@@ -357,17 +357,17 @@ impl Camera3D {
         self
     }
 
-    pub const fn culling_mask(&self) -> u32 {
-        self.culling_mask
+    pub const fn culling_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.culling_mask)
     }
 
-    pub fn set_culling_mask(&mut self, culling_mask: u32) {
-        self.culling_mask = culling_mask;
+    pub fn set_culling_mask(&mut self, culling_mask: RenderLayerMask) {
+        self.culling_mask = culling_mask.value();
     }
 
     #[must_use]
-    pub const fn with_culling_mask(mut self, culling_mask: u32) -> Self {
-        self.culling_mask = culling_mask;
+    pub const fn with_culling_mask(mut self, culling_mask: RenderLayerMask) -> Self {
+        self.culling_mask = culling_mask.value();
         self
     }
 

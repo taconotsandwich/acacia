@@ -3,6 +3,7 @@
 //! `Camera2D` is a camera of its own; it does not require or mirror a
 //! `Camera3D` component.
 
+use acacia_app::RenderLayerMask;
 use acacia_core::{Entity, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
@@ -143,17 +144,17 @@ impl Camera2D {
         self
     }
 
-    pub const fn culling_mask(&self) -> u32 {
-        self.culling_mask
+    pub const fn culling_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.culling_mask)
     }
 
-    pub fn set_culling_mask(&mut self, culling_mask: u32) {
-        self.culling_mask = culling_mask;
+    pub fn set_culling_mask(&mut self, culling_mask: RenderLayerMask) {
+        self.culling_mask = culling_mask.value();
     }
 
     #[must_use]
-    pub const fn with_culling_mask(mut self, culling_mask: u32) -> Self {
-        self.culling_mask = culling_mask;
+    pub const fn with_culling_mask(mut self, culling_mask: RenderLayerMask) -> Self {
+        self.culling_mask = culling_mask.value();
         self
     }
 

@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -524,7 +525,7 @@ impl<'a> GizmoCommandDecoder<'a> {
         let duration_secs = self.read_f32()?;
         let occluded_alpha = self.read_f32()?;
         let group = GizmoGroup(self.read_u16()?);
-        let layer_mask = self.read_u32()?;
+        let layer_mask = RenderLayerMask::new(self.read_u32()?);
 
         let depth_mode = crate::engine::depth_mode_from_raw(depth_tag, occluded_alpha)
             .ok_or(GizmoCodecError::InvalidEnumTag("depth_mode", depth_tag))?;

@@ -294,16 +294,16 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
         .and_then(|entity| world.query_one::<&Camera3D, Active, ()>(entity))
-        .map(|camera| camera.get().culling_mask())
+        .map(|camera| camera.get().culling_mask().value())
         .unwrap_or(u32::MAX);
 
     world.query_each::<(Entity, &Decal, Option<&RenderLayers>, &WorldTransform3D), Active, ()>(
         |(entity, decal, layers, transform)| {
-            if decal.layer_mask() == 0 {
+            if decal.layer_mask().value() == 0 {
                 return;
             }
             let entity_layers = layers.copied().unwrap_or_default();
-            if !entity_layers.intersects(decal.layer_mask()) || !entity_layers.intersects(camera_culling_mask) {
+            if !entity_layers.intersects(decal.layer_mask().value()) || !entity_layers.intersects(camera_culling_mask) {
                 return;
             }
             let channel_bits = decal.channels().bits();

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color, Entity, MaterialPipelineKind};
 use acacia_ecs::World;
 use acacia_gpu::{GpuBindGroupId, GpuBufferId};
@@ -88,7 +89,7 @@ fn default_opaque_predicate_distinguishes_fast_and_custom_renderer_lists() {
         &RendererListDesc::new(MaterialPassTag::OPAQUE).with_sort_criteria(RenderSortCriteria::BackToFront)
     ));
     assert!(!is_default_opaque_list(
-        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_culling_mask(0b11)
+        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_culling_mask(RenderLayerMask::new(0b11))
     ));
     assert!(!is_default_opaque_list(
         &RendererListDesc::new(MaterialPassTag::OPAQUE).with_override_material(AssetId::new())
@@ -218,11 +219,11 @@ fn custom_pass_tag_draws_route_to_authored_custom_and_respect_culling_and_sortin
 
     let only_entity_1 = culling_results_from_visible(
         vec![Entity::new(1, 1)],
-        &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(0b01),
+        &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(RenderLayerMask::new(0b01)),
     );
     let only_entity_2 = culling_results_from_visible(
         vec![Entity::new(2, 1)],
-        &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(0b11),
+        &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(RenderLayerMask::new(0b11)),
     );
     let mut culled_in: Vec<GeometryCandidate> = Vec::new();
     collect_override_candidates(

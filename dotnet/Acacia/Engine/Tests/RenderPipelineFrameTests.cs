@@ -207,7 +207,7 @@ public sealed class RenderPipelineFrameTests
 
         var cullingParams = new CullingParams(Matrix4x4.Identity, Matrix4x4.Identity)
         {
-            CullingMask = 0b0101u,
+            CullingMask = new RenderLayerMask(0b0101u),
             Kind = CameraSourceKind.Camera3D,
             CameraEntity = new Entity((1ul << 32) | 1u),
         };
@@ -218,7 +218,7 @@ public sealed class RenderPipelineFrameTests
         Assert.Equal([visible], results.VisibleEntities);
         Assert.True(results.IsVisible(visible));
         Assert.False(results.IsVisible(hidden));
-        Assert.Equal(0b0101u, results.CullingMask);
+        Assert.Equal(new RenderLayerMask(0b0101u), results.CullingMask);
         Assert.Equal(Matrix4x4.Identity, results.ViewMatrix);
         Assert.Equal(Matrix4x4.Identity, results.ProjectionMatrix);
 

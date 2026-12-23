@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
 use acacia_core::{Aabb3D, AssetId, Color, ShaderBackend};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat, TextureStore};
@@ -113,7 +113,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         main_cam,
         Camera3D::default()
             .with_priority(10)
-            .with_culling_mask(1)
+            .with_culling_mask(RenderLayerMask::new(1))
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color([0.0, 0.0, 0.0, 1.0])
             .with_projection_type(ProjectionType::Orthographic {
@@ -141,7 +141,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         .expect("extra camera render texture");
     let extra_camera_cfg = Camera3D::default()
         .with_priority(0)
-        .with_culling_mask((1 << 1) | (1 << 2))
+        .with_culling_mask(RenderLayerMask::new((1 << 1) | (1 << 2)))
         .with_target_texture(extra_rt.value())
         .with_clear_mode(CameraClearMode::SolidColor)
         .with_clear_color([0.0, 0.0, 0.0, 1.0])
@@ -211,7 +211,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     // CPU reference visibility for extra camera.
     let extra_frustum = extra_camera_cfg.frustum(&extra_transform);
     let cpu_visible = |pos: Vec3, layer: u32| {
-        RenderLayers(1 << layer).intersects(extra_camera_cfg.culling_mask())
+        RenderLayers(1 << layer).intersects(extra_camera_cfg.culling_mask().value())
             && extra_frustum.contains_sphere(pos, mesh_radius)
     };
     assert!(cpu_visible(Vec3::new(-2.0, 0.0, 0.0), 1));

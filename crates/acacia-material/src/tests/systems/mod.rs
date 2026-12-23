@@ -1,5 +1,6 @@
 use super::*;
 mod fixtures;
+use acacia_app::RenderLayerMask;
 use acacia_ecs::World;
 use acacia_render::camera::{CameraViewport, CameraViewportPixels};
 use acacia_render::engine::RhiRenderGraph;
@@ -320,7 +321,7 @@ fn camera_output_viewport_uses_physical_target_size() {
         pre_exposure: 1.0,
         target_texture: None,
         renderer: None,
-        culling_mask: u32::MAX,
+        culling_mask: RenderLayerMask::ALL,
     };
 
     let output = settings.render_output(None, true, None);

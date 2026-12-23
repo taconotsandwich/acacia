@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
 use acacia_core::{Aabb3D, AssetId, Entity, ShaderBackend};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -98,7 +98,7 @@ fn culled_batch_issues_no_draw() {
         .world
         .get_component_mut::<Camera3D>(scene.camera)
         .unwrap()
-        .set_culling_mask(2);
+        .set_culling_mask(RenderLayerMask::new(2));
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().unlit.is_empty());
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);

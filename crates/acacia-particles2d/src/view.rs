@@ -44,7 +44,7 @@ pub(crate) fn register(world: &mut World) {
 
 pub(crate) fn camera_mask(world: &World) -> u32 {
     active_camera(world)
-        .map(|(camera, _)| camera.culling_mask())
+        .map(|(camera, _)| camera.culling_mask().value())
         .or_else(|| world.get_resource::<acacia_render::CurrentRenderCamera>().map(|_| 0))
         .unwrap_or(u32::MAX)
 }

@@ -1,6 +1,6 @@
 mod support;
 
-use acacia_app::FrameExecution;
+use acacia_app::{FrameExecution, RenderLayerMask};
 use acacia_core::Color;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat};
@@ -71,7 +71,7 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
             near: 0.1,
             far: 30.0,
         })
-        .with_culling_mask(1);
+        .with_culling_mask(RenderLayerMask::new(1));
     let pos_z_tf = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, 12.0),
         Quat::from_rotation_y(std::f32::consts::PI),
@@ -256,7 +256,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
                 near: 0.1,
                 far: 30.0,
             })
-            .with_culling_mask(culling_mask)
+            .with_culling_mask(RenderLayerMask::new(culling_mask))
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color([0.0, 0.0, 0.0, 1.0])
     };
@@ -305,7 +305,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
                     near: 0.1,
                     far: 40.0,
                 })
-                .with_culling_mask(0b111),
+                .with_culling_mask(RenderLayerMask::new(0b111)),
             angled_tf,
         ),
     ];
@@ -399,7 +399,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         })
         .with_clear_mode(CameraClearMode::SolidColor)
         .with_clear_color([0.0, 0.0, 0.0, 1.0])
-        .with_culling_mask(1);
+        .with_culling_mask(RenderLayerMask::new(1));
     *scene
         .app
         .world
@@ -432,7 +432,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
             })
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color([0.0, 0.0, 0.0, 1.0])
-            .with_culling_mask(1),
+            .with_culling_mask(RenderLayerMask::new(1)),
     );
     scene.app.world.add_component(
         extra_cam,
@@ -482,7 +482,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         .world
         .get_component_mut::<Camera3D>(tie_scene.camera)
         .unwrap()
-        .set_culling_mask(8);
+        .set_culling_mask(RenderLayerMask::new(8));
     let empty_px = tie_scene.render_center_pixel(&gpu);
     assert_eq!(empty_px, [0, 0, 0, 255]);
     assert!(tie_scene.app.world.resource::<DrawLists>().transparent.is_empty());
@@ -539,7 +539,7 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
         })
         .with_clear_mode(CameraClearMode::SolidColor)
         .with_clear_color([0.0, 0.0, 0.0, 1.0])
-        .with_culling_mask(1);
+        .with_culling_mask(RenderLayerMask::new(1));
     let px = scene.render_center_pixel(&gpu);
     assert!(
         px[1] > px[0] + 15,
@@ -558,7 +558,7 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
             near: 0.1,
             far: 30.0,
         })
-        .with_culling_mask(1);
+        .with_culling_mask(RenderLayerMask::new(1));
     let rb = readback_transparent_graph(&gpu, &mut scene.app.world, 24, 528);
     assert_eq!(rb.args.iter().take(22).map(|a| a.instance_count).sum::<u32>(), 0);
     let red_group = rb.args[22];

@@ -33,7 +33,7 @@ fn spawn_decal_at(world: &mut World, position: Vec3, priority: i32, channels: De
         Decal::default()
             .with_material(AssetId::new())
             .with_priority(priority)
-            .with_layer_mask(u32::MAX)
+            .with_layer_mask(acacia_app::RenderLayerMask::ALL)
             .with_channels(channels),
     );
     entity.index()

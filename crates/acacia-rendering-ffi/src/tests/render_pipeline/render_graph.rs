@@ -69,7 +69,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
             width: 0.5,
             height: 0.6,
         })
-        .with_culling_mask(0x00FF)
+        .with_culling_mask(0x00FF.into())
         .with_is_capture(true)
         .with_clear_mode(CameraClearMode::SolidColor)
         .with_renderer(Some(renderer_id));

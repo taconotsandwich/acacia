@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color};
 use acacia_gpu::{GpuTextureId, TextureFormat};
 use acacia_rhi::LoadOp;
@@ -341,7 +342,7 @@ fn descriptors_context_and_engine_conversions() {
 
     let list = RendererListDesc::new(MaterialPassTag::OPAQUE)
         .with_sort_criteria(RenderSortCriteria::FrontToBack)
-        .with_culling_mask(0b101)
+        .with_culling_mask(RenderLayerMask::new(0b101))
         .with_override_material(AssetId::new())
         .with_override_material_pass_index(1)
         .with_override_state(state)
@@ -349,7 +350,7 @@ fn descriptors_context_and_engine_conversions() {
         .with_projection_matrix(Mat4::IDENTITY);
     assert_eq!(list.pass_tag(), &MaterialPassTag::OPAQUE);
     assert_eq!(list.sort_criteria(), RenderSortCriteria::FrontToBack);
-    assert_eq!(list.culling_mask(), Some(0b101));
+    assert_eq!(list.culling_mask(), Some(RenderLayerMask::new(0b101)));
     assert_eq!(list.override_material_pass_index(), 1);
 
     let draw = DrawMeshDesc::new(AssetId::new(), AssetId::new(), Mat4::IDENTITY)

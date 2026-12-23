@@ -243,7 +243,7 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .set_culling_mask(RenderLayers::DEFAULT.0);
+        .set_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0));
     check(&mut app, "a Camera3D seeing the default layer alone", Pixel::Reddish);
 
     let camera2d = app.world.spawn();
@@ -254,14 +254,14 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
             .with_viewport(CameraViewport::FULL)
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_background_color(TEAL)
-            .with_culling_mask(RenderLayers::DEFAULT.0),
+            .with_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0)),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     check(&mut app, "a Camera2D seeing the default layer alone", TEAL_PIXEL);
     app.world
         .get_component_mut::<Camera2D>(camera2d)
         .unwrap()
-        .set_culling_mask(1 << 3);
+        .set_culling_mask(acacia_app::RenderLayerMask::new(1 << 3));
     check(&mut app, "a Camera2D seeing layer 3", Pixel::Greenish);
     assert!(failures.is_empty(), "{}", failures.join("; "));
 }
@@ -285,7 +285,7 @@ fn a_world_canvas_draws_in_the_viewport_of_a_camera2d() {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .set_culling_mask(RenderLayers::DEFAULT.0);
+        .set_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0));
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
@@ -431,7 +431,7 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
     app.world.resource_mut::<UIWorldSpaceDrawList>().entries[0].entity = canvas;
     {
         let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-        camera.set_culling_mask(RenderLayers::DEFAULT.0);
+        camera.set_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0));
         camera.set_viewport(CameraViewport {
             width: 0.5,
             ..CameraViewport::FULL
@@ -480,7 +480,7 @@ fn a_camera2d_chain_created_after_ui_gets_its_world_canvas() {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .set_culling_mask(0);
+        .set_culling_mask(acacia_app::RenderLayerMask::new(0));
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,

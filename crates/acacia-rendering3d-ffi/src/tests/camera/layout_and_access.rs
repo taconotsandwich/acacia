@@ -339,7 +339,7 @@
                 let camera = world
                     .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
                     .unwrap();
-                assert_eq!(camera.culling_mask(), 0b1010);
+                assert_eq!(camera.culling_mask(), acacia_app::RenderLayerMask::new(0b1010));
             });
         })
         .expect("no world is bound");

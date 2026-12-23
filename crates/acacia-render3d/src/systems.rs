@@ -131,7 +131,7 @@ pub fn frustum_cull_system(
 /// Perform 3D frustum and render-layer visibility culling against `world` for
 /// script [`CullingParams`].
 pub fn cull_3d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
-    let culling_mask = params.culling_mask();
+    let culling_mask = params.culling_mask().value();
     if culling_mask == 0 || !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
         return Vec::new();
     }

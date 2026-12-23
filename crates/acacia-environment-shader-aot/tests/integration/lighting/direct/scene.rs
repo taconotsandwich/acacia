@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 use std::fmt;
 use std::sync::Arc;
 
-use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_app::{App, DefaultPlugins, FrameExecution, RenderLayerMask};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice, TextureStore};
@@ -300,7 +300,7 @@ impl LitScene {
             .world
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
-            .set_culling_mask(culling_mask);
+            .set_culling_mask(RenderLayerMask::new(culling_mask));
         let wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
         *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
     }

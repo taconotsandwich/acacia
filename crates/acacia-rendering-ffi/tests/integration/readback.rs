@@ -380,7 +380,7 @@ fn frame_cull_and_pipeline_events_c_abi_round_trip() {
     let (mut world, target) = setup_frame_world(gpu, FrameTargetKind::Test);
 
     fn mock_culler(_: &World, params: &CullingParams) -> Vec<Entity> {
-        if params.culling_mask() & 0b01 != 0 {
+        if params.culling_mask().value() & 0b01 != 0 {
             vec![Entity::new(501, 2), Entity::new(502, 1)]
         } else {
             Vec::new()

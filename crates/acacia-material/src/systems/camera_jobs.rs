@@ -12,7 +12,7 @@ pub(super) struct ActiveCameraSettings {
     pub(super) pre_exposure: f32,
     pub(super) target_texture: Option<u64>,
     pub(super) renderer: Option<acacia_core::AssetId>,
-    pub(super) culling_mask: u32,
+    pub(super) culling_mask: acacia_app::RenderLayerMask,
 }
 
 #[derive(Clone)]
@@ -150,7 +150,7 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
         pre_exposure: 1.0,
         target_texture: None,
         renderer: None,
-        culling_mask: u32::MAX,
+        culling_mask: acacia_app::RenderLayerMask::ALL,
     })
 }
 
