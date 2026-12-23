@@ -167,6 +167,62 @@ dependencies = []
 }
 
 #[test]
+fn cmd_pkg_remove_refuses_a_bad_name_and_leaves_both_files_as_they_were() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = create_test_project(
+        dir.path(),
+        r#"[packages]
+".." = { path = "../dotdot" }
+leaf = { path = "../leaf" }
+"#,
+    );
+    let lockfile = format!(
+        r#"# Not in the form Lockfile::to_toml writes, so any rewrite shows.
+version = {LOCKFILE_VERSION}
+
+[[package]]
+name = "leaf"
+version = "1.0.0"
+source = "src"
+commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+dependencies = []
+"#,
+        LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
+    );
+    std::fs::write(project_dir.join("packages.lock"), &lockfile).unwrap();
+    let manifest = std::fs::read(project_dir.join("acacia.toml")).unwrap();
+    let victim = project_dir.join("caches/victim");
+    std::fs::create_dir_all(&victim).unwrap();
+    std::fs::write(victim.join("kept.txt"), "kept").unwrap();
+
+    for name in ["..", "../victim", victim.to_str().unwrap(), ".hidden", "nul"] {
+        let result = cmd_pkg_remove(&project_dir, name);
+        assert!(
+            matches!(
+                &result,
+                Err(CliError::InvalidPackageName { kind: "package name", name: refused, .. }) if refused == name
+            ),
+            "{name}: {result:?}"
+        );
+        assert_eq!(
+            std::fs::read(project_dir.join("acacia.toml")).unwrap(),
+            manifest,
+            "{name}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("packages.lock")).unwrap(),
+            lockfile,
+            "{name}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(victim.join("kept.txt")).unwrap(),
+            "kept",
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn scaffold_gitignore_includes_packages() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("gitignore-test");

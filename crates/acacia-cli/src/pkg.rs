@@ -204,6 +204,13 @@ fn add(
 
 fn remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_remove", package = name).entered();
+    // The name comes from the route's caller: refuse one that is no package
+    // name before either file is rewritten.
+    acacia_pkg::manifest::validate_package_name(name).map_err(|source| CliError::InvalidPackageName {
+        kind: "package name",
+        name: name.to_string(),
+        source,
+    })?;
     // Check if any other package depends on this one
     let lockfile_path = project_dir.join("packages.lock");
     if lockfile_path.exists() {
