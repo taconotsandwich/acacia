@@ -107,10 +107,10 @@ Package: `acacia-editor`. Zone: tooling.
     undo step that preserves the multi-selection. Custom component editors and field drawers that
     support multi-edit get a section listing every selected node; the others get none, and their rows
     stay read-only under multi-selection.
-11. Play starts a plan: the editor's own, the project's or a package's `PlayPreset`, and the first of
-    them to use a name has it. A plan is refused before any of its games starts. A game that refers to
-    a published value starts in the step that finds it, and 30 seconds of unpaused Play without it end
-    Play. The chosen plan and the presets' numbers are the editor's own state for the project.
+11. Play starts a plan: the editor's, the project's or the `PlayPreset` of a package the project
+    enables; the first to use a name has it. A plan is refused before any of its games starts. A game
+    that refers to a published value starts in the step that finds it, and 30 seconds of unpaused
+    Play without it end Play. The choice and the presets' numbers are editor state for the project.
 
 ## Dependencies
 

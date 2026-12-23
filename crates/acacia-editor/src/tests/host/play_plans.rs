@@ -2,6 +2,7 @@
 //! this crate's tests register.
 
 use acacia_asset::RuntimeRole;
+use acacia_project::manifest::engine_packages_manifest_bytes;
 use acacia_project::play_plan::{InstanceSpec, InstanceTarget, PlayPlan};
 
 use crate::package::{PlayPreset, PresetCount, PresetCounts};
@@ -10,9 +11,10 @@ use crate::session::CLIENT_PLAN;
 use super::*;
 
 /// A preset with a number of every kind. Its clients are given the name of
-/// the project's folder, and its bots refer to its server.
+/// the project's folder, and its bots refer to its server. A project has its
+/// package from its own list or from `acacia-http-server`, which requires it.
 pub(crate) const MATCH: PlayPreset = PlayPreset {
-    package: "acacia-match-test",
+    package: "acacia-http",
     name: "match",
     counts: PresetCounts {
         servers: PresetCount { default: 0, limit: 1 },
@@ -24,7 +26,7 @@ pub(crate) const MATCH: PlayPreset = PlayPreset {
 
 /// A preset with the name of the editor's own plan.
 pub(crate) const NAMESAKE: PlayPreset = PlayPreset {
-    package: "acacia-namesake-test",
+    package: MATCH.package,
     name: CLIENT_PLAN,
     counts: MATCH.counts,
     plan: match_plan,
@@ -74,7 +76,8 @@ const PLANS: &str = "Acacia.Editor.Session.Play.Plans";
 const CHOOSE: &str = "Acacia.Editor.Session.Play.ChoosePlan";
 const ENTER: &str = "Acacia.Editor.Session.Application.EnterPlayMode";
 
-/// A project whose plan "solo" starts one game, "one".
+/// A project whose plan "solo" starts one game, "one", and which enables the
+/// package of the presets.
 fn project() -> (tempfile::TempDir, EditorFixture) {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
@@ -82,8 +85,10 @@ fn project() -> (tempfile::TempDir, EditorFixture) {
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     session.install_play_backend(LogPlayBackend::new(Vec::new())).unwrap();
     let manifest = project_dir.join("acacia.toml");
-    let text = std::fs::read_to_string(&manifest).unwrap();
-    std::fs::write(&manifest, format!("{text}\n[[plans.solo.instance]]\nname = \"one\"\n")).unwrap();
+    let text = std::fs::read(&manifest).unwrap();
+    let mut text = engine_packages_manifest_bytes(&project_dir, &text, &[MATCH.package.to_owned()]).unwrap();
+    text.extend(b"\n[[plans.solo.instance]]\nname = \"one\"\n");
+    std::fs::write(&manifest, text).unwrap();
     (temp, EditorFixture::with_session(session))
 }
 
@@ -117,7 +122,7 @@ fn the_plans_route_lists_every_plan_with_its_source_and_numbers() {
             {
                 "name": "match",
                 "source": "package",
-                "package": "acacia-match-test",
+                "package": "acacia-http",
                 "chosen": false,
                 "counts": {
                     "servers": { "value": 0, "default": 0, "limit": 1 },

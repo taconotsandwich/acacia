@@ -270,6 +270,8 @@ pub type MakePresetPlan = fn(&Path, PresetCounts<u16>) -> Result<PlayPlan, Box<d
 /// A plan a package makes for a project that wrote none, from the numbers
 /// the user sets in the editor.
 pub struct PlayPreset {
+    /// Play offers the plan only in projects that enable this package, or one
+    /// that requires it.
     pub package: &'static str,
     /// The name of the plan. A plan of the project with the same name takes
     /// its place.

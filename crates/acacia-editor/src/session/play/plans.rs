@@ -97,7 +97,8 @@ impl OfferedPlan {
 
 impl EditorSession {
     /// The plans Play can start: the editor's own, the project's by name, and
-    /// those of the packages. A name two of them use belongs to the first.
+    /// those of the packages the project enables. A name two of them use
+    /// belongs to the first.
     pub fn play_plans(&self) -> Result<Vec<PlayPlanOption>, SessionPlanError> {
         let plans = self.offered_plans()?;
         let chosen = self.play.plan_choice.plan();
@@ -214,14 +215,18 @@ impl EditorSession {
 
     fn offered_plans(&self) -> Result<Vec<OfferedPlan>, SessionPlanError> {
         let mut plans = vec![OfferedPlan::Client];
-        let project = project_plans(Path::new(self.project_path()))?;
+        let Some(manifest) = project_manifest(Path::new(self.project_path()))? else {
+            return Ok(plans);
+        };
+        let packages = manifest.resolve_engine_packages().map_err(unreadable_manifest)?;
         plans.extend(
-            project
+            manifest
+                .plans
                 .into_iter()
                 .map(|(name, plan)| OfferedPlan::Project { name, plan }),
         );
         for preset in crate::package::play_presets() {
-            if !plans.iter().any(|plan| plan.name() == preset.name) {
+            if packages.contains(preset.package) && !plans.iter().any(|plan| plan.name() == preset.name) {
                 plans.push(OfferedPlan::Preset(preset));
             }
         }
@@ -330,17 +335,21 @@ fn client_plan() -> PlayPlan {
     }
 }
 
-/// The plans of the project at `project_root`. There is none without an
+/// The manifest of the project at `project_root`. There is none without an
 /// `acacia.toml`.
-fn project_plans(project_root: &Path) -> Result<BTreeMap<String, PlayPlan>, SessionPlanError> {
+fn project_manifest(project_root: &Path) -> Result<Option<ProjectManifest>, SessionPlanError> {
     if project_root.as_os_str().is_empty() {
-        return Ok(BTreeMap::new());
+        return Ok(None);
     }
     match ProjectManifest::load(project_root) {
-        Ok(manifest) => Ok(manifest.plans),
-        Err(ManifestError::NotFound(_)) => Ok(BTreeMap::new()),
-        Err(error) => Err(SessionPlanError::Manifest(Box::new(error))),
+        Ok(manifest) => Ok(Some(manifest)),
+        Err(ManifestError::NotFound(_)) => Ok(None),
+        Err(error) => Err(unreadable_manifest(error)),
     }
+}
+
+fn unreadable_manifest(error: ManifestError) -> SessionPlanError {
+    SessionPlanError::Manifest(Box::new(error))
 }
 
 fn find_plan(plans: Vec<OfferedPlan>, name: &str) -> Result<OfferedPlan, SessionPlanError> {
