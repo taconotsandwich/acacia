@@ -18,6 +18,9 @@ fn registry_skips_device_refresh_when_descriptors_are_unchanged() {
 enum HapticsCall {
     Start(InputDeviceId, f32, f32, f32),
     Stop(InputDeviceId),
+    Triggers(InputDeviceId, f32, f32, f32),
+    Effect(InputDeviceId, GamepadTrigger, InputTriggerEffect),
+    LightBar(InputDeviceId, acacia_core::Color),
 }
 
 struct RumbleProvider {
@@ -46,6 +49,21 @@ impl InputProvider for RumbleProvider {
     fn stop_haptics(&mut self, device: InputDeviceId) {
         self.calls.lock().unwrap().push(HapticsCall::Stop(device));
     }
+    fn set_trigger_haptics(&mut self, device: InputDeviceId, left: f32, right: f32, duration: f32) {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(HapticsCall::Triggers(device, left, right, duration));
+    }
+    fn set_trigger_effect(&mut self, device: InputDeviceId, trigger: GamepadTrigger, effect: InputTriggerEffect) {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(HapticsCall::Effect(device, trigger, effect));
+    }
+    fn set_light_bar_color(&mut self, device: InputDeviceId, color: acacia_core::Color) {
+        self.calls.lock().unwrap().push(HapticsCall::LightBar(device, color));
+    }
 }
 
 #[test]
@@ -65,16 +83,28 @@ fn haptics_are_routed_only_to_the_provider_that_owns_the_pad() {
             calls,
         }));
     }
-    registry.set_haptics(InputDeviceId(20), 0.25, 0.75, 0.5);
-    registry.stop_haptics(InputDeviceId(20));
-    registry.set_haptics(InputDeviceId(99), 1.0, 1.0, 1.0);
-    registry.stop_haptics(InputDeviceId(99));
+    let effect = InputTriggerEffect::Resistance {
+        start: 0.25,
+        strength: 0.5,
+    };
+    let color = acacia_core::Color::new(0.0, 0.5, 1.0, 1.0);
+    for device in [InputDeviceId(20), InputDeviceId(99)] {
+        registry.set_haptics(device, 0.25, 0.75, 0.5);
+        registry.stop_haptics(device);
+        registry.set_trigger_haptics(device, 0.5, 1.0, 0.25);
+        registry.set_trigger_effect(device, GamepadTrigger::Right, effect);
+        registry.set_light_bar_color(device, color);
+    }
     assert!(first.lock().unwrap().is_empty());
+    let device = InputDeviceId(20);
     assert_eq!(
         *second.lock().unwrap(),
         [
-            HapticsCall::Start(InputDeviceId(20), 0.25, 0.75, 0.5),
-            HapticsCall::Stop(InputDeviceId(20))
+            HapticsCall::Start(device, 0.25, 0.75, 0.5),
+            HapticsCall::Stop(device),
+            HapticsCall::Triggers(device, 0.5, 1.0, 0.25),
+            HapticsCall::Effect(device, GamepadTrigger::Right, effect),
+            HapticsCall::LightBar(device, color),
         ]
     );
 }

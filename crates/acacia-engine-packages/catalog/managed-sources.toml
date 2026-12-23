@@ -1460,6 +1460,7 @@ files = [
   "Input/InputSettingsAsset.cs",
   "CompilerServices/InputStepSamples.cs",
   "NativeMethods.InputTestHelpers.cs",
+  "Input/InputTriggerEffect.cs",
   "Input/InputUsage.cs",
   "Input/InputUsages.cs",
   "Input/InputUser.cs",

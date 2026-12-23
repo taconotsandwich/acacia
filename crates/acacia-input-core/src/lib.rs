@@ -23,6 +23,6 @@ pub use provider::{
 pub use raw::Key;
 pub use types::{
     AccessibilityMode, ActionPhase, ActionType, ActionValueParts, CustomValueActuation, CustomValueActuationMode,
-    CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, InputControlBindingKind, InputValue,
-    InputValueKind, custom_value_schema_hash, custom_value_type_id,
+    CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, GamepadTrigger, InputControlBindingKind,
+    InputTriggerEffect, InputValue, InputValueKind, custom_value_schema_hash, custom_value_type_id,
 };

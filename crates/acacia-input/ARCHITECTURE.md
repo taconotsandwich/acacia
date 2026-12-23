@@ -64,7 +64,8 @@ providers out of `PendingInputProviders`, then `poll_tick`:
    events, and drops events from devices no provider lists.
 3. Detects each user's scheme and active maps, applies each event to its
    device, folds devices into `raw_state` and samples user bindings.
-4. Completes each user's frame: interactions, phases, the intent log.
+4. Completes each user's frame: interactions, phases, the intent log; then
+   plays each user's motor curves into their devices' rumble.
 
 Then it runs gameplay gestures (when UI has not claimed pointer gestures),
 publishes engine events, resolves window cursors into `CursorState` when
@@ -111,7 +112,7 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
   vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins,
   resources and engine events; `acacia-binary` for settings values;
   `acacia-input-macros`, `toml` and `acacia-curve` (the `Curve` processor's
-  response curve) under `action-maps`; `gilrs` under `gilrs`.
+  response curve, motor curves) under `action-maps`; `gilrs` under `gilrs`.
 - Must not depend on `acacia-window`, `acacia-ui-api`, `acacia-ui`,
   `acacia-input-ffi` or `acacia-input-editor`, which depend on it.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-window`
@@ -139,8 +140,7 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
   `test-support`.
 - `tests/controls_diagnostics.rs` is a trybuild compile-fail test on
   `tests/fixtures/controls/`.
-- Steps: `breadth.acacia-input` (`authoring`, `test-support`),
-  `quality.input-controls-diagnostics`.
+- Steps: `breadth.acacia-input` (`authoring`, `test-support`), `quality.input-controls-diagnostics`.
 
 ## Entry points
 

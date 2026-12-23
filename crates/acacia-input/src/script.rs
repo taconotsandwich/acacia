@@ -60,8 +60,8 @@ pub use crate::rebind::{InputBindingOverrides, InputRebindStatus};
 pub use crate::text_session::{TextInputError, TextInputOptions, TextInputSession};
 pub use crate::touchscreen::{Touch, Touchscreen, TouchscreenDevice};
 pub use acacia_input_core::script::{
-    ActionId, ActionPhase, ControlId, GamepadStick, InputControlBindingKind, InputDeviceId, InputUser, InputValue,
-    InputValueKind, Key, MapId, PlatformUserId, TouchPhase,
+    ActionId, ActionPhase, ControlId, GamepadStick, GamepadTrigger, InputControlBindingKind, InputDeviceId,
+    InputTriggerEffect, InputUser, InputValue, InputValueKind, Key, MapId, PlatformUserId, TouchPhase,
 };
 #[cfg(feature = "action-maps")]
 pub use acacia_input_macros::controls;

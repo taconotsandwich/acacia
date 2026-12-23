@@ -228,6 +228,26 @@ pub(crate) fn normalized_scalar_curve_from_ffi(
     pre_extrapolation: u8,
     post_extrapolation: u8,
 ) -> Result<Curve<f32>, StatusCode> {
+    scalar_curve_from_ffi_keys(keys, [interpolation, pre_extrapolation, post_extrapolation], true)
+}
+
+/// A scalar curve over any span of time read from C ABI keys and the bytes of
+/// its interpolation and extrapolations, as C# `Curve<float>` passes them.
+pub fn scalar_curve_from_ffi(
+    keys: &[FfiCurveKey],
+    interpolation: u8,
+    pre_extrapolation: u8,
+    post_extrapolation: u8,
+) -> Result<Curve<f32>, StatusCode> {
+    scalar_curve_from_ffi_keys(keys, [interpolation, pre_extrapolation, post_extrapolation], false)
+}
+
+fn scalar_curve_from_ffi_keys(
+    keys: &[FfiCurveKey],
+    modes: [u8; 3],
+    normalized: bool,
+) -> Result<Curve<f32>, StatusCode> {
+    let [interpolation, pre_extrapolation, post_extrapolation] = modes;
     let interpolation = decode_interpolation(interpolation)?;
     let pre_extrapolation = decode_extrapolation(pre_extrapolation)?;
     let post_extrapolation = decode_extrapolation(post_extrapolation)?;
@@ -235,7 +255,12 @@ pub(crate) fn normalized_scalar_curve_from_ffi(
         .iter()
         .map(|key| to_curve_key(key, unpack_float))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut curve = Curve::try_normalized(&keys, interpolation).map_err(curve_err)?;
+    let curve = if normalized {
+        Curve::try_normalized(&keys, interpolation)
+    } else {
+        Curve::try_new(&keys, interpolation)
+    };
+    let mut curve = curve.map_err(curve_err)?;
     curve.pre_extrapolation = pre_extrapolation;
     curve.post_extrapolation = post_extrapolation;
     Ok(curve)

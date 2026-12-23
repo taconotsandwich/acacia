@@ -2276,6 +2276,14 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_user_rumble();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_user_rumble_curves();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_user_rumble_triggers();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_user_set_light_bar_color();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_user_set_trigger_effect();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_user_stop_rumble();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_was_performed();
@@ -6507,6 +6515,14 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_user_platform_user as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_user_rumble as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_user_rumble_curves as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_user_rumble_triggers as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_user_set_light_bar_color as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_user_set_trigger_effect as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_user_stop_rumble as *const () as usize);
     #[cfg(feature = "acacia-input")]

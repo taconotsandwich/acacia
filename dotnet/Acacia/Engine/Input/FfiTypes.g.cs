@@ -25,6 +25,12 @@ public enum GamepadStick : byte
     Right = 1,
 }
 
+public enum GamepadTrigger : byte
+{
+    Left = 0,
+    Right = 1,
+}
+
 public enum GesturePhase : byte
 {
     Started = 0,

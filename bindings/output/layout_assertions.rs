@@ -997,6 +997,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiInputRebindState, status) == 0);
     assert!(std::mem::offset_of!(FfiInputRebindState, candidate) == 4);
     assert!(std::mem::offset_of!(FfiInputRebindState, swapped) == 8);
+    assert!(std::mem::size_of::<FfiInputTriggerEffect>() == 24);
+    assert!(std::mem::offset_of!(FfiInputTriggerEffect, kind) == 0);
+    assert!(std::mem::offset_of!(FfiInputTriggerEffect, start) == 4);
+    assert!(std::mem::offset_of!(FfiInputTriggerEffect, end) == 8);
+    assert!(std::mem::offset_of!(FfiInputTriggerEffect, strength) == 12);
+    assert!(std::mem::offset_of!(FfiInputTriggerEffect, amplitude) == 16);
+    assert!(std::mem::offset_of!(FfiInputTriggerEffect, frequency) == 20);
     assert!(std::mem::size_of::<FfiInputProviderRumble>() == 24);
     assert!(std::mem::offset_of!(FfiInputProviderRumble, device_id) == 0);
     assert!(std::mem::offset_of!(FfiInputProviderRumble, low) == 4);

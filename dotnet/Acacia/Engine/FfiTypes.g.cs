@@ -1802,6 +1802,17 @@ internal struct InputRebindState
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiInputTriggerEffect
+{
+    public byte Kind;
+    public float Start;
+    public float End;
+    public float Strength;
+    public float Amplitude;
+    public float Frequency;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct InputProviderRumble
 {
     public uint DeviceId;

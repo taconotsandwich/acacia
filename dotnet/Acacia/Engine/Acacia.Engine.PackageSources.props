@@ -1383,6 +1383,7 @@
     <Compile Include="Input/InputSettingsAsset.cs" />
     <Compile Include="CompilerServices/InputStepSamples.cs" />
     <Compile Include="NativeMethods.InputTestHelpers.cs" />
+    <Compile Include="Input/InputTriggerEffect.cs" />
     <Compile Include="Input/InputUsage.cs" />
     <Compile Include="Input/InputUsages.cs" />
     <Compile Include="Input/InputUser.cs" />

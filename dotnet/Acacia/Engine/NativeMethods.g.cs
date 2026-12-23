@@ -25779,6 +25779,90 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_rumble_triggers")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_user_rumble_triggers_native(int user_index, float left, float right, double duration);
+
+    internal static StatusCode acacia_input_user_rumble_triggers(int user_index, float left, float right, double duration)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_user_rumble_triggers_native(user_index, left, right, duration);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_user_rumble_triggers_native(user_index, left, right, duration);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_user_rumble_triggers", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_rumble_curves")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_user_rumble_curves_native(int user_index, IntPtr low_keys, uint low_count, byte low_interpolation, byte low_pre_extrapolation, byte low_post_extrapolation, IntPtr high_keys, uint high_count, byte high_interpolation, byte high_pre_extrapolation, byte high_post_extrapolation);
+
+    internal static StatusCode acacia_input_user_rumble_curves(int user_index, IntPtr low_keys, uint low_count, byte low_interpolation, byte low_pre_extrapolation, byte low_post_extrapolation, IntPtr high_keys, uint high_count, byte high_interpolation, byte high_pre_extrapolation, byte high_post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_user_rumble_curves_native(user_index, low_keys, low_count, low_interpolation, low_pre_extrapolation, low_post_extrapolation, high_keys, high_count, high_interpolation, high_pre_extrapolation, high_post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_user_rumble_curves_native(user_index, low_keys, low_count, low_interpolation, low_pre_extrapolation, low_post_extrapolation, high_keys, high_count, high_interpolation, high_pre_extrapolation, high_post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_user_rumble_curves", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_set_trigger_effect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_user_set_trigger_effect_native(int user_index, byte trigger, FfiInputTriggerEffect effect);
+
+    internal static StatusCode acacia_input_user_set_trigger_effect(int user_index, byte trigger, FfiInputTriggerEffect effect)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_user_set_trigger_effect_native(user_index, trigger, effect);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_user_set_trigger_effect_native(user_index, trigger, effect);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_user_set_trigger_effect", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_set_light_bar_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_user_set_light_bar_color_native(int user_index, float red, float green, float blue);
+
+    internal static StatusCode acacia_input_user_set_light_bar_color(int user_index, float red, float green, float blue)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_user_set_light_bar_color_native(user_index, red, green, blue);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_user_set_light_bar_color_native(user_index, red, green, blue);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_user_set_light_bar_color", __ffiStart);
+        }
+    }
+
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static unsafe partial ulong acacia_input_provider_create_native(byte resolution, delegate* unmanaged[Cdecl]<ulong, int, byte> panel);

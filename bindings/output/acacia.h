@@ -171,6 +171,7 @@ typedef struct acacia_input_binding_state acacia_input_binding_state;
 typedef struct acacia_input_override_summary acacia_input_override_summary;
 typedef struct acacia_input_binding_override_issue acacia_input_binding_override_issue;
 typedef struct acacia_input_rebind_state acacia_input_rebind_state;
+typedef struct acacia_input_trigger_effect acacia_input_trigger_effect;
 typedef struct acacia_input_provider_rumble acacia_input_provider_rumble;
 typedef struct acacia_fixed_action_sample acacia_fixed_action_sample;
 typedef struct acacia_input_touch acacia_input_touch;
@@ -386,6 +387,10 @@ typedef uint8_t acacia_input_blocking;
 typedef uint8_t acacia_gamepad_stick;
 #define ACACIA_GAMEPAD_STICK_LEFT 0
 #define ACACIA_GAMEPAD_STICK_RIGHT 1
+
+typedef uint8_t acacia_gamepad_trigger;
+#define ACACIA_GAMEPAD_TRIGGER_LEFT 0
+#define ACACIA_GAMEPAD_TRIGGER_RIGHT 1
 
 typedef uint8_t acacia_gesture_phase;
 #define ACACIA_GESTURE_PHASE_STARTED 0
@@ -620,6 +625,15 @@ typedef uint8_t (ACACIA_CALL *acacia_audio_spatializer_direction)(uint8_t* insta
 typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_effect)(acacia_audio_effect_descriptor* descriptor);
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_spatializer)(acacia_audio_spatializer_descriptor* descriptor);
+
+struct acacia_input_trigger_effect {
+    uint8_t kind;
+    float start;
+    float end;
+    float strength;
+    float amplitude;
+    float frequency;
+};
 
 struct acacia_nav_mesh_bake_settings2_d_ffi {
     uint8_t max_verts_per_poly;
@@ -4262,6 +4276,10 @@ uint8_t acacia_input_binding_glyph(const acacia_input_binding_key* key, uint8_t*
 acacia_status_code acacia_input_user_rumble(int32_t user_index, float low, float high, double duration);
 acacia_status_code acacia_input_user_stop_rumble(int32_t user_index);
 int32_t acacia_input_test_world_haptics(uint8_t* out_ptr, int32_t capacity);
+acacia_status_code acacia_input_user_rumble_triggers(int32_t user_index, float left, float right, double duration);
+acacia_status_code acacia_input_user_rumble_curves(int32_t user_index, const acacia_ffi_curve_key* low_keys, uint32_t low_count, uint8_t low_interpolation, uint8_t low_pre_extrapolation, uint8_t low_post_extrapolation, const acacia_ffi_curve_key* high_keys, uint32_t high_count, uint8_t high_interpolation, uint8_t high_pre_extrapolation, uint8_t high_post_extrapolation);
+acacia_status_code acacia_input_user_set_trigger_effect(int32_t user_index, uint8_t trigger, acacia_input_trigger_effect effect);
+acacia_status_code acacia_input_user_set_light_bar_color(int32_t user_index, float red, float green, float blue);
 uint64_t acacia_input_provider_create(uint8_t resolution, uint8_t (*panel)(uint64_t, int32_t));
 acacia_status_code acacia_input_provider_close(uint64_t context);
 acacia_status_code acacia_input_provider_add_device(uint64_t context, uint32_t layout_id, const uint8_t* name_ptr, int32_t name_len, uint64_t platform_user, uint32_t* out_device);

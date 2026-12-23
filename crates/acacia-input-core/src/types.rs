@@ -547,3 +547,28 @@ pub enum GamepadStick {
     Left,
     Right,
 }
+
+/// A gamepad's analog trigger.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum GamepadTrigger {
+    Left,
+    Right,
+}
+
+/// How an adaptive trigger pushes back under the finger. Each position is a
+/// fraction of the trigger's pull, 0 at rest to 1 fully pulled; strength and
+/// amplitude are 0 to 1.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum InputTriggerEffect {
+    /// The trigger pulls freely.
+    Off,
+    /// The trigger resists with `strength` from `start` of the pull on.
+    Resistance { start: f32, strength: f32 },
+    /// The trigger resists with `strength` from `start` to `end` of the pull,
+    /// then gives way, as a gun's trigger breaks.
+    Weapon { start: f32, end: f32, strength: f32 },
+    /// The trigger vibrates with `amplitude` at `frequency` hertz from `start`
+    /// of the pull on.
+    Vibration { start: f32, amplitude: f32, frequency: f32 },
+}

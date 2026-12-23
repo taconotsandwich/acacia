@@ -208,6 +208,20 @@ impl InputProvider for DisplayProvider {
     fn stop_haptics(&mut self, id: InputDeviceId) {
         self.haptics.stop(id);
     }
+    fn set_trigger_haptics(&mut self, id: InputDeviceId, left: f32, right: f32, duration: f32) {
+        self.haptics.triggers(id, left, right, duration);
+    }
+    fn set_trigger_effect(
+        &mut self,
+        id: InputDeviceId,
+        trigger: acacia_input::GamepadTrigger,
+        effect: acacia_input::InputTriggerEffect,
+    ) {
+        self.haptics.trigger_effect(id, trigger, effect);
+    }
+    fn set_light_bar_color(&mut self, id: InputDeviceId, color: acacia_core::Color) {
+        self.haptics.light_bar(id, color);
+    }
     fn display_name(&self, id: InputDeviceId, control: &str) -> Option<Cow<'_, str>> {
         let device = self.metadata(id)?;
         device

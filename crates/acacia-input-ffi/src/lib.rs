@@ -184,7 +184,10 @@ mod binding_display;
 pub use binding_display::{acacia_input_binding_glyph, acacia_input_device_display_name, acacia_input_device_glyph};
 
 mod haptics;
-pub use haptics::{acacia_input_user_rumble, acacia_input_user_stop_rumble};
+pub use haptics::{
+    acacia_input_user_rumble, acacia_input_user_rumble_curves, acacia_input_user_rumble_triggers,
+    acacia_input_user_set_light_bar_color, acacia_input_user_set_trigger_effect, acacia_input_user_stop_rumble,
+};
 mod test_haptics;
 pub use test_haptics::acacia_input_test_world_haptics;
 
@@ -285,6 +288,10 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_fixed_reader_sample,
         acacia_input_user_rumble,
         acacia_input_user_stop_rumble,
+        acacia_input_user_rumble_triggers,
+        acacia_input_user_rumble_curves,
+        acacia_input_user_set_trigger_effect,
+        acacia_input_user_set_light_bar_color,
         acacia_input_intern_name,
         acacia_input_interned_name,
         acacia_input_layout_base,
