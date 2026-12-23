@@ -312,24 +312,26 @@ impl NavigationWorld3D {
         }
     }
 
-    /// Asynchronous pathfinding. Searches a copy of the navmesh `Arc` and
-    /// area-cost table on one of the world's worker threads. The handle
-    /// resolves at once to an empty path when no navmesh is loaded for the
-    /// requested agent type, and to the path found here when no worker thread
-    /// can start.
+    /// [`Self::find_path`] on one of the world's worker threads, over the
+    /// same navmesh: the tiled one when one is registered for the agent type,
+    /// otherwise a copy of the single mesh `Arc` and its area costs. The
+    /// handle resolves at once to an empty path when neither is loaded, and
+    /// to the path found here when no worker thread can start.
     pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: NavAgentTypeId) -> PathHandle3D {
-        let query = match self.query(agent_type_id) {
-            Some(q) => q,
-            None => return PathHandle3D::ready(NavPath3D::empty()),
+        let job = if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
+            let query = TiledNavMeshQuery::new(tiled.clone());
+            self.path_workers.spawn(move || query.find_path(start, goal))
+        } else if let Some(query) = self.query(agent_type_id) {
+            let nav_mesh = query.nav_mesh().clone();
+            let area_costs = query.area_costs_snapshot();
+            self.path_workers
+                .spawn(move || compute_path(&nav_mesh, &area_costs, start, goal))
+        } else {
+            return PathHandle3D::ready(NavPath3D::empty());
         };
-        let nav_mesh = query.nav_mesh().clone();
-        let area_costs = query.area_costs_snapshot();
-        match self
-            .path_workers
-            .spawn(move || compute_path(&nav_mesh, &area_costs, start, goal))
-        {
+        match job {
             Some(job) => PathHandle3D::pending(job),
-            None => PathHandle3D::ready(query.find_path(start, goal)),
+            None => PathHandle3D::ready(self.find_path(start, goal, agent_type_id)),
         }
     }
 

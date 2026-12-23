@@ -94,10 +94,9 @@ Package: `acacia-navigation3d`. Zone: runtime.
    carving on, disappears, or moves past its `carve_move_threshold`.
    Carving subtracts each footprint, grown by the agent radius, from the
    base polygons it overlaps in XZ and height, and rebuilds adjacency.
-5. `find_path` on the world uses the tiled navmesh when one is registered
-   for the agent type; `find_path_async` searches the single mesh on the
-   world's `WorkerPool`. `raycast` traces the single mesh and reports
-   where the segment leaves it.
+5. `find_path`, and `find_path_async` on the world's `WorkerPool`, use the
+   tiled navmesh when one is registered for the agent type. `raycast`
+   traces the single mesh and reports where the segment leaves it.
 6. A failed bake in `bake_all_from_config` leaves the loaded navmesh in
    place. An empty agent type list in the config bakes every type the
    world knows.

@@ -317,6 +317,27 @@ fn mixed_registry_routes_per_agent_type() {
 }
 
 #[test]
+fn async_paths_take_the_tiled_nav_mesh_as_sync_paths_do() {
+    // The single mesh covers [0, 20]; the tiled one [0, 30]. A goal past 20
+    // is reachable only through the tiled mesh.
+    let mut nav = NavigationWorld3D::new();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), build_quad_grid(20, 20));
+    nav.register_tiled_nav_mesh(NavAgentTypeId(0), build_tile_strip(1, 1, 30.0, 0));
+    let (start, goal) = (Vec3::new(2.0, 0.0, 2.0), Vec3::new(25.0, 0.0, 25.0));
+    let expected = nav.find_path(start, goal, NavAgentTypeId(0));
+    assert!(!expected.is_empty(), "the tiled mesh reaches the goal");
+
+    let mut handle = nav.find_path_async(start, goal, NavAgentTypeId(0));
+    let path = loop {
+        if let Some(path) = handle.try_take() {
+            break path;
+        }
+        std::thread::yield_now();
+    };
+    assert_eq!(path, expected);
+}
+
+#[test]
 fn register_then_unregister_tiled_falls_back_to_single_mesh() {
     let mut app = make_test_app();
     {
