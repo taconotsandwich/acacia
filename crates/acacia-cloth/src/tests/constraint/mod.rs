@@ -149,3 +149,24 @@ fn quad_mesh_constraints() {
     // 1 shared diagonal edge = 1 bend constraint
     assert_eq!(bend.len(), 1);
 }
+
+#[test]
+fn bend_constraints_follow_the_order_their_edge_first_appears() {
+    // A strip of four quads: top row 0..=4, bottom row 5..=9. Quad k is
+    // triangles (k, 5 + k, k + 1) and (k + 1, 5 + k, 6 + k), so its shared
+    // edges first appear as the diagonal (k + 1, 5 + k), then the side it
+    // shares with the next quad, (k + 1, 6 + k).
+    let positions: Vec<Vec3> = (0..10)
+        .map(|vertex| Vec3::new((vertex % 5) as f32, if vertex < 5 { 1.0 } else { 0.0 }, 0.0))
+        .collect();
+    let indices: Vec<u32> = (0..4_u32)
+        .flat_map(|k| [k, 5 + k, k + 1, k + 1, 5 + k, 6 + k])
+        .collect();
+
+    let edges: Vec<(usize, usize)> = generate_bend_constraints(&indices, &positions)
+        .iter()
+        .map(|constraint| (constraint.p1, constraint.p2))
+        .collect();
+
+    assert_eq!(edges, vec![(1, 5), (1, 6), (2, 6), (2, 7), (3, 7), (3, 8), (4, 8)]);
+}

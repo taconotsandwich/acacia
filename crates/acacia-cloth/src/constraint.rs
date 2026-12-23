@@ -37,27 +37,35 @@ pub fn generate_stretch_constraints(indices: &[u32], positions: &[Vec3]) -> Vec<
 ///
 /// For each pair of triangles that share an edge, creates a bend constraint
 /// with the four involved vertices and the rest dihedral angle computed from
-/// the initial positions.
+/// the initial positions. Constraints come in the order their edge first
+/// appears in `indices`, so the same mesh always solves in the same order.
 pub fn generate_bend_constraints(indices: &[u32], positions: &[Vec3]) -> Vec<BendConstraint> {
-    // Map each edge (min, max) to a list of (opposite_vertex, triangle_index)
-    let mut edge_map: hashbrown::HashMap<(usize, usize), Vec<usize>> = hashbrown::HashMap::new();
+    // The vertices opposite each edge (min, max), and the edges in the order
+    // they first appear: the map only groups, the list decides the order.
+    let mut opposites_of: hashbrown::HashMap<(usize, usize), Vec<usize>> = hashbrown::HashMap::new();
+    let mut edges = Vec::new();
 
-    for (tri_idx, tri) in indices.as_chunks::<3>().0.iter().enumerate() {
+    for tri in indices.as_chunks::<3>().0 {
         let verts = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-        // For each edge of the triangle, record the opposite vertex
         for i in 0..3 {
             let a = verts[i];
             let b = verts[(i + 1) % 3];
             let opp = verts[(i + 2) % 3];
             let key = if a < b { (a, b) } else { (b, a) };
-            let _ = tri_idx;
-            edge_map.entry(key).or_default().push(opp);
+            opposites_of
+                .entry(key)
+                .or_insert_with(|| {
+                    edges.push(key);
+                    Vec::new()
+                })
+                .push(opp);
         }
     }
 
     let mut constraints = Vec::new();
 
-    for (&(e1, e2), opposites) in &edge_map {
+    for (e1, e2) in edges {
+        let opposites = &opposites_of[&(e1, e2)];
         if opposites.len() == 2 {
             let p3 = opposites[0];
             let p4 = opposites[1];
