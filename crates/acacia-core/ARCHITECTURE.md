@@ -19,7 +19,7 @@ Package: `acacia-core`. Zone: runtime.
   machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the seeded `Random` stream and value
   `Noise`, the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
 - Owns the playback contract every animator shares (`playback`).
-- Owns `RingBuffer`, a bounded first-in, first-out buffer, `OverflowPolicy` and `ObjectPool`, a value pool.
+- Owns `RingBuffer`, a bounded first-in, first-out buffer, `OverflowPolicy`, `ObjectPool`, a value pool, and `WorkerPool`.
 - Re-exports the component registry types of `acacia-reflect` (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
 - Owns the setting model (`setting`): `SettingSchema` and `SettingField` (with `former_names`), `SettingValue`, `SettingBlock`, `SettingOverride` and `SettingError`, which zones and other override layers share.
 - Builds with and without `std` (default on). Holds no world, systems, plugins, I/O or logging.
@@ -41,8 +41,8 @@ Package: `acacia-core`. Zone: runtime.
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |
 | `entity` | `Entity`, `EntityId`, `ArchetypeId`, `EntityMeta` |
 | `slot_map` | `SlotTable<T>`, generational slot storage |
-| `ring_buffer` | `RingBuffer<T>`, a first-in, first-out buffer of at most a fixed number of values, and `OverflowPolicy` |
-| `object_pool` | `ObjectPool<T>`, values made once and handed out again, with get, release and destroy hooks |
+| `ring_buffer`, `object_pool` | `RingBuffer<T>`, a first-in, first-out buffer of at most a fixed number of values, and `OverflowPolicy`; `ObjectPool<T>`, values made once and handed out again, with get, release and destroy hooks |
+| `worker_pool` | With `std`: `WorkerPool`, threads started by its first job (one fewer than the cores, within its bound) that run jobs in queue order; `JobHandle<T>`, polled with `is_finished` or blocked on with `wait`, whose drop before its job starts keeps the job from running; `JobPanicked`, the answer of a job that panicked, whose worker goes on. A pool that starts no thread queues nothing, and its callers run the job themselves |
 | `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
 | `noise` | `Noise`: seeded lattice value noise and fBm in 2D and 3D, in [-1, 1); C# `Acacia.Engine.Mathematics.Noise` gives the same bits. `acacia-vfx` curl noise and the terrain `NoiseTool` sample it |
