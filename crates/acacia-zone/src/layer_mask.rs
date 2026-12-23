@@ -1,9 +1,8 @@
 use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, Not};
 
-use acacia_ecs::World;
-use acacia_ecs::layers::ZoneLayerNames;
 use serde::{Deserialize, Serialize};
 
+use crate::snapshot::Zones;
 use crate::{ZoneError, ZoneErrorCode};
 
 /// Bitmask selecting which of the 32 named zone layers participate in a query
@@ -30,30 +29,23 @@ impl ZoneLayerMask {
         self.0
     }
 
-    /// Looks up the index (`0..32`) of a zone layer by name, or `-1` if absent.
-    pub(crate) fn name_to_layer(world: &World, name: &str) -> Result<i32, ZoneError> {
+    /// The index (`0..32`) of the zone layer named `name` in `zones`' layer
+    /// names, or `-1` when no layer has that name.
+    pub fn name_to_layer(zones: &Zones, name: &str) -> Result<i32, ZoneError> {
         if name.trim().is_empty() {
             return Err(ZoneError::new(
                 ZoneErrorCode::InvalidValue,
                 "zone layer name must not be blank",
             ));
         }
-        let found = match world.get_resource::<ZoneLayerNames>() {
-            Some(names) => names.index_of(name),
-            None => ZoneLayerNames::default().index_of(name),
-        };
-        Ok(found.map_or(-1, i32::from))
+        Ok(zones.layer_names().index_of(name).map_or(-1, i32::from))
     }
 
-    /// Returns the configured name for zone layer `layer` (`0..32`), or `None`
-    /// if unnamed.
-    pub(crate) fn layer_to_name(world: &World, layer: i32) -> Result<Option<String>, ZoneError> {
+    /// The name `zones` gives zone layer `layer` (`0..32`), or `None` when the
+    /// layer is unnamed.
+    pub fn layer_to_name(zones: &Zones, layer: i32) -> Result<Option<String>, ZoneError> {
         validate_layer_index(layer)?;
-        let name = match world.get_resource::<ZoneLayerNames>() {
-            Some(names) => names.get(layer as u8).map(str::to_string),
-            None => ZoneLayerNames::default().get(layer as u8).map(str::to_string),
-        };
-        Ok(name)
+        Ok(zones.layer_names().get(layer as u8).map(str::to_string))
     }
 
     /// Returns a bitmask with only `layer` (`0..32`) enabled.
@@ -62,8 +54,9 @@ impl ZoneLayerMask {
         Ok(Self(1_u32 << layer))
     }
 
-    /// Resolves a list of zone layer names into a combined bitmask.
-    pub(crate) fn names_to_mask<I>(world: &World, names: I) -> Result<Self, ZoneError>
+    /// The mask of the zone layers `names` name in `zones`' layer names. An
+    /// unknown name fails with `InvalidValue`.
+    pub fn names_to_mask<I>(zones: &Zones, names: I) -> Result<Self, ZoneError>
     where
         I: IntoIterator,
         I::Item: AsRef<str>,
@@ -71,7 +64,7 @@ impl ZoneLayerMask {
         let mut mask = 0_u32;
         for name in names {
             let name = name.as_ref();
-            let index = Self::name_to_layer(world, name)?;
+            let index = Self::name_to_layer(zones, name)?;
             if index < 0 {
                 return Err(ZoneError::new(
                     ZoneErrorCode::InvalidValue,

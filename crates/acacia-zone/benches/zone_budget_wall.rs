@@ -3,7 +3,7 @@ use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases, record_measurement};
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{evaluate_zones_2d, evaluate_zones_3d, prepare_zones};
 use acacia_zone::{self as zone_api, ZoneLayerMask, ZoneQueryBuffer};
 use criterion::{Bencher, Criterion, Throughput, criterion_group, criterion_main};
 use glam::{Vec2, Vec3};
@@ -99,10 +99,10 @@ fn benchmark_suite(criterion: &mut Criterion) {
         workload::REALTIME_BUDGET
     );
     let mut world_256_3d = crowded_world();
-    Zones::prepare(&mut world_256_3d);
+    prepare_zones(&mut world_256_3d);
     let fog_3d = binding::<Fog>(&world_256_3d);
     let mut world_256_2d = crowded_world_2d();
-    Zones::prepare(&mut world_256_2d);
+    prepare_zones(&mut world_256_2d);
     let fog_2d = binding::<Fog>(&world_256_2d);
 
     let (multi_3d, b3) = crowded_multi_type_world_3d();
@@ -130,7 +130,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
         measure_steady(bencher, 8, || {
             for point in POINTS_3D {
                 black_box(
-                    Zones::evaluate_3d(&world_256_3d, black_box(point), ZoneLayerMask::ALL, &fog_3d, base()).unwrap(),
+                    evaluate_zones_3d(&world_256_3d, black_box(point), ZoneLayerMask::ALL, &fog_3d, base()).unwrap(),
                 );
             }
         });
@@ -139,7 +139,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
         measure_steady(bencher, 8, || {
             for point in POINTS_2D {
                 black_box(
-                    Zones::evaluate_2d(&world_256_2d, black_box(point), ZoneLayerMask::ALL, &fog_2d, base()).unwrap(),
+                    evaluate_zones_2d(&world_256_2d, black_box(point), ZoneLayerMask::ALL, &fog_2d, base()).unwrap(),
                 );
             }
         });
@@ -421,7 +421,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
             let point = POINTS_3D[idx];
             measure_steady(bencher, 1, || {
                 black_box(
-                    Zones::evaluate_3d(&world_256_3d, black_box(point), ZoneLayerMask::ALL, &fog_3d, base()).unwrap(),
+                    evaluate_zones_3d(&world_256_3d, black_box(point), ZoneLayerMask::ALL, &fog_3d, base()).unwrap(),
                 );
             });
         }
@@ -443,7 +443,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
             let point = POINTS_2D[idx];
             measure_steady(bencher, 1, || {
                 black_box(
-                    Zones::evaluate_2d(&world_256_2d, black_box(point), ZoneLayerMask::ALL, &fog_2d, base()).unwrap(),
+                    evaluate_zones_2d(&world_256_2d, black_box(point), ZoneLayerMask::ALL, &fog_2d, base()).unwrap(),
                 );
             });
         }
@@ -454,15 +454,15 @@ fn benchmark_suite(criterion: &mut Criterion) {
     // Clean no-op prepare and dirty snapshot rebuilds.
     let mut group = configure_group(criterion, "zone_wall_rebuild", 1);
     let (mut clean_3d, _) = sparse_world_3d();
-    Zones::prepare(&mut clean_3d);
+    prepare_zones(&mut clean_3d);
     let (mut clean_2d, _) = sparse_world_2d();
-    Zones::prepare(&mut clean_2d);
+    prepare_zones(&mut clean_2d);
 
     criterion_case!(group, "zone.wall.rebuild.clean-4096.3d", |bencher| {
-        measure_steady(bencher, 1, || Zones::prepare(&mut clean_3d));
+        measure_steady(bencher, 1, || prepare_zones(&mut clean_3d));
     });
     criterion_case!(group, "zone.wall.rebuild.clean-4096.2d", |bencher| {
-        measure_steady(bencher, 1, || Zones::prepare(&mut clean_2d));
+        measure_steady(bencher, 1, || prepare_zones(&mut clean_2d));
     });
 
     let dirty_256_3d = RefCell::new(DirtyZoneRig3D::new(false));
@@ -470,7 +470,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
         measure_rebuild(
             bencher,
             || dirty_256_3d.borrow_mut().dirty_next(),
-            || Zones::prepare(&mut dirty_256_3d.borrow_mut().world),
+            || prepare_zones(&mut dirty_256_3d.borrow_mut().world),
         );
     });
     let dirty_256_2d = RefCell::new(DirtyZoneRig2D::new(false));
@@ -478,7 +478,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
         measure_rebuild(
             bencher,
             || dirty_256_2d.borrow_mut().dirty_next(),
-            || Zones::prepare(&mut dirty_256_2d.borrow_mut().world),
+            || prepare_zones(&mut dirty_256_2d.borrow_mut().world),
         );
     });
 
@@ -487,7 +487,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
         measure_rebuild(
             bencher,
             || dirty_4096_3d.borrow_mut().dirty_next(),
-            || Zones::prepare(&mut dirty_4096_3d.borrow_mut().world),
+            || prepare_zones(&mut dirty_4096_3d.borrow_mut().world),
         );
     });
     let dirty_4096_2d = RefCell::new(DirtyZoneRig2D::new(true));
@@ -495,7 +495,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
         measure_rebuild(
             bencher,
             || dirty_4096_2d.borrow_mut().dirty_next(),
-            || Zones::prepare(&mut dirty_4096_2d.borrow_mut().world),
+            || prepare_zones(&mut dirty_4096_2d.borrow_mut().world),
         );
     });
 
@@ -504,7 +504,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
         measure_rebuild(
             bencher,
             || dirty_profile_3d.borrow_mut().dirty_next(),
-            || Zones::prepare(&mut dirty_profile_3d.borrow_mut().world),
+            || prepare_zones(&mut dirty_profile_3d.borrow_mut().world),
         );
     });
     let dirty_profile_2d = RefCell::new(DirtyProfileRig::new_2d());
@@ -512,7 +512,7 @@ fn benchmark_suite(criterion: &mut Criterion) {
         measure_rebuild(
             bencher,
             || dirty_profile_2d.borrow_mut().dirty_next(),
-            || Zones::prepare(&mut dirty_profile_2d.borrow_mut().world),
+            || prepare_zones(&mut dirty_profile_2d.borrow_mut().world),
         );
     });
 

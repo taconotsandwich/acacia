@@ -8,7 +8,7 @@ use glam::{Quat, Vec2, Vec3};
 use super::zone_api::{
     self, Zone2D, Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery2D, ZoneQuery3D, ZoneQueryBuffer, ZoneShape2D,
     ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D,
-    engine::{Zones, insert_zone_override},
+    engine::{insert_zone_override, prepare_zones},
 };
 use acacia_core::SettingOverride;
 
@@ -304,7 +304,7 @@ pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
             ),
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     (world, b)
 }
 
@@ -335,7 +335,7 @@ pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
             acacia_ecs::engine::world_transform_2d(Vec2::new(offset * 3.0, -offset), 0.0, glam::Vec2::ONE),
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     (world, b)
 }
 
@@ -443,7 +443,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
             acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE),
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     (world, b)
 }
 
@@ -537,7 +537,7 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
             acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE),
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     (world, b)
 }
 
@@ -582,7 +582,7 @@ pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
             ),
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     (world, b)
 }
 
@@ -623,7 +623,7 @@ pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
             ),
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     (world, b)
 }
 
@@ -705,7 +705,7 @@ pub struct DirtyZoneRig3D {
 impl DirtyZoneRig3D {
     pub fn new(sparse: bool) -> Self {
         let mut world = if sparse { sparse_world_3d().0 } else { crowded_world() };
-        Zones::prepare(&mut world);
+        prepare_zones(&mut world);
         let mut entities = Vec::new();
         world.query_each::<(Entity, &Zone3D), acacia_ecs::Active, ()>(|(e, zone)| {
             if !matches!(zone.shape(), ZoneShape3D::Global) {
@@ -747,7 +747,7 @@ impl DirtyZoneRig2D {
         } else {
             crowded_world_2d()
         };
-        Zones::prepare(&mut world);
+        prepare_zones(&mut world);
         let mut entities = Vec::new();
         world.query_each::<(Entity, &Zone2D), acacia_ecs::Active, ()>(|(e, zone)| {
             if !matches!(zone.shape(), ZoneShape2D::Global) {

@@ -186,7 +186,7 @@ pub fn build_zone_debug_report_with_anchors(
 
     let (schemas, schema_revision, registry) = match world.get_resource::<ZoneOverrideRegistry>() {
         Some(reg) => {
-            let mut list = reg.schemas();
+            let mut list = acacia_zone::engine::zone_schemas(&reg);
             list.sort_by(|a, b| a.0.type_name.cmp(&b.0.type_name));
             let revision = compute_schema_revision(&list);
             (list, revision, Some(reg))
@@ -276,7 +276,7 @@ fn evaluate_type_2d(
     point: Vec2,
     mask: ZoneLayerMask,
 ) -> Result<ZoneTypeResolutionReport, String> {
-    let binding = registry.bind(&schema.type_name).map_err(|e| e.to_string())?;
+    let binding = acacia_zone::engine::bind_zone_type(registry, &schema.type_name).map_err(|e| e.to_string())?;
     let base = SettingBlock::try_from(&binding).map_err(|e| e.to_string())?;
     let active_contribs = query
         .contributions::<SettingBlock>(&binding, None)
@@ -347,7 +347,7 @@ fn evaluate_type_3d(
     point: Vec3,
     mask: ZoneLayerMask,
 ) -> Result<ZoneTypeResolutionReport, String> {
-    let binding = registry.bind(&schema.type_name).map_err(|e| e.to_string())?;
+    let binding = acacia_zone::engine::bind_zone_type(registry, &schema.type_name).map_err(|e| e.to_string())?;
     let base = SettingBlock::try_from(&binding).map_err(|e| e.to_string())?;
     let active_contribs = query
         .contributions::<SettingBlock>(&binding, None)

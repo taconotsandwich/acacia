@@ -3,7 +3,11 @@ use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::engine::{Zones, encode_zone_profile, insert_zone_override};
+use crate::Zones;
+use crate::engine::{
+    encode_zone_profile, evaluate_zones_2d, evaluate_zones_3d, insert_zone_override, install_zones, prepare_zones,
+    query_zones_2d, query_zones_3d,
+};
 use crate::{Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType};
 use acacia_core::SettingOverride;
 
@@ -56,7 +60,7 @@ fn fog(density: f32) -> Fog {
 
 fn world() -> World {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>();
     let batch = registry.begin_registration("zone-tests").unwrap();
     batch.register::<Fog>().unwrap();
@@ -105,10 +109,10 @@ fn set_zone(world: &mut World, entity: Entity, zone: Zone3D) {
 }
 
 fn evaluate(world: &mut World, point: Vec3) -> Fog {
-    Zones::prepare(world);
+    prepare_zones(world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
-    Zones::evaluate_3d(world, point, ZoneLayerMask::ALL, &fog_type, base()).unwrap()
+    evaluate_zones_3d(world, point, ZoneLayerMask::ALL, &fog_type, base()).unwrap()
 }
 
 fn density_at(world: &mut World, point: Vec3) -> f32 {

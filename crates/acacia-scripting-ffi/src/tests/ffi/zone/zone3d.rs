@@ -9,20 +9,20 @@ use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
-use acacia_zone::engine::{Zones, encode_zone_profile};
+use acacia_zone::engine::{encode_zone_profile, install_zones};
 use glam::Vec3;
 use std::ptr::{null, null_mut};
 
 fn zone_world() -> World {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 
 fn server_world() -> World {
     let mut world = World::new();
     world.insert_resource(AssetServer::new());
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 

@@ -10426,12 +10426,16 @@ acacia-zone	Acacia.Engine	method	Zone3D	with_profile	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_shape	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	with_weight	self	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	get_mask	assoc|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneLayerMask	layer_to_name	assoc|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneLayerMask	name_to_layer	assoc|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneLayerMask	names_to_mask	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	new	assoc	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	value	self	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	decode_fields	trait|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	encode_fields	trait|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	resolve_mode	trait	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	schema	trait	script
+acacia-zone	Acacia.Engine	method	ZoneOverrideRegistry	register	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	get	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	type_names	self	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	validate	self|fallible	script
@@ -10454,15 +10458,21 @@ acacia-zone	Acacia.Engine	method	ZoneType	decode_block	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneType	encode_block	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneType	resolve_mode	self	script
 acacia-zone	Acacia.Engine	method	ZoneType	schema	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zones	evaluate_2d	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zones	evaluate_3d	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zones	query_2d	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zones	query_3d	self|fallible	script
 acacia-zone	Acacia.Engine	struct	Zone2D			script
 acacia-zone	Acacia.Engine	struct	Zone3D			script
 acacia-zone	Acacia.Engine	struct	ZoneContribution		pub_fields=source,profile,priority,is_global,factor,resolved_weight,value	script
 acacia-zone	Acacia.Engine	struct	ZoneError		pub_fields=code,message,source,profile,type_name,field	script
 acacia-zone	Acacia.Engine	struct	ZoneLayerMask			script
+acacia-zone	Acacia.Engine	struct	ZoneOverrideRegistry			script
 acacia-zone	Acacia.Engine	struct	ZoneProfile			script
 acacia-zone	Acacia.Engine	struct	ZoneQuery2D			script
 acacia-zone	Acacia.Engine	struct	ZoneQuery3D			script
 acacia-zone	Acacia.Engine	struct	ZoneType			script
+acacia-zone	Acacia.Engine	struct	Zones			script
 acacia-zone	Acacia.Engine	trait	ZoneOverride			script
 acacia-zone	Acacia.Engine	variant	ZoneDimension	ThreeD	unit	script
 acacia-zone	Acacia.Engine	variant	ZoneDimension	TwoD	unit	script

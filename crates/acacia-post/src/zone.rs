@@ -17,7 +17,7 @@ pub use camera::{DepthOfFieldOverride, MotionBlurOverride};
 use acacia_core::SettingOverride;
 use acacia_ecs::World;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::install_zones;
 use acacia_zone::{ZoneOverride, ZoneOverrideRegistry};
 
 use crate::bloom::BloomConfig;
@@ -30,12 +30,12 @@ use crate::tonemap::TonemapConfig;
 pub(crate) struct ZoneOverrides;
 impl ZoneOverrides {
     pub(crate) fn register(world: &mut World) {
-        Zones::install(world);
+        install_zones(world);
         let registry = world.resource::<ZoneOverrideRegistry>();
-        if registry.bind(&BloomOverride::schema().type_name).is_ok() {
+        if acacia_zone::engine::bind_zone_type(&registry, &BloomOverride::schema().type_name).is_ok() {
             return;
         }
-        let batch = registry.begin_registration("acacia-post").expect("post schema owner");
+        let batch = acacia_zone::engine::begin_zone_registration(&registry, "acacia-post").expect("post schema owner");
         batch.register::<BloomOverride>().expect("bloom schema");
         batch.register::<ColorGradingOverride>().expect("grading schema");
         batch.register::<TonemapOverride>().expect("tonemap schema");

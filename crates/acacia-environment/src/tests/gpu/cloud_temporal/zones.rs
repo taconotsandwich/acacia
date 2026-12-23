@@ -156,7 +156,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<WorldTransform3D>(zone)
         .unwrap();
     *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
-    acacia_zone::engine::Zones::prepare(&mut zoned.scene.app.world);
+    acacia_zone::engine::prepare_zones(&mut zoned.scene.app.world);
     let origin = cloud_render::capture_field(&mut zoned.scene.app.world).unwrap();
     assert_eq!(origin.key.params.layer[2], 0.5);
     assert_eq!(origin.key.params.offset[3], 1.0);
@@ -167,7 +167,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<WorldTransform3D>(zone)
         .unwrap();
     *zone_wt = acacia_ecs::engine::world_transform_3d(a.position, zone_wt.rotation(), zone_wt.scale());
-    acacia_zone::engine::Zones::prepare(&mut zoned.scene.app.world);
+    acacia_zone::engine::prepare_zones(&mut zoned.scene.app.world);
     assert!(cloud_render::capture_field(&mut zoned.scene.app.world).is_none());
     let after_capture = zoned.render(gpu, a, options);
     let expected_after_capture = authored.render(gpu, authored_view, options);

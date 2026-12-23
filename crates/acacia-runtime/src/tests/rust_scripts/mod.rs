@@ -345,10 +345,7 @@ fn native_zone_declarations_install_zones_and_skip_engine_owners() {
     )
     .expect("user zone schemas register cleanly");
 
-    let registered: Vec<_> = app
-        .world
-        .resource::<ZoneOverrideRegistry>()
-        .schemas()
+    let registered: Vec<_> = acacia_zone::engine::zone_schemas(&app.world.resource::<ZoneOverrideRegistry>())
         .into_iter()
         .map(|(schema, _)| schema.type_name)
         .collect();

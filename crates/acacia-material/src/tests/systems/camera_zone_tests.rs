@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::SettingOverride;
-use acacia_zone::engine::{Zones, insert_zone_override};
+use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 
 #[test]
@@ -31,13 +31,13 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
 #[test]
 fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_transform() {
     let mut world = acacia_ecs::World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let binding = {
         let registry = world.resource::<acacia_zone::ZoneOverrideRegistry>();
-        let batch = registry.begin_registration("acacia-render3d").unwrap();
+        let batch = acacia_zone::engine::begin_zone_registration(&registry, "acacia-render3d").unwrap();
         let binding = batch.register::<acacia_render3d::ExposureOverride>().unwrap();
         batch.commit().unwrap();
         binding
@@ -90,7 +90,7 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
         acacia_ecs::engine::world_transform_3d(cam_pos, glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let jobs = camera_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
     let output = jobs[0].render_output(None);

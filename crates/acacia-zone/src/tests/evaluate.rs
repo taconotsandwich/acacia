@@ -198,12 +198,12 @@ fn zones_on_other_layers_are_skipped() {
         },
         None,
     );
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
 
     let at = |layers| {
-        Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::new(layers), &fog_type, base())
+        evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::new(layers), &fog_type, base())
             .unwrap()
             .density
             .value
@@ -289,11 +289,11 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
         ..fog(1.0)
     };
     set_zone(&mut world, entity, zone(ZoneShape3D::Global, profile(off)));
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
     assert!(
-        !Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &fog_type, on)
+        !evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &fog_type, on)
             .unwrap()
             .enabled
             .value
@@ -393,10 +393,10 @@ fn zones_without_the_override_a_loaded_profile_or_a_placement_are_skipped() {
 #[test]
 fn an_unregistered_override_type_cannot_be_bound() {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     let entity = world.spawn();
     world.add_component(entity, global(1.0));
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
 
     let err = world
         .resource::<ZoneOverrideRegistry>()
@@ -453,8 +453,8 @@ fn color_fields_blend_in_linear_light() {
     let base = ColorTint {
         tint: SettingOverride::inherit(acacia_core::Color::BLACK),
     };
-    Zones::prepare(&mut world);
-    let result = Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
+    prepare_zones(&mut world);
+    let result = evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
     let expected = acacia_core::Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 1.0));
     assert!((result.tint.value.r - expected.r).abs() < 1e-6);
     assert!((result.tint.value.g - expected.g).abs() < 1e-6);
@@ -512,4 +512,43 @@ fn capsule_cylinder_and_hull_evaluate_and_invalid_transforms_are_omitted() {
         )),
     );
     assert_eq!(density_at(&mut world, Vec3::new(0.1, 0.1, 0.1)), 0.6);
+}
+
+#[test]
+fn the_zones_resource_queries_and_evaluates_the_committed_3d_snapshot() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        sphere(1.0, 0.0, 0.5),
+        Some(transform(Vec3::new(5.0, 0.0, 0.0))),
+    );
+    prepare_zones(&mut world);
+    let fog_type = binding::<Fog>(&world.resource::<ZoneOverrideRegistry>());
+    let zones = world.resource::<Zones>();
+    let inside = Vec3::new(5.0, 0.0, 0.0);
+
+    let query = zones.query_3d(inside, ZoneLayerMask::DEFAULT).unwrap();
+    assert_eq!(query.point(), inside);
+    assert_eq!(query.layers(), ZoneLayerMask::DEFAULT);
+    assert_eq!(query.contributions(&fog_type, None).unwrap().len(), 1);
+    assert_eq!(query, query_zones_3d(&world, inside, ZoneLayerMask::DEFAULT).unwrap());
+
+    assert_eq!(
+        zones
+            .evaluate_3d(inside, ZoneLayerMask::DEFAULT, &fog_type, base())
+            .unwrap(),
+        fog_result(0.5, Vec3::splat(0.5), true)
+    );
+    assert_eq!(
+        zones
+            .evaluate_3d(inside, ZoneLayerMask::NONE, &fog_type, base())
+            .unwrap(),
+        base()
+    );
+    assert_eq!(
+        zones
+            .evaluate_3d(Vec3::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+            .unwrap(),
+        base()
+    );
 }

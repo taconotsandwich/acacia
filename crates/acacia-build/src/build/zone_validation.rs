@@ -60,7 +60,7 @@ struct ManagedField {
 }
 
 pub(super) fn build_zone_registry(ctx: &BuildContext) -> Result<ZoneOverrideRegistry, BuildError> {
-    let registry = ZoneOverrideRegistry::new_runtime();
+    let registry = acacia_zone::engine::runtime_zone_registry();
     register_engine_schemas(&registry, ctx)?;
     register_native_schemas(&registry, ctx)?;
     register_managed_schemas(&registry, ctx)?;
@@ -107,7 +107,7 @@ pub(super) fn validate_zone_profile_dependencies(
     if profiles.is_empty() {
         return Ok(());
     }
-    let schemas = registry.schemas();
+    let schemas = acacia_zone::engine::zone_schemas(registry);
     let mut audio_bus_names: Option<HashSet<String>> = None;
     for entry in profiles {
         for (schema, _) in &schemas {
@@ -127,12 +127,12 @@ pub(super) fn validate_zone_profile_dependencies(
             if asset_fields.is_empty() && bus_fields.is_empty() {
                 continue;
             }
-            let binding = registry
-                .bind(&schema.type_name)
-                .map_err(|source| ZoneBuildError::BindSchema {
+            let binding = acacia_zone::engine::bind_zone_type(registry, &schema.type_name).map_err(|source| {
+                ZoneBuildError::BindSchema {
                     type_name: schema.type_name.clone(),
                     source,
-                })?;
+                }
+            })?;
             let Some(block) = entry
                 .profile
                 .get(&binding)
@@ -230,8 +230,7 @@ fn zone_err(context: &str, source: acacia_zone::ZoneError) -> BuildError {
 fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), BuildError> {
     #[cfg(feature = "acacia-post")]
     if ctx.runtime_includes("acacia-post") {
-        let batch = registry
-            .begin_registration("acacia-post")
+        let batch = acacia_zone::engine::begin_zone_registration(registry, "acacia-post")
             .map_err(|e| zone_err("register acacia-post zone schemas", e))?;
         batch
             .register::<acacia_post::BloomOverride>()
@@ -264,8 +263,7 @@ fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
 
     #[cfg(feature = "acacia-environment3d")]
     if ctx.runtime_includes("acacia-environment3d") {
-        let batch = registry
-            .begin_registration("acacia-environment")
+        let batch = acacia_zone::engine::begin_zone_registration(registry, "acacia-environment")
             .map_err(|e| zone_err("register acacia-environment zone schemas", e))?;
         batch
             .register::<acacia_environment::AtmosphereOverride>()
@@ -296,8 +294,7 @@ fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
 
 #[cfg(any(feature = "acacia-rendering3d", feature = "acacia-audio"))]
 fn register_pair<T: ZoneOverride>(registry: &ZoneOverrideRegistry, owner: &str) -> Result<(), BuildError> {
-    let batch = registry
-        .begin_registration(owner)
+    let batch = acacia_zone::engine::begin_zone_registration(registry, owner)
         .map_err(|e| zone_err("register engine zone schema", e))?;
     batch
         .register::<T>()
@@ -318,8 +315,7 @@ fn register_native_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
     if records.is_empty() {
         return Ok(());
     }
-    registry
-        .register_schema_records("native:rust", &records)
+    acacia_zone::engine::register_zone_schema_records(registry, "native:rust", &records)
         .map_err(|e| zone_err("register native project zone schemas", e))
 }
 
@@ -354,8 +350,7 @@ fn register_managed_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext)
     if manifest.schemas.is_empty() {
         return Ok(());
     }
-    let batch = registry
-        .begin_registration(MANAGED_OWNER)
+    let batch = acacia_zone::engine::begin_zone_registration(registry, MANAGED_OWNER)
         .map_err(|e| zone_err("register managed zone schemas", e))?;
     for entry in manifest.schemas {
         let resolve_mode = entry.resolve_mode;

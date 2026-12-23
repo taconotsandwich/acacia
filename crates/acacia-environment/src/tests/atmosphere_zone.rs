@@ -9,7 +9,7 @@ use acacia_zone::{Zone3D, ZoneProfile};
 
 fn world(value: AtmosphereOverride, weight: f32) -> World {
     let mut world = World::new();
-    acacia_zone::engine::Zones::install(&mut world);
+    acacia_zone::engine::install_zones(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     let binding = world
         .resource::<acacia_zone::ZoneOverrideRegistry>()
@@ -23,7 +23,7 @@ fn world(value: AtmosphereOverride, weight: f32) -> World {
     let zone = world.spawn();
     world.insert(zone, Zone3D::default().with_profile(profile).with_weight(weight));
     world.insert(zone, WorldTransform3D::default());
-    acacia_zone::engine::Zones::prepare(&mut world);
+    acacia_zone::engine::prepare_zones(&mut world);
     world
 }
 
@@ -47,7 +47,7 @@ fn disabled_and_invalid_overrides_preserve_valid_medium_semantics() {
     assert!(acacia_zone::ZoneOverride::encode_fields(&invalid).is_err());
     // An invalid value written directly via Rust API fails checked insert and leaves profile untouched.
     let mut check_world = World::new();
-    acacia_zone::engine::Zones::install(&mut check_world);
+    acacia_zone::engine::install_zones(&mut check_world);
     crate::zone_overrides::ZoneOverrides::register(&mut check_world);
     let binding = check_world
         .resource::<acacia_zone::ZoneOverrideRegistry>()

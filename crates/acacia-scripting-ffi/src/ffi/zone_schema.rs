@@ -5,7 +5,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_zone::__private::SchemaBody;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::install_zones;
 use acacia_zone::{
     ZoneError, ZoneErrorCode, ZoneOverrideRegistry, ZoneProfile, ZoneRegistration, ZoneResolveMode, ZoneType,
 };
@@ -159,7 +159,7 @@ pub extern "C" fn acacia_zone_install() -> StatusCode {
     acacia_ffi_abi::guard(|| {
         status(
             write_world(|world| {
-                Zones::install(world);
+                install_zones(world);
                 if world.get_resource::<ZoneHost>().is_none() {
                     world.insert_resource(ZoneHost::default());
                 }
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_zone_registry_begin_registration(
             Err(e) => return status(Err(e)),
         };
         run(|world, host| {
-            let batch = registry(world)?.begin_registration(owner)?;
+            let batch = acacia_zone::engine::begin_zone_registration(&registry(world)?, owner)?;
             let id = host.insert(HandleData::Registration(batch))?;
             if world
                 .get_resource::<acacia_scripting_core::ScriptTypeMap>()
@@ -288,7 +288,7 @@ pub unsafe extern "C" fn acacia_zone_registry_unregister(owner_ptr: *const u8, o
             Ok(value) => value,
             Err(e) => return status(Err(e)),
         };
-        run(|world, _| registry(world)?.unregister(owner))
+        run(|world, _| acacia_zone::engine::unregister_zone_owner(&registry(world)?, owner))
     })
 }
 
@@ -311,7 +311,7 @@ pub unsafe extern "C" fn acacia_zone_registry_bind(
             Err(e) => return status(Err(e)),
         };
         run(|world, host| {
-            let binding = registry(world)?.bind(name)?;
+            let binding = acacia_zone::engine::bind_zone_type(&registry(world)?, name)?;
             out.write(host.insert(HandleData::Type(binding))?);
             Ok(())
         })
@@ -329,8 +329,7 @@ pub unsafe extern "C" fn acacia_zone_registry_schemas(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         run(|world, _| {
-            let bodies: Vec<_> = registry(world)?
-                .schemas()
+            let bodies: Vec<_> = acacia_zone::engine::zone_schemas(&registry(world)?)
                 .iter()
                 .map(|(schema, mode)| SchemaBody::new(schema, *mode))
                 .collect();

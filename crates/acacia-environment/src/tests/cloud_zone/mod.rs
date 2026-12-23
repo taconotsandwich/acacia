@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 use acacia_render::CurrentRenderZones;
 #[cfg(feature = "authoring")]
 use acacia_zone::engine::encode_zone_profile;
-use acacia_zone::engine::{Zones, insert_zone_override};
+use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::Vec3;
 
@@ -15,7 +15,7 @@ use crate::cloud_zone::VolumetricCloudsOverride;
 
 fn world(coverage: f32) -> (World, Entity) {
     let mut world = World::new();
-    acacia_zone::engine::Zones::install(&mut world);
+    acacia_zone::engine::install_zones(&mut world);
     world.register_component::<VolumetricClouds>("VolumetricClouds");
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     let cloud = world.spawn();
@@ -57,8 +57,8 @@ fn coverage(value: f32) -> VolumetricCloudsOverride {
 }
 
 fn query(world: &mut World, point: Vec3, layers: u32) {
-    Zones::prepare(world);
-    let query = ZoneQuery::Query3D(Zones::query_3d(world, point, ZoneLayerMask::new(layers)).unwrap());
+    prepare_zones(world);
+    let query = ZoneQuery::Query3D(query_zones_3d(world, point, ZoneLayerMask::new(layers)).unwrap());
     world.insert_resource(CurrentRenderZones { query, anchor: None });
 }
 
@@ -77,10 +77,11 @@ struct OtherPackageOverride {
 fn zones_still_resolve_after_another_package_registers() {
     let (mut world, _) = world(0.2);
     zone(&mut world, coverage(1.0), Zone3D::default(), Vec3::ZERO);
-    let batch = world
-        .resource::<acacia_zone::ZoneOverrideRegistry>()
-        .begin_registration("other-package")
-        .unwrap();
+    let batch = acacia_zone::engine::begin_zone_registration(
+        &world.resource::<acacia_zone::ZoneOverrideRegistry>(),
+        "other-package",
+    )
+    .unwrap();
     batch.register::<OtherPackageOverride>().unwrap();
     batch.commit().unwrap();
     query(&mut world, Vec3::ZERO, 1);
@@ -235,6 +236,6 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
     let (mut world, entity) = world(0.2);
     let base = world.get_component::<VolumetricClouds>(entity).unwrap().clone();
     zone(&mut world, value, Zone3D::default().with_weight(0.5), Vec3::ZERO);
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1).coverage, 0.5);
 }

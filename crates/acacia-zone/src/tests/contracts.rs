@@ -48,8 +48,8 @@ fn intersected_layer_mask_is_preserved_in_2d_queries() {
     assert_eq!(mask & ZoneLayerMask::NONE, ZoneLayerMask::NONE);
     assert_eq!(mask & ZoneLayerMask::ALL, mask);
     let mut world = world();
-    Zones::prepare(&mut world);
-    let query = Zones::query_2d(&world, Vec2::new(1.0, 2.0), mask).unwrap();
+    prepare_zones(&mut world);
+    let query = query_zones_2d(&world, Vec2::new(1.0, 2.0), mask).unwrap();
     assert_eq!(query.layers(), mask);
     assert_eq!(query.clone().layers(), mask);
 }
@@ -86,12 +86,12 @@ fn normalized_vectors_share_weight_with_a_nonzero_base() {
             None,
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let base = NormalizedVector {
         scalar: SettingOverride::inherit(8.0),
         vector: SettingOverride::inherit(Vec3::new(8.0, 4.0, 0.0)),
     };
-    let resolved = Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
+    let resolved = evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
     assert_eq!(resolved.scalar, SettingOverride::inherit(8.0));
     assert_eq!(resolved.vector, SettingOverride::inherit(Vec3::splat(8.0)));
 }

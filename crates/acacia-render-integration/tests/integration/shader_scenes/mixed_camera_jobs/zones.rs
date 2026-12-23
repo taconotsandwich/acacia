@@ -66,7 +66,7 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
     app.world
         .resource_mut::<AcaciaRenderer>()
         .add_feature(Box::new(AcaciaColorGradingFeature::new()));
-    acacia_zone::engine::Zones::install(&mut app.world);
+    acacia_zone::engine::install_zones(&mut app.world);
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     spawn_grey_zone(&mut app);
 

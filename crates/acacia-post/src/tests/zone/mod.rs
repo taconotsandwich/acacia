@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_core::SettingBlend;
 use acacia_loader::Handle;
 use acacia_render::engine::RhiRenderGraph;
-use acacia_zone::engine::{Zones, insert_zone_override};
+use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_2d, query_zones_3d};
 use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 
@@ -17,7 +17,7 @@ use crate::{AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaTonemapFeature}
 
 fn zoned_world() -> World {
     let mut world = World::new();
-    acacia_zone::engine::Zones::install(&mut world);
+    acacia_zone::engine::install_zones(&mut world);
     ZoneOverrides::register(&mut world);
     world
 }
@@ -50,11 +50,11 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
 
 /// Build the views that follow as a camera at `point` on zone `layers`.
 fn view_at(world: &mut World, point: ZonePoint, layers: u32) {
-    Zones::prepare(world);
+    prepare_zones(world);
     let layers = ZoneLayerMask::new(layers);
     let query = match point {
-        ZonePoint::Point2D(p) => ZoneQuery::Query2D(Zones::query_2d(world, p, layers).unwrap()),
-        ZonePoint::Point3D(p) => ZoneQuery::Query3D(Zones::query_3d(world, p, layers).unwrap()),
+        ZonePoint::Point2D(p) => ZoneQuery::Query2D(query_zones_2d(world, p, layers).unwrap()),
+        ZonePoint::Point3D(p) => ZoneQuery::Query3D(query_zones_3d(world, p, layers).unwrap()),
     };
     world.insert_resource(CurrentRenderZones { query, anchor: None });
 }
@@ -140,10 +140,9 @@ fn zones_still_reach_the_views_after_another_package_registers() {
     let mut world = zoned_world();
     let look = dim_grey_look(&world);
     spawn_zone(&mut world, look, 1.0);
-    let batch = world
-        .resource::<ZoneOverrideRegistry>()
-        .begin_registration("other-package")
-        .unwrap();
+    let batch =
+        acacia_zone::engine::begin_zone_registration(&world.resource::<ZoneOverrideRegistry>(), "other-package")
+            .unwrap();
     batch.register::<OtherPackageOverride>().unwrap();
     batch.commit().unwrap();
     let tonemap = AcaciaTonemapFeature::new();

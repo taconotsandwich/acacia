@@ -84,10 +84,10 @@ fn spawn_2d(world: &mut World, zone: Zone2D, transform: Option<WorldTransform2D>
 }
 
 fn density_at_2d(world: &mut World, point: Vec2) -> f32 {
-    Zones::prepare(world);
+    prepare_zones(world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
-    Zones::evaluate_2d(world, point, ZoneLayerMask::ALL, &fog_type, base())
+    evaluate_zones_2d(world, point, ZoneLayerMask::ALL, &fog_type, base())
         .unwrap()
         .density
         .value
@@ -105,7 +105,7 @@ fn assert_same(actual: &Zone2D, expected: &Zone2D) {
 fn node_world() -> World {
     let mut world = World::new();
     world.insert_resource(NodeComponentRegistry::new());
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 
@@ -216,11 +216,11 @@ fn zone2d_priority_weight_layers_and_enablement_work_as_for_zone3d() {
         None,
     );
     assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.5, "half weight on top");
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
     assert_eq!(
-        Zones::evaluate_2d(&world, Vec2::ZERO, ZoneLayerMask::new(0b01), &fog_type, base())
+        evaluate_zones_2d(&world, Vec2::ZERO, ZoneLayerMask::new(0b01), &fog_type, base())
             .unwrap()
             .density
             .value,
@@ -355,4 +355,38 @@ fn install_registers_both_zone_descriptors() {
 
     assert!(registry.get_by_name(Zone2D::COMPONENT_NAME).is_some());
     assert!(registry.get_by_name(Zone3D::COMPONENT_NAME).is_some());
+}
+
+#[test]
+fn the_zones_resource_queries_and_evaluates_the_committed_2d_snapshot() {
+    let mut world = world();
+    spawn_2d(&mut world, circle(1.0, 0.0, 0.5), Some(at(Vec2::new(5.0, 0.0))));
+    prepare_zones(&mut world);
+    let fog_type = binding::<Fog>(&world.resource::<ZoneOverrideRegistry>());
+    let zones = world.resource::<Zones>();
+    let inside = Vec2::new(5.0, 0.0);
+
+    let query = zones.query_2d(inside, ZoneLayerMask::DEFAULT).unwrap();
+    assert_eq!(query.point(), inside);
+    assert_eq!(query.layers(), ZoneLayerMask::DEFAULT);
+    assert_eq!(query.contributions(&fog_type, None).unwrap().len(), 1);
+    assert_eq!(query, query_zones_2d(&world, inside, ZoneLayerMask::DEFAULT).unwrap());
+
+    let fogged = zones
+        .evaluate_2d(inside, ZoneLayerMask::DEFAULT, &fog_type, base())
+        .unwrap();
+    assert_eq!(fogged.density.value, 0.5);
+    assert!(fogged.enabled.value);
+    assert_eq!(
+        zones
+            .evaluate_2d(inside, ZoneLayerMask::NONE, &fog_type, base())
+            .unwrap(),
+        base()
+    );
+    assert_eq!(
+        zones
+            .evaluate_2d(Vec2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+            .unwrap(),
+        base()
+    );
 }

@@ -17,8 +17,8 @@ Package: `acacia-core`. Zone: runtime.
   setting model itself (`SettingSchema`, `SettingField`, `SettingValue`,
   `SettingBlock`, `SettingOverride`, `SettingBlend`) lives in `acacia-core`.
 - Owns the `ZoneProfile` asset, its binary document and its loader.
-- Owns snapshots, point queries (`ZoneQueryBuffer`, `ZoneContribution`)
-  with resolution, and `ZoneLayerMask`.
+- Owns the `Zones` resource (snapshots, layer names), point queries
+  (`ZoneQueryBuffer`, `ZoneContribution`) with resolution, `ZoneLayerMask`.
 - Knows no consumer: render, post, material, environment and audio
   crates register their own override types and query this crate.
 
@@ -29,18 +29,19 @@ Package: `acacia-core`. Zone: runtime.
 | `src/lib.rs` | Module wiring and crate-level re-exports |
 | `zone`, `zone2d`, `zone3d` | The components, their node descriptors and shape field groups |
 | `geometry2d`, `geometry3d` | Shapes, shape validation, `parry` geometry, `PlacedZone2D`, `PlacedZone3D` |
-| `registry`, `native_schemas` | Registry, bindings, batches; `register_schema_records` and the `__private` items the derive uses |
+| `registry`, `native_schemas` | Registry, bindings, batches; native schema records and the `__private` items the derive uses |
 | `resolve_mode`, `field_block` | `ZoneResolveMode`; building a `SettingBlock` from a `ZoneType` |
 | `profile`, `profile_document`, `loader` | `ZoneProfile`; the document codec; `ZoneProfileLoader` for `.acaciadata` |
-| `snapshot` | Per-dimension change tracking and the committed snapshots |
+| `snapshot` | The `Zones` resource: per-dimension change tracking, the committed snapshots, the layer names |
 | `query`, `resolve`, `evaluate` | Hits and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
 | `layer_mask`, `error`, `validation` | `ZoneLayerMask`; `ZoneError`, `ZoneErrorCode`; shape and falloff checks |
-| `src/script.rs`, `src/engine.rs` | Script API re-exports; engine-internal `Zones`, layer lookup, profile authoring, load/publish, descriptor registration, snapshot, profile decode and query helpers |
+| `src/script.rs`, `src/engine.rs` | Script API re-exports; engine install, prepare and world queries, registry construction and batches, profile authoring, load/publish, descriptor registration, snapshot, profile decode and query helpers |
 
 ## Key types
 
 - `ZoneOverrideRegistry`: a world resource holding the inventory, every
-  schema sorted by type name with its owner, at an epoch.
+  schema sorted by type name with its owner, at an epoch; scripts only
+  `register` the type they declare.
 - `ZoneType<T>`: a binding of one override type to its inventory slot,
   with the codec of `T` and the type's `ZoneResolveMode`; `bind` gives the
   untyped `SettingBlock` form.
@@ -56,10 +57,11 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Flow
 
-`Zones::install` adds the registry, the components, the tracking state
-and, with an `AssetServer`, the profile loader. Systems register their
+`engine::install_zones` adds the registry, the components, `Zones`
+(with the world's `ZoneLayerNames`, refreshed at each prepare) and,
+with an `AssetServer`, the profile loader. Systems register their
 override types in a batch per owner; generated native schemas arrive
-through `register_schema_records`. `Zones::prepare`, which frame
+through `register_zone_schema_records`. `prepare_zones`, which frame
 planning in `acacia-material` and `acacia-render2d` calls, rebuilds the
 rows of zones and transforms that changed, recompiles profiles when a
 profile's state or revision or the registry epoch changed, and publishes
@@ -100,9 +102,8 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 7. Preparation bakes scale and refuses a zero axis a shape needs;
    circles and spheres scale by the largest axis. Polygons need three
    distinct, non-collinear vertices, hulls four points with volume.
-8. `ZoneSnapshot2D::query_into` writes into a `ZoneQueryBuffer` and
-   fails with `InsufficientCapacity` instead of growing it.
-9. No `unsafe` code (`forbid(unsafe_code)`). The crate needs `std`.
+8. `ZoneSnapshot2D::query_into` fails with `InsufficientCapacity`
+   instead of growing its `ZoneQueryBuffer`. No `unsafe`; needs `std`.
 
 ## Dependencies
 
@@ -117,8 +118,7 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
   of the non-dev closure; `zone_geometry_dependencies_use_minimal_pinned_point_queries` keeps
   `parry2d` and `parry3d` optional, pinned to 0.31.1, and limited to the
   `alloc` and `required-features` features.
-- Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`)
-  flags a game-linkable edge that turns on `authoring` here.
+- Edge feature purity (`crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs`) flags a game-linkable edge that turns on `authoring` here.
 - Dependents: 18 crates: the render, post, material, environment and
   audio crates, `acacia-runtime`, `acacia-build`, `acacia-scripting-ffi`
   and `acacia-zone-editor`.
@@ -145,6 +145,6 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 
 ## Entry points
 
-- `engine::Zones::{install,prepare,query_3d,evaluate_3d,query_2d,evaluate_2d}`, `ZoneSnapshot3D::query_into`, `engine::{load_zone_profile,publish_zone_profile}`.
+- `engine::{install_zones,prepare_zones,query_zones_3d,evaluate_zones_3d}` and the 2D pair, `ZoneSnapshot3D::query_into`, `engine::{load_zone_profile,publish_zone_profile}`.
 - `#[derive(ZoneOverride)]` (`acacia-derive`) with `ZoneOverrideRegistry::register`.
-- `script`: opt-in script surface re-exporting zone components, shapes, profiles, queries and override traits.
+- `script`: zone components, shapes, profiles, queries, `Zones`, the registry and override traits.

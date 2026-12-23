@@ -62,6 +62,7 @@ pub use query::{ZoneQuery2D, ZoneSnapshot2D};
 pub use query::{ZoneQuery3D, ZoneSnapshot3D};
 pub use registry::{ZoneOverride, ZoneOverrideRegistry, ZoneRegistration, ZoneType};
 pub use resolve_mode::ZoneResolveMode;
+pub use snapshot::Zones;
 #[cfg(feature = "dimension-2d")]
 pub use zone2d::Zone2D;
 #[cfg(feature = "dimension-3d")]

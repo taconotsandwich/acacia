@@ -157,7 +157,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
 
         scope.with_mut(|world| {
             let reg = world.resource::<ZoneOverrideRegistry>();
-            let rust_binding = reg.bind("ffi.test.Gain2D").unwrap();
+            let rust_binding = acacia_zone::engine::bind_zone_type(&reg, "ffi.test.Gain2D").unwrap();
             let block = rust_binding
                 .decode_block(scalar_block_bytes(4.0, 7).as_slice())
                 .unwrap();
@@ -263,7 +263,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
         .unwrap();
         let resolved_val = scope.with_mut(|world| {
             let reg = world.resource::<ZoneOverrideRegistry>();
-            let rust_binding = reg.bind("ffi.test.Gain2D").unwrap();
+            let rust_binding = acacia_zone::engine::bind_zone_type(&reg, "ffi.test.Gain2D").unwrap();
             rust_binding.decode_block(resolved_bytes.as_slice()).unwrap()
         });
         assert_eq!(
@@ -327,7 +327,7 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
 
         scope.with_mut(|world| {
             let reg = world.resource::<ZoneOverrideRegistry>();
-            let rust_binding = reg.bind("ffi.test.GainNorm3D").unwrap();
+            let rust_binding = acacia_zone::engine::bind_zone_type(&reg, "ffi.test.GainNorm3D").unwrap();
             drop(reg);
             for (priority, weight, gain, tag) in [(10, 0.5_f32, 10.0_f32, 1_i32), (0, 1.0, 2.0, 2)] {
                 let block = rust_binding
@@ -415,7 +415,7 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
         .unwrap();
         let filtered = scope.with_mut(|world| {
             let reg = world.resource::<ZoneOverrideRegistry>();
-            let rust_binding = reg.bind("ffi.test.GainNorm3D").unwrap();
+            let rust_binding = acacia_zone::engine::bind_zone_type(&reg, "ffi.test.GainNorm3D").unwrap();
             rust_binding.decode_block(filtered_bytes.as_slice()).unwrap()
         });
         assert_eq!(filtered.get("gain").unwrap().value, acacia_core::SettingValue::F32(2.0));

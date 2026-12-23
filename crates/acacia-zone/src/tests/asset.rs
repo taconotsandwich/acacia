@@ -231,7 +231,7 @@ fn node_world(server: bool) -> World {
     if server {
         world.insert_resource(AssetServer::new());
     }
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 
@@ -266,11 +266,11 @@ fn a_zone2d_read_from_a_node_file_starts_its_profile_through_the_asset_server() 
             ..Zone2D::default()
         },
     );
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
     assert_eq!(
-        Zones::evaluate_2d(&world, glam::Vec2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+        evaluate_zones_2d(&world, glam::Vec2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
             .unwrap()
             .density
             .value,

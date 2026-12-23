@@ -82,7 +82,7 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         shadow_occluder(&mut app, FACE - Vec3::Z * 4.1, 8.0);
     }
     if let Some(length) = scene.zone_length {
-        acacia_zone::engine::Zones::install(&mut app.world);
+        acacia_zone::engine::install_zones(&mut app.world);
         acacia_material::ZoneOverrides::register(&mut app.world);
         let binding = app
             .world

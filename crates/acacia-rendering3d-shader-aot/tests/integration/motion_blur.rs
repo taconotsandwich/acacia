@@ -162,7 +162,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
     for samples in [1, 4] {
         let mut view = BlurView::new(&gpu, samples, 1.0);
         view.app.world.remove_component::<CameraRenderOverrides>(view.camera);
-        acacia_zone::engine::Zones::install(&mut view.app.world);
+        acacia_zone::engine::install_zones(&mut view.app.world);
         acacia_post::install_fullscreen_pipelines(&mut view.app.world);
         let binding = view
             .app

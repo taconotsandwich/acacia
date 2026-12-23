@@ -1,12 +1,12 @@
 use super::*;
 use crate::profile::schema::DiscoveredZoneSchema;
 use acacia_core::SettingSchema;
-use acacia_zone::{ZoneOverrideRegistry, ZoneResolveMode};
+use acacia_zone::ZoneResolveMode;
 
 #[test]
 fn build_fields_counts_builtin_native_and_managed_schemas() {
     let mut catalog = ZoneSchemaCatalog {
-        registry: ZoneOverrideRegistry::new_authoring(),
+        registry: acacia_zone::engine::authoring_zone_registry(),
         entries: Default::default(),
         diagnostics: Vec::new(),
     };

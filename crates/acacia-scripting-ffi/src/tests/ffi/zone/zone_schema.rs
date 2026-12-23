@@ -125,10 +125,9 @@ fn zone_schema_ffi_registry_reads_loaded_profiles_and_reloads() {
 
         let payload = block_bytes(Color::new(0.2, 0.4, 0.6, 1.0), 2);
         let (asset_id, asset) = write_world(|world| {
-            let binding = world
-                .resource::<ZoneOverrideRegistry>()
-                .bind("ffi.zone.CustomLook")
-                .unwrap();
+            let binding =
+                acacia_zone::engine::bind_zone_type(&world.resource::<ZoneOverrideRegistry>(), "ffi.zone.CustomLook")
+                    .unwrap();
             let mut authored = ZoneProfile::default();
             insert_zone_override(&mut authored, &binding, binding.decode_block(&payload).unwrap()).unwrap();
             let id = AssetId::new();
@@ -190,7 +189,7 @@ fn zone_schema_ffi_registry_reads_loaded_profiles_and_reloads() {
                 ])))
                 .unwrap();
             assert_eq!(
-                acacia_zone::engine::decode_zone_profile(&unknown_doc, &ZoneOverrideRegistry::new_runtime())
+                acacia_zone::engine::decode_zone_profile(&unknown_doc, &acacia_zone::engine::runtime_zone_registry())
                     .unwrap_err()
                     .code,
                 ZoneErrorCode::UnavailableContent
@@ -246,10 +245,10 @@ fn zone_schema_ffi_registry_reads_loaded_profiles_and_reloads() {
 
 #[test]
 fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
-    let registry = ZoneOverrideRegistry::new_runtime();
+    let registry = acacia_zone::engine::runtime_zone_registry();
     let schema = custom_schema("ffi.zone.Concurrent");
     let binding = {
-        let batch = registry.begin_registration("concurrent-tests").unwrap();
+        let batch = acacia_zone::engine::begin_zone_registration(&registry, "concurrent-tests").unwrap();
         let b = batch.register_schema(schema.clone(), ZoneResolveMode::Ordered).unwrap();
         batch.commit().unwrap();
         b
@@ -273,7 +272,7 @@ fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
             let mut prof = profile.clone();
             scope.spawn(move || {
                 for step in 0..25 {
-                    let b = reg.bind(&sch.type_name).unwrap();
+                    let b = acacia_zone::engine::bind_zone_type(&reg, &sch.type_name).unwrap();
                     let _ = prof.clone();
                     let _ = prof.get(&b);
                     if (i + step) % 3 == 0 {
@@ -293,7 +292,7 @@ fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
             });
         }
         for _ in 0..20 {
-            let batch = registry.begin_registration("concurrent-tests").unwrap();
+            let batch = acacia_zone::engine::begin_zone_registration(&registry, "concurrent-tests").unwrap();
             let _ = batch.register_schema(schema.clone(), ZoneResolveMode::Ordered).unwrap();
             if let Err(err) = batch.commit() {
                 assert_ne!(err.code, ZoneErrorCode::WrongThread);

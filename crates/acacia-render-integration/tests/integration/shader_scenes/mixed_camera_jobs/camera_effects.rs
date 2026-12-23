@@ -357,7 +357,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         spawn_blue_plane(&mut app);
         add_depth_of_field(&mut app, 0.1);
         set_lens(&mut app, camera, false, 0.1);
-        acacia_zone::engine::Zones::install(&mut app.world);
+        acacia_zone::engine::install_zones(&mut app.world);
         acacia_post::install_fullscreen_pipelines(&mut app.world);
         let binding = app
             .world

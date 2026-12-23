@@ -6,8 +6,8 @@ use acacia_core::{
 };
 use acacia_ecs::{Name, World, WorldTransform3D};
 use acacia_inspection::InspectionProvider;
-use acacia_zone::engine::{Zones, insert_zone_override};
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode, ZoneShape3D};
+use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones};
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneResolveMode, ZoneShape3D};
 use acacia_zone_editor::debugger::report::{ZONE_INSPECTION_DOMAIN, ZoneDebugQueryRequest, ZoneDebugSourceKind};
 use acacia_zone_editor::runtime::ZoneInspectionProvider;
 use glam::{Quat, Vec3};
@@ -19,7 +19,7 @@ fn the_zone_provider_serves_the_zone_domain() {
 
 #[test]
 fn runtime_inspection_provider_captures_zone_debug_report_payload() {
-    let registry = ZoneOverrideRegistry::new_authoring();
+    let registry = acacia_zone::engine::authoring_zone_registry();
     let schema = SettingSchema {
         type_name: "Test.RuntimeInspect".to_string(),
         fields: vec![
@@ -39,7 +39,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
             .unwrap(),
         ],
     };
-    let reg = registry.begin_registration("test-runtime").unwrap();
+    let reg = acacia_zone::engine::begin_zone_registration(&registry, "test-runtime").unwrap();
     let binding = reg.register_schema(schema, ZoneResolveMode::Normalized).unwrap();
     reg.commit().unwrap();
 
@@ -48,7 +48,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     world.register_component::<Name>("Name");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(registry);
-    Zones::install(&mut world);
+    install_zones(&mut world);
 
     let profile_id: AssetId = "cccccccc-cccc-cccc-cccc-cccccccccccc".parse().unwrap();
     let mut block = SettingBlock::try_from(&binding).unwrap();
@@ -79,7 +79,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
             .with_layers(ZoneLayerMask::ALL.value())
             .with_profile(handle),
     );
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
 
     let provider = ZoneInspectionProvider;
     let query_bytes = serde_json::to_vec(&ZoneDebugQueryRequest {

@@ -48,15 +48,15 @@ fn render_zones_get_rejects_null_pointers_and_reports_absent_zones() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn render_zones_get_returns_live_3d_query_and_anchor_handle() {
-    use acacia_zone::engine::Zones;
+    use acacia_zone::engine::{install_zones, prepare_zones, query_zones_2d, query_zones_3d};
     use acacia_zone::{ZoneLayerMask, ZoneQuery};
     use glam::Vec3;
 
     let mut world = World::new();
     let anchor_entity = world.spawn();
-    Zones::install(&mut world);
-    Zones::prepare(&mut world);
-    let q = Zones::query_3d(&world, Vec3::new(1.0, 2.0, 3.0), ZoneLayerMask::new(0b101)).unwrap();
+    install_zones(&mut world);
+    prepare_zones(&mut world);
+    let q = query_zones_3d(&world, Vec3::new(1.0, 2.0, 3.0), ZoneLayerMask::new(0b101)).unwrap();
     let expected_rev = q.snapshot_revision();
     world.insert_resource(CurrentRenderZones {
         query: ZoneQuery::Query3D(q),
@@ -105,14 +105,14 @@ fn render_zones_get_returns_live_3d_query_and_anchor_handle() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn render_zones_get_returns_live_2d_query_without_anchor() {
-    use acacia_zone::engine::Zones;
+    use acacia_zone::engine::{install_zones, prepare_zones, query_zones_2d, query_zones_3d};
     use acacia_zone::{ZoneLayerMask, ZoneQuery};
     use glam::Vec2;
 
     let mut world = World::new();
-    Zones::install(&mut world);
-    Zones::prepare(&mut world);
-    let q = Zones::query_2d(&world, Vec2::new(-4.0, 8.0), ZoneLayerMask::new(0b11)).unwrap();
+    install_zones(&mut world);
+    prepare_zones(&mut world);
+    let q = query_zones_2d(&world, Vec2::new(-4.0, 8.0), ZoneLayerMask::new(0b11)).unwrap();
     let expected_rev = q.snapshot_revision();
     world.insert_resource(CurrentRenderZones {
         query: ZoneQuery::Query2D(q),

@@ -252,3 +252,38 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
         SettingErrorCode::InvalidValue
     );
 }
+
+/// An override type a script declares.
+#[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.zone.tests.ScriptRain", resolve_mode = Ordered)]
+struct ScriptRain {
+    #[zone_field(blend = Lerp)]
+    rate: SettingOverride<f32>,
+}
+
+#[test]
+fn a_script_binds_its_declared_override_type_through_the_registry_resource() {
+    let mut world = World::new();
+    crate::engine::install_zones(&mut world);
+    let registry = world.resource::<ZoneOverrideRegistry>();
+    let error = registry
+        .register::<ScriptRain>()
+        .err()
+        .expect("nobody registered the type yet");
+    assert_eq!(error.code, crate::ZoneErrorCode::UnknownType);
+
+    let batch = crate::engine::begin_zone_registration(&registry, "native:rust").unwrap();
+    batch.register::<ScriptRain>().unwrap();
+    batch.commit().unwrap();
+
+    let binding = registry.register::<ScriptRain>().unwrap();
+    assert_eq!(binding.schema().unwrap(), &ScriptRain::schema());
+    assert_eq!(binding.resolve_mode(), ZoneResolveMode::Ordered);
+    assert_eq!(
+        crate::engine::zone_schemas(&registry)
+            .iter()
+            .filter(|(schema, _)| schema.type_name == "acacia.zone.tests.ScriptRain")
+            .count(),
+        1
+    );
+}

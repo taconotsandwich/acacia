@@ -36,7 +36,11 @@ impl SchemaBody {
 }
 
 impl ZoneOverrideRegistry {
-    pub fn register_schema_records(&self, owner: &str, records: &[ZoneSchemaDeclaration]) -> Result<(), ZoneError> {
+    pub(crate) fn register_schema_records(
+        &self,
+        owner: &str,
+        records: &[ZoneSchemaDeclaration],
+    ) -> Result<(), ZoneError> {
         let inventory = self.state.read().expect("zone registry poisoned").inventory.clone();
         let batch = self.begin_registration(owner)?;
         for record in records {

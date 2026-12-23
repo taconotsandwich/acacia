@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use glam::Vec3;
 
-use super::zone_api::engine::Zones;
+use super::zone_api::engine::install_zones;
 use super::zone_api::{ZoneOverride, ZoneOverrideRegistry, ZoneType};
 use acacia_core::{SettingOverride, SettingRange};
 
@@ -189,9 +189,9 @@ pub fn audio_base() -> AudioSend {
 
 pub fn install_basic_world() -> World {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>();
-    let batch = registry.begin_registration("zone-tests").unwrap();
+    let batch = acacia_zone::engine::begin_zone_registration(&registry, "zone-tests").unwrap();
     batch.register::<Fog>().unwrap();
     batch.register::<Wind>().unwrap();
     batch.commit().unwrap();
@@ -201,9 +201,9 @@ pub fn install_basic_world() -> World {
 
 pub fn install_full_world() -> (World, BenchBindings) {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
-    let batch = registry.begin_registration("zone-bench").unwrap();
+    let batch = acacia_zone::engine::begin_zone_registration(&registry, "zone-bench").unwrap();
     let bindings = BenchBindings {
         fog: batch.register::<Fog>().unwrap(),
         bloom: batch.register::<RenderBloom>().unwrap(),
@@ -223,9 +223,7 @@ pub fn install_full_world() -> (World, BenchBindings) {
 }
 
 pub fn binding<T: ZoneOverride>(world: &World) -> ZoneType<T> {
-    world
-        .resource::<ZoneOverrideRegistry>()
-        .bind(&T::schema().type_name)
+    acacia_zone::engine::bind_zone_type(&world.resource::<ZoneOverrideRegistry>(), &T::schema().type_name)
         .unwrap()
         .try_into()
         .unwrap()

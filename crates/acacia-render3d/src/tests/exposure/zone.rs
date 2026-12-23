@@ -15,7 +15,7 @@ fn placed(position: Vec3) -> WorldTransform3D {
 fn zoned_world() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    acacia_zone::engine::Zones::install(&mut world);
+    acacia_zone::engine::install_zones(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     world
 }
@@ -59,7 +59,7 @@ fn spawn_camera(world: &mut World, camera: Camera3D, position: Option<Vec3>) -> 
 }
 
 fn exposure_of(world: &mut World, entity: Entity) -> CameraExposure {
-    acacia_zone::engine::Zones::prepare(world);
+    acacia_zone::engine::prepare_zones(world);
     let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
     camera_3d_exposure(world, entity, &camera)
 }
