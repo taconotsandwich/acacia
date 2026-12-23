@@ -1,7 +1,7 @@
 use acacia_ecs::{Entity, World};
 use {
     acacia_script_fields::{
-        ScriptFieldSnapshot,
+        DynamicScriptFields, ScriptFieldSnapshot,
         field_map::{FieldBlobEntry, FieldMapResource, element_fixed_size},
     },
     acacia_scripting_core::{ManagedScriptStore, ScriptStorageMutation, ScriptTypeId, script_packet::wire::OwnerKey},
@@ -17,6 +17,12 @@ pub(crate) struct ScriptState {
 }
 
 mod interpolation;
+pub(crate) use interpolation::interpolate_fields;
+
+/// Scripts with the same identity lay out their fields alike.
+pub(crate) fn schema_identity(metadata: &FieldBlobEntry) -> (u64, u64) {
+    (metadata.layout_fingerprint, metadata.network_schema_id)
+}
 
 impl ScriptState {
     pub(crate) fn storage_identity(&self) -> u64 {
@@ -24,7 +30,7 @@ impl ScriptState {
     }
 
     pub(crate) fn schema_identity(&self) -> (u64, u64) {
-        (self.metadata.layout_fingerprint, self.metadata.network_schema_id)
+        schema_identity(&self.metadata)
     }
 
     pub(crate) fn capture(world: &World, entity: Entity, script: u64) -> Result<Self, String> {
@@ -81,7 +87,7 @@ impl ScriptState {
             },
         )
         .map_err(|_| "invalid script storage owner")?;
-        let mut dynamic = acacia_script_fields::DynamicScriptFields::default();
+        let mut dynamic = DynamicScriptFields::default();
         if let Some(source) = store.dynamic_fields(entity) {
             for (name, value) in source.iter_script(script) {
                 dynamic.set(script, name.to_owned(), value.clone());
@@ -126,26 +132,29 @@ impl ScriptState {
         {
             return Err("script storage changed during callback".into());
         }
+        after.write_predicted(&mut self.fields.fixed, &mut self.fields.dynamic)
+    }
+
+    /// Writes the predicted fields into the storage of a script of the same schema.
+    pub(crate) fn write_predicted(&self, fixed: &mut [u8], dynamic: &mut DynamicScriptFields) -> Result<(), String> {
         for field in &self.metadata.fields {
             if !field.replication.predict {
                 continue;
             }
             let start = field.ecs_offset as usize;
             let end = start + element_fixed_size(field.type_tag).ok_or("invalid predicted field")?;
-            self.fields.fixed[start..end].copy_from_slice(&after.fields.fixed[start..end]);
+            fixed[start..end].copy_from_slice(&self.fields.fixed[start..end]);
         }
         for field in &self.metadata.dynamic_fields {
             if !field.replication.predict {
                 continue;
             }
-            let value = after
+            let value = self
                 .fields
                 .dynamic
                 .get(self.metadata.type_id, &field.name)
                 .ok_or("missing predicted dynamic field")?;
-            self.fields
-                .dynamic
-                .set(self.metadata.type_id, field.name.clone(), value.clone());
+            dynamic.set(self.metadata.type_id, field.name.clone(), value.clone());
         }
         Ok(())
     }

@@ -1,3 +1,4 @@
+use super::partial::keep_fields;
 use super::*;
 use crate::prediction::InputSeq;
 use crate::replication::ecs_ir_wire::{EcsIrInputAck, EcsIrMessage, EcsIrWireError};
@@ -81,40 +82,31 @@ fn input_ack_owner_is_checked_before_any_state_is_published() {
 #[test]
 fn input_ack_cannot_confirm_a_partial_script_state() {
     let mut fixture = Fixture::new();
-    let batch = fixture.snapshot_batch(1);
-    let snapshot = crate::replication::script::decode_script_snapshot(&fixture.catalog, &batch.scripts()[0]).unwrap();
-    assert!(snapshot.fields().len() > 1);
-    let partial = ScriptSnapshot::try_new(
-        snapshot.entity(),
-        snapshot.script_type_id(),
-        snapshot.layout_id(),
-        snapshot.network_schema_id(),
-        vec![snapshot.fields()[0].clone()],
-        None,
-    )
-    .unwrap();
-    let batch = EcsIrSnapshotBatch::new(
-        NonZeroU64::MIN,
-        Default::default(),
-        batch.spawns().to_vec(),
-        vec![],
-        vec![],
-        vec![encode_script_snapshot(&fixture.catalog, &partial).unwrap()],
-    )
-    .unwrap()
-    .with_owners(vec![
-        EcsIrEntityOwner::new(fixture.network_id, Some(fixture.peer)).unwrap(),
-    ])
-    .unwrap();
-    let batch = with_ack(&fixture, batch, 7);
-    assert!(
-        fixture
-            .client
-            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
-            .is_err()
-    );
-    assert_eq!(fixture.world.alive_count(), 0);
-    assert_eq!(fixture.client.last_applied(fixture.peer), None);
+    let owned = |batch: EcsIrSnapshotBatch| {
+        let owner = EcsIrEntityOwner::new(fixture.network_id, Some(fixture.peer)).unwrap();
+        batch.with_owners(vec![owner]).unwrap()
+    };
+    let initial = owned(fixture.snapshot_batch(1));
+    let whole = fixture.snapshot_batch_with_health(2, 5, false);
+    let partial = keep_fields(&fixture.catalog, &whole, &[1]);
+    let acknowledged = with_ack(&fixture, owned(partial.clone()), 7);
+    fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
+        .unwrap();
+    let refusal = fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &acknowledged);
+    assert!(matches!(
+        refusal,
+        Err(EcsIrClientApplyError::IncompleteScript { entity, script_type_id: SCRIPT_TYPE_ID, field_id })
+            if entity == fixture.network_id && field_id.get() == 2
+    ));
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
+    fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &partial)
+        .unwrap();
 }
 
 #[test]

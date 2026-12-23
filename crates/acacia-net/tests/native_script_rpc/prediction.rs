@@ -45,6 +45,47 @@ fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_w
 }
 
 #[test]
+fn a_wrong_prediction_of_a_field_the_server_left_alone_is_corrected() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    let mut state = server.read(entity);
+    state.number = 3;
+    server.write(entity, state.clone());
+    pump(&mut server, &mut client);
+    client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
+    client.app.update();
+    assert_eq!(client.read(replica).number, 13);
+    state.number = 0;
+    server.write(entity, state);
+    transfer(&client, &server);
+    server.app.update();
+    assert_eq!(server.read(entity).number, 3);
+    transfer(&server, &client);
+    client.app.update();
+    assert_eq!(client.read(replica).number, 3);
+}
+
+#[test]
+fn a_change_to_another_field_replays_an_input_once_over_the_received_value() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
+    client.app.update();
+    assert_eq!(client.read(replica).number, 10);
+    let mut state = server.read(entity);
+    state.authority_updates = 5;
+    server.write(entity, state);
+    server.app.update();
+    transfer(&server, &client);
+    client.app.update();
+    let predicted = client.read(replica);
+    assert_eq!((predicted.number, predicted.authority_updates), (10, 5));
+    assert_eq!(predicted.phases, [RpcPhase::Prediction, RpcPhase::Replay]);
+    transfer(&client, &server);
+    pump(&mut server, &mut client);
+    let settled = client.read(replica);
+    assert_eq!((settled.number, settled.authority_updates), (3, 6));
+}
+
+#[test]
 fn losing_ownership_restores_authoritative_fields_and_rejects_new_prediction() {
     let (mut server, mut client, entity, replica) = ready_pair();
     client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
@@ -131,7 +172,10 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
             vec![],
             vec![encode_script_snapshot(&catalog, &partial).unwrap()],
         )
+        .unwrap()
+        .with_input_acks(batch.input_acks().to_vec())
         .unwrap();
+        assert_eq!(partial.input_acks().len(), 1);
         client
             .app
             .world

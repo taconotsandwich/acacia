@@ -90,7 +90,7 @@ pub(super) fn order_peer_snapshot_candidates(
     let mut known = Vec::new();
     for key in candidates {
         let ranked = (membership.rank(*key), *key);
-        if baseline.script_fingerprints.contains_key(key) {
+        if baseline.scripts.contains_key(key) {
             known.push(ranked);
         } else {
             unknown.push(ranked);

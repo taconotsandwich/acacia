@@ -1,3 +1,5 @@
+use std::num::NonZeroU32;
+
 use acacia_script_fields::field_map::validate_dynamic_field_payload;
 use acacia_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 
@@ -186,6 +188,7 @@ pub struct PreparedScriptApply {
     layout_id: u64,
     network_schema_id: u64,
     registration_revision: u64,
+    missing_field: Option<NonZeroU32>,
     storage: PreparedScriptStorageApply,
     references: Option<PreparedScriptReferenceApply>,
 }
@@ -201,6 +204,12 @@ impl PreparedScriptApply {
 
     pub const fn references(&self) -> Option<&PreparedScriptReferenceApply> {
         self.references.as_ref()
+    }
+
+    /// The first replicated field the snapshot lacks. A script that is not there
+    /// yet has no value to keep for it.
+    pub(crate) const fn missing_field(&self) -> Option<NonZeroU32> {
+        self.missing_field
     }
 
     pub fn resolve_references(
@@ -294,18 +303,19 @@ impl PreparedScriptApply {
     }
 }
 
+/// Checks the fields `snapshot` holds. The apply writes those and leaves the
+/// others of the script as they are.
 pub fn prepare_script_snapshot(
     catalog: &ScriptReplicationCatalog,
     snapshot: ScriptSnapshot,
 ) -> Result<PreparedScriptApply, ScriptReplicationError> {
     let schema = matching_schema(catalog, &snapshot)?;
+    let mut missing_field = None;
     for expected in &schema.fields {
-        let field = snapshot
-            .field(expected.field_id)
-            .ok_or(ScriptReplicationError::MissingField {
-                field_id: expected.field_id,
-            })?;
-        validate_field_payload(expected, field)?;
+        match snapshot.field(expected.field_id) {
+            Some(field) => validate_field_payload(expected, field)?,
+            None => missing_field = missing_field.or(Some(expected.field_id)),
+        }
     }
 
     let mut fixed = Vec::new();
@@ -347,6 +357,7 @@ pub fn prepare_script_snapshot(
         layout_id: snapshot.layout_id.get(),
         network_schema_id: snapshot.network_schema_id.get(),
         registration_revision: catalog.registration_revision,
+        missing_field,
         storage: PreparedScriptStorageApply {
             script_type_id: snapshot.script_type_id.get(),
             fixed_blob_size: schema.fixed_blob_size,
@@ -358,7 +369,8 @@ pub fn prepare_script_snapshot(
 }
 
 /// The local schema of `snapshot`, once its identity, the shape of the fields
-/// it holds and its reference attachment agree with it.
+/// it holds and its reference attachment agree with it. The attachment belongs
+/// to all reference fields together, so a snapshot holds every one or none.
 pub(super) fn matching_schema<'a>(
     catalog: &'a ScriptReplicationCatalog,
     snapshot: &ScriptSnapshot,
@@ -377,6 +389,7 @@ pub(super) fn matching_schema<'a>(
             actual_network_schema: snapshot.network_schema_id(),
         });
     }
+    let mut holds_references = false;
     for field in &snapshot.fields {
         let expected = schema
             .field(field.field_id)
@@ -384,11 +397,23 @@ pub(super) fn matching_schema<'a>(
                 field_id: field.field_id,
             })?;
         validate_field_shape(expected, field)?;
+        holds_references |= expected.contains_reference_ordinals;
     }
-    match (schema.has_references(), snapshot.reference_attachment.is_some()) {
-        (true, false) => Err(ScriptReplicationError::MissingReferenceAttachment),
-        (false, true) => Err(ScriptReplicationError::ReferenceAttachmentWithoutFields),
-        _ => Ok(schema),
+    match (holds_references, snapshot.reference_attachment.is_some()) {
+        (true, false) => return Err(ScriptReplicationError::MissingReferenceAttachment),
+        (false, true) => return Err(ScriptReplicationError::ReferenceAttachmentWithoutFields),
+        (false, false) => return Ok(schema),
+        (true, true) => {}
+    }
+    match schema
+        .fields
+        .iter()
+        .find(|field| field.contains_reference_ordinals && snapshot.field(field.field_id).is_none())
+    {
+        Some(missing) => Err(ScriptReplicationError::MissingField {
+            field_id: missing.field_id,
+        }),
+        None => Ok(schema),
     }
 }
 

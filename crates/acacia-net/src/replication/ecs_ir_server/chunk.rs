@@ -9,9 +9,10 @@ use super::super::ecs_ir_wire::{
     MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, encode_ecs_ir_message,
 };
 use super::super::entity::NetworkEntityId;
-use super::baseline::{PeerBaseline, ScriptSnapshotFingerprint};
+use super::baseline::PeerBaseline;
 use super::errors::EcsIrServerError;
 use super::report::PeerEmission;
+use super::snapshots::SentScript;
 
 /// The most bytes the varint length of a script takes: a byte holds seven
 /// bits, and no script outgrows an application payload.
@@ -23,17 +24,12 @@ pub(super) enum Change {
     Owner(EcsIrEntityOwner),
     Despawn(NetworkEntityId),
     Remove(EcsIrScriptKey),
-    Script(
-        EcsIrScriptKey,
-        ScriptSnapshotFingerprint,
-        Vec<u8>,
-        Option<EcsIrInputAck>,
-    ),
+    Script(EcsIrScriptKey, SentScript, Vec<u8>, Option<EcsIrInputAck>),
 }
 
 pub(super) struct InitialSpawn {
     pub(super) nodes: Vec<(EcsIrEntityOwner, Option<super::super::ecs_ir_wire::EcsIrNode>)>,
-    pub(super) scripts: Vec<(EcsIrScriptKey, ScriptSnapshotFingerprint, Vec<u8>)>,
+    pub(super) scripts: Vec<(EcsIrScriptKey, SentScript, Vec<u8>)>,
     pub(super) input_acks: Vec<EcsIrInputAck>,
 }
 
@@ -87,7 +83,7 @@ pub(super) fn flush_chunk(
         mut spawns,
         despawns,
         mut removals,
-        script_fingerprints,
+        sent_scripts,
         scripts,
         mut owners,
         mut nodes,
@@ -101,19 +97,19 @@ pub(super) fn flush_chunk(
     input_acks.sort_unstable_by_key(|ack| ack.key());
     removals.sort_unstable();
     owners.sort_unstable_by_key(|owner| owner.entity());
-    let mut script_entries = script_fingerprints
+    let mut script_entries = sent_scripts
         .into_iter()
         .zip(scripts)
-        .map(|((key, fingerprint), bytes)| (key, fingerprint, bytes))
+        .map(|((key, sent), bytes)| (key, sent, bytes))
         .collect::<Vec<_>>();
     script_entries.sort_unstable_by_key(|(key, _, _)| *key);
-    let mut script_fingerprints = Vec::with_capacity(script_entries.len());
+    let mut sent_scripts = Vec::with_capacity(script_entries.len());
     let mut scripts = Vec::with_capacity(script_entries.len());
-    for (key, fingerprint, bytes) in script_entries {
-        script_fingerprints.push((key, fingerprint));
+    for (key, sent, bytes) in script_entries {
+        sent_scripts.push((key, sent));
         scripts.push(bytes);
     }
-    let script_keys = script_fingerprints.iter().map(|(key, _)| *key).collect::<Vec<_>>();
+    let script_keys = sent_scripts.iter().map(|(key, _)| *key).collect::<Vec<_>>();
     let batch = EcsIrSnapshotBatch::new(sequence, time, spawns, despawns, removals, scripts)?
         .with_owners(owners)?
         .with_nodes(nodes)?
@@ -125,7 +121,7 @@ pub(super) fn flush_chunk(
     bridge
         .enqueue_outbound(peer, payload)
         .map_err(|source| EcsIrServerError::PeerBridge { peer, source })?;
-    baseline.apply_retained(&batch, &script_fingerprints, scan_cursor_after, next_sequence);
+    baseline.apply_retained(&batch, &sent_scripts, scan_cursor_after, next_sequence);
     report.chunks = report.chunks.checked_add(1).ok_or(EcsIrServerError::CounterOverflow)?;
     report.bytes = report
         .bytes
@@ -139,7 +135,7 @@ pub(super) struct PendingChunk {
     pub(super) spawns: Vec<NetworkEntityId>,
     pub(super) despawns: Vec<NetworkEntityId>,
     pub(super) removals: Vec<EcsIrScriptKey>,
-    pub(super) script_fingerprints: Vec<(EcsIrScriptKey, ScriptSnapshotFingerprint)>,
+    pub(super) sent_scripts: Vec<(EcsIrScriptKey, SentScript)>,
     pub(super) scripts: Vec<Vec<u8>>,
     pub(super) owners: Vec<EcsIrEntityOwner>,
     pub(super) nodes: Vec<super::super::ecs_ir_wire::EcsIrNode>,
@@ -155,7 +151,7 @@ impl PendingChunk {
             spawns: Vec::new(),
             despawns: Vec::new(),
             removals: Vec::new(),
-            script_fingerprints: Vec::new(),
+            sent_scripts: Vec::new(),
             scripts: Vec::new(),
             owners: Vec::new(),
             nodes: Vec::new(),
@@ -231,8 +227,8 @@ impl PendingChunk {
                         self.nodes.push(node);
                     }
                 }
-                for (key, fingerprint, bytes) in group.scripts {
-                    self.script_fingerprints.push((key, fingerprint));
+                for (key, sent, bytes) in group.scripts {
+                    self.sent_scripts.push((key, sent));
                     self.scripts.push(bytes);
                 }
             }
@@ -248,13 +244,13 @@ impl PendingChunk {
                 self.removals.push(key);
                 self.encoded_bytes += 16;
             }
-            Change::Script(key, fingerprint, bytes, ack) => {
+            Change::Script(key, sent, bytes, ack) => {
                 if let Some(ack) = ack {
                     self.input_acks.push(ack);
                     self.encoded_bytes += EcsIrInputAck::ENCODED_LEN;
                 }
                 self.encoded_bytes += MAX_SCRIPT_LENGTH_BYTES + bytes.len();
-                self.script_fingerprints.push((key, fingerprint));
+                self.sent_scripts.push((key, sent));
                 self.scripts.push(bytes);
             }
         }

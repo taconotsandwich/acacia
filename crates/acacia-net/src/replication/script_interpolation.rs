@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::script::LocalSnapshotBatch;
-use super::script_state::ScriptState;
+use super::script_state::{ScriptState, interpolate_fields, schema_identity};
 use super::{
     EcsIrReplicationStatus, NetworkEntityId, NetworkEntityMappings, ReplicationBridgeSession, network_identity,
     network_time,
@@ -10,6 +10,7 @@ use crate::core::net::{ConnectionId, SessionRole};
 use crate::interpolation::InterpolationConfig;
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
+use acacia_script_fields::field_map::FieldBlobEntry;
 
 const MAX_TRACKS: usize = 16_384;
 const MAX_SAMPLES: usize = 32;
@@ -102,6 +103,26 @@ impl ScriptInterpolation {
         self.render_times.clear();
         self.bytes = 0;
         self.generation = None;
+    }
+
+    /// Puts the last received values of a script's interpolated fields into
+    /// `fixed`, where the script holds the blended ones it shows.
+    pub(crate) fn write_received(
+        &self,
+        entity: Entity,
+        metadata: &FieldBlobEntry,
+        fixed: &mut [u8],
+    ) -> Result<(), String> {
+        let Some(track) = self.tracks.get(&(entity, metadata.type_id)) else {
+            return Ok(());
+        };
+        if track.schema != schema_identity(metadata) {
+            return Ok(());
+        }
+        if let Some(latest) = track.samples.back() {
+            interpolate_fields(metadata, fixed, &latest.values, &latest.values, 1.0, track.owned)?;
+        }
+        Ok(())
     }
 
     fn synchronize(&mut self, generation: u64) {

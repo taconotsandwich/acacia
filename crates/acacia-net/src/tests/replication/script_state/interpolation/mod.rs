@@ -72,6 +72,13 @@ fn packed_samples_preserve_discrete_fields_and_exclude_owner_prediction() {
 }
 
 #[test]
+fn predicted_fields_are_written_alone() {
+    let mut fixed = bytes(&[1.0, 2.0, 3.0, 4.0]);
+    state().write_predicted(&mut fixed, &mut Default::default()).unwrap();
+    assert_eq!(fixed, bytes(&[1.0, 80.0, 3.0, 4.0]));
+}
+
+#[test]
 fn floating_scalars_and_vectors_blend_each_lane() {
     for (tag, lanes) in [(0, 1), (8, 2), (9, 3), (10, 4)] {
         let a = bytes(&vec![4.0; lanes]);

@@ -1,4 +1,4 @@
-use std::num::NonZeroU64;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use acacia_core::Entity;
 use acacia_script_fields::reference_table::table_tail::ReferenceTableError;
@@ -79,6 +79,14 @@ pub enum EcsIrClientApplyError {
     ConflictingScriptMutation {
         entity: NetworkEntityId,
         script_type_id: u64,
+    },
+    #[error(
+        "{entity:?} script type {script_type_id:#018x} is new or acknowledged, but its snapshot lacks field {field_id}"
+    )]
+    IncompleteScript {
+        entity: NetworkEntityId,
+        script_type_id: u64,
+        field_id: NonZeroU32,
     },
     #[error("network entity {0:?} is not mapped and is not spawned by this batch")]
     UnknownNetworkEntity(NetworkEntityId),

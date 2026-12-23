@@ -17,6 +17,7 @@ use super::requirements::{RequiredCompositionNode, compile_required_compositions
 use super::*;
 
 mod catalog;
+mod partial;
 mod references;
 mod snapshot;
 mod wire;

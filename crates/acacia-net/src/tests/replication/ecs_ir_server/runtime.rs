@@ -326,7 +326,7 @@ fn terminal_peer_failure_is_reported_without_stopping_healthy_suffix() {
     assert!(!server.peers.contains_key(&offender));
     assert!(server.peers.contains_key(&healthy));
     assert_eq!(server.retained_entities, 1);
-    assert_eq!(server.retained_script_fingerprints, 1);
+    assert_eq!(server.retained_scripts, 1);
     assert_retained_counts(&server);
     let snapshots = drain_snapshot_batches(&bridge);
     assert_eq!(snapshots.len(), 1);
@@ -514,7 +514,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
     }
     assert_eq!(report.chunks, 1);
     assert_eq!(baseline.last_retained_sequence, NonZeroU64::new(1));
-    assert_eq!(baseline.script_fingerprints.len(), 1);
+    assert_eq!(baseline.scripts.len(), 1);
     assert_eq!(
         flush_chunk(peer, &mut baseline, &mut pending, &bridge, &mut report, &catalog),
         Err(EcsIrServerError::PeerBridge {
@@ -523,10 +523,10 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
         })
     );
     assert_eq!(baseline.last_retained_sequence, NonZeroU64::new(1));
-    assert_eq!(baseline.script_fingerprints.len(), 1);
+    assert_eq!(baseline.scripts.len(), 1);
 
     let continuation = bridge_with(&[peer]);
-    let remaining = *baseline.script_fingerprints.keys().next().unwrap();
+    let remaining = *baseline.scripts.keys().next().unwrap();
     let mut pending = PendingChunk::new(Default::default());
     push_change(
         Change::Remove(remaining),
@@ -540,7 +540,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
     .unwrap();
     flush_chunk(peer, &mut baseline, &mut pending, &continuation, &mut report, &catalog).unwrap();
     assert_eq!(baseline.last_retained_sequence, NonZeroU64::new(2));
-    assert!(baseline.script_fingerprints.is_empty());
+    assert!(baseline.scripts.is_empty());
     let (_, EcsIrMessage::Snapshot(batch)) = take_message(&continuation) else {
         panic!("expected continuation")
     };
@@ -551,11 +551,11 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
 fn one_chunk_never_crosses_the_application_byte_ceiling() {
     let key = EcsIrScriptKey::new(NetworkEntityId::new(1).unwrap(), 1).unwrap();
     let bytes = vec![0; MAX_APPLICATION_PAYLOAD_BYTES / 2];
-    let fingerprint = ScriptSnapshotFingerprint::from_encoded(&bytes);
+    let sent = SentScript::new(1, None);
     let mut pending = PendingChunk::new(Default::default());
-    let first = Change::Script(key, fingerprint, bytes.clone(), None);
+    let first = Change::Script(key, sent, bytes.clone(), None);
     assert!(pending.can_push(&first));
     pending.push(first);
-    assert!(!pending.can_push(&Change::Script(key, fingerprint, bytes, None)));
+    assert!(!pending.can_push(&Change::Script(key, sent, bytes, None)));
     assert!(pending.encoded_bytes <= MAX_APPLICATION_PAYLOAD_BYTES);
 }

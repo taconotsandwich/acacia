@@ -265,10 +265,23 @@ pub(super) fn prepare_batch(
                 script_type_id: key.script_type_id(),
             });
         }
-        incoming.push(PreparedIncoming {
-            key,
-            apply: prepare_script_snapshot(catalog, snapshot)?,
-        });
+        let apply = prepare_script_snapshot(catalog, snapshot)?;
+        // A script that is not there has no value to keep for an absent field, and an
+        // owner whose input is acknowledged can hold a wrong one.
+        let is_held = current_ownership
+            .and_then(|ownership| ownership.get(&key.entity()))
+            .is_some_and(|ownership| ownership.direct.contains(&key.script_type_id()));
+        let is_acknowledged = batch.input_acks().binary_search_by_key(&key, |ack| ack.key()).is_ok();
+        if let Some(field_id) = apply.missing_field()
+            && (is_acknowledged || !is_held)
+        {
+            return Err(EcsIrClientApplyError::IncompleteScript {
+                entity: key.entity(),
+                script_type_id: key.script_type_id(),
+                field_id,
+            });
+        }
+        incoming.push(PreparedIncoming { key, apply });
     }
 
     let mut by_entity = BTreeMap::<NetworkEntityId, Vec<PreparedIncoming>>::new();

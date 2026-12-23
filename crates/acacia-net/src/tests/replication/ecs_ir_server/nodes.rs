@@ -180,7 +180,7 @@ fn initial_spawn_cannot_be_split_at_a_chunk_boundary() {
         nodes: vec![(owner, None)],
         scripts: vec![(
             EcsIrScriptKey::new(owner.entity(), SCRIPT_TYPE_ID).unwrap(),
-            ScriptSnapshotFingerprint::from_encoded(&[1]),
+            SentScript::new(1, None),
             vec![1],
         )],
     };

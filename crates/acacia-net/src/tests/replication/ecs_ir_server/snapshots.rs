@@ -47,7 +47,7 @@ fn initial_state_is_retained_before_baseline_and_ack_progress() {
 }
 
 #[test]
-fn journal_and_reference_owner_mutations_emit_full_selected_script_snapshots() {
+fn journal_and_reference_owner_mutations_emit_only_the_selected_script() {
     let mut fixture = fixture();
     let peer = ConnectionId(7);
     let bridge = bridge_with(&[peer]);
@@ -176,7 +176,7 @@ fn omitted_schema_peer_loses_baseline_and_receives_full_state_when_ready_again()
     assert!(empty.journal_covered());
     assert_eq!(server.peer_count(), 0);
     assert_eq!(server.retained_entities, 0);
-    assert_eq!(server.retained_script_fingerprints, 0);
+    assert_eq!(server.retained_scripts, 0);
 
     server
         .emit(

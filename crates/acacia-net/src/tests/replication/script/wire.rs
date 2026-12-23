@@ -9,13 +9,13 @@ use acacia_scripting_core::script_packet::MAX_DYNAMIC_FIELD_BYTES;
 
 /// Where the parts of [`known_script`] start.
 const TYPE: usize = 1;
-const MASK: usize = 2;
+pub(super) const MASK: usize = 2;
 const HEALTH: usize = 3;
 const NAME_LENGTH: usize = 7;
 const NAME: usize = 8;
 
 /// A script of two fields and the bytes it takes.
-fn known_script() -> (ScriptReplicationCatalog, ScriptSnapshot, Vec<u8>) {
+pub(super) fn known_script() -> (ScriptReplicationCatalog, ScriptSnapshot, Vec<u8>) {
     let (catalog, snapshot) = extracted_snapshot();
     let mut bytes = vec![7, 0, 0b11];
     bytes.extend_from_slice(&120i32.to_le_bytes());
@@ -31,11 +31,11 @@ fn varint(value: usize) -> Vec<u8> {
     bytes
 }
 
-fn field_id(id: u32) -> NonZeroU32 {
+pub(super) fn field_id(id: u32) -> NonZeroU32 {
     NonZeroU32::new(id).unwrap()
 }
 
-fn catalog_of(entry: FieldBlobEntry) -> ScriptReplicationCatalog {
+pub(super) fn catalog_of(entry: FieldBlobEntry) -> ScriptReplicationCatalog {
     let entry = sealed(entry);
     let types = type_map(std::slice::from_ref(&entry));
     discover_script_replication_catalog(&FieldMapResource::from_entries(vec![entry]), &types).unwrap()
@@ -47,7 +47,7 @@ fn sealed(mut entry: FieldBlobEntry) -> FieldBlobEntry {
     entry
 }
 
-fn fixed_field(name: &str, type_tag: u8, ecs_offset: u16) -> FieldEntry {
+pub(super) fn fixed_field(name: &str, type_tag: u8, ecs_offset: u16) -> FieldEntry {
     FieldEntry {
         former_names: Vec::new(),
         type_tag,
@@ -58,7 +58,7 @@ fn fixed_field(name: &str, type_tag: u8, ecs_offset: u16) -> FieldEntry {
 }
 
 /// A script whose only fields are `fields`, in a blob of `blob_size` bytes.
-fn fixed_entry(fields: Vec<FieldEntry>, blob_size: u32) -> FieldBlobEntry {
+pub(super) fn fixed_entry(fields: Vec<FieldEntry>, blob_size: u32) -> FieldBlobEntry {
     let mut entry = script_entry(SCRIPT_TYPE_ID, true);
     entry.fields = fields;
     entry.dynamic_fields.clear();
@@ -67,13 +67,13 @@ fn fixed_entry(fields: Vec<FieldEntry>, blob_size: u32) -> FieldBlobEntry {
     entry
 }
 
-fn extract(catalog: &ScriptReplicationCatalog, fixed: &[u8]) -> ScriptSnapshot {
+pub(super) fn extract(catalog: &ScriptReplicationCatalog, fixed: &[u8]) -> ScriptSnapshot {
     let entity = NetworkEntityId::new(7).unwrap();
     extract_script_snapshot(catalog, entity, SCRIPT_TYPE_ID, Some(fixed), None, None).unwrap()
 }
 
 /// `snapshot` with `fields` in place of its own.
-fn with_fields(snapshot: &ScriptSnapshot, fields: Vec<ScriptFieldRecord>) -> ScriptSnapshot {
+pub(super) fn with_fields(snapshot: &ScriptSnapshot, fields: Vec<ScriptFieldRecord>) -> ScriptSnapshot {
     ScriptSnapshot::try_new(
         snapshot.entity(),
         snapshot.script_type_id(),
@@ -225,21 +225,6 @@ fn a_set_bit_past_the_last_field_is_refused() {
         decode_script_snapshot(&catalog, &bytes),
         Err(ScriptReplicationError::UnknownFieldPosition { position: 2 })
     );
-}
-
-#[test]
-fn a_script_without_one_of_its_fields_is_refused() {
-    let (catalog, snapshot, _) = known_script();
-    for (kept, missing) in [(0, 3), (1, 1)] {
-        let partial = with_fields(&snapshot, vec![snapshot.fields()[kept].clone()]);
-        let encoded = encode_script_snapshot(&catalog, &partial).unwrap();
-        assert_eq!(encoded[MASK], 1 << kept);
-        let refusal = ScriptReplicationError::MissingField {
-            field_id: field_id(missing),
-        };
-        assert_eq!(decode_script_snapshot(&catalog, &encoded).unwrap_err(), refusal);
-        assert_eq!(prepare_script_snapshot(&catalog, partial).unwrap_err(), refusal);
-    }
 }
 
 #[test]
