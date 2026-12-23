@@ -36,7 +36,7 @@ opus = ["acacia-audio-codec/opus"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = ["acacia-audio-codec/qoa"]
 hrtf = ["acacia-audio-device/hrtf", "acacia-audio-mixer/hrtf", "acacia-audio-spatial/hrtf", "acacia-audio-core/hrtf"]
-asio = ["acacia-audio-device/asio", "acacia-audio-mixer/asio", "cpal/asio"]
+asio = ["acacia-audio-device/asio", "acacia-audio-mixer/asio"]
 jack = ["acacia-audio-device/jack", "acacia-audio-mixer/jack", "cpal/jack"]
 pipewire = ["acacia-audio-device/pipewire", "acacia-audio-mixer/pipewire", "cpal/pipewire"]
 pulseaudio = ["acacia-audio-device/pulseaudio", "acacia-audio-mixer/pulseaudio", "cpal/pulseaudio"]

@@ -2,7 +2,7 @@ use super::*;
 
 fn failed_duplex_preserves_existing(mode: &str) {
     let _test = DRIVER_TEST.lock().unwrap();
-    let host = cpal::host_from_id(cpal::HostId::Asio).unwrap();
+    let host = asio_host();
     let id = device_id("ACACIA_ASIO_TEST_FLOAT64_DEVICE");
     let config = StreamConfig {
         channels: 2,
@@ -53,7 +53,7 @@ fn failed_duplex_start_preserves_running_stream() {
 #[ignore = "requires the SDK fixture drivers with restoration failure injection"]
 fn failed_restoration_invalidates_existing_stream() {
     let _test = DRIVER_TEST.lock().unwrap();
-    let host = cpal::host_from_id(cpal::HostId::Asio).unwrap();
+    let host = asio_host();
     let id = device_id("ACACIA_ASIO_TEST_FLOAT64_DEVICE");
     let config = StreamConfig {
         channels: 2,

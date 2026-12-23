@@ -2,13 +2,13 @@ use super::*;
 
 #[test]
 fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
-    for (feature, backend, target, triple, dependency) in [
+    for (feature, cpal_feature, target, triple, dependency) in [
         (
             "audio-asio",
-            "asio",
+            "custom",
             TargetPlatform::Windows,
             "x86_64-pc-windows-gnu",
-            "asio-sys",
+            "azo",
         ),
         (
             "audio-jack",
@@ -68,8 +68,8 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
                 .find(|package| package.name == name)
                 .unwrap_or_else(|| panic!("{feature} did not resolve {name}"))
         };
-        for name in ["cpal", "asio-sys", "pulseaudio"] {
-            if (name == "asio-sys" && backend != "asio") || (name == "pulseaudio" && backend != "pulseaudio") {
+        for name in ["cpal", "azo", "pulseaudio"] {
+            if name != "cpal" && name != dependency {
                 continue;
             }
             assert!(
@@ -81,11 +81,9 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
             );
         }
         let resolved = metadata.resolve.as_ref().unwrap();
-        assert!(
-            resolved.nodes.iter().any(|node| {
-                node.id == package("cpal").id && node.features.iter().any(|feature| *feature == backend)
-            })
-        );
+        assert!(resolved.nodes.iter().any(|node| {
+            node.id == package("cpal").id && node.features.iter().any(|feature| *feature == cpal_feature)
+        }));
         assert!(resolved.nodes.iter().any(|node| node.id == package(dependency).id));
     }
 }

@@ -8,7 +8,7 @@ fn assert_invalidated(result: Result<cpal::FrameCount, cpal::Error>) {
 #[ignore = "requires the SDK fixture drivers with reset, resync, buffer and rate event injection"]
 fn driver_events_require_duplex_teardown_before_reopen() {
     let _test = DRIVER_TEST.lock().unwrap();
-    let host = cpal::host_from_id(cpal::HostId::Asio).unwrap();
+    let host = asio_host();
     let id = device_id("ACACIA_ASIO_TEST_FLOAT64_DEVICE");
     let config = StreamConfig {
         channels: 2,

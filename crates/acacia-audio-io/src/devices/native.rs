@@ -1,5 +1,4 @@
 use acacia_audio_mixer::backend::AudioBackendInternal;
-use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
@@ -144,7 +143,7 @@ fn probe_device(device: cpal::Device) -> Option<DeviceProbe> {
         .description()
         .map_or_else(|_| device.to_string(), |description| description.name().to_owned());
     Some(DeviceProbe {
-        id: id.to_string(),
+        id: acacia_audio_mixer::backend::device_id::format(&id),
         name,
         input: device
             .supports_input()
@@ -161,7 +160,7 @@ pub fn find_device(
 ) -> Result<cpal::Device, DeviceLookupError> {
     let parsed = requested
         .map(|id| {
-            cpal::DeviceId::from_str(id).map_err(|source| DeviceLookupError::InvalidDeviceId {
+            acacia_audio_mixer::backend::device_id::parse(id).map_err(|source| DeviceLookupError::InvalidDeviceId {
                 kind,
                 device: id.to_owned(),
                 source,
@@ -197,14 +196,15 @@ fn discover(previous: &[AudioDeviceInfo]) -> Result<Vec<AudioDeviceInfo>, AudioE
     #[allow(unused_mut)]
     let mut probes = hosts
         .into_iter()
-        .map(|id| {
-            let backend = acacia_audio_mixer::backend::AudioBackend::from_host(id)?;
-            let probe = cpal::host_from_id(id)
+        // cpal also lists hosts that no backend of this build stands for.
+        .filter_map(|id| acacia_audio_mixer::backend::AudioBackend::from_host(id).ok())
+        .map(|backend| {
+            let probe = acacia_audio_mixer::backend::host_for(Some(backend), None)
                 .map_err(|error| AudioError::Device(error.to_string()))
                 .and_then(probe_host);
-            Ok((backend, probe))
+            (backend, probe)
         })
-        .collect::<Result<Vec<_>, AudioError>>()?;
+        .collect::<Vec<_>>();
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     if crate::output::phase::available() {
         // PHASE has a system route, not independently selectable HAL devices.

@@ -107,9 +107,10 @@ Package: `acacia-audio`. Zone: runtime.
 
 - `wav`: `AudioInputSession::start_file_recording`. `script-bridge`:
   managed sessions retained by `AudioInputSessionId`. `asio`, `jack`,
-  `pipewire`, `pulseaudio`: CPAL hosts. `web-worklet`: AudioWorklet
-  output on wasm with atomics. All are turned on by `acacia-audio-device`;
-  `acacia-audio-ffi` also turns on `wav` and `script-bridge`.
+  `pipewire`, `pulseaudio`: the backends of `acacia-audio-mixer`.
+  `web-worklet`: AudioWorklet output on wasm with atomics. All are turned
+  on by `acacia-audio-device`; `acacia-audio-ffi` also turns on `wav` and
+  `script-bridge`.
 - `benchmarks`: `instrument_output_deadlines` for the `output_deadlines`
   example. `test-support`: `workloads`, `testing` and test hooks for the
   tests of `acacia-audio-device`, `acacia-audio-event`,

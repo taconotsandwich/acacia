@@ -37,7 +37,7 @@ Package: none. Zone: tooling.
 | `native_build`, `platform`, `native_plugin_features` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain`; minimum OS versions shared across builds, bundles and native build steps (`MACOS_MIN_OS_VERSION`, `IOS_MIN_OS_VERSION`, `ANDROID_MIN_OS_VERSION`, `default_min_os_version`); `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |
 | `bundle_staging` | `stage_native_libraries`, `stage_resources`, `stage_editor_play_native_payload`, `StagedDestinations` |
 | `classification` | `tag_reference_changes`, `apply_changes`, `ClassificationError`, `TagMembershipRenameError`: tag renames as checked, reversible file edits (`FileChange` is one file's bytes before and after) |
-| `cargo_workspace`, `toolchain` | The workspace and profiles a project owns (`ProjectWorkspaceError`), the engine source root's for the built-in tool apps; editor launch commands, ASIO and MinGW tool lookup |
+| `cargo_workspace`, `toolchain` | The workspace and profiles a project owns (`ProjectWorkspaceError`), the engine source root's for the built-in tool apps; editor launch commands, MinGW tool lookup |
 
 ## Key types
 

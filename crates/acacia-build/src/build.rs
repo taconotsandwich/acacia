@@ -10,8 +10,6 @@ use crate::platform::{BuildProfile, ManagedHostMode, TargetPlatform, validate_ma
 
 #[path = "build/assets.rs"]
 mod assets;
-#[path = "build/audio_toolchain.rs"]
-mod audio_toolchain;
 #[path = "build/authoring_registry.rs"]
 mod authoring_registry;
 #[path = "build/browser_publish.rs"]

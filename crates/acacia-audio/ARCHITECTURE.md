@@ -81,7 +81,9 @@ every call lands in the sub-crate that defines it.
 4. The backend runtime scenarios and the browser and MIDI output tests
    are ignored in a default run. The JACK, PipeWire and PulseAudio
    scenarios run against an isolated server owned by their `run.py`
-   fixture, never the user's audio server.
+   fixture, never the user's audio server. The scenarios in
+   `tests/asio_driver.rs` take whatever ASIO drivers are installed; its
+   submodules and `tests/asio_runtime.rs` need the fixture drivers.
 
 ## Dependencies
 
