@@ -13,8 +13,13 @@ use acacia_ui_api::{UIBindingId, UIEventId, UIEventPhase, UIValue};
 use acacia_ui_ffi::UIDomFallback;
 use acacia_ui_mount::{UIActionQueueExt, UIDocumentStore};
 
-use crate::presentation::{EditorPresentation, ProxyFallback, forward_placements, forward_presentation};
-use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
+use crate::presentation::{
+    EditorPresentation, MountedCanvases, ProxyFallback, forward_placements, forward_presentation,
+};
+use acacia_editor_host::session_thread::{
+    EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle, SessionThread,
+};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Wake, Waker};
@@ -137,6 +142,52 @@ fn text(world: &World, canvas: Entity, element: Entity) -> String {
     let store = world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(world, store.get(canvas).expect("the canvas mounts"), element)
         .expect("the element has a text run")
+}
+
+#[test]
+fn editor_code_is_handed_a_canvas_once_its_document_is_mounted() {
+    let (mut world, mounted, _) = panel_world();
+    let empty = world.spawn();
+    let surfaces = |world: &World| {
+        let presented = MountedCanvases::of(world);
+        (presented.windows, presented.overlays, presented.settings_page)
+    };
+    let present = |world: &mut World, canvas: Entity| {
+        world.insert_resource(EditorWindowCanvases([("window".into(), canvas)].into()));
+        world.insert_resource(EditorOverlayCanvases(
+            [
+                ("ready".into(), [("overlay".into(), mounted)].into()),
+                ("viewport".into(), [("overlay".into(), canvas)].into()),
+            ]
+            .into(),
+        ));
+        world.insert_resource(EditorSettingsPageCanvas(Some((3, canvas))));
+    };
+
+    present(&mut world, empty);
+    assert_eq!(
+        surfaces(&world),
+        (
+            BTreeMap::new(),
+            [("ready".into(), [("overlay".into(), mounted)].into())].into(),
+            None
+        ),
+        "a canvas whose document is not mounted yet waits"
+    );
+
+    present(&mut world, mounted);
+    assert_eq!(
+        surfaces(&world),
+        (
+            [("window".into(), mounted)].into(),
+            [
+                ("ready".into(), [("overlay".into(), mounted)].into()),
+                ("viewport".into(), [("overlay".into(), mounted)].into()),
+            ]
+            .into(),
+            Some((3, mounted))
+        )
+    );
 }
 
 /// Have editor code on the session thread write `text` to `element`.

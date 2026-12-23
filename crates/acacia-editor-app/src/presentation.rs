@@ -1,4 +1,4 @@
-use std::{any::Any, rc::Rc};
+use std::{any::Any, collections::BTreeMap, rc::Rc};
 
 use acacia_core::Entity;
 use acacia_ecs::{Phase, World};
@@ -7,7 +7,9 @@ use acacia_editor_host::{
         EditorDomForward, EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorDrawItem, PresentationEndpoint,
         PresentationPayload, PresentationProvider, PresentationUIEvent, apply_editor_dom_ops,
     },
-    session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle},
+    session_thread::{
+        EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap, SessionHandle,
+    },
 };
 use acacia_scripting_core::StatusCode;
 use acacia_ui::plugin::UI_POST_CURSOR_SET;
@@ -16,7 +18,7 @@ use acacia_ui_api::{
     UICommandError, UIDocumentInstanceId, UIScrollAlignment, UITextRange, UIValue,
 };
 use acacia_ui_ffi::{UIDomFallback, bind_dom_fallback, ui_error_status};
-use acacia_ui_mount::UIDrawItem;
+use acacia_ui_mount::{UIDocumentStore, UIDrawItem};
 
 fn entity_bits(entity: Entity) -> u64 {
     if entity == Entity::PLACEHOLDER {
@@ -531,6 +533,54 @@ pub(crate) fn forward_placements(world: &mut World) {
     }
 }
 
+/// The canvases editor code presents on, each with a document mounted on it.
+///
+/// The shell makes a canvas in `EarlyUpdate` and its document mounts in
+/// `LateUpdate`. Editor code fills a surface once, when it is handed the
+/// canvas, so a canvas without a document waits for the frame after its mount.
+#[derive(Default)]
+struct MountedCanvases {
+    windows: BTreeMap<String, Entity>,
+    overlays: OverlayCanvasMap,
+    settings_page: Option<(u64, Entity)>,
+}
+
+impl MountedCanvases {
+    fn of(world: &World) -> Self {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
+            return Self::default();
+        };
+        let mounted = |canvases: &BTreeMap<String, Entity>| -> BTreeMap<String, Entity> {
+            canvases
+                .iter()
+                .filter(|(_, canvas)| store.get(**canvas).is_some())
+                .map(|(id, canvas)| (id.clone(), *canvas))
+                .collect()
+        };
+        Self {
+            windows: world
+                .get_resource::<EditorWindowCanvases>()
+                .map(|canvases| mounted(&canvases.0))
+                .unwrap_or_default(),
+            overlays: world
+                .get_resource::<EditorOverlayCanvases>()
+                .map(|canvases| {
+                    canvases
+                        .0
+                        .iter()
+                        .map(|(viewport, overlays)| (viewport.clone(), mounted(overlays)))
+                        .filter(|(_, overlays)| !overlays.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            settings_page: world
+                .get_resource::<EditorSettingsPageCanvas>()
+                .and_then(|page| page.0)
+                .filter(|(_, canvas)| store.get(*canvas).is_some()),
+        }
+    }
+}
+
 pub fn forward_presentation(world: &mut World) {
     let forward = {
         let world = &*world;
@@ -539,17 +589,11 @@ pub fn forward_presentation(world: &mut World) {
             None => return,
         }
     };
-    let canvases = world
-        .get_resource::<EditorWindowCanvases>()
-        .map(|canvases| canvases.0.clone())
-        .unwrap_or_default();
-    let overlays = world
-        .get_resource::<EditorOverlayCanvases>()
-        .map(|canvases| canvases.0.clone())
-        .unwrap_or_default();
-    let settings_page = world
-        .get_resource::<EditorSettingsPageCanvas>()
-        .and_then(|canvas| canvas.0);
+    let MountedCanvases {
+        windows: canvases,
+        overlays,
+        settings_page,
+    } = MountedCanvases::of(world);
     if forward.is_none() && canvases.is_empty() && overlays.is_empty() && settings_page.is_none() {
         return;
     }
