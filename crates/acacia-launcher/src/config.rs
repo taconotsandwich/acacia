@@ -4,7 +4,7 @@ use acacia_core::GraphicsBackendPreference;
 use serde::{Deserialize, Serialize};
 
 use crate::LauncherError;
-use crate::project::default_project_root;
+use crate::project::{default_package_root, default_project_root};
 use crate::store::LauncherStore;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +43,8 @@ pub fn set_graphics_backend(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LauncherConfig {
     pub project_root: PathBuf,
+    /// The folder new packages go in when their creation names no other.
+    pub package_root: PathBuf,
     pub graphics_backend: GraphicsBackendPreference,
     pub known_projects: Vec<ProjectRecord>,
     pub recent_projects: Vec<ProjectRecord>,
@@ -55,6 +57,7 @@ impl Default for LauncherConfig {
     fn default() -> Self {
         Self {
             project_root: default_project_root(),
+            package_root: default_package_root(),
             graphics_backend: GraphicsBackendPreference::default(),
             known_projects: Vec::new(),
             recent_projects: Vec::new(),

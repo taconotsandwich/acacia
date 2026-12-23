@@ -458,3 +458,16 @@ fn validate_project_directory_reports_manifest_status() {
         ProjectDirectoryStatus::DirectoryMissing
     );
 }
+
+#[test]
+fn packages_default_to_a_folder_in_the_projects_folder() {
+    let home = Path::new("/home/someone");
+    assert_eq!(
+        default_packages_root(Some(home)),
+        home.join("Documents").join("Acacia").join("Packages")
+    );
+    assert_eq!(
+        default_packages_root(None),
+        Path::new("Documents/Acacia").join("Packages")
+    );
+}

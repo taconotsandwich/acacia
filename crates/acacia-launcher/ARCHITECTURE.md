@@ -8,10 +8,10 @@ Package: none. Zone: tooling.
 
 ## Responsibilities
 
-- Owns the launcher's files under `AcaciaPaths`: settings (project root,
-  graphics backend), state (known, recent, and excluded projects, active
-  editor sessions, single-instance `launcher.lock`), launch logs and
-  cache, through `LauncherStore`.
+- Owns the launcher's files under `AcaciaPaths`: settings (project and
+  package roots, graphics backend), state (known, recent, and excluded
+  projects, active editor sessions, single-instance `launcher.lock`),
+  launch logs and cache, through `LauncherStore`.
 - Enforces one desktop launcher at a time (`instance`): it takes `launcher.lock`
   and serves `launcher.sock`: `list`, `run` and `observe` over the Launcher
   routes, Focus among them, which only the open app serves and another launcher
@@ -39,9 +39,9 @@ Package: none. Zone: tooling.
 |---|---|
 | crate root | `LauncherError` |
 | `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
-| `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
+| `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash`; the settings file names the package root only when it is not the default, so a launcher that does not know the key still reads it |
 | `instance`, `serve` | `LauncherInstancePaths`, `LauncherInstance` (`take_requests`), `StartLauncherOutcome`, `LauncherRequests`; the socket's answers: `run` runs one route as a finished job, `observe` finds the last 64 |
-| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, forgetting the recent projects, reveal, package and template options; `project::checks` holds `ProjectCheck` |
+| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project and package roots, scanning, creation, registration, forgetting the recent projects, reveal, package and template options; `project::checks` holds `ProjectCheck` |
 | `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value`, `started_editor_value`) and the error kind of each `LauncherError`; `start_editor` for a host that follows the start itself |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
 | `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`, `current_program`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`), `launch::headless` spawns the headless host (`HeadlessOptions`), `launch::start` holds `StartingEditor`, either kind until it is ready, and `StartedEditor` |

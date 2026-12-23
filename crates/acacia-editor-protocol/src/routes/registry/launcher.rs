@@ -25,7 +25,8 @@ route_group! {
         kind: Query,
         scope: Launcher,
         agent: true,
-        description: "Return the launcher's settings: the folder for new projects and the graphics backend.",
+        description: "Return the launcher's settings: the folders for new projects and new packages, and the \
+                      graphics backend.",
         arguments: [
         ],
         result: "object LauncherSettings",
@@ -41,6 +42,7 @@ route_group! {
         description: "Change the launcher settings it is given, and leave the others as they are.",
         arguments: [
             ("projectRoot", "string", false, "Folder for new projects, made when it is missing."),
+            ("packageRoot", "string", false, "Folder for new packages, made when it is missing."),
             ("graphicsBackend", "string: native | wgpu", false, "Backend every editor starts on."),
         ],
         result: "command result",

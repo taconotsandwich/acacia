@@ -23,7 +23,8 @@ use crate::launch::start::{StartedEditor, StartingEditor};
 use crate::project::checks::ProjectCheck;
 use crate::project::{
     NewProject, ProjectInfo, ProjectStart, clear_recent_projects, create_project, default_template_id, listed_path,
-    project_folder, project_info, prune_recent_projects, register_project, scan_projects, set_project_root,
+    project_folder, project_info, prune_recent_projects, register_project, scan_projects, set_package_root,
+    set_project_root,
 };
 use crate::sessions::{ensure_closed, unregister_project};
 use crate::store::LauncherStore;
@@ -202,6 +203,7 @@ fn settings(store: &LauncherStore) -> Result<Option<EditorHostValue>, EditorHost
     let config = store.load_config()?.config;
     Ok(Some(EditorHostValue::from_json(json!({
         "projectRoot": config.project_root.display().to_string(),
+        "packageRoot": config.package_root.display().to_string(),
         "graphicsBackend": config.graphics_backend.name(),
     }))))
 }
@@ -210,14 +212,20 @@ fn set_settings(
     store: &LauncherStore,
     fields: &BTreeMap<String, EditorHostValue>,
 ) -> Result<Option<EditorHostValue>, EditorHostError> {
-    let root = optional(fields, "projectRoot", "a string", EditorHostValue::as_str)?;
+    let project_root = optional(fields, "projectRoot", "a string", EditorHostValue::as_str)?;
+    let package_root = optional(fields, "packageRoot", "a string", EditorHostValue::as_str)?;
     let backend = optional(fields, "graphicsBackend", "'native' or 'wgpu'", graphics_backend)?;
-    if root.is_none() && backend.is_none() {
-        return Err(invalid("Pass 'projectRoot', 'graphicsBackend' or both."));
+    if project_root.is_none() && package_root.is_none() && backend.is_none() {
+        return Err(invalid(
+            "Pass at least one of 'projectRoot', 'packageRoot' and 'graphicsBackend'.",
+        ));
     }
     let mut config = store.load_config()?.config;
-    if let Some(root) = root {
+    if let Some(root) = project_root {
         set_project_root(store, &mut config, root)?;
+    }
+    if let Some(root) = package_root {
+        set_package_root(store, &mut config, root)?;
     }
     if let Some(backend) = backend {
         set_graphics_backend(store, &mut config, backend)?;
@@ -376,6 +384,7 @@ impl From<LauncherError> for EditorHostError {
     fn from(error: LauncherError) -> Self {
         let kind = match &error {
             LauncherError::EmptyProjectRoot
+            | LauncherError::EmptyPackageRoot
             | LauncherError::InvalidProjectName(_)
             | LauncherError::InvalidProjectPath(_) => EditorHostErrorKind::Validation,
             LauncherError::NoProjectSelected

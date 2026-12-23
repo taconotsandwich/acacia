@@ -7,7 +7,8 @@ use tempfile::TempDir;
 
 use super::*;
 
-/// A store in a folder of its own, with its project root beside it.
+/// A store in a folder of its own, with its project and package roots beside
+/// it.
 struct Fixture {
     temp: TempDir,
     store: LauncherStore,
@@ -19,6 +20,7 @@ impl Fixture {
         let store = LauncherStore::at(temp.path().join("state"));
         let config = LauncherConfig {
             project_root: temp.path().join("projects"),
+            package_root: temp.path().join("packages"),
             ..LauncherConfig::default()
         };
         store.save_config(&config).unwrap();
@@ -300,15 +302,26 @@ fn settings_change_one_at_a_time_or_together() {
     let get = || fixture.ask(api::LAUNCHER_SETTINGS_GET, json!({}));
     let set = |arguments| assert_eq!(fixture.ask(api::LAUNCHER_SETTINGS_SET, arguments), json!(null));
     let (projects, games) = (fixture.path("projects"), fixture.path("games"));
-    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "native"}));
+    let (packages, kits) = (fixture.path("packages"), fixture.path("kits"));
+    let settings = |project_root: &str, package_root: &str, backend: &str| {
+        json!({
+            "projectRoot": project_root,
+            "packageRoot": package_root,
+            "graphicsBackend": backend
+        })
+    };
+    assert_eq!(get(), settings(&projects, &packages, "native"));
 
     set(json!({"graphicsBackend": "wgpu"}));
-    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "wgpu"}));
+    assert_eq!(get(), settings(&projects, &packages, "wgpu"));
     set(json!({"projectRoot": games, "graphicsBackend": null}));
-    assert_eq!(get(), json!({"projectRoot": games, "graphicsBackend": "wgpu"}));
+    assert_eq!(get(), settings(&games, &packages, "wgpu"));
     assert!(fixture.temp.path().join("games").is_dir());
-    set(json!({"projectRoot": projects, "graphicsBackend": "native"}));
-    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "native"}));
+    set(json!({"packageRoot": kits}));
+    assert_eq!(get(), settings(&games, &kits, "wgpu"));
+    assert!(fixture.temp.path().join("kits").is_dir());
+    set(json!({"projectRoot": projects, "packageRoot": packages, "graphicsBackend": "native"}));
+    assert_eq!(get(), settings(&projects, &packages, "native"));
 }
 
 #[test]
@@ -323,6 +336,12 @@ fn settings_that_say_nothing_or_nonsense_change_nothing() {
         ),
         (json!({"projectRoot": 5}), EditorHostErrorKind::InvalidArguments),
         (json!({"projectRoot": ""}), EditorHostErrorKind::Validation),
+        (json!({"packageRoot": 5}), EditorHostErrorKind::InvalidArguments),
+        (json!({"packageRoot": ""}), EditorHostErrorKind::Validation),
+        (
+            json!({"packageRoot": fixture.path("kits"), "graphicsBackend": "metal"}),
+            EditorHostErrorKind::InvalidArguments,
+        ),
     ] {
         let error = fixture.refused(api::LAUNCHER_SETTINGS_SET, arguments.clone());
         assert_eq!(error.kind, kind, "{arguments}: {}", error.message);

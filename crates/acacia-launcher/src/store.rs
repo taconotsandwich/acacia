@@ -14,7 +14,7 @@ use objc2_foundation::{NSFileManager, NSURL};
 
 use crate::LauncherError;
 use crate::config::{EditorSession, LauncherConfig, ProjectRecord};
-use crate::project::{default_project_root, expand_user_path};
+use crate::project::{default_package_root, default_project_root, expand_user_path};
 use crate::sessions::clean_inactive_sessions;
 use crate::time::{file_stamp, now_unix};
 
@@ -117,6 +117,10 @@ impl LauncherStore {
         let state = state.unwrap_or_default();
         let mut config = LauncherConfig {
             project_root: expand_user_path(&settings.project_root)?,
+            package_root: match &settings.package_root {
+                Some(root) => expand_user_path(root)?,
+                None => default_package_root(),
+            },
             graphics_backend: settings.graphics_backend,
             known_projects: normalize_records(state.known_projects)?,
             recent_projects: normalize_records(state.recent_projects)?,
@@ -154,6 +158,7 @@ impl LauncherStore {
         self.ensure_dirs()?;
         let settings = LauncherSettingsFile {
             project_root: config.project_root.clone(),
+            package_root: (config.package_root != default_package_root()).then(|| config.package_root.clone()),
             graphics_backend: config.graphics_backend,
         };
         let state = LauncherStateFile {
@@ -216,6 +221,10 @@ fn read_or_set_aside<T: DeserializeOwned>(
 #[serde(deny_unknown_fields)]
 struct LauncherSettingsFile {
     project_root: PathBuf,
+    /// Written only once it differs from the default, so a launcher that
+    /// knows no package root still reads the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    package_root: Option<PathBuf>,
     #[serde(default)]
     graphics_backend: GraphicsBackendPreference,
 }
@@ -224,6 +233,7 @@ impl Default for LauncherSettingsFile {
     fn default() -> Self {
         Self {
             project_root: default_project_root(),
+            package_root: None,
             graphics_backend: GraphicsBackendPreference::default(),
         }
     }

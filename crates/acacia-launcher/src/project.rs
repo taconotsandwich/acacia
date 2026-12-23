@@ -63,6 +63,10 @@ pub fn default_project_root() -> PathBuf {
     acacia_project::manifest::default_projects_root(dirs::home_dir().as_deref())
 }
 
+pub fn default_package_root() -> PathBuf {
+    acacia_project::manifest::default_packages_root(dirs::home_dir().as_deref())
+}
+
 pub fn expand_user_path(path: &Path) -> Result<PathBuf, LauncherError> {
     acacia_project::manifest::expand_user_path(path, dirs::home_dir().as_deref()).ok_or(LauncherError::MissingUserHome)
 }
@@ -79,6 +83,22 @@ pub fn set_project_root(
     fs::create_dir_all(&root)?;
     store.reload(config)?;
     config.project_root = root;
+    store.save_config(config)
+}
+
+/// Make `path` the folder new packages go in, creating it when it is missing.
+pub fn set_package_root(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+) -> Result<(), LauncherError> {
+    let root = expand_user_path(path.as_ref())?;
+    if root.as_os_str().is_empty() {
+        return Err(LauncherError::EmptyPackageRoot);
+    }
+    fs::create_dir_all(&root)?;
+    store.reload(config)?;
+    config.package_root = root;
     store.save_config(config)
 }
 

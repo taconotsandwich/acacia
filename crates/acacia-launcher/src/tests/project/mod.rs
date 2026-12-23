@@ -616,3 +616,30 @@ fn forgotten_recent_projects_stay_on_the_list() {
     assert!(recent_names(&store).is_empty());
     assert_eq!(store.load_config().unwrap().config.known_projects, listed);
 }
+
+#[test]
+fn set_package_root_expands_and_persists() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    let root = temp.path().join("Packages");
+
+    set_package_root(&store, &mut config, &root).unwrap();
+    let reloaded = store.load_config().unwrap().config;
+
+    assert_eq!(reloaded.package_root, root);
+    assert!(reloaded.package_root.is_dir());
+    assert_eq!(reloaded.project_root, config.project_root);
+}
+
+#[test]
+fn an_empty_package_root_is_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+
+    let error = set_package_root(&store, &mut config, "").unwrap_err();
+
+    assert!(matches!(error, LauncherError::EmptyPackageRoot), "{error}");
+    assert_eq!(store.load_config().unwrap().config.package_root, default_package_root());
+}

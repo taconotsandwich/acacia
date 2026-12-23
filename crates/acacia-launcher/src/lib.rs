@@ -23,6 +23,9 @@ pub enum LauncherError {
     #[error("project root must not be empty")]
     EmptyProjectRoot,
 
+    #[error("package root must not be empty")]
+    EmptyPackageRoot,
+
     #[error(transparent)]
     InvalidProjectName(#[from] acacia_project::manifest::InvalidProjectName),
 
