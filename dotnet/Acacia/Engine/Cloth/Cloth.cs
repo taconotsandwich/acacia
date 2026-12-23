@@ -140,37 +140,6 @@ public sealed partial class Cloth : Component3D
     }
     private uint _solverFrequency = 10;
 
-    /// <summary>Set per-vertex skinning coefficients.</summary>
-    public void SetCoefficients(ClothSkinningCoefficient[] coefficients)
-    {
-        ArgumentNullException.ThrowIfNull(coefficients);
-        for (int i = 0; i < coefficients.Length; i++)
-        {
-            RuntimeReferenceGuards.RequireNonNegative(
-                coefficients[i].MaxDistance,
-                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.MaxDistance)}"
-            );
-            RuntimeReferenceGuards.RequireNonNegative(
-                coefficients[i].CollisionSphereDistance,
-                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.CollisionSphereDistance)}"
-            );
-        }
-
-        if (coefficients.Length == 0)
-        {
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity, IntPtr.Zero, 0));
-            return;
-        }
-
-        unsafe
-        {
-            fixed (ClothSkinningCoefficient* ptr = coefficients)
-            {
-                ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity, (nint)ptr, coefficients.Length));
-            }
-        }
-    }
-
     /// <summary>
     /// Skin the cloth against a capsule carried by <paramref name="collider"/>.
     /// The segment and radius are given in that entity's local space, and the

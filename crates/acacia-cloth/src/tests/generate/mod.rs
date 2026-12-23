@@ -186,35 +186,6 @@ fn pinning_the_top_edge_holds_the_cloth_up() {
 }
 
 #[test]
-fn applying_pinning_freezes_an_already_moving_particle() {
-    let (positions, indices) = quad();
-    let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();
-
-    let mut cloth = Cloth {
-        solver_frequency: 4,
-        use_gravity: true,
-        ..Default::default()
-    };
-    geometry.apply_to(&mut cloth);
-    for _ in 0..10 {
-        crate::solver::simulate(&mut cloth, 1.0 / 60.0);
-    }
-    assert!(cloth.particles[0].velocity.y < 0.0);
-
-    cloth.coefficients = vec![ClothSkinningCoefficient::default()];
-    apply_pinning(&mut cloth);
-
-    let held = cloth.particles[0].position;
-    assert_eq!(cloth.particles[0].inv_mass, 0.0);
-    assert_eq!(cloth.particles[0].velocity, Vec3::ZERO);
-    for _ in 0..10 {
-        crate::solver::simulate(&mut cloth, 1.0 / 60.0);
-    }
-    assert_eq!(cloth.particles[0].position, held);
-    assert_eq!(cloth.particles[1].inv_mass, 1.0);
-}
-
-#[test]
 fn clearing_generated_geometry_empties_the_solver_inputs() {
     let (positions, indices) = quad();
     let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();

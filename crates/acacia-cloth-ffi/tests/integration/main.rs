@@ -15,14 +15,13 @@ use acacia_cloth::Cloth;
 use acacia_cloth_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
     acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
-    acacia_cloth_set_coefficients, acacia_cloth_set_damping, acacia_cloth_set_external_acceleration,
-    acacia_cloth_set_friction, acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
-    acacia_cloth_set_stretch_stiffness, acacia_cloth_set_world_collision_distance,
+    acacia_cloth_set_damping, acacia_cloth_set_external_acceleration, acacia_cloth_set_friction,
+    acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency, acacia_cloth_set_stretch_stiffness,
+    acacia_cloth_set_world_collision_distance,
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
-use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{ffi_entity, read_world};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -58,25 +57,6 @@ fn cloth_ffi_rejects_invalid_values_before_world_access() {
     );
     assert_eq!(
         acacia_cloth_set_solver_frequency(entity, 0),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        // SAFETY: a null pointer is never read; the export rejects it.
-        unsafe { acacia_cloth_set_coefficients(entity, std::ptr::null(), 1) },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(peek_last_error(), "data_ptr: null pointer with length 1");
-    assert_eq!(
-        // SAFETY: a negative count is rejected before the pointer is read.
-        unsafe { acacia_cloth_set_coefficients(entity, std::ptr::null(), -1) },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(peek_last_error(), "data_ptr: negative length -1");
-
-    let invalid_coefficients = [0.0, f32::NAN];
-    assert_eq!(
-        // SAFETY: `invalid_coefficients` holds one pair of f32.
-        unsafe { acacia_cloth_set_coefficients(entity, invalid_coefficients.as_ptr(), 1) },
         StatusCode::InvalidArgument
     );
     let collider = FfiEntity(2);
@@ -139,33 +119,6 @@ fn cloth_colliders_are_removed_by_the_entity_they_reference() {
 
         assert_eq!(acacia_cloth_clear_colliders(cloth_ffi), StatusCode::Ok);
         assert!(referenced_entities(cloth).is_empty());
-    })
-    .expect("no world is bound");
-}
-
-/// Coefficients arrive as `(max_distance, collision_sphere_distance)` pairs,
-/// stored in order.
-#[test]
-fn cloth_coefficients_are_read_as_pairs() {
-    let (mut world, cloth, _first, _second) = cloth_and_two_bodies();
-    enter_world(&mut world, |_| {
-        let pairs = [0.0, 0.25, 2.0, 0.5];
-        assert_eq!(
-            // SAFETY: `pairs` holds two pairs of f32.
-            unsafe { acacia_cloth_set_coefficients(ffi_entity(cloth), pairs.as_ptr(), 2) },
-            StatusCode::Ok
-        );
-        let stored = read_world(|world| {
-            world
-                .get_component::<Cloth>(cloth)
-                .expect("the cloth is still alive")
-                .coefficients
-                .iter()
-                .map(|c| (c.max_distance, c.collision_sphere_distance))
-                .collect::<Vec<_>>()
-        })
-        .expect("a world pointer is installed");
-        assert_eq!(stored, vec![(0.0, 0.25), (2.0, 0.5)]);
     })
     .expect("no world is bound");
 }

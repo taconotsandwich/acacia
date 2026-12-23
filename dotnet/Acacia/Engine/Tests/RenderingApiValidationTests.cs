@@ -233,16 +233,7 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.WorldCollisionDistance = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.SolverFrequency = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.ExternalAcceleration = new Vector3(0f, float.NaN, 0f));
-        Assert.Throws<ArgumentNullException>(() => cloth.SetCoefficients(null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClothSkinningCoefficient(-0.01f, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cloth.SetCoefficients(
-                new[]
-                {
-                    new ClothSkinningCoefficient { MaxDistance = 0f, CollisionSphereDistance = float.NaN },
-                }
-            )
-        );
         var collider = TestEntity(125);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             cloth.AddCapsuleCollider(collider, Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f), 1f)

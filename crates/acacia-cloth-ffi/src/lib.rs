@@ -1,9 +1,8 @@
 //! FFI exports for the `Cloth` component acacia-cloth owns.
 //!
 //! Scripts tune the solver -- stiffness, damping, friction, gravity, collision
-//! distances, substep count and the per-vertex skinning coefficients -- and
-//! maintain the list of sphere and capsule colliders the cloth is skinned
-//! against. A collider names the entity that carries it and the shape in that
+//! distances and substep count -- and maintain the list of sphere and capsule
+//! colliders the cloth is skinned against. A collider names the entity that carries it and the shape in that
 //! entity's local space; the world-space set the solver reads is derived from
 //! the pair every tick. Every entry point validates its arguments before it
 //! touches the world, so a rejected call leaves
@@ -28,10 +27,9 @@ pub use colliders::{
 
 mod config;
 pub use config::{
-    acacia_cloth_set_bend_stiffness, acacia_cloth_set_coefficients, acacia_cloth_set_damping,
-    acacia_cloth_set_external_acceleration, acacia_cloth_set_friction, acacia_cloth_set_self_collision_distance,
-    acacia_cloth_set_solver_frequency, acacia_cloth_set_stretch_stiffness, acacia_cloth_set_use_gravity,
-    acacia_cloth_set_world_collision_distance,
+    acacia_cloth_set_bend_stiffness, acacia_cloth_set_damping, acacia_cloth_set_external_acceleration,
+    acacia_cloth_set_friction, acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
+    acacia_cloth_set_stretch_stiffness, acacia_cloth_set_use_gravity, acacia_cloth_set_world_collision_distance,
 };
 
 mod component_probe;
@@ -44,7 +42,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_cloth_clear_colliders,
         acacia_cloth_remove_collider,
         acacia_cloth_set_bend_stiffness,
-        acacia_cloth_set_coefficients,
         acacia_cloth_set_damping,
         acacia_cloth_set_external_acceleration,
         acacia_cloth_set_friction,
@@ -64,7 +61,3 @@ pub fn register() {
 #[cfg(test)]
 #[path = "tests/component_probe.rs"]
 mod component_probe_tests;
-
-pub mod ffi_types {
-    include!("ffi_types_cloth.rs");
-}

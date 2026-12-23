@@ -103,7 +103,7 @@ const CLOTH_CLAIMS: &[Entry] = &[
     ),
     (
         "particles",
-        Claim::Consumed("solver::simulate integrates them; generate::apply_pinning fixes the pinned ones"),
+        Claim::Consumed("solver::simulate integrates them; ClothGeometry::apply_to pins them by the coefficients"),
     ),
     (
         "self_collision_distance",

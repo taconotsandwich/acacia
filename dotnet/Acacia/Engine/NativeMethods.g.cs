@@ -20014,30 +20014,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-    /// <summary>Set per-vertex skinning coefficients. Each coefficient is 2 f32 values (max_distance, collision_sphere_distance).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_coefficients")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cloth_set_coefficients_native(Entity entity, IntPtr data_ptr, int count);
-
-    internal static StatusCode acacia_cloth_set_coefficients(Entity entity, IntPtr data_ptr, int count)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_cloth_set_coefficients_native(entity, data_ptr, count);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_cloth_set_coefficients_native(entity, data_ptr, count);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_coefficients", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Skin the cloth against a capsule carried by another entity, given in that entity's local space.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_add_capsule_collider")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

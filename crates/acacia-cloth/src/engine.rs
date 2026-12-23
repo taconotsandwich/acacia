@@ -6,8 +6,7 @@
 use acacia_core::Entity;
 use glam::Vec3;
 
-use crate::cloth_data::{Cloth, ClothCapsuleCollider, ClothSkinningCoefficient, ClothSphereCollider};
-use crate::generate::apply_pinning;
+use crate::cloth_data::{Cloth, ClothCapsuleCollider, ClothSphereCollider};
 
 /// Validation error returned when tuning `Cloth` through engine helpers.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
@@ -126,22 +125,6 @@ pub fn check_set_solver_frequency(_current: &Cloth, value: u32) -> Result<u32, C
 
 pub fn apply_set_solver_frequency(target: &mut Cloth, value: u32) {
     target.solver_frequency = value;
-}
-
-pub fn check_set_coefficients(
-    _current: &Cloth,
-    coefficients: Vec<ClothSkinningCoefficient>,
-) -> Result<Vec<ClothSkinningCoefficient>, ClothConfigError> {
-    for coeff in &coefficients {
-        check_non_negative("max distance", coeff.max_distance)?;
-        check_non_negative("collision sphere distance", coeff.collision_sphere_distance)?;
-    }
-    Ok(coefficients)
-}
-
-pub fn apply_set_coefficients(target: &mut Cloth, coefficients: Vec<ClothSkinningCoefficient>) {
-    target.coefficients = coefficients;
-    apply_pinning(target);
 }
 
 pub fn check_add_capsule_collider(

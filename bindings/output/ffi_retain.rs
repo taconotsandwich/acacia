@@ -1662,8 +1662,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_bend_stiffness();
         #[cfg(feature = "acacia-cloth")]
-        fn acacia_cloth_set_coefficients();
-        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_damping();
         #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_external_acceleration();
@@ -5904,8 +5902,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_cloth_remove_collider as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_bend_stiffness as *const () as usize);
-    #[cfg(feature = "acacia-cloth")]
-    black_box(acacia_cloth_set_coefficients as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_damping as *const () as usize);
     #[cfg(feature = "acacia-cloth")]

@@ -1,6 +1,5 @@
-use acacia_cloth::{Cloth, ClothSkinningCoefficient, engine};
-use acacia_ffi_abi::slice;
-use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_cloth::{Cloth, engine};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 use glam::Vec3;
 
 use super::common::{reject_error, write_cloth, write_cloth_infallible};
@@ -138,46 +137,5 @@ pub extern "C" fn acacia_cloth_set_solver_frequency(entity: FfiEntity, freq: u32
             |cloth| engine::check_set_solver_frequency(cloth, freq),
             engine::apply_set_solver_frequency,
         )
-    })
-}
-
-/// Set the per-vertex skinning coefficients.
-///
-/// Each coefficient is 2 consecutive f32 values: `(max_distance, collision_sphere_distance)`.
-/// A `max_distance` of 0 pins that vertex, so the pinned set is re-derived here
-/// rather than only at generation time: a script that pins a hanging edge sees
-/// it hold on the next tick.
-///
-/// # Safety
-///
-/// Unless `count` is zero, `data_ptr` must point to `count * 2` readable f32
-/// values.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_coefficients(
-    entity: FfiEntity,
-    data_ptr: *const f32,
-    count: i32,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `data_ptr` as `count` `(max_distance,
-        // collision_sphere_distance)` pairs of f32, which is the layout of
-        // `[f32; 2]`.
-        let data = match unsafe { slice(data_ptr.cast::<[f32; 2]>(), count) } {
-            Ok(data) => data,
-            Err(err) => return report("data_ptr", err),
-        };
-        let coefficients: Vec<ClothSkinningCoefficient> = data
-            .iter()
-            .map(|&[max_distance, collision_sphere_distance]| ClothSkinningCoefficient {
-                max_distance,
-                collision_sphere_distance,
-            })
-            .collect();
-        let validated = match engine::check_set_coefficients(&Cloth::default(), coefficients) {
-            Ok(validated) => validated,
-            Err(err) => return reject_error(err),
-        };
-        write_cloth_infallible(entity, validated, engine::apply_set_coefficients)
     })
 }

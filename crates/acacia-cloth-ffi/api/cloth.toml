@@ -1,15 +1,3 @@
-[[types]]
-name = "ClothSkinningCoefficient"
-kind = "struct"
-generate_ffi = true
-rust_module = "cloth"
-public = true
-skip_csharp = true
-fields = [
-    { name = "max_distance", type = "f32" },
-    { name = "collision_sphere_distance", type = "f32" },
-]
-
 [[functions]]
 name = "acacia_cloth_set_stretch_stiffness"
 returns = "StatusCode"
@@ -92,16 +80,6 @@ params = [
     { name = "freq", type = "u32" },
 ]
 doc = "Set the solver frequency (number of substeps per simulation tick)."
-
-[[functions]]
-name = "acacia_cloth_set_coefficients"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "data_ptr", type = "*const f32" },
-    { name = "count", type = "i32" },
-]
-doc = "Set per-vertex skinning coefficients. Each coefficient is 2 f32 values (max_distance, collision_sphere_distance)."
 
 [[functions]]
 name = "acacia_cloth_add_capsule_collider"

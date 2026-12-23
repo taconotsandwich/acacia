@@ -30,22 +30,6 @@ pub fn vertex_inv_mass(coefficients: &[ClothSkinningCoefficient], index: usize) 
     }
 }
 
-/// Re-derive every particle's pinned state from the current coefficients.
-///
-/// Called after the coefficient array is replaced so a pin takes effect without
-/// regenerating geometry. Pinning also clears the particle's velocity: the
-/// solver stops integrating a pinned particle, and a stale velocity would
-/// reappear the moment it was unpinned.
-pub fn apply_pinning(cloth: &mut Cloth) {
-    for (index, particle) in cloth.particles.iter_mut().enumerate() {
-        particle.inv_mass = vertex_inv_mass(&cloth.coefficients, index);
-        if particle.inv_mass == 0.0 {
-            particle.velocity = Vec3::ZERO;
-            particle.prev_position = particle.position;
-        }
-    }
-}
-
 /// Particles and constraints derived from one mesh, ready to be applied to any
 /// number of cloths that reference it.
 #[derive(Clone, Debug, Default)]
