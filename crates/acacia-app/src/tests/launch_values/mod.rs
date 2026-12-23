@@ -115,7 +115,7 @@ fn a_later_set_replaces_an_earlier_one() {
     let mut values = LaunchValues::default();
     assert_eq!(values.get("net.listen"), None);
 
-    set(&mut values, "net.listen", "from acacia.toml");
+    set(&mut values, "net.listen", "from the environment");
     set(&mut values, "data.dir", "/data");
     LaunchValuesState::of_mut(&mut values).set(key("net.listen"), String::from("from --set"));
 
@@ -124,6 +124,30 @@ fn a_later_set_replaces_an_earlier_one() {
     assert_eq!(values.get("net"), None);
     assert_eq!(values.get("NET.LISTEN"), None);
     assert!(drained(&mut values).is_empty());
+}
+
+#[test]
+fn set_if_unset_sets_a_key_that_has_no_value() {
+    let mut values = LaunchValues::default();
+    set(&mut values, "data.dir", "/data");
+
+    LaunchValuesState::of_mut(&mut values).set_if_unset(key("net.listen"), "from acacia.toml");
+
+    assert_eq!(values.get("net.listen"), Some("from acacia.toml"));
+    assert_eq!(values.get("data.dir"), Some("/data"));
+    assert!(drained(&mut values).is_empty());
+}
+
+#[test]
+fn set_if_unset_keeps_the_value_a_key_has() {
+    for kept in ["from --set", ""] {
+        let mut values = LaunchValues::default();
+        set(&mut values, "net.listen", kept);
+
+        LaunchValuesState::of_mut(&mut values).set_if_unset(key("net.listen"), "from acacia.toml");
+
+        assert_eq!(values.get("net.listen"), Some(kept));
+    }
 }
 
 #[cfg(feature = "std")]

@@ -86,10 +86,12 @@ impl fmt::Display for LaunchKey {
 /// `acacia_app::engine::LaunchValuesState`: how a host fills the values and
 /// takes the published ones.
 ///
-/// A later [`set`](Self::set) of a key replaces the earlier one. A host
-/// applies its sources from the weakest to the strongest: `[launch]` in
-/// acacia.toml, the environment, `--set`, then the supervising process. The
-/// code default is the reader's own `unwrap_or` on [`LaunchValues::get`].
+/// A later [`set`](Self::set) of a key replaces the earlier one, so a host
+/// applies the environment, `--set`, then the supervising process. `[launch]`
+/// in acacia.toml is weaker than all three, and comes in after them through
+/// [`set_if_unset`](Self::set_if_unset): a build packs it into the data
+/// directory, which one of them can name. The code default is the reader's
+/// own `unwrap_or` on [`LaunchValues::get`].
 #[derive(Clone, Default)]
 pub struct LaunchValuesState {
     values: BTreeMap<LaunchKey, String>,
@@ -107,6 +109,12 @@ impl LaunchValuesState {
 
     pub fn set(&mut self, key: LaunchKey, value: impl Into<String>) {
         self.values.insert(key, value.into());
+    }
+
+    /// Set `key` only when it has no value. A blank value is one, so a host
+    /// that sets a key to nothing turns off what a weaker source says.
+    pub fn set_if_unset(&mut self, key: LaunchKey, value: impl Into<String>) {
+        self.values.entry(key).or_insert_with(|| value.into());
     }
 
     /// Set every variable whose name maps to a key, trimmed. A blank variable

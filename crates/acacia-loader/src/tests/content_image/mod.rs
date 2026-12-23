@@ -34,6 +34,7 @@ fn manifest() -> RuntimeManifest {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
+        launch: Vec::new(),
         renderers: RendererManifest::default(),
     }
 }

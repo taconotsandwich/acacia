@@ -100,6 +100,44 @@ format_version = {NODE_FORMAT}
 }
 
 #[test]
+fn runtime_manifest_carries_the_launch_values_sorted_by_key_for_every_role_and_target() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        r#"
+[project]
+name = "launch-values"
+[engine.packages]
+enabled = []
+
+[launch]
+"test.mode" = ""
+"net.quic.identity" = "dev"
+"net.listen" = " quic://0.0.0.0:7777"
+"#,
+    )
+    .unwrap();
+    for (target, role) in [
+        (TargetPlatform::Linux, RuntimeRole::Client),
+        (TargetPlatform::Linux, RuntimeRole::Server),
+        (TargetPlatform::Web, RuntimeRole::Client),
+        (TargetPlatform::Android, RuntimeRole::Client),
+    ] {
+        let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, target, role, None).unwrap();
+        step_write_runtime_manifest(&ctx).unwrap();
+        assert_eq!(
+            decode_runtime_manifest(&ctx).launch,
+            [
+                ("net.listen", " quic://0.0.0.0:7777"),
+                ("net.quic.identity", "dev"),
+                ("test.mode", ""),
+            ]
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+        );
+    }
+}
+
+#[test]
 fn runtime_manifest_carries_exact_adapter_selection() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();

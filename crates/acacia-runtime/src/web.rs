@@ -111,7 +111,8 @@ async fn build_web_app(
     let prints_published = test_boot.is_none();
     #[cfg(not(feature = "project-tests"))]
     let prints_published = true;
-    let (app, ()) = boot_web_app(page_launch_values(&page_address()?), prints_published, |app| {
+    let values = page_launch_values(&page_address()?);
+    let (app, ()) = boot_web_app(&config.launch, values, prints_published, |app| {
         app.add_plugins(DefaultPlugins);
         // `add_2d_tail_plugins` only exist under
         // `acacia-rendering2d`; folding the

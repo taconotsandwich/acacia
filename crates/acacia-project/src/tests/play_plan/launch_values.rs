@@ -25,13 +25,13 @@ fn filled(text: &str) -> String {
     let mut published = Published::new();
     publish(&mut published, "server", "port", "4000");
     publish(&mut published, "server", "pin", "{raw}");
-    let resolved = plan([launching("client", &[("value", text)]), spec("server")])
+    let resolved = plan([launching("client", &[("game.value", text)]), spec("server")])
         .resolve()
         .unwrap();
     resolved.instances()[0]
         .launch_values(&published, &text_map(&[("id", "s1")]))
         .unwrap()
-        .remove("value")
+        .remove("game.value")
         .unwrap()
 }
 
@@ -85,7 +85,7 @@ fn a_published_value_is_not_parsed_again() {
 
 #[test]
 fn a_reference_key_runs_from_the_first_colon() {
-    let resolved = plan([launching("client", &[("a", "{server:b:c}")]), spec("server")])
+    let resolved = plan([launching("client", &[("game.a", "{server:b:c}")]), spec("server")])
         .resolve()
         .unwrap();
     assert_eq!(
@@ -97,7 +97,10 @@ fn a_reference_key_runs_from_the_first_colon() {
 #[test]
 fn an_instance_waits_for_its_first_missing_reference() {
     let resolved = plan([
-        launching("client", &[("a", "{session:id}:{server:port}"), ("b", "{relay:port}")]),
+        launching(
+            "client",
+            &[("game.a", "{session:id}:{server:port}"), ("game.b", "{relay:port}")],
+        ),
         spec("server"),
         spec("relay"),
     ])
@@ -131,8 +134,8 @@ fn an_instance_waits_for_its_first_missing_reference() {
     assert_eq!(
         client.launch_values(&published, &session),
         Ok(text_map(&[
-            ("a", "s1:4000"),
-            ("b", "5000"),
+            ("game.a", "s1:4000"),
+            ("game.b", "5000"),
             ("instance.name", "client"),
             ("instance.view", "window"),
         ]))

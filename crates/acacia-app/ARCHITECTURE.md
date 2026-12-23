@@ -65,9 +65,9 @@ Package: `acacia-core`. Zone: runtime.
   validates before anything is written.
 - `LaunchValues`: a resource a game reads with `get` and adds to with
   `publish`. The host adds it to the world, no plugin group does, and
-  uses `LaunchValuesState` to set values by `LaunchKey` and drain each
-  published one as a `PublishedValue`, whose `Display` and `parse_line`
-  are the line a process prints and its supervisor reads back.
+  uses `LaunchValuesState` to set values by `LaunchKey` (`set_if_unset`
+  for a build's packed ones) and drain each published one as a
+  `PublishedValue`, the line its `Display` prints and `parse_line` reads.
 
 ## Flow
 

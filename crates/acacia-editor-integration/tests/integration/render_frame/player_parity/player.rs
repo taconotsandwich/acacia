@@ -57,6 +57,7 @@ pub(crate) fn start_player(
             persistence_secret_key_env: None,
             embedded_native_plugins: Vec::new(),
             native_plugins: Vec::new(),
+            launch: Vec::new(),
             renderers,
         })
         .unwrap(),

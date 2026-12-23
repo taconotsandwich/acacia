@@ -190,6 +190,65 @@ fn a_missing_or_blank_data_dir_falls_through_to_discovery() {
     }
 }
 
+/// What a service the boot prepares reads of `net.listen`.
+#[cfg(not(feature = "native-plugin-embedded"))]
+fn prepared_listen(data_dir: &std::path::Path, values: LaunchValues) -> Option<String> {
+    let mut read = None;
+    let mut app = build_app(AppBoot::at(data_dir).launch_values(values).prepare(|app, _| {
+        read = app
+            .world
+            .resource::<LaunchValues>()
+            .get("net.listen")
+            .map(str::to_owned);
+        Ok(())
+    }))
+    .unwrap();
+    app.shutdown().unwrap();
+    read
+}
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+#[test]
+fn the_launch_values_of_a_build_are_under_those_of_the_process() {
+    let directory = fixture();
+    crate::project_boot::pack_launch_values(directory.path(), &[("net.listen", "packed")]);
+    for (pairs, read) in [
+        (&[][..], "packed"),
+        (&[("net.listen", "set")], "set"),
+        (&[("net.listen", "")], ""),
+    ] {
+        assert_eq!(
+            prepared_listen(directory.path(), launch_values(pairs)).as_deref(),
+            Some(read)
+        );
+    }
+}
+
+#[cfg(not(feature = "native-plugin-embedded"))]
+#[test]
+fn a_packed_launch_key_that_is_none_stops_the_start() {
+    let directory = fixture();
+    crate::project_boot::pack_launch_values(directory.path(), &[("port", "s3cret-value")]);
+    let mut prepared = false;
+    let error = build_app(AppBoot::at(directory.path()).prepare(|_, _| {
+        prepared = true;
+        Ok(())
+    }))
+    .err()
+    .expect("a bad packed launch key must stop the start");
+    let AppPreparationError::Startup(startup) = error else {
+        panic!("only the start must fail, got {error}");
+    };
+    let [message] = startup.errors() else {
+        panic!("one error is expected, got {:?}", startup.errors());
+    };
+    let start = format!("failed to load runtime metadata from {}: ", directory.path().display());
+    assert!(message.starts_with(&start), "{message}");
+    assert!(message.contains("launch key \"port\" is not valid"), "{message}");
+    assert!(!message.contains("s3cret-value"), "{message}");
+    assert!(!prepared);
+}
+
 /// The root node of the world the build names.
 #[cfg(not(feature = "native-plugin-embedded"))]
 const HOME_ROOT: uuid::Uuid = uuid::Uuid::from_u128(0x10);

@@ -7,6 +7,7 @@ use acacia_app::engine::{LaunchKey, LaunchValuesState};
 use acacia_ecs::{Resource, World};
 
 use super::*;
+use crate::launch::page_launch_values;
 
 struct DropProbe(Arc<AtomicUsize>);
 
@@ -48,13 +49,29 @@ fn a_web_app_holds_its_launch_values_before_the_boot_adds_a_plugin() {
     let mut values = LaunchValues::default();
     LaunchValuesState::of_mut(&mut values).set(LaunchKey::new("game.mode").unwrap(), "duel");
 
-    let (mut app, mode) = boot_web_app(values, true, |app| {
+    let (mut app, mode) = boot_web_app(&[], values, true, |app| {
         Ok(app.world.resource::<LaunchValues>().get("game.mode").map(str::to_owned))
     })
     .unwrap();
 
     assert_eq!(mode.as_deref(), Some("duel"));
     assert_eq!(app.world.resource::<LaunchValues>().get("game.mode"), Some("duel"));
+    app.shutdown().unwrap();
+}
+
+#[test]
+fn a_web_app_has_the_packed_launch_values_under_those_of_the_page_address() {
+    let packed =
+        ["game.mode", "game.level", "game.hint"].map(|key| (LaunchKey::new(key).unwrap(), "packed".to_owned()));
+    let values = page_launch_values("https://example.com/?game.level=page&game.hint=");
+
+    let (mut app, seen) = boot_web_app(&packed, values, true, |app| {
+        let values = app.world.resource::<LaunchValues>();
+        Ok(["game.mode", "game.level", "game.hint"].map(|key| values.get(key).map(str::to_owned)))
+    })
+    .unwrap();
+
+    assert_eq!(seen, ["packed", "page", ""].map(|value| Some(value.to_owned())));
     app.shutdown().unwrap();
 }
 
@@ -65,7 +82,7 @@ fn a_web_app_prints_what_it_published_in_the_frame_and_the_shutdown_unless_a_tes
     for (prints_published, after_frame, after_shutdown) in
         [(true, &[][..], &[][..]), (false, &["test.frame"], &["test.shutdown"])]
     {
-        let (mut app, ()) = boot_web_app(LaunchValues::default(), prints_published, |app| {
+        let (mut app, ()) = boot_web_app(&[], LaunchValues::default(), prints_published, |app| {
             app.schedule.add_frame_end_system(|world| publish(world, "test.frame"));
             app.add_shutdown_hook("publishes", |world| {
                 publish(world, "test.shutdown");
@@ -86,7 +103,7 @@ fn a_web_app_prints_what_it_published_in_the_frame_and_the_shutdown_unless_a_tes
 fn a_web_app_that_failed_to_boot_is_not_returned() {
     let shutdowns = Arc::new(AtomicUsize::new(0));
     let counted = shutdowns.clone();
-    let error = boot_web_app::<()>(LaunchValues::default(), true, |app| {
+    let error = boot_web_app::<()>(&[], LaunchValues::default(), true, |app| {
         app.add_shutdown_hook("web-boot-test", move |_| {
             counted.fetch_add(1, Ordering::SeqCst);
             Ok(())

@@ -68,6 +68,7 @@ fn write_runtime_manifest(
         persistence_secret_key_env,
         embedded_native_plugins: ctx.embedded_native_plugins.clone(),
         native_plugins: sorted_native_plugins(&ctx.native_plugin_outputs),
+        launch: ctx.manifest.launch.clone().into_iter().collect(),
         renderers,
     };
     let bytes = acacia_loader::binary_manifest::encode(&manifest)?;

@@ -5,20 +5,24 @@
 //! They hold no browser state, so the host test build compiles and tests them;
 //! `web.rs` calls them on wasm32.
 
+use acacia_app::engine::LaunchKey;
 use acacia_app::{App, LaunchValues};
 
 use crate::RuntimeError;
-use crate::launch::print_published;
+use crate::launch::{add_packed_launch_values, print_published};
 
-/// Runs `boot` against an app that holds `values` already, so every plugin it
-/// adds finds them. With `prints_published` the app prints each launch value it
-/// publishes as one line, at the end of the frame or, for one still waiting
-/// then, as it shuts down. Without it the values stay in the world.
+/// Runs `boot` against an app that holds `values` already, and under them the
+/// `packed` ones of the build, so every plugin it adds finds both. With
+/// `prints_published` the app prints each launch value it publishes as one
+/// line, at the end of the frame or, for one still waiting then, as it shuts
+/// down. Without it the values stay in the world.
 pub(crate) fn boot_web_app<T>(
-    values: LaunchValues,
+    packed: &[(LaunchKey, String)],
+    mut values: LaunchValues,
     prints_published: bool,
     boot: impl FnOnce(&mut App) -> Result<T, RuntimeError>,
 ) -> Result<(App, T), RuntimeError> {
+    add_packed_launch_values(&mut values, packed);
     let mut app = App::new();
     app.add_resource(values);
     // Hooks run in reverse order and end-of-frame systems in order, so
