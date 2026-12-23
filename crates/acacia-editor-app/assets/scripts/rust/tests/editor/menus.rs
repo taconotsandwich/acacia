@@ -221,24 +221,12 @@ fn opening_a_menu_keeps_text_commands_out_of_document_history() {
     thread.stop().unwrap();
 }
 
-#[test]
-fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
+/// Present the document as the window `panel` floats in.
+pub(super) fn float(app: &mut App, entity: acacia_core::Entity, panel: &str) -> acacia_window::WindowId {
     use acacia_editor::dock::controller::DockWindow;
     use acacia_editor_ui::dock::EditorDock;
-    use acacia_window::WindowId;
 
-    let (mut app, thread, entity) = fixture();
-    let menu_bar_shown = |app: &App| {
-        let store = app.world.resource::<UIDocumentStore>();
-        let document = store.get(entity).unwrap();
-        let button = document.element_handle(&app.world, "menu-file-open").unwrap();
-        acacia_ui_mount::presentation_element_rect(&app.world, document, button)
-            .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
-    };
-    assert!(menu_bar_shown(&app), "the main window shows the menu bar");
-
-    // Present the document as the Inspector's own window.
-    let window = WindowId(7);
+    let window = acacia_window::WindowId(7);
     app.world.resource_mut::<Windows>().states.insert(
         window,
         WindowState {
@@ -253,16 +241,34 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
         .unwrap()
         .set_target_window(window);
     let mut frame = app.world.resource_mut::<EditorDock>().frames.remove(&0).unwrap();
-    frame.owner = DockWindow::Floating("inspector".into());
+    frame.owner = DockWindow::Floating(panel.into());
     frame
         .leaves
-        .retain(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == "inspector"));
-    frame.leaves[0].tabs.retain(|tab| tab.panel_id == "inspector");
-    frame.leaves[0].selected_panel = "inspector".into();
+        .retain(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == panel));
+    let leaf = &mut frame.leaves[0];
+    leaf.tabs.retain(|tab| tab.panel_id == panel);
+    leaf.selected_panel = panel.into();
+    (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
     app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
-    run_until_idle(&mut app);
-    run_until_idle(&mut app);
+    run_until_idle(app);
+    run_until_idle(app);
+    window
+}
+
+#[test]
+fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
+    let (mut app, thread, entity) = fixture();
+    let menu_bar_shown = |app: &App| {
+        let store = app.world.resource::<UIDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let button = document.element_handle(&app.world, "menu-file-open").unwrap();
+        acacia_ui_mount::presentation_element_rect(&app.world, document, button)
+            .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
+    };
+    assert!(menu_bar_shown(&app), "the main window shows the menu bar");
+
+    let window = float(&mut app, entity, "inspector");
 
     assert!(
         !menu_bar_shown(&app),

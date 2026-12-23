@@ -12,7 +12,7 @@ use super::{
 };
 use crate::launcher::RecentProjectEntry;
 use crate::play::{PlayCursor, PlaySessionState, PlayTextInput};
-use crate::session::PlayInstanceStatus;
+use crate::session::{PlayInstanceStatus, PlayPlans};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorPanelSnapshot {
@@ -143,6 +143,8 @@ pub struct EditorPanelSnapshot {
     /// The index in `play_instances` of the game the Game View and the panels
     /// show. `None` outside Play. Session-owned.
     pub play_focus: Option<usize>,
+    /// The plans Play can start, with the chosen one. Session-owned.
+    pub play_plans: PlayPlans,
     /// Whether script reload is currently held by a lock. Session-owned.
     pub script_reload_locked: bool,
     /// Whether the console collapses repeated entries. Session-owned.

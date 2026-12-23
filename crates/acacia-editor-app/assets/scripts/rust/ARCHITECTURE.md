@@ -18,6 +18,8 @@ Package: `acacia-editor`. Zone: tooling.
 - Presents the hierarchy, inspector, asset browser and preview, activity
   log, build, profiler, notifications, menus and project panels. The
   hierarchy's role switch dims what a server or a client would not load.
+- Offers the plans Play can start, and the numbers of a chosen preset, in
+  the menu beside Play, hidden while "Client" is all a project offers.
 - Presents the top bar: the project switcher (recent projects, create,
   open, Return to Launcher; opened through `WindowMenus::open_context` on
   native-menu hosts and as the authored popup elsewhere), the project name
@@ -51,7 +53,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `command_palette` | `CommandPalette` and the `PaletteTarget` it runs |
 | `asset_browser`, `asset_actions`, `asset_drag`, `asset_preview`, `asset_structure` | Asset panels and their actions |
 | `viewport` | Viewport and Game View pointer, keyboard, text input, toolbar and overlays |
-| `menus`, `native_context`, `shell_keys`, `key_claims`, `extension_keys` | Menus and the project switcher, context menus and key routing |
+| `menus`, `play_plans`, `native_context`, `shell_keys`, `key_claims`, `extension_keys` | Menus and the project switcher, the menu of Play's plans (`PlanMenu`), context menus and key routing |
 | `panels`, `shell_packages`, `managed_windows`, `ui_designer` | Package panels, managed editor documents, the UI designer canvas |
 | `authoring`, `workflow`, `surfaces`, `thumbnails`, `platform`, `profiler`, `game_text` | The resources shared with the editor app |
 | `shell_field`, `list_field`, `reference_field`, `slider`, `combo`, `wheel` | Reusable controls package shells use too |
@@ -126,14 +128,12 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `tests/integration.rs` with `tests/editor/`: the shell driven through a
-  test host, panel by panel, with the command palette and the
-  inspector's cards, More menu and scrubbing in `command_palette.rs` and
-  `inspector_redesign.rs`.
-- The editor driver these tests share routes menu shortcuts with Control
-  as the primary modifier on every host; `tests/macos_menu_bar.rs` routes
-  Cmd+K as the macOS menu bar does and checks the palette dialog's open
-  state. Only `ui-mac.editor-menu-bar` runs it.
+- `tests/integration.rs` with `tests/editor/`: the shell driven through a test host, panel by panel.
+- `src/tests/play_presets.rs`: a preset's numbers, in the library's tests because a registered
+  preset shows in every test of its process.
+- The editor driver these tests share routes menu shortcuts with Control as the primary modifier on
+  every host; `tests/macos_menu_bar.rs` routes Cmd+K as the macOS menu bar does and checks the
+  palette dialog's open state. Only `ui-mac.editor-menu-bar` runs it.
 - `examples/editor_perf/`: the editor-perf harness; its checks in
   `examples/editor_perf/tests.rs` run as the `editor_perf` test. Orbit
   starts and releases a viewport drag while the settled UI counters stay at zero.

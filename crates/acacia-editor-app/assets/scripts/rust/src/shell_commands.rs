@@ -246,6 +246,15 @@ impl EditorShell {
             }
             return Some(Ok(()));
         }
+        if action == acacia_ui_api::UIActionId::from_name("--play-plan") {
+            return Some(if self.plans.ask(&doc) {
+                Ok(())
+            } else {
+                Err(crate::actions::ShellActionError::refused(
+                    "The play plan is chosen beside the Play button, which this window does not show.",
+                ))
+            });
+        }
         if let Some(result) = cx
             .resource_mut::<EditorWorkflow>()
             .and_then(|mut workflow| build::command(action, session, &mut workflow))

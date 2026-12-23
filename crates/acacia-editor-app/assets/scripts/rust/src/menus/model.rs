@@ -152,21 +152,22 @@ pub fn build(
     let state = play_chrome_state(snapshot.play_session_state);
     let mut pause = command("pause", "Pause", state.can_pause, Some(("KeyP", true)), true);
     pause.checked = Some(state.paused);
-    let play = WindowMenu::new(
-        "menu-play",
-        "Play",
-        vec![
-            item(
-                if state.can_stop { "stop" } else { "play" },
-                if state.playing { "Stop" } else { "Play" },
-                state.can_stop || (state.can_enter && !workflow.is_building),
-                Some(("KeyP", false)),
-                true,
-            ),
-            Entry::Item(pause),
-            item("step", "Step", state.can_step, None, true),
-        ],
-    );
+    let mut play_entries = vec![
+        item(
+            if state.can_stop { "stop" } else { "play" },
+            if state.playing { "Stop" } else { "Play" },
+            state.can_stop || (state.can_enter && !workflow.is_building),
+            Some(("KeyP", false)),
+            true,
+        ),
+        Entry::Item(pause),
+        item("step", "Step", state.can_step, None, true),
+    ];
+    if crate::play_plans::offered(&snapshot.play_plans) {
+        play_entries.push(Entry::Separator);
+        play_entries.push(item("play-plan", "Play Plan…", !state.playing, None, true));
+    }
+    let play = WindowMenu::new("menu-play", "Play", play_entries);
     let mut panels: Vec<_> = dock
         .into_iter()
         .flat_map(|dock| &dock.menu)

@@ -62,14 +62,47 @@ pub struct PlayPlanCount {
     pub limit: u16,
 }
 
-/// A plan with what its games come from.
-enum OfferedPlan {
+/// What the editor shows of the plans while it runs, with the project's as its
+/// `acacia.toml` was last read.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct PlayPlans {
+    /// The name of the plan Play starts.
+    pub chosen: String,
+    /// The plans on offer, in the order of [`EditorSession::play_plans`]. The
+    /// editor's own is alone here while `problem` holds.
+    pub options: Vec<PlayPlanOption>,
+    /// Why the project's plans cannot be read.
+    pub problem: Option<String>,
+}
+
+impl PlayPlans {
+    /// What these plans say of the project's own.
+    pub(in crate::session) fn of_project(&self) -> ProjectPlanNames {
+        match &self.problem {
+            Some(problem) => Err(problem.clone()),
+            None => Ok(self
+                .options
+                .iter()
+                .filter(|plan| plan.source == PlayPlanSource::Project)
+                .map(|plan| plan.name.clone())
+                .collect()),
+        }
+    }
+}
+
+/// The names of the project's plans in their order, or why they cannot be
+/// read.
+pub(in crate::session) type ProjectPlanNames = Result<Vec<String>, String>;
+
+/// A plan with what its games come from. `P` is what is known of a plan of the
+/// project beside its name.
+enum OfferedPlan<P = PlayPlan> {
     Client,
-    Project { name: String, plan: PlayPlan },
+    Project { name: String, plan: P },
     Preset(&'static PlayPreset),
 }
 
-impl OfferedPlan {
+impl<P> OfferedPlan<P> {
     fn name(&self) -> &str {
         match self {
             Self::Client => CLIENT_PLAN,
@@ -100,13 +133,40 @@ impl EditorSession {
     /// those of the packages. A name two of them use belongs to the first.
     pub fn play_plans(&self) -> Result<Vec<PlayPlanOption>, SessionPlanError> {
         let plans = self.offered_plans()?;
+        Ok(self.plan_options(&plans, self.chosen_among(&plans)))
+    }
+
+    /// The plans the editor shows, given the names of the project's.
+    pub(in crate::session) fn shown_play_plans(&self, project: ProjectPlanNames) -> PlayPlans {
+        let (plans, problem) = match project {
+            Ok(names) => (offered(names.into_iter().map(|name| (name, ()))), None),
+            Err(problem) => (vec![OfferedPlan::Client], Some(problem)),
+        };
+        // Play starts the stored choice alone while nobody can tell whether the
+        // project still has it.
+        let chosen = match &problem {
+            Some(_) => self.play.plan_choice.plan(),
+            None => self.chosen_among(&plans),
+        };
+        PlayPlans {
+            chosen: chosen.to_owned(),
+            options: self.plan_options(&plans, chosen),
+            problem,
+        }
+    }
+
+    /// The name of the plan Play starts when it offers `plans`.
+    fn chosen_among<P>(&self, plans: &[OfferedPlan<P>]) -> &str {
         let chosen = self.play.plan_choice.plan();
-        let chosen = if plans.iter().any(|plan| plan.name() == chosen) {
+        if plans.iter().any(|plan| plan.name() == chosen) {
             chosen
         } else {
             CLIENT_PLAN
-        };
-        Ok(plans
+        }
+    }
+
+    fn plan_options<P>(&self, plans: &[OfferedPlan<P>], chosen: &str) -> Vec<PlayPlanOption> {
+        plans
             .iter()
             .map(|plan| PlayPlanOption {
                 name: plan.name().to_owned(),
@@ -114,7 +174,7 @@ impl EditorSession {
                 chosen: plan.name() == chosen,
                 counts: plan.preset().map(|preset| self.preset_counts(preset)),
             })
-            .collect())
+            .collect()
     }
 
     /// Have Play start `plan` from now on, for this project alone. A preset
@@ -124,7 +184,7 @@ impl EditorSession {
         plan: &str,
         counts: PresetCounts<Option<u16>>,
     ) -> Result<EditorCommandResult, SessionPlanError> {
-        let offered = find_plan(self.offered_plans()?, plan)?;
+        let offered = self.plan_named(plan)?;
         match offered.preset() {
             Some(preset) => {
                 check_limits(preset, counts)?;
@@ -137,6 +197,7 @@ impl EditorSession {
         }
         self.play.plan_choice.choose(plan);
         self.save_play_plan_choice();
+        self.workspace.reread_play_plans();
         self.publish_snapshot();
         Ok(project_command(&format!("Play starts '{plan}'.")))
     }
@@ -176,6 +237,7 @@ impl EditorSession {
                 format!("Play starts '{CLIENT_PLAN}': the chosen plan '{plan}' is gone."),
                 "play",
             ));
+            self.workspace.reread_play_plans();
             self.publish_snapshot();
         }
         self.enter_games(games.map_err(|refusal| PlayError::backend(refusal.to_string()))?)
@@ -213,19 +275,7 @@ impl EditorSession {
     }
 
     fn offered_plans(&self) -> Result<Vec<OfferedPlan>, SessionPlanError> {
-        let mut plans = vec![OfferedPlan::Client];
-        let project = project_plans(Path::new(self.project_path()))?;
-        plans.extend(
-            project
-                .into_iter()
-                .map(|(name, plan)| OfferedPlan::Project { name, plan }),
-        );
-        for preset in crate::package::play_presets() {
-            if !plans.iter().any(|plan| plan.name() == preset.name) {
-                plans.push(OfferedPlan::Preset(preset));
-            }
-        }
-        Ok(plans)
+        Ok(offered(project_plans(Path::new(self.project_path()))?))
     }
 
     /// The plan `name`. The editor's own needs nothing of the project.
@@ -328,6 +378,30 @@ fn client_plan() -> PlayPlan {
             launch: BTreeMap::new(),
         }],
     }
+}
+
+/// The editor's plan, then those of `project`, then the presets of the
+/// packages. A name two of them use belongs to the first.
+fn offered<P>(project: impl IntoIterator<Item = (String, P)>) -> Vec<OfferedPlan<P>> {
+    let mut plans = vec![OfferedPlan::Client];
+    plans.extend(
+        project
+            .into_iter()
+            .map(|(name, plan)| OfferedPlan::Project { name, plan }),
+    );
+    for preset in crate::package::play_presets() {
+        if !plans.iter().any(|plan| plan.name() == preset.name) {
+            plans.push(OfferedPlan::Preset(preset));
+        }
+    }
+    plans
+}
+
+/// The names of the plans of the project at `project_root`.
+pub(in crate::session) fn project_plan_names(project_root: &Path) -> ProjectPlanNames {
+    project_plans(project_root)
+        .map(|plans| plans.into_keys().collect())
+        .map_err(|error| error.to_string())
 }
 
 /// The plans of the project at `project_root`. There is none without an

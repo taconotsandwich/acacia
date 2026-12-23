@@ -7,7 +7,9 @@ use acacia_paths::AcaciaPaths;
 
 use crate::host::tests::play_plans::MATCH;
 use crate::package::PresetCounts;
-use crate::session::{CLIENT_PLAN, EditorSession, PlayPlanCount, PlayPlanOption, PlayPlanSource, SessionPlanError};
+use crate::session::{
+    CLIENT_PLAN, EditorSession, PlayPlanCount, PlayPlanOption, PlayPlanSource, PlayPlans, SessionPlanError,
+};
 use crate::state::ConsoleLevel;
 
 use super::games::world;
@@ -116,6 +118,23 @@ fn numbers(plan: &PlayPlanOption) -> [u16; 3] {
     [counts.servers.value, counts.clients.value, counts.bots.value]
 }
 
+/// The plans of the snapshot the session last published.
+fn published(session: &EditorSession) -> PlayPlans {
+    session.snapshot_handle().read().snapshot.play_plans.clone()
+}
+
+/// The name of the plan the published snapshot says is chosen, and the names
+/// of all it shows.
+fn published_names(session: &EditorSession) -> (String, Vec<String>) {
+    let plans = published(session);
+    let names = plans.options.into_iter().map(|plan| plan.name).collect();
+    (plans.chosen, names)
+}
+
+fn shown<const N: usize>(chosen: &str, names: [&str; N]) -> (String, Vec<String>) {
+    (chosen.to_owned(), names.map(str::to_owned).into())
+}
+
 fn started_names(play: &Play) -> Vec<String> {
     let games = play.session.play_instances();
     games.into_iter().map(|game| game.name).collect()
@@ -207,6 +226,122 @@ fn a_manifest_that_cannot_be_read_is_refused_and_not_fatal() {
     play.session.choose_play_plan("broken", KEPT).unwrap_err();
     play.session.enter_play_plan(Some("broken")).unwrap_err();
     assert!(play.calls().is_empty());
+}
+
+#[test]
+fn the_snapshot_shows_the_plans_play_offers_and_the_chosen_one() {
+    let project = Project::new(DUEL_AND_SOLO);
+    let mut play = project.open();
+    play.session.publish_snapshot();
+    let offers = |chosen: &str, session: &EditorSession| PlayPlans {
+        chosen: chosen.to_owned(),
+        options: session.play_plans().unwrap(),
+        problem: None,
+    };
+    assert_eq!(published(&play.session), offers(CLIENT_PLAN, &play.session));
+
+    play.session.choose_play_plan("match", clients(3)).unwrap();
+
+    assert_eq!(published(&play.session), offers("match", &play.session));
+    assert_eq!(numbers(&chosen(&play.session)), [0, 3, 0]);
+}
+
+#[test]
+fn the_snapshot_shows_why_the_plans_cannot_be_read_beside_the_client() {
+    let project = Project::new(DUEL_AND_SOLO);
+    let mut play = project.open();
+    play.session.choose_play_plan("duel", KEPT).unwrap();
+    project.write_plans("[[plans.broken.instance]]\nname = \"Not Kebab\"\n");
+    let reason = play.session.play_plans().unwrap_err().to_string();
+    let client = |chosen| PlayPlanOption {
+        name: CLIENT_PLAN.to_owned(),
+        source: PlayPlanSource::Editor,
+        chosen,
+        counts: None,
+    };
+
+    assert!(play.session.reread_play_plans());
+    play.session.publish_snapshot();
+    assert_eq!(
+        published(&play.session),
+        PlayPlans {
+            chosen: "duel".to_owned(),
+            options: vec![client(false)],
+            problem: Some(reason.clone()),
+        },
+        "Play starts the chosen plan alone"
+    );
+    assert!(!play.session.reread_play_plans(), "the reason is published");
+
+    play.session.choose_play_plan(CLIENT_PLAN, KEPT).unwrap();
+    assert_eq!(
+        published(&play.session),
+        PlayPlans {
+            chosen: CLIENT_PLAN.to_owned(),
+            options: vec![client(true)],
+            problem: Some(reason),
+        }
+    );
+}
+
+#[test]
+fn the_snapshot_follows_a_manifest_the_choice_or_play_found_changed() {
+    let project = Project::new("");
+    let mut play = project.open();
+    play.session.publish_snapshot();
+    assert_eq!(published_names(&play.session), shown("Client", ["Client", "match"]));
+
+    project.write_plans(DUEL_AND_SOLO);
+    play.session.choose_play_plan("duel", KEPT).unwrap();
+    assert_eq!(
+        published_names(&play.session),
+        shown("duel", ["Client", "duel", "solo", "match"])
+    );
+
+    project.write_plans("");
+    play.session.enter_play_mode().unwrap();
+    assert_eq!(published_names(&play.session), shown("Client", ["Client", "match"]));
+}
+
+#[test]
+fn the_plans_are_read_again_only_once_the_manifests_stamp_moves() {
+    use std::time::{Duration, SystemTime};
+    let project = Project::new("");
+    let read_at = SystemTime::now() - Duration::from_secs(60);
+    let write = |plan: &str, modified: SystemTime| {
+        project.write_plans(&format!("[[plans.{plan}.instance]]\nname = \"one\"\n"));
+        let manifest = std::fs::File::options()
+            .write(true)
+            .open(project.root().join("acacia.toml"))
+            .unwrap();
+        manifest.set_modified(modified).unwrap();
+    };
+    let mut play = project.open();
+    write("duel", read_at);
+    play.session.publish_snapshot();
+    assert_eq!(
+        published_names(&play.session),
+        shown("Client", ["Client", "match"]),
+        "a publish reads no file"
+    );
+    assert!(play.session.reread_play_plans(), "a changed file is read");
+    play.session.publish_snapshot();
+    assert_eq!(
+        published_names(&play.session),
+        shown("Client", ["Client", "duel", "match"])
+    );
+
+    // The same length and time: the stamp vouches for the last read.
+    write("solo", read_at);
+    assert!(!play.session.reread_play_plans(), "an unchanged stamp reads no file");
+
+    write("solo", read_at + Duration::from_secs(30));
+    assert!(play.session.reread_play_plans(), "a changed stamp reads the file");
+    play.session.publish_snapshot();
+    assert_eq!(
+        published_names(&play.session),
+        shown("Client", ["Client", "solo", "match"])
+    );
 }
 
 #[test]
@@ -573,6 +708,8 @@ fn a_session_that_opens_another_project_takes_up_its_choice() {
 
     session.replace_project(&other).unwrap();
     assert_eq!(chosen(&session).name, CLIENT_PLAN);
+    session.publish_snapshot();
+    assert_eq!(published_names(&session), shown("Client", ["Client", "match"]));
     session.replace_project(project.root()).unwrap();
     assert_eq!(chosen(&session).name, "duel");
 }

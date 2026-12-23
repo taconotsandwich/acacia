@@ -102,7 +102,7 @@ impl EditorSession {
         self.domains.project(self, &mut snapshot);
         // What it shows from files the session does not own comes as read,
         // so a build from facts it already has touches no disk.
-        files.fill(&mut snapshot);
+        files.fill(self, &mut snapshot);
         // Before the views: a preview can supply the panel one of them reads.
         self.project_previews(&mut snapshot);
         snapshot.log_panel = self.log_view.project(&snapshot);

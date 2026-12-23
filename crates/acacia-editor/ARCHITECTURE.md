@@ -33,7 +33,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, the games of Play (`PlayInstanceStatus`, `PlayAwaitedValue`), the plans it can start (`PlayPlanOption`), domain errors (`SessionPlayError`, `SessionPlanError`, `PlayInstanceError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
+| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, the games of Play (`PlayInstanceStatus`, `PlayAwaitedValue`), the plans it can start (`PlayPlans` of `PlayPlanOption`s, in every snapshot), domain errors (`SessionPlayError`, `SessionPlanError`, `PlayInstanceError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds (`RouteWorker` runs a Project route in an `acacia` process; `resolve_acacia_binary` finds that program), scripts, whether a role's compiled scripts and plugins are out of date (`script_build_state`, `native_plugin_build_state`), settings tables, the edit journal; a path a project's files name (startup world, world document, asset write, move or rename target) passes `acacia_paths::project_relative` before it is read or written (`EditorProjectError::InvalidProjectRelativePath`) |
@@ -110,7 +110,8 @@ Package: `acacia-editor`. Zone: tooling.
 11. Play starts a plan: the editor's own, the project's or a package's `PlayPreset`, and the first of
     them to use a name has it. A plan is refused before any of its games starts. A game that refers to
     a published value starts in the step that finds it, and 30 seconds of unpaused Play without it end
-    Play. The chosen plan and the presets' numbers are the editor's own state for the project.
+    Play. The chosen plan and the presets' numbers are the editor's own state for the project. Its
+    `acacia.toml` is read for a snapshot's plans once it changed, and one that cannot be read leaves "Client".
 
 ## Dependencies
 
@@ -133,9 +134,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: host routes, session domains, state, project files and
-  the startup steps a project open reports, dock, panels, presentation,
-  protocol replay and field descriptors.
+- `src/tests/`: host routes, session domains, state, project files and the startup steps a project
+  open reports, dock, panels, presentation, protocol replay and field descriptors.
 - `tests/integration/`: authored renderer document compilation, control parity,
   headless panel consumers and Game View custom sizes, scale and persistence.
 - Steps: `fast.editor-tests`, `isolation.editor-default-check`,
