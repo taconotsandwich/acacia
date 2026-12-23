@@ -9189,7 +9189,6 @@ acacia-ui	Acacia.Engine	method	Document	apply_bindings	self|fallible	script
 acacia-ui	Acacia.Engine	method	Document	apply_collection_diff	self|fallible	script
 acacia-ui	Acacia.Engine	method	Document	canvas	self	script
 acacia-ui	Acacia.Engine	method	Document	clear_focus	self|fallible	script
-acacia-ui	Acacia.Engine	method	Document	create_element	self|fallible	script
 acacia-ui	Acacia.Engine	method	Document	document_instance	self|fallible	script
 acacia-ui	Acacia.Engine	method	Document	element_from_point	self|fallible	script
 acacia-ui	Acacia.Engine	method	Document	find_collection_item	self|fallible	script
@@ -9216,12 +9215,10 @@ acacia-ui	Acacia.Engine	method	DomTokenList	remove	self|fallible	script
 acacia-ui	Acacia.Engine	method	DomTokenList	replace	self|fallible	script
 acacia-ui	Acacia.Engine	method	DomTokenList	toggle	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	add_event_listener	self|fallible	script
-acacia-ui	Acacia.Engine	method	Element	append	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	blur	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	check_visibility	self	script
 acacia-ui	Acacia.Engine	method	Element	checked	self	script
 acacia-ui	Acacia.Engine	method	Element	class_list	self	script
-acacia-ui	Acacia.Engine	method	Element	clone_node	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	close	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	disabled	self	script
 acacia-ui	Acacia.Engine	method	Element	dispatch_event	self|fallible	script
@@ -9242,7 +9239,6 @@ acacia-ui	Acacia.Engine	method	Element	parent_element	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	query_selector	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	query_selector_all	self	script
 acacia-ui	Acacia.Engine	method	Element	read_only	self	script
-acacia-ui	Acacia.Engine	method	Element	remove	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	remove_attribute	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	remove_event_listener	self	script
 acacia-ui	Acacia.Engine	method	Element	replace_draw_list	self|fallible	script
@@ -10000,7 +9996,6 @@ acacia-ui-mount	Acacia.Engine	method	Document	apply_bindings	self|fallible	scrip
 acacia-ui-mount	Acacia.Engine	method	Document	apply_collection_diff	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Document	canvas	self	script
 acacia-ui-mount	Acacia.Engine	method	Document	clear_focus	self|fallible	script
-acacia-ui-mount	Acacia.Engine	method	Document	create_element	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Document	document_instance	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Document	element_from_point	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Document	find_collection_item	self|fallible	script
@@ -10023,12 +10018,10 @@ acacia-ui-mount	Acacia.Engine	method	DomTokenList	remove	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	DomTokenList	replace	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	DomTokenList	toggle	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	add_event_listener	self|fallible	script
-acacia-ui-mount	Acacia.Engine	method	Element	append	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	blur	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	check_visibility	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	checked	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	class_list	self	script
-acacia-ui-mount	Acacia.Engine	method	Element	clone_node	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	close	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	disabled	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	dispatch_event	self|fallible	script
@@ -10049,7 +10042,6 @@ acacia-ui-mount	Acacia.Engine	method	Element	parent_element	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	query_selector	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	query_selector_all	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	read_only	self	script
-acacia-ui-mount	Acacia.Engine	method	Element	remove	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	remove_attribute	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	remove_event_listener	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	replace_draw_list	self|fallible	script

@@ -3913,8 +3913,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_document_clear_focus();
         #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_document_create_element();
-        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_document_element_from_point();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_document_get_element();
@@ -3939,8 +3937,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_add_event_listener();
         #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_element_append();
-        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_blur();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_check_visibility();
@@ -3950,8 +3946,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_element_class_replace();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_class_set();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_element_clone_node();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_close();
         #[cfg(feature = "acacia-ui")]
@@ -4004,8 +3998,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_element_query_selector();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_query_selector_all();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_element_remove();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_remove_attribute();
         #[cfg(feature = "acacia-ui")]
@@ -8191,8 +8183,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_document_clear_focus as *const () as usize);
     #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_document_create_element as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_document_element_from_point as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_document_get_element as *const () as usize);
@@ -8217,8 +8207,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_add_event_listener as *const () as usize);
     #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_element_append as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_blur as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_check_visibility as *const () as usize);
@@ -8228,8 +8216,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_element_class_replace as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_class_set as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_element_clone_node as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_close as *const () as usize);
     #[cfg(feature = "acacia-ui")]
@@ -8282,8 +8268,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_element_query_selector as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_query_selector_all as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_element_remove as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_remove_attribute as *const () as usize);
     #[cfg(feature = "acacia-ui")]

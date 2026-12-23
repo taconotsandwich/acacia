@@ -20,13 +20,14 @@ use crate::dom::{DeferredDomOp, Document, Element, UICollectionRow, UICollection
 use crate::engine::{document_deferred, document_from_world, set_element_number};
 
 const MARKUP: &str = r#"<!DOCTYPE html><html><head><template name="row">
-<div acacia-item-key="$key"><span acacia-bind-text="$item.label"></span></div>
+<div acacia-item-key="$key"><span id="cell" acacia-bind-text="$item.label"></span></div>
 </template></head><body>
 <label id="title" acacia-bind-text="caption">initial</label>
 <div id="panel"><span id="inner">inner</span></div>
 <input id="gain" type="range" min="0" max="1" step="0.01" value="0.2" />
 <canvas id="graph"></canvas>
 <acacia-list-view id="rows" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
+<div id="cells" acacia-items="cells" acacia-item-template="row"></div>
 </body></html>"#;
 
 thread_local! {
@@ -167,10 +168,6 @@ fn a_queued_write_answers_what_is_certain_at_the_call() {
         element(&doc, "panel").replace_draw_list(&[]),
         Err(UICommandError::WrongValueKind)
     );
-    assert_eq!(
-        doc.create_element("not-a-tag").err(),
-        Some(UICommandError::TopologyMutation)
-    );
     assert!(queued().is_empty(), "a refused write is not queued");
 
     assert_eq!(doc.set_binding(caption, UIValue::Text("text".into())), Ok(true));
@@ -182,18 +179,14 @@ fn a_queued_write_answers_what_is_certain_at_the_call() {
 #[test]
 fn a_queued_write_answers_for_the_elements_it_names() {
     let (mut world, canvas) = mount_world(MARKUP);
-    let detached = document_from_world(&mut world, canvas)
-        .create_element("div")
-        .expect("a known tag")
-        .entity();
     let unmounted = world.reserve_entity();
     let doc = deferred(&world, canvas);
-    let detached = doc.get_element(detached).expect("a detached element is live");
-    let root = doc.root().unwrap();
-    let panel = element(&doc, "panel");
-    assert_eq!(root.remove(), Err(UICommandError::TopologyMutation));
-    assert_eq!(panel.append(&root), Err(UICommandError::TopologyMutation));
-    assert_eq!(panel.append(&panel), Err(UICommandError::TopologyMutation));
+    let gone = Element {
+        doc: &doc,
+        entity: Entity::PLACEHOLDER,
+    };
+    assert_eq!(gone.set_text_content("text"), Err(UICommandError::UnknownElement));
+    assert_eq!(gone.focus(), Err(UICommandError::UnknownElement));
 
     let nowhere = deferred(&world, unmounted);
     assert_eq!(
@@ -201,17 +194,12 @@ fn a_queued_write_answers_for_the_elements_it_names() {
         Err(UICommandError::UnknownElement)
     );
     assert_eq!(nowhere.clear_focus(), Err(UICommandError::UnknownElement));
-    assert_eq!(
-        nowhere.create_element("div").err(),
-        Some(UICommandError::UnknownElement)
-    );
     assert!(queued().is_empty(), "a refused write is not queued");
 
-    let made = doc.create_element("div").expect("a known tag");
-    assert_eq!(made.set_text_content("text"), Ok(true));
-    assert_eq!(panel.append(&made), Ok(()));
-    assert_eq!(panel.append(&detached), Ok(()));
-    assert_eq!(queued().len(), 4, "an element this document made takes writes");
+    let panel = element(&doc, "panel");
+    assert_eq!(element(&doc, "inner").set_text_content("text"), Ok(true));
+    assert_eq!(panel.focus(), Ok(true));
+    assert_eq!(queued().len(), 2, "an element in the document takes writes");
 }
 
 #[test]
@@ -239,12 +227,22 @@ fn queued_focus_and_events_answer_success_and_log_what_refuses_them() {
 #[test]
 fn a_write_refused_when_it_runs_is_logged_with_what_failed_and_where() {
     let (mut world, canvas) = mount_world(MARKUP);
-    let (inner, writes) = {
+    let cells = UICollectionId::from_name("cells");
+    let cell = {
+        let doc = document_from_world(&mut world, canvas);
+        assert_eq!(doc.replace_collection(cells, &[record(1, "label")]), Ok(true));
+        let view = element(&doc, "cells");
+        doc.find_collection_item(&view, &UICollectionKey::Integer(1), "cell")
+            .expect("the published row holds its cell")
+            .entity()
+    };
+    let writes = {
         let doc = deferred(&world, canvas);
         let inner = element(&doc, "inner");
+        let cell = doc.get_element(cell).expect("the row is in the document");
         assert_eq!(inner.set_checked(true), Ok(true));
-        assert_eq!(inner.remove(), Ok(()));
-        assert_eq!(inner.set_text_content("late"), Ok(true));
+        assert_eq!(doc.replace_collection(cells, &[]), Ok(true));
+        assert_eq!(cell.set_text_content("late"), Ok(true));
         assert_eq!(
             doc.apply_collection_diff(
                 UICollectionId::from_name("rows"),
@@ -252,7 +250,7 @@ fn a_write_refused_when_it_runs_is_logged_with_what_failed_and_where() {
             ),
             Ok(true)
         );
-        (inner.entity(), queued())
+        queued()
     };
     let messages = logged(|| {
         for write in writes {
@@ -261,7 +259,7 @@ fn a_write_refused_when_it_runs_is_logged_with_what_failed_and_where() {
     });
     let told = [
         r#"UI write set_checked on <span id="inner"> in tests/document.html failed: "#.to_owned(),
-        format!("UI write set_text_content on {inner:?}, which is gone, in tests/document.html failed: "),
+        format!("UI write set_text_content on {cell:?}, which is gone, in tests/document.html failed: "),
         "UI write apply_collection_diff in tests/document.html failed: ".to_owned(),
     ];
     assert_eq!(messages.len(), told.len(), "{messages:?}");

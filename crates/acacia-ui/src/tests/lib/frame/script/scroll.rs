@@ -44,12 +44,6 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
         let doc = document_from_world(&mut world, canvas);
         let viewport = doc.get_element(viewport_entity).unwrap();
         assert_eq!(viewport.set_scroll_offset(Vec2::new(0.0, 200.0)), Ok(false));
-        let temp = doc.create_element("div").unwrap();
-        temp.remove().unwrap();
-        assert_eq!(
-            temp.set_scroll_offset(Vec2::ZERO),
-            Err(UICommandError::StaleGeneration)
-        );
     }
     UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
         assert_eq!(
@@ -132,12 +126,6 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
         let doc = document_from_world(&mut world, canvas);
         let target = doc.get_element(target_entity).unwrap();
         assert_eq!(target.scroll_into_view(Start, Nearest), Ok(false));
-        let temp = doc.create_element("div").unwrap();
-        temp.remove().unwrap();
-        assert_eq!(
-            temp.scroll_into_view(Start, Nearest),
-            Err(UICommandError::StaleGeneration)
-        );
     }
     assert_eq!(
         acacia_ui_mount::dom::ops::scroll_into_view(&mut world, canvas, Entity::PLACEHOLDER, Start, Nearest),

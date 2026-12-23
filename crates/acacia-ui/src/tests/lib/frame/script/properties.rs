@@ -208,10 +208,6 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
             group.set_text_content("replace children"),
             Err(UICommandError::TopologyMutation)
         );
-        assert_eq!(
-            doc.create_element("unknown-widget").err(),
-            Some(UICommandError::TopologyMutation)
-        );
         assert!(doc.get_element(Entity::PLACEHOLDER).is_none());
     }
 

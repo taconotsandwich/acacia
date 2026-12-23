@@ -5221,7 +5221,6 @@ acacia_status_code acacia_ui_document_get_element_by_id(acacia_entity canvas, co
 acacia_status_code acacia_ui_document_query_selector(acacia_entity canvas, const uint8_t* selector_ptr, int32_t selector_len, acacia_entity* out_element);
 acacia_status_code acacia_ui_document_query_selector_all(acacia_entity canvas, const uint8_t* selector_ptr, int32_t selector_len, acacia_entity* out_elements, int32_t out_cap, uint32_t* out_count);
 acacia_status_code acacia_ui_document_element_from_point(acacia_entity canvas, float x, float y, acacia_entity* out_element);
-acacia_status_code acacia_ui_document_create_element(acacia_entity canvas, const uint8_t* tag_ptr, int32_t tag_len, acacia_entity* out_element);
 acacia_status_code acacia_ui_document_resolve_state(const uint8_t* name_ptr, int32_t name_len, uint32_t* out_state_id);
 acacia_status_code acacia_ui_document_clear_focus(acacia_entity canvas, uint8_t* out_changed);
 acacia_status_code acacia_ui_document_move_focus(acacia_entity canvas, uint32_t direction, acacia_entity* out_element);
@@ -5230,9 +5229,6 @@ acacia_status_code acacia_ui_element_query_selector_all(acacia_entity canvas, ac
 acacia_status_code acacia_ui_element_tag_name(acacia_entity canvas, acacia_entity element, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
 acacia_status_code acacia_ui_element_id(acacia_entity canvas, acacia_entity element, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
 acacia_status_code acacia_ui_element_parent_element(acacia_entity canvas, acacia_entity element, acacia_entity* out_parent);
-acacia_status_code acacia_ui_element_append(acacia_entity canvas, acacia_entity parent, acacia_entity child);
-acacia_status_code acacia_ui_element_remove(acacia_entity canvas, acacia_entity element);
-acacia_status_code acacia_ui_element_clone_node(acacia_entity canvas, acacia_entity element, uint8_t deep, acacia_entity* out_element);
 acacia_status_code acacia_ui_element_get_text_content(acacia_entity canvas, acacia_entity element, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
 acacia_status_code acacia_ui_element_set_text_content(acacia_entity canvas, acacia_entity element, const uint8_t* text_ptr, int32_t text_len, uint8_t* out_changed);
 acacia_status_code acacia_ui_element_get_attribute(acacia_entity canvas, acacia_entity element, const uint8_t* name_ptr, int32_t name_len, uint8_t* out_present, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);

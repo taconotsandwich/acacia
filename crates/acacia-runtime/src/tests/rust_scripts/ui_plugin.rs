@@ -80,9 +80,9 @@ fn a_linked_script_drives_the_dom_surface_and_declared_scripts_are_refused() {
         "an unmounted canvas reports is_mounted() == false"
     );
     assert_eq!(
-        script_fixture::script_ui_plugin_driver_create_error(),
+        script_fixture::script_ui_plugin_driver_write_error(),
         UICommandError::UnknownElement.to_u32(),
-        "create_element on an unmounted canvas is refused as unknown"
+        "set_binding on an unmounted canvas is refused as unknown"
     );
     assert_eq!(
         script_fixture::script_ui_plugin_driver_binding_error(),

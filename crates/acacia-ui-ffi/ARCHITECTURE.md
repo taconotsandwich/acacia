@@ -19,8 +19,8 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `ui/canvas`, `ui/mount`, `ui/render_texture` | `UICanvas`, `UICanvasMount` and element-image exports |
-| `ui/document` | `acacia_ui_document_*` queries, root, active element, `create_element`, state resolution, focus navigation |
-| `ui/element`, `ui/element_style` | `acacia_ui_element_*` attributes, text, topology (`append`, `remove`, `clone_node`), `classList` and inline `style` |
+| `ui/document` | `acacia_ui_document_*` queries, root, active element, state resolution, focus navigation |
+| `ui/element`, `ui/element_style` | `acacia_ui_element_*` attributes, text, parent, `classList` and inline `style` |
 | `ui/element_controls`, `ui/element_selection` | Control properties (`hidden`, `enabled`, `value`, `value_as_number`, `checked`, `read_only`, `input_mode`, `expanded`), selection, text ranges, tree expansion and custom states |
 | `ui/element_interaction` | `add_event_listener`, `remove_event_listener`, `dispatch_event`, `get_bounding_client_rect`, focus/blur, modal/popover and scroll |
 | `ui/binding_collection` | `acacia_ui_binding_*`, `acacia_ui_collection_*` and `acacia_ui_draw_replace` using `acacia-ui-api::value_codec` |

@@ -5,7 +5,6 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_ui_api::{UICommandError, UIFocusDirection};
 use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_mount::dom::ops::with_action_sink;
-use acacia_ui_mount::dom::topology::create_element;
 use acacia_ui_mount::presentation::{clear_presentation_focus, focus_paths, move_presentation_focus};
 use acacia_ui_mount::systems::hit_test::hit_test_canvas_from_window;
 
@@ -274,40 +273,6 @@ pub extern "C" fn acacia_ui_document_element_from_point(
         };
         out_element.write(optional_ffi_entity(found));
         StatusCode::Ok
-    })
-}
-
-/// # Safety
-/// `tag_ptr` must point to `tag_len` readable UTF-8 bytes when `tag_len > 0`.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_ui_document_create_element(
-    canvas: FfiEntity,
-    tag_ptr: *const u8,
-    tag_len: i32,
-    out_element: Out<'_, FfiEntity>,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if let Err(status) = require_out("out_element", &out_element) {
-            return status;
-        }
-        // SAFETY: caller upholds `tag_ptr` / `tag_len` contract.
-        let tag = match unsafe { read_utf8_arg("tag", tag_ptr, tag_len) } {
-            Ok(tag) => tag,
-            Err(status) => return status,
-        };
-        let canvas_entity = resolve_canvas_arg(canvas);
-        let Some(result) = with_world_mut(|world| create_element(world, canvas_entity, tag).map_err(ui_error_status))
-        else {
-            return no_world_status();
-        };
-        match result {
-            Ok(entity) => {
-                out_element.write(FfiEntity::from(entity));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
     })
 }
 

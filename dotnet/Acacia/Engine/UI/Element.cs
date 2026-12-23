@@ -266,38 +266,6 @@ public partial class Element : Node
         }
     }
 
-    /// <summary>Append <paramref name="child"/> as the last child of this element.</summary>
-    public void Append(Element child)
-    {
-        ArgumentNullException.ThrowIfNull(child);
-        StatusCode status = NativeMethods.acacia_ui_element_append(Canvas, Inner, child.Inner);
-        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to append UI child element");
-    }
-
-    /// <summary>Remove this element (and its descendants) from the document and despawn it.</summary>
-    public void Remove()
-    {
-        StatusCode status = NativeMethods.acacia_ui_element_remove(Canvas, Inner);
-        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to remove UI element");
-    }
-
-    /// <summary>
-    /// Clone this element (shallow when <paramref name="deep"/> is false, whole subtree when true)
-    /// into a detached element owned by the same document.
-    /// </summary>
-    public unsafe Element CloneNode(bool deep)
-    {
-        Entity cloned = default;
-        StatusCode status = NativeMethods.acacia_ui_element_clone_node(
-            Canvas,
-            Inner,
-            (byte)(deep ? 1 : 0),
-            (IntPtr)(&cloned)
-        );
-        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to clone UI element");
-        return new Element(Canvas, cloned);
-    }
-
     public override bool Equals(object? obj) => base.Equals(obj);
 
     public override int GetHashCode() => base.GetHashCode();

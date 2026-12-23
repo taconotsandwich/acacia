@@ -408,6 +408,7 @@
     <Compile Include="TagQueryMode.cs" />
     <Compile Include="TagSettingsAsset.cs" />
     <Compile Include="Node.Tags.cs" />
+    <Compile Include="ClockId.cs" />
     <Compile Include="ClockNameCodec.cs" />
     <Compile Include="ClockState.cs" />
     <Compile Include="Time.cs" />

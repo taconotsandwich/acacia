@@ -6,7 +6,6 @@ pub mod ops;
 mod refused;
 pub mod rows;
 pub mod style;
-pub mod topology;
 
 pub use api::{CssStyleDeclaration, DeferredDomOp, Document, DomTokenList, Element, PushDomOp};
 pub use element::CheckVisibilityOptions;

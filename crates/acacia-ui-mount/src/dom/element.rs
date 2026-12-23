@@ -16,9 +16,6 @@ use super::ops::{
     set_attribute, set_expanded, set_input_mode, set_read_only, set_text_content, set_value_string, show_modal,
     show_popover, text_content, to_selection_key, toggle_popover, with_action_sink,
 };
-use super::refused::log_refused_write;
-use super::topology::{append_element, clone_node, clone_node_into, remove_element};
-use crate::action_events::dispatch::{add_reserved_event_listener_in_world, remove_reserved_event_listener_in_world};
 use crate::components::UIElement;
 use crate::ecs_dom::ui_parent;
 use crate::element_image::{UIElementImage, set_element_image};
@@ -416,9 +413,8 @@ impl<'a, 'w> Element<'a, 'w> {
 
     /// Replace the draw list of a `<canvas>` element.
     pub fn replace_draw_list(&self, items: &[UIDrawItem]) -> Result<bool, UICommandError> {
-        self.check_queued(|world, _| {
-            let queued = world.get::<UIElement>(self.entity).is_none();
-            if !queued && self.tag_name() != DRAW_ELEMENT {
+        self.check_queued(|_, _| {
+            if self.tag_name() != DRAW_ELEMENT {
                 return Err(UICommandError::WrongValueKind);
             }
             check::draw_items(items)
@@ -514,13 +510,8 @@ impl<'a, 'w> Element<'a, 'w> {
                 })
                 .unwrap_or(Err(UICommandError::UnknownElement))
             }
-            DomBackend::Deferred { world, reserved, .. } => {
-                let add = if reserved.borrow().contains(&entity) {
-                    add_reserved_event_listener_in_world
-                } else {
-                    add_canvas_event_listener
-                };
-                add(world.world(), canvas, entity, event_type, options, callback)
+            DomBackend::Deferred { world, .. } => {
+                add_canvas_event_listener(world.world(), canvas, entity, event_type, options, callback)
             }
         }
     }
@@ -536,13 +527,7 @@ impl<'a, 'w> Element<'a, 'w> {
                 })
                 .unwrap_or(false)
             }
-            DomBackend::Deferred { world, reserved, .. } => {
-                if remove_canvas_event_listener(world.world(), canvas, entity, listener) {
-                    return true;
-                }
-                reserved.borrow().contains(&entity)
-                    && remove_reserved_event_listener_in_world(world.world(), entity, listener)
-            }
+            DomBackend::Deferred { world, .. } => remove_canvas_event_listener(world.world(), canvas, entity, listener),
         }
     }
 
@@ -634,68 +619,6 @@ impl<'a, 'w> Element<'a, 'w> {
         self.doc.write("scroll_into_view", Some(entity), true, move |world| {
             scroll_into_view(world, canvas, entity, block, inline)
         })
-    }
-
-    /// Append `child` as the last child of this element.
-    pub fn append(&self, child: &Element<'_, 'w>) -> Result<(), UICommandError> {
-        let canvas = self.doc.canvas();
-        let parent = self.entity;
-        let child_entity = child.entity;
-        self.check_queued(|_, state| {
-            if child.doc.canvas() != canvas {
-                return Err(UICommandError::UnknownElement);
-            }
-            child.doc.check_target(Some(child_entity))?;
-            if parent == child_entity || child_entity == state.root() {
-                return Err(UICommandError::TopologyMutation);
-            }
-            Ok(())
-        })?;
-        self.doc.write("append", Some(parent), (), move |world| {
-            append_element(world, canvas, parent, child_entity)
-        })
-    }
-
-    /// Remove this element (and its descendants) from the document and despawn it.
-    pub fn remove(&self) -> Result<(), UICommandError> {
-        let canvas = self.doc.canvas();
-        let entity = self.entity;
-        self.check_queued(|_, state| {
-            if entity == state.root() {
-                return Err(UICommandError::TopologyMutation);
-            }
-            Ok(())
-        })?;
-        self.doc.write("remove", Some(entity), (), move |world| {
-            remove_element(world, canvas, entity)
-        })
-    }
-
-    /// Clone this element (shallow when `deep == false`, whole subtree when
-    /// `deep == true`) into a detached element owned by the same document.
-    pub fn clone_node(&self, deep: bool) -> Result<Element<'a, 'w>, UICommandError> {
-        let canvas = self.doc.canvas();
-        let source = self.entity;
-        match self.doc.backend() {
-            DomBackend::Direct(world) => {
-                let entity = clone_node(&mut world.borrow_mut(), canvas, source, deep)?;
-                Ok(Element { doc: self.doc, entity })
-            }
-            DomBackend::Deferred { world, push, reserved } => {
-                self.doc.check_target(Some(source))?;
-                let entity = world.reserve_entity();
-                reserved.borrow_mut().push(entity);
-                push(
-                    vec![entity],
-                    Box::new(move |world| {
-                        if let Err(error) = clone_node_into(world, canvas, source, entity, deep) {
-                            log_refused_write(world, "clone_node", canvas, Some(source), error);
-                        }
-                    }),
-                );
-                Ok(Element { doc: self.doc, entity })
-            }
-        }
     }
 
     /// [`Document::check_queued`] about a write to this element.

@@ -475,7 +475,6 @@ impl MountedUIInstance {
         }
         self.hovered_chain.retain(|entity| !all_entities.contains(entity));
         self.authored_nodes.retain(|entity| !all_entities.contains(entity));
-        self.detached_elements.retain(|entity| !all_entities.contains(entity));
         for &entity in &all_entities {
             if self.popups.is_open(entity) {
                 self.close_popup(world, entity);

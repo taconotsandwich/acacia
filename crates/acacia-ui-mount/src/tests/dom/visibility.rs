@@ -3,6 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ui_api::{UICollectionField, UICollectionId, UICollectionKey, UICollectionRecord};
 
 use crate::engine::document_from_world;
 use crate::test_support::systems::input_canvas;
@@ -24,6 +25,10 @@ const PAGE: &str = r#"<style>
 <div id="clear" class="clear">clear</div>
 <div id="scroller"><div id="tall"></div><p id="scrolled-out">below</p></div>
 <div id="cover"></div>"#;
+
+const ROWS: &str = r#"<!DOCTYPE html><html><head><template name="row">
+<div id="cell" acacia-item-key="$key"><span acacia-bind-text="$item.label"></span></div>
+</template></head><body><div id="rows" acacia-items="rows" acacia-item-template="row"></div></body></html>"#;
 
 const SPLIT: &str = r#"<style>html, body { margin: 0; } #split { width: 206px; height: 100px; }</style>
 <acacia-split-view id="split" value="0.25" open="false">
@@ -73,15 +78,36 @@ fn what_a_collapsed_split_pane_holds_is_not_visible() {
 
 #[test]
 fn an_element_outside_the_document_is_not_visible() {
-    let (mut world, canvas) = input_canvas(PAGE, 200, 200);
-    let doc = document_from_world(&mut world, canvas);
-    let plain = doc.get_element_by_id("plain").expect("the page authors #plain");
-    let detached = doc.create_element("div").expect("known core tag");
+    let (mut world, canvas) = input_canvas(ROWS, 200, 200);
+    let rows = UICollectionId::from_name("rows");
+    let cell = {
+        let doc = document_from_world(&mut world, canvas);
+        let record = UICollectionRecord::new(1, vec![UICollectionField::new("label", "row")]);
+        assert_eq!(doc.replace_collection(rows, &[record]), Ok(true));
+        let view = doc.get_element_by_id("rows").expect("the page authors #rows");
+        doc.find_collection_item(&view, &UICollectionKey::Integer(1), "cell")
+            .expect("the published row holds its cell")
+            .entity()
+    };
+    crate::systems::style::ui_style_resolution_system(&mut world);
     let options = CheckVisibilityOptions::default();
-    assert!(plain.check_visibility(options));
-    assert!(!detached.check_visibility(options), "never appended");
-    plain.remove().expect("remove #plain");
-    assert!(!plain.check_visibility(options), "removed");
+    let doc = document_from_world(&mut world, canvas);
+    assert!(
+        crate::Element {
+            doc: &doc,
+            entity: cell
+        }
+        .check_visibility(options)
+    );
+    assert_eq!(doc.replace_collection(rows, &[]), Ok(true));
+    assert!(
+        !crate::Element {
+            doc: &doc,
+            entity: cell
+        }
+        .check_visibility(options),
+        "a row the collection took away"
+    );
 }
 
 #[test]

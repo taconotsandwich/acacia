@@ -380,16 +380,18 @@ public sealed partial class UICanvas : Component
 
     /// <summary>
     /// Resolved clock domain driving this canvas (<see cref="Clock"/> when set, otherwise
-    /// <see cref="Time.RealClock"/> for screen space or <see cref="Time.GameClock"/> for world space).
+    /// <see cref="ClockId.Real"/> for screen space or <see cref="ClockId.Game"/> for world space).
     /// </summary>
-    public unsafe string EffectiveClock
+    public unsafe ClockId EffectiveClock
     {
         get
         {
             EntityGuards.EnsureAlive(Entity);
-            return ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_effective_clock(Entity, ptr, cap, len),
-                status => ThrowIfFailed(status, "Failed to read UICanvas effective clock")
+            return new ClockId(
+                ClockNameCodec.ReadClockName(
+                    (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_effective_clock(Entity, ptr, cap, len),
+                    status => ThrowIfFailed(status, "Failed to read UICanvas effective clock")
+                )
             );
         }
     }
