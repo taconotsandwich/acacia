@@ -183,14 +183,18 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
         .collect()
 }
 
-/// Authored settings files the build pipeline itself consumes rather than
-/// staging for the runtime: `persistence` bakes into `runtime.bin`. It has no runtime
+/// Authored settings files only authoring tools consume, which the build never
+/// stages for the runtime: `persistence` bakes into `runtime.bin`, and `testing`
+/// names where the test runner keeps a project's results. Neither has a runtime
 /// `SettingsProvider`, and the
 /// player's settings loader rejects any staged key without a provider, so
 /// staging them would fail every boot. Provider-owned keys whose registering
 /// package may be compiled out of the player are gated separately by
 /// [`declaring_packages`].
-const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] = &[(SettingsScope::Player, "persistence.acaciadata")];
+const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] = &[
+    (SettingsScope::Player, "persistence.acaciadata"),
+    (SettingsScope::Project, "testing.acaciadata"),
+];
 
 fn is_authoring_consumed_settings(scope: SettingsScope, file_name: &str) -> bool {
     AUTHORING_CONSUMED_SETTINGS

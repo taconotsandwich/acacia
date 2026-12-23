@@ -104,24 +104,10 @@ fn packages_override_path_names_the_file_and_creates_it_on_request() {
 }
 
 #[test]
-fn packages_new_scaffolds_a_package_outside_any_project() {
-    let folder = tempfile::tempdir().unwrap();
-    let package = folder.path().join("fancy-package");
-    let reply = call(api::PROJECT_PACKAGES_NEW, None, json!({"name":package})).unwrap();
-    assert!(reply.job_id.is_none());
-    assert!(reply.error.is_none());
-    assert_eq!(reply.value.unwrap(), Value::Null);
-    assert!(package.join("package.toml").is_file());
-
-    let reply = call(api::PROJECT_PACKAGES_NEW, None, json!({"name":package})).unwrap();
-    assert!(matches!(reply.error, Some(CliError::DirectoryAlreadyExists { .. })));
-}
-
-#[test]
 fn packages_publish_refuses_a_version_that_is_not_semver_before_touching_git() {
     let folder = tempfile::tempdir().unwrap();
     let package = folder.path().join("fancy-package");
-    call(api::PROJECT_PACKAGES_NEW, None, json!({"name":package})).unwrap();
+    crate::pkg::cmd_pkg_new(package.to_str().unwrap()).unwrap();
     let before = std::fs::read_to_string(package.join("package.toml")).unwrap();
     let reply = call(
         api::PROJECT_PACKAGES_PUBLISH,
@@ -207,6 +193,11 @@ fn a_test_call_the_spec_refuses_leaves_no_job() {
         (api::PROJECT_TEST_RUN, json!({"format":"xml"})),
         (api::PROJECT_TEST_LIST, json!({"host":"app"})),
         (api::PROJECT_TEST_LIST, json!({"tags":"smoke"})),
+        (api::PROJECT_TEST_RUN, json!({"artifactRoot":"/tmp/results"})),
+        (api::PROJECT_TEST_RUN, json!({"contracts":"/tmp/contracts.json"})),
+        (api::PROJECT_TEST_RUN, json!({"coverageReport":"/tmp/coverage.json"})),
+        (api::PROJECT_TEST_RUN, json!({"jsonReport":"/tmp/results.json"})),
+        (api::PROJECT_TEST_RUN, json!({"junitReport":"/tmp/results.xml"})),
     ] {
         assert!(
             call(api, Some(project.path()), arguments.clone()).is_err(),

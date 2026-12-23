@@ -11,7 +11,6 @@ pub mod api {
     pub const PROJECT_PACKAGES_UPDATE: &str = "Acacia.Project.Packages.Update";
     pub const PROJECT_PACKAGES_LIST: &str = "Acacia.Project.Packages.List";
     pub const PROJECT_PACKAGES_OVERRIDE_PATH: &str = "Acacia.Project.Packages.OverridePath";
-    pub const PROJECT_PACKAGES_NEW: &str = "Acacia.Project.Packages.New";
     pub const PROJECT_PACKAGES_PUBLISH: &str = "Acacia.Project.Packages.Publish";
 }
 
@@ -33,7 +32,6 @@ pub enum ProjectRoute {
     PackagesUpdate,
     PackagesList,
     PackagesOverridePath,
-    PackagesNew,
     PackagesPublish,
 }
 
@@ -358,37 +356,6 @@ pub static ROUTES: &[RouteSpec] = &[
                 description: "Require a hardware or software GPU adapter; an unavailable adapter fails the case.",
             },
             RouteArgument {
-                name: "artifactRoot",
-                ty: "string",
-                required: false,
-                description: "Artifact folder. Defaults to caches/test-results/<run-id> in the project.",
-            },
-            RouteArgument {
-                name: "contracts",
-                ty: "string",
-                required: false,
-                description: "ValidationCatalog JSON file whose required contracts must have passing Covers cases.",
-            },
-            RouteArgument {
-                name: "coverageReport",
-                ty: "string",
-                required: false,
-                description: "Save contract claim coverage here; needs contracts. Defaults to \
-                    <artifact-root>/coverage.json.",
-            },
-            RouteArgument {
-                name: "jsonReport",
-                ty: "string",
-                required: false,
-                description: "Also save the final JSON report at this path.",
-            },
-            RouteArgument {
-                name: "junitReport",
-                ty: "string",
-                required: false,
-                description: "Also save the final JUnit XML report at this path.",
-            },
-            RouteArgument {
                 name: "updateBaselines",
                 ty: "bool",
                 required: false,
@@ -406,6 +373,8 @@ pub static ROUTES: &[RouteSpec] = &[
             contract_coverage?: ContractCoverage }",
         refresh: &[],
         notes: &[
+            "The project's testing settings name the artifact folder, the contract catalog and the report files; \
+                each is a path inside the project.",
             "The job fails when a selected test fails or a required contract has no passing test.",
             "Cancelling the job cancels the run.",
         ],
@@ -545,26 +514,6 @@ pub static ROUTES: &[RouteSpec] = &[
         refresh: &[],
         notes: &[],
         route: Route::Project(ProjectRoute::PackagesOverridePath),
-    },
-    RouteSpec {
-        constant: "PROJECT_PACKAGES_NEW",
-        api: api::PROJECT_PACKAGES_NEW,
-        kind: RouteKind::Command,
-        scope: RouteScope::Project,
-        requirements: &[],
-        agent: true,
-        off_thread: false,
-        description: "Create a package scaffold and its git repository in the working directory.",
-        arguments: &[RouteArgument {
-            name: "name",
-            ty: "string",
-            required: true,
-            description: "Package name, also the folder name.",
-        }],
-        result: "command result",
-        refresh: &[],
-        notes: &[],
-        route: Route::Project(ProjectRoute::PackagesNew),
     },
     RouteSpec {
         constant: "PROJECT_PACKAGES_PUBLISH",

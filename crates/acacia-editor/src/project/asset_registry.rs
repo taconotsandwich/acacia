@@ -4,13 +4,14 @@ use std::path::Path;
 use acacia_asset::{AssetRegistry, ProjectImportStore, ProjectImportWrite, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
+use acacia_paths::project_relative::{existing_project_relative_file, writable_project_relative_file};
 
 use crate::state::{AssetEntry, EditorState};
 
 use super::paths::{
-    apply_asset_file_moves, editor_asset_trash_file, existing_project_relative_file, normalize_asset_file_name,
-    normalize_asset_labels, normalize_asset_path, open_project_dir_from_state, parse_asset_id,
-    source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
+    apply_asset_file_moves, editor_asset_trash_file, normalize_asset_file_name, normalize_asset_labels,
+    normalize_asset_path, open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
+    write_project_file_atomically,
 };
 use super::scripts::normalize_script_class_name;
 use super::{

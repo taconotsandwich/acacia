@@ -105,12 +105,6 @@ pub fn execute(path: &Path, measured: bool) -> Result<(), String> {
     });
     let mut request = TestRunRequest::new(&project);
     request.host = Some(TestHost::Player);
-    request.artifact_root = Some(
-        path.parent()
-            .ok_or("prepared video marker has no parent")?
-            .join("runs")
-            .join(uuid::Uuid::new_v4().to_string()),
-    );
     let started = measured.then(Instant::now);
     let report = runner
         .run(&request, |_| {})

@@ -46,6 +46,7 @@ fn project_settings_metadata_names_the_class_that_reads_each_category() {
         ("player", Some("PlayerSettingsAsset")),
         ("render_layers", Some("RenderLayerSettingsAsset")),
         ("zone_layers", None),
+        ("testing", None),
     ] {
         let category = categories
             .iter()

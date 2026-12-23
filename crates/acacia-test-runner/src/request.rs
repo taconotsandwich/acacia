@@ -53,10 +53,6 @@ pub struct TestRunRequest {
     #[serde(default)]
     pub gpu_adapter: Option<TestGpuAdapter>,
     #[serde(default)]
-    pub artifact_root: Option<PathBuf>,
-    #[serde(default)]
-    pub contracts: Option<PathBuf>,
-    #[serde(default)]
     pub update_baselines: bool,
 }
 
@@ -75,8 +71,6 @@ impl TestRunRequest {
             grant_microphone: false,
             presentation: None,
             gpu_adapter: None,
-            artifact_root: None,
-            contracts: None,
             update_baselines: false,
         }
     }

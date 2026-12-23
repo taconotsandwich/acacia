@@ -205,12 +205,17 @@ fn unmet_coverage_fails_the_run_and_junit_when_every_executed_case_passed() {
 #[test]
 fn invalid_catalog_emits_terminal_failure_before_building_a_project() {
     let project = tempfile::tempdir().unwrap();
-    let path = project.path().join("contracts.json");
     let mut invalid = catalog();
     invalid.requirements[0].sources.clear();
-    std::fs::write(&path, serde_json::to_vec(&invalid).unwrap()).unwrap();
-    let mut request = crate::TestRunRequest::new(project.path());
-    request.contracts = Some(path);
+    std::fs::write(
+        project.path().join("contracts.json"),
+        serde_json::to_vec(&invalid).unwrap(),
+    )
+    .unwrap();
+    let settings = project.path().join("settings/project");
+    std::fs::create_dir_all(&settings).unwrap();
+    std::fs::write(settings.join("testing.acaciadata"), "contracts = \"contracts.json\"\n").unwrap();
+    let request = crate::TestRunRequest::new(project.path());
     let runner = crate::TestRunner::with_builder(|_, _, _| panic!("invalid catalog must fail before build"));
     let mut events = Vec::new();
     let failure = runner.run(&request, |event| events.push(event)).unwrap_err();

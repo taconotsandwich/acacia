@@ -30,6 +30,7 @@ Package: none. Zone: runtime.
 | `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
 | `private_file` | `create_private_file`: a file only the current user can open |
 | `pipeline_cache` | `DiskPipelineCache`, the GPU pipeline cache file; left out on wasm32 |
+| `project_relative` | `normalize_project_relative_path`, `existing_project_relative_file`, `writable_project_relative_file` and `ProjectRelativePathError`: the check every path a project's own files name passes |
 
 ## Key types
 
@@ -108,6 +109,12 @@ Package: none. Zone: runtime.
    the checkout's whole-engine .NET build, which the caller builds first.
    A prebuilt directory is read as it is and never mixed with a
    checkout's build. acacia-build and acacia-editor read it.
+10. A path a project names is untrusted, since a project can come from
+    anywhere. `project_relative` takes one only when it is relative, has no
+    `..`, drive or share, and is free of control characters, with `\` read
+    as `/` on every platform; then the file, or for one not yet written its
+    nearest existing folder, must canonicalize inside the canonical project
+    folder, so a link inside the project cannot lead a write out of it.
 
 ## Dependencies
 
@@ -124,7 +131,8 @@ Package: none. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules, with `src/tests/private_file/windows.rs`
-  reading the DACL back on Windows.
+  reading the DACL back on Windows; `project_relative.rs` refuses absolute,
+  `..`, drive and share paths, and on Unix links that lead out of the project.
 - `src/tests/lib/mod.rs` reruns its own test binary as a child process for
   `ACACIA_HOME` discovery and `find_workspace_root`, which read the
   process environment and working directory.

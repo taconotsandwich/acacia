@@ -6,13 +6,13 @@ use std::path::Path;
 use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
+use acacia_paths::project_relative::writable_project_relative_file;
 
 use crate::state::{EditorState, EditorStateError, component_descriptor_matches_name};
 
 use super::paths::{
     editor_asset_trash_file, normalize_asset_path, open_project_dir_from_state, parse_asset_id,
-    resolve_asset_source_file, source_path_from_registry_path, writable_project_relative_file,
-    write_project_file_atomically,
+    resolve_asset_source_file, source_path_from_registry_path, write_project_file_atomically,
 };
 use super::{
     AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,

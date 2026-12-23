@@ -1121,6 +1121,11 @@ expression: value
           "type": "string"
         },
         {
+          "name": "packageRoot",
+          "required": false,
+          "type": "string"
+        },
+        {
           "name": "graphicsBackend",
           "required": false,
           "type": "string: native | wgpu"
@@ -1190,6 +1195,26 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object LauncherProjectInfo",
+      "scope": "launcher"
+    },
+    {
+      "api": "Acacia.Launcher.Packages.Create",
+      "arguments": [
+        {
+          "name": "path",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "object { name?: string, location?: string }"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { name: string, path: string }",
       "scope": "launcher"
     },
     {
@@ -5192,31 +5217,6 @@ expression: value
           "type": "string: hardware | software"
         },
         {
-          "name": "artifactRoot",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "contracts",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "coverageReport",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "jsonReport",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "junitReport",
-          "required": false,
-          "type": "string"
-        },
-        {
           "name": "updateBaselines",
           "required": false,
           "type": "bool"
@@ -5338,21 +5338,6 @@ expression: value
         "open-project"
       ],
       "result": "object { path: string }",
-      "scope": "project"
-    },
-    {
-      "api": "Acacia.Project.Packages.New",
-      "arguments": [
-        {
-          "name": "name",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "refresh": [],
-      "requirements": [],
-      "result": "command result",
       "scope": "project"
     },
     {

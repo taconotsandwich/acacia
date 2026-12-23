@@ -4,10 +4,12 @@
   <div id="settings" class="window" acacia-bind-hidden="!settings-tab">
     <div class="settings-wrap">
       <details class="subpanel" open>
-        <summary class="subpanel-header"><label class="subpanel-title">Projects</label></summary>
+        <summary class="subpanel-header"><label class="subpanel-title">Folders</label></summary>
         <div class="subpanel-body">
           <div class="settings-prop-row"><label class="prop-label">Projects folder</label><div class="settings-val"><div id="root-box" class="field grow" acacia-bind-class="root-box"><input id="root-input" class="mono" acacia-bind-value="root-input" placeholder="~/Documents/Acacia"></div><button id="browse-root" class="btn btn-icon" command="--browse-root" acacia-bind-disabled="!can-browse" interestfor="browse-root-tip"><img class="icon icon-sm" src="project://assets/ui/icons/folder-open.png"><launcher-tooltip text="Browse for folder" id="browse-root-tip"></launcher-tooltip></button><button id="apply-root" class="btn" command="--apply-root" acacia-bind-disabled="!can-apply-root"><label>Apply</label></button></div></div>
           <label id="root-caption" class="settings-note" acacia-bind-class="root-caption-tone" acacia-bind-text="root-caption"></label>
+          <div class="settings-prop-row"><label class="prop-label">Packages folder</label><div class="settings-val"><div id="package-root-box" class="field grow" acacia-bind-class="package-root-box"><input id="package-root-input" class="mono" acacia-bind-value="package-root-input" placeholder="~/Documents/Acacia/Packages"></div><button id="browse-package-root" class="btn btn-icon" command="--browse-package-root" acacia-bind-disabled="!can-browse" interestfor="browse-package-root-tip"><img class="icon icon-sm" src="project://assets/ui/icons/folder-open.png"><launcher-tooltip text="Browse for folder" id="browse-package-root-tip"></launcher-tooltip></button><button id="apply-package-root" class="btn" command="--apply-package-root" acacia-bind-disabled="!can-apply-package-root"><label>Apply</label></button></div></div>
+          <label id="package-root-caption" class="settings-note" acacia-bind-class="package-root-caption-tone" acacia-bind-text="package-root-caption"></label>
         </div>
       </details>
       <details class="subpanel" open>

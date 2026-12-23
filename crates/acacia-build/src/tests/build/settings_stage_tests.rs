@@ -507,8 +507,8 @@ fn staged_settings_paths(data_dir: &std::path::Path) -> Vec<String> {
 
 /// The runtime manifest, the staged directory and the input validation lookup
 /// read one selection, skip rules included: the authoring-consumed persistence
-/// file, user scope, files that are not `.acaciadata` and settings whose
-/// provider package is not enabled are in none of them.
+/// and testing files, user scope, files that are not `.acaciadata` and settings
+/// whose provider package is not enabled are in none of them.
 #[test]
 fn manifest_staging_and_input_validation_share_one_settings_selection() {
     let dir = tempfile::tempdir().unwrap();
@@ -523,6 +523,7 @@ fn manifest_staging_and_input_validation_share_one_settings_selection() {
         ("settings/project/input.acaciadata", "gamepad_deadzone = 0.25\n"),
         ("settings/project/audio_mixer.acaciadata", "master_volume = 1.0\n"),
         ("settings/project/notes.txt", "not settings\n"),
+        ("settings/project/testing.acaciadata", "json_report = \"ci/results.json\"\n"),
         ("settings/player/player.acaciadata", "default_width = 1280\n"),
         ("settings/player/persistence.acaciadata", "max_save_slots = 4\n"),
         ("settings/user/editor.acaciadata", "grid_size = 32\n"),

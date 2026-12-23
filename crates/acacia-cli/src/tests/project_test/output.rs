@@ -109,13 +109,9 @@ fn jsonl_preserves_shared_event_order_and_terminal_failure() {
 }
 
 #[test]
-fn failed_run_writes_both_reports_before_returning_a_failing_exit_outcome() {
-    let directory = tempfile::tempdir().unwrap();
-    let json_path = directory.path().join("ci/reports/results.json");
-    let junit_path = directory.path().join("ci/reports/results.xml");
+fn a_failed_run_prints_its_report_and_returns_a_failing_exit_outcome() {
     let report = report(TestStatus::Failed);
     let mut output = Vec::new();
-    write_reports(&report, Some(&json_path), Some(&junit_path)).unwrap();
     output::report(&mut output, OutputFormat::Json, &report).unwrap();
     let result = require_success(&report);
     assert!(matches!(
@@ -126,13 +122,8 @@ fn failed_run_writes_both_reports_before_returning_a_failing_exit_outcome() {
             ..
         })
     ));
-    let saved: TestRunReport = serde_json::from_slice(&std::fs::read(json_path).unwrap()).unwrap();
     let printed: TestRunReport = serde_json::from_slice(&output).unwrap();
-    assert_eq!(saved.results, report.results);
     assert_eq!(printed.results, report.results);
-    let xml = std::fs::read_to_string(junit_path).unwrap();
-    assert!(xml.contains("<testsuite"));
-    assert!(xml.contains("<failure"));
 }
 
 #[test]

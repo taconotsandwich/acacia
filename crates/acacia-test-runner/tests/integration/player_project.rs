@@ -47,7 +47,6 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
     let mut request = TestRunRequest::new(project);
     request.target = target;
     request.device = device;
-    request.artifact_root = Some(project.join(format!("artifacts-{}", uuid::Uuid::new_v4())));
     let report = runner.run(&request, |_| {}).expect("run actual packaged Player");
     assert_eq!(report.results.len(), 3, "{report:#?}");
     let pass = report

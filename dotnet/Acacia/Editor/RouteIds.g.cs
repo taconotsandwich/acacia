@@ -74,6 +74,7 @@ internal static class RouteIds
     internal const string LAUNCHER_PROJECTS_CHECK = "Acacia.Launcher.Projects.Check";
     internal const string LAUNCHER_EDITOR_START = "Acacia.Launcher.Editor.Start";
     internal const string LAUNCHER_PROJECTS_CREATE = "Acacia.Launcher.Projects.Create";
+    internal const string LAUNCHER_PACKAGES_CREATE = "Acacia.Launcher.Packages.Create";
     internal const string LAUNCHER_PROJECTS_REGISTER = "Acacia.Launcher.Projects.Register";
     internal const string LAUNCHER_PROJECTS_REMOVE = "Acacia.Launcher.Projects.Remove";
     internal const string LAUNCHER_PROJECTS_CLEAR_RECENT = "Acacia.Launcher.Projects.ClearRecent";
@@ -294,7 +295,6 @@ internal static class RouteIds
     internal const string PROJECT_PACKAGES_UPDATE = "Acacia.Project.Packages.Update";
     internal const string PROJECT_PACKAGES_LIST = "Acacia.Project.Packages.List";
     internal const string PROJECT_PACKAGES_OVERRIDE_PATH = "Acacia.Project.Packages.OverridePath";
-    internal const string PROJECT_PACKAGES_NEW = "Acacia.Project.Packages.New";
     internal const string PROJECT_PACKAGES_PUBLISH = "Acacia.Project.Packages.Publish";
     internal const string EDITOR_SESSION_JOBS_CANCEL = "Acacia.Editor.Session.Jobs.Cancel";
     internal const string PROJECT_JOBS_READ_ARTIFACT = "Acacia.Project.Jobs.ReadArtifact";

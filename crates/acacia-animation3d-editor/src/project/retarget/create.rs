@@ -1,6 +1,7 @@
 use super::*;
 use crate::retarget_authoring::{RetargetMapDescriptor, UnmappedBonePolicy};
-use acacia_editor::project::{normalize_asset_stem, writable_project_relative_file};
+use acacia_editor::project::normalize_asset_stem;
+use acacia_paths::project_relative::writable_project_relative_file;
 use std::io::Write;
 
 pub(crate) fn create_retarget_map(
@@ -13,7 +14,7 @@ pub(crate) fn create_retarget_map(
     let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative = format!("assets/animations/{stem}.acaciadata");
-    let (_, source_file) = writable_project_relative_file(&project_dir, &relative)?;
+    let (_, source_file) = writable_project_relative_file(&project_dir, &relative).map_err(EditorProjectError::from)?;
     let candidate = RetargetMapDocument::new(RetargetMapDescriptor {
         source_skeleton: source,
         target_skeleton: target,

@@ -79,6 +79,7 @@ impl Fixture {
                     })
                     .collect(),
                 project_root: projects,
+                package_root: directory.path().join("packages"),
                 ..Default::default()
             },
             None,

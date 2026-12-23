@@ -1,10 +1,11 @@
-//! The `acacia pkg` commands, and the Packages routes they are the short forms of.
+//! The `acacia pkg` commands, and the Packages routes all of them but `new` are
+//! the short forms of.
 
 use std::path::{Path, PathBuf};
 
 use acacia_editor_protocol::routes::api;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::{PackageEntry, add, install, list, new_package, override_path::override_path, publish, remove, update};
 use crate::{
@@ -46,13 +47,6 @@ struct UpdateArguments {
 struct OverridePathArguments {
     #[serde(skip_serializing_if = "Option::is_none")]
     create: Option<bool>,
-}
-
-/// The arguments of the new route.
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct NewArguments {
-    name: String,
 }
 
 /// The arguments of the publish route.
@@ -174,9 +168,10 @@ pub fn cmd_pkg_override_path(project: &Path, create: bool) -> Result<(), CliErro
     })
 }
 
+/// Make the package in the folder `name`, which names it, as `acacia new`
+/// makes a project: here, with no route and no job.
 pub fn cmd_pkg_new(name: &str) -> Result<(), CliError> {
-    let arguments = serde_json::to_value(NewArguments { name: name.to_owned() })?;
-    routes::run_in_foreground(api::PROJECT_PACKAGES_NEW, None, arguments)?.finish(|_| Ok(()))
+    new_package(name)
 }
 
 pub fn cmd_pkg_publish(package: &Path, version: &str) -> Result<(), CliError> {
@@ -246,17 +241,6 @@ pub(crate) fn run_override_path(call: &RouteCall) -> Result<RouteReport, CliErro
     let arguments: OverridePathArguments = serde_json::from_value(call.arguments.clone())?;
     let path = override_path(call.required_project()?, arguments.create.unwrap_or_default())?;
     report(&OverridePath { path })
-}
-
-/// The new route.
-pub(crate) fn run_new(call: &RouteCall) -> Result<RouteReport, CliError> {
-    call.ensure_running()?;
-    let arguments: NewArguments = serde_json::from_value(call.arguments.clone())?;
-    new_package(&arguments.name)?;
-    Ok(RouteReport {
-        value: Value::Null,
-        failure: None,
-    })
 }
 
 /// The publish route.

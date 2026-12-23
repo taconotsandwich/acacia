@@ -1,7 +1,8 @@
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetKey, registry::RegistryEntry};
 use acacia_core::AssetId;
+use acacia_paths::project_relative::normalize_project_relative_path;
 
 use crate::state::EditorState;
 
@@ -116,83 +117,13 @@ pub(super) fn parse_asset_id(asset_id: &str) -> Result<AssetId, EditorProjectErr
         .map_err(|_| EditorProjectError::AssetNotFound(asset_id.to_string()))
 }
 
-pub(super) fn normalize_project_relative_path(path: &str) -> Result<String, EditorProjectError> {
-    let value = path.trim().replace('\\', "/");
-    if value.is_empty() || value.chars().any(char::is_control) {
-        return Err(EditorProjectError::InvalidProjectRelativePath(value));
-    }
-
-    let normalized = normalize_relative_components(&value)
-        .ok_or_else(|| EditorProjectError::InvalidProjectRelativePath(value.clone()))?;
-    if normalized.split('/').next().is_some_and(|part| part.ends_with(':')) {
-        return Err(EditorProjectError::InvalidProjectRelativePath(value));
-    }
-    Ok(normalized)
-}
-
-pub(super) fn existing_project_relative_file(
-    project_dir: &Path,
-    relative_path: &str,
-) -> Result<(String, PathBuf), EditorProjectError> {
-    let normalized = normalize_project_relative_path(relative_path)?;
-    let candidate = project_dir.join(&normalized);
-    let project_root = project_dir.canonicalize()?;
-    let target = candidate.canonicalize()?;
-    if !target.starts_with(&project_root) {
-        return Err(EditorProjectError::InvalidProjectRelativePath(normalized));
-    }
-    Ok((normalized, candidate))
-}
-
-pub fn writable_project_relative_file(
-    project_dir: &Path,
-    relative_path: &str,
-) -> Result<(String, PathBuf), EditorProjectError> {
-    let normalized = normalize_project_relative_path(relative_path)?;
-    let candidate = project_dir.join(&normalized);
-    let project_root = project_dir.canonicalize()?;
-    let target = match candidate.canonicalize() {
-        Ok(target) => target,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => canonical_existing_parent(&candidate, &normalized)?,
-        Err(err) => return Err(EditorProjectError::IO(err)),
-    };
-    if !target.starts_with(&project_root) {
-        return Err(EditorProjectError::InvalidProjectRelativePath(normalized));
-    }
-    Ok((normalized, candidate))
-}
-
-fn canonical_existing_parent(candidate: &Path, normalized: &str) -> Result<PathBuf, EditorProjectError> {
-    let mut parent = candidate
-        .parent()
-        .ok_or_else(|| EditorProjectError::InvalidProjectRelativePath(normalized.to_string()))?;
-    loop {
-        match parent.canonicalize() {
-            Ok(path) => return Ok(path),
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                parent = parent
-                    .parent()
-                    .ok_or_else(|| EditorProjectError::InvalidProjectRelativePath(normalized.to_string()))?;
-            }
-            Err(err) => return Err(EditorProjectError::IO(err)),
-        }
-    }
-}
-
 pub(super) fn normalize_asset_path(path: &str) -> Result<String, EditorProjectError> {
     let value = path.trim().replace('\\', "/");
     if value.is_empty() {
         return Err(EditorProjectError::EmptyAssetPath);
     }
-    if value.chars().any(char::is_control) {
-        return Err(EditorProjectError::InvalidAssetPath(value));
-    }
-
     let normalized =
-        normalize_relative_components(&value).ok_or_else(|| EditorProjectError::InvalidAssetPath(value.clone()))?;
-    if normalized.split('/').next().is_some_and(|part| part.ends_with(':')) {
-        return Err(EditorProjectError::InvalidAssetPath(value));
-    }
+        normalize_project_relative_path(&value).map_err(|_| EditorProjectError::InvalidAssetPath(value.clone()))?;
     if normalized != "assets" && !normalized.starts_with("assets/") {
         return Err(EditorProjectError::InvalidAssetPath(value));
     }
@@ -239,19 +170,6 @@ pub(super) fn normalize_asset_file_name(name: &str) -> Result<String, EditorProj
         return Err(EditorProjectError::InvalidAssetPath(value.to_string()));
     }
     Ok(value.to_string())
-}
-
-fn normalize_relative_components(value: &str) -> Option<String> {
-    let mut parts = Vec::new();
-    for component in Path::new(value).components() {
-        match component {
-            Component::Normal(part) => parts.push(part.to_str()?.to_string()),
-            Component::CurDir => {}
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
-        }
-    }
-
-    (!parts.is_empty()).then(|| parts.join("/"))
 }
 
 pub(super) fn asset_name(path: &str) -> String {

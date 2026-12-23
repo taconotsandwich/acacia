@@ -243,6 +243,7 @@ acacia-run = { path = "../acacia-run", default-features = false, optional = true
 acacia-download = { path = "../acacia-download" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-paths = { path = "../acacia-paths" }
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 uuid.workspace = true
 tempfile.workspace = true

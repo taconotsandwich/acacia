@@ -39,8 +39,6 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
 
     let mut request = TestRunRequest::new(project);
     request.tags = vec!["conformance".to_owned()];
-    let artifacts = project.join(format!("artifacts-{}", uuid::Uuid::new_v4()));
-    request.artifact_root = Some(artifacts.clone());
     let mut events = Vec::new();
     let report = runner
         .run(&request, |event| events.push(event))

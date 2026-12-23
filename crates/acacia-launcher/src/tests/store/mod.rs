@@ -291,3 +291,49 @@ fn system_trash_moves_directory_to_os_trash() {
 
     assert!(!project.exists());
 }
+
+#[test]
+fn the_package_root_defaults_to_the_packages_folder_and_old_settings_still_load() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    assert_eq!(store.load_config().unwrap().config.package_root, default_package_root());
+    assert!(
+        !fs::read_to_string(store.settings_path())
+            .unwrap()
+            .contains("package_root")
+    );
+
+    // Settings written before the package root existed still load.
+    let root = temp.path().join("projects");
+    let settings = format!("project_root = '{}'\n", root.display());
+    fs::write(store.settings_path(), &settings).unwrap();
+    let loaded = store.load_config().unwrap();
+    assert!(loaded.set_aside.is_empty());
+    assert_eq!(loaded.config.project_root, root);
+    assert_eq!(loaded.config.package_root, default_package_root());
+}
+
+#[test]
+fn a_package_root_away_from_the_default_persists_in_the_settings() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    config.package_root = temp.path().join("packages");
+    store.save_config(&config).unwrap();
+
+    let settings = fs::read_to_string(store.settings_path()).unwrap();
+    assert!(settings.contains("package_root"), "{settings}");
+    assert!(!fs::read_to_string(store.state_path()).unwrap().contains("package_root"));
+    assert_eq!(
+        store.load_config().unwrap().config.package_root,
+        temp.path().join("packages")
+    );
+
+    config.package_root = default_package_root();
+    store.save_config(&config).unwrap();
+    assert!(
+        !fs::read_to_string(store.settings_path())
+            .unwrap()
+            .contains("package_root")
+    );
+}

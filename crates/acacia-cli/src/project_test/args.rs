@@ -93,24 +93,9 @@ pub struct RunArgs {
     /// Require a hardware or software GPU adapter; unavailable adapters fail the case.
     #[arg(long, value_parser = parse_gpu_adapter)]
     pub gpu_adapter: Option<TestGpuAdapter>,
-    /// Artifact directory. Defaults to caches/test-results/<run-id> in the project.
-    #[arg(long)]
-    pub artifact_root: Option<PathBuf>,
     /// Output progress and a summary, a final JSON report, or streamed JSON events.
     #[arg(long, value_enum, default_value = "human")]
     pub format: OutputFormat,
-    /// Also save the final JSON report at this path.
-    #[arg(long)]
-    pub json_report: Option<PathBuf>,
-    /// Also save the final JUnit XML report at this path.
-    #[arg(long)]
-    pub junit_report: Option<PathBuf>,
-    /// ValidationCatalog JSON file whose required contracts must have passing Covers cases.
-    #[arg(long)]
-    pub contracts: Option<PathBuf>,
-    /// Save contract claim coverage here. Defaults to <artifact-root>/coverage.json.
-    #[arg(long, requires = "contracts")]
-    pub coverage_report: Option<PathBuf>,
     /// Explicitly create or replace authored selected-state snapshot baselines.
     #[arg(long)]
     pub update_baselines: bool,

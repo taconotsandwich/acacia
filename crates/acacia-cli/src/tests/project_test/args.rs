@@ -27,7 +27,7 @@ fn microphone_grant_requires_an_explicit_device() {
 }
 
 #[test]
-fn selection_and_report_options_parse_into_the_shared_runner_request() {
+fn selection_and_run_options_parse_into_the_shared_runner_request() {
     let cli = TestCli::try_parse_from([
         "acacia-test",
         "run",
@@ -53,14 +53,6 @@ fn selection_and_report_options_parse_into_the_shared_runner_request() {
         "software",
         "--format",
         "jsonl",
-        "--contracts",
-        "contracts.json",
-        "--coverage-report",
-        "ci/coverage.json",
-        "--json-report",
-        "ci/results.json",
-        "--junit-report",
-        "ci/results.xml",
         "--update-baselines",
     ])
     .unwrap();
@@ -70,9 +62,6 @@ fn selection_and_report_options_parse_into_the_shared_runner_request() {
     assert_eq!(args.presentation, Some(acacia_test::TestPresentation::Offscreen));
     assert_eq!(args.format, OutputFormat::Jsonl);
     assert_eq!(args.gpu_adapter, Some(acacia_test::TestGpuAdapter::Software));
-    assert_eq!(args.json_report, Some("ci/results.json".into()));
-    assert_eq!(args.junit_report, Some("ci/results.xml".into()));
-    assert_eq!(args.coverage_report, Some("ci/coverage.json".into()));
     assert!(args.update_baselines);
     let arguments: TestArguments = serde_json::from_value(serde_json::to_value(args.arguments()).unwrap()).unwrap();
     assert_eq!(arguments.format, Some(OutputFormat::Jsonl));
@@ -80,7 +69,6 @@ fn selection_and_report_options_parse_into_the_shared_runner_request() {
         arguments.managed_runtime,
         Some(acacia_test_runner::TestRuntime::Default)
     );
-    assert_eq!(arguments.coverage_report, Some("ci/coverage.json".into()));
     let request = arguments.request(&args.selection.project);
     assert_eq!(request.project, std::path::PathBuf::from("game"));
     assert_eq!(request.host, Some(acacia_test::TestHost::Player));
@@ -144,7 +132,7 @@ fn image_budgets_parse_for_list_run_and_the_editor_build_command() {
 }
 
 #[test]
-fn malformed_modes_and_unpaired_coverage_options_fail_before_execution() {
+fn malformed_modes_fail_before_execution() {
     for (option, value) in [
         ("--host", "mobile"),
         ("--presentation", "hidden"),
@@ -152,7 +140,6 @@ fn malformed_modes_and_unpaired_coverage_options_fail_before_execution() {
         ("--format", "xml"),
         ("--target", "ios-device"),
         ("--managed-runtime", "mono"),
-        ("--coverage-report", "coverage.json"),
     ] {
         assert!(TestCli::try_parse_from(["acacia-test", "run", option, value]).is_err());
     }
@@ -198,16 +185,6 @@ fn the_flags_become_arguments_the_route_specs_accept() {
         "windowed",
         "--gpu-adapter",
         "hardware",
-        "--artifact-root",
-        "out",
-        "--contracts",
-        "contracts.json",
-        "--coverage-report",
-        "coverage.json",
-        "--json-report",
-        "r.json",
-        "--junit-report",
-        "r.xml",
         "--update-baselines",
     ]))
     .unwrap();
@@ -221,5 +198,35 @@ fn the_flags_become_arguments_the_route_specs_accept() {
         let value = serde_json::to_value(arguments).unwrap();
         let request = agentic::request(route, value).unwrap();
         validate_argument_types(route_spec(route).unwrap(), &request.arguments).unwrap();
+    }
+}
+
+/// Where a run's results go is the project's testing settings, so neither
+/// the command line nor a route call can point them at a file elsewhere.
+#[test]
+fn no_flag_or_route_argument_names_where_results_go() {
+    for flag in [
+        "--artifact-root",
+        "--contracts",
+        "--coverage-report",
+        "--json-report",
+        "--junit-report",
+    ] {
+        assert!(
+            TestCli::try_parse_from(["acacia-test", "run", flag, "out.json"]).is_err(),
+            "{flag}"
+        );
+    }
+    for field in [
+        "artifactRoot",
+        "contracts",
+        "coverageReport",
+        "jsonReport",
+        "junitReport",
+    ] {
+        let error = serde_json::from_value::<TestArguments>(serde_json::json!({ field: "/tmp/out.json" }))
+            .err()
+            .unwrap_or_else(|| panic!("{field} was accepted"));
+        assert!(error.to_string().contains("unknown field"), "{field}: {error}");
     }
 }

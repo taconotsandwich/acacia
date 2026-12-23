@@ -17,7 +17,7 @@ use crate::launch::watch::{EditorProcess, Followed, follow_start, wait_exit};
 use crate::launch::{Launch, launch_project, log_path};
 use crate::project::{
     ProjectInfo, expand_user_path, register_project, reveal_project, scan_projects_with_editor_manifest,
-    set_project_root,
+    set_package_root, set_project_root,
 };
 use crate::sessions::{delete_project, editor_running, ensure_closed, unregister_project};
 use crate::store::{LauncherStore, Trash};
@@ -114,6 +114,10 @@ impl LauncherController {
     pub fn project_root(&self) -> &Path {
         &self.config.project_root
     }
+    /// The folder new packages go in.
+    pub fn package_root(&self) -> &Path {
+        &self.config.package_root
+    }
     pub fn graphics_backend(&self) -> GraphicsBackendPreference {
         self.config.graphics_backend
     }
@@ -205,6 +209,11 @@ impl LauncherController {
         set_project_root(&self.store, &mut self.config, path)?;
         self.refresh();
         Ok(())
+    }
+    /// Make `path` the folder new packages go in. The list holds no packages,
+    /// so it stays as it is.
+    pub fn change_package_root(&mut self, path: PathBuf) -> Result<(), LauncherError> {
+        set_package_root(&self.store, &mut self.config, path)
     }
     pub fn change_graphics_backend(&mut self, backend: GraphicsBackendPreference) -> Result<(), LauncherError> {
         set_graphics_backend(&self.store, &mut self.config, backend)

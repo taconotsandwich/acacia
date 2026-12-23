@@ -3375,6 +3375,7 @@ dependencies = [
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-paths",
+ "acacia-pkg",
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-scripting-tools",
@@ -5862,6 +5863,7 @@ dependencies = [
 name = "acacia-test-runner"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-asset",
  "acacia-benchmark-support",
  "acacia-build",

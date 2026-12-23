@@ -41,6 +41,22 @@ fn minimal_plugins_register_player_settings() {
     );
 }
 
+/// Only the test runner reads the testing settings, so a player never
+/// registers them.
+#[cfg(feature = "std")]
+#[test]
+fn minimal_plugins_leave_the_testing_settings_to_authoring_tools() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    assert!(
+        app.world
+            .resource::<SettingsRegistry>()
+            .get(TestingSettings::KEY)
+            .is_none()
+    );
+    assert!(app.world.get_resource::<TestingSettings>().is_none());
+}
+
 #[test]
 fn server_plugins_share_the_canonical_fixed_simulation_clock() {
     let mut app = App::new();

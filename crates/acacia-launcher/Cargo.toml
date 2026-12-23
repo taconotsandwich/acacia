@@ -12,6 +12,7 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-paths = { path = "../acacia-paths" }
+acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 dirs = { workspace = true }

@@ -234,3 +234,15 @@ pub enum EditorProjectError {
     #[error("I/O error: {0}")]
     IO(#[from] std::io::Error),
 }
+
+impl From<acacia_paths::project_relative::ProjectRelativePathError> for EditorProjectError {
+    fn from(error: acacia_paths::project_relative::ProjectRelativePathError) -> Self {
+        use acacia_paths::project_relative::ProjectRelativePathError;
+        match error {
+            ProjectRelativePathError::NotRelative(path) | ProjectRelativePathError::OutsideProject(path) => {
+                Self::InvalidProjectRelativePath(path)
+            }
+            ProjectRelativePathError::Resolve { source, .. } => Self::IO(source),
+        }
+    }
+}

@@ -180,6 +180,27 @@ fn a_controller_takes_in_what_another_program_changed_and_keeps_it() {
     }
 }
 
+#[test]
+fn the_package_folder_changes_alone_and_is_kept() {
+    let root = tempfile::tempdir().unwrap();
+    let mut controller = controller(root.path());
+    let projects = controller.project_root().to_owned();
+    let kits = root.path().join("kits");
+
+    controller.change_package_root(kits.clone()).unwrap();
+
+    assert_eq!(controller.package_root(), kits);
+    assert!(kits.is_dir());
+    assert_eq!(controller.project_root(), projects);
+    let saved = controller.store.load_config().unwrap().config;
+    assert_eq!((saved.package_root, saved.project_root), (kits.clone(), projects));
+    assert!(matches!(
+        controller.change_package_root(PathBuf::new()),
+        Err(LauncherError::EmptyPackageRoot)
+    ));
+    assert_eq!(controller.package_root(), kits);
+}
+
 /// What `probe` finds, once it finds something; the launcher follows an
 /// editor from a thread of its own.
 fn wait_for<T>(mut probe: impl FnMut() -> Option<T>) -> T {

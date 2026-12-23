@@ -1,8 +1,10 @@
 //! The top bar's tabs and engine build, and the Settings tab: the projects
-//! folder, the graphics select and the About section.
+//! and packages folders, the graphics select and the About section.
+
+use std::fs;
 
 use acacia_core::GraphicsBackendPreference;
-use acacia_launcher_ui::state::Tab;
+use acacia_launcher_ui::state::{FolderTarget, Tab};
 use acacia_window::WindowCommand;
 
 use super::*;
@@ -55,15 +57,82 @@ fn the_tabs_switch_between_the_projects_and_settings() {
     assert!(visible(&fixture, "settings"));
     assert!(!has_class(&fixture, "tab-projects", "is-active"));
     assert!(has_class(&fixture, "tab-settings", "is-active"));
-    assert_eq!(
-        fixture.hint(fixture.element("browse-root")).as_deref(),
-        Some("Browse for folder")
-    );
+    for browse in ["browse-root", "browse-package-root"] {
+        assert_eq!(
+            fixture.hint(fixture.element(browse)).as_deref(),
+            Some("Browse for folder"),
+            "{browse}"
+        );
+    }
 
     fixture.click(fixture.element("tab-projects"));
     assert_eq!(fixture.state().tab, Tab::Projects);
     assert!(visible(&fixture, "projects-page"));
     assert!(!visible(&fixture, "settings"));
+}
+
+/// The packages folder row shows the folder new packages go in, missing
+/// until the first package makes it, and takes a typed or a browsed folder
+/// as the projects folder row does. It changes the packages folder alone.
+#[test]
+fn the_packages_folder_is_shown_and_changed_like_the_projects_folder() {
+    let mut fixture = Fixture::new();
+    let packages = fixture.directory.path().join("packages");
+    let projects = fixture.state().controller.project_root().to_owned();
+    fixture.click(fixture.element("tab-settings"));
+    let apply = fixture.element("apply-package-root");
+    let caption = |fixture: &Fixture| shown(fixture, "package-root-caption").1;
+    assert_eq!(
+        shown(&fixture, "package-root-input"),
+        (true, packages.display().to_string())
+    );
+    assert_eq!(
+        caption(&fixture),
+        "New packages are created here; the first one makes the folder"
+    );
+    assert!(!has_class(&fixture, "package-root-caption", "warn"));
+    assert!(fixture.disabled(apply), "in use");
+
+    fixture.text("package-root-input", "");
+    assert!(fixture.disabled(apply), "empty");
+    assert!(has_class(&fixture, "package-root-box", "is-invalid"));
+    assert!(has_class(&fixture, "package-root-caption", "warn"));
+    assert_eq!(caption(&fixture), "Enter the folder new packages go in");
+
+    let kits = fixture.directory.path().join("kits");
+    fs::create_dir(&kits).unwrap();
+    fixture.text("package-root-input", kits.to_str().unwrap());
+    assert!(!fixture.disabled(apply), "a new folder");
+    assert!(!has_class(&fixture, "package-root-box", "is-invalid"));
+    assert_eq!(caption(&fixture), "Apply to create new packages here");
+    fixture.click(apply);
+    assert_eq!(fixture.state().status, "Package root updated");
+    assert_eq!(fixture.state().controller.package_root(), kits);
+    assert_eq!(fixture.state().controller.project_root(), projects);
+    assert!(fixture.disabled(apply), "applied");
+    assert_eq!(caption(&fixture), "New packages are created here");
+    let user_data = fixture.directory.path().join("user-data");
+    let saved = || LauncherStore::at(user_data.clone()).load_config().unwrap().config;
+    assert_eq!(saved().package_root, kits);
+
+    fixture.click(fixture.element("browse-package-root"));
+    assert_eq!(fixture.state().folder_request, Some(FolderTarget::PackageRoot));
+    let answer = |fixture: &mut Fixture, path: Option<std::path::PathBuf>| {
+        let state = &mut *fixture.app.world.resource_mut::<LauncherState>();
+        state.folder_request = None;
+        state.folder_result(FolderTarget::PackageRoot, path);
+        fixture.settle();
+    };
+    answer(&mut fixture, None);
+    assert_eq!(fixture.state().status, "Package root browse canceled");
+    assert_eq!(fixture.state().controller.package_root(), kits);
+    fixture.click(fixture.element("browse-package-root"));
+    answer(&mut fixture, Some(packages.clone()));
+    assert_eq!(fixture.state().status, "Package root updated");
+    assert!(packages.is_dir(), "a packages folder applied is made");
+    assert_eq!(shown(&fixture, "package-root-input").1, packages.display().to_string());
+    assert_eq!(caption(&fixture), "New packages are created here");
+    assert_eq!((saved().package_root, saved().project_root), (packages, projects));
 }
 
 #[test]

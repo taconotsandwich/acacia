@@ -43,7 +43,7 @@ pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
 }
 
 fn run_route(api: &str, project: &Path, arguments: TestArguments) -> Result<RouteReply, CliError> {
-    let for_editor = serde_json::to_value(arguments.for_editor()?)?;
+    let for_editor = serde_json::to_value(arguments.for_editor())?;
     routes::run_in_foreground_with(api, Some(project), serde_json::to_value(arguments)?, for_editor)
 }
 
@@ -69,12 +69,7 @@ pub(crate) fn run_run(call: &RouteCall) -> Result<RouteReport, CliError> {
     let runner = arguments.runner()?;
     let request = arguments.request(call.required_project()?);
     let (format, mut output) = arguments.output();
-    let paths = execution::ReportPaths {
-        json: arguments.json_report.as_deref(),
-        junit: arguments.junit_report.as_deref(),
-        coverage: arguments.coverage_report.as_deref(),
-    };
-    let report = execution::run(&runner, call, &request, format, &paths, &mut output)?;
+    let report = execution::run(&runner, call, &request, format, &mut output)?;
     let failure = reports::require_success(&report).err().map(|error| {
         if call.is_cancelled() {
             CliError::Cancelled

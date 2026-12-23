@@ -33,6 +33,7 @@ Package: none. Zone: tooling.
 | `device` | `DeviceLease`: Android (`adb`) and iOS simulator (`xcrun simctl`) device selection, install, launch, port forwarding, cleanup and a per-device file lock (`src/device/lease.rs`) |
 | `evidence` | Uploads a project's baselines folder (tests/baselines) to remote workers and copies case evidence back, under the `acacia-test` size limits |
 | `coverage`, `report` | `contract_coverage` against an `acacia-validation` catalog; `TestRunReport`, `write_json`, `write_junit` |
+| `outputs` | `TestOutputs`: the artifact root (`caches/test-results` by default), contract catalog and report files the project's `testing` settings (`acacia_app::TestingSettings`) name, and the writing of those reports; a project can come from anywhere, so each of those paths must be relative and resolve inside it (`acacia_paths::project_relative`), or setup fails before anything is built or written |
 
 ## Key types
 
@@ -42,21 +43,20 @@ Package: none. Zone: tooling.
 - `PlayPlans`, `RunningGames`: the plans of a project and one set of games
   beside a case, as traits, so the unit tests run fake games.
 - `TestRunRequest`: project, suite (`all`, `cargo`, `engine`), filter,
-  tags, ids, host, target, runtime, device, presentation, GPU adapter,
-  artifact root, contract catalog and baseline update.
+  tags, ids, host, target, runtime, device, presentation, GPU adapter and
+  baseline update; the project's testing settings name where results go.
 - `TestImage`: a built image: target, artifact, executable and bundle id.
 - `TestRunReport`: run id, discovered count, every `TestResult`, the
   artifact root and optional `ContractCoverageReport`.
 
 ## Flow
 
-1. `run` registers a run id and cancel flag, rejects invalid request
-   combinations, then discovers cases from the selected suites: the engine
-   image worker (`TestSessionRequest::Discover`) when `engine` is selected,
-   and `cargo-nextest` (`nextest list --message-format json`, no doctests)
-   for declared `[native_plugins]` Rust crates when `cargo` is selected. A
-   cargo-only run never builds an engine image. Discovery and execution
-   resolve the same pinned nextest version within the run budget.
+1. `run` registers a run id and cancel flag, rejects invalid request combinations, reads the
+   project's testing settings, then discovers cases from the selected suites: the engine image worker
+   (`TestSessionRequest::Discover`) when `engine` is selected, and `cargo-nextest` (`nextest list
+   --message-format json`, no doctests) for declared `[native_plugins]` Rust crates when `cargo` is
+   selected. A cargo-only run never builds an engine image. Discovery and execution resolve the same
+   pinned nextest version within the run budget.
 2. Discovered ids must validate and be unique; the request selects
    cases, and an empty selection or an unknown requested id fails setup.
 3. Each case gets its own worker, spawned for the image's target. Discovery
@@ -71,8 +71,8 @@ Package: none. Zone: tooling.
    running tool, as `acacia build` finds it; a missing one fails only those
    cases), relays progress as `TestEvent`s, retains evidence into
    `<artifact root>/<run id>/<index>`, then shuts the worker down.
-5. With a contract catalog, coverage is written to `coverage.json`; the
-   report always goes to `results.json`.
+5. With a contract catalog, coverage is written to `coverage.json`; the report always goes to
+   `results.json`, then to each JSON, JUnit and coverage report file the testing settings name.
 
 ## Invariants and decisions
 
@@ -109,11 +109,11 @@ Package: none. Zone: tooling.
   `acacia-process-supervisor` (channels, containment, cancellation, executable
   writes), `acacia-file-lock`, `acacia-web-bundle-server` (the page server,
   its headless browser and console), `acacia-download` (nextest archives),
-  `acacia-paths` (the installed tools' layout); optional `acacia-asset`,
-  `acacia-build`, `acacia-import`, `acacia-project`, `acacia-run` (a plan's
-  other games), `acacia-gpu-test-support`.
-- Dependents: `acacia-cli` (`project_test`) and
-  `acacia-target-device-runner`.
+  `acacia-paths` (the installed tools' layout, the project-relative check),
+  `acacia-app` (`TestingSettings`); optional `acacia-asset`, `acacia-build`,
+  `acacia-import`, `acacia-project`, `acacia-run` (a plan's other games),
+  `acacia-gpu-test-support`.
+- Dependents: `acacia-cli` (`project_test`) and `acacia-target-device-runner`.
 
 ## Features
 
@@ -130,7 +130,7 @@ Package: none. Zone: tooling.
   coverage, import worker staging, browser server and device leases over fake
   `adb` and `xcrun` scripts in `src/device/fixtures/`; `plan.rs` and
   `games.rs` run cases beside the games of `fake_games.rs`; `nextest_tool.rs`
-  covers the lookup and installation of nextest.
+  covers the lookup and installation of nextest; `outputs.rs` the output paths.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,

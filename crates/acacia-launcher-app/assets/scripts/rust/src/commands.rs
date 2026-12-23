@@ -22,6 +22,8 @@ const COMMANDS: &[&str] = &[
     "package",
     "apply-root",
     "browse-root",
+    "apply-package-root",
+    "browse-package-root",
     "import-project",
     "create-project",
     "create-only",
@@ -101,6 +103,7 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UIEvent) {
                     state.create_error.clear();
                 }
                 "root-input" | "create-root-input" => state.project_root_input = text.clone(),
+                "package-root-input" => state.package_root_input = text.clone(),
                 "package-filter" => state.controller.filter_packages(text),
                 "project-filter" => state.filter_projects(text),
                 _ => return,
@@ -181,7 +184,9 @@ pub(crate) fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
             }
         }
         "apply-root" => state.apply_root(PathBuf::from(&state.project_root_input)),
-        "browse-root" => state.request_folder(FolderTarget::Root),
+        "browse-root" => state.request_folder(FolderTarget::ProjectRoot),
+        "apply-package-root" => state.apply_package_root(PathBuf::from(&state.package_root_input)),
+        "browse-package-root" => state.request_folder(FolderTarget::PackageRoot),
         "import-project" => state.request_folder(FolderTarget::Import),
         "create-project" => create(state, true),
         "create-only" => create(state, false),

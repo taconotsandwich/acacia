@@ -25,7 +25,8 @@ route_group! {
         kind: Query,
         scope: Launcher,
         agent: true,
-        description: "Return the launcher's settings: the folder for new projects and the graphics backend.",
+        description: "Return the launcher's settings: the folders for new projects and new packages, and the \
+                      graphics backend.",
         arguments: [
         ],
         result: "object LauncherSettings",
@@ -41,6 +42,7 @@ route_group! {
         description: "Change the launcher settings it is given, and leave the others as they are.",
         arguments: [
             ("projectRoot", "string", false, "Folder for new projects, made when it is missing."),
+            ("packageRoot", "string", false, "Folder for new packages, made when it is missing."),
             ("graphicsBackend", "string: native | wgpu", false, "Backend every editor starts on."),
         ],
         result: "command result",
@@ -115,6 +117,27 @@ route_group! {
             "Either path or a name in options is required.",
             "Without a location, the project goes into the launcher's folder for new projects.",
             "Without a template or a list of engine packages, the project starts from the default template.",
+        ],
+    }
+    LAUNCHER_PACKAGES_CREATE => LauncherPackagesCreate {
+        api: "Acacia.Launcher.Packages.Create",
+        kind: CommandValue,
+        scope: Launcher,
+        agent: true,
+        description: "Create a package: its manifest, asset and world folders, C# project and git repository.",
+        arguments: [
+            ("path", "string", false, "Folder of the new package, which names it. Alternative to a name in options."),
+            ("options", "object { name?: string, location?: string }", false, "Name and parent folder of the package."),
+        ],
+        result: "object { name: string, path: string }",
+        requirements: [],
+        refresh: [],
+        notes: [
+            "Either path or a name in options is required.",
+            "Without a location, the package goes into the launcher's folder for new packages.",
+            "The name is one folder name of ASCII letters, digits, '-', '_' and '.'.",
+            "A name that starts with '.' or is a Windows device name such as NUL is refused.",
+            "A folder that already exists is refused and left as it is.",
         ],
     }
     LAUNCHER_PROJECTS_REGISTER => LauncherLauncherRegisterExistingProject {

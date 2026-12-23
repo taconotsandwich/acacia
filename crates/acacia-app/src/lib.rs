@@ -19,6 +19,10 @@ mod launch_values;
 pub mod layer_settings;
 pub mod tag_settings;
 pub use tag_settings::TagSettings;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub mod testing_settings;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use testing_settings::TestingSettings;
 pub mod player_settings;
 pub mod plugin;
 #[cfg(feature = "profiler")]

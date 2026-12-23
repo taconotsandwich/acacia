@@ -8,18 +8,17 @@ Package: none. Zone: tooling.
 
 ## Responsibilities
 
-- Owns the launcher's files under `AcaciaPaths`: settings (project root,
-  graphics backend), state (known, recent, and excluded projects, active
-  editor sessions, single-instance `launcher.lock`), launch logs and
-  cache, through `LauncherStore`.
+- Owns the launcher's files under `AcaciaPaths`: settings (project and
+  package roots, graphics backend), state (known, recent, and excluded
+  projects, active editor sessions, single-instance `launcher.lock`),
+  launch logs and cache, through `LauncherStore`.
 - Enforces one desktop launcher at a time (`instance`): it takes `launcher.lock`
   and serves `launcher.sock`: `list`, `run` and `observe` over the Launcher
   routes, Focus among them, which only the open app serves and another launcher
   or an editor runs to bring it forward. Closing stops an editor still starting.
-- Lists projects under the project root and those registered from
-  elsewhere, with their engine packages, whether the installed editor
-  build supports them, and the checks the inspector shows
-  (`ProjectCheck`).
+- Lists projects under the project root and those registered elsewhere,
+  with their engine packages, whether the installed editor build supports
+  them, and the checks the inspector shows (`ProjectCheck`).
 - Creates every project (`create_project`, for the wizard, `acacia new` and
   the `Projects.Create` route) from a template or a package list, and lists
   it. Removes one by moving it to the trash or by dropping its list entry.
@@ -39,9 +38,9 @@ Package: none. Zone: tooling.
 |---|---|
 | crate root | `LauncherError` |
 | `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
-| `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
+| `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash`; the settings file names the package root only when it is not the default, so a launcher that does not know the key still reads it |
 | `instance`, `serve` | `LauncherInstancePaths`, `LauncherInstance` (`take_requests`), `StartLauncherOutcome`, `LauncherRequests`; the socket's answers: `run` runs one route as a finished job, `observe` finds the last 64 |
-| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project root, scanning, creation, registration, forgetting the recent projects, reveal, package and template options; `project::checks` holds `ProjectCheck` |
+| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project and package roots, scanning, creation, registration, forgetting the recent projects, reveal, package and template options; `create_package` makes the package `Packages.Create` asks for through `acacia_pkg::scaffold`, by name in the package root or in a folder it names, and never lists it; `project::checks` holds `ProjectCheck` |
 | `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value`, `started_editor_value`) and the error kind of each `LauncherError`; `start_editor` for a host that follows the start itself |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
 | `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`, `current_program`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`), `launch::headless` spawns the headless host (`HeadlessOptions`), `launch::start` holds `StartingEditor`, either kind until it is ready, and `StartedEditor` |
@@ -128,11 +127,12 @@ weighs each step by how long it took in the project's `last.json`.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-paths`, `acacia-project`, `acacia-engine-packages`,
-  `acacia-engine-identity` (`ENGINE_VERSION`), `acacia-editor-protocol`
-  (`startup`, `editor_lock`, the routes and their wire types),
-  `acacia-process-supervisor`, `acacia-scripting-tools` (`RouteError`);
-  `objc2-foundation` for the macOS trash, `trash` elsewhere.
+- `acacia-core`, `acacia-paths`, `acacia-project`, `acacia-pkg` (package
+  creation), `acacia-engine-packages`, `acacia-engine-identity`
+  (`ENGINE_VERSION`), `acacia-editor-protocol` (`startup`, `editor_lock`,
+  the routes and their wire types), `acacia-process-supervisor`,
+  `acacia-scripting-tools` (`RouteError`); `objc2-foundation` for the macOS
+  trash, `trash` elsewhere.
 - Dependents: `acacia-launcher-app`, `acacia-launcher-ui`, `acacia-cli`
   (`acacia new`, the Launcher routes of `acacia run` and `acacia mcp`).
 

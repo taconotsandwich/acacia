@@ -7,7 +7,8 @@ use tempfile::TempDir;
 
 use super::*;
 
-/// A store in a folder of its own, with its project root beside it.
+/// A store in a folder of its own, with its project and package roots beside
+/// it.
 struct Fixture {
     temp: TempDir,
     store: LauncherStore,
@@ -19,6 +20,7 @@ impl Fixture {
         let store = LauncherStore::at(temp.path().join("state"));
         let config = LauncherConfig {
             project_root: temp.path().join("projects"),
+            package_root: temp.path().join("packages"),
             ..LauncherConfig::default()
         };
         store.save_config(&config).unwrap();
@@ -206,6 +208,86 @@ fn a_project_is_created_once() {
 }
 
 #[test]
+fn a_package_is_created_by_name_in_the_package_root_or_at_a_path() {
+    let fixture = Fixture::new();
+    assert!(route_spec(api::LAUNCHER_PACKAGES_CREATE).unwrap().agent);
+
+    let made = fixture.ask(api::LAUNCHER_PACKAGES_CREATE, json!({"options": {"name": "pixel-fx"}}));
+    assert_eq!(
+        made,
+        json!({"name": "pixel-fx", "path": fixture.path("packages/pixel-fx")})
+    );
+    let package = fixture.temp.path().join("packages/pixel-fx");
+    let manifest = acacia_pkg::manifest::PackageManifest::load(&package).unwrap();
+    assert_eq!(manifest.package.name, "pixel-fx");
+    assert_eq!(
+        fs::read_to_string(package.join("global.json")).unwrap(),
+        acacia_project::scaffold::pinned_project_global_json()
+    );
+
+    let made = fixture.ask(
+        api::LAUNCHER_PACKAGES_CREATE,
+        json!({"options": {"name": "by-name", "location": fixture.path("work")}}),
+    );
+    assert_eq!(made, json!({"name": "by-name", "path": fixture.path("work/by-name")}));
+    let at_path = fixture.path("work/at-path");
+    let made = fixture.ask(api::LAUNCHER_PACKAGES_CREATE, json!({"path": at_path}));
+    assert_eq!(made, json!({"name": "at-path", "path": at_path}));
+    assert!(fixture.temp.path().join("work/at-path/package.toml").is_file());
+    assert!(fixture.listed().is_empty(), "a package is not a project on the list");
+}
+
+#[test]
+fn a_new_package_whose_arguments_disagree_is_refused() {
+    let fixture = Fixture::new();
+    let path = fixture.path("work/kit");
+    for (arguments, said) in [
+        (json!({}), "either 'path'"),
+        (json!({"options": {"location": path}}), "either 'path'"),
+        (json!({"path": path, "options": {"name": "kit"}}), "either 'path'"),
+        (json!({"path": path, "options": {"location": path}}), "either 'path'"),
+        (
+            json!({"path": path, "options": {"templateId": "sample-core"}}),
+            "no 'templateId'",
+        ),
+        (json!({"path": 5}), "'path' must be a string"),
+        (json!({"path": path, "options": []}), "'options' must be an object"),
+        (json!({"options": {"name": 5}}), "'name' must be a string"),
+    ] {
+        let error = fixture.refused(api::LAUNCHER_PACKAGES_CREATE, arguments.clone());
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{arguments}");
+        assert!(error.message.contains(said), "{arguments}: {}", error.message);
+    }
+    // A name is one folder below the location, never a way out of it.
+    for name in ["../escape", "work/kit", "..", ".", ".hidden", "NUL", "Not A Name", ""] {
+        let error = fixture.refused(api::LAUNCHER_PACKAGES_CREATE, json!({"options": {"name": name}}));
+        assert_eq!(
+            error.kind,
+            EditorHostErrorKind::Validation,
+            "{name:?}: {}",
+            error.message
+        );
+    }
+    let error = fixture.refused(api::LAUNCHER_PACKAGES_CREATE, json!({"path": fixture.path("work/..")}));
+    assert_eq!(error.kind, EditorHostErrorKind::Validation, "{}", error.message);
+    assert!(!fixture.temp.path().join("work").exists());
+    assert!(!fixture.temp.path().join("packages").exists());
+    assert!(!fixture.temp.path().join("escape").exists());
+}
+
+#[test]
+fn a_package_is_created_once() {
+    let fixture = Fixture::new();
+    let made = fixture.ask(api::LAUNCHER_PACKAGES_CREATE, json!({"options": {"name": "kit"}}));
+    let manifest = fixture.temp.path().join("packages/kit/package.toml");
+    let before = fs::read(&manifest).unwrap();
+    let error = fixture.refused(api::LAUNCHER_PACKAGES_CREATE, json!({"path": made["path"]}));
+    assert_eq!(error.kind, EditorHostErrorKind::Project);
+    assert!(error.message.contains("already exists"), "{}", error.message);
+    assert_eq!(fs::read(&manifest).unwrap(), before);
+}
+
+#[test]
 fn a_removed_project_keeps_its_folder_and_comes_back_when_registered() {
     let fixture = Fixture::new();
     let created = fixture.create("game");
@@ -300,15 +382,26 @@ fn settings_change_one_at_a_time_or_together() {
     let get = || fixture.ask(api::LAUNCHER_SETTINGS_GET, json!({}));
     let set = |arguments| assert_eq!(fixture.ask(api::LAUNCHER_SETTINGS_SET, arguments), json!(null));
     let (projects, games) = (fixture.path("projects"), fixture.path("games"));
-    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "native"}));
+    let (packages, kits) = (fixture.path("packages"), fixture.path("kits"));
+    let settings = |project_root: &str, package_root: &str, backend: &str| {
+        json!({
+            "projectRoot": project_root,
+            "packageRoot": package_root,
+            "graphicsBackend": backend
+        })
+    };
+    assert_eq!(get(), settings(&projects, &packages, "native"));
 
     set(json!({"graphicsBackend": "wgpu"}));
-    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "wgpu"}));
+    assert_eq!(get(), settings(&projects, &packages, "wgpu"));
     set(json!({"projectRoot": games, "graphicsBackend": null}));
-    assert_eq!(get(), json!({"projectRoot": games, "graphicsBackend": "wgpu"}));
+    assert_eq!(get(), settings(&games, &packages, "wgpu"));
     assert!(fixture.temp.path().join("games").is_dir());
-    set(json!({"projectRoot": projects, "graphicsBackend": "native"}));
-    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "native"}));
+    set(json!({"packageRoot": kits}));
+    assert_eq!(get(), settings(&games, &kits, "wgpu"));
+    assert!(fixture.temp.path().join("kits").is_dir());
+    set(json!({"projectRoot": projects, "packageRoot": packages, "graphicsBackend": "native"}));
+    assert_eq!(get(), settings(&projects, &packages, "native"));
 }
 
 #[test]
@@ -323,6 +416,12 @@ fn settings_that_say_nothing_or_nonsense_change_nothing() {
         ),
         (json!({"projectRoot": 5}), EditorHostErrorKind::InvalidArguments),
         (json!({"projectRoot": ""}), EditorHostErrorKind::Validation),
+        (json!({"packageRoot": 5}), EditorHostErrorKind::InvalidArguments),
+        (json!({"packageRoot": ""}), EditorHostErrorKind::Validation),
+        (
+            json!({"packageRoot": fixture.path("kits"), "graphicsBackend": "metal"}),
+            EditorHostErrorKind::InvalidArguments,
+        ),
     ] {
         let error = fixture.refused(api::LAUNCHER_SETTINGS_SET, arguments.clone());
         assert_eq!(error.kind, kind, "{arguments}: {}", error.message);

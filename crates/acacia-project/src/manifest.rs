@@ -90,6 +90,12 @@ pub fn default_projects_root(home_dir: Option<&Path>) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("Documents/Acacia"))
 }
 
+/// The folder new packages go in until the launcher names another:
+/// `Packages` in the projects folder.
+pub fn default_packages_root(home_dir: Option<&Path>) -> PathBuf {
+    default_projects_root(home_dir).join("Packages")
+}
+
 pub fn expand_user_path(path: &Path, home_dir: Option<&Path>) -> Option<PathBuf> {
     let text = path.to_string_lossy();
     if text == "~" {

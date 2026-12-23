@@ -9,6 +9,7 @@ mod coverage;
 mod device;
 mod evidence;
 pub mod nextest;
+mod outputs;
 mod plan;
 pub use coverage::{ContractCoverage, ContractCoverageReport, contract_coverage, write_coverage_json};
 mod runner;

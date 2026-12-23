@@ -11,6 +11,7 @@ use acacia_pkg::lockfile::{Lockfile, LockfileEntry};
 use acacia_pkg::manifest::PackageManifest;
 use acacia_pkg::registry::{DEFAULT_REGISTRY_URL, PackageRegistry};
 use acacia_pkg::resolver::Resolver;
+use acacia_pkg::scaffold::create_package;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
@@ -23,9 +24,7 @@ pub use route::{
     cmd_pkg_add, cmd_pkg_install, cmd_pkg_list, cmd_pkg_new, cmd_pkg_override_path, cmd_pkg_publish, cmd_pkg_remove,
     cmd_pkg_update,
 };
-pub(crate) use route::{
-    run_add, run_install, run_list, run_new, run_override_path, run_publish, run_remove, run_update,
-};
+pub(crate) use route::{run_add, run_install, run_list, run_override_path, run_publish, run_remove, run_update};
 
 /// One package of a project's `packages.lock`.
 #[derive(Debug, Deserialize, Serialize)]
@@ -318,76 +317,21 @@ fn list(project_dir: &Path) -> Result<Option<Vec<PackageEntry>>, CliError> {
     ))
 }
 
+/// Make the package in the folder `name`, which names it.
 fn new_package(name: &str) -> Result<(), CliError> {
     let _span = tracing::info_span!(target: "acacia::cli", "pkg_new", package = name).entered();
     let dir = Path::new(name);
-    if dir.exists() {
-        return Err(CliError::DirectoryAlreadyExists {
-            path: dir.to_path_buf(),
-        });
-    }
-
     let pkg_name = dir.file_name().and_then(|n| n.to_str()).unwrap_or(name);
-    acacia_pkg::manifest::validate_package_name(pkg_name).map_err(|source| CliError::InvalidPackageName {
-        kind: "package name",
-        name: pkg_name.to_string(),
-        source,
+    let global_json = acacia_project::scaffold::pinned_project_global_json();
+    create_package(dir, pkg_name, &global_json).map_err(|error| match error {
+        PkgError::InvalidPackageName { name, source } => CliError::InvalidPackageName {
+            kind: "package name",
+            name,
+            source,
+        },
+        PkgError::DirectoryExists { path } => CliError::DirectoryAlreadyExists { path },
+        other => other.into(),
     })?;
-    let pascal_name = to_pascal_case(pkg_name);
-
-    std::fs::create_dir_all(dir.join("assets"))?;
-    std::fs::create_dir_all(dir.join("node_assets"))?;
-    std::fs::create_dir_all(dir.join(format!("dotnet/{pascal_name}")))?;
-
-    std::fs::write(
-        dir.join("package.toml"),
-        format!(
-            r#"[package]
-name = "{pkg_name}"
-version = "0.1.0"
-description = ""
-authors = []
-license = ""
-
-[engine]
-acacia = ">=0.1.0"
-
-[exports]
-assets = ["assets/**"]
-worlds = ["node_assets/**/*.acacia"]
-scripts = ["dotnet/{pascal_name}/**/*.cs"]
-"#
-        ),
-    )?;
-
-    std::fs::write(
-        dir.join(format!("dotnet/{pascal_name}/{pascal_name}.csproj")),
-        format!(
-            r#"<Project Sdk="Acacia.Sdk">
-  <PropertyGroup>
-    <AssemblyName>{pascal_name}</AssemblyName>
-    <RootNamespace>{pascal_name}</RootNamespace>
-  </PropertyGroup>
-</Project>
-"#
-        ),
-    )?;
-    acacia_project::scaffold::write_dotnet_global_json(dir)?;
-
-    std::fs::write(dir.join(".gitignore"), "bin/\nobj/\n")?;
-
-    // Initialize the package's own repository: an inherited `GIT_DIR`,
-    // `GIT_WORK_TREE` or `GIT_INDEX_FILE` would reinitialize another one instead.
-    let _ = std::process::Command::new("git")
-        .arg("init")
-        .arg(dir)
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env_remove("GIT_INDEX_FILE")
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
-
     eprintln!("created package '{pkg_name}' at {}", dir.display());
     Ok(())
 }
