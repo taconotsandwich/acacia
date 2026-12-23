@@ -1,6 +1,7 @@
 use super::*;
 use crate::play_builds::PendingPlayBuilds;
 use crate::play_presentation::{PlayBuildProgress, RebuildDecision};
+use crate::test_support::route_runner;
 use acacia_editor::state::ConsoleLevel;
 use acacia_editor_protocol::routes::PlayAction;
 
@@ -60,7 +61,7 @@ fn advance(f: &Fixture) -> PlayBuildProgress {
     }
 }
 
-fn errors(f: &Fixture) -> Vec<String> {
+pub(super) fn errors(f: &Fixture) -> Vec<String> {
     f.session
         .borrow()
         .snapshot()
@@ -191,16 +192,21 @@ fn rebuild_refusal_joins_complete_sentences_naturally() {
     );
 }
 
-#[test]
-fn a_player_build_refuses_play_with_a_natural_message() {
-    let mut f = Fixture::new();
+/// A project whose web player is being built, until it is released. The build
+/// fails where `fails`.
+fn building_a_player(fails: bool) -> Fixture {
+    let f = Fixture::new();
     std::fs::write(f.temp.path().join("acacia.toml"),
         "[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-platform-build\", \"acacia-platform-web\"]\n").unwrap();
     let builder = f.builder.clone();
     f.background
-        .set_route_runner(crate::test_support::route_runner::fixture_runner(move |_, _, _, _| {
+        .set_route_runner(route_runner::fixture_runner(move |_, _, _, _| {
             builder.release.lock().unwrap().recv().unwrap();
-            Ok(serde_json::Value::Null)
+            if fails {
+                Err(route_runner::failed("the player does not link"))
+            } else {
+                Ok(serde_json::Value::Null)
+            }
         }));
     let start = f.background.start_player_build_for(
         &f.session,
@@ -212,28 +218,61 @@ fn a_player_build_refuses_play_with_a_natural_message() {
         false,
     );
     assert!(start.worker_started, "{}", start.result.message);
-    let refusal = f
-        .play
-        .build_then_play(
-            &f.background,
-            PendingPlayBuilds {
-                scripts: BuildRoles::CLIENT,
-                native_plugins: BuildRoles::default(),
-            },
-            None,
-        )
-        .unwrap()
-        .unwrap();
-    assert!(!refusal.result.is_success());
-    assert_eq!(refusal.result.message, "A build is already running.");
-    assert_eq!(
-        errors(&f),
-        ["Play needs an up-to-date build. A build is already running."]
-    );
-    f.finish();
-    assert!(!f.play.status().backend_active);
-    assert_eq!(f.session.borrow().jobs().len(), 1);
-    assert_eq!(f.builds(), 0);
+    f
+}
+
+#[test]
+fn play_waits_for_a_player_build_then_builds_what_it_needs() {
+    for ending in [
+        EditorJobStatus::Succeeded,
+        EditorJobStatus::Failed,
+        EditorJobStatus::Cancelled,
+    ] {
+        let mut f = building_a_player(ending == EditorJobStatus::Failed);
+        let player = f.session.borrow().jobs()[0].id;
+        let pending = PendingPlayBuilds {
+            scripts: BuildRoles::CLIENT,
+            native_plugins: BuildRoles::default(),
+        };
+        let waited = f.play.build_then_play(&f.background, pending, None).unwrap().unwrap();
+        assert!(waited.result.is_success(), "{}", waited.result.message);
+        assert_eq!(waited.job_id, Some(player));
+        assert_eq!(f.builds(), 0);
+        if ending == EditorJobStatus::Cancelled {
+            f.background.cancel_job(&mut f.session.borrow_mut(), player);
+        }
+        f.finish();
+        assert_eq!(f.session.borrow().jobs()[0].status, ending);
+        assert!(!f.play.status().backend_active, "{ending:?}");
+        assert_eq!(f.builds(), 1, "{ending:?}");
+        f.finish();
+        assert!(f.play.status().backend_active, "{ending:?}");
+        assert_eq!(f.builds(), 1, "{ending:?}");
+        let errors = errors(&f);
+        assert!(
+            errors.iter().all(|error| error.contains("the player does not link")),
+            "{errors:?}"
+        );
+    }
+}
+
+#[test]
+fn play_asks_before_it_waits_for_a_build_that_makes_nothing_it_needs() {
+    for (decision, built) in [(RebuildDecision::Build, 1), (RebuildDecision::PlayAnyway, 0)] {
+        let mut f = building_a_player(false);
+        assert!(f.play.begin_build_check().unwrap());
+        assert!(matches!(advance(&f), PlayBuildProgress::Prompt(_)));
+        let waited = f.play.decide_rebuild(decision, &f.background, None).unwrap();
+        assert_eq!(waited.is_some(), built > 0);
+        assert_eq!(f.play.status().backend_active, waited.is_none());
+        f.finish();
+        assert_eq!(f.builds(), built);
+        for _ in 0..built {
+            f.finish();
+        }
+        assert!(f.play.status().backend_active);
+        assert!(errors(&f).is_empty(), "{:?}", errors(&f));
+    }
 }
 
 #[test]

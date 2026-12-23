@@ -1,9 +1,12 @@
 #[cfg(test)]
 pub(crate) mod arena_project;
 pub mod editor_events;
+#[cfg(test)]
+pub(crate) mod games;
 pub mod managed_editor;
 #[cfg(test)]
 pub(crate) mod route_runner;
+pub mod script_builds;
 pub mod world_view;
 
 /// The builtin descriptor manifest with the 3D renderer's camera named in

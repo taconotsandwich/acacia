@@ -23,7 +23,8 @@ pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostRespon
 }
 
 pub fn build_scripts(session: &mut EditorSession, background: &BackgroundWorkCoordinator) -> super::RequestOutcome {
-    let start = background.start_script_build(session, BuildRoles::CLIENT, false);
+    let roles = BuildRoles::in_use(session);
+    let start = background.start_script_build(session, roles, false);
     let mut outcome = super::RequestOutcome::began(start.result, start.job_id);
     if start.job_id.is_none() && outcome.response.is_success() {
         outcome.response.value = Some(EditorHostValue::from_json(serde_json::json!(

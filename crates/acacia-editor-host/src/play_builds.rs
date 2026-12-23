@@ -46,6 +46,23 @@ pub fn check_play_builds(project_dir: &Path, roles: BuildRoles) -> PlayBuildChec
     }
 }
 
+/// Those of `roles` whose native build is missing.
+pub(crate) fn missing_native_plugins(project_dir: &Path, roles: BuildRoles) -> BuildRoles {
+    let missing = roles
+        .iter()
+        .filter(|role| is_missing(&native_plugin_build_state(project_dir, *role)));
+    missing.collect()
+}
+
+/// Whether Play refuses a game over its native build. One that is only older
+/// than its sources still plays.
+fn is_missing(state: &NativePluginBuildState) -> bool {
+    matches!(
+        state,
+        NativePluginBuildState::NeverBuilt { .. } | NativePluginBuildState::InvalidImage { .. }
+    )
+}
+
 impl PlayBuildCheck {
     pub fn pending(&self) -> PendingPlayBuilds {
         let mut pending = PendingPlayBuilds::default();

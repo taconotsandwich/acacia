@@ -1,5 +1,7 @@
 use super::play_wait::report_play_build_cancelled;
 use super::*;
+use crate::play_builds::PendingPlayBuilds;
+use acacia_editor::session::ScriptChangePolicy;
 use std::cell::RefCell;
 use std::path::PathBuf;
 
@@ -10,6 +12,19 @@ pub enum BuildFollowUp {
     Play,
     Scripts(BuildRoles),
     ScriptsThenPlay(BuildRoles),
+    /// The plugins of the builds first, then their scripts, then Play.
+    PluginsThenPlay(PendingPlayBuilds),
+}
+
+impl BuildFollowUp {
+    /// Play, after the scripts of `roles` where there are any to build.
+    pub(crate) fn scripts_then_play(roles: BuildRoles) -> Self {
+        if roles.any() {
+            Self::ScriptsThenPlay(roles)
+        } else {
+            Self::Play
+        }
+    }
 }
 
 #[derive(Default)]
@@ -20,6 +35,9 @@ pub struct BuildUpdate {
     pub enter_play: bool,
     pub(crate) play_build_failed: bool,
     pub(crate) native_scripts_failed: bool,
+    /// A build of the client's scripts alone ended while Play runs a server
+    /// with scripts, and the games reload after a build of both.
+    pub(crate) server_scripts_due: bool,
     pub extension_reload: Option<EditorExtensionReload>,
     /// Player builds that ended, whose build postprocessors are still to run.
     pub player_builds: Vec<PlayerBuildReport>,
@@ -75,7 +93,7 @@ impl BuildService {
                     });
                     false
                 }
-                BuildEvent::NativePluginsBuilt { .. } => true,
+                BuildEvent::NativePluginsBuilt { .. } | BuildEvent::RouteEnded { .. } => true,
                 BuildEvent::Finished { job_id } => {
                     update.end_play_wait(session, job_id, follow_up);
                     false
@@ -99,6 +117,12 @@ impl BuildService {
         match follow_up {
             BuildFollowUp::None => {}
             BuildFollowUp::Play => update.enter_play = true,
+            BuildFollowUp::PluginsThenPlay(pending) => {
+                // The build before it gave the lease back, so this one starts.
+                let next = BuildFollowUp::scripts_then_play(pending.scripts);
+                let start = self.start_native_plugins(session, pending.native_plugins, next);
+                update.extend_hints(&start.result.refresh_hints);
+            }
             BuildFollowUp::Scripts(roles) | BuildFollowUp::ScriptsThenPlay(roles) => {
                 let play = follow_up.includes_play();
                 let start = self.start_scripts(session, roles, play, false);
@@ -133,6 +157,15 @@ impl BuildService {
     }
 }
 
+/// Whether Play runs a server whose scripts a build of the client's alone left
+/// out, as one does that began before the server. Scripts that load by a stop
+/// of Play need none of it.
+fn leaves_server_out(session: &EditorSession, native_changed: bool) -> bool {
+    let left_out = BuildRoles::in_use(session).without(BuildRoles::CLIENT);
+    session.script_change_policy() != ScriptChangePolicy::StopPlayAndReload
+        && roles_with_scripts(session, left_out, native_changed).any()
+}
+
 impl BuildUpdate {
     /// A client's script outcome may stop Play and run editor code. Complete
     /// it with neither the session nor the build service borrowed, before the
@@ -157,6 +190,7 @@ impl BuildUpdate {
             .as_ref()
             .or(server.as_ref())
             .map(project::ScriptBuildReport::from);
+        let server_due = failure.is_none() && server.is_none() && leaves_server_out(&session.borrow(), native_changed);
         let mut results = Vec::new();
         if let Some(outcome) = client {
             let assembly = outcome.script_assembly_path.clone();
@@ -164,17 +198,25 @@ impl BuildUpdate {
                 .editor_metadata
                 .as_ref()
                 .and_then(|metadata| metadata.descriptor_warning.clone());
-            let result = crate::script_build::apply_script_build(session, outcome, native_changed, stop_play);
+            let result =
+                crate::script_build::apply_script_build(session, outcome, native_changed, server_due, stop_play);
             if result.is_success() {
                 self.extension_reload = Some(EditorExtensionReload { assembly });
                 self.warnings.extend(warning);
-            } else {
-                self.native_scripts_failed |= native_changed;
+                self.server_scripts_due = server_due;
             }
+            // The server's half builds the same edited Rust scripts.
+            self.native_scripts_failed |= native_changed && (server_due || !result.is_success());
             results.push(result);
         }
         let mut session = session.borrow_mut();
-        results.extend(server.map(|outcome| session.apply_script_build_result(Ok(outcome))));
+        results.extend(server.map(|outcome| {
+            let mut result = session.apply_script_build_result(Ok(outcome));
+            if native_changed {
+                result.message = "The server's scripts built.".into();
+            }
+            result
+        }));
         let cancelled = matches!(failure.as_deref(), Some(EditorProjectError::BuildCancelled));
         if let Some(error) = failure.filter(|_| !cancelled) {
             results.push(session.apply_script_build_result(Err(*error)));
@@ -192,7 +234,13 @@ impl BuildUpdate {
         } else {
             let messages: Vec<_> = results.into_iter().map(|result| result.message).collect();
             session.complete_job_with_result(job_id, messages.join(" "), json!(report));
-            self.ready_follow_up = Some(follow_up);
+            // Play that waits for this build needs no other when it runs by now,
+            // and none holds back the build of the server's scripts.
+            self.ready_follow_up = Some(if server_due && follow_up.includes_play() {
+                BuildFollowUp::Play
+            } else {
+                follow_up
+            });
         }
     }
 

@@ -16,6 +16,9 @@ pub enum ScriptReloadError {
     #[error("no play session is active")]
     NoActivePlaySession,
 
+    #[error("the scripts are still being built")]
+    Building,
+
     #[error("the active play session has no loaded managed scripts")]
     NoLoadedManagedScripts,
 
@@ -23,10 +26,14 @@ pub enum ScriptReloadError {
     Session(#[from] SessionPlayError),
 }
 
+/// Take over the client's half of a script build, and reload the scripts of the
+/// games of Play as the script change policy says. With `server_due` they wait
+/// for the build that makes a running server's scripts too.
 pub fn apply_script_build(
     session: &RefCell<EditorSession>,
     outcome: BuildOutcome,
     native_changed: bool,
+    server_due: bool,
     stop_play: impl FnOnce() -> Result<EditorCommandResult, crate::play_runtime::ExitPlayError>,
 ) -> EditorCommandResult {
     let mut state = session.borrow_mut();
@@ -44,6 +51,14 @@ pub fn apply_script_build(
     if !play_status.backend_active || (!play_status.scripts_loaded && !native_changed) {
         state.set_script_reload_state(ScriptReloadState::Idle);
         return build_result;
+    }
+
+    if server_due {
+        state.set_script_reload_state(ScriptReloadState::ReloadPending);
+        return merge_script_reload_message(
+            build_result,
+            "The games reload once the server's scripts are built too.",
+        );
     }
 
     if native_changed && state.script_change_policy() == ScriptChangePolicy::ReloadAndContinue {
@@ -131,6 +146,10 @@ pub fn reload_play_scripts(session: &mut EditorSession) -> Result<ScriptReloadRe
     if !play_status.backend_active {
         session.set_script_reload_state(ScriptReloadState::Idle);
         return Err(ScriptReloadError::NoActivePlaySession);
+    }
+    // A build can have made the scripts of one role and not yet the other's.
+    if session.script_reload_state() == ScriptReloadState::Building {
+        return Err(ScriptReloadError::Building);
     }
     if !play_status.scripts_loaded {
         session.set_script_reload_state(ScriptReloadState::Idle);

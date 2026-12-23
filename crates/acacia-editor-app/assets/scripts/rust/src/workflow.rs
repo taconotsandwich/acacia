@@ -105,9 +105,11 @@ impl EditorWorkflow {
                 }
             }
             "build-scripts" => {
+                let mut session = services.session().borrow_mut();
+                let roles = BuildRoles::in_use(&session);
                 let result = services
                     .background()
-                    .start_script_build(&mut services.session().borrow_mut(), BuildRoles::CLIENT, false)
+                    .start_script_build(&mut session, roles, false)
                     .result;
                 if result.is_success() {
                     Ok(())

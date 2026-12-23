@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use acacia_asset::RuntimeRole;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::play::{PlayError, PlayViewport};
 use acacia_editor::session::{
@@ -12,7 +13,7 @@ use crate::background_work::BackgroundWorkCoordinator;
 use crate::builds::{BuildFollowUp, BuildRoles, ScriptBuildStart};
 use crate::editor_events::{EditorEvents, PlayModeHook};
 use crate::game_view_metrics::RenderBufferMetrics;
-use crate::play_builds::PendingPlayBuilds;
+use crate::play_builds::{PendingPlayBuilds, missing_native_plugins};
 use crate::play_runtime::{PlayActionError, enter_play, exit_play};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
@@ -155,7 +156,7 @@ impl PlayPresentation {
         pending: PendingPlayBuilds,
         surface: Option<RenderBufferMetrics>,
     ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
-        if let Some(start) = self.wait_for_running_build(background, pending) {
+        if let Some(start) = self.wait_for_running_build(background, pending, true) {
             return Ok(Some(start));
         }
         let mut start = {
@@ -164,11 +165,7 @@ impl PlayPresentation {
                 background.start_native_plugin_build(
                     &mut session,
                     pending.native_plugins,
-                    if pending.scripts.any() {
-                        BuildFollowUp::ScriptsThenPlay(pending.scripts)
-                    } else {
-                        BuildFollowUp::Play
-                    },
+                    BuildFollowUp::scripts_then_play(pending.scripts),
                 )
             } else if pending.scripts.any() {
                 background.start_script_build(&mut session, pending.scripts, true)
@@ -210,9 +207,23 @@ impl PlayPresentation {
         Ok(Some(start))
     }
 
-    /// Recover an unbuilt native plugin or program through the build job of the
-    /// role that was refused. Managed script rebuilds remain an explicit choice
-    /// in the rebuild prompt.
+    /// The roles to build after Play refused a game over the missing native
+    /// build of `refused`: that one, and each other the chosen plan starts
+    /// whose native build is missing. This looks at the builds as they are,
+    /// since a build or another plan can follow the check before a start.
+    pub(crate) fn roles_to_recover(&self, refused: RuntimeRole) -> BuildRoles {
+        let refused = BuildRoles::from(refused);
+        let others = self.play_roles().without(refused);
+        let session = self.session.borrow();
+        refused.with(missing_native_plugins(
+            std::path::Path::new(session.project_path()),
+            others,
+        ))
+    }
+
+    /// Recover an unbuilt native plugin or program through one build job of
+    /// every role that lacks its own. Managed script rebuilds remain an
+    /// explicit choice in the rebuild prompt.
     pub fn enter_or_build_native_plugins(
         &self,
         background: &BackgroundWorkCoordinator,
@@ -226,7 +237,7 @@ impl PlayPresentation {
             return Err(error);
         };
         let pending = PendingPlayBuilds {
-            native_plugins: role.into(),
+            native_plugins: self.roles_to_recover(role),
             scripts: BuildRoles::default(),
         };
         self.build_then_play(background, pending, surface)

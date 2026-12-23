@@ -30,7 +30,7 @@ impl BuildService {
             if failure.is_some() && !self.keeps_client_half() {
                 built.client = None;
             }
-            update.native_scripts_failed |= self.native_script_build && built.client.is_none();
+            update.native_scripts_failed |= self.native_script_build && failure.is_some();
             update.events.push(match failure {
                 Some(error) if built.client.is_none() => {
                     match *error {
@@ -150,7 +150,7 @@ impl BuildService {
                 };
                 self.end_route(session, update, job_id, spec, result);
                 self.finish(job_id);
-                update.events.push(BuildEvent::Finished { job_id });
+                update.events.push(BuildEvent::RouteEnded { job_id });
                 changed(update, &[EditorRefreshHint::Jobs, EditorRefreshHint::Console]);
             }
         }

@@ -290,6 +290,8 @@ mod build;
 mod game_input;
 #[path = "editor/play_plans.rs"]
 mod play_plans;
+#[path = "editor/script_builds.rs"]
+mod script_builds;
 #[path = "editor/transport.rs"]
 mod transport;
 

@@ -1,4 +1,5 @@
 use acacia_asset::RuntimeRole;
+use acacia_editor::session::EditorSession;
 
 /// The child processes a build, or a check of the builds, is about.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -20,6 +21,15 @@ impl BuildRoles {
         client: true,
         server: true,
     };
+
+    /// The roles whose scripts are in use, which a script build covers: the
+    /// client's, since the editor itself holds those, and that of each game of
+    /// Play that runs or waits to start.
+    pub fn in_use(session: &EditorSession) -> Self {
+        let games = session.play_instances();
+        let running = games.iter().filter(|game| game.state.is_active());
+        Self::CLIENT.with(running.map(|game| game.role).collect())
+    }
 
     pub fn any(self) -> bool {
         self.client || self.server

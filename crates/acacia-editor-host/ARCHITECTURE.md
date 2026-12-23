@@ -55,8 +55,8 @@ Package: `acacia-editor`. Zone: tooling.
   their scheduling; clones share it.
 - `EditorServices`: the shared session and its workers, for one frontend.
 - `NewProjectDraft`: form state and preview; a relative parent uses the cwd.
-- `BuildService`: the one lease of script builds and worker routes, workers, cancels and joins; each
-  stage or line is their job's progress. One script build makes every role it is given, the client first.
+- `BuildService`: the one lease of script builds and worker routes, workers, cancels and joins, and what is built
+  after the job Play waits for; each stage or line is a job's progress. A script build makes the client's half first.
 - Error enums per area: `WorldViewError`, `RenderCoordinatorError`,
   `ViewportPreviewError`, `ViewportSourceStampError`, `ViewportStartupError`,
   `ViewportViewModeError`, `FrameEncodeError`, `LightingBakeError`,
@@ -85,8 +85,9 @@ Package: `acacia-editor`. Zone: tooling.
    names and forwards them only while Play runs.
 7. A Rust editor hook keeps a token, not the editor, calls it only on the
    session thread that bound it, and fails once its code unloads.
-8. Every Play entry checks both compiled halves, C# and Rust, of each role the chosen plan starts:
-   feature-specific images and a server's too. A refused start builds the role it names.
+8. Every Play entry checks both compiled halves, C# and Rust, of each role the chosen plan starts: feature-specific
+   images and a server's too. A refused start builds every role whose image is missing, in one job. A script build
+   during Play covers the roles that run (`BuildRoles::in_use`), and no game reloads before all of it has ended.
 9. One viewport palette: extensions (`WorldViewInfo::palette`), 3D guides and
    uncolored script gizmos (such as `Axes`) use `ViewportPalette`; 3D guides
    draw only while `WorldViewGuidePainter::shows` their `GizmoKind`.
@@ -126,9 +127,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Features
 
 - The manifest provides input settings and packed node reference decoding.
-- `test-support`: live package editor fixtures; `route-samples`: route fixtures;
-  `benchmarks`: session latency and shutdown; `acacia-agent`: agent callers;
-  `import-worker-fixtures`.
+- `test-support`: live package editor fixtures; `route-samples`: route fixtures; `benchmarks`: session latency
+  and shutdown; `acacia-agent`: agent callers; `import-worker-fixtures`.
 
 ## Testing
 

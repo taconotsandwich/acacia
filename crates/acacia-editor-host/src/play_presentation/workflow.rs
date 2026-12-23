@@ -29,7 +29,7 @@ impl PlayPresentation {
                 if let Some(progress) = self.settle_checked_build(check.pending())? {
                     return Ok(progress);
                 }
-                if let Some(start) = self.wait_for_running_build(background, check.pending()) {
+                if let Some(start) = self.wait_for_running_build(background, check.pending(), false) {
                     return Ok(PlayBuildProgress::Started(Some(start)));
                 }
                 if let Some(prompt) = check.prompt() {
@@ -89,8 +89,9 @@ impl PlayPresentation {
         &self,
         background: &BackgroundWorkCoordinator,
         pending: PendingPlayBuilds,
+        decided: bool,
     ) -> Option<ScriptBuildStart> {
-        let mut start = background.reuse_play_build(&self.session.borrow(), pending)?;
+        let mut start = background.reuse_play_build(&self.session.borrow(), pending, decided)?;
         self.build_gate.borrow_mut().cancel();
         self.checked_build.set(CheckedBuild::Idle);
         self.build_entry.set(BuildEntry::Waiting);

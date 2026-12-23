@@ -175,12 +175,13 @@ impl BackgroundWorkCoordinator {
         &self,
         session: &EditorSession,
         pending: crate::play_builds::PendingPlayBuilds,
+        decided: bool,
     ) -> Option<ScriptBuildStart> {
         self.state
             .borrow_mut()
             .as_mut()?
             .builds
-            .reuse_for_play(session, pending)
+            .reuse_for_play(session, pending, decided)
     }
 
     pub fn start_native_plugin_build(
@@ -353,7 +354,7 @@ impl BackgroundWorkCoordinator {
             .set_route_runner(runner);
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn set_script_builder(&self, builder: std::sync::Arc<dyn crate::builds::ScriptBuilder>) {
         self.state
             .borrow_mut()
@@ -361,6 +362,11 @@ impl BackgroundWorkCoordinator {
             .unwrap()
             .builds
             .set_script_builder(builder);
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn join_script_worker(&self) {
+        self.state.borrow_mut().as_mut().unwrap().builds.join_script_worker();
     }
 
     pub fn cancel_job(&self, session: &mut EditorSession, job_id: EditorJobId) -> Vec<EditorRefreshHint> {
@@ -569,11 +575,14 @@ impl BackgroundWorkCoordinator {
         } else {
             update.is_building = false;
         }
-        let start_auto = update.auto_script_build_due && !update.is_building && owner.is_some();
+        let build_due = std::mem::take(&mut update.builds.server_scripts_due)
+            || update.auto_script_build_due && session.borrow().script_auto_refresh_enabled();
+        let start_auto = build_due && !update.is_building && owner.is_some();
         drop(owner);
-        if start_auto && session.borrow().script_auto_refresh_enabled() {
+        if start_auto {
             let defer_play = update.builds.enter_play;
-            let start = self.start_script_build(&mut session.borrow_mut(), BuildRoles::CLIENT, defer_play);
+            let roles = BuildRoles::in_use(&session.borrow());
+            let start = self.start_script_build(&mut session.borrow_mut(), roles, defer_play);
             extend_hints(&mut update.refresh_hints, &start.result.refresh_hints);
             if start.worker_started {
                 update.builds.enter_play = false;
