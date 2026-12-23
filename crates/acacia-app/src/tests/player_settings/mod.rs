@@ -126,9 +126,10 @@ fn a_saved_player_file_without_a_present_mode_loads_the_default_mode() {
     registry.register::<PlayerSettings>();
     world.insert_resource(registry);
 
-    let report = crate::load_all_authored_settings(&mut world, dir.path());
+    if let Err(report) = crate::load_authored_runtime_settings(&mut world, dir.path()) {
+        panic!("{}", report.summary());
+    }
 
-    assert!(report.is_success(), "{}", report.summary());
     let player = world.resource::<PlayerSettings>();
     assert_eq!(player.present_mode, PresentMode::On);
     assert_eq!(player.default_width, 1280);
