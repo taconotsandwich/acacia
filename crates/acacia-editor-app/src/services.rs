@@ -9,28 +9,12 @@ use acacia_editor_host::{
 use acacia_editor_protocol::{editor_lock::EditorPresence, startup::StartupStep};
 use acacia_gpu::GpuDevice;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EditorServicesCreateError {
-    Prepare(Box<EditorStartupError>),
-    Init(EditorServicesInitError),
-}
-
-impl std::fmt::Display for EditorServicesCreateError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Prepare(source) => write!(f, "{source}"),
-            Self::Init(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for EditorServicesCreateError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Prepare(source) => Some(source.as_ref()),
-            Self::Init(source) => Some(source),
-        }
-    }
+    #[error("{0}")]
+    Prepare(#[source] Box<EditorStartupError>),
+    #[error("{0}")]
+    Init(#[source] EditorServicesInitError),
 }
 
 /// Open `project` in a session that takes over `presence`, the editor lock of

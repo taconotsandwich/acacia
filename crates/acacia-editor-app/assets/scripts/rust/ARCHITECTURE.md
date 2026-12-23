@@ -117,7 +117,7 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-editor-theme`, `acacia-editor-shaders`, `acacia-script-rs`,
   `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-api`,
   `acacia-ui-controls`, `acacia-window`, `acacia-app`, `acacia-curve`,
-  `acacia-profiler`, `linkme`.
+  `acacia-profiler`, `linkme`, `thiserror`.
 - Dependents: `acacia-editor-app`, the package editor crates that add
   shell panels (`acacia-graph-editor`, `acacia-ui-editor`,
   `acacia-timeline-editor`, `acacia-animation3d-editor`,

@@ -67,7 +67,8 @@ Package: `acacia-agent`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-protocol`, `acacia-paths`, `rmcp`, `axum`, `hyper`,
-  `tokio-rustls`, `rustls`, `tokio`; `acacia-editor-client` for tests.
+  `tokio-rustls`, `rustls`, `tokio`, `thiserror`; `acacia-editor-client`
+  for tests.
 - Dependent: `acacia-cli`, behind its `acacia-agent` feature.
 
 ## Testing

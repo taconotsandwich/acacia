@@ -66,7 +66,7 @@ Package: none. Zone: runtime.
 
 ## Dependencies
 
-- External only: `serde`, `serde_json`.
+- External only: `serde`, `serde_json`, `thiserror`.
 - Dependents: `acacia-editor-host` (`ManagedTools` and `RustTools`
   providers, jobs), `acacia-editor-protocol`, `acacia-editor-rs`,
   `acacia-script-manifest` and `acacia-script-rs-derive` (route-name

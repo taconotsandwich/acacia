@@ -123,8 +123,8 @@ Package: none. Zone: runtime.
 
 - `acacia-asset` (`RuntimeRole`, for build profile ids and reports),
   `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (the
-  editor and launcher locks and the job store's session lock), `serde`,
-  `serde_json`, `tracing`, `uuid` (job ids name a session directory).
+  editor, launcher and job store session locks), `serde`, `serde_json`,
+  `thiserror`, `tracing`, `uuid` (job ids name a session directory).
 - Dependents: every editor crate (`acacia-editor`, `acacia-editor-host`,
   `acacia-editor-client`, `acacia-editor-mcp`, `acacia-editor-cli`,
   `acacia-editor-runtime`, `acacia-editor-rs`, `acacia-play-child`), the

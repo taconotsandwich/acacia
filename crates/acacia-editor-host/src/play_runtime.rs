@@ -21,8 +21,9 @@ pub enum ExitPlayError {
 /// Keeping the two apart is what lets the play flow route a refusal on its kind
 /// (see [`play_error_requires_native_plugin_build`]) rather than on its wording.
 /// Rendering it produces the same message the flattened string used to.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub struct PlayActionError {
+    #[source]
     error: PlayError,
     cleanup: Option<String>,
 }
@@ -46,12 +47,6 @@ impl std::fmt::Display for PlayActionError {
             Some(cleanup) => write!(formatter, "{}; enter-play cleanup failed: {cleanup}", self.error),
             None => write!(formatter, "{}", self.error),
         }
-    }
-}
-
-impl std::error::Error for PlayActionError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.error)
     }
 }
 

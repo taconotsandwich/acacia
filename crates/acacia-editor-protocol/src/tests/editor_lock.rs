@@ -1,6 +1,7 @@
 //! A lock belongs to the open file, so an editor this process stands in for
 //! conflicts with a second one just as another process would.
 
+use std::error;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;

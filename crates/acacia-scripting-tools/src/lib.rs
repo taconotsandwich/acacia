@@ -67,8 +67,9 @@ pub struct RouteDescriptor {
     pub output_schema: Value,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, thiserror::Error)]
 #[serde(deny_unknown_fields)]
+#[error("{code}: {message}")]
 pub struct RouteError {
     pub code: String,
     pub message: String,
@@ -82,14 +83,6 @@ impl RouteError {
         }
     }
 }
-
-impl std::fmt::Display for RouteError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{}: {}", self.code, self.message)
-    }
-}
-
-impl std::error::Error for RouteError {}
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(untagged)]

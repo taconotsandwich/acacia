@@ -1,5 +1,3 @@
-use std::fmt;
-
 use super::command_state::EditorCommand;
 use crate::EditorTransactionId;
 
@@ -22,30 +20,15 @@ struct OpenScope {
 }
 
 /// Why an undo operation scope could not end.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum OperationScopeError {
     /// The scope is open, but a scope begun after it is still open.
+    #[error("Undo operation scope {id} is not the innermost open scope; end scope {innermost} first.")]
     NotInnermost { id: u64, innermost: u64 },
     /// No open scope has this id: it was never begun, or it already ended.
+    #[error("Undo operation scope {0} is not open: it was never begun, or it already ended.")]
     NotOpen(u64),
 }
-
-impl fmt::Display for OperationScopeError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotInnermost { id, innermost } => write!(
-                formatter,
-                "Undo operation scope {id} is not the innermost open scope; end scope {innermost} first."
-            ),
-            Self::NotOpen(id) => write!(
-                formatter,
-                "Undo operation scope {id} is not open: it was never begun, or it already ended."
-            ),
-        }
-    }
-}
-
-impl std::error::Error for OperationScopeError {}
 
 impl OperationScopes {
     pub(super) fn begin(&mut self, label: &str) -> u64 {

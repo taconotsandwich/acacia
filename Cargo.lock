@@ -2108,6 +2108,7 @@ dependencies = [
  "opener",
  "rfd",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "tracing",
  "uuid",
@@ -2182,6 +2183,7 @@ dependencies = [
  "acacia-paths",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
@@ -2429,6 +2431,7 @@ dependencies = [
  "rustls",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
  "tower",
@@ -2473,6 +2476,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "tracing",
  "uuid",
 ]
@@ -2658,6 +2662,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml_edit",
  "tracing",
 ]
@@ -5470,6 +5475,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

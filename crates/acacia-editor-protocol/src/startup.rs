@@ -6,9 +6,9 @@ pub mod report;
 pub mod snapshot;
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
-use std::{error, fmt, io};
 
 use serde::{Deserialize, Serialize};
 
@@ -126,24 +126,15 @@ fn read_snapshot(path: &Path) -> Result<Option<StartupSnapshot>, SnapshotError> 
 }
 
 /// Why a snapshot could not be read.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SnapshotError {
     /// The file is there but could not be read.
+    #[error("{0}")]
     IO(io::Error),
     /// The file holds something other than a snapshot.
+    #[error("not a startup snapshot: {0}")]
     Parse(serde_json::Error),
 }
-
-impl fmt::Display for SnapshotError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::IO(error) => error.fmt(formatter),
-            Self::Parse(error) => write!(formatter, "not a startup snapshot: {error}"),
-        }
-    }
-}
-
-impl error::Error for SnapshotError {}
 
 #[cfg(test)]
 #[path = "tests/startup/mod.rs"]

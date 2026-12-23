@@ -102,8 +102,8 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-editor-manifest`, `acacia-editor-runtime`,
   `acacia-editor-shaders`, `acacia-editor-rs`, `acacia-runtime`,
   `acacia-app`, `acacia-window`, `acacia-ui`, `acacia-ui-ffi`,
-  `acacia-ui-mount`, `acacia-import`, `rfd`, `opener`, `linkme`; each
-  package editor crate is optional.
+  `acacia-ui-mount`, `acacia-import`, `rfd`, `opener`, `linkme`,
+  `thiserror`; each package editor crate is optional.
 - Dependents: `acacia-audio-workspace-editor` and `acacia-editor-ui` in
   tests.
 

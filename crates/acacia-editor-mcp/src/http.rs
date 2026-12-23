@@ -20,7 +20,6 @@
 //! the clear, so that is refused off loopback unless
 //! [`HttpOptions::allow_plain`] asks for it.
 
-use std::fmt;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -113,83 +112,51 @@ pub struct Access {
 }
 
 /// Failure configuring, binding, or serving the MCP streamable HTTP transport.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum HttpTransportError {
-    PlainOffLoopback {
-        address: SocketAddr,
-    },
-    RuntimeDir(std::io::Error),
+    #[error(
+        "serving {address} without TLS sends its bearer token in the clear; \
+         pass --tls-cert and --tls-key, or --allow-plain-http"
+    )]
+    PlainOffLoopback { address: SocketAddr },
+    #[error("cannot prepare the runtime directory: {0}")]
+    RuntimeDir(#[source] std::io::Error),
+    #[error("the full and read-only HTTP tokens must differ")]
     IdenticalTokens,
-    RandomToken(std::io::Error),
+    #[error("cannot read random bytes for the HTTP token: {0}")]
+    RandomToken(#[source] std::io::Error),
+    #[error("cannot write the HTTP token to {}: {source}", .path.display())]
     WriteTokenFile {
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
+    #[error("cannot bind the HTTP transport to {address}: {source}")]
     Bind {
         address: SocketAddr,
+        #[source]
         source: std::io::Error,
     },
-    LocalAddr(std::io::Error),
+    #[error("the HTTP transport listener has no address: {0}")]
+    LocalAddr(#[source] std::io::Error),
+    #[error("cannot read the TLS certificate {}: {source}", .path.display())]
     ReadTlsCert {
         path: PathBuf,
+        #[source]
         source: rustls::pki_types::pem::Error,
     },
+    #[error("cannot read the TLS key {}: {source}", .path.display())]
     ReadTlsKey {
         path: PathBuf,
+        #[source]
         source: rustls::pki_types::pem::Error,
     },
-    ConfigureTls(rustls::Error),
-    InvalidTlsCredentials(rustls::Error),
-    Serve(std::io::Error),
-}
-
-impl fmt::Display for HttpTransportError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::PlainOffLoopback { address } => write!(
-                f,
-                "serving {address} without TLS sends its bearer token in the clear; \
-                 pass --tls-cert and --tls-key, or --allow-plain-http"
-            ),
-            Self::RuntimeDir(source) => write!(f, "cannot prepare the runtime directory: {source}"),
-            Self::IdenticalTokens => write!(f, "the full and read-only HTTP tokens must differ"),
-            Self::RandomToken(source) => write!(f, "cannot read random bytes for the HTTP token: {source}"),
-            Self::WriteTokenFile { path, source } => {
-                write!(f, "cannot write the HTTP token to {}: {source}", path.display())
-            }
-            Self::Bind { address, source } => {
-                write!(f, "cannot bind the HTTP transport to {address}: {source}")
-            }
-            Self::LocalAddr(source) => write!(f, "the HTTP transport listener has no address: {source}"),
-            Self::ReadTlsCert { path, source } => {
-                write!(f, "cannot read the TLS certificate {}: {source}", path.display())
-            }
-            Self::ReadTlsKey { path, source } => {
-                write!(f, "cannot read the TLS key {}: {source}", path.display())
-            }
-            Self::ConfigureTls(source) => write!(f, "cannot configure TLS: {source}"),
-            Self::InvalidTlsCredentials(source) => {
-                write!(f, "the TLS certificate and key cannot be used: {source}")
-            }
-            Self::Serve(source) => write!(f, "the HTTP transport stopped: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for HttpTransportError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::PlainOffLoopback { .. } | Self::IdenticalTokens => None,
-            Self::RuntimeDir(source)
-            | Self::RandomToken(source)
-            | Self::WriteTokenFile { source, .. }
-            | Self::Bind { source, .. }
-            | Self::LocalAddr(source)
-            | Self::Serve(source) => Some(source),
-            Self::ReadTlsCert { source, .. } | Self::ReadTlsKey { source, .. } => Some(source),
-            Self::ConfigureTls(source) | Self::InvalidTlsCredentials(source) => Some(source),
-        }
-    }
+    #[error("cannot configure TLS: {0}")]
+    ConfigureTls(#[source] rustls::Error),
+    #[error("the TLS certificate and key cannot be used: {0}")]
+    InvalidTlsCredentials(#[source] rustls::Error),
+    #[error("the HTTP transport stopped: {0}")]
+    Serve(#[source] std::io::Error),
 }
 
 /// Bind the transport, settle the bearer tokens its bound address needs, and
