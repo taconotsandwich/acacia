@@ -443,7 +443,7 @@ impl NativeScriptRegistry {
     ///
     /// The event twin of [`set_resource_access`](Self::set_resource_access), and
     /// for the same reason: one table backs both the declared `event_read(..)`
-    /// names and a live `cx.events::<E>()`, so the two cannot disagree about what
+    /// names and a live `Events::read::<E>(cx)`, so the two cannot disagree about what
     /// an event name means. Called once at boot wiring, before access resolution.
     pub fn set_event_access(&mut self, events: EventAccessRegistry) {
         self.event_access = Arc::new(events);

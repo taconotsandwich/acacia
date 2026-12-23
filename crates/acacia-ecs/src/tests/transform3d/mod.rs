@@ -8,6 +8,8 @@ use crate::world::World;
 
 use super::{Transform3D, WorldTransform3D, combine};
 
+mod helpers;
+
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform3D");

@@ -430,6 +430,7 @@ mod wiring {
         resources.register::<acacia_app::LaunchValues>();
         resources.register::<acacia_app::Time>();
         resources.register::<acacia_ecs::FixedTimestep>();
+        resources.register::<acacia_ecs::TagRegistry>();
         // Zone queries, layer names and the bindings of a script's own
         // override types.
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -510,7 +511,7 @@ mod wiring {
     }
 
     /// Build the event-name allowlist declared script access resolves against,
-    /// and that `cx.events::<E>()` reads through.
+    /// and that `Events::read::<E>(cx)` reads through.
     ///
     /// The event twin of [`build_resource_access_registry`], for the same reason:
     /// the engine keys event streams by [`TypeId`](std::any::TypeId) alone, so

@@ -96,15 +96,16 @@ impl Component for Health {
 
 // ---- Declared access-list building blocks -----------------------------------
 //
-// One name per axis is enough for every scenario (a script that reads Velocity
-// and writes Position uses `RVEL` in the read axis and `WPOS` in the write axis).
+// A name or two per axis is enough for every scenario (a script that reads
+// Velocity and writes Position uses `RVEL` in the read axis and `WPOS` in the
+// write axis; a world-wide name search reads the node marker and `Name`).
 // The list content is just names; the record axis it is placed in gives it its
 // read-vs-write meaning, so `RPOS` and `WPOS` share the one `[Position]` list.
 
 static N_POS: [AccessName; 1] = [access_name("Position")];
 static N_VEL: [AccessName; 1] = [access_name("Velocity")];
 static N_HP: [AccessName; 1] = [access_name("Health")];
-static N_NAME: [AccessName; 1] = [access_name("Name")];
+static N_NODE_NAME: [AccessName; 2] = [access_name("NodeMarker"), access_name("Name")];
 static N_CHILDREN: [AccessName; 1] = [access_name("Children")];
 static N_TIME: [AccessName; 1] = [access_name("Time")];
 
@@ -112,7 +113,7 @@ pub(super) static RPOS: AccessList = access_list(&N_POS);
 pub(super) static WPOS: AccessList = access_list(&N_POS);
 pub(super) static RVEL: AccessList = access_list(&N_VEL);
 pub(super) static WHP: AccessList = access_list(&N_HP);
-pub(super) static RNAME: AccessList = access_list(&N_NAME);
+pub(super) static RNODENAME: AccessList = access_list(&N_NODE_NAME);
 pub(super) static RCHILDREN: AccessList = access_list(&N_CHILDREN);
 pub(super) static RTIME: AccessList = access_list(&N_TIME);
 /// The empty axis (`E`): a script that declares nothing on this axis.
@@ -168,6 +169,7 @@ fn prepare_world(registry: &mut NativeScriptRegistry) -> World {
     world.register_component::<Name>("Name");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
+    crate::test_support::register_node_marker(&mut world);
     let mut time = Time::new();
     let time_state = TimeState::of_mut(&mut time);
     time_state.set_delta_secs(0.5);

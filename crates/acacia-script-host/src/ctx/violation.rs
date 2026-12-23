@@ -57,6 +57,13 @@ pub(super) const INSTANTIATE_GUIDANCE: &str = "`instantiate` reserves a fresh en
     run exclusively even for a declared script), or make this script exclusive by \
     removing its `#[script(access(..))]`.";
 
+/// Guidance appended to the `Events::send` structural violation.
+pub(super) const EVENT_SEND_GUIDANCE: &str = "`Events::send` writes an event queue that \
+    other declared scripts may be reading concurrently, and there is no `event_write` \
+    access clause to serialize it. Send from a world-exclusive lifecycle callback \
+    (`awake` / `on_enable` / `on_disable` / `on_destroy`, or any `on_application_*` \
+    callback), or make this script exclusive by removing its `#[script(access(..))]`.";
+
 /// Guidance appended to the `ui_document` structural violation.
 #[cfg(feature = "ui")]
 pub(super) const UI_DOCUMENT_GUIDANCE: &str = "`ui_document` reads mounted UI element \

@@ -3065,9 +3065,18 @@ acacia-ecs	Acacia.Engine	method	Transform3D	identity	assoc	script
 acacia-ecs	Acacia.Engine	method	Transform3D	local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	local_rotation	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	local_scale	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	look_at	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	move_local	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	move_world	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	rotate_local	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	rotate_world	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	set_local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	set_local_rotation	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	set_local_scale	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	set_world_pose	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	set_world_position	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	set_world_rotation	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	set_world_scale	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	to_world	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	with_local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	with_local_rotation	self	script
@@ -3079,10 +3088,17 @@ acacia-ecs	Acacia.Engine	method	WorldTransform2D	position	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	rotation	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	scale	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	combined_with_local	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	forward	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	identity	assoc	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	inverse_transform_direction	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	inverse_transform_point	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	position	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	right	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	rotation	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	scale	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	transform_direction	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	transform_point	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	up	self	script
 acacia-ecs	Acacia.Engine	struct	CollisionFilter		pub_fields=membership,mask	script
 acacia-ecs	Acacia.Engine	struct	ComponentClone			script
 acacia-ecs	Acacia.Engine	struct	TagId			script
@@ -8248,6 +8264,8 @@ acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_fixed_update	assoc	scrip
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	seconds	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	until	assoc	script
+acacia-script-rs	Acacia.Engine	method	Events	read	ctx	script
+acacia-script-rs	Acacia.Engine	method	Events	send	ctx	script
 acacia-script-rs	Acacia.Engine	method	FixedUpdate	fixed_update	trait	script
 acacia-script-rs	Acacia.Engine	method	LateUpdate	late_update	trait	script
 acacia-script-rs	Acacia.Engine	method	NodePath	is_self	self	script
@@ -8300,8 +8318,6 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy_delayed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	elapsed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	entity	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	events	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	find_by_name	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	fixed_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_mut	self|fallible	script
@@ -8309,7 +8325,6 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_node	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_node_on	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_on	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_on_mut	self|fallible	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_world_node	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	has	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	instantiate	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	is_alive	self	script
@@ -8328,7 +8343,6 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_component_enabled	self	scrip
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_enabled	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_parent	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_script_enabled	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	spawn_node	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	start_behavior	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_document	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_listener	self	script
@@ -8359,9 +8373,15 @@ acacia-script-rs	Acacia.Engine	method	Time	total_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_delta_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Time	unscaled_total_secs	self	script
 acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
+acacia-script-rs	Acacia.Engine	method	World	find_by_name	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	World	find_tags	ctx	script
+acacia-script-rs	Acacia.Engine	method	World	get_node	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	World	roots	ctx	script
+acacia-script-rs	Acacia.Engine	method	World	spawn	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	struct	AssetHandle			script
 acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
+acacia-script-rs	Acacia.Engine	struct	Events			script
 acacia-script-rs	Acacia.Engine	struct	NodeAsset			script
 acacia-script-rs	Acacia.Engine	struct	NodePath			script
 acacia-script-rs	Acacia.Engine	struct	NodeRef			script
@@ -8371,6 +8391,7 @@ acacia-script-rs	Acacia.Engine	struct	ProfilerScope			script
 acacia-script-rs	Acacia.Engine	struct	SaveSystem			script
 acacia-script-rs	Acacia.Engine	struct	ScriptCtx			script
 acacia-script-rs	Acacia.Engine	struct	Time			script
+acacia-script-rs	Acacia.Engine	struct	World			script
 acacia-script-rs	Acacia.Engine	trait	Awake			script
 acacia-script-rs	Acacia.Engine	trait	Behavior			script
 acacia-script-rs	Acacia.Engine	trait	FixedUpdate			script

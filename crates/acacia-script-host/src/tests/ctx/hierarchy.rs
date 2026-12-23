@@ -2,7 +2,7 @@ use super::*;
 use crate::{mask::Callback, reference::NodePath};
 use acacia_ecs::Access;
 
-// ---- Hierarchy: parent / children / find_by_name / is_alive -------------------
+// ---- Hierarchy: parent / children / is_alive -------------------
 
 #[test]
 fn hierarchy_parent_children_find_and_is_alive() {
@@ -16,6 +16,7 @@ fn hierarchy_parent_children_find_and_is_alive() {
     world.add_component(child_a, Name("childA".to_string()));
     world.set_parent(child_a, root);
     world.set_parent(child_b, root);
+    crate::test_support::mark_nodes(&mut world, &[root, child_a, child_b]);
 
     let doomed = world.spawn();
     world.despawn(doomed);
@@ -31,41 +32,17 @@ fn hierarchy_parent_children_find_and_is_alive() {
     assert!(kids.contains(&child_a) && kids.contains(&child_b));
     assert!(ctx.children(child_a).is_empty());
 
-    assert_eq!(ctx.find_by_name("childA", ActivityPolicy::Active), Some(child_a));
-    assert_eq!(ctx.find_by_name("nope", ActivityPolicy::Active), None);
+    assert_eq!(
+        crate::ctx::World::find_by_name(&ctx, "childA", ActivityPolicy::Active),
+        Some(child_a)
+    );
+    assert_eq!(
+        crate::ctx::World::find_by_name(&ctx, "nope", ActivityPolicy::Active),
+        None
+    );
 
     assert!(ctx.is_alive(root));
     assert!(!ctx.is_alive(doomed));
-}
-
-#[test]
-fn find_node_skips_inactive_nodes_unless_included() {
-    let mut world = World::new();
-    register_hierarchy(&mut world);
-    world.register_component::<Name>("Name");
-
-    let root = world.spawn();
-    let hidden = world.spawn();
-    let shown = world.spawn();
-    let parent = world.spawn();
-    let child = world.spawn();
-    world.add_component(hidden, Name("beacon".to_string()));
-    world.add_component(shown, Name("beacon".to_string()));
-    world.add_component(child, Name("child".to_string()));
-    world.set_parent(child, parent);
-    world.set_active(hidden, false);
-    world.set_active(parent, false);
-
-    let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-
-    assert_eq!(ctx.find_by_name("beacon", ActivityPolicy::Active), Some(shown));
-    assert_eq!(
-        ctx.find_by_name("beacon", ActivityPolicy::IncludeInactive),
-        Some(hidden)
-    );
-    assert_eq!(ctx.find_by_name("child", ActivityPolicy::Active), None);
-    assert_eq!(ctx.find_by_name("child", ActivityPolicy::IncludeInactive), Some(child));
 }
 
 // ---- Structural commands: set_parent (deferred) ----------------------------
@@ -144,43 +121,6 @@ fn get_node_and_get_node_on_resolve_relative_paths_and_self() {
 }
 
 #[test]
-fn get_world_node_resolves_absolute_paths_from_roots_and_rejects_self() {
-    let mut world = World::new();
-    register_hierarchy(&mut world);
-    world.register_component::<Name>("Name");
-
-    let root = world.spawn();
-    let child = world.spawn();
-    let leaf = world.spawn();
-    let non_root_same_name = world.spawn();
-
-    world.add_component(root, Name("WorldRoot".to_string()));
-    world.add_component(child, Name("Arm".to_string()));
-    world.add_component(leaf, Name("Hand".to_string()));
-    world.add_component(non_root_same_name, Name("OnlyChild".to_string()));
-    world.set_parent(child, root);
-    world.set_parent(leaf, child);
-    world.set_parent(non_root_same_name, root);
-
-    let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(leaf, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-
-    assert_eq!(ctx.get_world_node(&NodePath::THIS), None);
-    assert_eq!(ctx.get_world_node(&NodePath::new("WorldRoot").unwrap()), Some(root));
-    assert_eq!(
-        ctx.get_world_node(&NodePath::new("WorldRoot/Arm").unwrap()),
-        Some(child)
-    );
-    assert_eq!(
-        ctx.get_world_node(&NodePath::new("WorldRoot/Arm/Hand").unwrap()),
-        Some(leaf)
-    );
-    assert_eq!(ctx.get_world_node(&NodePath::new("OnlyChild").unwrap()), None);
-    assert_eq!(ctx.get_world_node(&NodePath::new("WorldRoot/Missing").unwrap()), None);
-    assert_eq!(ctx.get_world_node(&NodePath::new("MissingRoot").unwrap()), None);
-}
-
-#[test]
 fn node_path_lookups_work_under_declared_access() {
     let mut world = World::new();
     register_hierarchy(&mut world);
@@ -193,8 +133,10 @@ fn node_path_lookups_work_under_declared_access() {
     world.add_component(root, Name("Root".to_string()));
     world.add_component(child, Name("Child".to_string()));
     world.set_parent(child, root);
+    let marker_id = crate::test_support::mark_nodes(&mut world, &[root, child]);
 
     let mut access = Access::new();
+    access.add_component_read(marker_id);
     access.add_component_read(name_id);
     access.add_component_read(parent_id);
     access.add_component_read(children_id);
@@ -215,5 +157,8 @@ fn node_path_lookups_work_under_declared_access() {
     assert_eq!(ctx.get_node(&NodePath::THIS), Some(root));
     assert_eq!(ctx.get_node(&NodePath::new("Child").unwrap()), Some(child));
     assert_eq!(ctx.get_node_on(root, &NodePath::new("Child").unwrap()), Some(child));
-    assert_eq!(ctx.get_world_node(&NodePath::new("Root/Child").unwrap()), Some(child));
+    assert_eq!(
+        crate::ctx::World::get_node(&ctx, &NodePath::new("Root/Child").unwrap()),
+        Some(child)
+    );
 }

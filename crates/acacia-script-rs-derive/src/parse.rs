@@ -36,7 +36,7 @@ pub struct AccessLists {
     pub resource_reads: Vec<ClaimedName>,
     pub resource_writes: Vec<ClaimedName>,
     /// Event streams the script reads. There is no `event_write` axis: a script
-    /// observes engine events, it does not publish them.
+    /// publishes with `Events::send` only from world-exclusive callbacks.
     pub event_reads: Vec<ClaimedName>,
 }
 

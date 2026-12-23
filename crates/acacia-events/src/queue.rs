@@ -717,7 +717,7 @@ impl ArenaSliceTarget for [core::mem::MaybeUninit<u8>] {
 }
 
 /// Owned, self-contained ECS event projected from [`EngineEventQueue`] for Rust scripts
-/// (`cx.events::<EngineEvent>()`).
+/// (`Events::read::<EngineEvent>(cx)`).
 #[cfg(feature = "ecs")]
 #[derive(Clone, Debug, PartialEq)]
 pub struct EngineEvent {

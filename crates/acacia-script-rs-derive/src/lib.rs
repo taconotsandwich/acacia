@@ -26,7 +26,7 @@
 //!   event_read(F)))]` and emits the name lists into the record (host-side
 //!   resolution happens at registration; all-empty is today's default: an
 //!   *exclusive* script). `event_read` has no `event_write` counterpart - a
-//!   script observes engine events, it does not publish them.
+//!   script publishes with `Events::send` only from world-exclusive callbacks.
 //! - Accepts `#[script(requires(A, B))]`, the scripts and engine components the
 //!   script needs on its entity, and records each type's component name.
 //!   Attaching the script adds whichever of them the entity lacks, with their

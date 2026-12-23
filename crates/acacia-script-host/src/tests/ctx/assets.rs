@@ -192,7 +192,7 @@ mod with_the_asset_stack {
             let by_key = ctx.load_asset::<crate::ctx::NodeAsset>("project://actor").unwrap();
             assert_eq!(by_key.asset_ref(), AssetRef::<crate::ctx::NodeAsset>::new(id));
             drop(by_key);
-            ctx.spawn_node(&asset, crate::ctx::SpawnOptions::default()).unwrap()
+            crate::ctx::World::spawn(&mut ctx, &asset, crate::ctx::SpawnOptions::default()).unwrap()
         };
         assert_eq!(tabled(id), 0);
         assert!(scope.world().is_reserved_entity(root));

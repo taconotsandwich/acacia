@@ -57,8 +57,7 @@ impl DeserializeFields for Prober {
 impl Update for Prober {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let alive = cx.is_alive(cx.entity());
-        let other = cx
-            .find_by_name("other", ActivityPolicy::Active)
+        let other = crate::ctx::World::find_by_name(cx, "other", ActivityPolicy::Active)
             .expect("the fixture names the other node");
         let bumped = match cx.get_on_mut::<Bump>(other) {
             Some(bump) => {
@@ -97,6 +96,7 @@ fn invoke_callback_writes_the_instance_under_the_shared_provenance_of_the_contex
     let other = world.spawn();
     world.add_component(other, Name("other".into()));
     world.add_component(other, Bump(0));
+    crate::test_support::mark_nodes(&mut world, &[other]);
     let entity = world.spawn();
     attach_default::<Prober>(&mut world, entity, cid);
     let timing = FrameTiming {

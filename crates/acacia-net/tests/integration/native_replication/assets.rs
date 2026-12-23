@@ -134,9 +134,9 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
         let asset = ctx
             .load_asset_by_id::<acacia_script_host::ctx::NodeAsset>(asset_id)
             .unwrap();
-        let root = ctx
-            .spawn_node(&asset, acacia_script_host::ctx::SpawnOptions::default())
-            .unwrap();
+        let root =
+            acacia_script_host::ctx::World::spawn(&mut ctx, &asset, acacia_script_host::ctx::SpawnOptions::default())
+                .unwrap();
         assert!(ctx.network_identity(root).is_none());
         ctx.set_network_owner(root, Some(PEER)).unwrap();
         root

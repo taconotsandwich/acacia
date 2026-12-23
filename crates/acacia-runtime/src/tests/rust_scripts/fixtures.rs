@@ -21,6 +21,8 @@ use acacia_app::Time;
 use acacia_physics3d::Rigidbody3D;
 #[cfg(feature = "acacia-physics3d")]
 use acacia_physics3d::events::CollisionEvent3D;
+#[cfg(feature = "acacia-physics3d")]
+use acacia_script_rs::script::Events;
 use acacia_script_rs::script::{NodeRef, OnDestroy, ScriptCtx, Update, data, script};
 
 /// The fixture identities, as the derives spell them: `<crate>::<Type>`.
@@ -307,7 +309,7 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
     let me = cx.entity();
     let mut hits = 0usize;
     let mut contacts = 0usize;
-    for event in cx.events::<CollisionEvent3D>().iter() {
+    for event in Events::read::<CollisionEvent3D>(cx).iter() {
         if event.entity_a != me && event.entity_b != me {
             continue;
         }

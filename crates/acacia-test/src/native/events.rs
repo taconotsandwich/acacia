@@ -1,7 +1,7 @@
 use std::{cell::RefCell, fmt::Debug, rc::Rc};
 
 use acacia_ecs::Event;
-use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::ctx::{Events, ScriptCtx};
 
 use super::Expect;
 use crate::TestFailure;
@@ -73,7 +73,7 @@ impl<E: Event + Clone> CaptureEvents for EventProbe<E> {
         }
         state
             .entries
-            .extend(cx.events::<E>().iter().cloned().map(|value| ObservedEvent {
+            .extend(Events::read::<E>(cx).iter().cloned().map(|value| ObservedEvent {
                 value,
                 frame,
                 fixed_tick,

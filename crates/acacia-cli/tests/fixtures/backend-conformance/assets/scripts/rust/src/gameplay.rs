@@ -5,7 +5,7 @@ use acacia::networking::{
     network_methods, ConnectionId, NetSession, NetworkInterest, NetworkScriptExt,
     NetworkVisibility, RpcContext, RpcPhase,
 };
-use acacia::script::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions};
+use acacia::script::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions, World};
 
 #[script(network_contract = "Acacia.Conformance.Actor")]
 #[derive(Clone, Default)]
@@ -120,9 +120,7 @@ impl Gameplay {
             if self.actors.contains_key(&peer) || !cx.network_peer_ready(peer) {
                 continue;
             }
-            let actor = cx
-                .spawn_node(asset, SpawnOptions::default())
-                .expect("spawn actor");
+            let actor = World::spawn(cx, asset, SpawnOptions::default()).expect("spawn actor");
             cx.set_network_owner(actor, Some(peer))
                 .expect("assign actor");
             cx.track(actor, Default::default(), NetworkVisibility::Always)

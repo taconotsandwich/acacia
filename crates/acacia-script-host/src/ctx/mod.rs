@@ -16,14 +16,14 @@
 //!   resolved through the host's resource-name seam (see [`ResourceIds`]). Input,
 //!   audio, time, ... are plain resources reached through these two generics;
 //!   there are no domain service methods.
-//! - **Events** ([`events`]): generic [`events`](ScriptCtx::events), a typed
-//!   *read* of one engine event stream - collisions, triggers, and whatever else
-//!   the host exposes. Polled from inside an ordinary callback rather than
-//!   delivered through a callback of its own, so the lifecycle stays the eight
-//!   the C# model has.
+//! - **Events** ([`events`]): [`Events::read`], a typed read of one engine
+//!   event stream - collisions, triggers, and whatever else the host exposes -
+//!   and [`Events::send`], a publish into the same ECS queue. Polled from
+//!   inside an ordinary callback rather than delivered through a callback of
+//!   its own, so the lifecycle stays the eight the C# model has.
 //! - **Hierarchy** ([`hierarchy`]): [`parent`](ScriptCtx::parent),
-//!   [`children`](ScriptCtx::children), [`find_by_name`](ScriptCtx::find_by_name),
-//!   [`is_alive`](ScriptCtx::is_alive).
+//!   [`children`](ScriptCtx::children), [`is_alive`](ScriptCtx::is_alive);
+//!   world-wide node queries ([`world`]) through [`World`].
 //! - **Structural commands** ([`commands`]): [`instantiate`](ScriptCtx::instantiate),
 //!   [`set_parent`](ScriptCtx::set_parent), [`destroy`](ScriptCtx::destroy),
 //!   [`destroy_delayed`](ScriptCtx::destroy_delayed),
@@ -53,6 +53,7 @@ mod persistence;
 mod resolve;
 mod resources;
 mod violation;
+mod world;
 
 #[cfg(test)]
 #[path = "../tests/ctx/mod.rs"]
@@ -61,7 +62,7 @@ mod tests;
 use core::cell::Cell;
 
 use acacia_ecs::{
-    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentRowMut, ComponentTypeId, Entity, Resource, World,
+    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentRowMut, ComponentTypeId, Entity, Resource,
     WorldAccess,
 };
 
@@ -73,7 +74,7 @@ use violation::INSTANTIATE_GUIDANCE;
 
 pub use assets::{AssetError, AssetHandle, AssetSeam, DataError, NodeAsset, SpawnOptions, SpawnPlacement};
 pub use commands::CommandSeam;
-pub use events::EventStream;
+pub use events::{EventStream, Events};
 pub use persistence::{
     AutoSaveConfig, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,
     PersistenceRegistry, PersistenceSeam, PersistenceStore, PersistenceTypeSchema, RawAutoSaveConfig,
@@ -82,6 +83,7 @@ pub use persistence::{
     register_persistence_seam,
 };
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
+pub use world::World;
 
 /// Context passed by reference into every lifecycle callback.
 ///
@@ -323,7 +325,7 @@ impl<'w> ScriptCtx<'w> {
     /// the callback's duration, and the declared arm's scheduler keeps the
     /// world alive across the dispatch, but neither hands this context a unique
     /// borrow.
-    fn world_ref(&self) -> &'w World {
+    fn world_ref(&self) -> &'w acacia_ecs::World {
         match self.world {
             CtxWorld::Exclusive(world) => world.world(),
             CtxWorld::Declared(view) => view.world.world(),

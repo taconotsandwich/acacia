@@ -1,4 +1,5 @@
-//! Typed reads of engine event streams, through the host's event-name seam.
+//! Typed reads and sends of engine event streams, through the host's
+//! event-name seam.
 //!
 //! # Polled, not pushed
 //!
@@ -8,7 +9,7 @@
 //! ```ignore
 //! impl Update for Bumper {
 //!     fn update(&mut self, cx: &mut ScriptCtx) {
-//!         for hit in cx.events::<CollisionEvent3D>().iter() {
+//!         for hit in Events::read::<CollisionEvent3D>(cx).iter() {
 //!             if hit.involves(cx.entity()) {
 //!                 self.bumps += 1;
 //!             }
@@ -30,10 +31,11 @@
 //!
 //! Event queues are keyed by `core::any::TypeId`, and the engine keeps no event
 //! *name* registry, so nothing but the seam says which streams a script may
-//! observe. Reads therefore go through the same kind of allowlist resources use
-//! ([`EventIds`](super::EventIds)): `E`'s canonical name has to resolve, and a
-//! declared script's `event_read` clause is checked against the *host* id that
-//! resolution issued, before the queue is touched at all.
+//! observe or publish. Reads and sends therefore go through the same kind of
+//! allowlist resources use ([`EventIds`](super::EventIds)): `E`'s canonical name
+//! has to resolve, and a declared script's `event_read` clause is checked
+//! against the *host* id that resolution issued, before the queue is touched at
+//! all.
 //!
 //! # A borrow, not an address
 //!
@@ -51,14 +53,24 @@
 //! read does not drain, so two scripts (or a script and an engine system) reading
 //! the same stream both see the whole batch - nobody can consume an event out
 //! from under anybody else.
+//!
+//! # Sending
+//!
+//! [`Events::send`] writes into the same ECS queue an engine system's
+//! `EventWriter` does, so the event is read by scripts and systems alike after
+//! the next buffer swap. There is no `event_write` access axis: a send is an
+//! unscheduled write to a queue other declared scripts may be reading
+//! concurrently, so a declared script sends only from its exclusive lifecycle
+//! callbacks.
 
 use core::ops::Deref;
 use core::slice::Iter;
 
 use acacia_ecs::{Borrow, Event};
 
-use crate::access::{event_name, read_event_stream};
+use crate::access::{event_name, read_event_stream, send_event};
 
+use super::violation::EVENT_SEND_GUIDANCE;
 use super::{CtxWorld, ScriptCtx};
 
 /// The batch of `E`s a script sees this frame, held as the stream's live read
@@ -86,7 +98,11 @@ impl<'a, E> IntoIterator for &'a EventStream<'_, E> {
     }
 }
 
-impl ScriptCtx<'_> {
+/// Engine event streams as a script reaches them: [`read`](Self::read) this
+/// frame's batch and [`send`](Self::send) into next frame's.
+pub struct Events;
+
+impl Events {
     /// The event stream for `E` this frame, oldest first. Empty when nothing was
     /// published, when the world has no queue for `E`, or when the host has not
     /// exposed `E` to scripts at all.
@@ -98,15 +114,33 @@ impl ScriptCtx<'_> {
     ///
     /// In a declared-access script, `E` must be declared `event_read`; otherwise
     /// this panics crudely.
-    pub fn events<E: Event>(&self) -> EventStream<'_, E> {
-        let Some(accessor) = self.seams().events().resolve::<E>() else {
+    pub fn read<'a, E: Event>(ctx: &'a ScriptCtx<'_>) -> EventStream<'a, E> {
+        let Some(accessor) = ctx.seams().events().resolve::<E>() else {
             return EventStream(None);
         };
-        if let CtxWorld::Declared(view) = self.world {
+        if let CtxWorld::Declared(view) = ctx.world {
             // The gate compares the *host* id the seam issued against the
             // resolved `Access`, which is keyed by host ids too.
             view.require_event_read(accessor.type_id(), event_name::<E>());
         }
-        EventStream(read_event_stream::<E>(self.world_access()))
+        EventStream(read_event_stream::<E>(ctx.world_access()))
+    }
+
+    /// Publish `event` on `E`'s stream, readable by every script and system
+    /// after the next frame's buffer swap. Answers whether the event was
+    /// queued: `false` when the host has not exposed `E` to scripts or the world
+    /// has no queue for it.
+    ///
+    /// Sending needs world-exclusive script access: a declared-access script
+    /// sends from its exclusive lifecycle callbacks, and a send from its
+    /// parallel callbacks raises the designed structural violation.
+    pub fn send<E: Event>(ctx: &mut ScriptCtx<'_>, event: E) -> bool {
+        if ctx.seams().events().resolve::<E>().is_none() {
+            return false;
+        }
+        if let Some(view) = ctx.declared_view() {
+            view.structural_violation("Events::send", EVENT_SEND_GUIDANCE);
+        }
+        send_event(ctx.world_access(), event)
     }
 }

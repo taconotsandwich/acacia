@@ -44,6 +44,7 @@ mod persistence;
 mod resources;
 mod scoped_borrows;
 mod violation_diagnostics;
+mod world;
 
 // ---- Fixtures --------------------------------------------------------------
 
