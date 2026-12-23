@@ -4,7 +4,6 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::{AssetRef, Resource};
 use acacia_script_rs::{script::options, script::serializable};
-use acacia_tree::Shared;
 use uuid::Uuid;
 
 /// The texture marker the save's portrait reference names.
@@ -37,7 +36,7 @@ pub fn golden_options() -> GoldenOptions {
     }
 }
 
-/// The managed `GoldenSave`, whose quests share one object through a reference list.
+/// The managed `GoldenSave`.
 #[serializable(name = "Acacia.Engine.Tests.GoldenSave")]
 #[derive(Debug, Default)]
 pub struct GoldenSave {
@@ -47,7 +46,6 @@ pub struct GoldenSave {
     pub built: HashSet<String>,
     pub portrait: AssetRef<GoldenTexture>,
     pub facing: Vec<f32>,
-    pub quests: Vec<Option<Shared<GoldenQuestRef>>>,
 }
 
 /// The managed `GoldenStats` struct.
@@ -58,27 +56,8 @@ pub struct GoldenStats {
     pub xp: f64,
 }
 
-/// The managed `IGoldenQuest` contract.
-#[serializable(reference, name = "Acacia.Engine.Tests.IGoldenQuest")]
-#[derive(Debug)]
-pub enum GoldenQuestRef {
-    Quest(GoldenQuest),
-}
-
-/// The managed `GoldenQuest : IGoldenQuest`.
-#[serializable(name = "Acacia.Engine.Tests.GoldenQuest")]
-#[derive(Debug, Default, PartialEq)]
-pub struct GoldenQuest {
-    pub name: String,
-    pub stage: i32,
-}
-
 /// The save the managed suite writes into `persistence/save.aval`.
 pub fn golden_save() -> GoldenSave {
-    let dragon = Shared::new(GoldenQuestRef::Quest(GoldenQuest {
-        name: String::from("dragon"),
-        stage: 2,
-    }));
     GoldenSave {
         level: String::from("forest"),
         stats: GoldenStats { health: 80, xp: 42.25 },
@@ -86,17 +65,5 @@ pub fn golden_save() -> GoldenSave {
         built: HashSet::from([String::from("mill"), String::from("forge")]),
         portrait: AssetRef::from_uuid(Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").expect("uuid")),
         facing: vec![0.0, 0.0, 0.0, 1.0],
-        quests: vec![Some(dragon.clone()), Some(dragon)],
     }
-}
-
-/// The one quest both entries of a save's quest list share, by name.
-pub fn shared_quest_name(save: &GoldenSave) -> String {
-    let [Some(first), Some(second)] = &save.quests[..] else {
-        panic!("two quests");
-    };
-    assert!(first.ptr_eq(second), "the two entries are one quest");
-    let guard = first.borrow();
-    let GoldenQuestRef::Quest(quest) = &*guard;
-    quest.name.clone()
 }

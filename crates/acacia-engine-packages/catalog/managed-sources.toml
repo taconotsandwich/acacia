@@ -3683,10 +3683,8 @@ requirements = [["acacia-persistence"], ["acacia-rendering"]]
 files = [
   "PersistenceTests.cs",
   "GoldenOptions.cs",
-  "GoldenQuest.cs",
   "GoldenSave.cs",
   "GoldenStats.cs",
-  "IGoldenQuest.cs",
   "SerializationGoldenTests.Persistence.cs",
 ]
 

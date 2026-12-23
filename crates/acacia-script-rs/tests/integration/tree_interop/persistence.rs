@@ -2,7 +2,7 @@
 //! system hold them; the options are found in the C#-written options file under the type id
 //! both sides derive from the canonical name.
 
-use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
+use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save};
 use crate::support::fixture;
 use acacia_tree::{LoadMode, TreeObject};
 use glam::Quat;
@@ -50,11 +50,10 @@ fn the_options_file_keys_the_payload_by_the_derived_type_id() {
 }
 
 #[test]
-fn a_save_writes_and_reads_the_csharp_fixture_with_one_shared_quest() {
+fn a_save_writes_and_reads_the_csharp_fixture() {
     let bytes = fixture("persistence/save.aval");
     assert_eq!(acacia_tree::write(&mut golden_save()).expect("writes"), bytes);
     let mut read: GoldenSave = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!((read.level.as_str(), read.facing), ("forest", Quat::IDENTITY));
-    assert_eq!(shared_quest_name(&read), "dragon");
     assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }

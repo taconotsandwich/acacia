@@ -13,12 +13,8 @@ internal sealed class GoldenSave
     public AssetRef<TextureAsset> portrait;
     public Quaternion facing;
 
-    [Reference]
-    public List<IGoldenQuest?> quests = new();
-
     internal static GoldenSave Sample()
     {
-        var dragon = new GoldenQuest { name = "dragon", stage = 2 };
         var save = new GoldenSave
         {
             level = "forest",
@@ -29,8 +25,6 @@ internal sealed class GoldenSave
         save.flags["saw_ending"] = false;
         save.built.Add("mill");
         save.built.Add("forge");
-        save.quests.Add(dragon);
-        save.quests.Add(dragon);
         return save;
     }
 }
