@@ -6,10 +6,13 @@
 //! `NativeActivity`. iOS Simulator builds the generated Xcode project, installs
 //! the `.app` with `simctl`, and launches it. Web serves the generated browser
 //! bundle on localhost. Desktop targets launch the packaged application.
+//!
+//! `acacia run --plan` launches every game process of a Play plan together.
 
+use std::io;
 use std::net::SocketAddr;
-use std::path::Path;
-use std::process::{Child, Command};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -20,6 +23,8 @@ use acacia_asset::RuntimeRole;
 use acacia_build::{BuildError, BuildOptions, BuildPaths, EnvOverrides, cmd_build_with_options};
 use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_inspection::{ENV_INSPECT_TOKEN, InspectToken, parse_inspect_arg};
+use acacia_process_supervisor::{ProcessContainment, ProcessSpawnError, child_has_exited};
+use acacia_project::manifest::ProjectManifest;
 use wait_timeout::ChildExt;
 
 use crate::error::RunError;
@@ -27,6 +32,7 @@ use crate::error::RunError;
 mod android;
 mod desktop;
 mod ios;
+mod plan;
 mod web;
 mod web_relay;
 
@@ -38,8 +44,9 @@ use ios::{SimctlDevice, parse_simctl_devices};
 /// How long a run waits for its app before it looks at its cancellation again.
 const CANCELLATION_POLL: Duration = Duration::from_millis(100);
 
-/// How long a cancelled run leaves its server to end by itself. The Ctrl-C of a
-/// terminal reaches the server as well, which then shuts down in order.
+/// How long a run that ends leaves its server to end by itself. The Ctrl-C of a
+/// terminal reaches the server of a server run as well, and the servers of a
+/// plan are asked to stop, so that each shuts down in order.
 const SERVER_SHUTDOWN: Duration = Duration::from_secs(5);
 
 /// How `cmd_run` launches what it built.
@@ -123,6 +130,43 @@ pub fn cmd_run_server(
     inspect: Option<&str>,
     cancellation: Arc<AtomicBool>,
 ) -> Result<(), RunError> {
+    let executable = build_server(project_dir, profile, target, overrides, &cancellation)?;
+    run_server_executable(&executable, inspect, &cancellation)
+}
+
+/// Run every instance of the project's Play plan `plan` until the plan ends,
+/// each as a process of its own on this host, which `target` names.
+pub fn cmd_run_plan(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    plan: &str,
+    overrides: EnvOverrides,
+    smoke_seconds: Option<u64>,
+    cancellation: Arc<AtomicBool>,
+) -> Result<(), RunError> {
+    let smoke = smoke_duration(smoke_seconds)?;
+    let plan = plan::resolve_plan(&ProjectManifest::load(project_dir)?, plan)?;
+    let launches = plan::build_roles(&plan, |role| match role {
+        RuntimeRole::Client => desktop::build_player(project_dir, profile, target, &cancellation),
+        RuntimeRole::Server => build_server(project_dir, profile, target, overrides.clone(), &cancellation),
+    })?;
+    let output = plan::supervisor::Output {
+        stdout: &mut io::stdout(),
+        stderr: &mut io::stderr(),
+    };
+    plan::supervisor::supervise(&launches, smoke, &cancellation, SERVER_SHUTDOWN, output)
+}
+
+/// Build the server of `target`, until the run is cancelled, and find its
+/// executable. A target this host cannot run fails before the build.
+fn build_server(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    overrides: EnvOverrides,
+    cancellation: &Arc<AtomicBool>,
+) -> Result<PathBuf, RunError> {
     if !target.supports_server_build() {
         return Err(RunError::ServerUnsupportedTarget { target });
     }
@@ -139,14 +183,13 @@ pub fn cmd_run_server(
 
     let options = BuildOptions {
         overrides,
-        cancellation: Some(Arc::clone(&cancellation)),
+        cancellation: Some(Arc::clone(cancellation)),
         ..Default::default()
     };
     let paths = cmd_build_with_options(project_dir, profile, target, RuntimeRole::Server, options)?;
-    let executable = paths
+    paths
         .linked_executable()
-        .ok_or(RunError::ServerExecutableUnavailable { target })?;
-    run_server_executable(&executable, inspect, &cancellation)
+        .ok_or(RunError::ServerExecutableUnavailable { target })
 }
 
 fn run_server_executable(executable: &Path, inspect: Option<&str>, cancellation: &AtomicBool) -> Result<(), RunError> {
@@ -206,6 +249,38 @@ fn build_client(
         ..Default::default()
     };
     cmd_build_with_options(project_dir, profile, target, RuntimeRole::Client, options)
+}
+
+/// A game process that does not outlive the run: dropping it ends it and its
+/// descendants.
+struct RunningProcess {
+    child: Child,
+    containment: ProcessContainment,
+}
+
+impl RunningProcess {
+    fn spawn(command: &mut Command) -> Result<Self, ProcessSpawnError> {
+        let (child, containment) = ProcessContainment::spawn(command)?;
+        Ok(Self { child, containment })
+    }
+
+    /// The status of the process once it ended, and its descendants with it.
+    fn exit_status(&mut self) -> io::Result<Option<ExitStatus>> {
+        if !child_has_exited(&mut self.child)? {
+            return Ok(None);
+        }
+        // Until the process is reaped, its id names no group but its own.
+        self.containment.terminate()?;
+        self.child.wait().map(Some)
+    }
+}
+
+impl Drop for RunningProcess {
+    fn drop(&mut self) {
+        let _ = self.containment.terminate();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
 }
 
 fn check_cancellation(cancellation: &AtomicBool) -> Result<(), RunError> {

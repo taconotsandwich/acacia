@@ -5093,6 +5093,7 @@ dependencies = [
 name = "acacia-run"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-asset",
  "acacia-build",
  "acacia-fs",

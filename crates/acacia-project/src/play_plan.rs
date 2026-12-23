@@ -5,7 +5,7 @@
 //! [[plans.versus.instance]]
 //! name = "server"
 //! role = "server"
-//! world = "worlds/arena.acacia"
+//! world = "assets/worlds/arena.acacia"
 //! essential = true
 //! launch = { "net.listen" = "quic://127.0.0.1:0", "net.quic.identity" = "dev" }
 //!

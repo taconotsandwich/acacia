@@ -137,6 +137,53 @@ fn a_cancelled_run_lets_its_server_shut_down_and_kills_one_that_does_not() {
     assert!(started.elapsed() < Duration::from_secs(30));
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn dropping_a_running_process_terminates_and_reaps_it() {
+    let _guard = lock_script_spawn_test();
+    let mut command = Command::new("sleep");
+    command.arg("30");
+    let process = RunningProcess::spawn(&mut command).unwrap();
+    let pid = process.child.id();
+    drop(process);
+
+    let still_present = Path::new(&format!("/proc/{pid}")).exists();
+    if still_present {
+        let _ = Command::new("kill").arg("-KILL").arg(pid.to_string()).status();
+    }
+    assert!(!still_present, "dropping a RunningProcess must terminate and reap it");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_running_process_ends_with_its_descendants_and_keeps_its_status() {
+    let _guard = lock_script_spawn_test();
+    let temp = tempfile::tempdir().unwrap();
+    let script = write_unix_script(
+        temp.path(),
+        "parent",
+        "sleep 30 &\necho $! > descendant.pending\nmv descendant.pending descendant\n\
+         while [ ! -e leave ]; do sleep 0.02; done\nexit 3",
+    );
+    let mut command = Command::new(script);
+    command.current_dir(temp.path());
+    let mut process = RunningProcess::spawn(&mut command).unwrap();
+    let descendant = temp.path().join("descendant");
+    wait_until(|| descendant.exists());
+    assert!(process.exit_status().unwrap().is_none());
+
+    std::fs::write(temp.path().join("leave"), "").unwrap();
+    let mut status = None;
+    wait_until(|| {
+        status = process.exit_status().unwrap();
+        status.is_some()
+    });
+
+    assert_eq!(status.unwrap().code(), Some(3));
+    let descendant = std::fs::read_to_string(descendant).unwrap().trim().parse().unwrap();
+    wait_until(|| !acacia_process_supervisor::process_is_running(descendant).unwrap());
+}
+
 #[test]
 fn a_cancelled_run_builds_nothing() {
     let project = tempfile::tempdir().unwrap();
@@ -153,6 +200,63 @@ fn a_cancelled_run_builds_nothing() {
     };
     assert_eq!(process.kind, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
     assert_eq!(std::fs::read_dir(project.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_plan_run_refuses_what_it_cannot_run_before_it_builds() {
+    let project = tempfile::tempdir().unwrap();
+    let run = |target, plan, smoke_seconds, cancellation| {
+        cmd_run_plan(
+            project.path(),
+            BuildProfile::Dev,
+            target,
+            plan,
+            EnvOverrides::default(),
+            smoke_seconds,
+            cancellation,
+        )
+        .unwrap_err()
+    };
+    let host = TargetPlatform::detect_host();
+    assert!(matches!(
+        run(host, "clients", Some(0), Arc::default()),
+        RunError::ZeroSmokeDuration
+    ));
+    assert!(matches!(
+        run(host, "clients", None, Arc::default()),
+        RunError::Manifest(acacia_project::manifest::ManifestError::NotFound(_))
+    ));
+
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = 'plans'\n[engine.packages]\nenabled = []\n\
+         [[plans.clients.instance]]\nname = 'client'\n\
+         [[plans.servers.instance]]\nname = 'server'\nrole = 'server'\n",
+    )
+    .unwrap();
+    assert!(matches!(
+        run(host, "duel", None, Arc::default()),
+        RunError::UnknownPlan { plan, existing } if plan == "duel" && existing == ["clients", "servers"]
+    ));
+    let foreign = [TargetPlatform::Windows, TargetPlatform::MacOS]
+        .into_iter()
+        .find(|target| !target.is_native_host())
+        .expect("a desktop target this host cannot run");
+    assert!(matches!(
+        run(foreign, "clients", None, Arc::default()),
+        RunError::DesktopHostMismatch { target, .. } if target == foreign
+    ));
+    assert!(matches!(
+        run(foreign, "servers", None, Arc::default()),
+        RunError::ServerHostMismatch { target, .. } if target == foreign
+    ));
+    for plan in ["clients", "servers"] {
+        let error = run(host, plan, None, Arc::new(AtomicBool::new(true)));
+        let RunError::Build(BuildError::Process(process)) = &error else {
+            panic!("{error}");
+        };
+        assert_eq!(process.kind, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
+    }
 }
 
 #[test]
@@ -234,6 +338,15 @@ fn resolve_java_home_never_returns_empty_path() {
 pub(crate) fn lock_script_spawn_test() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(unix)]
+pub(crate) fn wait_until(mut condition: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !condition() {
+        assert!(Instant::now() < deadline, "the condition never came true");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 #[cfg(unix)]

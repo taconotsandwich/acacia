@@ -1,5 +1,5 @@
 use super::*;
-use std::{path::PathBuf, sync::atomic::Ordering};
+use std::sync::atomic::Ordering;
 
 #[cfg(unix)]
 #[test]
@@ -59,25 +59,6 @@ fn a_cancelled_run_stops_its_player() {
         assert!(matches!(run.join().unwrap(), Err(RunError::Interrupted)));
         assert!(cancelled.elapsed() < Duration::from_secs(5));
     });
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn running_player_drop_terminates_and_reaps_child() {
-    let _guard = crate::run::tests::lock_script_spawn_test();
-    let mut command = Command::new("sleep");
-    command.arg("30");
-    let (child, containment) = ProcessContainment::spawn(&mut command).unwrap();
-    let pid = child.id();
-    let player = RunningPlayer { child, containment };
-    drop(player);
-
-    let proc_dir = PathBuf::from(format!("/proc/{pid}"));
-    let still_present = proc_dir.exists();
-    if still_present {
-        let _ = Command::new("kill").arg("-KILL").arg(pid.to_string()).status();
-    }
-    assert!(!still_present, "RunningPlayer drop must terminate and reap child");
 }
 
 #[test]

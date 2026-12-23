@@ -1,16 +1,15 @@
 use std::{
-    path::Path,
-    process::{Child, Command},
+    path::{Path, PathBuf},
+    process::Command,
     sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
 use acacia_build::{BuildProfile, TargetPlatform};
-use acacia_process_supervisor::ProcessContainment;
 use wait_timeout::ChildExt;
 
 use crate::error::RunError;
-use crate::run::{CANCELLATION_POLL, RunInspectConfig, build_client, check_cancellation};
+use crate::run::{CANCELLATION_POLL, RunInspectConfig, RunningProcess, build_client, check_cancellation};
 
 pub(super) fn run_desktop(
     project: &Path,
@@ -20,6 +19,18 @@ pub(super) fn run_desktop(
     inspect: Option<&RunInspectConfig>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
+    let executable = build_player(project, profile, target, cancellation)?;
+    run_executable(&executable, smoke, inspect, cancellation)
+}
+
+/// Build the player of `target`, until the run is cancelled, and find its
+/// executable. A target this host cannot run fails before the build.
+pub(super) fn build_player(
+    project: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    cancellation: &Arc<AtomicBool>,
+) -> Result<PathBuf, RunError> {
     if !target.is_native_host() {
         return Err(RunError::DesktopHostMismatch {
             target,
@@ -28,23 +39,7 @@ pub(super) fn run_desktop(
         });
     }
     let paths = build_client(project, profile, target, cancellation)?;
-    let executable = paths
-        .bundle_executable()
-        .ok_or(RunError::UnsupportedTarget { target })?;
-    run_executable(&executable, smoke, inspect, cancellation)
-}
-
-struct RunningPlayer {
-    child: Child,
-    containment: ProcessContainment,
-}
-
-impl Drop for RunningPlayer {
-    fn drop(&mut self) {
-        let _ = self.containment.terminate();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
+    paths.bundle_executable().ok_or(RunError::UnsupportedTarget { target })
 }
 
 fn run_executable(
@@ -67,8 +62,7 @@ fn run_executable(
             .env(acacia_inspection::ENV_INSPECT_TOKEN, inspect.token.to_hex());
     }
     eprintln!("running player: {}", executable.display());
-    let (child, containment) = ProcessContainment::spawn(&mut command)?;
-    let mut player = RunningPlayer { child, containment };
+    let mut player = RunningProcess::spawn(&mut command)?;
     let deadline = smoke.map(|duration| Instant::now() + duration);
     loop {
         check_cancellation(cancellation)?;
