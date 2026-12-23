@@ -64,7 +64,7 @@ public partial class NativePluginImportProbe : AcaciaScript, IAwake
         Sum = add(2, 3);
         GeneratedValue = TestPluginBindings.add(TestPluginBindings.get_value(), 1);
         ErrorRead = record_error() == -1
-            && PluginError.GetLastError("test_plugin") == "test-plugin failure"
+            && PluginError.ReadLastError() == "test-plugin failure"
             ? 1
             : 0;
 

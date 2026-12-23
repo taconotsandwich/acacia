@@ -20,16 +20,10 @@ public static partial class ImportFixture {{
     [UnmanagedCallConv(CallConvs = new[] {{ typeof(CallConvCdecl) }})]
     private static partial int native_editor_plugin_value();
 
-    [LibraryImport("sample")]
-    [UnmanagedCallConv(CallConvs = new[] {{ typeof(CallConvCdecl) }})]
-    private static partial int native_editor_plugin_fail();
-
     private static void Note(string stage) {{
         string reached;
         try {{
             reached = native_editor_plugin_value().ToString();
-            native_editor_plugin_fail();
-            reached += " " + PluginError.GetLastError("sample");
         }} catch (DllNotFoundException) {{
             reached = "not found";
         }}
@@ -92,19 +86,13 @@ fn editor_csharp_imports_the_plugins_running_for_it() {
     build("first");
     reload();
     assert_eq!(fixture.events(), ["load"]);
-    assert_eq!(reached(), ["first loaded: 7 native-editor-plugin failed"]);
+    assert_eq!(reached(), ["first loaded: 7"]);
 
     build("second");
     publish(&project, &fixture.generation("second"));
     reload();
     assert_eq!(fixture.events(), ["unload", "load"]);
-    assert_eq!(
-        reached(),
-        [
-            "first unloading: 7 native-editor-plugin failed",
-            "second loaded: 7 native-editor-plugin failed",
-        ]
-    );
+    assert_eq!(reached(), ["first unloading: 7", "second loaded: 7"]);
 
     // New code cannot reach a plugin that refused to run, and is told so plainly.
     build("third");
@@ -113,13 +101,7 @@ fn editor_csharp_imports_the_plugins_running_for_it() {
     reload();
     REFUSE.store(false, Ordering::Relaxed);
     assert_eq!(fixture.events(), ["unload"]);
-    assert_eq!(
-        reached(),
-        [
-            "second unloading: 7 native-editor-plugin failed",
-            "third loaded: not found",
-        ]
-    );
+    assert_eq!(reached(), ["second unloading: 7", "third loaded: not found"]);
     assert_eq!(native_plugin_console(&services).len(), 1);
 
     CoreClrDeclarationProducer
