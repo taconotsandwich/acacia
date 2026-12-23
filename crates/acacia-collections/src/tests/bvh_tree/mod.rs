@@ -274,3 +274,216 @@ fn insert_batch_inserts_and_queries_correctly() {
     hits.sort();
     assert_eq!(hits, vec![0, 1, 2]);
 }
+
+fn square_at(min: Vec2, size: f32) -> Rect {
+    Rect::from_min_max(min, min + Vec2::splat(size))
+}
+
+#[test]
+fn empty_tree_2d_is_empty() {
+    let tree: BvhTree2D<u32> = BvhTree2D::empty();
+    assert_eq!(tree.len(), 0);
+    assert!(tree.is_empty());
+    let q = Rect::from_min_max(Vec2::splat(-10.0), Vec2::splat(10.0));
+    assert_eq!(tree.query_rect(q).count(), 0);
+    assert_eq!(tree.query_circle(Vec2::ZERO, 100.0).count(), 0);
+    assert_eq!(tree.query_point(Vec2::ZERO).count(), 0);
+    assert_eq!(tree.raycast_all(Vec2::ZERO, Vec2::X, 100.0).count(), 0);
+    assert!(tree.raycast(Vec2::ZERO, Vec2::X, 100.0).is_none());
+    assert!(tree.nearest(Vec2::ZERO).is_none());
+}
+
+#[test]
+fn build_2d_with_no_elements_and_default_are_empty() {
+    let built: BvhTree2D<u32> = BvhTree2D::build(core::iter::empty());
+    assert!(built.is_empty());
+    let default: BvhTree2D<u32> = BvhTree2D::default();
+    assert!(default.is_empty());
+}
+
+#[test]
+fn insert_query_and_remove_2d() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    let rect = square_at(Vec2::new(1.0, 2.0), 0.5);
+    let h = tree.insert(rect, 42);
+    assert_eq!(tree.len(), 1);
+    assert!(!tree.is_empty());
+    assert_eq!(tree.query_rect(rect).copied().collect::<Vec<_>>(), vec![42]);
+    assert_eq!(tree.remove(h), Some(42));
+    assert_eq!(
+        tree.remove(h),
+        None,
+        "a second remove with the same handle must not alias"
+    );
+    assert!(tree.is_empty());
+    assert_eq!(tree.query_rect(rect).count(), 0);
+}
+
+#[test]
+fn query_rect_into_2d_appends() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    let mut out: Vec<&u32> = Vec::new();
+    assert_eq!(tree.query_rect_into(square_at(Vec2::ZERO, 1.0), &mut out), 0);
+    tree.insert(square_at(Vec2::ZERO, 1.0), 7);
+    let sentinel = 999u32;
+    let mut out: Vec<&u32> = vec![&sentinel];
+    assert_eq!(tree.query_rect_into(square_at(Vec2::splat(-1.0), 3.0), &mut out), 1);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![999, 7]);
+}
+
+#[test]
+fn query_circle_2d_includes_near_excludes_far_in_bounding_rect() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    tree.insert(square_at(Vec2::ZERO, 1.0), 1);
+    // Inside the circle's bounding rectangle [-2, 2]^2 but ~2.4 from the
+    // origin, so the exact circle test rejects it.
+    tree.insert(square_at(Vec2::new(1.7, 1.7), 0.1), 2);
+    assert_eq!(tree.query_circle(Vec2::ZERO, 2.0).copied().collect::<Vec<_>>(), vec![1]);
+    let sentinel = 999u32;
+    let mut out: Vec<&u32> = vec![&sentinel];
+    assert_eq!(tree.query_circle_into(Vec2::ZERO, 2.0, &mut out), 1);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![999, 1]);
+    assert_eq!(tree.query_circle_into(Vec2::ZERO, -1.0, &mut out), 0);
+    assert_eq!(tree.query_circle(Vec2::ZERO, -1.0).count(), 0);
+    assert_eq!(out.len(), 2);
+}
+
+#[test]
+fn query_circle_2d_nan_radius_counts_as_zero() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    tree.insert(square_at(Vec2::ZERO, 1.0), 1);
+    tree.insert(square_at(Vec2::splat(5.0), 1.0), 2);
+    assert_eq!(
+        tree.query_circle(Vec2::splat(0.5), f32::NAN)
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![1]
+    );
+}
+
+#[test]
+fn query_sphere_nan_radius_counts_as_zero() {
+    let mut tree: BvhTree3D<u32> = BvhTree3D::empty();
+    tree.insert(cube_at(Vec3::ZERO, 1.0), 1);
+    tree.insert(cube_at(Vec3::splat(5.0), 1.0), 2);
+    assert_eq!(
+        tree.query_sphere(Vec3::splat(0.5), f32::NAN)
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![1]
+    );
+}
+
+#[test]
+fn query_point_2d_includes_edges() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    tree.insert(square_at(Vec2::ZERO, 1.0), 1);
+    tree.insert(square_at(Vec2::new(1.0, 0.0), 1.0), 2);
+    let mut hits: Vec<u32> = tree.query_point(Vec2::new(1.0, 0.5)).copied().collect();
+    hits.sort();
+    assert_eq!(hits, vec![1, 2]);
+    let mut out = vec![&u32::MAX];
+    assert_eq!(tree.query_point_into(Vec2::new(0.5, 0.5), &mut out), 1);
+    assert_eq!(out.iter().map(|v| **v).collect::<Vec<_>>(), vec![u32::MAX, 1]);
+    assert_eq!(tree.query_point(Vec2::splat(9.0)).count(), 0);
+}
+
+#[test]
+fn update_2d_moves_element_and_ignores_stale_handles() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    let old_rect = square_at(Vec2::splat(-200.0), 1.0);
+    let new_rect = square_at(Vec2::splat(300.0), 1.0);
+    let h = tree.insert(old_rect, 4);
+    tree.update(h, new_rect);
+    assert_eq!(tree.query_rect(old_rect).count(), 0);
+    assert_eq!(tree.query_rect(new_rect).copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(tree.remove(h), Some(4));
+    tree.update(h, old_rect);
+    assert!(tree.is_empty());
+    assert_eq!(tree.query_rect(old_rect).count(), 0);
+    tree.update(BvhHandle::from_raw_parts(9999, 0), old_rect);
+    assert!(tree.is_empty());
+}
+
+#[test]
+fn stale_handle_2d_after_slot_reuse_returns_none() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    let h0 = tree.insert(square_at(Vec2::ZERO, 1.0), 1);
+    assert_eq!(tree.remove(h0), Some(1));
+    let h1 = tree.insert(square_at(Vec2::ZERO, 1.0), 99);
+    assert_eq!(tree.remove(h0), None);
+    assert_ne!(h0, h1);
+    assert_eq!(tree.len(), 1);
+}
+
+#[test]
+fn clear_2d_drops_all_elements() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    for i in 0..50 {
+        tree.insert(square_at(Vec2::splat(i as f32), 0.5), i);
+    }
+    assert_eq!(tree.len(), 50);
+    tree.clear();
+    assert_eq!(tree.len(), 0);
+    let big = Rect::from_min_max(Vec2::splat(-1024.0), Vec2::splat(1024.0));
+    assert_eq!(tree.query_rect(big).count(), 0);
+}
+
+#[test]
+fn build_insert_batch_and_rebuild_2d_agree_with_repeated_insert() {
+    let elements: Vec<(Rect, u32)> = (0..20u32)
+        .map(|i| (square_at(Vec2::new(i as f32 * 2.0, 0.0), 1.0), i))
+        .collect();
+    let from_build: BvhTree2D<u32> = BvhTree2D::build(elements.iter().copied());
+    let mut from_batch: BvhTree2D<u32> = BvhTree2D::empty();
+    from_batch.insert_batch(elements.iter().copied());
+    from_batch.insert_batch(core::iter::empty());
+    let mut from_insert: BvhTree2D<u32> = BvhTree2D::empty();
+    for (rect, value) in &elements {
+        from_insert.insert(*rect, *value);
+    }
+    from_insert.rebuild();
+    let q = Rect::from_min_max(Vec2::ZERO, Vec2::new(5.0, 0.5));
+    for tree in [&from_build, &from_batch, &from_insert] {
+        assert_eq!(tree.len(), 20);
+        let mut hits: Vec<u32> = tree.query_rect(q).copied().collect();
+        hits.sort();
+        assert_eq!(hits, vec![0, 1, 2]);
+    }
+}
+
+/// The single- and two-survivor rebuilds of parry's fast paths stay
+/// addressable in 2D as they do in 3D.
+#[test]
+fn remove_to_sparse_survivors_2d_rebuilds() {
+    let mut tree: BvhTree2D<u32> = BvhTree2D::empty();
+    let h0 = tree.insert(square_at(Vec2::splat(0.0), 1.0), 0);
+    let h1 = tree.insert(square_at(Vec2::splat(10.0), 1.0), 1);
+    let h2 = tree.insert(square_at(Vec2::splat(20.0), 1.0), 2);
+    let _h3 = tree.insert(square_at(Vec2::splat(30.0), 1.0), 3);
+    assert_eq!(tree.remove(h0), Some(0));
+    assert_eq!(tree.remove(h1), Some(1));
+    assert_eq!(
+        tree.query_rect(square_at(Vec2::splat(20.0), 1.0))
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![2]
+    );
+    assert_eq!(
+        tree.query_rect(square_at(Vec2::splat(30.0), 1.0))
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![3]
+    );
+    assert_eq!(tree.remove(h2), Some(2));
+    let all = Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0));
+    assert_eq!(tree.query_rect(all).copied().collect::<Vec<_>>(), vec![3]);
+    tree.insert(square_at(Vec2::splat(40.0), 1.0), 9);
+    assert_eq!(tree.len(), 2);
+    assert_eq!(
+        tree.query_rect(square_at(Vec2::splat(40.0), 1.0))
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![9]
+    );
+}

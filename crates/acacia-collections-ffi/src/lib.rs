@@ -1,7 +1,7 @@
 //! FFI wrappers for the spatial container types in `acacia-collections`.
 //!
 //! Each spatial type (`SpatialMap2D`, `SpatialMap3D`, `KdTree2D`, `KdTree3D`,
-//! `BvhTree3D`) is handed to C# as a
+//! `BvhTree2D`, `BvhTree3D`) is handed to C# as a
 //! generational `u64` handle. The C# side owns the lifetime via the
 //! `*_dispose` calls; a container leaks until it is disposed. A handle that
 //! is not live (`0`, disposed, or never issued) finds nothing: every call
@@ -211,9 +211,16 @@ pub use kd_tree::{
 
 mod bvh_tree;
 pub use bvh_tree::{
-    acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_clear, acacia_collections_bvh_tree3d_dispose,
-    acacia_collections_bvh_tree3d_insert, acacia_collections_bvh_tree3d_insert_batch,
-    acacia_collections_bvh_tree3d_len, acacia_collections_bvh_tree3d_nearest, acacia_collections_bvh_tree3d_query_aabb,
+    acacia_collections_bvh_tree2d_build, acacia_collections_bvh_tree2d_clear, acacia_collections_bvh_tree2d_dispose,
+    acacia_collections_bvh_tree2d_insert, acacia_collections_bvh_tree2d_insert_batch,
+    acacia_collections_bvh_tree2d_len, acacia_collections_bvh_tree2d_nearest,
+    acacia_collections_bvh_tree2d_query_circle, acacia_collections_bvh_tree2d_query_point,
+    acacia_collections_bvh_tree2d_query_rect, acacia_collections_bvh_tree2d_raycast,
+    acacia_collections_bvh_tree2d_raycast_all, acacia_collections_bvh_tree2d_rebuild,
+    acacia_collections_bvh_tree2d_remove, acacia_collections_bvh_tree2d_update, acacia_collections_bvh_tree3d_build,
+    acacia_collections_bvh_tree3d_clear, acacia_collections_bvh_tree3d_dispose, acacia_collections_bvh_tree3d_insert,
+    acacia_collections_bvh_tree3d_insert_batch, acacia_collections_bvh_tree3d_len,
+    acacia_collections_bvh_tree3d_nearest, acacia_collections_bvh_tree3d_query_aabb,
     acacia_collections_bvh_tree3d_query_point, acacia_collections_bvh_tree3d_query_sphere,
     acacia_collections_bvh_tree3d_raycast, acacia_collections_bvh_tree3d_raycast_all,
     acacia_collections_bvh_tree3d_rebuild, acacia_collections_bvh_tree3d_remove, acacia_collections_bvh_tree3d_update,
@@ -278,6 +285,21 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_collections_bvh_tree3d_query_sphere,
         acacia_collections_bvh_tree3d_query_point,
         acacia_collections_bvh_tree3d_nearest,
+        acacia_collections_bvh_tree2d_build,
+        acacia_collections_bvh_tree2d_dispose,
+        acacia_collections_bvh_tree2d_len,
+        acacia_collections_bvh_tree2d_insert,
+        acacia_collections_bvh_tree2d_insert_batch,
+        acacia_collections_bvh_tree2d_remove,
+        acacia_collections_bvh_tree2d_update,
+        acacia_collections_bvh_tree2d_clear,
+        acacia_collections_bvh_tree2d_rebuild,
+        acacia_collections_bvh_tree2d_query_rect,
+        acacia_collections_bvh_tree2d_query_circle,
+        acacia_collections_bvh_tree2d_query_point,
+        acacia_collections_bvh_tree2d_raycast,
+        acacia_collections_bvh_tree2d_raycast_all,
+        acacia_collections_bvh_tree2d_nearest,
     ],
 }
 

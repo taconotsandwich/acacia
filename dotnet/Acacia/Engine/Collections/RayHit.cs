@@ -1,8 +1,8 @@
 namespace Acacia.Engine.Collections;
 
 /// <summary>
-/// A raycast hit from a <see cref="BvhTree3D{T}"/>, <see cref="SpatialMap3D{T}"/> or
-/// <see cref="SpatialMap2D{T}"/>: the element's value and where the ray entered its bounds.
+/// A raycast hit from a <see cref="BvhTree2D{T}"/>, <see cref="BvhTree3D{T}"/>, <see cref="SpatialMap2D{T}"/>
+/// or <see cref="SpatialMap3D{T}"/>: the element's value and where the ray entered its bounds.
 /// </summary>
 public readonly struct RayHit<T>
 {

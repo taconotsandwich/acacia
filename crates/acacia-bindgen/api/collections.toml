@@ -691,3 +691,158 @@ params = [
     { name = "out_result", type = "*mut NearestResult3D" },
 ]
 doc = "Write the element whose AABB comes closest to the point, with the closest point of that AABB and its squared distance. Returns true when there is one."
+
+# --- BvhTree2D functions -------------------------------------------------------
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_build"
+returns = "u64"
+params = [
+    { name = "rects", type = "*const Rect", web_length = "count" },
+    { name = "values", type = "*const u64" },
+    { name = "count", type = "i32" },
+]
+doc = "Build a BvhTree2D from parallel arrays of rectangles and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_bvh_tree2d_dispose."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_dispose"
+returns = "void"
+params = [
+    { name = "tree", type = "u64" },
+]
+doc = "Free a BvhTree2D previously returned by acacia_collections_bvh_tree2d_build. A handle that is not live, 0 included, is a no-op."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_len"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+]
+doc = "Number of elements currently stored in the BvhTree2D."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_insert"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "rect", type = "Rect" },
+    { name = "value", type = "u64" },
+    { name = "out_handle", type = "*mut BvhHandle" },
+]
+doc = "Insert an element with its rectangle. Returns true on success; out_handle receives the stable handle. Triggers a BVH rebuild."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_insert_batch"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "rects", type = "*const Rect", web_length = "count" },
+    { name = "values", type = "*const u64" },
+    { name = "count", type = "i32" },
+]
+doc = "Insert count (rect, value) pairs given as parallel arrays, then rebuild the BVH once. Returns true on success; false inserts nothing, with the reason as the last error when an input or rectangle is invalid."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_remove"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "handle", type = "BvhHandle" },
+    { name = "out_value", type = "*mut u64" },
+]
+doc = "Remove an element by handle. Returns true if removed; out_value receives the removed value when true. Triggers a BVH rebuild."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_update"
+returns = "void"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "handle", type = "BvhHandle" },
+    { name = "new_rect", type = "Rect" },
+]
+doc = "Update the rectangle of an existing element. No-op for stale handles. Triggers a BVH rebuild."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_clear"
+returns = "void"
+params = [
+    { name = "tree", type = "u64" },
+]
+doc = "Remove all elements from the BvhTree2D."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_rebuild"
+returns = "void"
+params = [
+    { name = "tree", type = "u64" },
+]
+doc = "Rebuild the BvhTree2D from its current live element set."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_query_rect"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "query", type = "Rect" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose rectangles overlap the query rectangle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_query_circle"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "center", type = "Vec2" },
+    { name = "radius", type = "f32" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose rectangles overlap a circle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_raycast_all"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "origin", type = "Vec2" },
+    { name = "direction", type = "Vec2" },
+    { name = "max_distance", type = "f32" },
+    { name = "out_buf", type = "*mut RayHit" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Cast a ray through the BvhTree2D and return hit elements ordered by ascending entry distance. Writes up to buf_len hits and returns the total hit count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_query_point"
+returns = "i32"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "point", type = "Vec2" },
+    { name = "out_buf", type = "*mut u64" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all elements whose rectangles contain the point. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_raycast"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "origin", type = "Vec2" },
+    { name = "direction", type = "Vec2" },
+    { name = "max_distance", type = "f32" },
+    { name = "out_hit", type = "*mut RayHit" },
+]
+doc = "Cast a ray and write the first element it hits, the one whose rectangle it enters soonest. Returns true when it hits one."
+
+[[functions]]
+name = "acacia_collections_bvh_tree2d_nearest"
+returns = "bool"
+params = [
+    { name = "tree", type = "u64" },
+    { name = "point", type = "Vec2" },
+    { name = "out_result", type = "*mut NearestResult2D" },
+]
+doc = "Write the element whose rectangle comes closest to the point, with the closest point of that rectangle and its squared distance. Returns true when there is one."

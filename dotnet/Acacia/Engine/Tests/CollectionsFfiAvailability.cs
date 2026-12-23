@@ -80,6 +80,21 @@ internal static class CollectionsFfiAvailability
             "acacia_collections_bvh_tree3d_rebuild",
             "acacia_collections_bvh_tree3d_clear",
             "acacia_collections_bvh_tree3d_len",
-            "acacia_collections_bvh_tree3d_dispose"
+            "acacia_collections_bvh_tree3d_dispose",
+            "acacia_collections_bvh_tree2d_build",
+            "acacia_collections_bvh_tree2d_insert",
+            "acacia_collections_bvh_tree2d_insert_batch",
+            "acacia_collections_bvh_tree2d_remove",
+            "acacia_collections_bvh_tree2d_update",
+            "acacia_collections_bvh_tree2d_query_rect",
+            "acacia_collections_bvh_tree2d_query_circle",
+            "acacia_collections_bvh_tree2d_raycast",
+            "acacia_collections_bvh_tree2d_raycast_all",
+            "acacia_collections_bvh_tree2d_query_point",
+            "acacia_collections_bvh_tree2d_nearest",
+            "acacia_collections_bvh_tree2d_rebuild",
+            "acacia_collections_bvh_tree2d_clear",
+            "acacia_collections_bvh_tree2d_len",
+            "acacia_collections_bvh_tree2d_dispose"
         );
 }

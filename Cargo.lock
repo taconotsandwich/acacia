@@ -1617,6 +1617,7 @@ dependencies = [
  "acacia-core",
  "glam 0.34.2",
  "insta",
+ "parry2d",
  "parry3d",
  "proptest",
  "rand",

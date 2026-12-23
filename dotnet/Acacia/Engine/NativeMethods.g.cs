@@ -21491,6 +21491,370 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Build a BvhTree2D from parallel arrays of rectangles and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_bvh_tree2d_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_build")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_collections_bvh_tree2d_build_native(IntPtr rects, IntPtr values, int count);
+
+    internal static ulong acacia_collections_bvh_tree2d_build(IntPtr rects, IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_build_native(rects, values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_build_native(rects, values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_build", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Free a BvhTree2D previously returned by acacia_collections_bvh_tree2d_build. A handle that is not live, 0 included, is a no-op.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_dispose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_bvh_tree2d_dispose_native(ulong tree);
+
+    internal static void acacia_collections_bvh_tree2d_dispose(ulong tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_bvh_tree2d_dispose_native(tree);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_bvh_tree2d_dispose_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_dispose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Number of elements currently stored in the BvhTree2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_len")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_bvh_tree2d_len_native(ulong tree);
+
+    internal static int acacia_collections_bvh_tree2d_len(ulong tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_len_native(tree);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_len_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_len", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Insert an element with its rectangle. Returns true on success; out_handle receives the stable handle. Triggers a BVH rebuild.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_insert")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_bvh_tree2d_insert_native(ulong tree, FfiRect rect, ulong value, IntPtr out_handle);
+
+    internal static byte acacia_collections_bvh_tree2d_insert(ulong tree, FfiRect rect, ulong value, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_insert_native(tree, rect, value, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_insert_native(tree, rect, value, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_insert", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Insert count (rect, value) pairs given as parallel arrays, then rebuild the BVH once. Returns true on success; false inserts nothing, with the reason as the last error when an input or rectangle is invalid.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_insert_batch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_bvh_tree2d_insert_batch_native(ulong tree, IntPtr rects, IntPtr values, int count);
+
+    internal static byte acacia_collections_bvh_tree2d_insert_batch(ulong tree, IntPtr rects, IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_insert_batch_native(tree, rects, values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_insert_batch_native(tree, rects, values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_insert_batch", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true. Triggers a BVH rebuild.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_remove")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_bvh_tree2d_remove_native(ulong tree, FfiBvhHandle handle, IntPtr out_value);
+
+    internal static byte acacia_collections_bvh_tree2d_remove(ulong tree, FfiBvhHandle handle, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_remove_native(tree, handle, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_remove_native(tree, handle, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_remove", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Update the rectangle of an existing element. No-op for stale handles. Triggers a BVH rebuild.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_update")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_bvh_tree2d_update_native(ulong tree, FfiBvhHandle handle, FfiRect new_rect);
+
+    internal static void acacia_collections_bvh_tree2d_update(ulong tree, FfiBvhHandle handle, FfiRect new_rect)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_bvh_tree2d_update_native(tree, handle, new_rect);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_bvh_tree2d_update_native(tree, handle, new_rect);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_update", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Remove all elements from the BvhTree2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_clear")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_bvh_tree2d_clear_native(ulong tree);
+
+    internal static void acacia_collections_bvh_tree2d_clear(ulong tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_bvh_tree2d_clear_native(tree);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_bvh_tree2d_clear_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_clear", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Rebuild the BvhTree2D from its current live element set.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_rebuild")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_collections_bvh_tree2d_rebuild_native(ulong tree);
+
+    internal static void acacia_collections_bvh_tree2d_rebuild(ulong tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_bvh_tree2d_rebuild_native(tree);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_bvh_tree2d_rebuild_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_rebuild", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose rectangles overlap the query rectangle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_query_rect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_bvh_tree2d_query_rect_native(ulong tree, FfiRect query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_bvh_tree2d_query_rect(ulong tree, FfiRect query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_query_rect_native(tree, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_query_rect_native(tree, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_query_rect", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose rectangles overlap a circle. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_query_circle")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_bvh_tree2d_query_circle_native(ulong tree, Vec2 center, float radius, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_bvh_tree2d_query_circle(ulong tree, Vec2 center, float radius, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_query_circle_native(tree, center, radius, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_query_circle_native(tree, center, radius, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_query_circle", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Cast a ray through the BvhTree2D and return hit elements ordered by ascending entry distance. Writes up to buf_len hits and returns the total hit count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_raycast_all")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_bvh_tree2d_raycast_all_native(ulong tree, Vec2 origin, Vec2 direction, float max_distance, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_bvh_tree2d_raycast_all(ulong tree, Vec2 origin, Vec2 direction, float max_distance, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_raycast_all_native(tree, origin, direction, max_distance, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_raycast_all_native(tree, origin, direction, max_distance, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_raycast_all", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Find all elements whose rectangles contain the point. Writes up to buf_len values and returns the total match count, which exceeds buf_len when some did not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_query_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_collections_bvh_tree2d_query_point_native(ulong tree, Vec2 point, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_bvh_tree2d_query_point(ulong tree, Vec2 point, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_query_point_native(tree, point, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_query_point_native(tree, point, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_query_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Cast a ray and write the first element it hits, the one whose rectangle it enters soonest. Returns true when it hits one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_raycast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_bvh_tree2d_raycast_native(ulong tree, Vec2 origin, Vec2 direction, float max_distance, IntPtr out_hit);
+
+    internal static byte acacia_collections_bvh_tree2d_raycast(ulong tree, Vec2 origin, Vec2 direction, float max_distance, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_raycast_native(tree, origin, direction, max_distance, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_raycast_native(tree, origin, direction, max_distance, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_raycast", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
+    /// <summary>Write the element whose rectangle comes closest to the point, with the closest point of that rectangle and its squared distance. Returns true when there is one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree2d_nearest")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_collections_bvh_tree2d_nearest_native(ulong tree, Vec2 point, IntPtr out_result);
+
+    internal static byte acacia_collections_bvh_tree2d_nearest(ulong tree, Vec2 point, IntPtr out_result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree2d_nearest_native(tree, point, out_result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree2d_nearest_native(tree, point, out_result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree2d_nearest", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the ColliderProps companion component for a Collider3D entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props3d_get")]

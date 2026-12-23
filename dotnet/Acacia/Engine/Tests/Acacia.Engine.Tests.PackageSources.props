@@ -459,6 +459,7 @@
     <Compile Include="RenderingApiValidationTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS;'))))">
+    <Compile Include="CollectionsBvhTree2DTests.cs" />
     <Compile Include="CollectionsBvhTreeTests.cs" />
     <Compile Include="CollectionsKdTreeTests.cs" />
     <Compile Include="CollectionsObjectPoolTests.cs" />

@@ -1246,6 +1246,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-collections"]]
 files = [
+  "Collections/BvhTree2D.cs",
   "Collections/BvhTree3D.cs",
   "Collections/CollectionsFfiExtensions.cs",
   "Collections/BvhHandle.cs",
@@ -3434,6 +3435,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-collections"]]
 files = [
+  "CollectionsBvhTree2DTests.cs",
   "CollectionsBvhTreeTests.cs",
   "CollectionsKdTreeTests.cs",
   "CollectionsObjectPoolTests.cs",

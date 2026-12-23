@@ -14,6 +14,15 @@ use acacia_collections_ffi::ffi_types::FfiRayHit;
 use acacia_collections_ffi::ffi_types::FfiRect;
 use acacia_collections_ffi::ffi_types::FfiSpatialHandle;
 use acacia_collections_ffi::{
+    acacia_collections_bvh_tree2d_build, acacia_collections_bvh_tree2d_clear, acacia_collections_bvh_tree2d_dispose,
+    acacia_collections_bvh_tree2d_insert, acacia_collections_bvh_tree2d_insert_batch,
+    acacia_collections_bvh_tree2d_len, acacia_collections_bvh_tree2d_nearest,
+    acacia_collections_bvh_tree2d_query_circle, acacia_collections_bvh_tree2d_query_point,
+    acacia_collections_bvh_tree2d_query_rect, acacia_collections_bvh_tree2d_raycast,
+    acacia_collections_bvh_tree2d_raycast_all, acacia_collections_bvh_tree2d_rebuild,
+    acacia_collections_bvh_tree2d_remove, acacia_collections_bvh_tree2d_update,
+};
+use acacia_collections_ffi::{
     acacia_collections_bvh_tree3d_build, acacia_collections_bvh_tree3d_dispose, acacia_collections_bvh_tree3d_insert,
     acacia_collections_bvh_tree3d_insert_batch, acacia_collections_bvh_tree3d_len,
     acacia_collections_bvh_tree3d_query_aabb, acacia_collections_bvh_tree3d_query_sphere,
@@ -675,5 +684,143 @@ fn point_first_hit_and_nearest_queries_cross_the_boundary() {
             (1, Vec3::new(5.0, 0.5, 0.0), 6.25)
         );
         acacia_collections_bvh_tree3d_dispose(tree);
+    }
+}
+
+// ----- BvhTree2D --------------------------------------------------------------
+
+#[test]
+fn bvh_tree_2d_round_trip_counts_every_match() {
+    acacia_collections_ffi::register();
+    let rects = [
+        FfiRect {
+            min: Vec2::new(-1.0, -1.0),
+            max: Vec2::new(1.0, 1.0),
+        },
+        FfiRect {
+            min: Vec2::new(4.0, -1.0),
+            max: Vec2::new(6.0, 1.0),
+        },
+    ];
+    let values: [u64; 2] = [1, 2];
+    // SAFETY: `tree` is a live handle disposed once at the end; every buffer is
+    // a live local of the stated length, or null with a length of 0.
+    unsafe {
+        let tree = acacia_collections_bvh_tree2d_build(rects.as_ptr(), values.as_ptr(), rects.len() as i32);
+        assert_ne!(tree, 0);
+        assert_eq!(acacia_collections_bvh_tree2d_len(tree), 2);
+
+        let mut handle = FfiBvhHandle {
+            index: 0,
+            generation: 0,
+        };
+        let third = FfiRect {
+            min: Vec2::new(9.0, -1.0),
+            max: Vec2::new(11.0, 1.0),
+        };
+        assert!(acacia_collections_bvh_tree2d_insert(
+            tree,
+            third,
+            3,
+            Out::from(&mut handle)
+        ));
+        assert_eq!(acacia_collections_bvh_tree2d_len(tree), 3);
+
+        let mut buf = [0u64; 4];
+        let n = acacia_collections_bvh_tree2d_query_rect(tree, unit_rect_at(Vec2::new(5.0, 0.0)), buf.as_mut_ptr(), 4);
+        assert_eq!((n, buf[0]), (1, 2));
+        let n = acacia_collections_bvh_tree2d_query_circle(tree, Vec2::new(2.5, 0.0), 1.6, buf.as_mut_ptr(), 4);
+        assert_eq!(sorted(buf[..n as usize].to_vec()), vec![1, 2]);
+        let count = acacia_collections_bvh_tree2d_query_circle(tree, Vec2::ZERO, 100.0, std::ptr::null_mut(), 0);
+        assert_eq!(count, 3, "an empty buffer still counts every match");
+        let n = acacia_collections_bvh_tree2d_query_point(tree, Vec2::new(10.0, 1.0), buf.as_mut_ptr(), 4);
+        assert_eq!((n, buf[0]), (1, 3));
+
+        let mut hits = [FfiRayHit {
+            value: 0,
+            distance: 0.0,
+        }; 4];
+        let n =
+            acacia_collections_bvh_tree2d_raycast_all(tree, Vec2::new(-5.0, 0.0), Vec2::X, 100.0, hits.as_mut_ptr(), 4);
+        assert_eq!(n, 3);
+        let found: Vec<(u64, f32)> = hits[..3].iter().map(|h| (h.value, h.distance)).collect();
+        assert_eq!(found, vec![(1, 4.0), (2, 9.0), (3, 14.0)]);
+        let count =
+            acacia_collections_bvh_tree2d_raycast_all(tree, Vec2::new(-5.0, 0.0), Vec2::X, 100.0, hits.as_mut_ptr(), 1);
+        assert_eq!((count, hits[0].value), (3, 1), "a short buffer holds the nearest hit");
+        let mut first = FfiRayHit {
+            value: 0,
+            distance: 0.0,
+        };
+        assert!(acacia_collections_bvh_tree2d_raycast(
+            tree,
+            Vec2::new(20.0, 0.0),
+            Vec2::NEG_X,
+            100.0,
+            Out::from(&mut first)
+        ));
+        assert_eq!((first.value, first.distance), (3, 9.0));
+        assert!(!acacia_collections_bvh_tree2d_raycast(
+            tree,
+            Vec2::new(20.0, 5.0),
+            Vec2::X,
+            100.0,
+            Out::from(&mut first)
+        ));
+
+        let mut nearest = FfiNearestResult2D {
+            value: 0,
+            position: Vec2::ZERO,
+            distance_sq: 0.0,
+        };
+        assert!(acacia_collections_bvh_tree2d_nearest(
+            tree,
+            Vec2::new(8.0, 3.0),
+            Out::from(&mut nearest)
+        ));
+        assert_eq!(
+            (nearest.value, nearest.position, nearest.distance_sq),
+            (3, Vec2::new(9.0, 1.0), 5.0)
+        );
+
+        acacia_collections_bvh_tree2d_update(tree, handle, unit_rect_at(Vec2::new(0.0, 20.0)));
+        let n = acacia_collections_bvh_tree2d_query_point(tree, Vec2::new(0.0, 20.0), buf.as_mut_ptr(), 4);
+        assert_eq!((n, buf[0]), (1, 3));
+        let mut removed = 0u64;
+        assert!(acacia_collections_bvh_tree2d_remove(
+            tree,
+            handle,
+            Out::from(&mut removed)
+        ));
+        assert_eq!(removed, 3);
+        assert!(!acacia_collections_bvh_tree2d_remove(
+            tree,
+            handle,
+            Out::from(&mut removed)
+        ));
+        assert_eq!(acacia_collections_bvh_tree2d_len(tree), 2);
+
+        let batch = [unit_rect_at(Vec2::splat(30.0)), unit_rect_at(Vec2::splat(31.0))];
+        let batch_values = [4u64, 5];
+        assert!(acacia_collections_bvh_tree2d_insert_batch(
+            tree,
+            batch.as_ptr(),
+            batch_values.as_ptr(),
+            2
+        ));
+        assert_eq!(acacia_collections_bvh_tree2d_len(tree), 4);
+        acacia_collections_bvh_tree2d_rebuild(tree);
+        let n = acacia_collections_bvh_tree2d_query_circle(tree, Vec2::splat(30.5), 0.1, buf.as_mut_ptr(), 4);
+        assert_eq!(sorted(buf[..n as usize].to_vec()), vec![4, 5]);
+        acacia_collections_bvh_tree2d_clear(tree);
+        assert_eq!(acacia_collections_bvh_tree2d_len(tree), 0);
+        assert!(!acacia_collections_bvh_tree2d_nearest(
+            tree,
+            Vec2::ZERO,
+            Out::from(&mut nearest)
+        ));
+
+        acacia_collections_bvh_tree2d_dispose(tree);
+        assert_eq!(acacia_collections_bvh_tree2d_len(tree), 0);
     }
 }
