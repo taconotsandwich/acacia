@@ -1,0 +1,12 @@
+[node_file]
+id = "5b0c8f0e-6d0f-4a55-9a51-2f1d3c7e9b64"
+name = "Duel"
+format_version = 0
+
+[[node]]
+id = "c1a4b7de-3f52-4f0b-8f37-90d6a1e2b8c5"
+name = "Server"
+dimension = "general"
+order = 0
+
+[node.scripts."Duel.DuelServer"]

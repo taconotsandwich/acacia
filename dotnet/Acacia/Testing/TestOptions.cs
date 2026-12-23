@@ -4,6 +4,12 @@ public sealed record TestOptions
 {
     public string Fixture { get; init; } = "";
     public TestHost Host { get; init; } = TestHost.App;
+
+    /// <summary>The play plan of <c>acacia.toml</c> whose other games run beside the test, or empty.</summary>
+    public string Plan { get; init; } = "";
+
+    /// <summary>The instance of <see cref="Plan"/> the test takes the place of, or empty.</summary>
+    public string Instance { get; init; } = "";
     public TestPresentation Presentation { get; init; } = TestPresentation.Headless;
     public string[] Requires { get; init; } = [];
     public string[] Tags { get; init; } = [];
@@ -36,5 +42,10 @@ public sealed record TestOptions
             || Tags.Any(string.IsNullOrWhiteSpace)
         )
             throw new ArgumentException("Test capability and tag names must be nonempty.");
+        if (string.IsNullOrEmpty(Plan) != string.IsNullOrEmpty(Instance))
+            throw new ArgumentException(
+                "A test takes the place of one game of a plan: set both Plan and Instance, or neither "
+                    + $"(Plan \"{Plan}\", Instance \"{Instance}\")."
+            );
     }
 }

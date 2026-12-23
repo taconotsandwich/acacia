@@ -49,11 +49,11 @@ coreclr-managed-abi-handshake:
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [private, group("test-framework")]
-[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet", "packages=acacia-input")]
+[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet", "packages=acacia-input,acacia-networking")]
 [env("CARGO_INCREMENTAL", "0")]
 [metadata("fixtures=import-worker")]
 coreclr-project-tests-managed: import-fixture-worker
-    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input --test integration -- managed_project:: --ignored
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-networking --test integration -- managed_project:: --ignored
 
 # managed authoring routes and rejected startup cleanup
 [private, group("test-framework")]

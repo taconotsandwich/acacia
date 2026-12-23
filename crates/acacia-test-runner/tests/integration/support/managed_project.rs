@@ -142,11 +142,7 @@ pub fn create_project(project: &Path) {
             include_str!("../managed_project/ManagedCases.cs"),
         ),
     ];
-    for (relative, source) in files {
-        let path = project.join(relative);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, source).unwrap();
-    }
+    write_files(project, &files);
     let marker_directory = serde_json::to_string(&project.to_string_lossy()).unwrap();
     std::fs::write(project.join("assets/scripts/csharp/QualificationMarkers.cs"), format!(
         "internal static class QualificationMarkers {{ public static void Write(string name, string value) {{ if (!System.OperatingSystem.IsBrowser() && !System.OperatingSystem.IsAndroid() && !System.OperatingSystem.IsIOS()) System.IO.File.WriteAllText(System.IO.Path.Combine({marker_directory}, name), value); }} }}"
@@ -158,6 +154,15 @@ pub fn create_project(project: &Path) {
         }
     }
     configure_dotnet_project(project);
+}
+
+/// Write each source to its path in the project.
+pub fn write_files(project: &Path, files: &[(&str, &str)]) {
+    for (relative, source) in files {
+        let path = project.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, source).unwrap();
+    }
 }
 
 pub(crate) fn configure_dotnet_project(project: &Path) {

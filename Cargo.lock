@@ -5850,6 +5850,7 @@ dependencies = [
  "acacia-paths",
  "acacia-process-supervisor",
  "acacia-project",
+ "acacia-run",
  "acacia-scripting-build",
  "acacia-test",
  "acacia-validation",

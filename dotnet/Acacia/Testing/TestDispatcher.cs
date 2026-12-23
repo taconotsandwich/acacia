@@ -238,6 +238,8 @@ public sealed partial class TestDispatcher
         writer.WriteStartObject("options");
         writer.WriteString("fixture", options.Fixture);
         writer.WriteString("host", options.Host.ToString().ToLowerInvariant());
+        writer.WriteString("plan", options.Plan);
+        writer.WriteString("instance", options.Instance);
         writer.WriteString("presentation", options.Presentation.ToString().ToLowerInvariant());
         WriteStrings(writer, "requires", options.Requires);
         WriteStrings(writer, "tags", options.Tags);

@@ -4,8 +4,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 static CONSTRUCTED: AtomicUsize = AtomicUsize::new(0);
 const STEPS: u32 = 3;
+const PLAN: &str = "duel";
 
-#[acacia_test(fixture = "world.acacia", tags = ["native"], max_frames = 8)]
+#[acacia_test(fixture = "world.acacia", plan = PLAN, instance = "client", tags = ["native"], max_frames = 8)]
 #[test_case("constant", steps = STEPS)]
 #[test_case("literal", steps = 2)]
 #[covers("node.name")]
@@ -42,6 +43,8 @@ fn authored_attributes_discover_static_parameters_then_construct_the_selected_ca
     assert_eq!(CONSTRUCTED.load(Ordering::Relaxed), 0);
     assert_eq!(selected.parameters, vec![serde_json::json!({"steps": 3})]);
     assert_eq!(selected.options.fixture, "world.acacia");
+    assert_eq!(selected.options.plan, "duel");
+    assert_eq!(selected.options.instance, "client");
     assert_eq!(selected.covers, ["node.name"]);
     let (mut world, registry, driver) = execution::setup(&selected.id);
     assert_eq!(CONSTRUCTED.load(Ordering::Relaxed), 1);

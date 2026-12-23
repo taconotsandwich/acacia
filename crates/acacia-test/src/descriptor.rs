@@ -7,6 +7,11 @@ pub enum TestOptionsError {
     InvalidDelta { field: &'static str, value: f32 },
     #[error("max_frames and timeout_ms must be greater than zero")]
     ZeroBudget { max_frames: u64, timeout_ms: u64 },
+    #[error(
+        "a test takes the place of one game of a plan: set both `plan` and `instance`, or neither \
+         (plan `{plan}`, instance `{instance}`)"
+    )]
+    IncompletePlan { plan: String, instance: String },
 }
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
@@ -65,6 +70,10 @@ pub enum TestLanguage {
 pub struct TestOptions {
     pub fixture: String,
     pub host: TestHost,
+    /// The play plan of `acacia.toml` whose other games run beside the test, or empty.
+    pub plan: String,
+    /// The instance of `plan` the test takes the place of, or empty.
+    pub instance: String,
     pub presentation: TestPresentation,
     pub gpu_adapter: Option<TestGpuAdapter>,
     pub requires: Vec<String>,
@@ -80,6 +89,8 @@ impl Default for TestOptions {
         Self {
             fixture: String::new(),
             host: TestHost::App,
+            plan: String::new(),
+            instance: String::new(),
             presentation: TestPresentation::Headless,
             gpu_adapter: None,
             requires: Vec::new(),
@@ -108,6 +119,12 @@ impl TestOptions {
             return Err(TestOptionsError::ZeroBudget {
                 max_frames: self.max_frames,
                 timeout_ms: self.timeout_ms,
+            });
+        }
+        if self.plan.is_empty() != self.instance.is_empty() {
+            return Err(TestOptionsError::IncompletePlan {
+                plan: self.plan.clone(),
+                instance: self.instance.clone(),
             });
         }
         Ok(())

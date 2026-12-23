@@ -5,6 +5,15 @@ public sealed class AcaciaTestAttribute : Attribute
 {
     public string Fixture { get; set; } = "";
     public TestHost Host { get; set; } = TestHost.App;
+
+    /// <summary>
+    /// The play plan of <c>acacia.toml</c> whose other games run beside the test. Set together with
+    /// <see cref="Instance"/>.
+    /// </summary>
+    public string Plan { get; set; } = "";
+
+    /// <summary>The instance of <see cref="Plan"/> the test takes the place of.</summary>
+    public string Instance { get; set; } = "";
     public TestPresentation Presentation { get; set; } = TestPresentation.Headless;
     public string[] Requires { get; set; } = [];
     public string[] Tags { get; set; } = [];

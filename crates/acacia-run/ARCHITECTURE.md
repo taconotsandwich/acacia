@@ -125,7 +125,7 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
   `acacia-inspection` (`remote`), `acacia-process-supervisor`
   (`ProcessContainment`), `acacia-web-bundle-server` (the Web server, page
   console and headless browser), `acacia-fs` (`find_executable`).
-- Dependent: `acacia-cli`, behind its `run` feature.
+- Dependents: `acacia-cli` (feature `run`), `acacia-test-runner` (`build`).
 
 ## Features
 

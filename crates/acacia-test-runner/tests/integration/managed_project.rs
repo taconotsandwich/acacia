@@ -2,7 +2,7 @@ use std::{path::Path, process::Command, time::Instant};
 
 use acacia_scripting_build::{DotnetSdk, DotnetSdkControl};
 use acacia_test::TestHost;
-use acacia_test_runner::{TestRuntime, TestTarget};
+use acacia_test_runner::{TestRunRequest, TestRuntime, TestTarget};
 
 use crate::support::managed_project;
 use crate::support::project as project_support;
@@ -24,6 +24,57 @@ fn authored_managed_tests_use_the_live_project_and_stay_out_of_shipping_builds()
         TestTarget::Native,
     );
     qualify_shipping_exclusion(project);
+}
+
+#[test]
+#[ignore = "builds a managed server and desktop Player and runs each case beside a server of its own"]
+fn a_managed_client_joins_the_real_server_of_its_plan() {
+    let temporary = project_support::QualificationDirectory::new("ACACIA_DUEL_TEST_PROJECT", "duel-test-project");
+    let project = &temporary.project;
+    managed_project::write_files(
+        project,
+        &[
+            ("Cargo.toml", include_str!("managed_project/Cargo.toml")),
+            ("acacia.toml", include_str!("managed_project/duel/acacia.toml")),
+            (
+                "assets/worlds/duel.acacia",
+                include_str!("managed_project/duel/duel.acacia"),
+            ),
+            (
+                "assets/scripts/csharp/DuelTestProject.csproj",
+                include_str!("managed_project/ManagedTestProject.csproj"),
+            ),
+            (
+                "assets/scripts/csharp/DuelMessages.cs",
+                include_str!("managed_project/duel/DuelMessages.cs"),
+            ),
+            (
+                "assets/scripts/csharp/DuelServer.cs",
+                include_str!("managed_project/duel/DuelServer.cs"),
+            ),
+            (
+                "assets/scripts/csharp/Tests/DuelCases.cs",
+                include_str!("managed_project/duel/DuelCases.cs"),
+            ),
+        ],
+    );
+    managed_project::configure_dotnet_project(project);
+    eprintln!("Managed plan qualification: {}", project.display());
+    let report = project_support::runner()
+        .run(&TestRunRequest::new(project), |_| {})
+        .expect("run the client cases beside their servers");
+    let names: Vec<_> = report.results.iter().map(|result| &*result.descriptor.name).collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    for result in &report.results {
+        assert!(result.passed(), "{result:#?}");
+        let of_server: Vec<_> = result
+            .logs
+            .iter()
+            .filter(|line| line.message.starts_with("[server] welcomed"))
+            .map(|line| line.message.as_str())
+            .collect();
+        assert_eq!(of_server, ["[server] welcomed client 1"], "{result:#?}");
+    }
 }
 
 fn qualify_shipping_exclusion(project: &Path) {

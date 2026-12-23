@@ -66,9 +66,11 @@ active case is thread-local: one native test per engine thread.
 
 ## Invariants and decisions
 
-1. `TestOptions` defaults are part of the contract: headless App host,
-   1/60 s frames, 600 frames, 30 s. `validate` keeps deltas between
-   0.00001 and 0.1 s and frame and time budgets above zero.
+1. `TestOptions` defaults are part of the contract: headless App host, no
+   plan, 1/60 s frames, 600 frames, 30 s. `validate` keeps deltas between
+   0.00001 and 0.1 s and frame and time budgets above zero, and refuses a
+   `plan` without its `instance` or the other way round, so discovery
+   reports it.
 2. Discovery never constructs a case; only the selected one is built, from
    `Default` plus its case parameters.
 3. Evidence moves in chunks of `EVIDENCE_CHUNK_BYTES`, with per-file and

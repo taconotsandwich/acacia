@@ -40,7 +40,8 @@ fn discovery_metadata_accepts_literals_constants_and_engine_owned_containers() {
         syn::parse_str::<parse::Case>(&format!("\"case\", value = {expression}")).unwrap();
     }
     syn::parse_str::<parse::Options>(
-        "fixture = FIXTURE, tags = [\"world\"], fixed_delta = Some(0.02), max_frames = LIMIT",
+        "fixture = FIXTURE, plan = PLAN, instance = \"client\", tags = [\"world\"], fixed_delta = Some(0.02), \
+         max_frames = LIMIT",
     )
     .unwrap();
 }

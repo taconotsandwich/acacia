@@ -12,9 +12,9 @@ Package: none. Zone: tooling.
   attributes into one `TestRegistration` per case in
   `acacia_test::native::TEST_REGISTRATIONS`, a `linkme` distributed slice.
 - Checks the metadata at compile time: known option names
-  (`fixture`, `host`, `presentation`, `requires`, `frame_delta`,
-  `fixed_delta`, `max_frames`, `timeout_ms`, `tags`), no duplicates,
-  non-empty case names, case parameters that name a field.
+  (`fixture`, `host`, `plan`, `instance`, `presentation`, `requires`,
+  `frame_delta`, `fixed_delta`, `max_frames`, `timeout_ms`, `tags`), no
+  duplicates, non-empty case names, case parameters that name a field.
 - Holds no runtime code; everything it emits names `::acacia_test`.
 
 ## Layout

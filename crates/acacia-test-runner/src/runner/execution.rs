@@ -1,5 +1,6 @@
-use super::case::run_case;
+use super::case::{CaseSetup, run_case};
 use super::*;
+use crate::plan::{PlayPlans, check_test};
 use crate::{TestRunReport, TestRunRequest, TestRuntime, TestSuite, TestTarget};
 use acacia_test::{TestEvent, TestHost};
 
@@ -123,27 +124,20 @@ impl TestRunner {
             let mut editor_image = None;
             let mut player_image = None;
             if let Some(default_image) = engine_image.as_ref() {
-                for (index, mut descriptor) in selected_engine.into_iter().enumerate() {
-                    if let Some(host) = request.host {
-                        descriptor.options.host = host;
-                    } else if request.target != TestTarget::Native || request.runtime != TestRuntime::Default {
-                        descriptor.options.host = TestHost::Player;
-                    }
-                    if let Some(presentation) = request.presentation {
-                        descriptor.options.presentation = presentation;
-                    }
-                    if let Some(adapter) = request.gpu_adapter {
-                        descriptor.options.gpu_adapter = Some(adapter);
-                    }
-                    if request.target == TestTarget::Web && descriptor.language == acacia_test::TestLanguage::Rust {
+                let mut plans = (self.open_plans)(&project, self.build_timeout);
+                let checked = selected_engine
+                    .into_iter()
+                    .map(|mut descriptor| {
+                        apply_overrides(&mut descriptor, request);
+                        let refusal = check_runnable(&descriptor, request, plans.as_mut()).err();
+                        (descriptor, refusal)
+                    })
+                    .collect::<Vec<_>>();
+                for (index, (descriptor, refusal)) in checked.into_iter().enumerate() {
+                    if let Some(failure) = refusal {
                         event(TestEvent::Started {
                             id: descriptor.id.clone(),
                         });
-                        let mut failure = TestFailure::new(
-                            FailureKind::Capability,
-                            "the Web test host supports managed C# cases; no native Rust test driver is available",
-                        );
-                        failure.source = Some(descriptor.source.clone());
                         let mut result = super::case::empty_result(descriptor);
                         result.failures.push(failure);
                         event(TestEvent::Finished { result: result.clone() });
@@ -185,11 +179,20 @@ impl TestRunner {
                         // The default image's worker refuses a host it does not run.
                         _ => default_image,
                     };
+                    let acacia_test::TestOptions { plan, instance, .. } = &descriptor.options;
+                    let games = if plan.is_empty() || canceled.load(Ordering::Acquire) {
+                        None
+                    } else {
+                        Some(plans.build(plan, instance, &canceled)?)
+                    };
                     event(TestEvent::Started {
                         id: descriptor.id.clone(),
                     });
                     let result = run_case(
-                        image,
+                        CaseSetup {
+                            image,
+                            games: games.as_ref(),
+                        },
                         &project,
                         descriptor,
                         &root.join(index.to_string()),
@@ -271,6 +274,44 @@ impl TestRunner {
             ))
         }
     }
+}
+
+/// Put what the request asks for in place of what the test declares.
+fn apply_overrides(descriptor: &mut TestDescriptor, request: &TestRunRequest) {
+    if let Some(host) = request.host {
+        descriptor.options.host = host;
+    } else if request.target != TestTarget::Native || request.runtime != TestRuntime::Default {
+        descriptor.options.host = TestHost::Player;
+    }
+    if let Some(presentation) = request.presentation {
+        descriptor.options.presentation = presentation;
+    }
+    if let Some(adapter) = request.gpu_adapter {
+        descriptor.options.gpu_adapter = Some(adapter);
+    }
+}
+
+/// Refuse a test that this run cannot execute, before an image or a game is
+/// built for it.
+fn check_runnable(
+    descriptor: &TestDescriptor,
+    request: &TestRunRequest,
+    plans: &mut dyn PlayPlans,
+) -> Result<(), TestFailure> {
+    let checked = if request.target == TestTarget::Web && descriptor.language == acacia_test::TestLanguage::Rust {
+        Err(TestFailure::new(
+            FailureKind::Capability,
+            "the Web test host supports managed C# cases; no native Rust test driver is available",
+        ))
+    } else if descriptor.options.plan.is_empty() {
+        Ok(())
+    } else {
+        check_test(plans, &descriptor.options, request.target)
+    };
+    checked.map_err(|mut failure| {
+        failure.source = Some(descriptor.source.clone());
+        failure
+    })
 }
 
 fn validate_run_request(request: &TestRunRequest) -> Result<(), TestFailure> {
