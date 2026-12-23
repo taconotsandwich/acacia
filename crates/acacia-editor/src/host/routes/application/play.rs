@@ -2,12 +2,16 @@ use std::path::PathBuf;
 
 use crate::{
     host::{
-        command_response, node_file_to_host_value, object, object_list_string_field, render_frame_value, request_number,
+        command_response, host_integer, node_file_to_host_value, object, object_list_string_field,
+        optional_integer_arg_in, render_frame_value, request_number,
     },
     package::PresetCounts,
     session::{EditorCommandResult, EditorSession, PlayPlanCount, PlayPlanOption, PlayPlanSource},
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+
+/// The width and height, in pixels, a rendered frame may have.
+const FRAME_PIXELS: std::ops::RangeInclusive<u32> = 1..=8192;
 
 pub(super) fn enter(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let plan = request.arguments.get("plan").and_then(EditorHostValue::as_str);
@@ -108,20 +112,18 @@ pub(super) fn render_frame(session: &mut EditorSession, request: &EditorHostRequ
         return invalid("RenderFrame requires a 'path' string argument (the output image file).");
     };
     // In Play, a session that draws its own frames answers with the frame
-    // the Game View shows, at the Game View's size.
+    // the Game View shows, at the Game View's size. A size the request asks
+    // for outside the image range is refused; the Game View's own size is
+    // brought into it.
     let (default_width, default_height) = session.play_frame_size().unwrap_or((640, 360));
-    let width = request
-        .arguments
-        .get("width")
-        .and_then(EditorHostValue::as_u64)
-        .unwrap_or(default_width.into())
-        .clamp(1, 8192) as u32;
-    let height = request
-        .arguments
-        .get("height")
-        .and_then(EditorHostValue::as_u64)
-        .unwrap_or(default_height.into())
-        .clamp(1, 8192) as u32;
+    let width = match optional_integer_arg_in(request, "width", FRAME_PIXELS) {
+        Ok(width) => width.unwrap_or(default_width.clamp(*FRAME_PIXELS.start(), *FRAME_PIXELS.end())),
+        Err(response) => return response,
+    };
+    let height = match optional_integer_arg_in(request, "height", FRAME_PIXELS) {
+        Ok(height) => height.unwrap_or(default_height.clamp(*FRAME_PIXELS.start(), *FRAME_PIXELS.end())),
+        Err(response) => return response,
+    };
     match session.render_play_frame(&PathBuf::from(path), width, height) {
         Ok(frame) => EditorHostResponse::success(Some(render_frame_value(&frame))),
         Err(message) => state_error(message),
@@ -164,7 +166,7 @@ fn count(request: &EditorHostRequest, key: &str) -> Result<Option<u16>, EditorHo
     let Some(value) = request.arguments.get(key) else {
         return Ok(None);
     };
-    match value.as_u64().and_then(|value| u16::try_from(value).ok()) {
+    match host_integer::<u16>(value) {
         Some(count) => Ok(Some(count)),
         None => Err(invalid(format!(
             "ChoosePlan '{key}' must be a whole number from 0 to {}.",

@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+use std::fmt::Display;
+use std::ops::RangeInclusive;
 
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
@@ -100,6 +102,92 @@ pub fn request_number(request: &EditorHostRequest, name: &str) -> Option<f64> {
     request.arguments.get(name).and_then(host_number)
 }
 
+/// Read a host value as an integer of type `T`, exactly: an `I64` or `U64`
+/// that `T` holds, or an `F64` that is a whole number `T` holds. Anything
+/// else is `None`, so a negative value for an unsigned `T`, a fraction, a
+/// non-finite or out-of-range number is never wrapped, truncated or
+/// saturated into range.
+pub(crate) fn host_integer<T>(value: &EditorHostValue) -> Option<T>
+where
+    T: TryFrom<i64> + TryFrom<u64>,
+{
+    match value {
+        EditorHostValue::I64(value) => <T as TryFrom<i64>>::try_from(*value).ok(),
+        EditorHostValue::U64(value) => <T as TryFrom<u64>>::try_from(*value).ok(),
+        // `fract` is NaN for a non-finite value, so only finite whole numbers
+        // pass. `i64::MIN as f64` is exactly -2^63 and `u64::MAX as f64` rounds
+        // to 2^64, so each cast below is exact inside those bounds.
+        EditorHostValue::F64(value) if value.fract() == 0.0 && (i64::MIN as f64..u64::MAX as f64).contains(value) => {
+            if *value < 0.0 {
+                <T as TryFrom<i64>>::try_from(*value as i64).ok()
+            } else {
+                <T as TryFrom<u64>>::try_from(*value as u64).ok()
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Read integer argument `name` as a `T`, exactly as [`host_integer`] reads
+/// it. A missing argument and one `T` cannot hold exactly are refused alike.
+pub fn integer_arg<T>(request: &EditorHostRequest, name: &str) -> Result<T, EditorHostResponse>
+where
+    T: TryFrom<i64> + TryFrom<u64>,
+{
+    optional_integer_arg(request, name)?.ok_or_else(|| integer_arg_refusal::<T>(request, name))
+}
+
+/// Read integer argument `name` as a `T`, exactly as [`host_integer`] reads
+/// it, or `None` when the request leaves it out or passes null.
+pub(crate) fn optional_integer_arg<T>(request: &EditorHostRequest, name: &str) -> Result<Option<T>, EditorHostResponse>
+where
+    T: TryFrom<i64> + TryFrom<u64>,
+{
+    match request.arguments.get(name) {
+        None | Some(EditorHostValue::Null) => Ok(None),
+        Some(value) => host_integer(value)
+            .map(Some)
+            .ok_or_else(|| integer_arg_refusal::<T>(request, name)),
+    }
+}
+
+/// Read integer argument `name` as a `T` inside `range`, exactly as
+/// [`host_integer`] reads it, or `None` when the request leaves it out or
+/// passes null. A value outside `range` is refused, never moved into it.
+pub(crate) fn optional_integer_arg_in<T>(
+    request: &EditorHostRequest,
+    name: &str,
+    range: RangeInclusive<T>,
+) -> Result<Option<T>, EditorHostResponse>
+where
+    T: TryFrom<i64> + TryFrom<u64> + PartialOrd + Display,
+{
+    match optional_integer_arg::<T>(request, name) {
+        Ok(None) => Ok(None),
+        Ok(Some(value)) if range.contains(&value) => Ok(Some(value)),
+        _ => Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires argument '{name}' to be a whole number from {} to {}.",
+                request.api,
+                range.start(),
+                range.end()
+            ),
+        )),
+    }
+}
+
+fn integer_arg_refusal<T>(request: &EditorHostRequest, name: &str) -> EditorHostResponse {
+    EditorHostResponse::error(
+        EditorHostErrorKind::InvalidArguments,
+        format!(
+            "Route '{}' requires argument '{name}' to be a whole number that fits {}.",
+            request.api,
+            std::any::type_name::<T>()
+        ),
+    )
+}
+
 pub(crate) fn list_string_arg(request: &EditorHostRequest, name: &str) -> Result<Vec<String>, EditorHostResponse> {
     let Some(EditorHostValue::List(values)) = request.arguments.get(name) else {
         return Err(EditorHostResponse::error(
@@ -120,19 +208,6 @@ pub(crate) fn list_string_arg(request: &EditorHostRequest, name: &str) -> Result
         .collect()
 }
 
-pub fn u64_arg(request: &EditorHostRequest, name: &str) -> Result<u64, EditorHostResponse> {
-    request
-        .arguments
-        .get(name)
-        .and_then(EditorHostValue::as_u64)
-        .ok_or_else(|| {
-            EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Route '{}' requires integer argument '{name}'.", request.api),
-            )
-        })
-}
-
 pub(crate) fn bool_arg(request: &EditorHostRequest, name: &str) -> Result<bool, EditorHostResponse> {
     request
         .arguments
@@ -142,20 +217,6 @@ pub(crate) fn bool_arg(request: &EditorHostRequest, name: &str) -> Result<bool, 
             EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
                 format!("Route '{}' requires boolean argument '{name}'.", request.api),
-            )
-        })
-}
-
-pub(crate) fn i32_arg(request: &EditorHostRequest, name: &str) -> Result<i32, EditorHostResponse> {
-    request
-        .arguments
-        .get(name)
-        .and_then(EditorHostValue::as_i64)
-        .and_then(|value| i32::try_from(value).ok())
-        .ok_or_else(|| {
-            EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Route '{}' requires 32-bit integer argument '{name}'.", request.api),
             )
         })
 }

@@ -6,7 +6,7 @@ use super::{
     },
     script_values::script_of,
 };
-use crate::host::{command_response, request_number, string_arg};
+use crate::host::{command_response, integer_arg, string_arg};
 use crate::play::LiveNodeEdit;
 use crate::session::{EditorSession, InspectorNodeAction};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
@@ -32,24 +32,20 @@ impl EditorSession {
             Ok(op) => op,
             Err(response) => return response,
         };
-        let invalid =
-            |message: &str| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message.to_string());
         let op = match op_name.as_str() {
-            "insert" => crate::state::ComponentArrayOp::Insert,
-            "remove" => match request_number(request, "index").map(|n| n as usize) {
-                Some(index) => crate::state::ComponentArrayOp::Remove(index),
-                None => return invalid("ArrayEdit 'remove' requires a numeric 'index'."),
-            },
-            "move" => match (
-                request_number(request, "from").map(|n| n as usize),
-                request_number(request, "to").map(|n| n as usize),
-            ) {
-                (Some(from), Some(to)) => crate::state::ComponentArrayOp::Move { from, to },
-                _ => return invalid("ArrayEdit 'move' requires numeric 'from' and 'to'."),
-            },
-            other => {
-                return invalid(&format!("ArrayEdit 'op' must be insert/remove/move, got '{other}'."));
-            }
+            "insert" => Ok(crate::state::ComponentArrayOp::Insert),
+            "remove" => integer_arg(request, "index").map(crate::state::ComponentArrayOp::Remove),
+            "move" => integer_arg(request, "from").and_then(|from| {
+                integer_arg(request, "to").map(|to| crate::state::ComponentArrayOp::Move { from, to })
+            }),
+            other => Err(EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!("ArrayEdit 'op' must be insert/remove/move, got '{other}'."),
+            )),
+        };
+        let op = match op {
+            Ok(op) => op,
+            Err(response) => return response,
         };
         // Edits target the request's `node` directly; no selection side effect.
         if let Some(script) = self.inspector_script_name(&component) {

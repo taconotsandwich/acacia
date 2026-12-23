@@ -193,6 +193,47 @@ fn host_array_edit_mutates_inherited_script_arrays_without_changing_selection() 
 }
 
 #[test]
+fn host_array_edit_refuses_an_index_that_is_not_a_whole_unsigned_number() {
+    let (mut host, root, _) = fixture();
+    let edit = |op: &str| request("ArrayEdit", &root, "scores").with_argument("op", op.into());
+    let source = stored(&host, &root, "scores");
+    let history = host.session.undo_history_head();
+    let refusals = [
+        ("index", edit("remove").with_argument("index", EditorHostValue::I64(-1))),
+        (
+            "index",
+            edit("remove").with_argument("index", EditorHostValue::F64(1.7)),
+        ),
+        (
+            "index",
+            edit("remove").with_argument("index", EditorHostValue::F64(f64::INFINITY)),
+        ),
+        (
+            "from",
+            edit("move")
+                .with_argument("from", EditorHostValue::I64(-1))
+                .with_argument("to", EditorHostValue::U64(0)),
+        ),
+        (
+            "to",
+            edit("move")
+                .with_argument("from", EditorHostValue::U64(0))
+                .with_argument("to", EditorHostValue::F64(1.5)),
+        ),
+    ];
+    for (argument, refused) in refusals {
+        let response = host.dispatch(refused);
+        let error = response
+            .error
+            .unwrap_or_else(|| panic!("ArrayEdit took a bad '{argument}'"));
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{}", error.message);
+        assert!(error.message.contains(&format!("'{argument}'")), "{}", error.message);
+    }
+    assert_eq!(stored(&host, &root, "scores"), source);
+    assert_eq!(host.session.undo_history_head(), history);
+}
+
+#[test]
 fn host_array_edit_mutates_member_script_reference_collections_and_sweeps_entries() {
     let (state, _, member, friendly) = crate::state::tests::instance_script_references::reference_instance_state();
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));

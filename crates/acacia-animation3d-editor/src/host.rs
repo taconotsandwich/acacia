@@ -17,7 +17,7 @@ use acacia_editor_protocol::{
 };
 use serde_json::{Value, json};
 
-use acacia_editor::host::route_args::{f32_arg, optional_string_arg, string_arg, u64_arg};
+use acacia_editor::host::route_args::{f32_arg, integer_arg, optional_string_arg, string_arg};
 use acacia_editor::session::EditorSession;
 
 use crate::session::{AnimationInspecting, AnimationInspectionError, AnimationInspectionSource, AnimatorPreviewing};
@@ -136,11 +136,9 @@ fn preview_graph(request: &EditorHostRequest) -> Result<Option<AssetId>, EditorH
 }
 
 fn state_arguments(request: &EditorHostRequest) -> Result<(StateTarget, PlayStateOptions), EditorHostResponse> {
-    let index = |name: &str| u64_arg(request, name).map(|value| value.min(u64::from(u32::MAX)) as u32);
     let target = StateTarget {
-        channel: index("channel")?,
-        state: u16::try_from(index("state")?)
-            .map_err(|error| invalid(format!("Route '{}' cannot read its state: {error}.", request.api)))?,
+        channel: integer_arg(request, "channel")?,
+        state: integer_arg(request, "state")?,
     };
     let fade = match request.arguments.get("fade") {
         Some(_) => f32_arg(request, None, "fade")?,
