@@ -35,8 +35,7 @@ Package: `acacia-tweening`. Zone: runtime.
 ## Key types
 
 - `TweenClip`: a shareable, reusable definition. It compiles once per node
-  into a `PreparedClip` (kept in a `OnceLock`), which every play of the clip
-  instantiates.
+  into a `PreparedClip` (kept in a `OnceLock`), which every play of the clip instantiates.
 - `Tween`: the world resource holding every live playback in an `Arena<Playback>`,
   the per-domain order, pooled node storage, the write and notification queues,
   the capacity budgets and the request queue; the Rust twin of C#'s `Tween`,
@@ -56,11 +55,12 @@ Package: `acacia-tweening`. Zone: runtime.
    gets its handle and queues a `runtime::requests::Request`; every advance
    admits the queue in order first. A refused start frees its slot and logs a
    warning, and its handle reads as ended.
-2. Advance: `runtime::schedule::install` adds an exclusive system to
-   `EarlyUpdate`, `FixedUpdate`, `Update` and `LateUpdate`; each calls
-   `runtime::advance` for the game, real and every custom clock.
-   `advancement` runs `maintain`, then `preflight`, then splits the delta
-   at the next start, capture or end boundary and steps each piece.
+2. Advance: `runtime::schedule::install` adds an exclusive system to `EarlyUpdate`,
+   `FixedUpdate`, `Update` and `LateUpdate`; each calls `runtime::advance` for the game,
+   real and every custom clock. A fixed step is game time: real time advances by the step
+   over the game scale, and a custom clock by that times its own scale. `advancement` runs
+   `maintain`, then `preflight`, then splits the delta at the next start, capture or end
+   boundary and steps each piece.
 3. Write: `stage_writes` samples every active leaf and writes in
    hierarchy depth order, then authored order; retirements become
    notifications and engine events.
