@@ -78,7 +78,7 @@ fn playing(sections: Vec<SectionSpec>, speed: f32) -> (App, Entity) {
     };
     let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     animator.set_graph_handle(loaded_as(ids.graph, graph));
-    animator.play_montage(
+    animator.play_loaded_montage(
         &montage,
         montage_id,
         MontagePlayOptions {

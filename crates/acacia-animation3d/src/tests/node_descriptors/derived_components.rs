@@ -147,11 +147,14 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
         world.get_component::<Animator3D>(entity).unwrap().lod_mode,
         AnimationLodMode::Manual
     );
-    let handle = world.get_component_mut::<Animator3D>(entity).unwrap().play_montage(
-        &empty_montage(),
-        AssetId::NIL,
-        crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
-    );
+    let handle = world
+        .get_component_mut::<Animator3D>(entity)
+        .unwrap()
+        .play_loaded_montage(
+            &empty_montage(),
+            AssetId::NIL,
+            crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+        );
     assert_eq!(acacia_core::__private::playback::handle_value(handle), 1);
 
     let encoded = encoded_table(descriptor, &world, entity);

@@ -43,6 +43,10 @@ Package: `acacia-animation3d`. Zone: runtime.
 4. Checkpoints run only in `AnimationCheckpointRestore` (early update)
    and `AnimationCheckpointCapture` (late update), installed by the
    `before_dispatch` hook. Ragdolls need `AnimationUpdateMode::Fixed`.
+5. Montage play options, the root motion read and ragdoll transitions and
+   state go through the `acacia-animation3d` `engine` code
+   (`check_play_montage`, `root_motion_delta`, `engine::ragdoll`), the one
+   implementation of those checks for every script language.
 
 ## Dependencies
 

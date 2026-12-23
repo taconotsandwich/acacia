@@ -1,0 +1,180 @@
+//! The `Animator3D` calls of a Rust script that reach past the animator: to
+//! the skeleton, root motion or ragdoll of its node, or to a montage asset.
+//! Each runs the engine code the C ABI export behind its C# twin runs, and
+//! reaches the world only through the script context and asset handles.
+
+use acacia_core::Entity;
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
+use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
+use glam::{Quat, Vec3};
+
+use super::{Animator3D, SkeletonRef};
+use crate::engine;
+use crate::montage::{Montage, MontageSectionError, SlotReplacement};
+use crate::root_motion::RootMotionDelta;
+use crate::skeleton::{BoneIndex, Skeleton};
+
+impl Animator3D {
+    /// The animator on `entity`, or `None` when the node is dead or has none.
+    /// A declared script declares `write` for [`Animator3D`].
+    pub fn of<'a>(ctx: &'a mut ScriptCtx<'_>, entity: Entity) -> Option<&'a mut Self> {
+        ctx.get_on_mut::<Self>(entity)
+    }
+
+    /// How far root motion moved `entity` this frame: zero when the node has
+    /// no [`RootMotionDelta`], `None` when it is dead.
+    pub fn delta_position(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<Vec3> {
+        root_motion(ctx, entity).map(|delta| delta.translation)
+    }
+
+    /// How far root motion turned `entity` this frame: no turn when the node
+    /// has no [`RootMotionDelta`], `None` when it is dead.
+    pub fn delta_rotation(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<Quat> {
+        root_motion(ctx, entity).map(|delta| delta.rotation)
+    }
+
+    /// How many bones the skeleton of `entity` has, or `None` when the node
+    /// has no [`SkeletonRef`] or its skeleton is not loaded.
+    pub fn bone_count(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<u16> {
+        skeleton(ctx, entity)?.asset(engine::skeleton_bone_count).ok()
+    }
+
+    /// The bone named `name` in the skeleton of `entity`, or `None` when the
+    /// skeleton has no such bone, is not loaded, or the node has no
+    /// [`SkeletonRef`].
+    pub fn get_bone_index(ctx: &ScriptCtx<'_>, entity: Entity, name: &str) -> Option<BoneIndex> {
+        let value = skeleton(ctx, entity)?
+            .asset(|skeleton| engine::skeleton_bone_index(skeleton, name))
+            .ok()??;
+        Some(BoneIndex { value })
+    }
+
+    /// Play `montage` on its declared slot; `replacement` says what happens
+    /// to a montage already holding the slot, and `on_owner_exit` how this one
+    /// leaves when `owner` is released. The returned handle reads a refused
+    /// play as `Rejected`. `None`, and nothing played, when `speed` is not
+    /// finite or the montage is not loaded.
+    pub fn play_montage(
+        &mut self,
+        montage: &AssetHandle<Montage>,
+        replacement: SlotReplacement,
+        speed: f32,
+        owner: PlaybackOwner,
+        on_owner_exit: PlaybackStop,
+    ) -> Option<PlaybackHandle> {
+        let options = engine::check_play_montage(speed, owner, replacement, on_owner_exit).ok()?;
+        let id = montage.asset_ref().id();
+        montage
+            .asset(|loaded| engine::animator_play_montage(self, loaded, id, options))
+            .ok()
+    }
+
+    /// [`Self::play_montage`] under the interruption policy authored on
+    /// `montage`.
+    pub fn play_montage_authored(
+        &mut self,
+        montage: &AssetHandle<Montage>,
+        speed: f32,
+        owner: PlaybackOwner,
+    ) -> Option<PlaybackHandle> {
+        let id = montage.asset_ref().id();
+        montage
+            .asset(|loaded| {
+                let options = engine::check_play_montage_authored(loaded, speed, owner).ok()?;
+                Some(engine::animator_play_montage(self, loaded, id, options))
+            })
+            .ok()?
+    }
+
+    /// Jump the montage `handle` plays on `entity` to `section`. It stays
+    /// active and completes when the sections it now follows end. A dead
+    /// node, a node without an animator and a montage asset that is no longer
+    /// loaded hold no active montage. A declared script declares `write` for
+    /// [`Animator3D`].
+    pub fn jump_to_montage_section(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        handle: PlaybackHandle,
+        section: &str,
+    ) -> Result<(), MontageSectionError> {
+        let montage_id = ctx
+            .get_on::<Self>(entity)
+            .and_then(|animator| engine::animator_active_montage_id(&animator, handle))
+            .ok_or(MontageSectionError::NotActive)?;
+        let montage = ctx
+            .load_asset_by_id::<Montage>(montage_id)
+            .map_err(|_| MontageSectionError::NotActive)?;
+        let animator = ctx.get_on_mut::<Self>(entity).ok_or(MontageSectionError::NotActive)?;
+        montage
+            .asset(|loaded| engine::animator_jump_to_montage_section(animator, handle, loaded, section))
+            .unwrap_or(Err(MontageSectionError::NotActive))
+    }
+}
+
+#[cfg(feature = "physics")]
+impl Animator3D {
+    /// Where the ragdoll of `entity` is between animation and simulation, or
+    /// `None` when the node has no configured ragdoll.
+    pub fn get_ragdoll_state(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<crate::ragdoll::RagdollState> {
+        ctx.get_on::<crate::ragdoll::RagdollControl>(entity)
+            .map(|control| engine::ragdoll::state(&control))
+    }
+
+    /// Hand the ragdoll bodies of `entity` the animated pose and velocity,
+    /// then blend to them over `blend_seconds` of fixed ticks. A declared
+    /// script declares `write` for [`RagdollControl`](crate::ragdoll::RagdollControl).
+    pub fn enter_ragdoll(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        blend_seconds: f32,
+    ) -> Result<(), crate::ragdoll::RagdollTransitionError> {
+        transition_ragdoll(ctx, entity, true, blend_seconds)
+    }
+
+    /// Blend `entity` back to its running graph over `blend_seconds`, keeping
+    /// where the ragdoll left it rather than its old root position. A
+    /// declared script declares `write` for
+    /// [`RagdollControl`](crate::ragdoll::RagdollControl).
+    pub fn recover_from_ragdoll(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        blend_seconds: f32,
+    ) -> Result<(), crate::ragdoll::RagdollTransitionError> {
+        transition_ragdoll(ctx, entity, false, blend_seconds)
+    }
+}
+
+fn root_motion(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<RootMotionDelta> {
+    ctx.is_alive(entity)
+        .then(|| engine::root_motion_delta(ctx.get_on::<RootMotionDelta>(entity).as_deref()))
+}
+
+/// The skeleton asset of `entity`, through the host's asset table: a script
+/// reads the loader handle's id, never its payload.
+fn skeleton(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<AssetHandle<Skeleton>> {
+    let id = ctx.get_on::<SkeletonRef>(entity)?.skeleton.id();
+    ctx.load_asset_by_id(id).ok()
+}
+
+#[cfg(feature = "physics")]
+fn transition_ragdoll(
+    ctx: &mut ScriptCtx<'_>,
+    entity: Entity,
+    simulate: bool,
+    seconds: f32,
+) -> Result<(), crate::ragdoll::RagdollTransitionError> {
+    use crate::ragdoll::RagdollControl;
+    let seconds = engine::ragdoll::check_transition(
+        ctx.get_on::<Animator3D>(entity).as_deref(),
+        ctx.get_on::<RagdollControl>(entity).as_deref(),
+        seconds,
+    )?;
+    if let Some(control) = ctx.get_on_mut::<RagdollControl>(entity) {
+        engine::ragdoll::apply_transition(control, simulate, seconds);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "../tests/components/script_world/mod.rs"]
+mod tests;

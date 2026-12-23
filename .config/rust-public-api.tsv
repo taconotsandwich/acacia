@@ -9,6 +9,7 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	current_frame	self|fallible	s
 acacia-animation2d	Acacia.Engine	method	Animator2D	current_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	is_playing	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	just_finished	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	of	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	pause	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	progress	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	query_playback	self	script
@@ -33,7 +34,9 @@ acacia-animation3d	Acacia.Engine	enum	AnimationSeekEvents			script
 acacia-animation3d	Acacia.Engine	enum	AnimationSync			script
 acacia-animation3d	Acacia.Engine	enum	AnimationUpdateMode			script
 acacia-animation3d	Acacia.Engine	enum	ChainIKSolver			script
+acacia-animation3d	Acacia.Engine	enum	MontageSectionError			script
 acacia-animation3d	Acacia.Engine	enum	RagdollPhase			script
+acacia-animation3d	Acacia.Engine	enum	RagdollTransitionError			script
 acacia-animation3d	Acacia.Engine	enum	RootMotionMode			script
 acacia-animation3d	Acacia.Engine	enum	SlotReplacement			script
 acacia-animation3d	Acacia.Engine	enum	TagEventType			script
@@ -48,7 +51,11 @@ acacia-animation3d	Acacia.Engine	field	AnimationTag	name		script
 acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	entity		script
 acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	event_type		script
 acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	tag_name		script
+acacia-animation3d	Acacia.Engine	field	BoneIndex	value		script
 acacia-animation3d	Acacia.Engine	field	MontageSection	name		script
+acacia-animation3d	Acacia.Engine	field	RagdollState	owns_root_motion		script
+acacia-animation3d	Acacia.Engine	field	RagdollState	phase		script
+acacia-animation3d	Acacia.Engine	field	RagdollState	weight		script
 acacia-animation3d	Acacia.Engine	method	AnimationBool	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	duration	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	sample_rate	self	script
@@ -62,17 +69,29 @@ acacia-animation3d	Acacia.Engine	method	AnimationGraph	vector3	self|fallible	scr
 acacia-animation3d	Acacia.Engine	method	AnimationInt	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationTrigger	name	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationVector3	name	self	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	bone_count	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	clock	self	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	delta_position	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	delta_rotation	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	enter_ragdoll	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	get_bone_index	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	get_bool	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	get_float	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	get_int	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	get_ragdoll_state	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	get_vector3	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	graph_instance	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	is_montage_active	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	is_tag_active	self	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	jump_to_montage_section	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	lod_level	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	lod_mode	self	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	of	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	play_montage	self|fallible	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	play_montage_authored	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	play_state	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	query_playback	self	script
+acacia-animation3d	Acacia.Engine	method	Animator3D	recover_from_ragdoll	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	release_owner	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	release_playback	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	root_motion_mode	self	script
@@ -113,6 +132,7 @@ acacia-animation3d	Acacia.Engine	struct	AnimationTagEvent			script
 acacia-animation3d	Acacia.Engine	struct	AnimationTrigger			script
 acacia-animation3d	Acacia.Engine	struct	AnimationVector3			script
 acacia-animation3d	Acacia.Engine	struct	Animator3D			script
+acacia-animation3d	Acacia.Engine	struct	BoneIndex		pub_fields=value	script
 acacia-animation3d	Acacia.Engine	struct	BoneMask			script
 acacia-animation3d	Acacia.Engine	struct	MirrorMapping			script
 acacia-animation3d	Acacia.Engine	struct	Montage			script
@@ -120,6 +140,7 @@ acacia-animation3d	Acacia.Engine	struct	MontageSection			script
 acacia-animation3d	Acacia.Engine	struct	MorphTargetData			script
 acacia-animation3d	Acacia.Engine	struct	MotionDatabase			script
 acacia-animation3d	Acacia.Engine	struct	ParameterLayout			script
+acacia-animation3d	Acacia.Engine	struct	RagdollState		pub_fields=phase,weight,owns_root_motion	script
 acacia-animation3d	Acacia.Engine	struct	RetargetMap			script
 acacia-animation3d	Acacia.Engine	struct	Skeleton			script
 acacia-animation3d	Acacia.Engine	struct	Skin			script
@@ -135,10 +156,16 @@ acacia-animation3d	Acacia.Engine	variant	AnimationUpdateMode	Fixed	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationUpdateMode	Frame	unit	script
 acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Ccd	unit	script
 acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Fabrik	unit	script
+acacia-animation3d	Acacia.Engine	variant	MontageSectionError	NotActive	unit	script
+acacia-animation3d	Acacia.Engine	variant	MontageSectionError	UnknownSection	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Animated	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Entering	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Recovering	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Simulated	unit	script
+acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	Duration	unit	script
+acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	MissingAnimator	unit	script
+acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	Unconfigured	unit	script
+acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	UpdateMode	unit	script
 acacia-animation3d	Acacia.Engine	variant	RootMotionMode	None	unit	script
 acacia-animation3d	Acacia.Engine	variant	RootMotionMode	Physics	unit	script
 acacia-animation3d	Acacia.Engine	variant	RootMotionMode	Script	unit	script

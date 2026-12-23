@@ -1,39 +1,38 @@
 # acacia-animation3d
 
-Skeletal 3D animation: baked skeleton, clip, skin, morph, montage, retarget
-and motion-database assets, the compiled Animation Graph and evaluator, and
-the systems driving `Animator3D` entities and handing poses to skinning,
-sockets and physics.
+Skeletal 3D animation: baked skeleton, clip, skin, morph, montage, retarget and motion-database assets, the compiled
+Animation Graph and evaluator, and the systems driving `Animator3D` entities and handing poses to skinning, sockets and
+physics.
 
 Package: `acacia-animation3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the animation asset types and loaders, all encoded through
-  `asset_codec`, and the Animation Graph: descriptor, `compile_descriptor`,
-  evaluator, hot-reload state transfer and the authoring compiler.
-- Owns `Animator3D` and its companions: montage and state playback with
-  `PlaybackTable` results, parameters, tags, root motion, IK,
-  inertialization, motion matching, retargeting, bone LOD, clip streaming,
-  rollback snapshots and inspection readings.
-- Holds no C ABI (`acacia-animation3d-ffi`), no source-file importer
-  (`acacia-animation3d-import`, `acacia-model-import`) and no editor UI.
+- Owns the animation asset types and loaders, all encoded through `asset_codec`, and the Animation Graph: descriptor,
+  `compile_descriptor`, evaluator, hot-reload state transfer and the authoring compiler.
+- Owns `Animator3D` and its companions: montage and state playback with `PlaybackTable` results, parameters, tags, root
+  motion, IK, inertialization, motion matching, retargeting, bone LOD, clip streaming, rollback snapshots and inspection
+  readings.
+- With `native-scripts`, gives Rust scripts the `Animator3D` calls that read past the animator (skeleton bones, root
+  motion, montage assets, ragdoll state) through `ScriptCtx`, running the engine code the C ABI runs.
+- Holds no C ABI (`acacia-animation3d-ffi`), no source-file importer (`acacia-animation3d-import`,
+  `acacia-model-import`) and no editor UI.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `asset_codec`, `math` | Built without `runtime`: encode and decode of every baked asset; `slerp_shortest` |
-| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton` and its LOD layouts; `Skin`, `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
+| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton`, `BoneIndex` and the skeleton's LOD layouts; `Skin`, `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
 | `clip`, `clip_source` | `AnimationClip` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraphLoader`), `node` (`GraphNode`, `AnimationGraph`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
-| `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `AnimationUpdateMode`, `AnimationLodMode` |
+| `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D`; `AnimationUpdateMode`, `AnimationLodMode` |
 | `montage`, `sync`, `tags`, `root_motion`, `socket` | Montages, sections and `SlotReplacement`; sync markers; `AnimationTagEvent`; `RootMotionDelta`; `SocketAttachmentCache` |
-| `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries`, `RetargetMap`, `RagdollMapping` and `RagdollControl` |
+| `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries`, `RetargetMap`, `RagdollMapping`, `RagdollControl` and `RagdollState` |
 | `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationCheckpoint`, `benchmarks`; canonical checkpoint encoding |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
-| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers |
+| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition checks |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -104,27 +103,26 @@ Package: `acacia-animation3d`. Zone: runtime.
     them to `SkinnedMeshRenderer`; static meshes morph through
     `SkinnedMeshGpuStore::prepare_static_morph` into one persistent buffer,
     published as a vertex override until weights clear.
+12. A script call reaches the world only through `ScriptCtx` and `AssetHandle`, which a plugin image may call: it reads
+    a loader handle's id, never its payload, and borrows the asset through the host's asset table.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve`, `acacia-acl`
-  always; `runtime` adds `acacia-ecs`, `acacia-app`, `acacia-loader`,
-  `acacia-node`, `acacia-api-desc`, `acacia-derive`, `acacia-reflect`,
-  `acacia-events`, `acacia-inspection`; `runtime-render` adds `acacia-gpu`,
-  `acacia-mesh`, `acacia-render3d`; `physics` adds `acacia-physics3d`;
-  `graph-authoring` adds `acacia-graph`.
-- Dependents: `acacia`, `acacia-runtime`, `acacia-animation3d-ffi`,
-  `acacia-animation3d-editor`, `acacia-animation3d-import`,
-  `acacia-model-import`, `acacia-gltf`, `acacia-fbx`, `acacia-cloth`,
-  `acacia-build`, `acacia-graph-import`, `acacia-graph-editor`,
-  `acacia-timeline-editor`, `acacia-editor-manifest`.
+- `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve`, `acacia-acl` always; `runtime` adds `acacia-ecs`,
+  `acacia-app`, `acacia-loader`, `acacia-node`, `acacia-api-desc`, `acacia-derive`, `acacia-reflect`, `acacia-events`,
+  `acacia-inspection`; `runtime-render` adds `acacia-gpu`, `acacia-mesh`, `acacia-render3d`; `physics` adds
+  `acacia-physics3d`; `graph-authoring` adds `acacia-graph`; `native-scripts` adds `acacia-script-host` for `ScriptCtx`.
+- Dependents: `acacia`, `acacia-runtime`, `acacia-animation3d-ffi`, `acacia-animation3d-editor`,
+  `acacia-animation3d-import`, `acacia-model-import`, `acacia-gltf`, `acacia-fbx`, `acacia-cloth`, `acacia-build`,
+  `acacia-graph-import`, `acacia-graph-editor`, `acacia-timeline-editor`, `acacia-editor-manifest`.
 
 ## Features
 
-- `runtime`: everything beyond `asset_codec` and `math` (`acacia`/`acacia-runtime`
-  `acacia-animation3d`). `runtime-render`: `AnimationPlugin3D`, render sync and
-  view LOD (with `acacia-rendering3d`). `physics`: ragdoll coupling, foot
-  placement and `PhysicsWorld3D` (with `acacia-physics3d`).
+- `runtime`: everything beyond `asset_codec` and `math` (`acacia`/`acacia-runtime` `acacia-animation3d`).
+  `runtime-render`: `AnimationPlugin3D`, render sync and view LOD (with `acacia-rendering3d`). `physics`: ragdoll
+  coupling, foot placement and `PhysicsWorld3D` (with `acacia-physics3d`).
+- `native-scripts`: `runtime` and the `ScriptCtx` calls of `Animator3D`, its ragdoll ones also with `physics` (with
+  `script` of `acacia`).
 - `authoring`: asset encoding, clip compression and motion-database builder
   (importers, editor host). `graph-authoring`: `graph::authoring`
   (`AnimationGraphCompiler`, `AnimationGraphSchema`). `benchmarks`:
@@ -132,14 +130,14 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `systems::tests` needs `runtime-render`,
-  so `graph::eval::tests` also judges blend spaces; `systems::timing_tests`
-  and `systems::lod_tests` need `runtime`. `tests/fixtures/` holds golden
-  descriptor encodings; `benches/` holds its criterion benches.
+- `src/tests/` mirrors the modules; `systems::tests` needs `runtime-render`, so `graph::eval::tests` also judges blend
+  spaces; `systems::timing_tests` and `systems::lod_tests` need `runtime`. `tests/fixtures/` holds golden descriptor
+  encodings; `benches/` holds its criterion benches.
+- `components::script_world` tests run a `ScriptCtx` in a `ScriptHarness` whose asset seam reaches the test binary's
+  own asset table; the self dev-dependency turns `native-scripts` on in every test build.
 - Steps: `breadth.acacia-animation3d` (`authoring`), `formal.reachability.benchmark-workloads`,
-  `gpu.animation-morph-target` (`acacia-rendering3d-shader-aot` `mesh_deform`),
-  and exact-name steps in `.config/just/verify/animation.just`
-  (`animation.playback.*`, `scheduling.*`, `identity.*`, `preview.*`) and
+  `gpu.animation-morph-target` (`acacia-rendering3d-shader-aot` `mesh_deform`), and exact-name steps in
+  `.config/just/verify/animation.just` (`animation.playback.*`, `scheduling.*`, `identity.*`, `preview.*`) and
   `animation-inspection.just` (`layers.*`, `inspection.*`).
 
 ## Entry points
@@ -147,4 +145,4 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
 - `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationCheckpoint::capture`.
-- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, typed parameter handles, states, fades, animator and playback types.
+- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, typed parameter handles, states, fades, animator, playback, bone and ragdoll types.

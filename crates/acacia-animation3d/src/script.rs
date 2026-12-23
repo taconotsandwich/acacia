@@ -67,8 +67,16 @@ pub use crate::montage::Montage;
 #[cfg(feature = "runtime")]
 pub use crate::montage::MontageSection;
 #[cfg(feature = "runtime")]
+pub use crate::montage::MontageSectionError;
+#[cfg(feature = "runtime")]
 pub use crate::motion_matching::database::MotionDatabase;
 #[cfg(feature = "runtime")]
 pub use crate::ragdoll::RagdollPhase;
+#[cfg(all(feature = "runtime", feature = "physics"))]
+pub use crate::ragdoll::RagdollState;
+#[cfg(all(feature = "runtime", feature = "physics"))]
+pub use crate::ragdoll::RagdollTransitionError;
 #[cfg(feature = "runtime")]
 pub use crate::root_motion::RootMotionMode;
+#[cfg(feature = "runtime")]
+pub use crate::skeleton::BoneIndex;

@@ -287,7 +287,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
     };
     let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     animator.set_graph_handle(loaded_as(ids.graph, graph));
-    animator.play_montage(
+    animator.play_loaded_montage(
         &montage,
         montage_id,
         crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),

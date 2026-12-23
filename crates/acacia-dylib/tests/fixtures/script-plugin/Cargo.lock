@@ -6,6 +6,8 @@ version = 4
 name = "acacia"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
+ "acacia-animation3d",
  "acacia-app",
  "acacia-asset",
  "acacia-behavior",
@@ -23,6 +25,60 @@ dependencies = [
  "acacia-zone",
  "glam 0.34.2",
  "uuid",
+]
+
+[[package]]
+name = "acacia-acl"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
+name = "acacia-animation2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-inspection",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render2d",
+ "acacia-script-host",
+ "serde",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-animation3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-acl",
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-derive",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-inspection",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-reflect",
+ "acacia-script-host",
+ "acacia-value",
+ "glam 0.34.2",
+ "serde",
+ "thiserror",
+ "tracing",
+ "uuid",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -904,9 +960,9 @@ checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "cc"
-version = "1.14.0"
+version = "1.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9"
+checksum = "375989decec1a0fa424442bed520fa12ede43a48475ce8c7417d2c69b32b5f6b"
 dependencies = [
  "find-msvc-tools",
  "shlex",

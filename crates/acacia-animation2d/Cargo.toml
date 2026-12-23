@@ -26,6 +26,9 @@ render = [
     "dep:acacia-app",
     "dep:acacia-inspection",
 ]
+# `Animator2D::of` for Rust scripts, which finds a node's animator through the
+# script context. The `script` feature of `acacia` turns it on.
+native-scripts = ["render", "dep:acacia-script-host"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -37,11 +40,16 @@ acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 serde.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+# The lookup tests run a script context in a `ScriptHarness`; the self edge
+# turns `native-scripts` on for test builds.
+acacia-animation2d = { path = ".", features = ["native-scripts"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
 glam.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 

@@ -82,7 +82,7 @@ impl RagdollControl {
     /// The next fixed tick hands bodies the current pose and kinematic velocity.
     /// A zero duration requests an immediate handoff; positive durations blend.
     pub fn enter(&mut self, seconds: f32) -> Result<(), super::RagdollError> {
-        self.transition(1.0, seconds)
+        self.transition(true, seconds)
     }
 
     /// Blend toward the still-running graph. At the start of recovery, retain
@@ -90,22 +90,34 @@ impl RagdollControl {
     /// Body simulation continues until the blend completes. Reversal starts at
     /// the current weight and does not reset body pose or velocity.
     pub fn recover(&mut self, seconds: f32) -> Result<(), super::RagdollError> {
-        self.transition(0.0, seconds)
+        self.transition(false, seconds)
     }
 
-    fn transition(&mut self, target: f32, seconds: f32) -> Result<(), super::RagdollError> {
-        if !seconds.is_finite() || seconds < 0.0 {
+    fn transition(&mut self, simulate: bool, seconds: f32) -> Result<(), super::RagdollError> {
+        if !Self::valid_transition_seconds(seconds) {
             return Err(super::RagdollError::Duration);
         }
+        self.begin_transition(simulate, seconds);
+        Ok(())
+    }
+
+    /// Whether `seconds` can time a transition: finite and not negative.
+    pub(crate) fn valid_transition_seconds(seconds: f32) -> bool {
+        seconds.is_finite() && seconds >= 0.0
+    }
+
+    /// Start blending toward simulation, or back to animation, over a
+    /// duration [`Self::valid_transition_seconds`] accepts.
+    pub(crate) fn begin_transition(&mut self, simulate: bool, seconds: f32) {
+        let target = if simulate { 1.0 } else { 0.0 };
         if self.target_weight == target {
-            return Ok(());
+            return;
         }
         self.start_weight = self.weight;
         self.target_weight = target;
         self.elapsed = 0.0;
         self.duration = seconds;
-        self.recovery_pending = target == 0.0 && self.simulating;
-        Ok(())
+        self.recovery_pending = !simulate && self.simulating;
     }
 
     #[cfg(any(feature = "physics", test))]

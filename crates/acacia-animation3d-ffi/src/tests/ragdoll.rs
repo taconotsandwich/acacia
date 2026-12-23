@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d::{ParameterLayout, engine};
+use acacia_animation3d::{AnimationUpdateMode, ParameterLayout, engine};
 use acacia_core::AssetId;
 #[cfg(feature = "physics3d")]
 use acacia_core::BodyType;

@@ -42,10 +42,10 @@ impl Animator3D {
         self.playbacks.issue()
     }
 
-    /// Start a montage on its declared slot. The options say what happens to
-    /// a playback already on that slot; the returned handle answers queries
-    /// whether or not this one was accepted.
-    pub(crate) fn play_montage(
+    /// Start a loaded montage on its declared slot. The options say what
+    /// happens to a playback already on that slot; the returned handle answers
+    /// queries whether or not this one was accepted.
+    pub(crate) fn play_loaded_montage(
         &mut self,
         montage: &Montage,
         montage_id: AssetId,
@@ -56,7 +56,7 @@ impl Animator3D {
         handle
     }
 
-    /// [`Self::play_montage`] for a handle from [`Self::issue_playback`].
+    /// [`Self::play_loaded_montage`] for a handle from [`Self::issue_playback`].
     pub(crate) fn play_montage_as(
         &mut self,
         handle: PlaybackHandle,
@@ -150,7 +150,7 @@ impl Animator3D {
 
     /// Jump to a named section of the slot's active montage. The playback stays
     /// `Active` and its blend continues. Results and fades cannot be revived.
-    pub(crate) fn jump_to_montage_section(
+    pub(crate) fn jump_loaded_montage_to_section(
         &mut self,
         handle: PlaybackHandle,
         montage: &Montage,

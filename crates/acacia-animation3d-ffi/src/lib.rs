@@ -294,20 +294,11 @@ pub extern "C" fn acacia_animator3d_get_root_motion_delta(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            match world.get_component::<acacia_animation3d::root_motion::RootMotionDelta>(e) {
-                Some(delta) => {
-                    out.write(crate::conversions::root_motion_delta_to_ffi(*delta));
-                    StatusCode::Ok
-                }
-                None => {
-                    // No RootMotionDelta component — write zero delta.
-                    out.write(FfiRootMotionDelta {
-                        translation: glam::Vec3::ZERO,
-                        rotation: glam::Quat::IDENTITY.into(),
-                    });
-                    StatusCode::Ok
-                }
-            }
+            let delta = world.get_component::<acacia_animation3d::root_motion::RootMotionDelta>(e);
+            out.write(crate::conversions::root_motion_delta_to_ffi(engine::root_motion_delta(
+                delta.as_deref(),
+            )));
+            StatusCode::Ok
         }) {
             Some(status) => status,
             None => {
