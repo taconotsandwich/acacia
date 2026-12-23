@@ -2,7 +2,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::{Active, FixedTimestep, Phase, Query, Res};
 use acacia_node::NodeComponentRegistry;
 
-use crate::cloth_data::ClothData;
+use crate::cloth_data::Cloth;
 use crate::collider_sync::cloth_collider_sync_system;
 use crate::node_descriptor::register_cloth_descriptor;
 use crate::solver::simulate;
@@ -16,7 +16,7 @@ const CLOTH_SOLVE_SET: &str = "ClothSolve";
 
 /// Advance authoritative cloth state without requiring mesh or GPU output.
 pub fn cloth_fixed_update_system(
-    mut cloths: Query<'_, &'static mut ClothData, Active>,
+    mut cloths: Query<'_, &'static mut Cloth, Active>,
     fixed_timestep: Option<Res<'_, FixedTimestep>>,
 ) {
     let dt = fixed_timestep
@@ -42,7 +42,7 @@ pub struct ClothSimulationPlugin;
 
 impl Plugin for ClothSimulationPlugin {
     fn build(&self, app: &mut App) {
-        app.world.register_component::<ClothData>("Cloth");
+        app.world.register_component::<Cloth>("Cloth");
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_cloth_descriptor(registry);
         }

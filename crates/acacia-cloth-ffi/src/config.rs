@@ -1,4 +1,4 @@
-use acacia_cloth::{ClothData, ClothSkinningCoefficient, engine};
+use acacia_cloth::{Cloth, ClothSkinningCoefficient, engine};
 use acacia_ffi_abi::slice;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec3;
@@ -10,7 +10,7 @@ use super::common::{reject_error, write_cloth, write_cloth_infallible};
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if let Err(err) = engine::check_set_stretch_stiffness(&ClothData::default(), value) {
+        if let Err(err) = engine::check_set_stretch_stiffness(&Cloth::default(), value) {
             return reject_error(err);
         }
         write_cloth(
@@ -26,7 +26,7 @@ pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if let Err(err) = engine::check_set_bend_stiffness(&ClothData::default(), value) {
+        if let Err(err) = engine::check_set_bend_stiffness(&Cloth::default(), value) {
             return reject_error(err);
         }
         write_cloth(
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32)
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if let Err(err) = engine::check_set_damping(&ClothData::default(), value) {
+        if let Err(err) = engine::check_set_damping(&Cloth::default(), value) {
             return reject_error(err);
         }
         write_cloth(
@@ -59,7 +59,7 @@ pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> Sta
 pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f32, y: f32, z: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let value = Vec3::new(x, y, z);
-        if let Err(err) = engine::check_set_external_acceleration(&ClothData::default(), value) {
+        if let Err(err) = engine::check_set_external_acceleration(&Cloth::default(), value) {
             return reject_error(err);
         }
         write_cloth(
@@ -82,7 +82,7 @@ pub extern "C" fn acacia_cloth_set_use_gravity(entity: FfiEntity, use_gravity: u
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if let Err(err) = engine::check_set_friction(&ClothData::default(), value) {
+        if let Err(err) = engine::check_set_friction(&Cloth::default(), value) {
             return reject_error(err);
         }
         write_cloth(
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> St
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_self_collision_distance(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if let Err(err) = engine::check_set_self_collision_distance(&ClothData::default(), value) {
+        if let Err(err) = engine::check_set_self_collision_distance(&Cloth::default(), value) {
             return reject_error(err);
         }
         write_cloth(
@@ -114,7 +114,7 @@ pub extern "C" fn acacia_cloth_set_self_collision_distance(entity: FfiEntity, va
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_world_collision_distance(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if let Err(err) = engine::check_set_world_collision_distance(&ClothData::default(), value) {
+        if let Err(err) = engine::check_set_world_collision_distance(&Cloth::default(), value) {
             return reject_error(err);
         }
         write_cloth(
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_cloth_set_world_collision_distance(entity: FfiEntity, v
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_solver_frequency(entity: FfiEntity, freq: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if let Err(err) = engine::check_set_solver_frequency(&ClothData::default(), freq) {
+        if let Err(err) = engine::check_set_solver_frequency(&Cloth::default(), freq) {
             return reject_error(err);
         }
         write_cloth(
@@ -174,7 +174,7 @@ pub unsafe extern "C" fn acacia_cloth_set_coefficients(
                 collision_sphere_distance,
             })
             .collect();
-        let validated = match engine::check_set_coefficients(&ClothData::default(), coefficients) {
+        let validated = match engine::check_set_coefficients(&Cloth::default(), coefficients) {
             Ok(validated) => validated,
             Err(err) => return reject_error(err),
         };

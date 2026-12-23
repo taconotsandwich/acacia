@@ -3,19 +3,19 @@ use acacia_app::App;
 use acacia_ecs::FixedTimestep;
 use glam::Vec3;
 
-use crate::cloth_data::{ClothData, ClothParticle};
+use crate::cloth_data::{Cloth, ClothParticle};
 
 #[test]
 fn plugin_registers_cloth_component() {
     let mut app = App::new();
     app.add_plugin(ClothPlugin);
 
-    // Verify we can add ClothData to an entity
+    // Verify we can add Cloth to an entity
     let entity = app.world.spawn();
-    app.world.insert(entity, ClothData::default());
+    app.world.insert(entity, Cloth::default());
 
-    let cloth = app.world.get::<ClothData>(entity);
-    assert!(cloth.is_some(), "ClothData should be retrievable");
+    let cloth = app.world.get::<Cloth>(entity);
+    assert!(cloth.is_some(), "Cloth should be retrievable");
 }
 
 #[test]
@@ -31,7 +31,7 @@ fn plugin_runs_cloth_solver_in_fixed_update() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        ClothData {
+        Cloth {
             solver_frequency: 1,
             use_gravity: true,
             gravity: Vec3::new(0.0, -9.81, 0.0),
@@ -42,7 +42,7 @@ fn plugin_runs_cloth_solver_in_fixed_update() {
 
     app.update();
 
-    let cloth = app.world.get::<ClothData>(entity).unwrap();
+    let cloth = app.world.get::<Cloth>(entity).unwrap();
     assert!(cloth.particles[0].position.y < 1.0);
 }
 
@@ -54,7 +54,7 @@ fn plugin_syncs_cloth_mesh_output_in_prerender() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        ClothData {
+        Cloth {
             use_gravity: false,
             particles: vec![ClothParticle::new(Vec3::new(2.0, 3.0, 4.0), 1.0)],
             ..Default::default()
@@ -80,7 +80,7 @@ fn fixed_update_uses_fixed_timestep_delta() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        ClothData {
+        Cloth {
             solver_frequency: 1,
             use_gravity: false,
             external_acceleration: Vec3::new(0.0, -4.0, 0.0),
@@ -91,7 +91,7 @@ fn fixed_update_uses_fixed_timestep_delta() {
 
     app.update();
 
-    let cloth = app.world.get::<ClothData>(entity).unwrap();
+    let cloth = app.world.get::<Cloth>(entity).unwrap();
     assert!((cloth.particles[0].velocity.y + 2.0).abs() < 1e-5);
     assert!((cloth.particles[0].position.y + 1.0).abs() < 1e-5);
 }

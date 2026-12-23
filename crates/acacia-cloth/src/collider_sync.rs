@@ -10,7 +10,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, World, WorldTransform3D};
 use glam::{Affine3A, Vec3};
 
-use crate::cloth_data::{CapsuleColliderDef, ClothCapsuleCollider, ClothData, ClothSphereCollider, SphereColliderDef};
+use crate::cloth_data::{CapsuleColliderDef, Cloth, ClothCapsuleCollider, ClothSphereCollider, SphereColliderDef};
 
 /// World placement of the entity a collider hangs off, or `None` when that
 /// entity is gone.
@@ -73,7 +73,7 @@ struct ResolvedColliders {
 }
 
 /// The world-space set one cloth's references resolve to this tick.
-fn resolve_cloth(world: &World, cloth: &ClothData) -> ResolvedColliders {
+fn resolve_cloth(world: &World, cloth: &Cloth) -> ResolvedColliders {
     let mut resolved = ResolvedColliders::default();
     for collider in &cloth.capsule_colliders {
         let Some(place) = placement(world, collider.entity) else {
@@ -99,7 +99,7 @@ fn resolve_cloth(world: &World, cloth: &ClothData) -> ResolvedColliders {
 /// existing.
 fn collect(world: &World) -> Vec<(Entity, ResolvedColliders)> {
     let mut work = Vec::new();
-    world.query_each::<(Entity, &ClothData), Active, ()>(|(entity, cloth)| {
+    world.query_each::<(Entity, &Cloth), Active, ()>(|(entity, cloth)| {
         if cloth.capsule_colliders.is_empty()
             && cloth.sphere_colliders.is_empty()
             && cloth.resolved_capsules.is_empty()
@@ -120,7 +120,7 @@ fn collect(world: &World) -> Vec<(Entity, ResolvedColliders)> {
 /// absent from the set the solver sees on the very next tick.
 pub fn cloth_collider_sync_system(world: &mut World) {
     for (entity, resolved) in collect(world) {
-        let Some(cloth) = world.get_component_mut::<ClothData>(entity) else {
+        let Some(cloth) = world.get_component_mut::<Cloth>(entity) else {
             continue;
         };
         let previous_capsules = std::mem::replace(&mut cloth.resolved_capsules, resolved.capsules);

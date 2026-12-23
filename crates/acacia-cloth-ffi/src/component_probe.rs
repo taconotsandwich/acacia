@@ -4,7 +4,7 @@ pub(crate) fn exists(
     kind: u32,
 ) -> Option<(acacia_core::ComponentTypeId, bool)> {
     match kind {
-        11 => acacia_scripting_ffi::component_exists!(11, world, entity, acacia_cloth::ClothData),
+        11 => acacia_scripting_ffi::component_exists!(11, world, entity, acacia_cloth::Cloth),
         _ => None,
     }
 }

@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use crate::cloth_data::{CapsuleColliderDef, ClothData, ClothParticle, DistanceConstraint, SphereColliderDef};
+use crate::cloth_data::{CapsuleColliderDef, Cloth, ClothParticle, DistanceConstraint, SphereColliderDef};
 use crate::collision::{
     ContactParams, ContactProjection, solve_capsule_collisions_recording, solve_sphere_collisions_recording,
 };
@@ -18,7 +18,7 @@ mod bend;
 /// 3. Solve bend constraints
 /// 4. Solve contacts (cloth against itself, then capsule + sphere)
 /// 5. Update velocities from position delta
-pub fn simulate(cloth: &mut ClothData, dt: f32) {
+pub fn simulate(cloth: &mut Cloth, dt: f32) {
     let substeps = cloth.solver_frequency.max(1);
     let sub_dt = dt / substeps as f32;
     let capsule_velocities =

@@ -1,6 +1,6 @@
 use core::fmt::Display;
 
-use acacia_cloth::ClothData;
+use acacia_cloth::Cloth;
 use acacia_core::Entity;
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -12,26 +12,20 @@ const MISSING_CLOTH: &str = "entity has no Cloth component";
 
 pub(super) fn write_cloth<V, E>(
     entity: FfiEntity,
-    check: impl FnOnce(&ClothData) -> Result<V, E>,
-    apply: impl Fn(&mut ClothData, V) + Send + Sync + 'static,
+    check: impl FnOnce(&Cloth) -> Result<V, E>,
+    apply: impl Fn(&mut Cloth, V) + Send + Sync + 'static,
 ) -> StatusCode
 where
     V: Clone + Send + Sync + 'static,
     E: Display,
 {
-    checked_write::write_component::<ClothData, V, E>(
-        Entity::from(entity),
-        CLOTH_OVERLAY_KEY,
-        MISSING_CLOTH,
-        check,
-        apply,
-    )
+    checked_write::write_component::<Cloth, V, E>(Entity::from(entity), CLOTH_OVERLAY_KEY, MISSING_CLOTH, check, apply)
 }
 
 pub(super) fn write_cloth_infallible<V>(
     entity: FfiEntity,
     value: V,
-    apply: impl Fn(&mut ClothData, V) + Send + Sync + 'static,
+    apply: impl Fn(&mut Cloth, V) + Send + Sync + 'static,
 ) -> StatusCode
 where
     V: Clone + Send + Sync + 'static,

@@ -13,7 +13,7 @@
 
 use glam::Vec3;
 
-use crate::cloth_data::{BendConstraint, ClothData, ClothParticle, ClothSkinningCoefficient, DistanceConstraint};
+use crate::cloth_data::{BendConstraint, Cloth, ClothParticle, ClothSkinningCoefficient, DistanceConstraint};
 use crate::constraint::{generate_bend_constraints, generate_stretch_constraints};
 
 /// Inverse mass for the vertex at `index`, i.e. whether it is pinned.
@@ -36,7 +36,7 @@ pub fn vertex_inv_mass(coefficients: &[ClothSkinningCoefficient], index: usize) 
 /// regenerating geometry. Pinning also clears the particle's velocity: the
 /// solver stops integrating a pinned particle, and a stale velocity would
 /// reappear the moment it was unpinned.
-pub fn apply_pinning(cloth: &mut ClothData) {
+pub fn apply_pinning(cloth: &mut Cloth) {
     for (index, particle) in cloth.particles.iter_mut().enumerate() {
         particle.inv_mass = vertex_inv_mass(&cloth.coefficients, index);
         if particle.inv_mass == 0.0 {
@@ -103,7 +103,7 @@ impl ClothGeometry {
     /// Particles start at rest at the mesh's own vertex positions (mesh-local,
     /// which is the space [`crate::mesh_output`] hands back to the renderer) and
     /// are pinned per the cloth's coefficients.
-    pub fn apply_to(&self, cloth: &mut ClothData) {
+    pub fn apply_to(&self, cloth: &mut Cloth) {
         cloth.particles.clear();
         cloth.particles.reserve(self.positions.len());
         for (index, position) in self.positions.iter().enumerate() {
@@ -118,7 +118,7 @@ impl ClothGeometry {
 }
 
 /// Drop geometry previously generated for a cloth whose mesh reference is gone.
-pub fn clear_generated_geometry(cloth: &mut ClothData) {
+pub fn clear_generated_geometry(cloth: &mut Cloth) {
     cloth.particles.clear();
     cloth.stretch_constraints.clear();
     cloth.bend_constraints.clear();

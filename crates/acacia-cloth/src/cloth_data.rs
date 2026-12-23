@@ -146,8 +146,8 @@ impl MapEntities for ClothSphereCollider {
 ///
 /// Contains all simulation state and parameters for a single cloth instance.
 #[derive(Clone, Debug, Serialize, Deserialize, Component)]
-#[component(name = "Cloth", enableable)]
-pub struct ClothData {
+#[component(enableable)]
+pub struct Cloth {
     /// Mesh the cloth's particles and constraints are generated from.
     /// [`AssetId::NIL`] (the default) means the cloth has no authored geometry:
     /// it stays empty and the solver has nothing to iterate.
@@ -252,7 +252,7 @@ pub struct ClothData {
     pub resolved_sphere_sources: Vec<ClothSphereCollider>,
 }
 
-impl Default for ClothData {
+impl Default for Cloth {
     fn default() -> Self {
         Self {
             mesh: AssetId::NIL,

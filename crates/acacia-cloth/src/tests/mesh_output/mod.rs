@@ -6,12 +6,12 @@ use glam::Vec3;
 #[test]
 fn sync_system_adds_mesh_output_component() {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_component::<Cloth>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
         entity,
-        ClothData {
+        Cloth {
             particles: vec![
                 ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0),
                 ClothParticle::new(Vec3::new(4.0, 5.0, 6.0), 1.0),
@@ -30,19 +30,19 @@ fn sync_system_adds_mesh_output_component() {
 #[test]
 fn sync_system_updates_existing_mesh_output() {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_component::<Cloth>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
         entity,
-        ClothData {
+        Cloth {
             particles: vec![ClothParticle::new(Vec3::ZERO, 1.0)],
             ..Default::default()
         },
     );
     world.add_component(entity, ClothMeshOutput::default());
 
-    world.get_component_mut::<ClothData>(entity).unwrap().particles[0].position = Vec3::new(0.0, -1.0, 0.0);
+    world.get_component_mut::<Cloth>(entity).unwrap().particles[0].position = Vec3::new(0.0, -1.0, 0.0);
     run_sync_system(&mut world);
 
     let output = world.get_component::<ClothMeshOutput>(entity).unwrap();
@@ -53,12 +53,12 @@ fn sync_system_updates_existing_mesh_output() {
 #[test]
 fn sync_system_removes_output_when_cloth_is_removed() {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_component::<Cloth>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
         entity,
-        ClothData {
+        Cloth {
             particles: vec![ClothParticle::new(Vec3::ZERO, 1.0)],
             ..Default::default()
         },
@@ -66,7 +66,7 @@ fn sync_system_removes_output_when_cloth_is_removed() {
     run_sync_system(&mut world);
     assert!(world.get_component::<ClothMeshOutput>(entity).is_some());
 
-    world.remove_component::<ClothData>(entity);
+    world.remove_component::<Cloth>(entity);
     run_sync_system(&mut world);
 
     assert!(world.get_component::<ClothMeshOutput>(entity).is_none());
@@ -75,12 +75,12 @@ fn sync_system_removes_output_when_cloth_is_removed() {
 #[test]
 fn sync_system_skips_inactive_cloth_until_it_is_enabled() {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_component::<Cloth>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
         entity,
-        ClothData {
+        Cloth {
             particles: vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)],
             ..Default::default()
         },

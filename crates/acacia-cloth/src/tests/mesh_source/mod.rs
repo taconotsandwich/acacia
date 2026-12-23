@@ -60,7 +60,7 @@ fn an_authored_mesh_becomes_particles_and_constraints() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        ClothData {
+        Cloth {
             mesh: mesh_id,
             use_gravity: false,
             ..Default::default()
@@ -69,7 +69,7 @@ fn an_authored_mesh_becomes_particles_and_constraints() {
 
     app.update();
 
-    let cloth = app.world.get::<ClothData>(entity).unwrap();
+    let cloth = app.world.get::<Cloth>(entity).unwrap();
     assert_eq!(cloth.particles.len(), 4);
     assert_eq!(cloth.stretch_constraints.len(), 5);
     assert_eq!(cloth.bend_constraints.len(), 1);
@@ -85,7 +85,7 @@ fn the_solver_moves_generated_particles_under_gravity() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        ClothData {
+        Cloth {
             mesh: mesh_id,
             solver_frequency: 1,
             use_gravity: true,
@@ -96,7 +96,7 @@ fn the_solver_moves_generated_particles_under_gravity() {
 
     app.update();
 
-    let cloth = app.world.get::<ClothData>(entity).unwrap();
+    let cloth = app.world.get::<Cloth>(entity).unwrap();
     assert_eq!(cloth.particles.len(), 4);
     // Rest positions sit at y = 0 and y = -1; one solved tick must have
     // moved every one of them down, which only happens if generation ran
@@ -116,7 +116,7 @@ fn authored_pins_hold_a_generated_cloth_up() {
     let hung = app.world.spawn();
     app.world.insert(
         hung,
-        ClothData {
+        Cloth {
             mesh: mesh_id,
             solver_frequency: 4,
             use_gravity: true,
@@ -128,7 +128,7 @@ fn authored_pins_hold_a_generated_cloth_up() {
     let loose = app.world.spawn();
     app.world.insert(
         loose,
-        ClothData {
+        Cloth {
             mesh: mesh_id,
             solver_frequency: 4,
             use_gravity: true,
@@ -141,7 +141,7 @@ fn authored_pins_hold_a_generated_cloth_up() {
         app.update();
     }
 
-    let hung = app.world.get::<ClothData>(hung).unwrap();
+    let hung = app.world.get::<Cloth>(hung).unwrap();
     assert_eq!(hung.particles[0].position, Vec3::new(0.0, 0.0, 0.0));
     assert_eq!(hung.particles[1].position, Vec3::new(1.0, 0.0, 0.0));
     assert!(
@@ -150,7 +150,7 @@ fn authored_pins_hold_a_generated_cloth_up() {
         hung.particles[2].position.y
     );
 
-    let loose = app.world.get::<ClothData>(loose).unwrap();
+    let loose = app.world.get::<Cloth>(loose).unwrap();
     assert!(
         loose.particles[0].position.y < -3.0,
         "an unpinned cloth falls off the world, y = {}",
@@ -166,7 +166,7 @@ fn a_cloth_stays_empty_until_its_mesh_arrives() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        ClothData {
+        Cloth {
             mesh: mesh_id,
             use_gravity: true,
             ..Default::default()
@@ -179,7 +179,7 @@ fn a_cloth_stays_empty_until_its_mesh_arrives() {
         app.update();
     }
     {
-        let cloth = app.world.get::<ClothData>(entity).unwrap();
+        let cloth = app.world.get::<Cloth>(entity).unwrap();
         assert!(cloth.particles.is_empty());
         assert!(cloth.stretch_constraints.is_empty());
         assert_eq!(cloth.generated_mesh, AssetId::NIL);
@@ -189,7 +189,7 @@ fn a_cloth_stays_empty_until_its_mesh_arrives() {
     load_mesh(&mut app, mesh_id, &quad_mesh());
     app.update();
 
-    let cloth = app.world.get::<ClothData>(entity).unwrap();
+    let cloth = app.world.get::<Cloth>(entity).unwrap();
     assert_eq!(cloth.particles.len(), 4);
     assert_eq!(cloth.stretch_constraints.len(), 5);
     assert_eq!(cloth.generated_mesh, mesh_id);
@@ -205,7 +205,7 @@ fn geometry_is_built_once_per_mesh_and_reused() {
         let entity = app.world.spawn();
         app.world.insert(
             entity,
-            ClothData {
+            Cloth {
                 mesh: mesh_id,
                 use_gravity: false,
                 ..Default::default()
@@ -230,19 +230,19 @@ fn clearing_the_mesh_reference_drops_the_derived_geometry() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        ClothData {
+        Cloth {
             mesh: mesh_id,
             use_gravity: false,
             ..Default::default()
         },
     );
     app.update();
-    assert_eq!(app.world.get::<ClothData>(entity).unwrap().particles.len(), 4);
+    assert_eq!(app.world.get::<Cloth>(entity).unwrap().particles.len(), 4);
 
-    app.world.get_mut::<ClothData>(entity).unwrap().mesh = AssetId::NIL;
+    app.world.get_mut::<Cloth>(entity).unwrap().mesh = AssetId::NIL;
     app.update();
 
-    let cloth = app.world.get::<ClothData>(entity).unwrap();
+    let cloth = app.world.get::<Cloth>(entity).unwrap();
     assert!(cloth.particles.is_empty());
     assert!(cloth.bend_constraints.is_empty());
     assert_eq!(cloth.generated_mesh, AssetId::NIL);
@@ -255,7 +255,7 @@ fn a_cloth_without_a_mesh_keeps_its_authored_particles() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        ClothData {
+        Cloth {
             use_gravity: false,
             particles: vec![crate::cloth_data::ClothParticle::new(Vec3::new(3.0, 4.0, 5.0), 1.0)],
             ..Default::default()
@@ -264,7 +264,7 @@ fn a_cloth_without_a_mesh_keeps_its_authored_particles() {
 
     app.update();
 
-    let cloth = app.world.get::<ClothData>(entity).unwrap();
+    let cloth = app.world.get::<Cloth>(entity).unwrap();
     assert_eq!(cloth.particles.len(), 1);
     assert_eq!(cloth.particles[0].position, Vec3::new(3.0, 4.0, 5.0));
 }

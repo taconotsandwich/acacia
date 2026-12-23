@@ -7,7 +7,7 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Responsibilities
 
-- Sets the solver parameters and skinning coefficients of `ClothData`.
+- Sets the solver parameters and skinning coefficients of `Cloth`.
 - Adds colliders that reference the entity carrying them, removes them
   by that entity, and clears them.
 - Holds no cloth logic: each export validates and writes the component.
@@ -31,7 +31,7 @@ Package: `acacia-cloth`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the table and in
    `api/cloth.toml`, read by `acacia-bindgen` through `API_SOURCE_DIRS`.
 2. Arguments are checked before the world is touched, so a rejected call
-   leaves `ClothData` unchanged; valid writes route through
+   leaves `Cloth` unchanged; valid writes route through
    `acacia_scripting_core::checked_write` and `acacia_cloth::engine`, so
    deferred dispatch records an overlay clone and queues the live write
    while immediate calls land at once.

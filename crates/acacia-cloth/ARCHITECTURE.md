@@ -8,7 +8,7 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Responsibilities
 
-- Holds the `Cloth` component, `ClothData`: the authored mesh reference,
+- Holds the `Cloth` component: the authored mesh reference,
   solver parameters and per-vertex skinning coefficients, plus the
   particles, constraints and colliders derived at runtime.
 - Derives particles, stretch constraints (one per unique edge) and bend
@@ -27,9 +27,9 @@ Package: `acacia-cloth`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `cloth_data` | `ClothData`, `ClothParticle`, `DistanceConstraint`, `BendConstraint`, `ClothSkinningCoefficient`, `ClothCapsuleCollider`, `ClothSphereCollider` and their world-space forms `CapsuleColliderDef`, `SphereColliderDef` |
+| `cloth_data` | `Cloth`, `ClothParticle`, `DistanceConstraint`, `BendConstraint`, `ClothSkinningCoefficient`, `ClothCapsuleCollider`, `ClothSphereCollider` and their world-space forms `CapsuleColliderDef`, `SphereColliderDef` |
 | `constraint` | `generate_stretch_constraints`, `generate_bend_constraints`, dihedral measurement |
-| `engine` | `ClothConfigError` and pure `check_*` / infallible `apply_*` write helpers for `ClothData` |
+| `engine` | `ClothConfigError` and pure `check_*` / infallible `apply_*` write helpers for `Cloth` |
 | `generate` | `ClothGeometry`, `vertex_inv_mass`, `apply_pinning`, `clear_generated_geometry`; free of the asset layer |
 | `solver` | `simulate`: one fixed step in substeps; `src/solver/bend.rs` holds the dihedral gradients |
 | `collision` | `ContactParams`, `vertex_collision_radius`, capsule and sphere contacts with friction |
@@ -44,10 +44,10 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Key types
 
-- `ClothData`: registered as `Cloth`, enableable. `mesh` is a bare
-  `AssetId` because the `runtime` tier does not link `acacia-mesh`; the
-  descriptor declares it an `AssetRef`, so the node loader fetches the
-  mesh with the node. Defaults: stretch stiffness 1, bend stiffness 0,
+- `Cloth`: the component, registered under its own name, enableable.
+  `mesh` is a bare `AssetId` because the `runtime` tier does not link
+  `acacia-mesh`; the descriptor declares it an `AssetRef`, so the node
+  loader fetches the mesh with the node. Defaults: stretch stiffness 1, bend stiffness 0,
   gravity on, 10 substeps, every contact feature off.
 - `ClothSkinningCoefficient`: per vertex; a `max_distance` of 0 pins the
   vertex, and `collision_sphere_distance` inflates it in contacts.

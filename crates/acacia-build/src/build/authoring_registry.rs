@@ -183,7 +183,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
 
     #[cfg(feature = "acacia-cloth")]
     {
-        app.world.register_component::<acacia_cloth::ClothData>("Cloth");
+        app.world.register_component::<acacia_cloth::Cloth>("Cloth");
     }
 
     #[cfg(feature = "acacia-environment3d")]

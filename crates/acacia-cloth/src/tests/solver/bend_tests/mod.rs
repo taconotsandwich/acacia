@@ -2,7 +2,7 @@ use glam::Vec3;
 
 use super::bend::dihedral_angle_gradients;
 use super::{shortest_signed_angle_difference, simulate};
-use crate::cloth_data::ClothData;
+use crate::cloth_data::Cloth;
 use crate::constraint::measure_dihedral;
 use crate::generate::ClothGeometry;
 
@@ -111,7 +111,7 @@ fn grid_geometry() -> ClothGeometry {
 }
 
 fn perturbation_metrics(solver_frequency: u32) -> PerturbationMetrics {
-    let mut cloth = ClothData {
+    let mut cloth = Cloth {
         solver_frequency,
         stretch_stiffness: 1.0,
         bend_stiffness: 0.2,

@@ -21,7 +21,7 @@ use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 use serde::Serialize;
 
-use crate::ClothData;
+use crate::Cloth;
 use crate::cloth_data::ClothSkinningCoefficient;
 use crate::node_descriptor::register_cloth_descriptor;
 
@@ -195,7 +195,7 @@ fn registered_component_surfaces() -> Vec<Surface> {
 /// is a component that was registered without being brought into this ledger.
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
-        "Cloth" => document_keys(&ClothData::default(), subject),
+        "Cloth" => document_keys(&Cloth::default(), subject),
         other => panic!("the consumption ledger has no authored document for the registered component `{other}`"),
     }
 }

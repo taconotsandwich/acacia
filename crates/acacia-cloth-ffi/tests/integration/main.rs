@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use acacia_cloth::ClothData;
+use acacia_cloth::Cloth;
 use acacia_cloth_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
     acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
@@ -93,9 +93,9 @@ fn cloth_ffi_rejects_invalid_values_before_world_access() {
 /// A world holding one cloth and two bodies it can be skinned against.
 fn cloth_and_two_bodies() -> (World, Entity, Entity, Entity) {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_component::<Cloth>("Cloth");
     let cloth = world.spawn();
-    world.add_component(cloth, ClothData::default());
+    world.add_component(cloth, Cloth::default());
     let first = world.spawn();
     let second = world.spawn();
     (world, cloth, first, second)
@@ -104,9 +104,7 @@ fn cloth_and_two_bodies() -> (World, Entity, Entity, Entity) {
 /// The referenced entity of every collider the cloth carries, capsules first.
 fn referenced_entities(cloth: Entity) -> Vec<Entity> {
     read_world(|world| {
-        let cloth = world
-            .get_component::<ClothData>(cloth)
-            .expect("the cloth is still alive");
+        let cloth = world.get_component::<Cloth>(cloth).expect("the cloth is still alive");
         cloth
             .capsule_colliders
             .iter()
@@ -159,7 +157,7 @@ fn cloth_coefficients_are_read_as_pairs() {
         );
         let stored = read_world(|world| {
             world
-                .get_component::<ClothData>(cloth)
+                .get_component::<Cloth>(cloth)
                 .expect("the cloth is still alive")
                 .coefficients
                 .iter()

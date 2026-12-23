@@ -1,15 +1,15 @@
 //! Cross-crate engine plumbing for `acacia-cloth`.
 //!
 //! Pure `check_*` and infallible `apply_*` write helpers keep FFI exports
-//! enforcing validation before modifying `ClothData`.
+//! enforcing validation before modifying `Cloth`.
 
 use acacia_core::Entity;
 use glam::Vec3;
 
-use crate::cloth_data::{ClothCapsuleCollider, ClothData, ClothSkinningCoefficient, ClothSphereCollider};
+use crate::cloth_data::{Cloth, ClothCapsuleCollider, ClothSkinningCoefficient, ClothSphereCollider};
 use crate::generate::apply_pinning;
 
-/// Validation error returned when tuning `ClothData` through engine helpers.
+/// Validation error returned when tuning `Cloth` through engine helpers.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum ClothConfigError {
     #[error("{field} must be finite and in 0..=1, got {value}")]
@@ -56,67 +56,67 @@ fn check_finite_vec3(field: &'static str, value: Vec3) -> Result<Vec3, ClothConf
     }
 }
 
-pub fn check_set_stretch_stiffness(_current: &ClothData, value: f32) -> Result<f32, ClothConfigError> {
+pub fn check_set_stretch_stiffness(_current: &Cloth, value: f32) -> Result<f32, ClothConfigError> {
     check_unit("stretch stiffness", value)
 }
 
-pub fn apply_set_stretch_stiffness(target: &mut ClothData, value: f32) {
+pub fn apply_set_stretch_stiffness(target: &mut Cloth, value: f32) {
     target.stretch_stiffness = value;
 }
 
-pub fn check_set_bend_stiffness(_current: &ClothData, value: f32) -> Result<f32, ClothConfigError> {
+pub fn check_set_bend_stiffness(_current: &Cloth, value: f32) -> Result<f32, ClothConfigError> {
     check_unit("bend stiffness", value)
 }
 
-pub fn apply_set_bend_stiffness(target: &mut ClothData, value: f32) {
+pub fn apply_set_bend_stiffness(target: &mut Cloth, value: f32) {
     target.bend_stiffness = value;
 }
 
-pub fn check_set_damping(_current: &ClothData, value: f32) -> Result<f32, ClothConfigError> {
+pub fn check_set_damping(_current: &Cloth, value: f32) -> Result<f32, ClothConfigError> {
     check_unit("damping", value)
 }
 
-pub fn apply_set_damping(target: &mut ClothData, value: f32) {
+pub fn apply_set_damping(target: &mut Cloth, value: f32) {
     target.damping = value;
 }
 
-pub fn check_set_external_acceleration(_current: &ClothData, value: Vec3) -> Result<Vec3, ClothConfigError> {
+pub fn check_set_external_acceleration(_current: &Cloth, value: Vec3) -> Result<Vec3, ClothConfigError> {
     check_finite_vec3("external acceleration", value)
 }
 
-pub fn apply_set_external_acceleration(target: &mut ClothData, value: Vec3) {
+pub fn apply_set_external_acceleration(target: &mut Cloth, value: Vec3) {
     target.external_acceleration = value;
 }
 
-pub fn apply_set_use_gravity(target: &mut ClothData, value: bool) {
+pub fn apply_set_use_gravity(target: &mut Cloth, value: bool) {
     target.use_gravity = value;
 }
 
-pub fn check_set_friction(_current: &ClothData, value: f32) -> Result<f32, ClothConfigError> {
+pub fn check_set_friction(_current: &Cloth, value: f32) -> Result<f32, ClothConfigError> {
     check_unit("friction", value)
 }
 
-pub fn apply_set_friction(target: &mut ClothData, value: f32) {
+pub fn apply_set_friction(target: &mut Cloth, value: f32) {
     target.friction = value;
 }
 
-pub fn check_set_self_collision_distance(_current: &ClothData, value: f32) -> Result<f32, ClothConfigError> {
+pub fn check_set_self_collision_distance(_current: &Cloth, value: f32) -> Result<f32, ClothConfigError> {
     check_non_negative("self collision distance", value)
 }
 
-pub fn apply_set_self_collision_distance(target: &mut ClothData, value: f32) {
+pub fn apply_set_self_collision_distance(target: &mut Cloth, value: f32) {
     target.self_collision_distance = value;
 }
 
-pub fn check_set_world_collision_distance(_current: &ClothData, value: f32) -> Result<f32, ClothConfigError> {
+pub fn check_set_world_collision_distance(_current: &Cloth, value: f32) -> Result<f32, ClothConfigError> {
     check_non_negative("world collision distance", value)
 }
 
-pub fn apply_set_world_collision_distance(target: &mut ClothData, value: f32) {
+pub fn apply_set_world_collision_distance(target: &mut Cloth, value: f32) {
     target.world_collision_distance = value;
 }
 
-pub fn check_set_solver_frequency(_current: &ClothData, value: u32) -> Result<u32, ClothConfigError> {
+pub fn check_set_solver_frequency(_current: &Cloth, value: u32) -> Result<u32, ClothConfigError> {
     if value == 0 {
         Err(ClothConfigError::ZeroSolverFrequency)
     } else {
@@ -124,12 +124,12 @@ pub fn check_set_solver_frequency(_current: &ClothData, value: u32) -> Result<u3
     }
 }
 
-pub fn apply_set_solver_frequency(target: &mut ClothData, value: u32) {
+pub fn apply_set_solver_frequency(target: &mut Cloth, value: u32) {
     target.solver_frequency = value;
 }
 
 pub fn check_set_coefficients(
-    _current: &ClothData,
+    _current: &Cloth,
     coefficients: Vec<ClothSkinningCoefficient>,
 ) -> Result<Vec<ClothSkinningCoefficient>, ClothConfigError> {
     for coeff in &coefficients {
@@ -139,13 +139,13 @@ pub fn check_set_coefficients(
     Ok(coefficients)
 }
 
-pub fn apply_set_coefficients(target: &mut ClothData, coefficients: Vec<ClothSkinningCoefficient>) {
+pub fn apply_set_coefficients(target: &mut Cloth, coefficients: Vec<ClothSkinningCoefficient>) {
     target.coefficients = coefficients;
     apply_pinning(target);
 }
 
 pub fn check_add_capsule_collider(
-    _current: &ClothData,
+    _current: &Cloth,
     collider: ClothCapsuleCollider,
 ) -> Result<ClothCapsuleCollider, ClothConfigError> {
     check_finite_vec3("capsule start", collider.start)?;
@@ -154,12 +154,12 @@ pub fn check_add_capsule_collider(
     Ok(collider)
 }
 
-pub fn apply_add_capsule_collider(target: &mut ClothData, collider: ClothCapsuleCollider) {
+pub fn apply_add_capsule_collider(target: &mut Cloth, collider: ClothCapsuleCollider) {
     target.capsule_colliders.push(collider);
 }
 
 pub fn check_add_sphere_collider(
-    _current: &ClothData,
+    _current: &Cloth,
     collider: ClothSphereCollider,
 ) -> Result<ClothSphereCollider, ClothConfigError> {
     check_finite_vec3("sphere center", collider.center)?;
@@ -167,16 +167,16 @@ pub fn check_add_sphere_collider(
     Ok(collider)
 }
 
-pub fn apply_add_sphere_collider(target: &mut ClothData, collider: ClothSphereCollider) {
+pub fn apply_add_sphere_collider(target: &mut Cloth, collider: ClothSphereCollider) {
     target.sphere_colliders.push(collider);
 }
 
-pub fn apply_remove_collider(target: &mut ClothData, collider: Entity) {
+pub fn apply_remove_collider(target: &mut Cloth, collider: Entity) {
     target.capsule_colliders.retain(|capsule| capsule.entity != collider);
     target.sphere_colliders.retain(|sphere| sphere.entity != collider);
 }
 
-pub fn apply_clear_colliders(target: &mut ClothData) {
+pub fn apply_clear_colliders(target: &mut Cloth) {
     target.capsule_colliders.clear();
     target.sphere_colliders.clear();
 }

@@ -1,4 +1,4 @@
-use acacia_cloth::{ClothCapsuleCollider, ClothData, ClothSphereCollider, engine};
+use acacia_cloth::{Cloth, ClothCapsuleCollider, ClothSphereCollider, engine};
 use acacia_core::Entity;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use glam::Vec3;
@@ -30,7 +30,7 @@ pub extern "C" fn acacia_cloth_add_capsule_collider(
             end: Vec3::new(end_x, end_y, end_z),
             radius,
         };
-        let validated = match engine::check_add_capsule_collider(&ClothData::default(), draft) {
+        let validated = match engine::check_add_capsule_collider(&Cloth::default(), draft) {
             Ok(validated) => validated,
             Err(err) => return reject_error(err),
         };
@@ -59,7 +59,7 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
             center: Vec3::new(x, y, z),
             radius,
         };
-        let validated = match engine::check_add_sphere_collider(&ClothData::default(), draft) {
+        let validated = match engine::check_add_sphere_collider(&Cloth::default(), draft) {
             Ok(validated) => validated,
             Err(err) => return reject_error(err),
         };

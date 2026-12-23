@@ -34,7 +34,7 @@ pub mod solver;
 
 #[cfg(feature = "runtime")]
 pub use cloth_data::{
-    BendConstraint, CapsuleColliderDef, ClothCapsuleCollider, ClothData, ClothParticle, ClothSkinningCoefficient,
+    BendConstraint, CapsuleColliderDef, Cloth, ClothCapsuleCollider, ClothParticle, ClothSkinningCoefficient,
     ClothSphereCollider, DistanceConstraint, SphereColliderDef,
 };
 #[cfg(feature = "runtime")]

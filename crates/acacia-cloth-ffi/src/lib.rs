@@ -7,7 +7,7 @@
 //! entity's local space; the world-space set the solver reads is derived from
 //! the pair every tick. Every entry point validates its arguments before it
 //! touches the world, so a rejected call leaves
-//! [`ClothData`](acacia_cloth::ClothData) exactly as it was, and all of them
+//! [`Cloth`](acacia_cloth::Cloth) exactly as it was, and all of them
 //! write through immediately: the cloth solver reads the component on the
 //! fixed-update tick, never mid-dispatch.
 //!

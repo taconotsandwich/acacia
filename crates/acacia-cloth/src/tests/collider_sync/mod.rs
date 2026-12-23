@@ -4,7 +4,7 @@ use std::f32::consts::FRAC_PI_2;
 
 fn cloth_world() -> World {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_component::<Cloth>("Cloth");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
@@ -19,7 +19,7 @@ fn sphere_of(entity: Entity, center: Vec3, radius: f32) -> ClothSphereCollider {
     ClothSphereCollider { entity, center, radius }
 }
 
-fn spawn_cloth(world: &mut World, cloth: ClothData) -> Entity {
+fn spawn_cloth(world: &mut World, cloth: Cloth) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, cloth);
     entity
@@ -27,7 +27,7 @@ fn spawn_cloth(world: &mut World, cloth: ClothData) -> Entity {
 
 fn resolved_spheres(world: &World, cloth: Entity) -> Vec<SphereColliderDef> {
     world
-        .get_component::<ClothData>(cloth)
+        .get_component::<Cloth>(cloth)
         .expect("the cloth is still alive")
         .resolved_spheres
         .clone()
@@ -40,7 +40,7 @@ fn a_referenced_sphere_resolves_where_its_entity_stands() {
     world.add_component(body, at(Vec3::new(0.0, 2.0, 0.0)));
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             sphere_colliders: vec![sphere_of(body, Vec3::ZERO, 1.0)],
             ..Default::default()
         },
@@ -64,7 +64,7 @@ fn a_referenced_capsule_resolves_where_its_entity_stands() {
     world.add_component(body, at(Vec3::new(1.0, 0.0, 0.0)));
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             capsule_colliders: vec![ClothCapsuleCollider {
                 entity: body,
                 start: Vec3::new(0.0, -1.0, 0.0),
@@ -77,7 +77,7 @@ fn a_referenced_capsule_resolves_where_its_entity_stands() {
 
     cloth_collider_sync_system(&mut world);
 
-    let cloth = world.get_component::<ClothData>(cloth).unwrap();
+    let cloth = world.get_component::<Cloth>(cloth).unwrap();
     assert_eq!(
         cloth.resolved_capsules,
         vec![CapsuleColliderDef {
@@ -97,7 +97,7 @@ fn a_collider_follows_the_entity_it_references() {
     world.add_component(body, at(Vec3::ZERO));
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             sphere_colliders: vec![sphere_of(body, Vec3::ZERO, 1.0)],
             ..Default::default()
         },
@@ -121,7 +121,7 @@ fn replacing_a_collider_resets_its_resolved_history() {
     world.add_component(replacement_body, at(Vec3::new(10.0, 0.0, 0.0)));
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             sphere_colliders: vec![sphere_of(first_body, Vec3::ZERO, 1.0)],
             ..Default::default()
         },
@@ -131,19 +131,14 @@ fn replacing_a_collider_resets_its_resolved_history() {
     world.add_component(first_body, at(Vec3::new(1.0, 0.0, 0.0)));
     cloth_collider_sync_system(&mut world);
     assert_eq!(
-        world
-            .get_component::<ClothData>(cloth)
-            .unwrap()
-            .previous_resolved_spheres[0]
-            .center,
+        world.get_component::<Cloth>(cloth).unwrap().previous_resolved_spheres[0].center,
         Vec3::ZERO
     );
 
-    world.get_component_mut::<ClothData>(cloth).unwrap().sphere_colliders[0] =
-        sphere_of(replacement_body, Vec3::ZERO, 1.0);
+    world.get_component_mut::<Cloth>(cloth).unwrap().sphere_colliders[0] = sphere_of(replacement_body, Vec3::ZERO, 1.0);
     cloth_collider_sync_system(&mut world);
 
-    let cloth = world.get_component::<ClothData>(cloth).unwrap();
+    let cloth = world.get_component::<Cloth>(cloth).unwrap();
     assert!(cloth.previous_resolved_spheres.is_empty());
     assert_eq!(cloth.resolved_spheres[0].center, Vec3::new(10.0, 0.0, 0.0));
 }
@@ -164,7 +159,7 @@ fn a_local_shape_composes_with_the_entity_transform() {
     );
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             sphere_colliders: vec![sphere_of(body, Vec3::new(0.0, 0.0, 2.0), 1.0)],
             ..Default::default()
         },
@@ -195,7 +190,7 @@ fn a_uniform_scale_carries_the_radius() {
     );
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             sphere_colliders: vec![sphere_of(body, Vec3::new(1.0, 0.0, 0.0), 0.5)],
             ..Default::default()
         },
@@ -214,7 +209,7 @@ fn an_entity_without_a_transform_leaves_the_shape_where_it_is() {
     let body = world.spawn();
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             sphere_colliders: vec![sphere_of(body, Vec3::new(0.0, 4.0, 0.0), 1.0)],
             ..Default::default()
         },
@@ -238,7 +233,7 @@ fn a_despawned_entity_drops_its_collider() {
     world.add_component(body, at(Vec3::ZERO));
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             sphere_colliders: vec![sphere_of(body, Vec3::ZERO, 1.0)],
             ..Default::default()
         },
@@ -263,7 +258,7 @@ fn a_removed_reference_leaves_nothing_resolved() {
     world.add_component(body, at(Vec3::ZERO));
     let cloth = spawn_cloth(
         &mut world,
-        ClothData {
+        Cloth {
             sphere_colliders: vec![sphere_of(body, Vec3::ZERO, 1.0)],
             ..Default::default()
         },
@@ -273,7 +268,7 @@ fn a_removed_reference_leaves_nothing_resolved() {
     assert_eq!(resolved_spheres(&world, cloth).len(), 1);
 
     world
-        .get_component_mut::<ClothData>(cloth)
+        .get_component_mut::<Cloth>(cloth)
         .unwrap()
         .sphere_colliders
         .clear();
@@ -285,11 +280,11 @@ fn a_removed_reference_leaves_nothing_resolved() {
 #[test]
 fn a_cloth_that_references_nothing_resolves_nothing() {
     let mut world = cloth_world();
-    let cloth = spawn_cloth(&mut world, ClothData::default());
+    let cloth = spawn_cloth(&mut world, Cloth::default());
 
     cloth_collider_sync_system(&mut world);
 
-    let cloth = world.get_component::<ClothData>(cloth).unwrap();
+    let cloth = world.get_component::<Cloth>(cloth).unwrap();
     assert!(cloth.resolved_capsules.is_empty());
     assert!(cloth.resolved_spheres.is_empty());
 }
@@ -302,14 +297,14 @@ fn a_disabled_or_inactive_cloth_resolves_nothing() {
     let referencing = |world: &mut World| {
         spawn_cloth(
             world,
-            ClothData {
+            Cloth {
                 sphere_colliders: vec![sphere_of(body, Vec3::ZERO, 1.0)],
                 ..Default::default()
             },
         )
     };
     let disabled = referencing(&mut world);
-    world.set_component_enabled::<ClothData>(disabled, false);
+    world.set_component_enabled::<Cloth>(disabled, false);
     let inactive = referencing(&mut world);
     world.set_active(inactive, false);
 

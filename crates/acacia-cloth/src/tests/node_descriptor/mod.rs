@@ -2,13 +2,13 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 
-use crate::ClothData;
+use crate::Cloth;
 
 fn cloth_table() -> acacia_binary::Table {
-    acacia_binary::to_value(ClothData::default())
-        .expect("ClothData serializes")
+    acacia_binary::to_value(Cloth::default())
+        .expect("Cloth serializes")
         .as_table()
-        .expect("ClothData serializes as a table")
+        .expect("Cloth serializes as a table")
         .clone()
 }
 
@@ -28,9 +28,9 @@ fn authored_cloth_table() -> acacia_binary::Table {
     table
 }
 
-fn deserialize(table: acacia_binary::Table) -> ClothData {
+fn deserialize(table: acacia_binary::Table) -> Cloth {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_component::<Cloth>("Cloth");
     let mut registry = NodeComponentRegistry::new();
     register_cloth_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Cloth").unwrap();
@@ -38,7 +38,7 @@ fn deserialize(table: acacia_binary::Table) -> ClothData {
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
         .expect("authored Cloth deserializes");
-    world.get_component::<ClothData>(entity).unwrap().clone()
+    world.get_component::<Cloth>(entity).unwrap().clone()
 }
 
 #[test]
