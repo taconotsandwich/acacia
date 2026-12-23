@@ -11,7 +11,7 @@ public sealed class CullingResults
 
     internal CullingResults(
         Entity[] visibleEntities,
-        uint cullingMask,
+        RenderLayerMask cullingMask,
         Matrix4x4 viewMatrix,
         Matrix4x4 projectionMatrix
     )
@@ -30,7 +30,7 @@ public sealed class CullingResults
 
     public IReadOnlyList<Entity> VisibleEntities => _visibleEntities;
 
-    public uint CullingMask { get; }
+    public RenderLayerMask CullingMask { get; }
 
     public Matrix4x4 ViewMatrix { get; }
 

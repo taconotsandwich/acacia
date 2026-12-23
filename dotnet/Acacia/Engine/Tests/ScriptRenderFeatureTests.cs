@@ -142,7 +142,7 @@ public sealed class ScriptRenderFeatureTests
         {
             Kind = CameraSourceKind.Camera3D,
             IsMain = true,
-            CullingMask = 0x3F,
+            CullingMask = new RenderLayerMask(0x3F),
             ClearMode = CameraClearMode.SolidColor,
         };
         var graph = RenderGraph.CreateRecording();

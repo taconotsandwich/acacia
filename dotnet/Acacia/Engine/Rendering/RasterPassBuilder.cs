@@ -412,7 +412,7 @@ public sealed class RasterPassBuilder
 
         bool hasCullingResults = desc.CullingResults is not null;
         ulong[] cullingEntities = hasCullingResults ? desc.CullingResults!.CopyEntityBits() : Array.Empty<ulong>();
-        uint cullingResultsMask = hasCullingResults ? desc.CullingResults!.CullingMask : uint.MaxValue;
+        uint cullingResultsMask = hasCullingResults ? desc.CullingResults!.CullingMask.Value : uint.MaxValue;
 
         unsafe
         {
@@ -428,7 +428,7 @@ public sealed class RasterPassBuilder
                         tagBytes.Length,
                         (byte)desc.SortCriteria,
                         desc.CullingMask.HasValue ? (byte)1 : (byte)0,
-                        desc.CullingMask ?? 0u,
+                        desc.CullingMask?.Value ?? 0u,
                         hasOverrideMat ? (nint)matPtr : IntPtr.Zero,
                         desc.OverrideMaterialPassIndex,
                         presentMask,

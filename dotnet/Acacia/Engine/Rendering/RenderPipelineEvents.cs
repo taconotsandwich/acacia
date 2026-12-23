@@ -164,7 +164,7 @@ public static class RenderPipelineEvents
             Kind = kind,
             IsMain = (camFlags & CamFlagIsMain) != 0,
             Viewport = new CameraViewport(viewport[0], viewport[1], viewport[2], viewport[3]),
-            CullingMask = cullingMask,
+            CullingMask = new RenderLayerMask(cullingMask),
             IsCapture = (camFlags & CamFlagIsCapture) != 0,
             ClearMode = (CameraClearMode)clearModeRaw,
             Renderer = renderer,

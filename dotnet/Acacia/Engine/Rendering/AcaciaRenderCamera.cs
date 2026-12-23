@@ -17,7 +17,7 @@ public sealed class AcaciaRenderCamera
     public CameraViewport Viewport { get; init; } = CameraViewport.Full;
     public uint PixelWidth { get; }
     public uint PixelHeight { get; }
-    public uint CullingMask { get; init; } = uint.MaxValue;
+    public RenderLayerMask CullingMask { get; init; } = RenderLayerMask.All;
     public bool IsCapture { get; init; }
     public CameraClearMode ClearMode { get; init; } = CameraClearMode.Sky;
     public AssetId? Renderer { get; init; }

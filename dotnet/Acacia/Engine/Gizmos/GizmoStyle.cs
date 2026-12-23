@@ -1,6 +1,7 @@
 #nullable enable
 
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Gizmos;
 
@@ -17,7 +18,7 @@ public readonly record struct GizmoStyle
     public float DurationSeconds { get; init; }
     public float OccludedAlpha { get; init; }
     public GizmoGroup Group { get; init; }
-    public uint LayerMask { get; init; }
+    public RenderLayerMask LayerMask { get; init; }
 
     /// <summary>Default single-frame, 1.5px solid depth-tested gizmo style.</summary>
     public static GizmoStyle Default { get; } = new();
@@ -34,7 +35,7 @@ public readonly record struct GizmoStyle
         DurationSeconds = 0f;
         OccludedAlpha = 0.25f;
         Group = GizmoGroup.General;
-        LayerMask = uint.MaxValue;
+        LayerMask = RenderLayerMask.All;
     }
 
     public GizmoStyle WithColor(Color color) => this with { Color = color };
@@ -91,5 +92,5 @@ public readonly record struct GizmoStyle
 
     public GizmoStyle WithGroup(GizmoGroup group) => this with { Group = group };
 
-    public GizmoStyle WithLayerMask(uint layerMask) => this with { LayerMask = layerMask };
+    public GizmoStyle WithLayerMask(RenderLayerMask layerMask) => this with { LayerMask = layerMask };
 }

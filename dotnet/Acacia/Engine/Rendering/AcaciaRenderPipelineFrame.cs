@@ -109,7 +109,7 @@ public sealed class AcaciaRenderPipelineFrame
                 var status = NativeMethods.acacia_render_pipeline_frame_cull(
                     (nint)viewPtr,
                     (nint)projPtr,
-                    parameters.CullingMask,
+                    parameters.CullingMask.Value,
                     hasKind,
                     kindRaw,
                     cameraEntity,
@@ -132,7 +132,7 @@ public sealed class AcaciaRenderPipelineFrame
                     var status = NativeMethods.acacia_render_pipeline_frame_cull(
                         (nint)viewPtr,
                         (nint)projPtr,
-                        parameters.CullingMask,
+                        parameters.CullingMask.Value,
                         hasKind,
                         kindRaw,
                         cameraEntity,

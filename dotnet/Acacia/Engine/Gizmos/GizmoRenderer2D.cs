@@ -1,6 +1,7 @@
 #nullable enable
 
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Gizmos;
 
@@ -13,7 +14,7 @@ public sealed class GizmoRenderer2D
     public Color Tint { get; set; } = Color.White;
     public bool Enabled { get; set; } = true;
     public GizmoGroup Group { get; set; } = GizmoGroup.General;
-    public uint LayerMask { get; set; } = uint.MaxValue;
+    public RenderLayerMask LayerMask { get; set; } = RenderLayerMask.All;
 
     public void Draw(NodePose2D pose)
     {

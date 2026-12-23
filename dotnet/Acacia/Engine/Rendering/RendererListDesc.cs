@@ -15,7 +15,7 @@ public sealed class RendererListDesc
 
     public RenderSortCriteria SortCriteria { get; init; } = RenderSortCriteria.CommonOpaque;
 
-    public uint? CullingMask { get; init; }
+    public RenderLayerMask? CullingMask { get; init; }
 
     public AssetId? OverrideMaterial { get; init; }
 

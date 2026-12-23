@@ -66,7 +66,7 @@ internal sealed partial class GizmoCommandWriter
         WriteSingle(style.DurationSeconds);
         WriteSingle(style.OccludedAlpha);
         WriteUInt16(style.Group.Value);
-        WriteUInt32(style.LayerMask);
+        WriteUInt32(style.LayerMask.Value);
         _styleStack.Add(style);
         _styleTokens.Add(token);
         return token;
