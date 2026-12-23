@@ -49,6 +49,7 @@
     <Compile Include="DeclaredOverlay.cs" />
     <Compile Include="DeclaredSettingsPage.cs" />
     <Compile Include="BrokenSettingsPage.cs" />
+    <Compile Include="FailingSettingsPage.cs" />
     <Compile Include="DeclaredMenuItems.cs" />
     <Compile Include="EditorApiSurfaceTests.EditorGui.cs" />
     <Compile Include="EditorApiSurfaceTests.EnginePackages.cs" />

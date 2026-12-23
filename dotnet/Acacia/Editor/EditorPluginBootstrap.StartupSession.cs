@@ -323,7 +323,7 @@ internal static partial class EditorPluginBootstrap
                             }
                             catch (Exception error)
                             {
-                                Console.Error.WriteLine("Acacia editor overlay shutdown failed: " + error);
+                                EditorReports.Error($"Acacia editor overlay shutdown failed: {error}");
                             }
                         }
 
@@ -333,7 +333,7 @@ internal static partial class EditorPluginBootstrap
                         }
                         catch (Exception error)
                         {
-                            Console.Error.WriteLine("Acacia editor settings page shutdown failed: " + error);
+                            EditorReports.Error($"Acacia editor settings page shutdown failed: {error}");
                         }
 
                         RunHooks(EditorHook.CodeUnloading);

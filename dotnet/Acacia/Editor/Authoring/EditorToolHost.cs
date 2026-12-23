@@ -28,7 +28,7 @@ internal sealed class EditorToolHost
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine($"Acacia editor tool '{entry.Descriptor.Id}' failed to enable: {error}");
+                EditorReports.Error($"Acacia editor tool '{entry.Descriptor.Id}' failed to enable: {error}");
             }
         }
     }
@@ -42,7 +42,7 @@ internal sealed class EditorToolHost
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine($"Acacia editor tool failed while it was deactivated: {error}");
+            EditorReports.Error($"Acacia editor tool failed while it was deactivated: {error}");
         }
 
         foreach (var (id, tool) in _tools)
@@ -53,7 +53,7 @@ internal sealed class EditorToolHost
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine($"Acacia editor tool '{id}' failed to disable: {error}");
+                EditorReports.Error($"Acacia editor tool '{id}' failed to disable: {error}");
             }
         }
 

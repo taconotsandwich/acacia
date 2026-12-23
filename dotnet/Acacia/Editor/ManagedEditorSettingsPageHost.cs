@@ -132,7 +132,7 @@ internal sealed class ManagedEditorSettingsPageHost
         }
         catch (Exception error)
         {
-            failures.Add($"Settings page '{path}' failed while deactivated: {error.Message}");
+            failures.Add($"Settings page '{path}' failed while deactivated: {error}");
         }
     }
 

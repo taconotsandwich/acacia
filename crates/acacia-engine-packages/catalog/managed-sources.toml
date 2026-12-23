@@ -4075,6 +4075,7 @@ files = [
   "DeclaredOverlay.cs",
   "DeclaredSettingsPage.cs",
   "BrokenSettingsPage.cs",
+  "FailingSettingsPage.cs",
   "DeclaredMenuItems.cs",
   "EditorApiSurfaceTests.EditorGui.cs",
   "EditorApiSurfaceTests.EnginePackages.cs",

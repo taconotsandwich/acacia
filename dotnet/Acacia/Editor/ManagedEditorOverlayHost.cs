@@ -101,9 +101,7 @@ internal sealed class ManagedEditorOverlayHost
             }
             catch (Exception error)
             {
-                failures.Add(
-                    $"Overlay '{live[i].Id}' failed while destroyed in viewport '{viewport}': {error.Message}"
-                );
+                failures.Add($"Overlay '{live[i].Id}' failed while destroyed in viewport '{viewport}': {error}");
             }
         }
 
