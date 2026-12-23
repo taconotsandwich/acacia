@@ -121,3 +121,34 @@ fn public_api_parser_reads_every_self_receiver_as_a_method_on_self() {
     ];
     assert_eq!(lines, expected);
 }
+
+const CONTEXT_FIRST: &str = r#"
+pub mod acacia_x
+pub struct acacia_x::Pt
+impl acacia_x::Pt
+pub fn acacia_x::Pt::of<'a>(&'a mut acacia_h::ScriptCtx<'_>, acacia_core::Entity) -> core::option::Option<&'a mut Self>
+pub fn acacia_x::Pt::sample(ctx: &acacia_h::ScriptCtx<'_>, entity: acacia_core::Entity) -> f32
+pub fn acacia_x::Pt::read(&ScriptCtx<'_>)
+pub fn acacia_x::Pt::take(acacia_h::ScriptCtx<'_>)
+pub fn acacia_x::Pt::later(acacia_core::Entity, &acacia_h::ScriptCtx<'_>)
+pub fn acacia_x::Pt::wrapped(&alloc::vec::Vec<acacia_h::ScriptCtx<'_>>)
+pub fn acacia_x::Pt::lookalike(&acacia_x::ScriptCtxView)
+pub fn acacia_x::Pt::update(&mut self, &mut acacia_h::ScriptCtx<'_>)
+"#;
+
+#[test]
+fn public_api_parser_marks_a_function_that_borrows_the_script_context_first() {
+    let lines = render(CONTEXT_FIRST, &BTreeMap::new());
+    let expected = [
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tlater\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tlookalike\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tof\tctx|fallible\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tread\tctx\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tsample\tctx\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\ttake\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tupdate\tself\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\twrapped\tassoc\t",
+        "acacia-x\tAcacia.Engine\tstruct\tPt\t\t\t",
+    ];
+    assert_eq!(lines, expected);
+}

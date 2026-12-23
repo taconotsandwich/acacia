@@ -19,6 +19,8 @@ dependencies = [
  "acacia-loader",
  "acacia-net",
  "acacia-node",
+ "acacia-particles2d",
+ "acacia-particles3d",
  "acacia-render",
  "acacia-script-rs",
  "acacia-tree",
@@ -750,6 +752,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-light3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-rhi",
+ "acacia-shader",
+ "acacia-wgsl-minify",
+ "bytemuck",
+ "crunch",
+ "glam 0.34.2",
+ "half",
+ "serde",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-loader"
 version = "0.1.0"
 dependencies = [
@@ -765,6 +791,22 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-mesh"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-loader",
+ "acacia-rhi",
+ "bytemuck",
+ "glam 0.34.2",
+ "meshopt",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -839,6 +881,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-particles2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-rhi",
+ "acacia-script-host",
+ "acacia-value",
+ "acacia-vfx",
+ "glam 0.34.2",
+ "serde",
+]
+
+[[package]]
+name = "acacia-particles3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-mesh",
+ "acacia-node",
+ "acacia-render",
+ "acacia-render3d",
+ "acacia-script-host",
+ "acacia-value",
+ "acacia-vfx",
+ "glam 0.34.2",
+ "serde",
+]
+
+[[package]]
 name = "acacia-paths"
 version = "0.1.0"
 dependencies = [
@@ -887,6 +970,58 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-render2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-image",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render",
+ "acacia-rhi",
+ "acacia-shader",
+ "acacia-wgsl-minify",
+ "acacia-zone",
+ "bytemuck",
+ "glam 0.34.2",
+ "serde",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "acacia-render3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-derive",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-light3d",
+ "acacia-loader",
+ "acacia-mesh",
+ "acacia-node",
+ "acacia-render",
+ "acacia-rhi",
+ "acacia-shader",
+ "acacia-wgsl-minify",
+ "acacia-zone",
+ "bytemuck",
+ "glam 0.34.2",
+ "serde",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -1376,6 +1511,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-vfx"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-gpu",
+ "acacia-image",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render",
+ "acacia-rhi",
+ "acacia-shader",
+ "acacia-value",
+ "acacia-wgsl-minify",
+ "bytemuck",
+ "glam 0.34.2",
+ "pollster",
+ "serde",
+ "tracing",
+]
+
+[[package]]
 name = "acacia-vulkan-host"
 version = "0.1.0"
 dependencies = [
@@ -1424,6 +1586,7 @@ dependencies = [
  "glam 0.34.2",
  "linkme",
  "parry2d",
+ "parry3d",
  "serde",
  "tracing",
 ]
@@ -1626,6 +1789,12 @@ dependencies = [
  "quote",
  "syn 3.0.9",
 ]
+
+[[package]]
+name = "byteorder"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "bytes"
@@ -1890,6 +2059,12 @@ name = "crossbeam-utils"
 version = "0.8.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
+
+[[package]]
+name = "crunch"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0dc013e70da3bfe5b552de26a1f34ecf67d61ea811251d2bf75c1324a1ecb425"
 
 [[package]]
 name = "crunchy"
@@ -2214,6 +2389,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
+name = "float-cmp"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b09cf3155332e944990140d967ff5eceb70df778b34f77d8075db46e4704e6d8"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "float_next_after"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2496,6 +2680,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash32"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
+dependencies = [
+ "byteorder",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2532,6 +2725,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb"
 dependencies = [
  "hashbrown 0.17.1",
+]
+
+[[package]]
+name = "heapless"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bfb9eb618601c89945a70e254898da93b13be0388091d42117462b265bb3fad"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
 ]
 
 [[package]]
@@ -2962,6 +3165,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "meshopt"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a403c16e3ca5752600e1d4c5ba3ba2a6496f407ded66e767f05279514363f461"
+dependencies = [
+ "bitflags",
+ "cc",
+ "float-cmp",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3429,6 +3644,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "parry3d"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b626edc0b497dba4bdf6e1e0797895294ed9f61dac2bd28cb5d34d37ad2ca7e"
+dependencies = [
+ "approx",
+ "arrayvec",
+ "bitflags",
+ "downcast-rs",
+ "either",
+ "foldhash",
+ "glamx",
+ "hashbrown 0.17.1",
+ "log",
+ "num-derive 0.5.1",
+ "num-traits",
+ "ordered-float",
+ "rstar",
+ "simba",
+ "smallvec",
+ "static_assertions",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "pem"
 version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3836,6 +4076,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "rstar"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90e7279515baf3838062fa9c495a408bc2f3abbf9cd2ac8c2d4108b90fa29b89"
+dependencies = [
+ "heapless",
+ "num-traits",
+ "smallvec",
 ]
 
 [[package]]

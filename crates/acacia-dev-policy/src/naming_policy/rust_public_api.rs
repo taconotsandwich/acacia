@@ -567,6 +567,46 @@ fn takes_self(params: &str) -> bool {
     receiver.strip_prefix("mut ").unwrap_or(receiver).starts_with("self")
 }
 
+/// Returns true when a function's first parameter, in the text after its
+/// opening parenthesis, borrows the script context: `&ScriptCtx<'_>` or
+/// `&mut ScriptCtx<'_>` under any path and lifetime, named or not. Such a
+/// function stands for a C# member that reaches the world through its
+/// wrapper, static or not.
+fn takes_script_context(params: &str) -> bool {
+    let first = first_parameter(params);
+    let ty = find_single_colon(first)
+        .map_or(first, |idx| &first[idx + 1..])
+        .trim_start();
+    let Some(ty) = ty.strip_prefix('&') else {
+        return false;
+    };
+    let ty = match ty.strip_prefix('\'') {
+        Some(lifetime) => lifetime.split_once(' ').map_or("", |(_, rest)| rest),
+        None => ty,
+    };
+    let ty = ty.strip_prefix("mut ").unwrap_or(ty).trim();
+    split_path_segments(ty)
+        .last()
+        .is_some_and(|segment| strip_generics(segment) == "ScriptCtx")
+}
+
+/// The first parameter of a parameter list, the text after its opening
+/// parenthesis, up to the top-level `,` or `)` that ends it.
+fn first_parameter(params: &str) -> &str {
+    let mut depth = 0usize;
+    for (idx, ch) in params.char_indices() {
+        match ch {
+            '<' | '(' | '[' => depth += 1,
+            '>' | ']' => depth = depth.saturating_sub(1),
+            ')' if depth == 0 => return &params[..idx],
+            ')' => depth -= 1,
+            ',' if depth == 0 => return &params[..idx],
+            _ => {}
+        }
+    }
+    params
+}
+
 pub(super) fn find_top_level_paren(rest: &str) -> Option<usize> {
     let mut depth = 0usize;
     for (idx, ch) in rest.char_indices() {

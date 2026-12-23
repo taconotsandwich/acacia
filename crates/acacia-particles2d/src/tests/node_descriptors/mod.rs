@@ -3,6 +3,7 @@ use acacia_api_desc::DescriptorKey;
 use acacia_node::NodeComponentRegistry;
 
 mod executor;
+mod lookup;
 
 /// The particle system components this build registers: name and
 /// descriptor key.

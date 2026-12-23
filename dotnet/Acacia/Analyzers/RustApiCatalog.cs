@@ -77,7 +77,10 @@ namespace Acacia.Analyzers
             /// <summary>
             /// Whether the member belongs to its type rather than to a value: true for a constant or
             /// an associated function, false for a field or a <c>self</c> method, and null for a trait
-            /// method, whose list entry does not say.
+            /// method, whose list entry does not say. It is null too for a <c>ctx</c> entry, an associated
+            /// function that borrows the script context first: it reaches the world the way a C#
+            /// wrapper does, so it stands for a static member such as <c>Of(entity)</c> and for an
+            /// instance member of the wrapper alike.
             /// </summary>
             public bool? IsAssociated { get; }
 

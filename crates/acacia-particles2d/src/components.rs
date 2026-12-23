@@ -96,6 +96,22 @@ acacia_vfx::define_particle_system_handle! {
     ParticleSystem2D, CpuParticleSystem2D, GpuParticleSystem2D, Vec2, f32, f32, "2D"
 }
 
+#[cfg(feature = "native-scripts")]
+impl<'a> ParticleSystem2D<'a> {
+    /// The particle system on `entity`, CPU or GPU, or `None` when the node
+    /// has neither. The twin of C# `ParticleSystem2D.Of`.
+    ///
+    /// A declared script reads both components to find the one the node
+    /// has, so it declares `write` for [`CpuParticleSystem2D`] and
+    /// [`GpuParticleSystem2D`].
+    pub fn of(ctx: &'a mut acacia_script_host::ctx::ScriptCtx<'_>, entity: acacia_ecs::Entity) -> Option<Self> {
+        if ctx.get_on::<CpuParticleSystem2D>(entity).is_some() {
+            return ctx.get_on_mut::<CpuParticleSystem2D>(entity).map(Self::Cpu);
+        }
+        ctx.get_on_mut::<GpuParticleSystem2D>(entity).map(Self::Gpu)
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/node_descriptors/mod.rs"]
 mod tests;

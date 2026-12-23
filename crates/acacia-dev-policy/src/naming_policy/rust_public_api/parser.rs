@@ -4,7 +4,8 @@ use super::super::type_alias;
 use super::{
     RustApiEntry, entry, find_single_colon, find_top_level_paren, free_item_module_home, is_excluded_type,
     is_script_decl_path, is_script_module_path, is_trait_impl_header, last_ident, last_type_ident,
-    returns_option_or_result, split_fn_signature, split_owner_and_member, strip_fn_prefix, strip_generics, takes_self,
+    returns_option_or_result, split_fn_signature, split_owner_and_member, strip_fn_prefix, strip_generics,
+    takes_script_context, takes_self,
 };
 
 /// State accumulated over one pass of `cargo public-api` output.
@@ -210,6 +211,8 @@ impl<'a> PublicApiParser<'a> {
                     "trait"
                 } else if is_self {
                     "self"
+                } else if takes_script_context(params_part) {
+                    "ctx"
                 } else {
                     "assoc"
                 };
