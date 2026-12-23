@@ -23,6 +23,7 @@ impl NodeValidator {
             let mut registry = acacia_node::NodeComponentRegistry::new();
             acacia_node::register_render_layers_node_descriptor(&mut registry);
             acacia_node::register_tags_descriptor(&mut registry);
+            acacia_node::register_node_role_descriptor(&mut registry);
             Self { registry }
         }
     }
