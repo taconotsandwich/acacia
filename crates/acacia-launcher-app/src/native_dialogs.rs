@@ -32,9 +32,16 @@ fn update(world: &mut World) {
     if world.resource_mut::<NativeDialog>().get_mut().is_none() {
         let state = world.resource_mut::<LauncherState>();
         let dialog = if let Some(target) = state.folder_request.take() {
-            let root = state.controller.project_root().to_owned();
+            let root = match &target {
+                FolderTarget::PackageRoot => state.controller.package_root(),
+                FolderTarget::ProjectRoot | FolderTarget::Import | FolderTarget::Relocate(_) => {
+                    state.controller.project_root()
+                }
+            }
+            .to_owned();
             let mut picker = rfd::AsyncFileDialog::new().set_title(match &target {
-                FolderTarget::Root => "Choose the Projects Folder",
+                FolderTarget::ProjectRoot => "Choose the Projects Folder",
+                FolderTarget::PackageRoot => "Choose the Packages Folder",
                 FolderTarget::Import => "Import a Project Folder",
                 FolderTarget::Relocate(_) => "Locate Project Folder",
             });

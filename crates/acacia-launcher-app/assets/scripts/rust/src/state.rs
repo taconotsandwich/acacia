@@ -21,11 +21,13 @@ pub enum Tab {
     Settings,
 }
 
-/// What the folder picker chooses a folder for: the projects folder, a project
-/// to import into the list, or a replacement folder for a missing project.
+/// What the folder picker chooses a folder for: the projects folder, the
+/// packages folder, a project to import into the list, or a replacement folder
+/// for a missing project.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FolderTarget {
-    Root,
+    ProjectRoot,
+    PackageRoot,
     Import,
     Relocate(PathBuf),
 }
@@ -52,6 +54,7 @@ pub struct LauncherState {
     pub(crate) clipboard: Option<String>,
     pub status: String,
     pub project_root_input: String,
+    pub package_root_input: String,
     pub project_name: String,
     pub create_error: String,
     pub revision: u64,
@@ -95,6 +98,7 @@ impl LauncherState {
         controller.refresh();
         keep_selection_shown(&mut controller);
         let project_root_input = controller.project_root().display().to_string();
+        let package_root_input = controller.package_root().display().to_string();
         Self {
             controller,
             templates,
@@ -102,6 +106,7 @@ impl LauncherState {
             tab: Tab::Projects,
             clipboard: None,
             project_root_input,
+            package_root_input,
             status: "Ready".into(),
             project_name: String::new(),
             create_error: String::new(),
@@ -355,11 +360,22 @@ impl LauncherState {
         self.refresh_window();
     }
 
+    /// Make `path` the packages folder, and show the folder in use in its
+    /// field, whether that is `path` or, when it is refused, the one before.
+    pub(crate) fn apply_package_root(&mut self, path: PathBuf) {
+        self.status = match self.controller.change_package_root(path) {
+            Ok(()) => "Package root updated".into(),
+            Err(error) => format!("Package root failed: {error}"),
+        };
+        self.package_root_input = self.controller.package_root().display().to_string();
+    }
+
     pub fn folder_result(&mut self, target: FolderTarget, path: Option<PathBuf>) {
         self.folder_open = false;
         self.revision += 1;
         match (target, path) {
-            (FolderTarget::Root, Some(path)) => self.apply_root(path),
+            (FolderTarget::ProjectRoot, Some(path)) => self.apply_root(path),
+            (FolderTarget::PackageRoot, Some(path)) => self.apply_package_root(path),
             (FolderTarget::Import, Some(path)) => {
                 self.status = match self.controller.register(path.clone()) {
                     Ok(project) => format!("Imported {}", project.name),
@@ -381,10 +397,11 @@ impl LauncherState {
                 };
                 self.refresh_window();
             }
-            (FolderTarget::Root, None) => {
+            (FolderTarget::ProjectRoot, None) => {
                 self.refresh_window();
                 self.status = "Project root browse canceled".into();
             }
+            (FolderTarget::PackageRoot, None) => self.status = "Package root browse canceled".into(),
             (FolderTarget::Import, None) => self.status = "Import canceled".into(),
             (FolderTarget::Relocate(_), None) => self.status = "Locate canceled".into(),
         }

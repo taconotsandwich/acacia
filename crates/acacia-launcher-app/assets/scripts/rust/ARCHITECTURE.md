@@ -50,7 +50,8 @@ Package: none. Zone: tooling.
 - `DeleteRequest`: the project a delete dialog asks about, its message,
   and whether it offers Remove from List, Move to Trash or both.
 - `FolderTarget`: what the folder picker chooses for: the projects
-  folder, a project to import, or a missing project's folder.
+  folder, the packages folder, a project to import, or a missing
+  project's folder.
 
 ## Flow
 
@@ -78,13 +79,19 @@ input.
 4. A delete answer acts on the project the request named, whichever is
    selected by then, and reports a project that left the list or a folder
    that went while the dialog was open.
-5. Redrawing the project list resets the root field to the project root.
+5. Redrawing the project list resets the projects folder field to the
+   project root. The packages folder field keeps what was typed until
+   Apply or a browse puts the folder in use back.
 6. The status line only confirms. A start that went wrong stays on its
    row and in its panel, and an editor crash becomes the project's
    notice.
 7. Startup progress segments bind `--segment-weight` through
    `acacia-bind-style` from each segment's numeric `weight` field rather
    than weight classes.
+8. The projects and packages folder rows of Settings share one check
+   (`root_field` in `view::settings`). Only the packages folder in use may
+   be missing, since the first package made there makes it; the project
+   list is read from the projects folder.
 
 ## Dependencies
 
