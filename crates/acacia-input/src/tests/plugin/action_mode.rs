@@ -152,6 +152,28 @@ fn action_mode_provider_writes_actions_and_bindings_are_skipped() {
 }
 
 #[test]
+fn a_script_opens_the_binding_panel_of_its_users_devices() {
+    let (mut input, _pad, steam) = action_mode_fixture();
+    let first = input.add_user().unwrap();
+    let second = input.add_user().unwrap();
+    input.pair(first, InputDeviceId(30)).unwrap();
+    input.pair(second, InputDeviceId(10)).unwrap();
+    input.poll_tick(0.125).unwrap();
+    let mut input = input.into_input();
+
+    assert_eq!(input.open_binding_panel(first), Ok(true));
+    assert_eq!(steam.lock().unwrap().panels, [first]);
+    assert_eq!(input.open_binding_panel(second), Ok(false));
+    assert!(input.user_is_valid(second));
+    let missing = crate::InputUser::from_index(9).unwrap();
+    assert!(!input.user_is_valid(missing));
+    assert_eq!(
+        input.open_binding_panel(missing),
+        Err(crate::InputUserError::InvalidUser)
+    );
+}
+
+#[test]
 fn pushing_a_context_reports_the_users_active_maps() {
     let (mut input, _pad, steam) = action_mode_fixture();
     let primary = input.primary_user();

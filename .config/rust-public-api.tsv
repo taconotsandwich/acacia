@@ -5121,6 +5121,7 @@ acacia-input	Acacia.Engine	method	Input	frame_number	self	script
 acacia-input	Acacia.Engine	method	Input	frame_time	self	script
 acacia-input	Acacia.Engine	method	Input	load_binding_overrides	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	new	assoc	script
+acacia-input	Acacia.Engine	method	Input	open_binding_panel	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	override_binding	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	pair	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	paired_devices	self	script
@@ -5149,6 +5150,7 @@ acacia-input	Acacia.Engine	method	Input	try_find_binding_conflict	self|fallible	
 acacia-input	Acacia.Engine	method	Input	unpair	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	unsubscribe_fixed_step	self	script
 acacia-input	Acacia.Engine	method	Input	user_at	self|fallible	script
+acacia-input	Acacia.Engine	method	Input	user_is_valid	self	script
 acacia-input	Acacia.Engine	method	Input	user_platform_user	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	users	self	script
 acacia-input	Acacia.Engine	method	InputAction	binding	self|fallible	script
