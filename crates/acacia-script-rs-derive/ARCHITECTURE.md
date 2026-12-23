@@ -21,9 +21,9 @@ Package: `acacia-core`. Zone: runtime.
 | `emit` (`fields`, `record`) | The record builder: field deserialization, metadata and defaults; callback probes, access axes, layout claims |
 | `serializable`, `options`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; `#[options]` schema registration; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
 | `editor`, `editor_types`, `editor_panels`, `editor_windows`, `editor_window_state` | The code and play-mode hooks, `menu_item`, `shortcut`, `draw_gizmo`; `overlay`, `settings_page`, `editor_window` and its window field capture |
-| `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `graph_live_adapter`, `graph_node_preview_provider`, `asset_preview_provider`, `build_processor`, `asset_postprocessor` |
+| `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `graph_live_adapter`, `graph_node_preview_provider`, `asset_preview_provider`, `build_processor`, `asset_postprocessor`, `asset_importer` |
 | `route`, `syn_ext` | `route` and the `RouteSchema` derive; shared parsing helpers |
-| `paths` | `SCRIPT_API` and `EDITOR_API`: `<facade>::__private::{script,editor}` in a crate that names the `acacia` facade, `::acacia_script_rs::__private` / `::acacia_editor_rs::__private` in any other, through `acacia-macro-paths` |
+| `paths` | `SCRIPT_API`, `EDITOR_API` and `PLUGIN_API`: `<facade>::__private::{script,editor,plugin}` in a crate that names the `acacia` facade, `::acacia_script_rs::__private` / `::acacia_editor_rs::__private` / `::acacia_dylib::__private` in any other, through `acacia-macro-paths` |
 
 ## Key types
 
@@ -39,10 +39,13 @@ Package: `acacia-core`. Zone: runtime.
    codec; `Asset::TYPE_NAME` is that codec's `SIMPLE_NAME`.
 4. Editor attributes append to `EDITOR_DECLARATIONS` and `EDITOR_CALLBACKS`;
    function pointers stay in the editor image, hosts read declaration JSON.
+   `asset_importer` appends nothing: it exports the importer manifest and the
+   plugin entry itself, so a crate holds one importer.
 5. Every emitted path starts at `paths::SCRIPT_API` or, for what
    `acacia-editor-rs` defines (its factory slices, their `linkme`, the
    window, tool, inspector and processor traits and helpers),
-   `paths::EDITOR_API`; never at an engine crate by name. The root comes
+   `paths::EDITOR_API`, or, for `asset_importer`, `paths::PLUGIN_API`;
+   never at an engine crate by name. The root comes
    from `acacia_macro_paths::private_root`: the facade path, under the name
    the crate gives `acacia`, when it is the facade or names it in a
    `[dependencies]` table, since a game names only the facade; the direct
@@ -55,8 +58,8 @@ Package: `acacia-core`. Zone: runtime.
 
 - `acacia-api-desc`, `acacia-macro-paths`, `acacia-script-manifest`,
   `acacia-scripting-tools`, `syn`, `quote`, `proc-macro2`.
-- The one dependent, `acacia-script-rs`, re-exports the macros; depending on
-  it would be a cycle.
+- Dependents: `acacia-script-rs` re-exports the macros and `acacia-dylib`
+  `asset_importer`; depending on either would be a cycle.
 
 ## Testing
 

@@ -1,14 +1,19 @@
 use alloc::sync::Arc;
 use core::fmt;
+use core::marker::PhantomData;
 use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
+use std::sync::OnceLock;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportValidateSettingsRequest, Importer, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
-    ImporterMetadata, ImporterRequest, ImporterResponse, ImporterSettingsSchema, Sha256Digest,
+    ImporterMetadata, ImporterRequest, ImporterResponse, ImporterSettingsSchema, Sha256Digest, invoke_importer,
 };
-use acacia_import_protocol::{decode_importer_response, encode_importer_request, validate_operation_match};
+use acacia_import_protocol::{
+    decode_importer_request, decode_importer_response, encode_importer_request, encode_importer_response,
+    validate_operation_match,
+};
 
 use crate::error::DylibError;
 use crate::registry::LoadedLibrary;
@@ -127,6 +132,102 @@ pub unsafe extern "C-unwind" fn release_owned_native_importer_response(response:
         // Box<Vec<u8>> pointer `owned` leaked, released at most once.
         drop(unsafe { Box::from_raw(response.context.cast::<Vec<u8>>()) });
     }
+}
+
+/// The importer manifest of a plugin that `#[asset_importer]` declares: one
+/// importer, `T`, a fresh `T::default()` for each request.
+///
+/// Its declaration is built from `metadata()` and `settings_schema()` the
+/// first time the host asks for the manifest and kept while the library is
+/// loaded. The host validates it, so a bad id or extension is refused when the
+/// library loads, with the reason.
+pub struct NativeImporterExport<T> {
+    declaration: OnceLock<ExportedDeclaration>,
+    importer: PhantomData<fn() -> T>,
+}
+
+impl<T: Importer + Default> NativeImporterExport<T> {
+    pub const fn new() -> Self {
+        Self {
+            declaration: OnceLock::new(),
+            importer: PhantomData,
+        }
+    }
+
+    /// The manifest the plugin's `_acacia_importers` returns.
+    pub fn manifest(&'static self) -> NativeImporterManifest {
+        let declaration = self
+            .declaration
+            .get_or_init(|| ExportedDeclaration::new(declaration_json(&T::default()), answer_request::<T>));
+        NativeImporterManifest {
+            abi_version: NATIVE_IMPORTER_ABI,
+            importers: &declaration.0,
+            importer_count: 1,
+            release_response: Some(release_owned_native_importer_response),
+        }
+    }
+}
+
+impl<T: Importer + Default> Default for NativeImporterExport<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A declaration whose JSON bytes are leaked for the life of the library.
+struct ExportedDeclaration(NativeImporterDeclaration);
+
+// SAFETY: the declaration points at leaked bytes that are never written and at
+// a function; sharing it across threads only reads them.
+unsafe impl Send for ExportedDeclaration {}
+// SAFETY: as for `Send`: nothing behind the pointers is ever written.
+unsafe impl Sync for ExportedDeclaration {}
+
+impl ExportedDeclaration {
+    fn new(json: Vec<u8>, invoke: NativeImporterCallback) -> Self {
+        Self(NativeImporterDeclaration {
+            declaration: NativeBytes::from_static(Vec::leak(json)),
+            invoke: Some(invoke),
+        })
+    }
+}
+
+/// The declaration JSON `decode_declaration` reads, unvalidated.
+fn declaration_json(importer: &dyn Importer) -> Vec<u8> {
+    // The host refuses an empty declaration as invalid JSON.
+    declaration_value(importer)
+        .and_then(|declaration| serde_json::to_vec(&declaration))
+        .unwrap_or_default()
+}
+
+fn declaration_value(importer: &dyn Importer) -> serde_json::Result<serde_json::Value> {
+    let mut fields = serde_json::Map::new();
+    fields.insert("metadata".to_owned(), serde_json::to_value(importer.metadata())?);
+    fields.insert(
+        "settings_schema".to_owned(),
+        serde_json::to_value(importer.settings_schema())?,
+    );
+    Ok(serde_json::Value::Object(fields))
+}
+
+/// The callback of an exported importer: answers one host request with a
+/// fresh `T`.
+///
+/// # Safety
+/// `request` must point to `request.len` bytes that stay valid for the call, as
+/// [`NativeBytes`] documents for requests.
+unsafe extern "C-unwind" fn answer_request<T: Importer + Default>(request: NativeBytes) -> NativeImporterResponse {
+    let answer = copy_bytes(request).and_then(|request| answer_payload(&T::default(), &request));
+    match answer {
+        Ok(payload) => NativeImporterResponse::success(payload),
+        Err(message) => NativeImporterResponse::failure(message),
+    }
+}
+
+fn answer_payload(importer: &dyn Importer, request: &[u8]) -> Result<Vec<u8>, String> {
+    let request = decode_importer_request(request).map_err(|error| error.to_string())?;
+    let response = invoke_importer(importer, request).map_err(|error| error.to_string())?;
+    encode_importer_response(&response).map_err(|error| error.to_string())
 }
 
 /// A validated native importer declaration whose library is kept resident.

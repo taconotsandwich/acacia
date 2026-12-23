@@ -20,7 +20,8 @@ Package: none. Zone: runtime.
 - Uses the engine package ids as feature names, the same ids a C# game lists in `acacia.toml`.
 - Builds as `no_std` with `alloc` when `std` is off.
 - Carries the hidden `__private` module the engine's macros expand through in a game: `script` (`script`), `editor`
-  (`editor`), `net` (`acacia-networking`) and `zone` (`std`).
+  (`editor`), `net` (`acacia-networking`), `plugin` (`editor-assets`, the native importer ABI) and `zone`
+  (`std`).
 - Holds no code of its own: no engine logic and no `unsafe` code (`forbid(unsafe_code)`).
 - Must not turn on a tooling feature on any dependency edge it reaches (`edge-feature-purity`).
 
@@ -36,7 +37,7 @@ Package: none. Zone: runtime.
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks, `AssetHandle`, ...) with `script`;
   `test_harness`: `ScriptHarness`, the world a game's tests drive its scripts in, with `test-harness`.
 - Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s `export_plugin!`,
-  `PluginHost`, the editor service and, with `editor-assets`, the native importer ABI and the request codec). The
+  `PluginHost` and, with `editor-assets`, `#[asset_importer]` over the native importer ABI). The
   curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as C# keeps them in
   `Acacia.Engine.Curves`.
 - `mathematics`: the `acacia-core` bounds, `Color`, `Color32`, `Frustum`, `Plane` and `Ray`, all of `glam` and
@@ -113,7 +114,7 @@ Package: none. Zone: runtime.
 - `test-harness`: `std`, `script` and `acacia-script-rs`'s `test-harness` for `test_harness`; a game turns it on in
   its `[dev-dependencies]` alone, so no player build carries it.
 - `editor-assets`: `std`, `acacia-asset`'s `authoring` for the importer API in `editor::assets`, and `acacia-dylib`'s
-  `native-importer` for the native importer ABI and request codec in `plugin`.
+  `native-importer` for `#[asset_importer]` in `plugin` and the native importer ABI it expands to.
 - `editor`: `std` and the editor API in `editor` and its submodules.
 - `dimension-2d`, `dimension-3d`: that dimension's script API in the core tier, in `acacia-script-rs` when `script`
   is on, and in every linked optional crate.

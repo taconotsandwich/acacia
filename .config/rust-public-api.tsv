@@ -2982,24 +2982,8 @@ acacia-curve	Acacia.Engine	variant_field	Ease::Elastic	direction		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Elastic	period		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	count		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	position		script
-acacia-dylib	Acacia.Engine	const		EDITOR_SERVICE	mods=abi,dylib	script
-acacia-dylib	Acacia.Engine	const		EDITOR_SERVICE_VERSION	mods=abi,dylib	script
-acacia-dylib	Acacia.Engine	const		NATIVE_IMPORTER_ABI	mods=dylib,native_importer	script
+acacia-dylib	Acacia.Editor	attribute		asset_importer	proc_macro_attribute	script
 acacia-dylib	Acacia.Engine	const		PLUGIN_OK	mods=abi,dylib	script
-acacia-dylib	Acacia.Engine	field	EditorService	add_command		script
-acacia-dylib	Acacia.Engine	field	EditorService	call		script
-acacia-dylib	Acacia.Engine	field	EditorService	subscribe		script
-acacia-dylib	Acacia.Engine	field	NativeBytes	data		script
-acacia-dylib	Acacia.Engine	field	NativeBytes	len		script
-acacia-dylib	Acacia.Engine	field	NativeImporterDeclaration	declaration		script
-acacia-dylib	Acacia.Engine	field	NativeImporterDeclaration	invoke		script
-acacia-dylib	Acacia.Engine	field	NativeImporterManifest	abi_version		script
-acacia-dylib	Acacia.Engine	field	NativeImporterManifest	importer_count		script
-acacia-dylib	Acacia.Engine	field	NativeImporterManifest	importers		script
-acacia-dylib	Acacia.Engine	field	NativeImporterManifest	release_response		script
-acacia-dylib	Acacia.Engine	field	NativeImporterResponse	context		script
-acacia-dylib	Acacia.Engine	field	NativeImporterResponse	payload		script
-acacia-dylib	Acacia.Engine	field	NativeImporterResponse	status		script
 acacia-dylib	Acacia.Engine	field	PluginExport	function		script
 acacia-dylib	Acacia.Engine	field	PluginExport	name		script
 acacia-dylib	Acacia.Engine	field	PluginExport	signature		script
@@ -3009,20 +2993,8 @@ acacia-dylib	Acacia.Engine	field	PluginHost	set_error		script
 acacia-dylib	Acacia.Engine	field	PluginHost	struct_size		script
 acacia-dylib	Acacia.Engine	fn		set_last_error	mods=dylib,last_error	script
 acacia-dylib	Acacia.Engine	macro		export_plugin		script
-acacia-dylib	Acacia.Engine	method	NativeBytes	from_static	assoc	script
-acacia-dylib	Acacia.Engine	method	NativeImporterResponse	failure	assoc	script
-acacia-dylib	Acacia.Engine	method	NativeImporterResponse	success	assoc	script
-acacia-dylib	Acacia.Engine	struct	EditorService		pub_fields=subscribe,add_command,call	script
-acacia-dylib	Acacia.Engine	struct	NativeBytes		pub_fields=data,len	script
-acacia-dylib	Acacia.Engine	struct	NativeImporterDeclaration		pub_fields=declaration,invoke	script
-acacia-dylib	Acacia.Engine	struct	NativeImporterManifest		pub_fields=abi_version,importers,importer_count,release_response	script
-acacia-dylib	Acacia.Engine	struct	NativeImporterResponse		pub_fields=status,payload,context	script
 acacia-dylib	Acacia.Engine	struct	PluginExport		pub_fields=name,function,signature	script
 acacia-dylib	Acacia.Engine	struct	PluginHost		pub_fields=struct_size,abi_version,get_service,set_error	script
-acacia-dylib	Acacia.Engine	type_alias	EditorCommandFn			script
-acacia-dylib	Acacia.Engine	type_alias	EditorEventFn			script
-acacia-dylib	Acacia.Engine	type_alias	NativeImporterCallback			script
-acacia-dylib	Acacia.Engine	type_alias	NativeImporterReleaseCallback			script
 acacia-ecs	Acacia.Engine	attribute		component	derive_helper	script
 acacia-ecs	Acacia.Engine	attribute		entities	derive_helper	script
 acacia-ecs	Acacia.Engine	const	Component	CLONE		script

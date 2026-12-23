@@ -123,6 +123,7 @@ dependencies = [
  "acacia-asset",
  "acacia-ffi-abi",
  "acacia-import-protocol",
+ "acacia-script-rs-derive",
  "libloading",
  "linkme",
  "object",
@@ -1217,6 +1218,7 @@ name = "test-plugin"
 version = "0.1.0"
 dependencies = [
  "acacia",
+ "acacia-dylib",
 ]
 
 [[package]]

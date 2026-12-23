@@ -1,15 +1,15 @@
 use std::path::PathBuf;
 
 use acacia::editor::assets::{
-    invoke_importer, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportProgressSink, ImportResult, ImportStage, Importer,
-    ImporterMetadata, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
+    ImporterSettingsSchema,
 };
-use acacia::plugin::{
-    decode_importer_request, encode_importer_response, export_plugin,
-    release_owned_native_importer_response, set_last_error, NativeBytes, NativeImporterDeclaration,
-    NativeImporterManifest, NativeImporterResponse, NATIVE_IMPORTER_ABI,
-};
+use acacia::plugin::{export_plugin, set_last_error};
+// The fixture exports its importer manifest beside its own export table, which
+// `#[asset_importer]` cannot share, so it builds the manifest with the
+// `acacia-dylib` type the attribute expands to.
+use acacia_dylib::native_importer::{NativeImporterExport, NativeImporterManifest};
 
 include!("test_plugin_exports.rs");
 
@@ -29,22 +29,7 @@ pub extern "C" fn record_error() -> i32 {
     -1
 }
 
-const FIXTURE_DECLARATION: &[u8] = br#"{
-    "metadata":{
-        "id":"fixture-native",
-        "algorithm_version":"1",
-        "package":"fixture-package",
-        "extensions":["fixture"],
-        "stage":"source"
-    },
-    "settings_schema":{}
-}"#;
-
-const IMPORTERS: &[NativeImporterDeclaration] = &[NativeImporterDeclaration {
-    declaration: NativeBytes::from_static(FIXTURE_DECLARATION),
-    invoke: Some(invoke_fixture),
-}];
-
+#[derive(Default)]
 struct FixtureImporter;
 
 impl Importer for FixtureImporter {
@@ -97,52 +82,11 @@ impl Importer for FixtureImporter {
     }
 }
 
-/// # Safety
-///
-/// A non-empty `request` must name `len` readable bytes for the call, as
-/// `NativeBytes` requires of host requests.
-unsafe extern "C-unwind" fn invoke_fixture(request: NativeBytes) -> NativeImporterResponse {
-    let request_bytes = match copy_request_bytes(request) {
-        Ok(bytes) => bytes,
-        Err(error) => return NativeImporterResponse::failure(error),
-    };
-    let request = match decode_importer_request(&request_bytes) {
-        Ok(request) => request,
-        Err(error) => return NativeImporterResponse::failure(error.to_string()),
-    };
-    let response = match invoke_importer(&FixtureImporter, request) {
-        Ok(response) => response,
-        Err(error) => return NativeImporterResponse::failure(error.to_string()),
-    };
-    match encode_importer_response(&response) {
-        Ok(payload) => NativeImporterResponse::success(payload),
-        Err(error) => NativeImporterResponse::failure(error.to_string()),
-    }
-}
-
-fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
-    if request.len == 0 {
-        return Ok(Vec::new());
-    }
-    if request.data.is_null() {
-        return Err("request pointer is null".to_owned());
-    }
-    if request.len > isize::MAX as usize {
-        return Err("request length exceeds isize::MAX".to_owned());
-    }
-    // SAFETY: the pointer is non-null and the length is at most isize::MAX
-    // (checked above), and the host keeps request bytes valid for the callback.
-    Ok(unsafe { std::slice::from_raw_parts(request.data, request.len) }.to_vec())
-}
+static IMPORTER: NativeImporterExport<FixtureImporter> = NativeImporterExport::new();
 
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn _acacia_importers() -> NativeImporterManifest {
-    NativeImporterManifest {
-        abi_version: NATIVE_IMPORTER_ABI,
-        importers: IMPORTERS.as_ptr(),
-        importer_count: IMPORTERS.len(),
-        release_response: Some(release_owned_native_importer_response),
-    }
+    IMPORTER.manifest()
 }
 
 export_plugin! {

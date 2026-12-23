@@ -1,7 +1,10 @@
 use acacia::{
     editor::{
         EditorEvents,
-        assets::{AssetPostprocessor, ImporterMetadata},
+        assets::{
+            AssetPostprocessor, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+            ImportProgressSink, ImportResult, Importer, ImporterMetadata, ImporterSettingsSchema,
+        },
         authoring::EditorTools,
         build::BuildPipeline,
         graphs::{
@@ -17,8 +20,34 @@ use acacia::{
         viewports::EditorGizmos,
         windows::EditorWindows,
     },
-    plugin::{EditorService, NativeImporterManifest, PluginExport},
+    plugin::{PluginExport, asset_importer},
 };
+
+#[derive(Default)]
+struct ProbeImporter;
+
+#[asset_importer]
+impl Importer for ProbeImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        unimplemented!()
+    }
+
+    fn settings_schema(&self) -> ImporterSettingsSchema {
+        unimplemented!()
+    }
+
+    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
+        unimplemented!()
+    }
+
+    fn execute(
+        &self,
+        _request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        unimplemented!()
+    }
+}
 
 #[derive(Default)]
 struct ProbeGraphSchema;
@@ -103,8 +132,6 @@ fn main() {
     let _ = (RouteKind::Query, RouteScope::Session);
     let _ = std::any::TypeId::of::<EditorGizmos>();
     let _ = std::any::TypeId::of::<EditorWindows>();
-    let _ = std::any::TypeId::of::<EditorService>();
-    let _ = std::any::TypeId::of::<NativeImporterManifest>();
     let _ = std::any::TypeId::of::<PluginExport>();
     _graph_schema::<ProbeGraphSchema>();
     _graph_live::<ProbeGraphLiveAdapter>();

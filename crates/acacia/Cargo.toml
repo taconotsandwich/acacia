@@ -107,7 +107,7 @@ profiler = [
 # `test-harness` turns on `acacia::test_harness`, which a game names in its
 # `[dev-dependencies]` alone, so no player build carries it; `editor-assets`
 # turns on the importer API in `acacia::editor::assets` and the native
-# importer ABI in `acacia::plugin`, and `editor` the editor API in
+# importer attribute in `acacia::plugin`, and `editor` the editor API in
 # `acacia::editor`, neither of them the script API; a dimension feature turns
 # on that dimension's script API in every crate the facade links (the 2D and 3D packages' catalog entries name it); an audio
 # feature turns on a codec or analysis in `acacia-audio` when the package is

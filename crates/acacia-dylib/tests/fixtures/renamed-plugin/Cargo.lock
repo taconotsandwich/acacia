@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "acacia-api-desc"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "acacia-asset"
 version = "0.1.0"
 dependencies = [
@@ -67,6 +76,7 @@ dependencies = [
  "acacia-asset",
  "acacia-ffi-abi",
  "acacia-import-protocol",
+ "acacia-script-rs-derive",
  "libloading",
  "linkme",
  "object",
@@ -140,6 +150,38 @@ version = "0.1.0"
 dependencies = [
  "hashbrown",
  "spin",
+]
+
+[[package]]
+name = "acacia-script-manifest"
+version = "0.1.0"
+dependencies = [
+ "acacia-scripting-tools",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "acacia-script-rs-derive"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-macro-paths",
+ "acacia-script-manifest",
+ "acacia-scripting-tools",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "acacia-scripting-tools"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]
@@ -1128,6 +1170,12 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "550a2b930b62486a393c52d5c3b84bff264b28aa437ed64694d31e93b1757af7"
 
 [[package]]
 name = "zeroize"
