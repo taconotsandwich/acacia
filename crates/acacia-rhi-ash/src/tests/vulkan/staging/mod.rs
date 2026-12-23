@@ -27,7 +27,7 @@ fn live_staging_memory_stays_mapped() {
         return;
     };
     let staging = StagingBuffer::new(Arc::clone(&device.owner), 512).unwrap();
-    assert!(!staging.allocation().info().mapped_data.is_null());
+    assert!(staging.allocation().host_visible());
 }
 
 #[test]
@@ -91,10 +91,7 @@ fn live_pool_keeps_at_most_its_cap_and_no_oversized_buffers() {
         .collect();
     pool.recycle(buffers);
     assert_eq!(lock(&pool.buffers).len(), MAX_POOLED_BUFFERS);
-    assert_eq!(
-        device.owner.memory_statistics().unwrap().allocations,
-        MAX_POOLED_BUFFERS as u32
-    );
+    assert_eq!(device.owner.memory_statistics().allocations, MAX_POOLED_BUFFERS);
     drop(pool);
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+    assert_eq!(device.owner.memory_statistics().allocations, 0);
 }

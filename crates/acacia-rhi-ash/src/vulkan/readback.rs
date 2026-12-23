@@ -124,7 +124,6 @@ fn visit_buffer_bytes(buffer: &NativeBuffer, span: ReadbackSpan, visit: &mut dyn
     let allocation = buffer.allocation.as_ref().expect("buffer allocation is bound");
     // SAFETY: MAP_READ required host-visible memory. The caller holds api_gate and saw every
     // submission that used the buffer complete, so no queue access or direct write overlaps.
-    // VMA maps this allocation and aligns invalidation without touching neighboring allocations.
     let mapped = unsafe { allocation.map()? };
     visit(mapped.read(span.offset, span.length)?);
     Ok(())

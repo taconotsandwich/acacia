@@ -1,8 +1,8 @@
 # acacia-rhi-ash
 
 The native Vulkan backend of the RHI: an `RhiBackendFactory` and an
-`RhiDevice` written directly on `ash` and `vk-mem`, the default GPU
-backend on Linux and Windows.
+`RhiDevice` written directly on `ash` and `gpu-allocator`, the default
+GPU backend on Linux and Windows.
 
 Package: none. Zone: runtime.
 
@@ -27,7 +27,7 @@ Package: none. Zone: runtime.
 | `abi`, `error` | `AshBackendAbi`, `VulkanTarget`, the per-entry `VulkanEntryPointExtension`; `src/abi/codec.rs` encodes and decodes the `ASHA` bytes, `src/abi/error.rs` holds `AshAbiError`, `src/abi/reflection.rs` holds `VulkanShaderReflection`; `AshShaderError` |
 | `vulkan::factory`, `instance`, `adapter`, `features`, `limits`, `formats` | `AshBackendFactory`; the instance and its surface extensions; which physical devices are advertised and the `AdapterInfo` and capabilities projected from them; format probing |
 | `vulkan::device`, `device_setup`, `device_rhi` | `VulkanDevice` and its `DeviceOwner`: queue family, extensions, enabled features, object tables; the thin `RhiDevice` dispatch |
-| `vulkan::allocation`, `memory`, `resources`, `image`, `mappings` | VMA allocations placed by `MemoryIntent`, buffers, textures, views and samplers, RHI-to-Vulkan enum mappings |
+| `vulkan::allocation`, `memory`, `resources`, `image`, `mappings` | `DeviceAllocator` over `gpu-allocator`, allocations placed by `MemoryIntent`, buffers, textures, views and samplers, RHI-to-Vulkan enum mappings |
 | `vulkan::staging`, `direct_writes`, `readback`, `transfer`, `transfer_layout` | The staging pool, host writes applied in place, buffer readback, copy recording and buffer-image layouts |
 | `vulkan::shaders`, `shader_reflection`, `shader_interfaces` | Module creation and the checks before it; the reflection baked into the ABI (`bake_ash_shader_reflection` with `authoring`) |
 | `vulkan::bindings`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Descriptor sets, pipeline layouts, compute and graphics pipelines and their validation against the reflection |
@@ -46,7 +46,7 @@ Package: none. Zone: runtime.
   requirements against the adapter's capabilities.
 - `VulkanDevice`: the `RhiDevice`. It keeps one `Table` per object kind,
   the submission state, the barrier state and the staging pool, and an
-  `Arc<DeviceOwner>` that holds the `ash::Device`, the VMA allocator,
+  `Arc<DeviceOwner>` that holds the `ash::Device`, the `DeviceAllocator`,
   the queue and the pipeline cache.
 - `AshBackendAbi`: target versions, per-entry bindings and constants, and
   the `VulkanShaderReflection` (payload digest, required features,
@@ -79,7 +79,7 @@ submission queued. `poll` retires signalled fences in order;
 2. Every native object holds an `Arc<DeviceOwner>`, and every in-flight
    submission retains the objects it records, so `destroy` only removes
    a table entry. `VulkanDevice` waits idle on drop; `DeviceOwner` drops
-   VMA before `vkDestroyDevice`.
+   the allocator before `vkDestroyDevice`.
 3. Advertised adapters offer Vulkan 1.1 or later, dynamic rendering and
    separate depth/stencil layouts; the instance asks for at most 1.2 and
    enables no layers. Others are not listed.
@@ -96,8 +96,9 @@ submission queued. `poll` retires signalled fences in order;
    and architecture through `DiskPipelineCache`, loaded only when its
    header matches, and saved after 16 creations or two seconds.
 7. Memory types are chosen by `MemoryIntent`, falling to the next type
-   when a heap is full; a normalized out-of-memory that is really a lost
-   device reports `ERROR_DEVICE_LOST`.
+   when a heap is full; an out-of-memory that is really a lost device
+   reports `ERROR_DEVICE_LOST`. Blocks of memory, shared unless the driver
+   asks otherwise, count against `maxMemoryAllocationCount`.
 8. `TextureFormat::Nv12` is `G8_B8R8_2PLANE_420_UNORM`, one non-disjoint
    image created `MUTABLE_FORMAT` so each plane is viewed and copied as
    its own format through `PLANE_0` or `PLANE_1`. Its planes share one
@@ -108,8 +109,8 @@ submission queued. `poll` retires signalled fences in order;
 
 - `acacia-rhi` (the contract), `acacia-core`, `acacia-paths` (pipeline
   cache files), `acacia-vulkan-host` and
-  `acacia-vulkan-video-capabilities`; `ash`, `vk-mem`, `spirv`, `sha2`,
-  `postcard`, `serde`, `raw-window-handle`, `thiserror`; `naga` with
+  `acacia-vulkan-video-capabilities`; `ash`, `gpu-allocator`, `spirv`,
+  `sha2`, `postcard`, `serde`, `raw-window-handle`, `thiserror`; `naga` with
   `authoring`.
 - Must not depend on another RHI backend: `validate_host_graph` in
   `acacia-build` rejects a runtime host graph with a second backend crate.

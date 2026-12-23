@@ -11,6 +11,7 @@ use ash::vk;
 
 use super::{
     adapter::project_adapter_info,
+    allocation::{DeviceAllocator, MemoryStatistics},
     barriers::BarrierStateStore,
     bindings::{NativeBindGroup, NativeBindGroupLayout},
     device_setup::{EnabledFeatures, device_extensions, enabled_features, select_queue_family},
@@ -61,7 +62,7 @@ pub(crate) struct VulkanDevice {
 
 pub(super) struct DeviceOwner {
     device: ash::Device,
-    allocator: Option<vk_mem::Allocator>,
+    allocator: Option<Mutex<DeviceAllocator>>,
     physical_device: vk::PhysicalDevice,
     api_version: u32,
     pub(super) pipeline_feedback: bool,
@@ -224,18 +225,21 @@ impl VulkanDevice {
         // call, and no custom allocator is retained.
         let device = unsafe { instance.raw().create_device(physical_device, &create_info, None) }
             .map_err(|error| VulkanError::from_vk("failed to create a Vulkan device", error))?;
-        let mut allocator_info = vk_mem::AllocatorCreateInfo::new(instance.raw(), &device, physical_device);
-        allocator_info.vulkan_api_version = api_version;
-        // No optional VMA extension flags: the logical device enables neither memory budget,
-        // memory priority, device-coherent memory, nor buffer device addresses. Core allocation
-        // entry points are selected from the same effective API version as device creation.
-        // SAFETY: owner retains the instance/device until after allocator destruction.
-        let allocator = match unsafe { vk_mem::Allocator::new(allocator_info) } {
+        let allocator = match DeviceAllocator::new(
+            instance.raw(),
+            &device,
+            physical_device,
+            &memory_properties,
+            properties.limits.max_memory_allocation_count,
+        ) {
             Ok(allocator) => allocator,
             Err(error) => {
-                // SAFETY: no children were created and VMA cleaned up its failed initialization.
+                // SAFETY: no children were created, and a failed allocator holds no memory.
                 unsafe { device.destroy_device(None) };
-                return Err(VulkanError::from_vk("failed to create Vulkan allocator", error));
+                return Err(VulkanError::new(
+                    "ALLOCATOR_CREATION_FAILED",
+                    format!("failed to create Vulkan allocator: {error}"),
+                ));
             }
         };
         // SAFETY: queue index zero was requested from this family during device creation, and the
@@ -270,7 +274,7 @@ impl VulkanDevice {
         let owner = Arc::new(DeviceOwner {
             device,
             pipeline_cache: Mutex::new(pipeline_cache),
-            allocator: Some(allocator),
+            allocator: Some(Mutex::new(allocator)),
             physical_device,
             api_version,
             pipeline_feedback: api_version >= vk::API_VERSION_1_3
@@ -348,18 +352,12 @@ impl DeviceOwner {
         &self.device
     }
 
-    pub(super) fn allocator(&self) -> &vk_mem::Allocator {
+    pub(super) fn allocator(&self) -> &Mutex<DeviceAllocator> {
         self.allocator.as_ref().expect("allocator outlives every child")
     }
 
-    pub(super) fn memory_statistics(&self) -> Result<MemoryStatistics, vk::Result> {
-        let statistics = self.allocator().calculate_statistics()?.total.statistics;
-        Ok(MemoryStatistics {
-            blocks: statistics.blockCount,
-            allocations: statistics.allocationCount,
-            block_bytes: statistics.blockBytes,
-            allocation_bytes: statistics.allocationBytes,
-        })
+    pub(super) fn memory_statistics(&self) -> MemoryStatistics {
+        lock(self.allocator()).statistics()
     }
 
     pub(super) fn memory_properties(&self) -> &vk::PhysicalDeviceMemoryProperties {
@@ -485,14 +483,6 @@ impl DeviceOwner {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub(super) struct MemoryStatistics {
-    pub blocks: u32,
-    pub allocations: u32,
-    pub block_bytes: u64,
-    pub allocation_bytes: u64,
-}
-
 fn try_reserve_sampler(live: &AtomicU32, maximum: u32) -> bool {
     live.try_update(Ordering::AcqRel, Ordering::Acquire, |current| {
         (current < maximum).then_some(current + 1)
@@ -520,10 +510,10 @@ impl Drop for VulkanDevice {
 
 impl Drop for DeviceOwner {
     fn drop(&mut self) {
-        debug_assert_eq!(self.memory_statistics().map(|stats| stats.allocations), Ok(0));
+        debug_assert_eq!(self.memory_statistics().allocations, 0);
         debug_assert_eq!(self.live_sampler_allocations.load(Ordering::Acquire), 0);
-        // VMA owns cached VkDeviceMemory blocks even after its last allocation was freed.
-        // Rust drops fields after this body, so explicitly drop VMA before vkDestroyDevice.
+        // The allocator keeps empty blocks of memory after its last allocation was freed. Rust
+        // drops fields after this body, so it is dropped explicitly before vkDestroyDevice.
         lock(&self.pipeline_cache).destroy(&self.device);
         drop(self.allocator.take());
         // SAFETY: the VulkanDevice waited idle before its table fields dropped, and every child

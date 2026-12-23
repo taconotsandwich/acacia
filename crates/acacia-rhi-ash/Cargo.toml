@@ -17,7 +17,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-vulkan-video-capabilities = { path = "../acacia-vulkan-video-capabilities" }
 ash = "=0.38.0"
-vk-mem.workspace = true
+gpu-allocator.workspace = true
 naga = { version = "=30.0.1", optional = true }
 postcard.workspace = true
 serde.workspace = true

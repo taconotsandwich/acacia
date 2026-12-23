@@ -1,8 +1,14 @@
-use std::{cell::RefCell, collections::HashSet, ffi::c_void, sync::Arc};
+use std::{
+    cell::RefCell,
+    collections::HashSet,
+    ffi::c_void,
+    sync::{Arc, Mutex},
+};
 
 use ash::vk;
 
-use super::super::{DeviceOwner, VulkanDevice};
+use super::super::VulkanDevice;
+use crate::vulkan::allocation::DeviceAllocator;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Fault {
@@ -17,7 +23,6 @@ pub(super) enum Fault {
 
 pub(super) struct State {
     native: ash::DeviceFnV1_0,
-    properties: vk::PFN_vkGetPhysicalDeviceProperties,
     pub fault: Fault,
     pub error: vk::Result,
     pub confirmed_loss: bool,
@@ -32,7 +37,6 @@ pub(super) struct State {
     pub destroyed_with_blocks: bool,
     pub blocks: HashSet<vk::DeviceMemory>,
     mapped: HashSet<vk::DeviceMemory>,
-    block_limit: Option<u32>,
 }
 
 thread_local! { static STATE: RefCell<Option<State>> = const { RefCell::new(None) }; }
@@ -54,13 +58,12 @@ fn fail(fault: Fault) -> Option<vk::Result> {
 
 pub(super) fn install(device: &mut VulkanDevice, block_limit: Option<u32>) {
     let owner = Arc::get_mut(&mut device.owner).unwrap();
-    assert_eq!(owner.memory_statistics().unwrap().allocations, 0);
+    assert_eq!(owner.memory_statistics().allocations, 0);
     drop(owner.allocator.take());
     let native = owner.device.fp_v1_0().clone();
     STATE.with(|state| {
         *state.borrow_mut() = Some(State {
             native: native.clone(),
-            properties: owner.instance.raw().fp_v1_0().get_physical_device_properties,
             fault: Fault::None,
             error: vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
             confirmed_loss: false,
@@ -75,7 +78,6 @@ pub(super) fn install(device: &mut VulkanDevice, block_limit: Option<u32>) {
             destroyed_with_blocks: false,
             blocks: HashSet::new(),
             mapped: HashSet::new(),
-            block_limit,
         })
     });
     let mut functions = native;
@@ -100,40 +102,15 @@ pub(super) fn install(device: &mut VulkanDevice, block_limit: Option<u32>) {
         owner.device.fp_v1_2().clone(),
         owner.device.fp_v1_3().clone(),
     );
-    rebuild_allocator(owner);
-}
-
-fn rebuild_allocator(owner: &mut DeviceOwner) {
-    let instance = owner.instance.raw();
-    let mut functions = instance.fp_v1_0().clone();
-    functions.get_physical_device_properties = properties;
-    let routed = ash::Instance::from_parts_1_3(
-        instance.handle(),
-        functions,
-        instance.fp_v1_1().clone(),
-        instance.fp_v1_3().clone(),
+    let limit = block_limit.unwrap_or(owner.physical_limits.max_memory_allocation_count);
+    let allocator = DeviceAllocator::new(
+        owner.instance.raw(),
+        &owner.device,
+        owner.physical_device,
+        &owner.memory_properties,
+        limit,
     );
-    let mut info = vk_mem::AllocatorCreateInfo::new(&routed, &owner.device, owner.physical_device);
-    info.vulkan_api_version = owner.api_version;
-    // SAFETY: the routed table forwards to this live device; VMA copies function pointers and
-    // retains native handles, not references to the temporary ash dispatch wrapper.
-    owner.allocator = Some(unsafe { vk_mem::Allocator::new(info).unwrap() });
-}
-
-unsafe extern "system" fn properties(device: vk::PhysicalDevice, output: *mut vk::PhysicalDeviceProperties) {
-    // SAFETY: `rebuild_allocator` installs this hook only in the routed instance table VMA uses, so
-    // it is called as `vkGetPhysicalDeviceProperties` with a physical device of that instance and a
-    // writable `output`; both go unchanged to the real entry point `install` saved from the same
-    // instance table.
-    unsafe { state(|s| s.properties)(device, output) };
-    if let Some(limit) = state(|s| s.block_limit) {
-        // SAFETY: The real driver call above just filled the caller-owned
-        // `PhysicalDeviceProperties` behind `output`, which stays live and writable for this call,
-        // so updating one `limits` field writes initialized, properly aligned memory.
-        unsafe {
-            (*output).limits.max_memory_allocation_count = limit;
-        }
-    }
+    owner.allocator = Some(Mutex::new(allocator.unwrap()));
 }
 
 unsafe extern "system" fn allocate(
@@ -168,7 +145,7 @@ unsafe extern "system" fn free(
 ) {
     state(|s| {
         s.blocks.remove(&memory);
-        // Freeing mapped memory unmaps it, and VMA frees blocks it keeps mapped.
+        // Freeing mapped memory unmaps it.
         if s.mapped.remove(&memory) {
             s.unmaps += 1;
         }
