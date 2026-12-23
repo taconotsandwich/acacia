@@ -24,9 +24,6 @@
 
 extern crate alloc;
 
-#[cfg(all(test, not(feature = "std")))]
-extern crate std;
-
 pub use acacia_app::script as app;
 pub use acacia_core::script as core;
 pub use acacia_curve::script as curves;
@@ -34,14 +31,13 @@ pub use acacia_dylib::script as plugin;
 pub use acacia_ecs::script as ecs;
 pub use acacia_loader::script as loader;
 pub use acacia_node::script as node;
-pub use acacia_tree::script as tree;
-pub mod profiler;
 #[cfg(feature = "script")]
 pub use acacia_script_rs::script;
 /// `ScriptHarness`, the world a game's tests attach its scripts to and drive.
 /// A game turns `test-harness` on in its `[dev-dependencies]` alone.
 #[cfg(feature = "test-harness")]
 pub use acacia_script_rs::test_harness;
+pub use acacia_tree::script as tree;
 
 /// What the engine's macros expand through in a game, which names no engine
 /// crate but this one. Not an API: its paths change with the macros.

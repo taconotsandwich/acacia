@@ -57,7 +57,6 @@ dependencies = [
  "acacia-physics2d",
  "acacia-physics3d",
  "acacia-post",
- "acacia-profiler",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",

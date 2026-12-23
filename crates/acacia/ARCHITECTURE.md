@@ -20,15 +20,14 @@ Package: none. Zone: runtime.
 - Builds as `no_std` with `alloc` when `std` is off.
 - Carries the hidden `__private` module the engine's macros expand through in a game: `script` (`script`), `editor`
   (`editor`), and `net` (`acacia-networking`).
-- Holds no engine logic and no `unsafe` code (`forbid(unsafe_code)`); `Profiler` is its only code.
+- Holds no code of its own: no engine logic and no `unsafe` code (`forbid(unsafe_code)`).
 - Must not turn on a tooling feature on any dependency edge it reaches (`edge-feature-purity`).
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The core tier modules, `script`, `test_harness`, `__private`, `editor` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, a per-dimension submodule of a crate's `script`, or a `pub mod` that lists items of several script modules by name; `ui` is a crate whole |
-| `src/profiler.rs` | `Profiler` and `ProfilerScope` |
+| `src/lib.rs` | The core tier modules, `script`, `test_harness`, `__private`, `editor` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, a per-dimension submodule of a crate's `script`, or a `pub mod` that lists items of several script modules by name |
 | `tests/integration/` | The integration binary: `tween_targets` and the `rust_facade` probes |
 
 ## Key types
@@ -62,8 +61,6 @@ Package: none. Zone: runtime.
   with `editor`; `authoring`, `build`, `graphs`, `inspection`, `persistence`, `routes`, `settings`, `viewports` and
   `windows` the rest of `acacia-editor-rs`'s script module, with `editor`.
 - Packages with no script items (`acacia-cameras`, `acacia-timeline`) have a feature but no module.
-- `Profiler`: zero-sized; `begin_scope`, `end_scope`, `counter`, `gauge` and `scope`, which do nothing without
-  `profiler` or for a blank name. `ProfilerScope`: the guard `Profiler::scope` returns, which ends its scope on drop.
 
 ## Invariants and decisions
 
@@ -98,8 +95,8 @@ Package: none. Zone: runtime.
 
 - Core tier: `acacia-app`, `acacia-asset`, `acacia-core`, `acacia-curve`, `acacia-dylib`, `acacia-ecs`,
   `acacia-loader`, `acacia-node`, `acacia-tree` (all with default features off), `glam`, `uuid`.
-- Optional tier: one crate per `dep:` a package's facade entries turn on; `acacia-profiler` under `profiler`;
-  `acacia-script-rs` (`plugin`) under `script`; `acacia-editor-rs` under `editor`; `acacia-zone` under `std`.
+- Optional tier: one crate per `dep:` a package's facade entries turn on; `acacia-script-rs` (`plugin`) under
+  `script`; `acacia-editor-rs` under `editor`; `acacia-zone` under `std`.
 - `edge-feature-purity` checks `acacia` as one of the two `GAME_LINKABLE_ROOTS`, with `acacia-runtime`.
 - Dependents: none.
 
@@ -123,13 +120,11 @@ Package: none. Zone: runtime.
   `acacia-audio` codec and analysis features, when `acacia-audio` is on.
 - Package id features (`acacia-audio`, `acacia-physics3d`, ...): each turns on its crates, their module and its
   feature edges on other subsystems.
-- `profiler`: turns on `std`, `acacia-profiler` and the profiler features of `acacia-app`, `acacia-ecs`, and
-  `acacia-render` and `acacia-tween` when present.
+- `profiler`: turns on `std` and the profiler features of `acacia-app`, `acacia-ecs`, and `acacia-script-rs`
+  (`script::Profiler`), `acacia-render` and `acacia-tween` when present.
 
 ## Testing
 
-- `src/tests/profiler.rs`: `stripped_or_blank_calls_do_not_panic`, and `profiler_feature_records_metrics` under
-  `profiler`.
 - `tests/integration/main.rs` gates each module on the features it needs: `tween_targets` holds
   `subsystem_packages_expose_their_tween_targets`; `rust_facade` (ignored, driving `tests/fixtures/rust_facade`)
   builds and runs isolated standalone crates against `acacia` to verify core/default/dimension/surface closures, each
@@ -147,4 +142,3 @@ Package: none. Zone: runtime.
 - The module tree of `src/lib.rs`; a game reaches the engine through it, for example `acacia::script::ScriptCtx` and
   `acacia::physics3d::Rigidbody3D`, and an importer or editor plugin through `acacia::editor::assets::Importer` or
   `acacia::editor::windows::EditorWindow`.
-- `Profiler` and `ProfilerScope` for gameplay profiling scopes, counters and gauges.
