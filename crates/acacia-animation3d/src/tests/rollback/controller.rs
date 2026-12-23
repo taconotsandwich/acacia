@@ -241,7 +241,7 @@ fn restore_replays_outgoing_fades_results_and_overrides_exactly() {
     let cancelled = handle_from_raw(1);
     f.animator.stop_playback(cancelled, PlaybackStop::BlendOut);
     let checkpoint = f.animator.capture_state().unwrap();
-    let state = f.animator.playback_status(cancelled);
+    let state = f.animator.query_playback(cancelled);
     assert_eq!(state.result, PlaybackResult::Cancelled);
     assert_eq!(state.contribution, PlaybackContribution::Outgoing);
     let bytes = checkpoint.to_bytes().unwrap();
@@ -249,14 +249,14 @@ fn restore_replays_outgoing_fades_results_and_overrides_exactly() {
 
     let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     assert_eq!(
-        f.animator.playback_status(cancelled).contribution,
+        f.animator.query_playback(cancelled).contribution,
         PlaybackContribution::None
     );
     f.animator.release_playback(cancelled);
-    assert_eq!(f.animator.playback_status(cancelled), PlaybackStatus::UNKNOWN);
+    assert_eq!(f.animator.query_playback(cancelled), PlaybackStatus::UNKNOWN);
 
     f.animator.restore_state(&checkpoint).unwrap();
-    assert_eq!(f.animator.playback_status(cancelled), state);
+    assert_eq!(f.animator.query_playback(cancelled), state);
     assert_eq!(f.animator.outgoing_montages().len(), 1);
     let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     assert_eq!(actual, expected);
@@ -267,7 +267,7 @@ fn fixture_state(state: u16) -> StateTarget {
 }
 
 fn blend_to_second_state(f: &mut Fixture) {
-    f.animator.play_state(
+    f.animator.play_state_target(
         fixture_state(1),
         PlayStateOptions {
             fade: 1.0,
@@ -285,7 +285,7 @@ fn round_trips(checkpoint: &AnimatorState) {
 fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
     let mut f = fixture();
     advance(&mut f);
-    let played = f.animator.play_state(
+    let played = f.animator.play_state_target(
         fixture_state(1),
         PlayStateOptions {
             fade: 0.3,
@@ -297,17 +297,17 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
         .then_state(played, fixture_state(0), FollowOnOptions::default());
     advance(&mut f);
     f.animator
-        .seek_state(fixture_state(1), 0.5, AnimationSeekEvents::Silent);
+        .seek_state_target(fixture_state(1), 0.5, AnimationSeekEvents::Silent);
 
     let checkpoint = f.animator.capture_state().unwrap();
     round_trips(&checkpoint);
-    let status = f.animator.playback_status(played);
+    let status = f.animator.query_playback(played);
     assert_eq!(status.contribution, PlaybackContribution::Active);
     let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
 
     f.animator.restore_state(&checkpoint).unwrap();
-    assert_eq!(f.animator.playback_status(played), status);
-    assert_eq!(f.animator.playback_status(follow).result, PlaybackResult::Active);
+    assert_eq!(f.animator.query_playback(played), status);
+    assert_eq!(f.animator.query_playback(follow).result, PlaybackResult::Active);
     let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     assert_eq!(actual, expected);
 }
@@ -316,18 +316,20 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
 fn restore_replays_a_request_still_queued_exactly() {
     let mut f = fixture();
     advance(&mut f);
-    let played = f.animator.play_state(fixture_state(1), PlayStateOptions::default());
+    let played = f
+        .animator
+        .play_state_target(fixture_state(1), PlayStateOptions::default());
     let checkpoint = f.animator.capture_state().unwrap();
     round_trips(&checkpoint);
     let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     assert_eq!(
-        f.animator.playback_status(played).contribution,
+        f.animator.query_playback(played).contribution,
         PlaybackContribution::Active
     );
 
     f.animator.restore_state(&checkpoint).unwrap();
     assert_eq!(
-        f.animator.playback_status(played).contribution,
+        f.animator.query_playback(played).contribution,
         PlaybackContribution::None
     );
     let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();

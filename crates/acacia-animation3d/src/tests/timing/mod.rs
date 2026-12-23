@@ -149,20 +149,23 @@ fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
 /// Play `state` of the entity's playback channel `channel`, blending for `fade`
 /// seconds.
 fn play_channel_state(app: &mut App, entity: Entity, channel: u32, state: u16, fade: f32) {
-    app.world.get_component_mut::<Animator3D>(entity).unwrap().play_state(
-        StateTarget { channel, state },
-        PlayStateOptions {
-            fade,
-            ..PlayStateOptions::default()
-        },
-    );
+    app.world
+        .get_component_mut::<Animator3D>(entity)
+        .unwrap()
+        .play_state_target(
+            StateTarget { channel, state },
+            PlayStateOptions {
+                fade,
+                ..PlayStateOptions::default()
+            },
+        );
 }
 
 /// Keep the entity's playback channel `channel` on its first state, whose clock
 /// keeps running, and follow it with `state` as `options` say.
 fn follow_first_state(app: &mut App, entity: Entity, channel: u32, state: u16, options: FollowOnOptions) {
     let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    let first = animator.play_state(
+    let first = animator.play_state_target(
         StateTarget { channel, state: 0 },
         PlayStateOptions {
             restart: AnimationRestart::Continue,

@@ -40,8 +40,8 @@ mod sampling;
 mod state_blob;
 
 pub use channel::{
-    AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, MAX_FOLLOW_ONS, PlayStateOptions,
-    StateTarget,
+    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, FollowOnOptions,
+    MAX_FOLLOW_ONS, PlayStateOptions, StateTarget,
 };
 pub(crate) use channel::{ChannelCommand, ChannelPlayback, FollowOn, PlayChannel, PlaybackOutcome, StateSeek};
 pub use runtime::{GraphInstance, GraphRuntimeState, InertializeRuntimeState};

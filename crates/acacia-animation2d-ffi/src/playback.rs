@@ -146,6 +146,23 @@ pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> 
     })
 }
 
+/// Move the playhead of this entity's `Animator2D` to `time` seconds. A time
+/// that is not finite is refused with [`StatusCode::InvalidArgument`].
+/// Returns [`StatusCode::ComponentNotFound`] when the entity has no player.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_animator2d_seek(entity: FfiEntity, time: f32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_component::<Animator2D, f32, &'static str>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR2D_OVERLAY,
+            MISSING_ANIMATOR2D,
+            |_| engine::check_seek(time),
+            engine::apply_seek,
+        )
+    })
+}
+
 /// Assign the clock domain driving this entity's `Animator2D`.
 ///
 /// # Safety

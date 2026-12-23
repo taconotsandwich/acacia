@@ -340,23 +340,22 @@ impl PoseRun {
     }
 
     fn set_parameter(&mut self, name: &str, text: &str) -> Result<(), String> {
-        let layout = acacia_animation3d::engine::graph_parameter_layout(&self.graph);
         let animator = &mut self.animator;
         let text = text.trim();
         let wrong = |kind: &str| format!("{name} takes {kind}.");
-        let found = if acacia_animation3d::engine::parameter_layout_float_index(layout, name).is_some() {
-            animator.set_float(layout, name, text.parse().map_err(|_| wrong("a number"))?)
-        } else if acacia_animation3d::engine::parameter_layout_bool_index(layout, name).is_some() {
+        let found = if let Some(parameter) = self.graph.float(name) {
+            animator.set_float(&parameter, text.parse().map_err(|_| wrong("a number"))?)
+        } else if let Some(parameter) = self.graph.bool(name) {
             let value = text.parse().map_err(|_| wrong("true or false"))?;
-            animator.set_bool(layout, name, value)
-        } else if acacia_animation3d::engine::parameter_layout_int_index(layout, name).is_some() {
+            animator.set_bool(&parameter, value)
+        } else if let Some(parameter) = self.graph.int(name) {
             let value = text.parse().map_err(|_| wrong("a whole number"))?;
-            animator.set_int(layout, name, value)
-        } else if acacia_animation3d::engine::parameter_layout_trigger_index(layout, name).is_some() {
+            animator.set_int(&parameter, value)
+        } else if let Some(parameter) = self.graph.trigger(name) {
             // A trigger clears itself when a read consumes it, so it only fires.
             let fire: bool = text.parse().map_err(|_| wrong("true, to fire it"))?;
-            !fire || animator.set_trigger(layout, name)
-        } else if acacia_animation3d::engine::parameter_layout_vec3_index(layout, name).is_some() {
+            !fire || animator.trigger(&parameter)
+        } else if let Some(parameter) = self.graph.vector3(name) {
             let parts: Vec<f32> = text
                 .split(|c: char| c == ',' || c.is_whitespace())
                 .filter(|part| !part.is_empty())
@@ -366,7 +365,7 @@ impl PoseRun {
             let [x, y, z] = parts[..] else {
                 return Err(wrong("three numbers"));
             };
-            acacia_animation3d::engine::animator_parameters_mut(animator).set_vec3(layout, name, Vec3::new(x, y, z))
+            animator.set_vector3(&parameter, Vec3::new(x, y, z))
         } else {
             false
         };

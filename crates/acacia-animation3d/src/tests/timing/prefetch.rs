@@ -196,7 +196,7 @@ fn a_blend_space_entry_start_is_loaded_before_the_parameter_selects_it() {
     let ids = SceneIds::new();
     let next = AssetId::new();
     let graph = blend_space(ids, next);
-    let layout = graph.parameter_layout.clone();
+    let blend = graph.float("blend").expect("the graph declares blend");
     let [(mut streaming, a), (mut resident, b)] = [(); 2].map(|()| {
         let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
         set_graph(&mut app, entity, ids, graph.clone());
@@ -213,7 +213,7 @@ fn a_blend_space_entry_start_is_loaded_before_the_parameter_selects_it() {
         tick(app, 0.1, FrameExecution::UpdateOnly);
         finish_loads(app);
         let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-        assert!(animator.set_float(&layout, "blend", 1.0));
+        assert!(animator.set_float(&blend, 1.0));
     }
     assert!(referenced(&streaming, baked.segments[0].id));
     let logs = logged(|| {

@@ -17,7 +17,14 @@ public class SpritePlaybackTests
     private static bool NativeIsAvailable =>
         NativeFfiFixture.IsAvailable(
             "sprite playback",
-            ["acacia_animator2d_play_owned", .. AnimationNativeWorld.Exports]
+            [
+                "acacia_animator2d_play_owned",
+                "acacia_animator2d_seek",
+                "acacia_animator2d_is_playing",
+                "acacia_animator2d_time",
+                "acacia_animator2d_progress",
+                .. AnimationNativeWorld.Exports,
+            ]
         );
 
     [Fact]
@@ -119,6 +126,40 @@ public class SpritePlaybackTests
         var next = animator.Play(clip, SpriteReplacement.Reject);
         Assert.Equal(PlaybackResult.Active, next.Result);
         Assert.Equal(new PlaybackStatus(PlaybackResult.Completed, PlaybackContribution.None), playback.Status);
+    }
+
+    [Fact]
+    public void ANonFiniteSeekIsRefusedBeforeNative()
+    {
+        var animator = Animator;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Seek(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Seek(float.PositiveInfinity));
+    }
+
+    [Fact]
+    public void SeekMovesThePlayheadThatTimeAndProgressRead()
+    {
+        if (!NativeIsAvailable)
+            return;
+        using var world = new AnimationNativeWorld();
+        var entity = world.Spawn();
+        var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
+        var animator = new Animator2D(entity);
+        animator.Play(clip);
+        Assert.True(animator.IsPlaying);
+
+        animator.Pause();
+        Assert.False(animator.IsPlaying);
+        animator.Seek(0.5f);
+        Assert.Equal(0.5f, animator.Time);
+        Assert.Equal(0.5f, animator.Progress);
+        Assert.Equal(2, animator.CurrentFrame);
+
+        animator.Resume();
+        Assert.True(animator.IsPlaying);
+        world.Step(0.25f);
+        Assert.Equal(0.75f, animator.Time);
     }
 
     [Fact]

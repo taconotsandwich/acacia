@@ -217,7 +217,7 @@ impl Scene {
     }
 
     pub(in crate::systems) fn play(&mut self, state: StateTarget, fade: f32) -> PlaybackHandle {
-        self.animator.play_state(
+        self.animator.play_state_target(
             state,
             PlayStateOptions {
                 fade,
@@ -238,12 +238,12 @@ impl Scene {
     }
 
     pub(in crate::systems) fn result(&self, handle: PlaybackHandle) -> PlaybackResult {
-        self.animator.playback_status(handle).result
+        self.animator.query_playback(handle).result
     }
 
     #[cfg(all(test, feature = "runtime-render"))]
     pub(in crate::systems) fn shown(&self, handle: PlaybackHandle) -> PlaybackContribution {
-        self.animator.playback_status(handle).contribution
+        self.animator.query_playback(handle).contribution
     }
 
     #[cfg(all(test, feature = "runtime-render"))]

@@ -41,7 +41,7 @@ fn a_fade_blends_by_its_curve() {
     near(scene.evaluate().y, 0.25);
 
     let mut scene = Scene::new();
-    scene.animator.play_state(
+    scene.animator.play_state_target(
         JUMP,
         PlayStateOptions {
             fade: 0.5,
@@ -65,11 +65,11 @@ fn restart_enters_the_state_again_and_continue_keeps_its_clock() {
 
     let mut scene = Scene::new();
     near(scene.evaluates(2).x, 2.0 * DT);
-    let first = scene.animator.play_state(IDLE, continued);
+    let first = scene.animator.play_state_target(IDLE, continued);
     near(scene.evaluate().x, 3.0 * DT);
     assert_eq!(scene.shown(first), PlaybackContribution::Active);
 
-    let second = scene.animator.play_state(IDLE, continued);
+    let second = scene.animator.play_state_target(IDLE, continued);
     near(scene.evaluate().x, 4.0 * DT);
     assert_eq!(scene.result(first), PlaybackResult::Interrupted);
     assert_eq!(scene.shown(first), PlaybackContribution::None);
@@ -80,7 +80,7 @@ fn restart_enters_the_state_again_and_continue_keeps_its_clock() {
 fn continue_on_another_state_enters_it() {
     let mut scene = Scene::new();
     scene.evaluates(2);
-    scene.animator.play_state(
+    scene.animator.play_state_target(
         FALL,
         PlayStateOptions {
             restart: AnimationRestart::Continue,
@@ -96,7 +96,7 @@ fn continue_on_another_state_enters_it() {
 fn sync_starts_the_state_at_the_time_of_the_one_it_leaves() {
     let mut scene = Scene::new();
     scene.evaluates(2);
-    scene.animator.play_state(
+    scene.animator.play_state_target(
         FALL,
         PlayStateOptions {
             sync: AnimationSync::NormalizedTime,

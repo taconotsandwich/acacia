@@ -113,7 +113,7 @@ fn a_previewed_graph_moves_only_when_stepped() {
 fn a_preview_runs_what_it_is_told_to_play_through_to_its_end() {
     let mut scene = previewed();
     scene.preview.step(DT);
-    let handle = scene.preview.animator_mut().play_state(
+    let handle = scene.preview.animator_mut().play_state_target(
         JUMP,
         PlayStateOptions {
             fade: 0.0,

@@ -7,9 +7,10 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports direct playback (play, pause, resume, speed, clock), the
-  `just_finished` and `current_frame` reads, and owned playback with
-  handles that read their result. Holds no animation of its own.
+- Exports direct playback (play, pause, resume, seek, speed, clock), the
+  `just_finished`, `current_frame`, `is_playing`, `time` and `progress`
+  reads, and owned playback with handles that read their result. Holds no
+  animation of its own.
 
 ## Layout
 

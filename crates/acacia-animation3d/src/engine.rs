@@ -18,7 +18,10 @@ use crate::clip::{AdditiveMode, AnimationClip, ClipStreamError, ClipTrackStorage
 use crate::clip_source::AnimationClipSource;
 use crate::components::{AnimationStateError, Animator3D, AnimatorState, OutgoingMontage};
 use crate::graph::descriptor::AnimationParameterKind;
-use crate::graph::eval::{AnimationSeekEvents, FollowOnOptions, GraphInstance, PlayStateOptions, StateTarget};
+use crate::graph::eval::{
+    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, GraphInstance,
+    PlayStateOptions, StateTarget,
+};
 use crate::graph::node::{AnimationGraph, GraphNode, StateDebugInfo};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use crate::lod_mode::AnimationLodMode;
@@ -373,6 +376,11 @@ pub fn animator_montage_set_next_section(
     animator.montage_set_next_section(handle, montage, from, to)
 }
 
+/// Whether a montage holds the slot of this name. One that is only fading does not.
+pub fn animator_is_montage_active(animator: &Animator3D, slot: &str) -> bool {
+    animator.holds_slot(slot)
+}
+
 pub fn animator_active_montage_id(animator: &Animator3D, handle: PlaybackHandle) -> Option<AssetId> {
     animator.active_montage_id(handle)
 }
@@ -389,12 +397,63 @@ pub fn animator_restore_state(animator: &mut Animator3D, state: &AnimatorState) 
     animator.restore_state(state)
 }
 
+/// The restart mode a C ABI byte names, or `None` for one it does not.
+pub fn animation_restart_from_raw(raw: u8) -> Option<AnimationRestart> {
+    AnimationRestart::from_raw(raw)
+}
+
+/// The sync mode a C ABI byte names, or `None` for one it does not.
+pub fn animation_sync_from_raw(raw: u8) -> Option<AnimationSync> {
+    AnimationSync::from_raw(raw)
+}
+
+/// The seek event mode a C ABI byte names, or `None` for one it does not.
+pub fn animation_seek_events_from_raw(raw: u8) -> Option<AnimationSeekEvents> {
+    AnimationSeekEvents::from_raw(raw)
+}
+
+/// Fade seconds as a state play or follow-on takes them: finite and not negative.
+pub fn check_fade_seconds(seconds: f32) -> Result<f32, &'static str> {
+    if seconds.is_finite() && seconds >= 0.0 {
+        Ok(seconds)
+    } else {
+        Err("fade must be finite and not negative")
+    }
+}
+
+/// A state play's options, checked as scripts and the C ABI give them.
+pub fn check_play_state(
+    fade: AnimationFade,
+    restart: AnimationRestart,
+    sync: AnimationSync,
+    owner: PlaybackOwner,
+) -> Result<PlayStateOptions, &'static str> {
+    let seconds = check_fade_seconds(fade.seconds)?;
+    let curve = fade.curve.validate().map_err(|_| "unknown blend curve")?;
+    Ok(PlayStateOptions {
+        fade: seconds,
+        curve,
+        restart,
+        sync,
+        owner,
+    })
+}
+
+/// A state seek's normalized time, which must be finite.
+pub fn check_seek_state(normalized: f32) -> Result<f32, &'static str> {
+    if normalized.is_finite() {
+        Ok(normalized)
+    } else {
+        Err("seek time must be finite")
+    }
+}
+
 pub fn animator_play_state(
     animator: &mut Animator3D,
     target: StateTarget,
     options: PlayStateOptions,
 ) -> PlaybackHandle {
-    animator.play_state(target, options)
+    animator.play_state_target(target, options)
 }
 
 pub fn animator_play_state_as(
@@ -431,7 +490,7 @@ pub fn animator_seek_state(
     normalized: f32,
     events: AnimationSeekEvents,
 ) {
-    animator.seek_state(target, normalized, events);
+    animator.seek_state_target(target, normalized, events);
 }
 
 pub fn animator_set_owned_parameter(animator: &mut Animator3D, owner: PlaybackOwner, name: &str, value: Value) -> bool {
@@ -484,8 +543,7 @@ pub fn check_set_float(animator: &Animator3D, name: &str, value: f32) -> Result<
 }
 
 pub fn apply_set_float(animator: &mut Animator3D, (name, value): (String, f32)) {
-    let layout = animator.parameter_layout.clone();
-    animator.set_float(&layout, &name, value);
+    animator.parameters.set_float(&animator.parameter_layout, &name, value);
 }
 
 pub fn check_set_bool(animator: &Animator3D, name: &str, value: bool) -> Result<(String, bool), &'static str> {
@@ -496,8 +554,7 @@ pub fn check_set_bool(animator: &Animator3D, name: &str, value: bool) -> Result<
 }
 
 pub fn apply_set_bool(animator: &mut Animator3D, (name, value): (String, bool)) {
-    let layout = animator.parameter_layout.clone();
-    animator.set_bool(&layout, &name, value);
+    animator.parameters.set_bool(&animator.parameter_layout, &name, value);
 }
 
 pub fn check_set_int(animator: &Animator3D, name: &str, value: i32) -> Result<(String, i32), &'static str> {
@@ -508,8 +565,7 @@ pub fn check_set_int(animator: &Animator3D, name: &str, value: i32) -> Result<(S
 }
 
 pub fn apply_set_int(animator: &mut Animator3D, (name, value): (String, i32)) {
-    let layout = animator.parameter_layout.clone();
-    animator.set_int(&layout, &name, value);
+    animator.parameters.set_int(&animator.parameter_layout, &name, value);
 }
 
 pub fn check_set_trigger(animator: &Animator3D, name: &str) -> Result<String, &'static str> {
@@ -520,8 +576,7 @@ pub fn check_set_trigger(animator: &Animator3D, name: &str) -> Result<String, &'
 }
 
 pub fn apply_set_trigger(animator: &mut Animator3D, name: String) {
-    let layout = animator.parameter_layout.clone();
-    animator.set_trigger(&layout, &name);
+    animator.parameters.set_trigger(&animator.parameter_layout, &name);
 }
 
 pub fn check_set_vec3(animator: &Animator3D, name: &str, value: Vec3) -> Result<(String, Vec3), &'static str> {
@@ -535,8 +590,25 @@ pub fn check_set_vec3(animator: &Animator3D, name: &str, value: Vec3) -> Result<
 }
 
 pub fn apply_set_vec3(animator: &mut Animator3D, (name, value): (String, Vec3)) {
-    let layout = animator.parameter_layout.clone();
-    animator.parameters.set_vec3(&layout, &name, value);
+    animator.parameters.set_vec3(&animator.parameter_layout, &name, value);
+}
+
+/// A parameter's value by name and kind, or `None` when the graph declares no
+/// parameter of that name and kind.
+pub fn animator_get_float(animator: &Animator3D, name: &str) -> Option<f32> {
+    animator.float_named(name)
+}
+
+pub fn animator_get_bool(animator: &Animator3D, name: &str) -> Option<bool> {
+    animator.bool_named(name)
+}
+
+pub fn animator_get_int(animator: &Animator3D, name: &str) -> Option<i32> {
+    animator.int_named(name)
+}
+
+pub fn animator_get_vec3(animator: &Animator3D, name: &str) -> Option<Vec3> {
+    animator.vector3_named(name)
 }
 
 // ---------------------------------------------------------------------------

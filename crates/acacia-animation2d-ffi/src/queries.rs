@@ -48,6 +48,68 @@ pub extern "C" fn acacia_animator2d_current_frame(entity: FfiEntity, out: Out<'_
     })
 }
 
+/// Write `1` to `out` while playback advances, `0` once it is paused,
+/// stopped or finished. Returns [`StatusCode::ComponentNotFound`] when the
+/// entity has no player.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_animator2d_is_playing(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let e = acacia_core::Entity::from(entity);
+        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+            Ok(player) => {
+                out.write(u8::from(player.is_playing()));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
+}
+
+/// Write the playhead time in seconds to `out`. Returns
+/// [`StatusCode::ComponentNotFound`] when the entity has no player.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_animator2d_time(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let e = acacia_core::Entity::from(entity);
+        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+            Ok(player) => {
+                out.write(player.time());
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
+}
+
+/// Write playback progress in `[0, 1]` to `out`, or `-1` while the bound
+/// clip has not loaded or when it has no duration. Returns
+/// [`StatusCode::ComponentNotFound`] when the entity has no player.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_animator2d_progress(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let e = acacia_core::Entity::from(entity);
+        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+            Ok(player) => {
+                out.write(player.progress().unwrap_or(-1.0));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
+}
+
 /// Write the clock name driving this entity's `Animator2D` into `out_ptr`.
 ///
 /// # Safety

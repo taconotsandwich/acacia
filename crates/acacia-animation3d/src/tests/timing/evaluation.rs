@@ -373,8 +373,8 @@ fn failed_montage_handle_ends_target_lost_while_loading_handle_waits_and_plays()
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     {
         let animator = app.world.get::<Animator3D>(entity).unwrap();
-        assert_eq!(animator.playback_status(failed_play).result, PlaybackResult::TargetLost);
-        assert!(!animator.is_montage_active("upper"));
+        assert_eq!(animator.query_playback(failed_play).result, PlaybackResult::TargetLost);
+        assert!(!crate::engine::animator_is_montage_active(&animator, "upper"));
     }
 
     let loading_play = app.world.get_component_mut::<Animator3D>(entity).unwrap().play_montage(
@@ -385,8 +385,8 @@ fn failed_montage_handle_ends_target_lost_while_loading_handle_waits_and_plays()
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     {
         let animator = app.world.get::<Animator3D>(entity).unwrap();
-        assert_eq!(animator.playback_status(loading_play).result, PlaybackResult::Active);
-        assert!(animator.is_montage_active("upper"));
+        assert_eq!(animator.query_playback(loading_play).result, PlaybackResult::Active);
+        assert!(crate::engine::animator_is_montage_active(&animator, "upper"));
     }
 
     app.world.resource::<AssetServer>().process_dependencies();

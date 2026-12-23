@@ -11,6 +11,7 @@ use acacia_core::playback::{
 use serde::{Deserialize, Serialize};
 
 use super::Animator3D;
+use crate::graph::descriptor::AnimationSlot;
 use crate::graph::eval::ActiveMontageSample;
 use crate::montage::{Montage, MontageInstance, MontagePlayOptions, MontageSectionError, SlotReplacement};
 
@@ -92,7 +93,9 @@ impl Animator3D {
         &self.playbacks
     }
 
-    pub fn playback_status(&self, handle: PlaybackHandle) -> PlaybackStatus {
+    /// Read a playback's result and what it still contributes. A handle with
+    /// nothing behind it reads [`PlaybackStatus::UNKNOWN`].
+    pub fn query_playback(&self, handle: PlaybackHandle) -> PlaybackStatus {
         self.playbacks.state(handle)
     }
 
@@ -183,8 +186,13 @@ impl Animator3D {
             .map(|instance| instance.montage_id)
     }
 
-    /// Returns `true` if a playback holds the given slot. A fade does not.
-    pub fn is_montage_active(&self, slot: &str) -> bool {
+    /// Returns `true` if a montage holds the given slot. One that is only fading
+    /// does not.
+    pub fn is_montage_active(&self, slot: &AnimationSlot) -> bool {
+        self.holds_slot(&slot.name)
+    }
+
+    pub(crate) fn holds_slot(&self, slot: &str) -> bool {
         self.montage_instances.contains_key(slot)
     }
 

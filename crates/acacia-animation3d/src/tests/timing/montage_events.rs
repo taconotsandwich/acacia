@@ -167,7 +167,7 @@ fn a_section_linked_to_itself_fires_its_marker_every_loop() {
     assert_eq!(marks, 3);
     assert_eq!(starts, 3);
     let animator = app.world.get::<Animator3D>(entity).unwrap();
-    assert!(animator.is_montage_active("upper"));
+    assert!(crate::engine::animator_is_montage_active(&animator, "upper"));
 }
 
 #[test]

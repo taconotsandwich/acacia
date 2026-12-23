@@ -46,7 +46,7 @@ fn test_evaluate_single_entity_blend_space_1d_exact_match_samples_one_entry() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "speed", 1.0));
+    assert!(animator.set_float(&AnimationFloat::named("speed"), 1.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -123,8 +123,8 @@ fn test_evaluate_single_entity_blend_space_2d_samples_and_blends() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "x", 0.5));
-    assert!(animator.set_float(&layout, "y", 0.0));
+    assert!(animator.set_float(&AnimationFloat::named("x"), 0.5));
+    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -196,8 +196,8 @@ fn test_evaluate_single_entity_blend_space_2d_missing_clip_holds_cursor_and_uses
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "x", 0.5));
-    assert!(animator.set_float(&layout, "y", 0.0));
+    assert!(animator.set_float(&AnimationFloat::named("x"), 0.5));
+    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -269,8 +269,8 @@ fn test_evaluate_single_entity_blend_space_2d_exact_match_samples_one_entry() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "x", 1.0));
-    assert!(animator.set_float(&layout, "y", 0.0));
+    assert!(animator.set_float(&AnimationFloat::named("x"), 1.0));
+    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -350,8 +350,8 @@ fn test_evaluate_single_entity_blend_space_2d_weights_three_entries() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "x", 0.0));
-    assert!(animator.set_float(&layout, "y", 0.0));
+    assert!(animator.set_float(&AnimationFloat::named("x"), 0.0));
+    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -416,8 +416,8 @@ fn test_evaluate_single_entity_blend_space_2d_far_parameters_still_normalize_wei
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "x", 10_000.0));
-    assert!(animator.set_float(&layout, "y", 0.0));
+    assert!(animator.set_float(&AnimationFloat::named("x"), 10_000.0));
+    assert!(animator.set_float(&AnimationFloat::named("y"), 0.0));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -483,7 +483,7 @@ fn test_evaluate_single_entity_blend_space_1d_missing_clip_holds_cursor_and_uses
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "speed", 0.5));
+    assert!(animator.set_float(&AnimationFloat::named("speed"), 0.5));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),
@@ -556,7 +556,7 @@ fn test_evaluate_single_entity_blend_space_1d_sync_samples_and_advances_cursors(
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
-    assert!(animator.set_float(&layout, "speed", 0.5));
+    assert!(animator.set_float(&AnimationFloat::named("speed"), 0.5));
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),

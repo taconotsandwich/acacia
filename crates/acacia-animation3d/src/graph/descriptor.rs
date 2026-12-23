@@ -36,6 +36,14 @@ pub struct AnimationNodeId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct AnimationSlotId(pub u32);
 
+/// A montage slot of a graph, as scripts name it: its authored id and the name
+/// montages play on.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnimationSlot {
+    pub id: AnimationSlotId,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnimationParameterDescriptor {
     pub id: AnimationParameterId,

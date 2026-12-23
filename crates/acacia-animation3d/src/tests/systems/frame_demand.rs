@@ -70,7 +70,7 @@ fn animator_parameter_change_requests_a_frame() {
     world
         .get_component_mut::<Animator3D>(entity)
         .unwrap()
-        .set_float(&layout, "weight", 1.0);
+        .set_float(&AnimationFloat::named("weight"), 1.0);
     system.run(&mut world);
 
     assert_eq!(

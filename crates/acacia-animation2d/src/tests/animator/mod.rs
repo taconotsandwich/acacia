@@ -48,6 +48,20 @@ fn new_player_is_paused_and_at_time_zero() {
 }
 
 #[test]
+fn seek_moves_the_playhead_and_ignores_non_finite_times() {
+    let h = loaded_handle(forward_animation(4, 0.25, 0));
+    let mut p = Animator2D::new(h);
+    p.seek(0.5);
+    assert_eq!(p.time(), 0.5);
+    assert_eq!(p.progress(), Some(0.5));
+    p.seek(f32::NAN);
+    p.seek(f32::INFINITY);
+    assert_eq!(p.time(), 0.5);
+    assert_eq!(crate::engine::check_seek(0.75), Ok(0.75));
+    assert!(crate::engine::check_seek(f32::NEG_INFINITY).is_err());
+}
+
+#[test]
 fn play_resets_time_and_starts() {
     let h = loaded_handle(forward_animation(2, 0.1, 0));
     let mut p = Animator2D::new(h.clone());

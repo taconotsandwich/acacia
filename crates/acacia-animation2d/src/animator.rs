@@ -191,7 +191,9 @@ impl Animator2D {
         self.current
     }
 
-    pub fn playback_status(&self, handle: PlaybackHandle) -> PlaybackStatus {
+    /// Read a playback's result and what it still contributes. A handle with
+    /// nothing behind it reads [`PlaybackStatus::UNKNOWN`].
+    pub fn query_playback(&self, handle: PlaybackHandle) -> PlaybackStatus {
         self.playbacks.state(handle)
     }
 
@@ -230,10 +232,13 @@ impl Animator2D {
         self.playing = true;
     }
 
-    /// Set the playhead absolute time (in seconds).
+    /// Set the playhead absolute time (in seconds). Non-finite values are
+    /// ignored.
     pub fn seek(&mut self, time: f32) {
-        self.time = time;
-        self.finished_pulse = false;
+        if let Ok(time) = crate::engine::check_seek(time) {
+            self.time = time;
+            self.finished_pulse = false;
+        }
     }
 
     /// Set playback speed. `1.0` = forward normal, `< 0` = reverse,

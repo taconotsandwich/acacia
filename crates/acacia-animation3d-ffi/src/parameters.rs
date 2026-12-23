@@ -197,10 +197,8 @@ pub unsafe extern "C" fn acacia_animator3d_get_float(
             MISSING_ANIMATOR3D,
         ) {
             Ok(animator) => {
-                if let Some(idx) =
-                    engine::parameter_layout_float_index(engine::animator_parameter_layout(&animator), name)
-                {
-                    out.write(engine::animator_parameters(&animator).float(idx));
+                if let Some(value) = engine::animator_get_float(&animator, name) {
+                    out.write(value);
                     StatusCode::Ok
                 } else {
                     set_last_error("unknown float parameter");
@@ -302,10 +300,8 @@ pub unsafe extern "C" fn acacia_animator3d_get_bool(
             MISSING_ANIMATOR3D,
         ) {
             Ok(animator) => {
-                if let Some(idx) =
-                    engine::parameter_layout_bool_index(engine::animator_parameter_layout(&animator), name)
-                {
-                    out.write(engine::animator_parameters(&animator).bool_val(idx) as u8);
+                if let Some(value) = engine::animator_get_bool(&animator, name) {
+                    out.write(value as u8);
                     StatusCode::Ok
                 } else {
                     set_last_error("unknown bool parameter");
@@ -346,10 +342,8 @@ pub unsafe extern "C" fn acacia_animator3d_get_int(
             MISSING_ANIMATOR3D,
         ) {
             Ok(animator) => {
-                if let Some(idx) =
-                    engine::parameter_layout_int_index(engine::animator_parameter_layout(&animator), name)
-                {
-                    out.write(engine::animator_parameters(&animator).int(idx));
+                if let Some(value) = engine::animator_get_int(&animator, name) {
+                    out.write(value);
                     StatusCode::Ok
                 } else {
                     set_last_error("unknown int parameter");
@@ -390,10 +384,8 @@ pub unsafe extern "C" fn acacia_animator3d_get_vec3(
             MISSING_ANIMATOR3D,
         ) {
             Ok(animator) => {
-                if let Some(idx) =
-                    engine::parameter_layout_vec3_index(engine::animator_parameter_layout(&animator), name)
-                {
-                    out.write(FfiVec3::from(engine::animator_parameters(&animator).vec3(idx)));
+                if let Some(value) = engine::animator_get_vec3(&animator, name) {
+                    out.write(FfiVec3::from(value));
                     StatusCode::Ok
                 } else {
                     set_last_error("unknown vec3 parameter");
