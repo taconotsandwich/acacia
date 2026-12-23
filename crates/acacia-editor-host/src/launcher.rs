@@ -5,12 +5,14 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use acacia_editor::launcher::{RecentProjectEntry, SessionLauncher};
 use acacia_editor::project::resolve_acacia_binary;
 use acacia_editor_protocol::routes::api;
 use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind};
 use acacia_paths::AcaciaPaths;
+use acacia_process_supervisor::{ProcessRunErrorKind, run_captured};
 use serde_json::{Value, json};
 
 /// The command that runs `api` with `arguments` for the `acacia` at `acacia`.
@@ -45,20 +47,39 @@ pub(crate) fn failure_reason(stderr: &str, api: &str, status: ExitStatus) -> Str
     )
 }
 
+/// How long a Launcher route's `acacia` process may run before it is ended. The
+/// routes list, forget and create projects, which takes seconds; the deadline
+/// keeps a process that hangs from holding its caller for good.
+const ROUTE_DEADLINE: Duration = Duration::from_secs(60);
+
 /// Run the Launcher route `api` in an `acacia` process, and answer the value it
-/// prints. The process ends before this returns.
+/// prints. The process, and any it started, ends before this returns.
 pub(crate) fn run_route(acacia: &Path, api: &str, arguments: &Value) -> Result<Value, EditorHostError> {
-    let output = route_command(acacia, api, arguments)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| EditorHostError {
-            kind: EditorHostErrorKind::ExternalTool,
-            message: format!("Could not run {}: {error}", acacia.display()),
-        })?;
+    run_route_within(acacia, api, arguments, ROUTE_DEADLINE)
+}
+
+/// [`run_route`], ending the process once `limit` has passed.
+fn run_route_within(acacia: &Path, api: &str, arguments: &Value, limit: Duration) -> Result<Value, EditorHostError> {
+    let mut command = route_command(acacia, api, arguments);
+    command.stdin(Stdio::null());
+    let description = format!("acacia run {api}");
     let failed = |message: String| EditorHostError {
         kind: EditorHostErrorKind::Project,
         message,
     };
+    let output = run_captured(&mut command, &description, Some(Instant::now() + limit), &|| false).map_err(
+        |error| match error.kind {
+            ProcessRunErrorKind::Spawn => EditorHostError {
+                kind: EditorHostErrorKind::ExternalTool,
+                message: format!("Could not run {}: {error}", acacia.display()),
+            },
+            ProcessRunErrorKind::Deadline => failed(format!(
+                "`acacia run {api}` did not finish within {} s.",
+                limit.as_secs_f32()
+            )),
+            _ => failed(format!("`acacia run {api}` failed: {error}")),
+        },
+    )?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(failed(failure_reason(&stderr, api, output.status)));

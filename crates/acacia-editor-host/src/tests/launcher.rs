@@ -326,3 +326,23 @@ fn rust_sources(root: &Path) -> Vec<PathBuf> {
     }
     sources
 }
+
+#[cfg(unix)]
+#[test]
+fn a_route_that_does_not_finish_is_ended_at_its_deadline() {
+    let folder = tempfile::tempdir().unwrap();
+    let acacia = fake_acacia(folder.path(), "sleep 60");
+    let started = Instant::now();
+
+    let error = run_route_within(
+        &acacia,
+        api::LAUNCHER_PROJECTS_LIST,
+        &serde_json::json!({}),
+        Duration::from_millis(300),
+    )
+    .unwrap_err();
+
+    assert!(started.elapsed() < Duration::from_secs(30), "{:?}", started.elapsed());
+    assert_eq!(error.kind, EditorHostErrorKind::Project);
+    assert!(error.message.contains("did not finish"), "{}", error.message);
+}
