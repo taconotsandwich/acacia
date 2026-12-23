@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 | `resolver`, `resolved` | `VersionProvider`, `InMemoryProvider`, `Resolver`; the `ResolvedGraph` of `ResolvedEntry` it returns |
 | `git_version_provider` | `GitVersionProvider` (versions from `v<semver>` tags) and `RegistryVersionProvider` (registry entries, git for the rest) |
 | `registry` | `PackageRegistry` over a local clone of the index, `RegistryEntry`, `RegistryConfig`, `DEFAULT_REGISTRY_URL`, `check_trust_warning` |
-| `lockfile` | `Lockfile` and `LockfileEntry`, format `LOCKFILE_VERSION` |
+| `lockfile` | `Lockfile` and `LockfileEntry`, format `LOCKFILE_VERSION`; `LockfileEntryError`, why an entry was refused |
 | `git_cache`, `checkout` | `GitCache` (bare clones in the machine cache); `Checkout` (read-only extracted trees per project) |
 | `local_overrides` | `LocalOverrides`: machine-local package paths per project |
 | `control`, `error` | `PackageControl` (deadline, cancellation, process runs, file locks); `PkgError` |
@@ -92,6 +92,13 @@ Package: none. Zone: tooling.
    boundary; a merged package asset never replaces a project entry.
 8. Cycle errors name a concrete path: Kahn's algorithm finds the
    residue, a sorted depth-first walk reports one cycle in it.
+9. A package name is one plain path segment (`validate_package_name`):
+   ASCII letters, digits, `-`, `_` and `.`, never starting with a dot and
+   never a Windows device name such as `NUL` or `nul.txt`. Manifests check
+   their own and their dependencies' names; `Lockfile::from_toml` checks
+   every entry's name and dependencies, and that its commit is a full SHA
+   of 40 or 64 hex digits, since the commit reaches `git archive` as a
+   revision.
 
 ## Dependencies
 

@@ -20,6 +20,13 @@ pub enum PkgError {
     #[error("failed to parse lockfile: {0}")]
     LockfileParseError(String),
 
+    #[error("invalid lockfile entry `{name}`: {source}")]
+    InvalidLockfileEntry {
+        name: String,
+        #[source]
+        source: crate::lockfile::LockfileEntryError,
+    },
+
     #[error(
         "version conflict for package `{name}`:\n  {requirer_a} requires: {range_a}\n  {requirer_b} requires: {range_b}\n  no version satisfies both constraints"
     )]

@@ -105,14 +105,14 @@ fn cmd_pkg_remove_of_required_dep_fails() {
 name = "base"
 version = "1.0.0"
 source = "src"
-commit = "aaa"
+commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 dependencies = ["utils"]
 
 [[package]]
 name = "utils"
 version = "1.0.0"
 source = "src"
-commit = "bbb"
+commit = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 dependencies = []
 "#,
             LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
@@ -146,7 +146,7 @@ leaf = { path = "../leaf" }
 name = "leaf"
 version = "1.0.0"
 source = "src"
-commit = "aaa"
+commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 dependencies = []
 "#,
             LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION

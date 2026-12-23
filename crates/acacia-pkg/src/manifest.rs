@@ -111,8 +111,23 @@ pub enum PackageNameError {
     SurroundingWhitespace,
     #[error("must contain only ASCII letters, digits, hyphen, underscore, or dot")]
     InvalidCharacters,
+    #[error("must not start with a dot")]
+    LeadingDot,
+    #[error("must not be a reserved Windows device name (CON, PRN, AUX, NUL, COM1-COM9, LPT1-LPT9)")]
+    ReservedDeviceName,
 }
 
+/// Windows opens these devices for a file of the same name, whatever its
+/// extension, so a package folder can never be called that.
+const RESERVED_DEVICE_NAMES: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2",
+    "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// Check that `name` is one plain path segment. Callers join it onto the
+/// checkout and cache roots: a separator, `.` or `..` would leave them, a
+/// leading dot would reach the roots' own entries such as `.locks`, and a
+/// device name would open a device on Windows.
 pub fn validate_package_name(name: &str) -> Result<(), PackageNameError> {
     if name.trim().is_empty() {
         return Err(PackageNameError::Empty);
@@ -125,6 +140,16 @@ pub fn validate_package_name(name: &str) -> Result<(), PackageNameError> {
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     {
         return Err(PackageNameError::InvalidCharacters);
+    }
+    if name.starts_with('.') {
+        return Err(PackageNameError::LeadingDot);
+    }
+    let stem = name.split('.').next().unwrap_or(name);
+    if RESERVED_DEVICE_NAMES
+        .iter()
+        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
+    {
+        return Err(PackageNameError::ReservedDeviceName);
     }
     Ok(())
 }

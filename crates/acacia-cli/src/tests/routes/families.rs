@@ -7,14 +7,14 @@ const PACKAGES: &str = r#"
 name = "leaf"
 version = "1.0.0"
 source = "src"
-commit = "aaaaaaaa"
+commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 dependencies = []
 
 [[package]]
 name = "base"
 version = "2.0.0"
 source = "src"
-commit = "bbb"
+commit = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 dependencies = ["leaf"]
 "#;
 
@@ -37,7 +37,13 @@ fn packages_list_answers_the_lock_and_says_when_there_is_none() {
     assert_eq!(value["locked"], true);
     assert_eq!(
         value["packages"][0],
-        json!({"name":"leaf","version":"1.0.0","source":"src","commit":"aaaaaaaa","localOverride":false})
+        json!({
+            "name":"leaf",
+            "version":"1.0.0",
+            "source":"src",
+            "commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "localOverride":false
+        })
     );
     assert_eq!(value["packages"].as_array().unwrap().len(), 2);
     let job = recorded(project.path(), &reply);
