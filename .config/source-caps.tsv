@@ -661,12 +661,9 @@ crates/acacia-tilemap3d-editor/tests/integration/tool/creation.rs	-	1
 crates/acacia-tilemap3d-editor/tests/integration/tool/tileset_from_model.rs	-	7
 crates/acacia-tilemap3d-import/src/tests/tiledata3d/mod.rs	-	1
 crates/acacia-tree/src/codec.rs	-	1
-crates/acacia-tree/src/references.rs	-	1
 crates/acacia-tree/src/tests/math.rs	-	1
-crates/acacia-tree/src/tests/references.rs	-	1
 crates/acacia-tree/src/tests/values.rs	-	1
 crates/acacia-tree/tests/integration/bridge_rules.rs	-	1
-crates/acacia-tree/tests/integration/references.rs	-	1
 crates/acacia-tween-ffi/src/lib.rs	-	2
 crates/acacia-tween-ffi/tests/integration/allocations.rs	-	2
 crates/acacia-tween-ffi/tests/integration/ffi.rs	-	1

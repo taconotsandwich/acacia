@@ -1,5 +1,6 @@
-//! `#[serializable]`: the value-tree codec of a struct or a unit enum, with the rules of the managed `[Serializable]` generator, so one logical type reads and
-//! writes the same tree from Rust and C#.
+//! `#[serializable]`: the value-tree codec of a struct or a unit enum, with the rules of the
+//! managed `[Serializable]` generator, so one logical type reads and writes the same tree
+//! from Rust and C#.
 //!
 //! A struct stores its fields under their keys in UTF-8 key order, writes `$version` when
 //! its version is above 1, reads a missing key as "keep the value", and runs the
