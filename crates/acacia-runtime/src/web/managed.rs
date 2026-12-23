@@ -75,10 +75,10 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
         return Ok(false);
     }
 
-    let owner = crate::managed_scripts::begin_managed_play_session().map_err(RuntimeError::Web)?;
+    let owner = crate::managed_scripts::play::begin_managed_play_session().map_err(RuntimeError::Web)?;
     app.world
-        .insert_resource(crate::managed_scripts::ManagedPlaySessionOwner(owner));
-    crate::managed_scripts::register_packaged_managed_play_shutdown(app);
+        .insert_resource(crate::managed_scripts::play::ManagedPlaySessionOwner(owner));
+    crate::managed_scripts::play::register_packaged_managed_play_shutdown(app);
 
     app.world
         .insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
@@ -89,10 +89,10 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
             free: web_managed_play_free,
         });
     app.world
-        .insert_resource(crate::managed_scripts::ManagedWebRuntimeResource);
+        .insert_resource(crate::managed_scripts::play::ManagedWebRuntimeResource);
 
     let loaded = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
-        crate::managed_scripts::activate_managed_play_generation(scope)
+        crate::managed_scripts::play::activate_managed_play_generation(scope)
             .map_err(|error| format!("failed to activate browser managed play generation: {error}"))?;
         let status = js_managed_init();
         if status != 0 {
@@ -118,7 +118,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
                 app.world
                     .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
                 app.world
-                    .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
+                    .remove_resource::<crate::managed_scripts::play::ManagedWebRuntimeResource>();
             }
             Err(RuntimeError::Web(format!(
                 "{error}{}",
@@ -132,8 +132,8 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
             app.world
                 .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
             app.world
-                .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
-            crate::managed_scripts::cancel_managed_play_session_start(&mut app.world, owner);
+                .remove_resource::<crate::managed_scripts::play::ManagedWebRuntimeResource>();
+            crate::managed_scripts::play::cancel_managed_play_session_start(&mut app.world, owner);
             Err(RuntimeError::Web(
                 "failed to enter world pointer while initializing browser managed scripts".to_string(),
             ))
