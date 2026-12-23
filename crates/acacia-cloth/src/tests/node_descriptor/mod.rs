@@ -76,6 +76,7 @@ fn authored_data_without_the_mesh_field_keeps_todays_behavior() {
 
     let cloth = deserialize(table);
     assert_eq!(cloth.mesh, AssetId::NIL);
+    #[cfg(feature = "runtime-render")]
     assert_eq!(cloth.generated_mesh, AssetId::NIL);
     assert!(cloth.particles.is_empty());
     assert_eq!(cloth.solver_frequency, 10);

@@ -2027,9 +2027,53 @@ acacia-binary	Acacia.Engine	variant	Value	Float	data	script
 acacia-binary	Acacia.Engine	variant	Value	Integer	data	script
 acacia-binary	Acacia.Engine	variant	Value	String	data	script
 acacia-binary	Acacia.Engine	variant	Value	Table	data	script
+acacia-cloth	Acacia.Engine	data_enum	ClothConfigError			script
 acacia-cloth	Acacia.Engine	field	ClothSkinningCoefficient	collision_sphere_distance		script
 acacia-cloth	Acacia.Engine	field	ClothSkinningCoefficient	max_distance		script
+acacia-cloth	Acacia.Engine	method	Cloth	bend_stiffness	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	damping	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	external_acceleration	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	friction	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	gravity	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	self_collision_distance	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_bend_stiffness	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_damping	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_external_acceleration	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_friction	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_gravity	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_self_collision_distance	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_solver_frequency	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_stretch_stiffness	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_use_gravity	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	set_world_collision_distance	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	solver_frequency	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	stretch_stiffness	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	use_gravity	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_bend_stiffness	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_damping	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_external_acceleration	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_friction	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_gravity	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_self_collision_distance	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_solver_frequency	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_stretch_stiffness	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_use_gravity	self	script
+acacia-cloth	Acacia.Engine	method	Cloth	with_world_collision_distance	self|fallible	script
+acacia-cloth	Acacia.Engine	method	Cloth	world_collision_distance	self	script
+acacia-cloth	Acacia.Engine	struct	Cloth			script
 acacia-cloth	Acacia.Engine	struct	ClothSkinningCoefficient		pub_fields=max_distance,collision_sphere_distance	script
+acacia-cloth	Acacia.Engine	variant	ClothConfigError	NegativeOrNonFinite	data	script
+acacia-cloth	Acacia.Engine	variant	ClothConfigError	NonFiniteVec3	data	script
+acacia-cloth	Acacia.Engine	variant	ClothConfigError	NonPositiveOrNonFinite	data	script
+acacia-cloth	Acacia.Engine	variant	ClothConfigError	OutOfUnitInterval	data	script
+acacia-cloth	Acacia.Engine	variant	ClothConfigError	ZeroSolverFrequency	unit	script
+acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NegativeOrNonFinite	field		script
+acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NegativeOrNonFinite	value		script
+acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonFiniteVec3	field		script
+acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonPositiveOrNonFinite	field		script
+acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::NonPositiveOrNonFinite	value		script
+acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::OutOfUnitInterval	field		script
+acacia-cloth	Acacia.Engine	variant_field	ClothConfigError::OutOfUnitInterval	value		script
 acacia-collections	Acacia.Engine	enum	OverflowPolicy			script
 acacia-collections	Acacia.Engine	field	NearestResult2D	distance_sq		script
 acacia-collections	Acacia.Engine	field	NearestResult2D	position		script

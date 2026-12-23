@@ -1,27 +1,13 @@
 //! Cross-crate engine plumbing for `acacia-cloth`.
 //!
 //! Pure `check_*` and infallible `apply_*` write helpers keep FFI exports
-//! enforcing validation before modifying `Cloth`.
+//! enforcing validation before modifying `Cloth`; `cloth_particles_mut` gives
+//! other engine crates the simulated particles scripts never see.
 
 use acacia_core::Entity;
 use glam::Vec3;
 
-use crate::cloth_data::{Cloth, ClothCapsuleCollider, ClothSphereCollider};
-
-/// Validation error returned when tuning `Cloth` through engine helpers.
-#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
-pub enum ClothConfigError {
-    #[error("{field} must be finite and in 0..=1, got {value}")]
-    OutOfUnitInterval { field: &'static str, value: f32 },
-    #[error("{field} must be finite and non-negative, got {value}")]
-    NegativeOrNonFinite { field: &'static str, value: f32 },
-    #[error("{field} must be finite and greater than zero, got {value}")]
-    NonPositiveOrNonFinite { field: &'static str, value: f32 },
-    #[error("{field} must have finite components")]
-    NonFiniteVec3 { field: &'static str },
-    #[error("solver frequency must be > 0")]
-    ZeroSolverFrequency,
-}
+use crate::cloth_data::{Cloth, ClothCapsuleCollider, ClothConfigError, ClothParticle, ClothSphereCollider};
 
 fn check_unit(field: &'static str, value: f32) -> Result<f32, ClothConfigError> {
     if value.is_finite() && (0.0..=1.0).contains(&value) {
@@ -170,4 +156,19 @@ pub fn apply_remove_collider(target: &mut Cloth, collider: Entity) {
 pub fn apply_clear_colliders(target: &mut Cloth) {
     target.capsule_colliders.clear();
     target.sphere_colliders.clear();
+}
+
+/// The capsule colliders the cloth carries, in the order scripts added them.
+pub fn cloth_capsule_colliders(cloth: &Cloth) -> &[ClothCapsuleCollider] {
+    &cloth.capsule_colliders
+}
+
+/// The sphere colliders the cloth carries, in the order scripts added them.
+pub fn cloth_sphere_colliders(cloth: &Cloth) -> &[ClothSphereCollider] {
+    &cloth.sphere_colliders
+}
+
+/// The cloth's simulated particles.
+pub fn cloth_particles_mut(cloth: &mut Cloth) -> &mut Vec<ClothParticle> {
+    &mut cloth.particles
 }

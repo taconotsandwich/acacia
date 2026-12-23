@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use acacia_cloth::engine::cloth_particles_mut;
 use acacia_cloth::{
     Cloth, ClothMeshOutput, ClothParticle, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system,
 };
@@ -69,7 +70,7 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
     run_upload_system(&mut world);
     let handle = position_stream(&world, entity).unwrap();
 
-    world.get_component_mut::<Cloth>(entity).unwrap().particles[0].position = Vec3::new(1.0, 2.5, 3.0);
+    cloth_particles_mut(world.get_component_mut::<Cloth>(entity).unwrap())[0].position = Vec3::new(1.0, 2.5, 3.0);
     run_sync_system(&mut world);
     world.set_active(entity, false);
     run_upload_system(&mut world);
@@ -208,13 +209,9 @@ fn cloth_world(gpu: GpuDevice) -> (World, Entity) {
     world.insert_resource(FrameUploadBatch::new());
     world.insert_resource(MeshVertexOverrideStore::new());
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        Cloth {
-            particles: vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)],
-            ..Default::default()
-        },
-    );
+    let mut cloth = Cloth::default();
+    *cloth_particles_mut(&mut cloth) = vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)];
+    world.add_component(entity, cloth);
     world.add_component(entity, MeshFilter::new(acacia_shader_test_support::loaded(test_mesh())));
     (world, entity)
 }

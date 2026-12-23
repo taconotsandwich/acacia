@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use acacia_cloth::Cloth;
+use acacia_cloth::{Cloth, engine};
 use acacia_cloth_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
     acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
@@ -90,11 +90,14 @@ fn cloth_and_two_bodies() -> (World, Entity, Entity, Entity) {
 fn referenced_entities(cloth: Entity) -> Vec<Entity> {
     read_world(|world| {
         let cloth = world.get_component::<Cloth>(cloth).expect("the cloth is still alive");
-        cloth
-            .capsule_colliders
+        engine::cloth_capsule_colliders(&cloth)
             .iter()
             .map(|capsule| capsule.entity)
-            .chain(cloth.sphere_colliders.iter().map(|sphere| sphere.entity))
+            .chain(
+                engine::cloth_sphere_colliders(&cloth)
+                    .iter()
+                    .map(|sphere| sphere.entity),
+            )
             .collect()
     })
     .expect("a world pointer is installed")
@@ -158,8 +161,13 @@ fn cloth_gravity_write_lands_on_the_component() {
             acacia_cloth_set_gravity(ffi_entity(cloth), 0.0, -1.62, 0.5),
             StatusCode::Ok
         );
-        let gravity = read_world(|world| world.get_component::<Cloth>(cloth).expect("the cloth is alive").gravity)
-            .expect("a world pointer is installed");
+        let gravity = read_world(|world| {
+            world
+                .get_component::<Cloth>(cloth)
+                .expect("the cloth is alive")
+                .gravity()
+        })
+        .expect("a world pointer is installed");
         assert_eq!(gravity, Vec3::new(0.0, -1.62, 0.5));
     })
     .expect("no world is bound");
