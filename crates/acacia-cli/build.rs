@@ -1,7 +1,8 @@
 // Export the `acacia` binary's `acacia_*` extern "C" symbols, and only those, in
 // the dynamic symbol table on Linux, and search `../lib` beside the binary
-// when installed in a bundle. The `acacia editor` headless play backend
-// boots the managed (CoreCLR) scripting runtime in-process; managed C# resolves
+// when installed in a bundle. The headless editor host (`acacia internal
+// editor-host`) boots the managed (CoreCLR) scripting runtime in-process;
+// managed C# resolves
 // `[DllImport("acacia_ffi")]` via `NativeLibrary.GetMainProgramHandle()`, which
 // only sees symbols visible to `dlsym(RTLD_DEFAULT, ...)`. Without this, Linux
 // binaries do not export their symbols and managed P/Invoke fails with

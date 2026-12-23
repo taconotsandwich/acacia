@@ -44,6 +44,7 @@ fn invalid_arguments_fail_before_creating_project_files() {
             "unexpected argument '--unknown'",
         ),
         (&["unknown-command"][..], "unrecognized subcommand 'unknown-command'"),
+        (&["editor", "headless", "list"][..], "unrecognized subcommand 'editor'"),
     ] {
         let (stdout, stderr) = finished(run_cli(directory.path(), arguments), 2, arguments);
         assert_eq!(stdout, "", "acacia {arguments:?}");

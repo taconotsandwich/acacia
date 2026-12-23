@@ -1,7 +1,7 @@
 # acacia-cli
 
 The `acacia` command-line tool: one clap binary whose commands parse arguments and hand the work to
-the crate that owns it (build, run, import, test, editor, packages, scaffolding).
+the crate that owns it (build, run, import, test, packages, scaffolding).
 
 Package: none. Zone: tooling.
 
@@ -145,6 +145,6 @@ Package: none. Zone: tooling.
 
 - The `acacia` binary: `doctor`, `new`, `check`, `pkg` and its subcommands, `build` (and `build
   lighting`), `clean`, `run` (the game, or a route), `list`, `stream`, `test` (`list`, `run`, hidden
-  `build`), `import`, `editor`, `mcp`.
+  `build`), `import`, `mcp`.
 - Hidden `internal` commands: `route` (one route, for an editor), `merge-driver`, `prepare-sdk`
   (`build`, for `Acacia.Sdk`), `editor` and `editor-host`.

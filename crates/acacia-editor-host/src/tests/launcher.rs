@@ -209,13 +209,3 @@ fn a_start_goes_to_the_launcher_with_its_project() {
     );
     assert_eq!(start(&temp.path().join("missing")), EditorHostErrorKind::Project);
 }
-
-#[test]
-fn a_program_that_ships_without_the_cli_hosts_no_headless_editor() {
-    let temp = tempfile::tempdir().unwrap();
-    let forest = project(temp.path(), "forest");
-
-    let error = host_headless(forest, None, None).unwrap_err();
-
-    assert_eq!(error.kind, EditorHostErrorKind::ExternalTool);
-}

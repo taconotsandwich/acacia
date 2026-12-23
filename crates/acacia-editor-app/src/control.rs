@@ -37,7 +37,7 @@ impl Resource for LiveControl {}
 
 /// Open the control endpoint `socket` asks for. The default one is named after
 /// `project`, the project the editor started on. An editor that asks for none
-/// still opens one named after this process, so `acacia editor live` can find
+/// still opens one named after this process, so `acacia run` can find
 /// it; that one failing costs a warning, not the editor.
 pub fn install(app: &mut App, socket: Option<ControlSocket>, project: &Path) -> Result<(), ControlInstallError> {
     let requested = socket.is_some();

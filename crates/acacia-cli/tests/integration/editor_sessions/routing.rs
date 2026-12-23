@@ -14,7 +14,8 @@ pub(super) fn command(directory: &Path) -> Command {
 }
 
 fn start<'a>(project: &'a Path, command: &mut Command) -> Session<'a> {
-    let output = run_command(command, &["editor", "headless", "run", "session.start"]);
+    let arguments = start_arguments(project, None);
+    let output = run_command(command, &["run", api::LAUNCHER_EDITOR_START, "--args", &arguments]);
     assert!(output.status.success(), "{output:?}");
     let started: Value = serde_json::from_slice(&output.stdout).unwrap();
     Session {

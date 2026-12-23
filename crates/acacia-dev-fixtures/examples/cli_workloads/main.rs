@@ -337,12 +337,7 @@ fn measure_cli_workloads(acacia_bin: &Path, dotnet_dir: &Path, prepared_project:
     )?;
     validate_doctor_json(&doctor_stdout)?;
 
-    let (headless_query_ns, headless_stdout) = run_timed_cli(
-        acacia_bin,
-        &headless_project,
-        dotnet_dir,
-        &["editor", "headless", "run", "Acacia.Editor.Session.Snapshot"],
-    )?;
+    let (headless_query_ns, headless_stdout) = measure_headless_query(acacia_bin, &headless_project, dotnet_dir)?;
     validate_headless_snapshot_json(&headless_stdout)?;
 
     Ok(CliMetrics {
@@ -350,6 +345,43 @@ fn measure_cli_workloads(acacia_bin: &Path, dotnet_dir: &Path, prepared_project:
         doctor_ns,
         headless_query_ns,
     })
+}
+
+/// The time to start the headless editor of `project` and have it answer its
+/// snapshot, with that snapshot. The editor is closed after the timing.
+#[cfg_attr(test, allow(dead_code))]
+fn measure_headless_query(acacia_bin: &Path, project: &Path, dotnet_dir: &Path) -> Result<(u128, Vec<u8>), String> {
+    let start = serde_json::json!({"project": project, "headless": true}).to_string();
+    let (start_ns, _) = run_timed_cli(
+        acacia_bin,
+        project,
+        dotnet_dir,
+        &["run", "Acacia.Launcher.Editor.Start", "--args", &start],
+    )?;
+    let query = run_timed_cli(
+        acacia_bin,
+        project,
+        dotnet_dir,
+        &["run", "Acacia.Editor.Session.Snapshot"],
+    );
+    let closed = run_timed_cli(acacia_bin, project, dotnet_dir, &["run", "Acacia.Editor.Session.Close"]);
+    let (query_ns, stdout) = query?;
+    closed?;
+    let deadline = Instant::now() + std::time::Duration::from_secs(30);
+    while run_timed_cli(
+        acacia_bin,
+        project,
+        dotnet_dir,
+        &["run", "Acacia.Editor.Session.Status"],
+    )
+    .is_ok()
+    {
+        if Instant::now() >= deadline {
+            return Err(format!("the headless editor of {} did not close", project.display()));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    Ok((start_ns + query_ns, stdout))
 }
 
 #[cfg_attr(test, allow(dead_code))]
@@ -411,11 +443,8 @@ fn validate_doctor_json(stdout: &[u8]) -> Result<(), String> {
 fn validate_headless_snapshot_json(stdout: &[u8]) -> Result<(), String> {
     let report: Value =
         serde_json::from_slice(stdout).map_err(|err| format!("parse headless snapshot JSON output: {err}"))?;
-    if report["status"].as_str() != Some("succeeded") {
-        return Err(format!("headless snapshot status != succeeded: {report}"));
-    }
-    if !report["result"]["value"]["nodes"].is_array() {
-        return Err(format!("headless snapshot missing result.value.nodes array: {report}"));
+    if !report["nodes"].is_array() {
+        return Err(format!("headless snapshot missing nodes array: {report}"));
     }
     Ok(())
 }
@@ -432,8 +461,8 @@ mod tests {
         validate_doctor_json(br#"{"ready":true,"checks":[]}"#).unwrap();
         assert!(validate_doctor_json(br#"{"ready":false,"checks":[]}"#).is_err());
 
-        validate_headless_snapshot_json(br#"{"status":"succeeded","result":{"value":{"nodes":[]}}}"#).unwrap();
-        assert!(validate_headless_snapshot_json(br#"{"status":"failed"}"#).is_err());
+        validate_headless_snapshot_json(br#"{"nodes":[]}"#).unwrap();
+        assert!(validate_headless_snapshot_json(br#"{"error":{"code":"failed"}}"#).is_err());
     }
 
     #[test]

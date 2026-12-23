@@ -19,8 +19,8 @@ Package: `acacia-editor`. Zone: tooling.
 - Exposes `SessionHandle`, the window resources and the editor UI
   resources to native scripts.
 - Opens the live control endpoint (`--serve`), or one named after the
-  process; the editor record of the project names it for
-  `acacia editor live`.
+  process; the editor record of the project names it for `acacia run`,
+  `list` and `stream`.
 - Reports its start to the launcher that started it (`EditorStartup`):
   each step from boot to the window, then Ready once the shell document
   shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names.
