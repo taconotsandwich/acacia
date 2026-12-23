@@ -22,7 +22,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `compression` (`texture`) | `bake_atex_texture`, `AtexBakeOptions`, `TextureBakeError`, `compress_mip` through `ctt`, sRGB and linear conversion, premultiplication, resampling, `baked_extent`, `storable_texture_format`, `resolve_texture_format`, `target_texture_format`, the `FORMAT_*` ids |
+| `compression` (`texture`) | `bake_atex_texture`, `AtexBakeOptions`, `TextureBakeError`, `compress_mip` through `imgio`, sRGB and linear conversion, premultiplication, resampling, `baked_extent`, `storable_texture_format`, `resolve_texture_format`, `target_texture_format`, the `FORMAT_*` ids |
 | `sprite_slicing` (`sprite`) | `slice_sprites`, `SpriteSliceError` for each `SpriteMode`; `SpriteEmission` and the polygon `EmittedMesh` triangulated with `earcutr` |
 | `sprite_emit` (`sprite`) | `emit_sprite_outputs` and `emit_sprite_outputs_with_prefix`, `encode_stored`, `cache_path_for_subasset`, `sprite_fragment`, `StoredSpriteCommon` |
 | `sprite_settings` | `SpriteSettings`, `TextureSettings`, `TextureCompression` and the slicing setting records |
@@ -57,7 +57,9 @@ one sprite per emission plus the atlas with `emit_sprite_outputs`.
    downscales keep the color of covered texels without halos.
 3. Every bake writes the `ATEX_VERSION` container from `acacia-image`.
 4. Compression runs one mip at a time on a named worker thread, behind
-   a process-wide lock.
+   a process-wide lock. BC7 and ETC2 are encoded as linear texels for
+   either color space, since their blocks decode alike in both. An
+   opaque texel can decode one level short of opaque in BC7.
 5. Sprite records are encoded with `encode_stored`, so every importer
    writes byte-identical cache files; atlas fragments must end in
    `.acaciadata`.
@@ -68,7 +70,7 @@ one sprite per emission plus the atlas with `emit_sprite_outputs`.
 ## Dependencies
 
 - `acacia-asset` for the import request and output types,
-  `acacia-core` for texture enums; `acacia-image` and `ctt` with
+  `acacia-core` for texture enums; `acacia-image` and `imgio` with
   `texture`; `acacia-render2d` (`asset-data`), `acacia-binary` and
   `earcutr` with `sprite`.
 - Dependents: `acacia-import-core` (`model-textures`),
@@ -87,7 +89,8 @@ one sprite per emission plus the atlas with `emit_sprite_outputs`.
 ## Testing
 
 - `src/tests/` covers each slicing mode, sprite emission, the GPU
-  formats per target, alpha handling across mips and downscales, block
+  formats per target, how closely each block format's decoded texels
+  match the source, alpha handling across mips and downscales, block
   alignment, and terrain settings limits.
 - Steps: `breadth.acacia-import-support.base`,
   `breadth.acacia-import-support.sprite-texture`.

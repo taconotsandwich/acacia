@@ -49,7 +49,7 @@ impl ImageImporter {
 }
 
 /// Importer algorithm identity for ATEX textures and binary-value sprite metadata.
-pub const IMAGE_IMPORTER_ALGORITHM: &str = "atex-straight-texture-whole-blocks-acaciadata";
+pub const IMAGE_IMPORTER_ALGORITHM: &str = "atex-imgio-straight-texture-whole-blocks-acaciadata";
 
 impl Importer for ImageImporter {
     fn metadata(&self) -> ImporterMetadata {

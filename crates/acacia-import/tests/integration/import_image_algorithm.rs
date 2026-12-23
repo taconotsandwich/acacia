@@ -3,7 +3,7 @@ use std::fs;
 use acacia_asset::{AssetKey, ImportManifest, ImportTarget, ProjectImportStore};
 use image::ImageEncoder;
 
-const PREVIOUS_IMAGE_ALGORITHM: &str = "atex-binary-value-acaciadata";
+const PREVIOUS_IMAGE_ALGORITHM: &str = "atex-straight-texture-whole-blocks-acaciadata";
 
 #[test]
 fn an_image_imported_by_the_previous_image_algorithm_reimports() {

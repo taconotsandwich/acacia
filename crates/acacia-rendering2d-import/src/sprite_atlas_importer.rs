@@ -44,7 +44,7 @@ use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs
 use acacia_import_support::sprite_settings::TextureCompression;
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
+pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "atex-imgio-binary-value-acaciadata";
 
 #[derive(Debug, Default, Deserialize)]
 pub struct SpriteAtlasFile {
