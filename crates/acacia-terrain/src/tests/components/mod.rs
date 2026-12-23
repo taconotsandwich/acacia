@@ -169,8 +169,13 @@ fn mark_dirty_unions_with_existing_rect() {
 }
 
 // -----------------------------------------------------------------
-// Terrain3D collider material and collision groups
+// Terrain3D collider material and collision filter
 // -----------------------------------------------------------------
+
+const LOADED_FILTER: CollisionFilter = CollisionFilter {
+    membership: 0b0101,
+    mask: 0b0011,
+};
 
 fn terrain_with_loaded_physics() -> Terrain3D {
     let data = TerrainData {
@@ -184,8 +189,7 @@ fn terrain_with_loaded_physics() -> Terrain3D {
         collision_resolution: 0,
         friction: 0.25,
         restitution: 0.75,
-        collision_groups_membership: 0b0101,
-        collision_groups_filter: 0b0011,
+        collision_filter: LOADED_FILTER,
         tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(acacia_core::AssetId::new());
@@ -195,19 +199,17 @@ fn terrain_with_loaded_physics() -> Terrain3D {
 }
 
 #[test]
-fn collider_material_and_groups_read_the_loaded_terrain_data() {
+fn collider_material_and_filter_read_the_loaded_terrain_data() {
     let terrain = terrain_with_loaded_physics();
     assert_eq!(terrain.friction(), Some(0.25));
     assert_eq!(terrain.restitution(), Some(0.75));
-    assert_eq!(terrain.collision_group_membership(), Some(0b0101));
-    assert_eq!(terrain.collision_group_filter(), Some(0b0011));
+    assert_eq!(terrain.collision_filter(), Some(LOADED_FILTER));
 }
 
 #[test]
-fn collider_material_and_groups_are_absent_until_the_terrain_data_loads() {
+fn collider_material_and_filter_are_absent_until_the_terrain_data_loads() {
     let terrain = Terrain3D::default();
     assert_eq!(terrain.friction(), None);
     assert_eq!(terrain.restitution(), None);
-    assert_eq!(terrain.collision_group_membership(), None);
-    assert_eq!(terrain.collision_group_filter(), None);
+    assert_eq!(terrain.collision_filter(), None);
 }

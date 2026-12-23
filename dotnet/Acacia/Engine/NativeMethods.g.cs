@@ -41550,7 +41550,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
-    /// <summary>Read the Terrain3D collider material and collision groups.</summary>
+    /// <summary>Read the Terrain3D collider material and collision filter.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_physics")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_terrain3d_get_physics_native(Entity entity, IntPtr @out);

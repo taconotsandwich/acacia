@@ -17,7 +17,7 @@
 //! - [`TileState`]: per-tile lifecycle enum, driven by
 //!   [`crate::streaming::terrain_streaming_system`].
 
-use acacia_ecs::Component;
+use acacia_ecs::{CollisionFilter, Component};
 use acacia_loader::Handle;
 use glam::UVec2;
 use serde::{Deserialize, Serialize};
@@ -225,7 +225,7 @@ impl Terrain3D {
         self
     }
 
-    // The collider material and collision groups come from the loaded
+    // The collider material and collision filter come from the loaded
     // `TerrainData`, which the physics sync applies to every tile collider.
     // Each is `None` until the asset has loaded.
 
@@ -239,15 +239,10 @@ impl Terrain3D {
         self.terrain_data.get().map(|data| data.restitution)
     }
 
-    /// Collision-group membership bits of the terrain's tile colliders.
-    pub fn collision_group_membership(&self) -> Option<u32> {
-        self.terrain_data.get().map(|data| data.collision_groups_membership)
-    }
-
-    /// Collision-group filter bits of the terrain's tile colliders: the
-    /// membership bits they collide with.
-    pub fn collision_group_filter(&self) -> Option<u32> {
-        self.terrain_data.get().map(|data| data.collision_groups_filter)
+    /// Collision filter of the terrain's tile colliders: the layers they
+    /// belong to and the layers they collide with.
+    pub fn collision_filter(&self) -> Option<CollisionFilter> {
+        self.terrain_data.get().map(|data| data.collision_filter)
     }
 }
 

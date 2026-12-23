@@ -2393,8 +2393,8 @@ internal struct FfiTerrainPhysics
 {
     public float Friction;
     public float Restitution;
-    public uint CollisionGroupsMembership;
-    public uint CollisionGroupsFilter;
+    public uint CollisionMembership;
+    public uint CollisionMask;
 }
 
 #endif

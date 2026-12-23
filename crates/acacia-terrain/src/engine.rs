@@ -77,6 +77,7 @@ pub mod terrain2d {
 #[cfg(feature = "terrain3d")]
 pub mod terrain3d {
     use acacia_core::HeightmapFormat;
+    use acacia_ecs::CollisionFilter;
     use glam::UVec2;
 
     use crate::{
@@ -336,8 +337,7 @@ pub mod terrain3d {
         pub collision_resolution: u32,
         pub friction: f32,
         pub restitution: f32,
-        pub collision_groups_membership: u32,
-        pub collision_groups_filter: u32,
+        pub collision_filter: CollisionFilter,
         pub tile_path_prefix: String,
     }
 
@@ -353,8 +353,7 @@ pub mod terrain3d {
             collision_resolution: fields.collision_resolution,
             friction: fields.friction,
             restitution: fields.restitution,
-            collision_groups_membership: fields.collision_groups_membership,
-            collision_groups_filter: fields.collision_groups_filter,
+            collision_filter: fields.collision_filter,
             tile_path_prefix: fields.tile_path_prefix,
         }
     }

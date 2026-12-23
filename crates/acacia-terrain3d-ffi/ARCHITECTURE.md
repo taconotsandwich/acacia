@@ -50,9 +50,10 @@ Package: `acacia-terrain3d`. Zone: runtime.
    `TerrainTile::scripted`; release takes only such tiles. Height sampling
    never returns the collider's hole sentinel.
 6. `acacia_terrain3d_get_physics` reads `Terrain3D::friction`,
-   `restitution`, `collision_group_membership` and
-   `collision_group_filter`, the accessors Rust scripts call, so both
-   languages read one implementation.
+   `restitution` and `collision_filter`, the accessors Rust scripts
+   call, so both languages read one implementation. `FfiTerrainPhysics`
+   carries the filter as `collision_membership` and `collision_mask`,
+   the spelling of the 3D collider's C ABI.
 
 ## Dependencies
 

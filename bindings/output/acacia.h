@@ -1034,8 +1034,8 @@ struct acacia_particle_system_status {
 struct acacia_terrain_physics {
     float friction;
     float restitution;
-    uint32_t collision_groups_membership;
-    uint32_t collision_groups_filter;
+    uint32_t collision_membership;
+    uint32_t collision_mask;
 };
 
 struct acacia_terrain_settings {

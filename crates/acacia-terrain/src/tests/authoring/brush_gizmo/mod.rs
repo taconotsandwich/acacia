@@ -35,8 +35,10 @@ fn make_terrain_data(height: f32) -> TerrainData {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_groups_membership: 0xFFFF_FFFF,
-        collision_groups_filter: 0xFFFF_FFFF,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: 0xFFFF_FFFF,
+            mask: 0xFFFF_FFFF,
+        },
         tile_path_prefix: String::new(),
     }
 }

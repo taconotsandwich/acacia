@@ -5,8 +5,8 @@
 pub struct FfiTerrainPhysics {
     pub friction: f32,
     pub restitution: f32,
-    pub collision_groups_membership: u32,
-    pub collision_groups_filter: u32,
+    pub collision_membership: u32,
+    pub collision_mask: u32,
 }
 
 #[repr(C)]

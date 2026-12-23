@@ -1,5 +1,6 @@
 use super::*;
 use crate::hole_mask::HoleMask;
+use acacia_ecs::CollisionFilter;
 
 fn build_tile(resolution: u32, format: HeightmapFormat) -> TerrainTileData {
     let bpt = format.bytes_per_texel();
@@ -319,7 +320,7 @@ fn collision_resolution_downsample_keeps_origin_vertex() {
 // `TerrainData` asset and the [`Collider3D`] settings the
 // `physics_sync_3d` system reads. The tests below
 // pin: (1) the default values
-// (`friction = 1.0`, `restitution = 0.0`, groups = `0xFFFFFFFF`),
+// (`friction = 1.0`, `restitution = 0.0`, every filter bit set),
 // and (2) custom values on the asset propagate through to the
 // collider untouched.
 
@@ -335,8 +336,10 @@ fn terrain_data_fixture() -> TerrainData {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
+        collision_filter: CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
         tile_path_prefix: String::new(),
     }
 }
@@ -388,28 +391,28 @@ fn restitution_propagates_from_asset() {
 }
 
 #[test]
-fn collision_groups_default_is_all() {
+fn collision_filter_default_is_all() {
     let data = terrain_data_fixture();
     let props = create_terrain_physics_props(&data);
-    assert_eq!(props.filter().membership, u32::MAX);
-    assert_eq!(props.filter().mask, u32::MAX);
+    assert_eq!(
+        props.filter(),
+        CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        }
+    );
 }
 
 #[test]
-fn collision_groups_membership_propagates() {
+fn collision_filter_propagates_to_collider() {
     let mut data = terrain_data_fixture();
-    data.collision_groups_membership = 0b1010;
+    let filter = CollisionFilter {
+        membership: 0b1010,
+        mask: 0b0101,
+    };
+    data.collision_filter = filter;
     let props = create_terrain_physics_props(&data);
-    assert_eq!(props.filter().membership, 0b1010);
-}
-
-#[test]
-fn collision_groups_filter_propagates_to_collider() {
-    let mut data = terrain_data_fixture();
-    data.collision_groups_filter = 0b0101;
-    let props = create_terrain_physics_props(&data);
-    assert_eq!(props.filter().membership, u32::MAX);
-    assert_eq!(props.filter().mask, 0b0101);
+    assert_eq!(props.filter(), filter);
 }
 
 // ---------------------------------------------------------------
@@ -455,8 +458,10 @@ fn spawn_terrain_with_loaded_data(world: &mut World) -> Entity {
         collision_resolution: 0,
         friction: 1.0,
         restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
+        collision_filter: CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
         tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());

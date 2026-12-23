@@ -150,10 +150,7 @@ pub fn create_terrain_collider(
 /// its heightfield.
 pub fn create_terrain_physics_props(data: &TerrainData) -> Collider3D {
     Collider3D::default()
-        .with_filter(acacia_ecs::CollisionFilter {
-            membership: data.collision_groups_membership,
-            mask: data.collision_groups_filter,
-        })
+        .with_filter(data.collision_filter)
         .with_friction(data.friction)
         .with_restitution(data.restitution)
 }
@@ -244,7 +241,7 @@ enum ColliderActionKind {
     /// The collider's settings come from the
     /// parent terrain's [`TerrainData::friction`],
     /// [`TerrainData::restitution`], and
-    /// [`TerrainData::collision_groups_membership`] — the
+    /// [`TerrainData::collision_filter`] — the
     /// `physics_sync_3d` system reads them when it inserts the Rapier
     /// collider so the per-terrain physics material lands on the
     /// actual collision shape.

@@ -17,6 +17,7 @@
 // editor APIs instead of silently querying a dangling entity.
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Terrain3D;
 
@@ -229,7 +230,7 @@ public sealed partial class Terrain3D : Component3D
         }
     }
 
-    // The collider material and collision groups below are read-only: they
+    // The collider material and collision filter below are read-only: they
     // come from the loaded TerrainData asset, which the physics sync applies
     // to every tile collider and which scripts cannot change.
 
@@ -249,22 +250,18 @@ public sealed partial class Terrain3D : Component3D
     public float Restitution => ReadPhysics().Restitution;
 
     /// <summary>
-    /// Collision-group membership bitmask written onto the terrain's
-    /// Rapier collider. Each bit <c>i</c> flags terrain as a member
-    /// of collision layer <c>i</c>; the project-wide collision matrix
-    /// (configured in <c>acacia.toml</c>) determines which other
-    /// layers actually interact with terrain. Default
-    /// <c>0xFFFFFFFF</c> (member of every layer).
+    /// Collision filter written onto every tile collider of the terrain:
+    /// the layers the terrain belongs to (<c>Membership</c>) and the
+    /// layers it collides with (<c>Mask</c>).
     /// </summary>
-    public uint CollisionGroupMembership => ReadPhysics().CollisionGroupsMembership;
-
-    /// <summary>
-    /// Collision-group filter bitmask companion to
-    /// <see cref="CollisionGroupMembership"/>, written onto the
-    /// terrain's Rapier collider together with it. Default
-    /// <c>0xFFFFFFFF</c> (collides with every layer).
-    /// </summary>
-    public uint CollisionGroupFilter => ReadPhysics().CollisionGroupsFilter;
+    public CollisionFilter CollisionFilter
+    {
+        get
+        {
+            FfiTerrainPhysics physics = ReadPhysics();
+            return new(physics.CollisionMembership, physics.CollisionMask);
+        }
+    }
 
     private FfiTerrainPhysics ReadPhysics()
     {

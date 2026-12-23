@@ -1312,8 +1312,8 @@ const _: () = {
     assert!(std::mem::size_of::<FfiTerrainPhysics>() == 16);
     assert!(std::mem::offset_of!(FfiTerrainPhysics, friction) == 0);
     assert!(std::mem::offset_of!(FfiTerrainPhysics, restitution) == 4);
-    assert!(std::mem::offset_of!(FfiTerrainPhysics, collision_groups_membership) == 8);
-    assert!(std::mem::offset_of!(FfiTerrainPhysics, collision_groups_filter) == 12);
+    assert!(std::mem::offset_of!(FfiTerrainPhysics, collision_membership) == 8);
+    assert!(std::mem::offset_of!(FfiTerrainPhysics, collision_mask) == 12);
     assert!(std::mem::size_of::<FfiTerrainSettings>() == 32);
     assert!(std::mem::offset_of!(FfiTerrainSettings, clipmap_levels) == 0);
     assert!(std::mem::offset_of!(FfiTerrainSettings, clipmap_base_resolution) == 4);

@@ -1,4 +1,4 @@
-//! A script reads its terrain's collider material and collision groups:
+//! A script reads its terrain's collider material and collision filter:
 //! they must be the loaded `TerrainData` values the physics sync applies to
 //! every tile collider, not defaults of the managed wrapper.
 
@@ -12,8 +12,9 @@ const READ: i32 = 1;
 fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
     let (_serial, host, assembly_dll, mut world) = setup_world();
     let probe = ProbeExports::resolve(host.runtime(), &assembly_dll, "TerrainPhysicsProbe");
-    // Values unlike the managed defaults (1, 0, all layers, all layers) and
-    // exact as `f32`, so the probe can report the masks in its float buffer.
+    // Values unlike the defaults (1, 0, and a filter of every layer or of
+    // `CollisionFilter::default()`) and exact as `f32`, so the probe can
+    // report the filter's masks in its float buffer.
     use acacia_terrain::engine::terrain3d::{TerrainDataFields, new_terrain_data};
     let data = new_terrain_data(TerrainDataFields {
         grid_size: UVec2::ONE,
@@ -26,8 +27,10 @@ fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
         collision_resolution: 0,
         friction: 0.25,
         restitution: 0.5,
-        collision_groups_membership: 0b0101,
-        collision_groups_filter: 0b0011_0000,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: 0b0101,
+            mask: 0b0011_0000,
+        },
         tile_path_prefix: String::new(),
     });
     let _ = terrain_data();
@@ -53,6 +56,6 @@ fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
     assert_eq!(
         values,
         [0.25, 0.5, 5.0, 48.0],
-        "Friction, Restitution, CollisionGroupMembership and CollisionGroupFilter must come from the loaded TerrainData"
+        "Friction, Restitution and CollisionFilter must come from the loaded TerrainData"
     );
 }

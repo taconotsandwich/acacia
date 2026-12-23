@@ -8,6 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use acacia_core::HeightmapFormat;
+use acacia_ecs::CollisionFilter;
 
 /// Top-level `terrain.toml` document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -50,10 +51,9 @@ pub struct StoredPhysicsSection {
     pub friction: f32,
     /// Terrain collider restitution.
     pub restitution: f32,
-    /// Collision-group membership mask.
-    pub collision_groups_membership: u32,
-    /// Collision-group filter mask.
-    pub collision_groups_filter: u32,
+    /// Required `[physics.collision_filter]` table: the membership and mask
+    /// bits of every tile collider, stored as a collider's `[filter]` is.
+    pub collision_filter: CollisionFilter,
 }
 
 /// One `[[layers]]` entry with texture paths relative to the directory.

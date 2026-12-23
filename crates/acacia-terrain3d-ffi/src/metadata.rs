@@ -173,7 +173,7 @@ pub extern "C" fn acacia_terrain3d_get_resolutions(
 }
 
 /// Returns the loaded `TerrainData`'s collider material and collision
-/// groups, the values the physics sync writes onto every tile collider.
+/// filter, the values the physics sync writes onto every tile collider.
 /// Returns [`StatusCode::Ok`] on success.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -192,20 +192,17 @@ pub extern "C" fn acacia_terrain3d_get_physics(entity: FfiEntity, out: Out<'_, F
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::ComponentNotFound;
             };
-            let (Some(friction), Some(restitution), Some(membership), Some(filter)) = (
-                terrain.friction(),
-                terrain.restitution(),
-                terrain.collision_group_membership(),
-                terrain.collision_group_filter(),
-            ) else {
+            let (Some(friction), Some(restitution), Some(filter)) =
+                (terrain.friction(), terrain.restitution(), terrain.collision_filter())
+            else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };
             out.write(FfiTerrainPhysics {
                 friction,
                 restitution,
-                collision_groups_membership: membership,
-                collision_groups_filter: filter,
+                collision_membership: filter.membership,
+                collision_mask: filter.mask,
             });
             StatusCode::Ok
         })
