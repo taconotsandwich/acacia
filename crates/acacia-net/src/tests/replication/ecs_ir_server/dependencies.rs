@@ -63,38 +63,97 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
     let prerequisite = EcsIrScriptKey::new(entity, 2).unwrap();
     let known_update = EcsIrScriptKey::new(entity, 3).unwrap();
     let dependencies = BTreeMap::from([(1, vec![2]), (2, Vec::new()), (3, Vec::new())]);
-    let order = order_script_keys(
-        BTreeSet::from([dependent, prerequisite, known_update]),
-        &dependencies,
-        ScriptDependencyDirection::PrerequisitesFirst,
-    )
-    .unwrap();
+    let current = current_scripts(dependencies, &[dependent, prerequisite, known_update]);
     let baseline = PeerBaseline {
         owners: BTreeMap::new(),
         scripts: BTreeMap::from([(known_update, SentScript::new(1, None))]),
         script_scan_cursor: Some(dependent),
         ..PeerBaseline::default()
     };
-    let membership = ServerMembershipCache {
-        node_groups: BTreeMap::new(),
-        revision: Some(NonZeroU64::MIN),
-        entities: BTreeSet::from([entity]),
-        snapshot_ranks: order
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(rank, key)| (key, rank))
-            .collect(),
-        snapshot_order: order,
-    };
 
     assert_eq!(
         order_peer_snapshot_candidates(
-            &membership,
+            &current,
             &BTreeSet::from([dependent, prerequisite, known_update]),
             &baseline,
         ),
         vec![prerequisite, dependent, known_update]
+    );
+}
+
+#[test]
+fn updates_go_on_after_the_scan_cursor_while_its_script_exists() {
+    let keys = [1, 2, 3].map(|id| EcsIrScriptKey::new(NetworkEntityId::new(id).unwrap(), 1).unwrap());
+    let baseline = PeerBaseline {
+        scripts: keys.map(|key| (key, SentScript::new(1, None))).into(),
+        script_scan_cursor: Some(keys[0]),
+        ..PeerBaseline::default()
+    };
+    let dependencies = BTreeMap::from([(1, Vec::new())]);
+
+    let candidates = BTreeSet::from(keys);
+    let current = current_scripts(dependencies.clone(), &keys);
+    assert_eq!(
+        order_peer_snapshot_candidates(&current, &candidates, &baseline),
+        [keys[1], keys[2], keys[0]]
+    );
+
+    let candidates = BTreeSet::from([keys[1], keys[2]]);
+    let baseline = PeerBaseline {
+        script_scan_cursor: Some(EcsIrScriptKey::new(keys[1].entity(), 1).unwrap()),
+        ..baseline
+    };
+    let current = current_scripts(dependencies.clone(), &keys);
+    assert_eq!(
+        order_peer_snapshot_candidates(&current, &candidates, &baseline),
+        [keys[2], keys[1]]
+    );
+    let current = current_scripts(dependencies, &[keys[0], keys[2]]);
+    let candidates = BTreeSet::from([keys[0], keys[2]]);
+    assert_eq!(
+        order_peer_snapshot_candidates(&current, &candidates, &baseline),
+        [keys[0], keys[2]]
+    );
+}
+
+#[test]
+fn a_rank_orders_scripts_as_sorting_them_together_does() {
+    let dependencies = BTreeMap::from([
+        (1, vec![4]),
+        (2, Vec::new()),
+        (3, vec![2, 5]),
+        (4, Vec::new()),
+        (5, vec![6]),
+        (6, Vec::new()),
+    ]);
+    let entities: [&[u64]; 4] = [&[1, 2, 3, 4, 5, 6], &[2, 4], &[1, 2, 4], &[2, 3, 5, 6]];
+    let keys = entities
+        .iter()
+        .zip(1..)
+        .flat_map(|(types, id)| {
+            let entity = NetworkEntityId::new(id).unwrap();
+            types
+                .iter()
+                .map(move |script_type| EcsIrScriptKey::new(entity, *script_type).unwrap())
+        })
+        .collect::<Vec<_>>();
+    let current = current_scripts(dependencies.clone(), &keys);
+    let mut ranked = keys.clone();
+    ranked.sort_unstable_by_key(|key| std::cmp::Reverse(*key));
+    ranked.sort_unstable_by_key(|key| current.rank(*key));
+    let sorted = order_script_keys(
+        keys.into_iter().collect(),
+        &dependencies,
+        ScriptDependencyDirection::PrerequisitesFirst,
+    );
+    assert_eq!(ranked, sorted.unwrap());
+}
+
+#[test]
+fn script_types_that_require_each_other_have_no_rank() {
+    assert_eq!(
+        CurrentScripts::new(BTreeMap::from([(1, vec![2]), (2, vec![1])])).err(),
+        Some(EcsIrServerError::ScriptDependencyCycle)
     );
 }
 
@@ -321,6 +380,7 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
             .copied()
             .map(|key| (key, SentScript::new(1, None)))
             .collect(),
+        acknowledging: BTreeSet::new(),
         script_scan_cursor: None,
         next_sequence: Some(NonZeroU64::MIN),
         last_retained_sequence: None,
@@ -329,44 +389,51 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
     (baseline, keys)
 }
 
-fn empty_current_scripts() -> CurrentScripts {
-    CurrentScripts {
-        node_groups: BTreeMap::new(),
-        group_roots: BTreeMap::new(),
-        owners: BTreeMap::new(),
-        scripts: BTreeMap::new(),
-        dependencies: BTreeMap::new(),
-        local_keys: HashMap::new(),
-        entity_scripts: HashMap::new(),
-        network_entities: HashMap::new(),
-        local_entities: BTreeMap::new(),
-        entities: BTreeSet::new(),
+fn current_scripts(dependencies: BTreeMap<u64, Vec<u64>>, keys: &[EcsIrScriptKey]) -> CurrentScripts {
+    let mut current = CurrentScripts::new(dependencies).unwrap();
+    for key in keys {
+        let runtime = RuntimeScriptStorage {
+            entity: Entity::new(key.entity().value() as u32, 1),
+            attachment_identity: 1,
+        };
+        current.scripts.insert(*key, runtime);
     }
+    current
 }
 
 #[test]
 fn membership_revision_advances_only_on_exact_change_and_checks_exhaustion() {
-    let mut membership = ServerMembershipCache::default();
-    let mut current = empty_current_scripts();
-    let mut work = ServerEmitWork::default();
-    let initial = membership.reconcile(&current, &mut work).unwrap();
-    assert_eq!(initial, NonZeroU64::MIN);
-    assert_eq!(work.membership_rebuilds, 1);
+    let mut fixture = fixture_with_count(2);
+    let bridge = bridge_with(&[]);
+    let mut server = EcsIrServerReplication::new();
+    let emit = |server: &mut EcsIrServerReplication, fixture: &mut Fixture| {
+        let emission = server.emit(
+            &mut fixture.world,
+            &fixture.catalog,
+            &[],
+            &bridge,
+            &ScriptMutationBatch::default(),
+        );
+        (emission.err(), server.membership.map(NonZeroU64::get))
+    };
+    assert_eq!(emit(&mut server, &mut fixture), (None, Some(1)));
+    assert_eq!(server.last_emit_work.membership_changes, 1);
+    assert_eq!(emit(&mut server, &mut fixture), (None, Some(1)));
+    assert_eq!(server.last_emit_work.membership_changes, 0);
 
-    let mut unchanged_work = ServerEmitWork::default();
-    assert_eq!(membership.reconcile(&current, &mut unchanged_work), Ok(initial));
-    assert_eq!(unchanged_work.membership_rebuilds, 0);
-
-    membership.revision = NonZeroU64::new(u64::MAX);
-    current.entities.insert(NetworkEntityId::new(1).unwrap());
-    assert_eq!(
-        membership.reconcile(&current, &mut ServerEmitWork::default()),
-        Err(EcsIrServerError::MembershipRevisionExhausted)
-    );
-    assert_eq!(membership.revision, NonZeroU64::new(u64::MAX));
-    assert!(membership.entities.is_empty());
-    assert!(membership.snapshot_order.is_empty());
-    assert!(membership.snapshot_ranks.is_empty());
+    server.membership = NonZeroU64::new(u64::MAX);
+    assert_eq!(emit(&mut server, &mut fixture), (None, Some(u64::MAX)));
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .remove(fixture.entities[1], ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
+        .unwrap();
+    for _ in 0..2 {
+        assert_eq!(
+            emit(&mut server, &mut fixture),
+            (Some(EcsIrServerError::MembershipRevisionExhausted), Some(u64::MAX))
+        );
+    }
 }
 
 #[test]
@@ -374,11 +441,9 @@ fn aggregate_baseline_errors_identify_only_the_offending_peer() {
     let peer = ConnectionId(19);
     let mut server = EcsIrServerReplication::new();
     let baseline = PeerBaseline::default();
-    let mut current = empty_current_scripts();
-    current.entities.insert(NetworkEntityId::new(1).unwrap());
     server.retained_entities = MAX_ECS_IR_SERVER_RETAINED_ENTITIES;
     assert_eq!(
-        server.preflight_peer_baseline(peer, &baseline, current.entities.len(), 0),
+        server.preflight_peer_baseline(peer, &baseline, 1, 0),
         Err(EcsIrServerError::AggregatePeerEntityBaselineLimit {
             peer,
             projected: MAX_ECS_IR_SERVER_RETAINED_ENTITIES + 1,
@@ -388,16 +453,8 @@ fn aggregate_baseline_errors_identify_only_the_offending_peer() {
 
     server.retained_entities = 0;
     server.retained_scripts = MAX_ECS_IR_SERVER_RETAINED_SCRIPTS;
-    current.entities.clear();
-    current.scripts.insert(
-        EcsIrScriptKey::new(NetworkEntityId::new(1).unwrap(), 1).unwrap(),
-        RuntimeScriptStorage {
-            entity: Entity::new(1, 0),
-            attachment_identity: 1,
-        },
-    );
     assert_eq!(
-        server.preflight_peer_baseline(peer, &baseline, 0, current.scripts.len()),
+        server.preflight_peer_baseline(peer, &baseline, 0, 1),
         Err(EcsIrServerError::AggregatePeerScriptBaselineLimit {
             peer,
             projected: MAX_ECS_IR_SERVER_RETAINED_SCRIPTS + 1,

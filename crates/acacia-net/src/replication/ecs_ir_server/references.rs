@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
 use acacia_ecs::World;
@@ -13,7 +13,7 @@ use {
 };
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
-use super::super::entity::NetworkEntityId;
+use super::super::entity::{NetworkEntityId, NetworkEntityRegistry};
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
 use super::super::script::{
@@ -26,6 +26,7 @@ use super::super::script_reference::{
 use super::MAX_ECS_IR_SERVER_REFERENCE_IDENTITIES;
 use super::current::{CurrentScripts, RuntimeScriptStorage};
 use super::errors::EcsIrServerError;
+use super::kept::ScriptsUpdate;
 
 #[derive(Default)]
 pub(super) struct ServerReferenceIdentities {
@@ -39,14 +40,18 @@ impl ServerReferenceIdentities {
         self.total_assignments = 0;
     }
 
-    pub(super) fn reconcile(&mut self, world: &World, current: &CurrentScripts) {
-        self.retain_entities(&current.entities);
-        for (network_entity, identities) in &mut self.entities {
-            let local_entity = current
-                .local_entities
-                .get(network_entity)
-                .expect("retained network entity has a local entity");
-            match world.get_component::<ScriptReferenceTable>(*local_entity) {
+    /// Drops the identities of the entities that left and of the references
+    /// that the changed tables no longer hold.
+    pub(super) fn reconcile(&mut self, world: &World, current: &CurrentScripts, update: &ScriptsUpdate) {
+        if update.membership {
+            self.retain_entities(|entity| current.entities.contains_key(&entity));
+        }
+        let registry = world.resource::<NetworkEntityRegistry>();
+        for entity in &update.reference_tables {
+            let Some(identities) = registry.id_for(*entity).and_then(|id| self.entities.get_mut(&id)) else {
+                continue;
+            };
+            match world.get_component::<ScriptReferenceTable>(*entity) {
                 Some(table) => {
                     let removed = identities.reconcile_table(&table);
                     self.total_assignments -= removed;
@@ -59,10 +64,10 @@ impl ServerReferenceIdentities {
         }
     }
 
-    pub(super) fn retain_entities(&mut self, present: &BTreeSet<NetworkEntityId>) {
+    pub(super) fn retain_entities(&mut self, present: impl Fn(NetworkEntityId) -> bool) {
         let mut removed = 0usize;
         self.entities.retain(|network_entity, identities| {
-            let retained = present.contains(network_entity);
+            let retained = present(*network_entity);
             if !retained {
                 removed += identities.assignments.len();
             }

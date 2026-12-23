@@ -3,10 +3,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_core::{DependencyGraph, DependencyGraphError};
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
+use super::super::entity::NetworkEntityId;
 use super::baseline::PeerBaseline;
-use super::current::RuntimeScriptStorage;
+use super::current::CurrentScripts;
 use super::errors::EcsIrServerError;
-use super::membership::ServerMembershipCache;
 
 #[derive(Clone, Copy)]
 pub(super) enum ScriptDependencyDirection {
@@ -14,14 +14,14 @@ pub(super) enum ScriptDependencyDirection {
     DependentsFirst,
 }
 
-pub(super) fn validate_current_script_dependencies(
-    scripts: &BTreeMap<EcsIrScriptKey, RuntimeScriptStorage>,
-    dependencies: &BTreeMap<u64, Vec<u64>>,
+pub(super) fn validate_script_dependencies(
+    current: &CurrentScripts,
+    entities: impl IntoIterator<Item = NetworkEntityId>,
 ) -> Result<(), EcsIrServerError> {
-    for key in scripts.keys() {
-        for required_type_id in dependencies.get(&key.script_type_id()).into_iter().flatten() {
+    for (key, _) in entities.into_iter().flat_map(|entity| current.scripts_of(entity)) {
+        for required_type_id in &current.dependencies[&key.script_type_id()] {
             let required = EcsIrScriptKey::new(key.entity(), *required_type_id)?;
-            if !scripts.contains_key(&required) {
+            if !current.scripts.contains_key(&required) {
                 return Err(EcsIrServerError::MissingRequiredScript {
                     entity: key.entity(),
                     script_type_id: key.script_type_id(),
@@ -31,6 +31,25 @@ pub(super) fn validate_current_script_dependencies(
         }
     }
     Ok(())
+}
+
+/// The place of each script type among the scripts of one entity, after the
+/// types it requires. It serves an entity with only some of the types too,
+/// because such an entity has everything that they require.
+pub(super) fn rank_script_types(
+    dependencies: &BTreeMap<u64, Vec<u64>>,
+) -> Result<BTreeMap<u64, usize>, EcsIrServerError> {
+    let entity = NetworkEntityId::new(1).expect("one is an identity");
+    let keys = dependencies
+        .keys()
+        .map(|script_type_id| EcsIrScriptKey::new(entity, *script_type_id))
+        .collect::<Result<_, _>>()?;
+    let order = order_script_keys(keys, dependencies, ScriptDependencyDirection::PrerequisitesFirst)?;
+    Ok(order
+        .into_iter()
+        .enumerate()
+        .map(|(rank, key)| (key.script_type_id(), rank))
+        .collect())
 }
 
 pub(super) fn order_script_keys(
@@ -82,14 +101,14 @@ pub(super) fn order_script_keys(
 }
 
 pub(super) fn order_peer_snapshot_candidates(
-    membership: &ServerMembershipCache,
+    current: &CurrentScripts,
     candidates: &BTreeSet<EcsIrScriptKey>,
     baseline: &PeerBaseline,
 ) -> Vec<EcsIrScriptKey> {
     let mut unknown = Vec::new();
     let mut known = Vec::new();
     for key in candidates {
-        let ranked = (membership.rank(*key), *key);
+        let ranked = (current.rank(*key), *key);
         if baseline.scripts.contains_key(key) {
             known.push(ranked);
         } else {
@@ -101,7 +120,8 @@ pub(super) fn order_peer_snapshot_candidates(
 
     if let Some(cursor_rank) = baseline
         .script_scan_cursor
-        .and_then(|cursor| membership.snapshot_ranks.get(&cursor).copied())
+        .filter(|cursor| current.scripts.contains_key(cursor))
+        .map(|cursor| current.rank(cursor))
     {
         let split = known.partition_point(|(rank, _)| *rank <= cursor_rank);
         known.rotate_left(split);

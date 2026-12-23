@@ -17,6 +17,7 @@ fn take_network_entity_registry_instance() -> u64 {
 
 pub struct NetworkEntityRegistry {
     instance: u64,
+    revision: u64,
     pub(super) allocator: NetworkEntityAllocator,
     by_local: HashMap<Entity, NetworkEntityId>,
     by_network: HashMap<NetworkEntityId, Entity>,
@@ -26,6 +27,7 @@ impl NetworkEntityRegistry {
     pub fn new() -> Self {
         Self {
             instance: take_network_entity_registry_instance(),
+            revision: 0,
             allocator: NetworkEntityAllocator::new(),
             by_local: HashMap::new(),
             by_network: HashMap::new(),
@@ -44,24 +46,54 @@ impl NetworkEntityRegistry {
             }
         }
 
-        let mut added = desired
+        let joined = desired
             .iter()
             .copied()
             .filter(|entity| !self.by_local.contains_key(entity))
+            .collect();
+        let left = self
+            .entities()
+            .filter(|entity| !desired.contains(entity))
             .collect::<Vec<_>>();
-        added.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
-        if !self.allocator.can_allocate(added.len()) {
+        self.update(joined, &left)
+    }
+
+    /// Gives the entities of `joined`, which have no id, the next ones and
+    /// takes those of `left` away. On an error the registry is unchanged.
+    pub(crate) fn update(&mut self, mut joined: Vec<Entity>, left: &[Entity]) -> Result<(), NetworkEntityError> {
+        if joined.is_empty() && left.is_empty() {
+            return Ok(());
+        }
+        if self.by_local.len() + joined.len() > MAX_ACTIVE_NETWORK_ENTITIES + left.len() {
+            return Err(NetworkEntityError::ActiveEntityLimit);
+        }
+        if !self.allocator.can_allocate(joined.len()) {
             return Err(NetworkEntityError::IdentitySpaceExhausted);
         }
-
-        self.by_local.retain(|entity, _| desired.contains(entity));
-        self.by_network.retain(|_, entity| desired.contains(entity));
-        for entity in added {
+        for entity in left {
+            if let Some(id) = self.by_local.remove(entity) {
+                self.by_network.remove(&id);
+            }
+        }
+        joined.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
+        for entity in joined {
             let id = self.allocator.allocate().expect("identity capacity was preflighted");
             self.by_local.insert(entity, id);
             self.by_network.insert(id, entity);
         }
+        self.revision += 1;
         Ok(())
+    }
+
+    /// The replicated entities, in no order.
+    pub(crate) fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.by_local.keys().copied()
+    }
+
+    /// The registry and the last change of its entities. Whoever keeps ids
+    /// beside the registry compares it to learn that another writer came between.
+    pub(crate) const fn state(&self) -> (u64, u64) {
+        (self.instance, self.revision)
     }
 
     pub fn id_for(&self, entity: Entity) -> Option<NetworkEntityId> {

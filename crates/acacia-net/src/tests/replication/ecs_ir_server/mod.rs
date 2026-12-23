@@ -21,6 +21,7 @@ use super::baseline::*;
 use super::chunk::*;
 use super::current::*;
 use super::errors::EcsIrServerError;
+use super::kept::*;
 use super::membership::*;
 use super::ordering::*;
 use super::references::*;
@@ -323,9 +324,11 @@ fn set_entity_health(fixture: &mut Fixture, entity: Entity, health: i32) {
         .copy_from_slice(&health.to_le_bytes());
 }
 
+mod baseline;
 mod changed_fields;
+mod columns;
 mod dependencies;
+mod kept;
+mod nodes;
 mod runtime;
 mod snapshots;
-
-mod nodes;

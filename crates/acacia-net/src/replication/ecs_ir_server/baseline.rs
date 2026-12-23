@@ -1,9 +1,12 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU64;
+
+use crate::core::net::ConnectionId;
 
 use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};
 use super::super::entity::{MAX_ACTIVE_NETWORK_ENTITIES, NetworkEntityId};
 use super::MAX_ECS_IR_SERVER_SCRIPTS;
+use super::current::CurrentScripts;
 use super::errors::EcsIrServerError;
 use super::membership::InterestSourceRevision;
 use super::snapshots::SentScript;
@@ -14,8 +17,10 @@ pub(super) struct PeerBaseline {
     pub(super) fully_emitted_membership_revision: Option<NonZeroU64>,
     pub(super) fully_emitted_interest_source: Option<InterestSourceRevision>,
     pub(super) known_entities: BTreeSet<NetworkEntityId>,
-    pub(super) owners: BTreeMap<NetworkEntityId, Option<crate::core::net::ConnectionId>>,
+    pub(super) owners: BTreeMap<NetworkEntityId, Option<ConnectionId>>,
     pub(super) scripts: BTreeMap<EcsIrScriptKey, SentScript>,
+    /// The keys in `scripts` that were last sent with an input acknowledgement.
+    pub(super) acknowledging: BTreeSet<EcsIrScriptKey>,
     pub(super) script_scan_cursor: Option<EcsIrScriptKey>,
     pub(super) next_sequence: Option<NonZeroU64>,
     pub(super) last_retained_sequence: Option<NonZeroU64>,
@@ -63,12 +68,17 @@ impl PeerBaseline {
             return Err(EcsIrServerError::PeerEntityBaselineLimit);
         }
 
-        let despawned = batch.despawns().iter().copied().collect::<HashSet<_>>();
-        let removed_scripts = self
-            .scripts
-            .keys()
-            .filter(|key| despawned.contains(&key.entity()) || batch.removed_scripts().binary_search(key).is_ok())
-            .count();
+        // A batch never removes a script of an entity that it despawns.
+        let removed_scripts = batch
+            .despawns()
+            .iter()
+            .map(|entity| self.scripts.range(EcsIrScriptKey::all_of(*entity)).count())
+            .sum::<usize>()
+            + batch
+                .removed_scripts()
+                .iter()
+                .filter(|key| self.scripts.contains_key(key))
+                .count();
         let added_scripts = script_keys.iter().filter(|key| !self.scripts.contains_key(key)).count();
         let projected_scripts = self
             .scripts
@@ -89,14 +99,16 @@ impl PeerBaseline {
         scan_cursor_after: Option<EcsIrScriptKey>,
         next_sequence: Option<NonZeroU64>,
     ) {
-        let despawned = batch.despawns().iter().copied().collect::<HashSet<_>>();
         for entity in batch.despawns() {
             self.known_entities.remove(entity);
             self.owners.remove(entity);
+            let scripts = self.scripts.range(EcsIrScriptKey::all_of(*entity));
+            for key in scripts.map(|(key, _)| *key).collect::<Vec<_>>() {
+                self.remove_script(key);
+            }
         }
-        self.scripts.retain(|key, _| !despawned.contains(&key.entity()));
         for removal in batch.removed_scripts() {
-            self.scripts.remove(removal);
+            self.remove_script(*removal);
         }
         for entity in batch.spawns() {
             self.known_entities.insert(*entity);
@@ -107,11 +119,34 @@ impl PeerBaseline {
         for (key, sent) in scripts {
             self.known_entities.insert(key.entity());
             self.scripts.insert(*key, *sent);
+            if sent.input_ack.is_some() {
+                self.acknowledging.insert(*key);
+            } else {
+                self.acknowledging.remove(key);
+            }
         }
         if let Some(cursor) = scan_cursor_after {
             self.script_scan_cursor = Some(cursor);
         }
         self.last_retained_sequence = Some(batch.sequence());
         self.next_sequence = next_sequence;
+    }
+
+    fn remove_script(&mut self, key: EcsIrScriptKey) {
+        self.scripts.remove(&key);
+        self.acknowledging.remove(&key);
+    }
+
+    /// The owners of the entities the client knows that it was not sent yet.
+    pub(super) fn missing_owners<'a>(
+        &'a self,
+        current: &'a CurrentScripts,
+    ) -> impl Iterator<Item = (NetworkEntityId, Option<ConnectionId>)> + 'a {
+        current
+            .unsent_owners
+            .iter()
+            .filter(|id| self.known_entities.contains(id))
+            .map(|id| (*id, current.entities[id].owner))
+            .filter(|(id, owner)| self.owners.get(id) != Some(owner))
     }
 }

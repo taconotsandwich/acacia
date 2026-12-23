@@ -12,7 +12,7 @@ use super::baseline::PeerBaseline;
 use super::chunk::{Change, InitialSpawn, PendingChunk, flush_chunk, push_change};
 use super::current::CurrentScripts;
 use super::errors::EcsIrServerError;
-use super::membership::{DesiredPeerMembership, InterestSourceRevision, ServerEmitWork, ServerMembershipCache};
+use super::membership::{DesiredPeerMembership, InterestSourceRevision, ServerEmitWork};
 use super::ordering::{ScriptDependencyDirection, order_peer_snapshot_candidates, order_script_keys};
 use super::references::ServerReferenceIdentities;
 use super::report::PeerEmission;
@@ -25,7 +25,6 @@ pub(super) fn emit_peer(
     world: &World,
     catalog: &ScriptReplicationCatalog,
     current: &CurrentScripts,
-    membership: &ServerMembershipCache,
     peer_current: bool,
     desired: Option<&DesiredPeerMembership>,
     membership_revision: NonZeroU64,
@@ -108,7 +107,10 @@ pub(super) fn emit_peer(
         .map(|time| super::super::ecs_ir_wire::EcsIrSnapshotTime::from_time(&time))
         .unwrap_or_else(|| super::super::ecs_ir_wire::EcsIrSnapshotTime::from_time(&acacia_app::Time::default()))?;
     let mut pending = PendingChunk::new(time);
-    let spawned = spawns.iter().copied().collect::<BTreeSet<_>>();
+    let owner_updates = baseline
+        .missing_owners(current)
+        .filter(|(id, _)| desired.is_none_or(|desired| desired.entities.contains(id)))
+        .collect::<Vec<_>>();
     for entity in despawns {
         push_change(
             Change::Despawn(entity),
@@ -131,9 +133,9 @@ pub(super) fn emit_peer(
             catalog,
         )?;
     }
-    let visible = desired
-        .map_or(&baseline.known_entities, |desired| &desired.entities)
-        .clone();
+    // Only a peer with new membership spawns anything.
+    let none = BTreeSet::new();
+    let visible = desired.map_or(&none, |desired| &desired.entities);
     for members in super::nodes::ordered_spawn_groups(world, current, &spawns)? {
         let mut group = InitialSpawn {
             nodes: Vec::new(),
@@ -142,18 +144,16 @@ pub(super) fn emit_peer(
         };
         for entity in members {
             group.nodes.push((
-                super::super::EcsIrEntityOwner::new(entity, current.owners[&entity])?,
-                super::nodes::snapshot(world, current, entity, &visible)?,
+                super::super::EcsIrEntityOwner::new(entity, current.entities[&entity].owner)?,
+                super::nodes::snapshot(world, current, entity, visible)?,
             ));
-            if let Some(keys) = current.entity_scripts.get(&current.local_entities[&entity]) {
-                for key in keys {
-                    let sending = snapshots.revision;
-                    let state = snapshots.read(world, catalog, *key, current.scripts[key], reference_identities)?;
-                    let ack = super::super::input_progress::server_ack(world, *key, peer);
-                    group.input_acks.extend(ack);
-                    group.scripts.push((*key, SentScript::new(sending, ack), state.full()));
-                    candidates.remove(key);
-                }
+            for (key, runtime) in current.scripts_of(entity) {
+                let sending = snapshots.revision;
+                let state = snapshots.read(world, catalog, key, runtime, reference_identities)?;
+                let ack = super::super::input_progress::server_ack(world, key, peer);
+                group.input_acks.extend(ack);
+                group.scripts.push((key, SentScript::new(sending, ack), state.full()));
+                candidates.remove(&key);
             }
         }
         // Initial state is indivisible, including required scripts and the complete asset hierarchy.
@@ -168,14 +168,6 @@ pub(super) fn emit_peer(
         )?;
     }
 
-    let owner_updates = visible
-        .iter()
-        .filter(|id| !spawned.contains(id))
-        .filter_map(|id| {
-            let owner = current.owners.get(id)?;
-            (baseline.owners.get(id) != Some(owner)).then_some((*id, *owner))
-        })
-        .collect::<Vec<_>>();
     for (entity, owner) in owner_updates {
         push_change(
             Change::Owner(super::super::EcsIrEntityOwner::new(entity, owner)?),
@@ -189,7 +181,7 @@ pub(super) fn emit_peer(
     }
 
     work.peer_snapshot_candidates_walked += candidates.len();
-    let ordered_candidates = order_peer_snapshot_candidates(membership, &candidates, baseline);
+    let ordered_candidates = order_peer_snapshot_candidates(current, &candidates, baseline);
     emit_script_range(
         ordered_candidates.into_iter(),
         peer,

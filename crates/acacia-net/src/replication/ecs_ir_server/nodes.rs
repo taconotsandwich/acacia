@@ -1,59 +1,97 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use acacia_core::Entity;
-use acacia_ecs::World;
+use acacia_core::{ComponentTypeId, Entity};
+use acacia_ecs::{ChangeRead, World};
 use acacia_node::NodeInstanceSource;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::spawn::SpawnPlacement;
 
 use super::super::ecs_ir_wire::{EcsIrNode, EcsIrNodeSource};
 use super::super::entity::NetworkEntityId;
+use super::columns::FollowedColumn;
 use super::current::CurrentScripts;
 use super::errors::EcsIrServerError;
+use super::membership::ServerEmitWork;
 
-/// One replicated script opts its entire authored instance into replication.
-pub(super) fn collect_groups(
-    world: &World,
-    replicated: &mut Vec<Entity>,
-) -> Result<HashMap<Entity, Entity>, EcsIrServerError> {
-    let roots: HashSet<_> = replicated
-        .iter()
-        .filter_map(|entity| {
+/// Every node instance of the world by its root.
+pub(super) struct NodeInstances {
+    sources: FollowedColumn,
+    roots: HashMap<Entity, Entity>,
+    members: HashMap<Entity, BTreeSet<Entity>>,
+}
+
+impl NodeInstances {
+    pub(super) fn new() -> Self {
+        Self {
+            sources: FollowedColumn::new(ComponentTypeId::of::<NodeInstanceSource>()),
+            roots: HashMap::new(),
+            members: HashMap::new(),
+        }
+    }
+
+    /// The roots of the instances that a node joined, left or changed in.
+    pub(super) fn follow(&mut self, world: &World, read: ChangeRead, work: &mut ServerEmitWork) -> BTreeSet<Entity> {
+        let mut changed = BTreeSet::new();
+        for entity in self.sources.follow(world, read, true, work) {
+            let root = world
+                .get_component::<NodeInstanceSource>(entity)
+                .map(|source| source.instance_root);
+            let previous = match root {
+                Some(root) => self.roots.insert(entity, root),
+                None => self.roots.remove(&entity),
+            };
+            if let Some(previous) = previous {
+                let members = self.members.get_mut(&previous).expect("a root has members");
+                members.remove(&entity);
+                if members.is_empty() {
+                    self.members.remove(&previous);
+                }
+            }
+            if let Some(root) = root {
+                self.members.entry(root).or_default().insert(entity);
+            }
+            changed.extend(previous);
+            changed.extend(root);
+        }
+        changed
+    }
+
+    pub(super) fn root_of(&self, entity: Entity) -> Option<Entity> {
+        self.roots.get(&entity).copied()
+    }
+
+    pub(super) fn members(&self, root: Entity) -> impl Iterator<Item = Entity> + '_ {
+        self.members.get(&root).into_iter().flatten().copied()
+    }
+
+    /// Whether the instance of `root` is replicated: one replicated script opts
+    /// its entire authored instance into replication.
+    pub(super) fn is_replicated(
+        &self,
+        world: &World,
+        root: Entity,
+        has_script: impl Fn(Entity) -> bool,
+    ) -> Result<bool, EcsIrServerError> {
+        let asset_of = |entity| {
             world
-                .get_component::<NodeInstanceSource>(*entity)
-                .and_then(|source| source.asset_id.map(|_| source.instance_root))
-        })
-        .collect();
-    let mut groups = HashMap::new();
-    if roots.is_empty() {
-        replicated.dedup();
-        return Ok(groups);
-    }
-    for entity in world.entities() {
-        let Some(source) = world.get_component::<NodeInstanceSource>(entity) else {
-            continue;
+                .get_component::<NodeInstanceSource>(entity)
+                .and_then(|source| source.asset_id)
         };
-        if !roots.contains(&source.instance_root) {
-            continue;
+        if !self
+            .members(root)
+            .any(|member| has_script(member) && asset_of(member).is_some())
+        {
+            return Ok(false);
         }
-        let valid = world
-            .get_component::<NodeInstanceSource>(source.instance_root)
-            .is_some_and(|root| {
-                root.instance_root == source.instance_root
-                    && root.asset_id.is_some()
-                    && root.asset_id == source.asset_id
-            });
+        let asset = asset_of(root);
+        let valid = self.root_of(root) == Some(root)
+            && asset.is_some()
+            && self.members(root).all(|member| asset_of(member) == asset);
         if !valid {
-            return Err(EcsIrServerError::InvalidNodeInstance {
-                root: source.instance_root,
-            });
+            return Err(EcsIrServerError::InvalidNodeInstance { root });
         }
-        groups.insert(entity, source.instance_root);
-        replicated.push(entity);
+        Ok(true)
     }
-    replicated.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
-    replicated.dedup();
-    Ok(groups)
 }
 
 pub(super) fn snapshot(
@@ -62,7 +100,7 @@ pub(super) fn snapshot(
     id: NetworkEntityId,
     visible: &BTreeSet<NetworkEntityId>,
 ) -> Result<Option<EcsIrNode>, EcsIrServerError> {
-    let entity = current.local_entities[&id];
+    let entity = current.entities[&id].entity;
     let Some(dimension) = acacia_node::node_dimension(world, entity) else {
         return Ok(None);
     };
@@ -142,9 +180,8 @@ pub(super) fn ordered_spawn_groups(
     spawns: &[NetworkEntityId],
 ) -> Result<Vec<Vec<NetworkEntityId>>, EcsIrServerError> {
     let mut groups = BTreeMap::<NetworkEntityId, Vec<NetworkEntityId>>::new();
-    let root_for = |id| current.group_roots.get(&id).copied().unwrap_or(id);
     for id in spawns {
-        groups.entry(root_for(*id)).or_default().push(*id);
+        groups.entry(current.spawn_root(*id)).or_default().push(*id);
     }
     let registry = world.resource::<super::super::entity::NetworkEntityRegistry>();
     let mut dependencies = BTreeMap::<NetworkEntityId, BTreeSet<NetworkEntityId>>::new();
@@ -159,11 +196,11 @@ pub(super) fn ordered_spawn_groups(
         }
         let mut parents = BTreeSet::new();
         for member in members {
-            let entity = current.local_entities[member];
+            let entity = current.entities[member].entity;
             let parent = world
                 .get_component::<acacia_ecs::hierarchy::Parent>(entity)
                 .and_then(|parent| registry.id_for(parent.0))
-                .map(root_for);
+                .map(|parent| current.spawn_root(parent));
             if let Some(parent) = parent.filter(|parent| parent != root && groups.contains_key(parent)) {
                 parents.insert(parent);
                 dependents.entry(parent).or_default().insert(*root);

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::*;
 use acacia_core::Entity;
 
@@ -123,6 +125,60 @@ fn registry_reconciliation_is_atomic_at_capacity() {
 
     let repeated = entities.iter().chain(&entities).copied();
     registry.reconcile(repeated).unwrap();
+    assert_eq!(registry.len(), MAX_ACTIVE_NETWORK_ENTITIES);
+}
+
+#[test]
+fn an_update_of_the_registry_is_a_reconciliation_that_names_only_the_changes() {
+    let entities = [1, 2, 3, 4].map(|index| Entity::new(index, 1));
+    let mut registry = NetworkEntityRegistry::new();
+    registry.reconcile(entities[..2].iter().copied()).unwrap();
+    let state = registry.state();
+    let staying = registry.id_for(entities[1]).unwrap();
+
+    registry.update(Vec::new(), &[]).unwrap();
+    registry.reconcile(entities[..2].iter().copied()).unwrap();
+    assert_eq!(registry.state(), state);
+
+    registry.update(vec![entities[3], entities[2]], &entities[..1]).unwrap();
+    assert_ne!(registry.state(), state);
+    assert_eq!(
+        registry.entities().collect::<HashSet<_>>(),
+        entities[1..].iter().copied().collect()
+    );
+    assert_eq!(registry.id_for(entities[1]), Some(staying));
+    let ids = entities[1..]
+        .iter()
+        .map(|entity| registry.id_for(*entity).unwrap().value());
+    assert!(ids.is_sorted());
+
+    let state = registry.state();
+    registry.update(Vec::new(), &entities[..2]).unwrap();
+    assert_ne!(registry.state(), state);
+    assert_eq!(registry.len(), 2);
+    assert_eq!(registry.local_entity(staying), None);
+    assert_ne!(
+        NetworkEntityRegistry::new().state(),
+        NetworkEntityRegistry::new().state()
+    );
+}
+
+#[test]
+fn an_update_of_a_full_registry_needs_a_place_for_each_entity_that_joins() {
+    let entities = (0..MAX_ACTIVE_NETWORK_ENTITIES as u32 + 2)
+        .map(|index| Entity::new(index, 1))
+        .collect::<Vec<_>>();
+    let (held, joining) = entities.split_at(MAX_ACTIVE_NETWORK_ENTITIES);
+    let mut registry = NetworkEntityRegistry::new();
+    registry.reconcile(held.iter().copied()).unwrap();
+    let state = registry.state();
+    assert_eq!(
+        registry.update(joining.to_vec(), &held[..1]),
+        Err(NetworkEntityError::ActiveEntityLimit)
+    );
+    assert_eq!(registry.state(), state);
+    assert!(registry.id_for(held[0]).is_some());
+    registry.update(joining.to_vec(), &held[..2]).unwrap();
     assert_eq!(registry.len(), MAX_ACTIVE_NETWORK_ENTITIES);
 }
 
