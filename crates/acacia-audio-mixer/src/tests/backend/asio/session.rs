@@ -143,14 +143,8 @@ fn a_new_session_sets_the_rate_and_a_refused_one_unloads() {
 
 #[test]
 fn a_refused_direction_gives_the_running_stream_its_buffers_back() {
-    let rig = duplex(UNSETTLED);
-    let device = rig.device("A");
-    let (output, errors) = play(&device, STEREO, 0.5_f32).unwrap();
-    output.play().unwrap();
-    rig.calls();
-    rig.machine().failing_starts = 1;
-    assert_eq!(refusal(record::<f32>(&device, STEREO)), ErrorKind::BackendError);
-    let restored = [
+    let no_buffers = ["stop", "dispose", "create 2+2x256", "create 0+2x256", "start"];
+    let no_start = [
         "stop",
         "dispose",
         "create 2+2x256",
@@ -160,26 +154,39 @@ fn a_refused_direction_gives_the_running_stream_its_buffers_back() {
         "create 0+2x256",
         "start",
     ];
-    assert_eq!(rig.calls(), restored);
-    assert_eq!(output.buffer_size(), Ok(256));
-    rig.switch(0);
-    assert_eq!(rig.played(1, 0), 0.5_f32.to_le_bytes());
-    assert!(errors.try_recv().is_err());
-    assert!(record::<f32>(&device, STEREO).is_ok());
+    for (failing_creates, failing_starts, restored) in [(1, 0, &no_buffers[..]), (0, 1, &no_start[..])] {
+        let rig = duplex(UNSETTLED);
+        let device = rig.device("A");
+        let (output, errors) = play(&device, STEREO, 0.5_f32).unwrap();
+        output.play().unwrap();
+        rig.calls();
+        rig.machine().failing_creates = failing_creates;
+        rig.machine().failing_starts = failing_starts;
+        assert_eq!(refusal(record::<f32>(&device, STEREO)), ErrorKind::BackendError);
+        assert_eq!(rig.calls(), restored);
+        assert_eq!(output.buffer_size(), Ok(256));
+        rig.switch(0);
+        assert_eq!(rig.played(1, 0), 0.5_f32.to_le_bytes());
+        assert!(errors.try_recv().is_err());
+        assert!(record::<f32>(&device, STEREO).is_ok());
+    }
 }
 
 #[test]
 fn a_driver_that_cannot_be_restored_ends_its_streams() {
-    let rig = duplex(Duration::ZERO);
-    let device = rig.device("A");
-    let (output, errors) = play(&device, STEREO, 0.5_f32).unwrap();
-    rig.machine().failing_starts = 2;
-    assert_eq!(refusal(record::<f32>(&device, STEREO)), ErrorKind::BackendError);
-    assert_eq!(errors.recv_timeout(PATIENCE), Ok(ErrorKind::StreamInvalidated));
-    assert_eq!(output.buffer_size(), Err(Error::new(ErrorKind::StreamInvalidated)));
-    assert_eq!(refusal(record::<f32>(&device, STEREO)), ErrorKind::StreamInvalidated);
-    drop(output);
-    assert!(record::<f32>(&device, STEREO).is_ok());
+    for (failing_creates, failing_starts) in [(2, 0), (0, 2)] {
+        let rig = duplex(Duration::ZERO);
+        let device = rig.device("A");
+        let (output, errors) = play(&device, STEREO, 0.5_f32).unwrap();
+        rig.machine().failing_creates = failing_creates;
+        rig.machine().failing_starts = failing_starts;
+        assert_eq!(refusal(record::<f32>(&device, STEREO)), ErrorKind::BackendError);
+        assert_eq!(errors.recv_timeout(PATIENCE), Ok(ErrorKind::StreamInvalidated));
+        assert_eq!(output.buffer_size(), Err(Error::new(ErrorKind::StreamInvalidated)));
+        assert_eq!(refusal(record::<f32>(&device, STEREO)), ErrorKind::StreamInvalidated);
+        drop(output);
+        assert!(record::<f32>(&device, STEREO).is_ok());
+    }
 }
 
 #[test]

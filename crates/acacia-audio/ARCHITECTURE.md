@@ -40,8 +40,8 @@ Package: `acacia-audio`. Zone: runtime.
 | `src/tests/api.rs` | Public signatures and unwind-safety bounds |
 | `tests/integration/` | `audio_web_output`, `audio_web_input` (browser fixtures in pinned Chrome for Testing) over the `audio_web` helpers; `midi_output` |
 | `tests/asio_driver.rs`, `tests/asio_runtime.rs`, `tests/jack_driver.rs`, `tests/jack_runtime.rs`, `tests/jack_failures.rs`, `tests/pipewire_driver.rs`, `tests/pipewire_runtime.rs`, `tests/pulseaudio_driver.rs`, `tests/pulseaudio_runtime.rs` | Backend tests, each behind its backend feature |
-| `tests/support/` | Backend control and signal helpers, the ASIO fixture, PulseAudio buffering and queries |
-| `tests/fixtures/` | Backend servers and drivers (`tests/fixtures/jack/run.py`, `tests/fixtures/pipewire/run.py`, `tests/fixtures/pulseaudio/run.py`, `tests/fixtures/asio/build.py`); browser pages (`web-input`, `web-output`); mobile probes (`android-input`, `ios-audio`); the managed `audio-parameters` project |
+| `tests/support/` | Backend control and signal helpers, PulseAudio buffering and queries |
+| `tests/fixtures/` | Backend servers and drivers (`tests/fixtures/jack/run.py`, `tests/fixtures/pipewire/run.py`, `tests/fixtures/pulseaudio/run.py`); browser pages (`web-input`, `web-output`); mobile probes (`android-input`, `ios-audio`); the managed `audio-parameters` project |
 | `examples/` | `browser-audio` (`examples/web_audio/main.rs`), `mobile-audio`, `midi-output-soak`, `mic_probe`, `output_switch` |
 | `platform/android/` | Java sources for audio focus, audio devices and MIDI connections |
 
@@ -82,8 +82,10 @@ every call lands in the sub-crate that defines it.
    are ignored in a default run. The JACK, PipeWire and PulseAudio
    scenarios run against an isolated server owned by their `run.py`
    fixture, never the user's audio server. The scenarios in
-   `tests/asio_driver.rs` take whatever ASIO drivers are installed; its
-   submodules and `tests/asio_runtime.rs` need the fixture drivers.
+   `tests/asio_driver.rs` and `tests/asio_runtime.rs` take whatever ASIO
+   drivers are installed. What a real driver does not do on request, such
+   as a reset or a refused start, `acacia-audio-mixer` tests on a
+   simulated one.
 
 ## Dependencies
 
