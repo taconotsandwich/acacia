@@ -6,11 +6,11 @@ use super::ScriptRpcInbox;
 use super::{RpcTarget, ScriptRpcDirection, ScriptRpcError};
 use crate::core::net::ConnectionId;
 use crate::core::net::SessionRole;
-use crate::replication::{EcsIrReplicationStatus, NetworkIdentity, ReplicationBridgeSession, network_identity};
+use crate::replication::{NetworkIdentity, ReplicationBridgeSession, ReplicationStatus, network_identity};
 
 pub(crate) struct SendState<'a> {
     pub bridge: &'a ReplicationBridgeSession,
-    pub status: Option<acacia_ecs::Borrow<'a, EcsIrReplicationStatus>>,
+    pub status: Option<acacia_ecs::Borrow<'a, ReplicationStatus>>,
     pub identity: Option<NetworkIdentity>,
     pub interest: Option<acacia_ecs::Borrow<'a, crate::interest::InterestTracker>>,
 }
@@ -19,7 +19,7 @@ impl<'a> SendState<'a> {
     pub(crate) fn from_world(world: &'a World, bridge: &'a ReplicationBridgeSession, entity: Entity) -> Self {
         Self {
             bridge,
-            status: world.get_resource::<EcsIrReplicationStatus>(),
+            status: world.get_resource::<ReplicationStatus>(),
             identity: network_identity(world, entity),
             interest: world.get_resource::<crate::interest::InterestTracker>(),
         }

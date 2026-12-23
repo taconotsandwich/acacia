@@ -57,7 +57,7 @@ impl NetworkScriptExt for acacia_script_host::ctx::ScriptCtx<'_> {
             .attachment_identity(entity, component);
         self.resource::<super::ScriptInputProgress>()?.read(
             self.resource::<ReplicationBridgeSession>().as_deref()?,
-            self.resource::<super::EcsIrReplicationStatus>().as_deref()?,
+            self.resource::<super::ReplicationStatus>().as_deref()?,
             self.network_identity(entity)?,
             script_type,
             attachment.map(|attachment| (entity, attachment)),
@@ -67,7 +67,7 @@ impl NetworkScriptExt for acacia_script_host::ctx::ScriptCtx<'_> {
     fn network_time(&self, peer: ConnectionId) -> Option<super::NetworkTime> {
         super::network_clock::read_network_time(
             self.resource::<ReplicationBridgeSession>().as_deref()?,
-            self.resource::<super::EcsIrReplicationStatus>().as_deref(),
+            self.resource::<super::ReplicationStatus>().as_deref(),
             self.resource::<super::NetworkClock>().as_deref(),
             self.resource::<acacia_app::Time>().as_deref(),
             peer,
@@ -112,7 +112,7 @@ impl NetworkScriptExt for acacia_script_host::ctx::ScriptCtx<'_> {
 
     fn network_peer_ready(&self, peer: ConnectionId) -> bool {
         self.resource::<ReplicationBridgeSession>().is_some_and(|bridge| {
-            self.resource::<super::EcsIrReplicationStatus>()
+            self.resource::<super::ReplicationStatus>()
                 .is_some_and(|status| status.current_peer_ready(&bridge, peer))
         })
     }

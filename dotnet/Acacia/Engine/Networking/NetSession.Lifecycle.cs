@@ -55,7 +55,7 @@ public sealed partial class NetSession
         try
         {
             UseBackend(options.Transport, authority: true);
-            PrepareEcsIrTransport();
+            PrepareReplicationTransport();
             RebindBackendRegistrations();
             _backend.Listen(options);
             lock (_stateLock)
@@ -63,7 +63,7 @@ public sealed partial class NetSession
                 _backendActive = true;
                 _isServer = true;
             }
-            ActivateEcsIrBridge(EcsIrBridgeRole.Server);
+            ActivateReplicationBridge(ReplicationBridgeRole.Server);
             SetCachedLocalClientId(0);
         }
         catch
@@ -86,7 +86,7 @@ public sealed partial class NetSession
         try
         {
             UseBackend(options.Endpoint.Transport);
-            PrepareEcsIrTransport();
+            PrepareReplicationTransport();
             RebindBackendRegistrations();
             SetCachedLocalClientId(0);
             ConnectionId upstream = _backend.Connect(options);
@@ -97,7 +97,7 @@ public sealed partial class NetSession
                 _serverConnection = ConnectionId.None;
                 _isClient = true;
             }
-            ActivateEcsIrBridge(EcsIrBridgeRole.Client);
+            ActivateReplicationBridge(ReplicationBridgeRole.Client);
         }
         catch
         {
@@ -119,7 +119,7 @@ public sealed partial class NetSession
         try
         {
             UseBackend(options.Transport, authority: true);
-            PrepareEcsIrTransport();
+            PrepareReplicationTransport();
             RebindBackendRegistrations();
             if (_backend is NativeNetBackend nativeBackend)
                 nativeBackend.Host(options);
@@ -134,7 +134,7 @@ public sealed partial class NetSession
                 _serverConnection = ConnectionId.None;
                 _pendingServerConnection = ConnectionId.None;
             }
-            ActivateEcsIrBridge(EcsIrBridgeRole.Host);
+            ActivateReplicationBridge(ReplicationBridgeRole.Host);
             SetCachedLocalClientId(0);
         }
         catch
@@ -160,17 +160,17 @@ public sealed partial class NetSession
     {
         ThrowIfDisposed();
         ConnectionId[] toClose;
-        bool retryEcsIrDeactivation;
+        bool retryReplicationDeactivation;
         lock (_stateLock)
         {
-            retryEcsIrDeactivation =
-                _ecsIrDeactivationPending
+            retryReplicationDeactivation =
+                _replicationDeactivationPending
                 && !_backendActive
                 && !_isServer
                 && !_isClient
                 && _connections.Count == 0
                 && !_stopping;
-            if (retryEcsIrDeactivation)
+            if (retryReplicationDeactivation)
             {
                 toClose = Array.Empty<ConnectionId>();
             }
@@ -182,7 +182,7 @@ public sealed partial class NetSession
                     && !_isClient
                     && _connections.Count == 0
                     && !_stopping
-                    && !_ecsIrDeactivationPending
+                    && !_replicationDeactivationPending
                 )
                 {
                     return;
@@ -192,9 +192,9 @@ public sealed partial class NetSession
                 _connections.CopyTo(toClose);
             }
         }
-        if (retryEcsIrDeactivation)
+        if (retryReplicationDeactivation)
         {
-            DeactivateEcsIrBridge();
+            DeactivateReplicationBridge();
             ClearLocalDeliveries();
             SetCachedLocalClientId(0);
             return;
@@ -210,7 +210,7 @@ public sealed partial class NetSession
                 // A previous Stop attempt may have closed the transport peer
                 // before bridge notification or backend shutdown failed.
             }
-            NotifyEcsIrPeerDisconnected(c);
+            NotifyReplicationPeerDisconnected(c);
         }
         _backend.Stop();
         lock (_stateLock)
@@ -226,7 +226,7 @@ public sealed partial class NetSession
             _isHost = false;
             _stopping = false;
         }
-        DeactivateEcsIrBridge();
+        DeactivateReplicationBridge();
         ClearLocalDeliveries();
     }
 
@@ -237,7 +237,7 @@ public sealed partial class NetSession
             if (
                 _backendActive
                 || _stopping
-                || _ecsIrDeactivationPending
+                || _replicationDeactivationPending
                 || _isServer
                 || _isClient
                 || _connections.Count != 0
@@ -275,7 +275,7 @@ public sealed partial class NetSession
             _isHost = false;
         }
         ClearLocalDeliveries();
-        ClearPendingEcsIrInbound();
+        ClearPendingReplicationInbound();
     }
 
     // -----------------------------------------------------------------------
@@ -314,7 +314,7 @@ public sealed partial class NetSession
         get
         {
             lock (_stateLock)
-                return _stopping || _ecsIrDeactivationPending;
+                return _stopping || _replicationDeactivationPending;
         }
     }
 

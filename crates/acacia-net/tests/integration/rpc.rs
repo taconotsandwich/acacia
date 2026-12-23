@@ -10,8 +10,8 @@ use acacia_net::NetError;
 use acacia_net::interest::InterestTracker;
 use acacia_net::replication::script::NativeScriptReplication;
 use acacia_net::replication::{
-    EcsIrReplicationStatus, NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands,
-    ReplicationBridgeSession, set_network_owner,
+    NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands, ReplicationBridgeSession, ReplicationStatus,
+    set_network_owner,
 };
 use acacia_net::rpc::ScriptRpcInbox;
 use acacia_script_fields::PendingScriptFields;
@@ -54,7 +54,7 @@ fn connect() -> (ScriptParty, Entity) {
 /// Sends from a script callback on `entity`, through the sender the RPC attribute generated.
 fn send(side: &mut Side, entity: Entity, send: impl FnOnce(&ScriptCtx<'_>) -> Result<(), NetError>) {
     let mut resources = ResourceAccessRegistry::new();
-    resources.register::<EcsIrReplicationStatus>();
+    resources.register::<ReplicationStatus>();
     resources.register::<InterestTracker>();
     resources.register::<NativeScriptReplication>();
     resources.register::<NativeScriptStates>();

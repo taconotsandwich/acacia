@@ -1,6 +1,4 @@
-use acacia_net::replication::{
-    EcsIrReplicationStatus, EcsIrServerReplication, NetworkEntityMappings, ReplicationBridgeSession,
-};
+use acacia_net::replication::{NetworkEntityMappings, ReplicationBridgeSession, ReplicationStatus, ServerReplication};
 use acacia_net::{NetSession, ValidationBaseline, Velocity};
 
 use super::*;
@@ -35,7 +33,7 @@ fn disconnect_cascade_drops_per_module_state() {
     let world = &session.server.app.world;
     assert!(
         world
-            .resource::<EcsIrServerReplication>()
+            .resource::<ServerReplication>()
             .last_retained_sequence(conn)
             .is_some()
     );
@@ -53,7 +51,7 @@ fn disconnect_cascade_drops_per_module_state() {
         session.pump_until(|session| {
             let world = &session.server.app.world;
             world.resource::<NetSession>().connections().is_empty()
-                && world.resource::<EcsIrServerReplication>().peer_count() == 0
+                && world.resource::<ServerReplication>().peer_count() == 0
         }),
         "the server kept replication state for the departed client"
     );
@@ -63,7 +61,7 @@ fn disconnect_cascade_drops_per_module_state() {
     let world = &session.server.app.world;
     assert!(!world.resource::<InterestTracker>().has_client(conn));
     assert!(world.resource::<ReplicationBridgeSession>().peers().is_empty());
-    let status = world.resource::<EcsIrReplicationStatus>();
+    let status = world.resource::<ReplicationStatus>();
     assert!(!status.peer_ready(conn));
     assert_eq!(status.connected_peers(), 0);
     assert!(session.client.app.world.resource::<NetworkEntityMappings>().is_empty());

@@ -43,7 +43,7 @@
     }
 
     #[test]
-    fn full_api_bridge_exports_browser_ecs_ir_network_entry_points() {
+    fn full_api_bridge_exports_browser_replication_network_entry_points() {
         let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
         let c = emit_web_bridge_c(&model);
         let js = emit_web_bridge_js(&model);
@@ -51,16 +51,16 @@
         for symbol in [
             "acacia_net_session_status",
             "acacia_net_session_stats",
-            "acacia_net_ecs_ir_message_type_id",
-            "acacia_net_ecs_ir_set_session",
-            "acacia_net_ecs_ir_peer_connected",
-            "acacia_net_ecs_ir_peer_disconnected",
-            "acacia_net_ecs_ir_disconnect_lease",
-            "acacia_net_ecs_ir_disconnect_complete",
-            "acacia_net_ecs_ir_push_inbound",
-            "acacia_net_ecs_ir_outbound_next_len",
-            "acacia_net_ecs_ir_outbound_lease",
-            "acacia_net_ecs_ir_outbound_complete",
+            "acacia_net_replication_message_type_id",
+            "acacia_net_replication_set_session",
+            "acacia_net_replication_peer_connected",
+            "acacia_net_replication_peer_disconnected",
+            "acacia_net_replication_disconnect_lease",
+            "acacia_net_replication_disconnect_complete",
+            "acacia_net_replication_push_inbound",
+            "acacia_net_replication_outbound_next_len",
+            "acacia_net_replication_outbound_lease",
+            "acacia_net_replication_outbound_complete",
         ] {
             assert!(
                 c.contains(&format!(" {symbol}(")),
@@ -82,19 +82,19 @@
                 "{ kind: \"ptr\", inner: \"FfiNetStats\", size: 224, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
             ),
             (
-                "acacia_net_ecs_ir_disconnect_lease",
+                "acacia_net_replication_disconnect_lease",
                 "{ kind: \"ptr\", inner: \"FfiReplicationBridgeDisconnectLease\", size: 16, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
             ),
             (
-                "acacia_net_ecs_ir_outbound_lease",
+                "acacia_net_replication_outbound_lease",
                 "{ kind: \"ptr\", inner: \"FfiReplicationBridgeLease\", size: 24, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
             ),
             (
-                "acacia_net_ecs_ir_push_inbound",
+                "acacia_net_replication_push_inbound",
                 "{ kind: \"ptr\", inner: \"u8\", size: 1, align: 1, mutable: false, pointerDepth: 1, lengthParam: 2 },",
             ),
             (
-                "acacia_net_ecs_ir_outbound_lease",
+                "acacia_net_replication_outbound_lease",
                 "{ kind: \"ptr\", inner: \"u8\", size: 1, align: 1, mutable: true, pointerDepth: 1, lengthParam: 2 },",
             ),
         ] {
@@ -107,7 +107,7 @@
     }
 
     #[test]
-    fn js_bridge_executes_browser_ecs_ir_payload_contract() {
+    fn js_bridge_executes_browser_replication_payload_contract() {
         let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
         let mut script = emit_web_bridge_js(&model);
         script.push_str(
@@ -144,14 +144,14 @@ const rust = {
     return rustAlloc(size, align);
   },
   acacia_web_bridge_free(_ptr, _size, _align) {},
-  acacia_net_ecs_ir_push_inbound(peer, payloadPtr, payloadLen) {
+  acacia_net_replication_push_inbound(peer, payloadPtr, payloadLen) {
     assert(peer === 42n, `inbound peer ${peer}`);
     assert(payloadLen === 5, `inbound length ${payloadLen}`);
     const bytes = Array.from(rustHeap.subarray(Number(payloadPtr), Number(payloadPtr) + payloadLen));
     assert(bytes.join(",") === "3,1,4,1,5", `inbound bytes ${bytes}`);
     return 19;
   },
-  acacia_net_ecs_ir_outbound_lease(outLease, payloadPtr, payloadCapacity) {
+  acacia_net_replication_outbound_lease(outLease, payloadPtr, payloadCapacity) {
     assert(payloadCapacity === 8, `outbound capacity ${payloadCapacity}`);
     rustView.setBigUint64(Number(outLease), 0x1020304050607080n, true);
     rustView.setBigUint64(Number(outLease) + 8, 77n, true);
@@ -166,7 +166,7 @@ const bridge = installAcaciaWebBridge(rust);
 const inboundPtr = 128;
 dotHeap.set([3, 1, 4, 1, 5], inboundPtr);
 let status = bridge.invoke(
-  "acacia_net_ecs_ir_push_inbound",
+  "acacia_net_replication_push_inbound",
   () => dotHeap,
   dotMalloc,
   dotFree,
@@ -179,7 +179,7 @@ const payloadPtr = 320;
 dotHeap.fill(0xaa, leasePtr, leasePtr + 24);
 dotHeap.fill(0xbb, payloadPtr, payloadPtr + 8);
 status = bridge.invoke(
-  "acacia_net_ecs_ir_outbound_lease",
+  "acacia_net_replication_outbound_lease",
   () => dotHeap,
   dotMalloc,
   dotFree,

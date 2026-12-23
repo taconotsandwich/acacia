@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
 
-use acacia_net::replication::{EcsIrClientReplication, EcsIrServerReplication, NetworkEntityRegistry};
+use acacia_net::replication::{ClientReplication, NetworkEntityRegistry, ServerReplication};
 
 use super::*;
 
@@ -44,7 +44,7 @@ fn acknowledged_sequence(session: &mut ScriptSession) -> NonZeroU64 {
             .server
             .app
             .world
-            .resource::<EcsIrServerReplication>()
+            .resource::<ServerReplication>()
             .last_retained_sequence(conn)
     };
     assert!(session.pump_until(|session| {
@@ -52,7 +52,7 @@ fn acknowledged_sequence(session: &mut ScriptSession) -> NonZeroU64 {
             .client
             .app
             .world
-            .resource::<EcsIrClientReplication>()
+            .resource::<ClientReplication>()
             .last_applied(session.upstream);
         applied.is_some() && applied == sent(session)
     }));
@@ -62,7 +62,7 @@ fn acknowledged_sequence(session: &mut ScriptSession) -> NonZeroU64 {
         .server
         .app
         .world
-        .resource_mut::<EcsIrServerReplication>()
+        .resource_mut::<ServerReplication>()
         .acknowledge(conn, sequence)
         .unwrap();
     assert!(!newly_acknowledged, "the client's acknowledgment never arrived");

@@ -72,7 +72,7 @@ public sealed partial class NetSession
     /// </summary>
     private readonly record struct LocalIncoming(ulong TypeId, byte[] Payload);
 
-    private sealed record PendingEcsIrInbound(ConnectionId Peer, byte[] Payload, int Length);
+    private sealed record PendingReplicationInbound(ConnectionId Peer, byte[] Payload, int Length);
 
     internal sealed class RawInbox
     {

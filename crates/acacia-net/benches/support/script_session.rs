@@ -11,7 +11,7 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::engine::loopback_transport;
 use acacia_net::replication::entity::{NetworkEntityMappings, NetworkEntityRegistry};
 use acacia_net::replication::script::NativeScriptReplication;
-use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
+use acacia_net::replication::{ReplicationPlugin, ReplicationStatus};
 use acacia_net::{NetPlugin, NetSession};
 use acacia_script_fields::{PendingScriptFields, ScriptReferenceTable};
 use acacia_script_host::{
@@ -70,7 +70,7 @@ impl Side {
                 .transport(loopback_transport(fabric.clone(), local))
                 .same_thread(),
         );
-        app.add_plugin(EcsIrReplicationPlugin);
+        app.add_plugin(ReplicationPlugin);
         Self {
             app,
             registry,
@@ -85,7 +85,7 @@ impl Side {
     /// The only connection, once script state can be exchanged over it.
     fn ready_peer(&self) -> Option<ConnectionId> {
         match self.session().connections()[..] {
-            [peer] if self.app.world.resource::<EcsIrReplicationStatus>().peer_ready(peer) => Some(peer),
+            [peer] if self.app.world.resource::<ReplicationStatus>().peer_ready(peer) => Some(peer),
             _ => None,
         }
     }

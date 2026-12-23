@@ -84,7 +84,7 @@ public sealed partial class NetSession
                     FailClientIdentityPublication(client);
                     return;
                 }
-                NotifyEcsIrPeerConnected(client);
+                NotifyReplicationPeerConnected(client);
                 RaiseClientConnected(client);
                 break;
             }
@@ -114,7 +114,7 @@ public sealed partial class NetSession
                         _isHost = false;
                     }
                 }
-                NotifyEcsIrPeerDisconnected(client);
+                NotifyReplicationPeerDisconnected(client);
                 if (upstreamDisconnected)
                     StopBackendAfterClientTerminalEvent();
                 RaiseClientDisconnected(client, DecodeDisconnect(ev.DisconnectReason));
@@ -182,7 +182,7 @@ public sealed partial class NetSession
         if (refreshConnections)
             ReconcileConnections(_backend.ConnectionsSnapshot());
         if (stopped)
-            DeactivateEcsIrBridge();
+            DeactivateReplicationBridge();
         if (newlyDropped == 0)
             return;
 
@@ -273,9 +273,9 @@ public sealed partial class NetSession
             return;
         }
         foreach (ConnectionId connection in removed)
-            NotifyEcsIrPeerDisconnected(connection);
+            NotifyReplicationPeerDisconnected(connection);
         foreach (ConnectionId connection in added)
-            NotifyEcsIrPeerConnected(connection);
+            NotifyReplicationPeerConnected(connection);
         if (stopClientBackend)
             StopBackendAfterClientTerminalEvent();
     }
@@ -327,7 +327,7 @@ public sealed partial class NetSession
         }
         if (resetLocalId)
         {
-            NotifyEcsIrPeerDisconnected(client);
+            NotifyReplicationPeerDisconnected(client);
             StopBackendAfterClientTerminalEvent();
         }
     }
@@ -351,6 +351,6 @@ public sealed partial class NetSession
             _backendActive = false;
             _stopping = false;
         }
-        DeactivateEcsIrBridge();
+        DeactivateReplicationBridge();
     }
 }

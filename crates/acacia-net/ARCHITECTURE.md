@@ -11,7 +11,7 @@ Package: `acacia-networking`. Zone: runtime.
 - Owns the network driver, the connection lifecycle, channels, the frame
   codec, connection authentication and ACJT join tickets.
 - Mirrors the replicated fields of Rust and C# scripts from the server to
-  its clients (`EcsIrReplicationPlugin`).
+  its clients (`ReplicationPlugin`).
 - Holds no C exports: `acacia-net-ffi` owns the `acacia_net_*` ABI that
   managed C# code uses and reaches this crate through its public items.
 - Leaves anti-cheat to games. Default validators catch obvious violations.
@@ -30,7 +30,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator` (covers components and Rust scripts, not C# script state), `AuthorityPlugin` (`net_validate`) |
 | `interest` | `InterestPlugin`, `InterestTracker`: the entities relevant to each client, from a spatial grid and visibility rules (`net_interest`) |
-| `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | Script replication in `src/replication`: server emission from the scripts it keeps between ticks (`kept.rs`), client apply, wire types, the plugin; `src/replication/script/` holds the schema catalog and the snapshot codec |
+| `replication::server`, `replication::client`, `replication::wire`, `replication::runtime` | Script replication: server emission from the scripts it keeps between ticks (`kept.rs`), client apply, wire types, the plugin; `src/replication/script/` holds the schema catalog and the snapshot codec |
 | `src/replication/entity.rs`, `src/replication/entity/` | `NetworkEntityId`, `NetworkEntityRegistry` (ids of the server's entities), `NetworkEntityMappings` (the local entity behind each peer's ids, reserved ahead of its snapshot or active) |
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
 | `interpolation`, `src/replication/script_interpolation.rs` | `InterpolationConfig` and the blend of one value (`Interpolate`); the samples and the pass that writes blended script fields |
@@ -146,5 +146,5 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Entry points
 
-- `NetPlugin`, `EcsIrReplicationPlugin`, `InterestPlugin`, `AuthorityPlugin`, `NetSession`.
+- `NetPlugin`, `ReplicationPlugin`, `InterestPlugin`, `AuthorityPlugin`, `NetSession`.
 - `script`: opt-in script surface re-exporting the session (`NetSession`, `ConnectionId`, `SessionRole`), messages (`NetInbox`, `Sender`), transports and server listeners, net errors, auth/QUIC, interest, replication, RPC, the derive macros and the RPC attributes.

@@ -45,8 +45,7 @@ use crate::core::transport::websocket::{WebSocketServerConfig, WebSocketServerSe
 use crate::interest::{InterestError, InterestTracker};
 #[cfg(feature = "script-bridge")]
 use crate::replication::{
-    EcsIrReplicationStatus, NetworkIdentityError, NetworkScriptCommands, ReplicationBridgeError,
-    ReplicationBridgeSession,
+    NetworkIdentityError, NetworkScriptCommands, ReplicationBridgeError, ReplicationBridgeSession, ReplicationStatus,
 };
 #[cfg(feature = "script-bridge")]
 use crate::rpc::{RpcTarget, ScriptRpcError, ScriptRpcExecution, ScriptRpcInbox, script_commands::ScriptRpcRequest};
@@ -183,7 +182,7 @@ pub fn restart_replication_bridge(
 pub fn replication_peer_ready(world: &World, peer: ConnectionId) -> bool {
     world.get_resource::<ReplicationBridgeSession>().is_some_and(|bridge| {
         world
-            .get_resource::<EcsIrReplicationStatus>()
+            .get_resource::<ReplicationStatus>()
             .is_some_and(|status| status.current_peer_ready(&bridge, peer))
     })
 }

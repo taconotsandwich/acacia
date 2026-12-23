@@ -3,7 +3,7 @@ use crate::net_status;
 use crate::ready_pair::{PEER, ReadyPair, SCRIPT_TYPE, SERVER_RPC, owned_entity};
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_net::replication::EcsIrReplicationStatus;
+use acacia_net::replication::ReplicationStatus;
 use acacia_net::rpc::take_script_rpc;
 use acacia_scripting_core::ManagedScriptStore;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -90,7 +90,7 @@ fn a_managed_call_reports_queue_pressure_and_an_unready_peer() {
             let status = cross_world(deferred.world(), || send(&request, &[]));
             assert_eq!(status, net_status::Backpressure);
             drop(deferred);
-            world.insert_resource(EcsIrReplicationStatus::default());
+            world.insert_resource(ReplicationStatus::default());
         });
         assert_eq!(send(&request, &[]), net_status::NotConnected);
     })

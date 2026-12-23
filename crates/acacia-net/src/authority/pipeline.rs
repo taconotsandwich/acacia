@@ -33,7 +33,7 @@ use crate::authority::validator::{
 use crate::core::net::ConnectionId;
 
 /// Named system set inside `LateUpdate` for the validation pipeline.
-/// `EcsIrReplicationPlugin` orders it after the late updates of Rust scripts
+/// `ReplicationPlugin` orders it after the late updates of Rust scripts
 /// and before `net_replication_emit`: an edge to a set that no plugin installed
 /// has no effect, so either plugin may be added first or alone.
 pub const NET_VALIDATE_SET: &str = "net_validate";

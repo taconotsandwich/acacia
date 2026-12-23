@@ -107,7 +107,7 @@ public sealed partial class NetworkingIntegrationTests
         public void Dispose() { }
     }
 
-    private sealed class FakeEcsIrBridge : IEcsIrBridge
+    private sealed class FakeReplicationBridge : IReplicationBridge
     {
         private readonly LinkedList<(ulong Peer, byte[] Payload)> _outbound = new();
         private readonly LinkedList<(ulong RequestId, ulong Peer)> _disconnectRequests = new();
@@ -124,7 +124,7 @@ public sealed partial class NetworkingIntegrationTests
         internal uint OfflineTransitionStatus { get; set; }
         internal bool FailNextPeerDisconnected { get; set; }
         internal int OfflineTransitionAttempts { get; private set; }
-        internal List<(EcsIrBridgeRole Role, ulong Generation)> Transitions { get; } = new();
+        internal List<(ReplicationBridgeRole Role, ulong Generation)> Transitions { get; } = new();
         internal List<ulong> ConnectedPeers { get; } = new();
         internal ulong LocalClientIdentity { get; private set; }
         internal List<ulong> DisconnectedPeers { get; } = new();
@@ -152,9 +152,9 @@ public sealed partial class NetworkingIntegrationTests
             _saturatedInboundPeers.Add(peer);
         }
 
-        public uint SetSession(EcsIrBridgeRole role)
+        public uint SetSession(ReplicationBridgeRole role)
         {
-            if (role == EcsIrBridgeRole.Offline)
+            if (role == ReplicationBridgeRole.Offline)
             {
                 OfflineTransitionAttempts++;
                 if (OfflineTransitionStatus != (uint)NetError.None)
@@ -302,7 +302,7 @@ public sealed partial class NetworkingIntegrationTests
         }
     }
 
-    private sealed class EcsIrFakeBackend : INetBackend, IManagedNetEventSource
+    private sealed class ReplicationFakeBackend : INetBackend, IManagedNetEventSource
     {
         private readonly Queue<NetLifecycleEvent> _events = new();
         private readonly Dictionary<ulong, Queue<(ulong Peer, byte[] Payload)>> _inboxes = new();

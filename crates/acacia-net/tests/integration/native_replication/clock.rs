@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::Time;
 use acacia_app::engine::TimeState;
-use acacia_net::replication::{EcsIrReplicationStatus, NetworkClock, NetworkScriptExt};
+use acacia_net::replication::{NetworkClock, NetworkScriptExt, ReplicationStatus};
 use acacia_script_host::ctx::ScriptSeams;
 use acacia_script_host::{access::EventAccessRegistry, access::ResourceAccessRegistry};
 
@@ -18,7 +18,7 @@ fn rust_scripts_read_the_authority_clock_through_registered_resources() {
     fixture.world.insert_resource(time);
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<ReplicationBridgeSession>();
-    resources.register::<EcsIrReplicationStatus>();
+    resources.register::<ReplicationStatus>();
     resources.register::<NetworkClock>();
     resources.register::<Time>();
     let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()));

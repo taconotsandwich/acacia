@@ -33585,231 +33585,231 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_message_type_id")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_message_type_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_net_ecs_ir_message_type_id_native();
+    private static partial ulong acacia_net_replication_message_type_id_native();
 
-    internal static ulong acacia_net_ecs_ir_message_type_id()
+    internal static ulong acacia_net_replication_message_type_id()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_message_type_id_native();
+            return acacia_net_replication_message_type_id_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_message_type_id_native();
+            return acacia_net_replication_message_type_id_native();
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_message_type_id", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_message_type_id", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_set_session")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_set_session")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_set_session_native(byte role);
+    private static partial uint acacia_net_replication_set_session_native(byte role);
 
-    internal static uint acacia_net_ecs_ir_set_session(byte role)
+    internal static uint acacia_net_replication_set_session(byte role)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_set_session_native(role);
+            return acacia_net_replication_set_session_native(role);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_set_session_native(role);
+            return acacia_net_replication_set_session_native(role);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_set_session", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_set_session", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_peer_connected")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_peer_connected")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_peer_connected_native(ulong peer, ulong local_client);
+    private static partial uint acacia_net_replication_peer_connected_native(ulong peer, ulong local_client);
 
-    internal static uint acacia_net_ecs_ir_peer_connected(ulong peer, ulong local_client)
+    internal static uint acacia_net_replication_peer_connected(ulong peer, ulong local_client)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_peer_connected_native(peer, local_client);
+            return acacia_net_replication_peer_connected_native(peer, local_client);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_peer_connected_native(peer, local_client);
+            return acacia_net_replication_peer_connected_native(peer, local_client);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_peer_connected", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_peer_connected", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_peer_disconnected")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_peer_disconnected")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_peer_disconnected_native(ulong peer);
+    private static partial uint acacia_net_replication_peer_disconnected_native(ulong peer);
 
-    internal static uint acacia_net_ecs_ir_peer_disconnected(ulong peer)
+    internal static uint acacia_net_replication_peer_disconnected(ulong peer)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_peer_disconnected_native(peer);
+            return acacia_net_replication_peer_disconnected_native(peer);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_peer_disconnected_native(peer);
+            return acacia_net_replication_peer_disconnected_native(peer);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_peer_disconnected", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_peer_disconnected", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_disconnect_lease")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_disconnect_lease")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_disconnect_lease_native(IntPtr out_lease);
+    private static partial uint acacia_net_replication_disconnect_lease_native(IntPtr out_lease);
 
-    internal static uint acacia_net_ecs_ir_disconnect_lease(IntPtr out_lease)
+    internal static uint acacia_net_replication_disconnect_lease(IntPtr out_lease)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_disconnect_lease_native(out_lease);
+            return acacia_net_replication_disconnect_lease_native(out_lease);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_disconnect_lease_native(out_lease);
+            return acacia_net_replication_disconnect_lease_native(out_lease);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_disconnect_lease", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_disconnect_lease", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_disconnect_complete")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_disconnect_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_disconnect_complete_native(ulong request_id, byte accepted);
+    private static partial uint acacia_net_replication_disconnect_complete_native(ulong request_id, byte accepted);
 
-    internal static uint acacia_net_ecs_ir_disconnect_complete(ulong request_id, byte accepted)
+    internal static uint acacia_net_replication_disconnect_complete(ulong request_id, byte accepted)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_disconnect_complete_native(request_id, accepted);
+            return acacia_net_replication_disconnect_complete_native(request_id, accepted);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_disconnect_complete_native(request_id, accepted);
+            return acacia_net_replication_disconnect_complete_native(request_id, accepted);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_disconnect_complete", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_disconnect_complete", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_push_inbound")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_push_inbound")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_push_inbound_native(ulong peer, IntPtr payload_ptr, int payload_len);
+    private static partial uint acacia_net_replication_push_inbound_native(ulong peer, IntPtr payload_ptr, int payload_len);
 
-    internal static uint acacia_net_ecs_ir_push_inbound(ulong peer, IntPtr payload_ptr, int payload_len)
+    internal static uint acacia_net_replication_push_inbound(ulong peer, IntPtr payload_ptr, int payload_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_push_inbound_native(peer, payload_ptr, payload_len);
+            return acacia_net_replication_push_inbound_native(peer, payload_ptr, payload_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_push_inbound_native(peer, payload_ptr, payload_len);
+            return acacia_net_replication_push_inbound_native(peer, payload_ptr, payload_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_push_inbound", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_push_inbound", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_outbound_next_len")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_outbound_next_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_outbound_next_len_native(IntPtr out_len);
+    private static partial uint acacia_net_replication_outbound_next_len_native(IntPtr out_len);
 
-    internal static uint acacia_net_ecs_ir_outbound_next_len(IntPtr out_len)
+    internal static uint acacia_net_replication_outbound_next_len(IntPtr out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_outbound_next_len_native(out_len);
+            return acacia_net_replication_outbound_next_len_native(out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_outbound_next_len_native(out_len);
+            return acacia_net_replication_outbound_next_len_native(out_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_outbound_next_len", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_outbound_next_len", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_outbound_lease")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_outbound_lease")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_outbound_lease_native(IntPtr out_lease, IntPtr payload_ptr, int payload_capacity);
+    private static partial uint acacia_net_replication_outbound_lease_native(IntPtr out_lease, IntPtr payload_ptr, int payload_capacity);
 
-    internal static uint acacia_net_ecs_ir_outbound_lease(IntPtr out_lease, IntPtr payload_ptr, int payload_capacity)
+    internal static uint acacia_net_replication_outbound_lease(IntPtr out_lease, IntPtr payload_ptr, int payload_capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_outbound_lease_native(out_lease, payload_ptr, payload_capacity);
+            return acacia_net_replication_outbound_lease_native(out_lease, payload_ptr, payload_capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_outbound_lease_native(out_lease, payload_ptr, payload_capacity);
+            return acacia_net_replication_outbound_lease_native(out_lease, payload_ptr, payload_capacity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_outbound_lease", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_outbound_lease", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_ecs_ir_outbound_complete")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_net_replication_outbound_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_ecs_ir_outbound_complete_native(ulong lease_id, byte accepted);
+    private static partial uint acacia_net_replication_outbound_complete_native(ulong lease_id, byte accepted);
 
-    internal static uint acacia_net_ecs_ir_outbound_complete(ulong lease_id, byte accepted)
+    internal static uint acacia_net_replication_outbound_complete(ulong lease_id, byte accepted)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_ecs_ir_outbound_complete_native(lease_id, accepted);
+            return acacia_net_replication_outbound_complete_native(lease_id, accepted);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_ecs_ir_outbound_complete_native(lease_id, accepted);
+            return acacia_net_replication_outbound_complete_native(lease_id, accepted);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_ecs_ir_outbound_complete", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_replication_outbound_complete", __ffiStart);
         }
     }
 

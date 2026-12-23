@@ -1,8 +1,8 @@
 use super::*;
-use crate::replication::{EcsIrMessage, decode_ecs_ir_message, encode_ecs_ir_message};
+use crate::replication::{ReplicationMessage, decode_replication_message, encode_replication_message};
 
-fn sample(nonce: NonZeroU64) -> EcsIrClockSample {
-    EcsIrClockSample {
+fn sample(nonce: NonZeroU64) -> ClockSample {
+    ClockSample {
         nonce,
         tick: 120,
         elapsed_nanos: 2_000_000_000,
@@ -62,24 +62,24 @@ fn delayed_and_regressing_samples_do_not_replace_confirmed_time() {
 #[test]
 fn clock_wire_rejects_truncation_zero_nonce_and_zero_step() {
     for message in [
-        EcsIrMessage::ClockProbe(NonZeroU64::MIN),
-        EcsIrMessage::ClockSample(sample(NonZeroU64::MIN)),
+        ReplicationMessage::ClockProbe(NonZeroU64::MIN),
+        ReplicationMessage::ClockSample(sample(NonZeroU64::MIN)),
     ] {
-        let bytes = encode_ecs_ir_message(&message).unwrap();
-        assert_eq!(decode_ecs_ir_message(&bytes).unwrap(), message);
+        let bytes = encode_replication_message(&message).unwrap();
+        assert_eq!(decode_replication_message(&bytes).unwrap(), message);
         for end in 0..bytes.len() {
-            assert!(decode_ecs_ir_message(&bytes[..end]).is_err());
+            assert!(decode_replication_message(&bytes[..end]).is_err());
         }
         let mut invalid = bytes.clone();
         invalid[8..16].fill(0);
-        assert!(decode_ecs_ir_message(&invalid).is_err());
+        assert!(decode_replication_message(&invalid).is_err());
         let mut trailing = bytes.clone();
         trailing.push(0);
-        assert!(decode_ecs_ir_message(&trailing).is_err());
+        assert!(decode_replication_message(&trailing).is_err());
     }
-    let mut bytes = encode_ecs_ir_message(&EcsIrMessage::ClockSample(sample(NonZeroU64::MIN))).unwrap();
+    let mut bytes = encode_replication_message(&ReplicationMessage::ClockSample(sample(NonZeroU64::MIN))).unwrap();
     bytes[32..40].fill(0);
-    assert!(decode_ecs_ir_message(&bytes).is_err());
+    assert!(decode_replication_message(&bytes).is_err());
 }
 
 #[test]

@@ -94,7 +94,7 @@ public sealed partial class NetSession
 #endif
             if (_standaloneHandle != 0)
             {
-                DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
+                DeactivateReplicationBridge(abandonIfWorldUnavailable: true);
                 try
                 {
                     DrainPendingForDispose();
@@ -189,7 +189,7 @@ public sealed partial class NetSession
 
             try
             {
-                DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
+                DeactivateReplicationBridge(abandonIfWorldUnavailable: true);
             }
             catch
             {
@@ -203,8 +203,8 @@ public sealed partial class NetSession
                     && !_isServer
                     && !_isClient
                     && _connections.Count == 0
-                    && !_ecsIrDeactivationPending
-                    && _ecsIrRole == EcsIrBridgeRole.Offline;
+                    && !_replicationDeactivationPending
+                    && _replicationRole == ReplicationBridgeRole.Offline;
             }
         }
         return false;
@@ -223,12 +223,12 @@ public sealed partial class NetSession
             lock (_registeredSendTypes)
                 _registeredSendTypes.Clear();
             ClearLocalDeliveries();
-            ClearPendingEcsIrInbound();
-            _ecsIrInbox = null;
-            _ecsIrMessageTypeId = 0;
-            _ecsIrRole = EcsIrBridgeRole.Offline;
-            _pendingEcsIrRole = null;
-            _ecsIrDeactivationPending = false;
+            ClearPendingReplicationInbound();
+            _replicationInbox = null;
+            _replicationMessageTypeId = 0;
+            _replicationRole = ReplicationBridgeRole.Offline;
+            _pendingReplicationRole = null;
+            _replicationDeactivationPending = false;
 
             lock (_stateLock)
             {

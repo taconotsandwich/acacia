@@ -9,9 +9,9 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports session control, raw messages, script RPCs, the ECS IR
-  replication bridge, network identity, interest, input acknowledgement,
-  clock, server start, the QUIC client starts and standalone sessions.
+- Exports session control, raw messages, script RPCs, the replication
+  bridge, network identity, interest, input acknowledgement, clock, server
+  start, the QUIC client starts and standalone sessions.
 - Checks arguments, translates `acacia-net` errors to status codes, and
   copies values across the boundary. Holds no protocol, transport or
   replication logic; that lives in `acacia-net`.
@@ -22,7 +22,7 @@ Package: `acacia-networking`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | The `Ffi*` value types, `net_status`, `AUTHENTICATED_ABI`, `FfiJoinTicketValidator`, the `domain_ffi_exports!` table |
 | `session`, `messaging` | Stop, status, stats, bound endpoints, connections, disconnect; message registration, send, broadcast, the raw inbox |
-| `ecs_ir`, `identity`, `interest` | The replication bridge; entity lookup, ownership and peer readiness; interest tracking and subscriptions |
+| `replication`, `identity`, `interest` | The replication bridge; entity lookup, ownership and peer readiness; interest tracking and subscriptions |
 | `script_rpc`, `input`, `clock` | Managed RPC sends; input acknowledgement; `FfiNetworkTime` |
 | `server`, `authority`, `validator` | `acacia_net_server_start`; `start_authority`, shared by the server starts; `ManagedValidatorLease`, the managed join-ticket callback |
 | `quic`, `src/quic/client.rs` | QUIC server starts and the development identity; the QUIC client starts |

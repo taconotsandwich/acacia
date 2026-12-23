@@ -8,8 +8,8 @@ use acacia_ecs::World;
 
 use crate::core::{clock::Instant, net::ConnectionId};
 
-use super::ecs_ir_wire::EcsIrClockSample;
-use super::{EcsIrReplicationStatus, ReplicationBridgeSession};
+use super::wire::ClockSample;
+use super::{ReplicationBridgeSession, ReplicationStatus};
 use crate::core::net::SessionRole;
 
 const PROBE_INTERVAL: Duration = Duration::from_secs(1);
@@ -33,7 +33,7 @@ impl NetworkTime {
 }
 
 struct Sample {
-    wire: EcsIrClockSample,
+    wire: ClockSample,
     received: Instant,
     round_trip: Duration,
 }
@@ -79,7 +79,7 @@ impl NetworkClock {
         Some(nonce)
     }
 
-    pub(crate) fn receive(&mut self, peer: ConnectionId, wire: EcsIrClockSample, now: Instant) {
+    pub(crate) fn receive(&mut self, peer: ConnectionId, wire: ClockSample, now: Instant) {
         let Some(state) = self.peers.get_mut(&peer) else {
             return;
         };
@@ -125,10 +125,10 @@ impl NetworkClock {
     }
 }
 
-pub(crate) fn authority_sample(time: &Time, nonce: NonZeroU64) -> Option<EcsIrClockSample> {
+pub(crate) fn authority_sample(time: &Time, nonce: NonZeroU64) -> Option<ClockSample> {
     let elapsed = Duration::try_from_secs_f64(time.fixed_elapsed_time()).ok()?;
     let step = Duration::try_from_secs_f64(f64::from(time.fixed_delta_time())).ok()?;
-    Some(EcsIrClockSample {
+    Some(ClockSample {
         nonce,
         tick: time.fixed_tick_count(),
         elapsed_nanos: u64::try_from(elapsed.as_nanos()).ok()?,
@@ -139,7 +139,7 @@ pub(crate) fn authority_sample(time: &Time, nonce: NonZeroU64) -> Option<EcsIrCl
 pub fn network_time(world: &World, peer: ConnectionId) -> Option<NetworkTime> {
     read_network_time(
         world.get_resource::<ReplicationBridgeSession>().as_deref()?,
-        world.get_resource::<EcsIrReplicationStatus>().as_deref(),
+        world.get_resource::<ReplicationStatus>().as_deref(),
         world.get_resource::<NetworkClock>().as_deref(),
         world.get_resource::<Time>().as_deref(),
         peer,
@@ -148,7 +148,7 @@ pub fn network_time(world: &World, peer: ConnectionId) -> Option<NetworkTime> {
 
 pub(crate) fn read_network_time(
     bridge: &ReplicationBridgeSession,
-    status: Option<&EcsIrReplicationStatus>,
+    status: Option<&ReplicationStatus>,
     clock: Option<&NetworkClock>,
     local: Option<&Time>,
     peer: ConnectionId,

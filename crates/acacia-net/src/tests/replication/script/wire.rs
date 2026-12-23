@@ -1,4 +1,4 @@
-use super::super::super::ecs_ir_wire::{EcsIrInputAck, EcsIrScriptKey, EcsIrSnapshotBatch, EcsIrWireError};
+use super::super::super::wire::{InputAck, NetworkScriptKey, ReplicationWireError, SnapshotBatch};
 use super::references::{reference_catalog, reference_snapshot};
 use super::*;
 use crate::core::net::ConnectionId;
@@ -463,11 +463,11 @@ fn crossed_catalog() -> ScriptReplicationCatalog {
     discover_script_replication_catalog(&FieldMapResource::from_entries(entries.to_vec()), &types).unwrap()
 }
 
-fn key(entity: u64, script_type_id: u64) -> EcsIrScriptKey {
-    EcsIrScriptKey::new(NetworkEntityId::new(entity).unwrap(), script_type_id).unwrap()
+fn key(entity: u64, script_type_id: u64) -> NetworkScriptKey {
+    NetworkScriptKey::new(NetworkEntityId::new(entity).unwrap(), script_type_id).unwrap()
 }
 
-fn encoded_script(catalog: &ScriptReplicationCatalog, key: EcsIrScriptKey) -> Vec<u8> {
+fn encoded_script(catalog: &ScriptReplicationCatalog, key: NetworkScriptKey) -> Vec<u8> {
     let mut dynamic = DynamicScriptFields::default();
     let name = DynamicFieldValue::binary(string_payload("Acacia"));
     dynamic.set(key.script_type_id(), "Name".to_owned(), name);
@@ -483,12 +483,12 @@ fn encoded_script(catalog: &ScriptReplicationCatalog, key: EcsIrScriptKey) -> Ve
     encode_script_snapshot(catalog, &snapshot).unwrap()
 }
 
-fn batch(removals: Vec<EcsIrScriptKey>, scripts: Vec<Vec<u8>>) -> EcsIrSnapshotBatch {
-    EcsIrSnapshotBatch::new(NonZeroU64::MIN, Default::default(), vec![], vec![], removals, scripts).unwrap()
+fn batch(removals: Vec<NetworkScriptKey>, scripts: Vec<Vec<u8>>) -> SnapshotBatch {
+    SnapshotBatch::new(NonZeroU64::MIN, Default::default(), vec![], vec![], removals, scripts).unwrap()
 }
 
-fn ack(key: EcsIrScriptKey) -> EcsIrInputAck {
-    EcsIrInputAck::new(key, ConnectionId(3), InputSeq(key.script_type_id() as u32)).unwrap()
+fn ack(key: NetworkScriptKey) -> InputAck {
+    InputAck::new(key, ConnectionId(3), InputSeq(key.script_type_id() as u32)).unwrap()
 }
 
 #[test]
@@ -562,7 +562,7 @@ fn an_acknowledgment_without_its_script_is_refused_on_both_sides() {
     let catalog = crossed_catalog();
     let script = encoded_script(&catalog, key(1, FIRST));
     let refused = Some(ScriptReplicationError::InvalidMetadata(
-        EcsIrWireError::InvalidInputAck.to_string(),
+        ReplicationWireError::InvalidInputAck.to_string(),
     ));
     let acknowledged = |key| {
         batch(vec![], vec![script.clone()])

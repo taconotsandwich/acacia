@@ -1543,9 +1543,9 @@
     <Compile Include="Networking/NetworkLaunch.cs" />
     <Compile Include="Networking/NetPump.cs" />
     <Compile Include="Networking/NetStatus.cs" />
-    <Compile Include="Networking/EcsIrBridgeRole.cs" />
-    <Compile Include="Networking/IEcsIrBridge.cs" />
-    <Compile Include="Networking/NativeEcsIrBridge.cs" />
+    <Compile Include="Networking/ReplicationBridgeRole.cs" />
+    <Compile Include="Networking/IReplicationBridge.cs" />
+    <Compile Include="Networking/NativeReplicationBridge.cs" />
     <Compile Include="Networking/NetSession.cs" />
     <Compile Include="Networking/FfiScriptRpcRequest.cs" />
     <Compile Include="Networking/RpcContext.cs" />

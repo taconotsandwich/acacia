@@ -2729,26 +2729,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
         fn acacia_net_disconnect();
         #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_disconnect_complete();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_disconnect_lease();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_message_type_id();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_outbound_complete();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_outbound_lease();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_outbound_next_len();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_peer_connected();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_peer_disconnected();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_push_inbound();
-        #[cfg(feature = "acacia-networking")]
-        fn acacia_net_ecs_ir_set_session();
-        #[cfg(feature = "acacia-networking")]
         fn acacia_net_entity_find();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_entity_identity();
@@ -2792,6 +2772,26 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_net_register_recv();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
         fn acacia_net_register_send();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_disconnect_complete();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_disconnect_lease();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_message_type_id();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_outbound_complete();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_outbound_lease();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_outbound_next_len();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_peer_connected();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_peer_disconnected();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_push_inbound();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_replication_set_session();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_script_rpc_send();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
@@ -7007,26 +7007,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
     black_box(acacia_net_disconnect as *const () as usize);
     #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_disconnect_complete as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_disconnect_lease as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_message_type_id as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_outbound_complete as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_outbound_lease as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_outbound_next_len as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_peer_connected as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_peer_disconnected as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_push_inbound as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
-    black_box(acacia_net_ecs_ir_set_session as *const () as usize);
-    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_entity_find as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_entity_identity as *const () as usize);
@@ -7070,6 +7050,26 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_register_recv as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
     black_box(acacia_net_register_send as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_disconnect_complete as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_disconnect_lease as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_message_type_id as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_outbound_complete as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_outbound_lease as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_outbound_next_len as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_peer_connected as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_peer_disconnected as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_push_inbound as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_replication_set_session as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_script_rpc_send as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]

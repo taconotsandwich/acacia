@@ -25,7 +25,7 @@ public sealed partial class NetSession : IDisposable
     // -----------------------------------------------------------------------
 
     private readonly bool _allowsNativeQuic;
-    private readonly IEcsIrBridge? _ecsIrBridge;
+    private readonly IReplicationBridge? _replicationBridge;
     private bool _disposed;
 
     private bool _isServer;
@@ -73,14 +73,14 @@ public sealed partial class NetSession : IDisposable
     // order each tick.
     private readonly Dictionary<ulong, RawInbox> _inboxes = new();
     private readonly Dictionary<ulong, ChannelKind> _registeredSendTypes = new();
-    private EcsIrBridgeRole _ecsIrRole;
-    private EcsIrBridgeRole? _pendingEcsIrRole;
-    private bool _ecsIrDeactivationPending;
-    private ulong _ecsIrMessageTypeId;
-    private RawInbox? _ecsIrInbox;
-    private PendingEcsIrInbound? _pendingEcsIrInbound;
+    private ReplicationBridgeRole _replicationRole;
+    private ReplicationBridgeRole? _pendingReplicationRole;
+    private bool _replicationDeactivationPending;
+    private ulong _replicationMessageTypeId;
+    private RawInbox? _replicationInbox;
+    private PendingReplicationInbound? _pendingReplicationInbound;
 
-    internal const int MaxEcsIrOutboundBatchesPerPump = 1024;
+    internal const int MaxReplicationOutboundBatchesPerPump = 1024;
 
     internal const int MaxLocalDeliveryCount = 1024;
     internal const int MaxLocalDeliveryBytes = NetworkPayloadLimits.MaxApplicationPayloadBytes;
@@ -177,7 +177,7 @@ public sealed partial class NetSession : IDisposable
         : this(
             CreateInitialBackend(allowsNativeQuic),
             allowsNativeQuic,
-            allowsNativeQuic ? NativeEcsIrBridge.Instance : null
+            allowsNativeQuic ? NativeReplicationBridge.Instance : null
         ) { }
 
     private static INetBackend CreateInitialBackend(bool allowsNativeQuic)
@@ -189,12 +189,16 @@ public sealed partial class NetSession : IDisposable
 #endif
     }
 
-    internal NetSession(INetBackend backend, bool allowsNativeQuic = false, IEcsIrBridge? ecsIrBridge = null)
+    internal NetSession(
+        INetBackend backend,
+        bool allowsNativeQuic = false,
+        IReplicationBridge? replicationBridge = null
+    )
     {
         ArgumentNullException.ThrowIfNull(backend);
         _allowsNativeQuic = allowsNativeQuic;
         _backend = backend;
-        _ecsIrBridge = ecsIrBridge;
+        _replicationBridge = replicationBridge;
     }
 
     /// <summary>

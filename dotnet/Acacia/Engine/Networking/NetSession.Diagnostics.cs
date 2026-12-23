@@ -355,7 +355,7 @@ public sealed partial class NetSession
     {
         if (!_backendActive && _standaloneHandle == 0)
             return;
-        TryActivatePendingEcsIrBridge();
+        TryActivatePendingReplicationBridge();
         if (_backend is IManagedNetEventSource managedEvents)
         {
             Span<NetLifecycleEvent> small = _managedDrainBuffer;
@@ -376,7 +376,7 @@ public sealed partial class NetSession
     {
         if (!_backendActive && _standaloneHandle == 0)
             return;
-        DrainEcsIrInbound();
+        DrainReplicationInbound();
         // The inbox dispatch list can change while we iterate (e.g. a
         // handler subscribing another type), so snapshot first.
         RawInbox[] snapshot;
@@ -398,6 +398,6 @@ public sealed partial class NetSession
             inbox.DrainAndDispatch();
         }
         DrainLocalDeliveries();
-        PumpEcsIrOutbound();
+        PumpReplicationOutbound();
     }
 }

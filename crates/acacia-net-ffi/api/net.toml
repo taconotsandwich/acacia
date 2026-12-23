@@ -297,35 +297,35 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_net_ecs_ir_message_type_id"
+name = "acacia_net_replication_message_type_id"
 returns = "u64"
 library = "acacia_net_world"
 targets = "all"
 params = []
 
 [[functions]]
-name = "acacia_net_ecs_ir_set_session"
+name = "acacia_net_replication_set_session"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"
 params = [{ name = "role", type = "u8" }]
 
 [[functions]]
-name = "acacia_net_ecs_ir_peer_connected"
+name = "acacia_net_replication_peer_connected"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"
 params = [{ name = "peer", type = "u64" }, { name = "local_client", type = "u64" }]
 
 [[functions]]
-name = "acacia_net_ecs_ir_peer_disconnected"
+name = "acacia_net_replication_peer_disconnected"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"
 params = [{ name = "peer", type = "u64" }]
 
 [[functions]]
-name = "acacia_net_ecs_ir_disconnect_lease"
+name = "acacia_net_replication_disconnect_lease"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"
@@ -334,7 +334,7 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_net_ecs_ir_disconnect_complete"
+name = "acacia_net_replication_disconnect_complete"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"
@@ -344,7 +344,7 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_net_ecs_ir_push_inbound"
+name = "acacia_net_replication_push_inbound"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"
@@ -355,14 +355,14 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_net_ecs_ir_outbound_next_len"
+name = "acacia_net_replication_outbound_next_len"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"
 params = [{ name = "out_len", type = "*mut i32", web_single_value = true }]
 
 [[functions]]
-name = "acacia_net_ecs_ir_outbound_lease"
+name = "acacia_net_replication_outbound_lease"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"
@@ -373,7 +373,7 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_net_ecs_ir_outbound_complete"
+name = "acacia_net_replication_outbound_complete"
 returns = "u32"
 library = "acacia_net_world"
 targets = "all"

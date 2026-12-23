@@ -47,12 +47,12 @@ mod input;
 pub use input::{FfiNetworkInputAck, acacia_net_acknowledge_input, acacia_net_input_ack};
 mod clock;
 pub use clock::{FfiNetworkTime, acacia_net_time};
-mod ecs_ir;
 mod identity;
 mod interest;
 mod messaging;
 #[cfg(feature = "quic")]
 mod quic;
+mod replication;
 mod script_rpc;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod server;
@@ -66,12 +66,6 @@ mod validator;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub use server::{FfiServerListener, acacia_net_server_start};
 
-pub use ecs_ir::{
-    acacia_net_ecs_ir_disconnect_complete, acacia_net_ecs_ir_disconnect_lease, acacia_net_ecs_ir_message_type_id,
-    acacia_net_ecs_ir_outbound_complete, acacia_net_ecs_ir_outbound_lease, acacia_net_ecs_ir_outbound_next_len,
-    acacia_net_ecs_ir_peer_connected, acacia_net_ecs_ir_peer_disconnected, acacia_net_ecs_ir_push_inbound,
-    acacia_net_ecs_ir_set_session,
-};
 pub use identity::{
     FfiNetworkIdentity, acacia_net_entity_find, acacia_net_entity_identity, acacia_net_entity_set_owner,
     acacia_net_peer_disconnect, acacia_net_peer_ready,
@@ -88,6 +82,13 @@ pub use quic::{
     acacia_net_quic_connect_custom_roots_authenticated, acacia_net_quic_connect_pinned_certificate_authenticated,
     acacia_net_quic_connect_webpki_authenticated, acacia_net_quic_generate_local_development_identity,
     acacia_net_quic_host_authenticated, acacia_net_quic_listen_authenticated,
+};
+pub use replication::{
+    acacia_net_replication_disconnect_complete, acacia_net_replication_disconnect_lease,
+    acacia_net_replication_message_type_id, acacia_net_replication_outbound_complete,
+    acacia_net_replication_outbound_lease, acacia_net_replication_outbound_next_len,
+    acacia_net_replication_peer_connected, acacia_net_replication_peer_disconnected,
+    acacia_net_replication_push_inbound, acacia_net_replication_set_session,
 };
 pub use session::{
     acacia_net_authenticated_abi, acacia_net_authenticated_identity, acacia_net_bound_endpoints,
@@ -126,16 +127,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_net_broadcast_bytes,
         acacia_net_connections,
         acacia_net_disconnect,
-        acacia_net_ecs_ir_disconnect_complete,
-        acacia_net_ecs_ir_disconnect_lease,
-        acacia_net_ecs_ir_message_type_id,
-        acacia_net_ecs_ir_outbound_complete,
-        acacia_net_ecs_ir_outbound_lease,
-        acacia_net_ecs_ir_outbound_next_len,
-        acacia_net_ecs_ir_peer_connected,
-        acacia_net_ecs_ir_peer_disconnected,
-        acacia_net_ecs_ir_push_inbound,
-        acacia_net_ecs_ir_set_session,
         acacia_net_entity_find,
         acacia_net_entity_identity,
         acacia_net_entity_set_owner,
@@ -163,6 +154,16 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_net_quic_generate_local_development_identity,
         acacia_net_register_recv,
         acacia_net_register_send,
+        acacia_net_replication_disconnect_complete,
+        acacia_net_replication_disconnect_lease,
+        acacia_net_replication_message_type_id,
+        acacia_net_replication_outbound_complete,
+        acacia_net_replication_outbound_lease,
+        acacia_net_replication_outbound_next_len,
+        acacia_net_replication_peer_connected,
+        acacia_net_replication_peer_disconnected,
+        acacia_net_replication_push_inbound,
+        acacia_net_replication_set_session,
         acacia_net_script_rpc_send,
         acacia_net_send_bytes,
         #[cfg(any(feature = "quic", feature = "websocket"))]

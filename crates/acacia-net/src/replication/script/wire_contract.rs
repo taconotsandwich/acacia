@@ -6,12 +6,12 @@ use acacia_script_fields::field_map::{
     FieldBlobEntry, FieldMapResource, element_fixed_size, reflection::canonical_script_layout_fingerprint,
 };
 
-use super::super::ecs_ir_ownership::EcsIrEntityOwner;
-use super::super::ecs_ir_wire::{
-    EcsIrInputAck, EcsIrNode, EcsIrScriptKey, EcsIrSnapshotBatch, EcsIrSnapshotTime, EcsIrWireError,
-};
 use super::super::entity::NetworkEntityId;
+use super::super::ownership::NetworkEntityOwner;
 use super::super::schema::ScriptSchemaRow;
+use super::super::wire::{
+    InputAck, NetworkScriptKey, ReplicatedNode, ReplicationWireError, SnapshotBatch, SnapshotTime,
+};
 use super::snapshot::read_script_key;
 use super::{
     ScriptFieldSchema, ScriptRecordSchema, ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType,
@@ -43,10 +43,10 @@ pub(super) struct WireContracts {
 /// A received batch in local identities. Its scripts are decoded beside it, in
 /// the order of `script_keys`.
 pub(crate) struct LocalSnapshotBatch<'a> {
-    network: &'a EcsIrSnapshotBatch,
-    removed_scripts: Vec<EcsIrScriptKey>,
-    input_acks: Vec<EcsIrInputAck>,
-    script_keys: Vec<EcsIrScriptKey>,
+    network: &'a SnapshotBatch,
+    removed_scripts: Vec<NetworkScriptKey>,
+    input_acks: Vec<InputAck>,
+    script_keys: Vec<NetworkScriptKey>,
 }
 
 impl LocalSnapshotBatch<'_> {
@@ -54,7 +54,7 @@ impl LocalSnapshotBatch<'_> {
         self.network.sequence()
     }
 
-    pub(crate) const fn time(&self) -> EcsIrSnapshotTime {
+    pub(crate) const fn time(&self) -> SnapshotTime {
         self.network.time()
     }
 
@@ -66,24 +66,24 @@ impl LocalSnapshotBatch<'_> {
         self.network.despawns()
     }
 
-    pub(crate) fn owners(&self) -> &[EcsIrEntityOwner] {
+    pub(crate) fn owners(&self) -> &[NetworkEntityOwner] {
         self.network.owners()
     }
 
-    pub(crate) fn nodes(&self) -> &[EcsIrNode] {
+    pub(crate) fn nodes(&self) -> &[ReplicatedNode] {
         self.network.nodes()
     }
 
-    pub(crate) fn removed_scripts(&self) -> &[EcsIrScriptKey] {
+    pub(crate) fn removed_scripts(&self) -> &[NetworkScriptKey] {
         &self.removed_scripts
     }
 
-    pub(crate) fn input_acks(&self) -> &[EcsIrInputAck] {
+    pub(crate) fn input_acks(&self) -> &[InputAck] {
         &self.input_acks
     }
 
     /// The scripts the batch holds state for, sorted.
-    pub(crate) fn script_keys(&self) -> &[EcsIrScriptKey] {
+    pub(crate) fn script_keys(&self) -> &[NetworkScriptKey] {
         &self.script_keys
     }
 }
@@ -220,16 +220,13 @@ impl ScriptReplicationCatalog {
 
     /// Puts a batch of local identities into the order and the identities of
     /// the agreed schema. The scripts already name their types by it.
-    pub fn encode_network_batch(
-        &self,
-        batch: &EcsIrSnapshotBatch,
-    ) -> Result<EcsIrSnapshotBatch, ScriptReplicationError> {
+    pub fn encode_network_batch(&self, batch: &SnapshotBatch) -> Result<SnapshotBatch, ScriptReplicationError> {
         let mut keys = Vec::with_capacity(batch.scripts().len());
         let mut scripts = Vec::with_capacity(batch.scripts().len());
         for (index, bytes) in batch.scripts().iter().enumerate() {
             let network_key = read_script_key(bytes)?;
             let (entity, position) = network_key;
-            let key = EcsIrScriptKey::new(entity, self.wire.local_type_at(position)?).map_err(invalid)?;
+            let key = NetworkScriptKey::new(entity, self.wire.local_type_at(position)?).map_err(invalid)?;
             if keys.last().is_some_and(|previous| *previous >= key) {
                 return Err(ScriptReplicationError::NonCanonicalSnapshotOrder { index });
             }
@@ -239,7 +236,7 @@ impl ScriptReplicationCatalog {
         check_input_acks(batch.input_acks(), &keys)?;
         scripts.sort_unstable_by_key(|(key, _)| *key);
         let (removals, input_acks) = map_keys(batch, |local_type| self.network_type_id(local_type))?;
-        EcsIrSnapshotBatch::new(
+        SnapshotBatch::new(
             batch.sequence(),
             batch.time(),
             batch.spawns().to_vec(),
@@ -257,7 +254,7 @@ impl ScriptReplicationCatalog {
     /// scripts, each of a known type and with the fields its sender marked.
     pub(crate) fn decode_network_batch<'a>(
         &self,
-        batch: &'a EcsIrSnapshotBatch,
+        batch: &'a SnapshotBatch,
     ) -> Result<(LocalSnapshotBatch<'a>, Vec<ScriptSnapshot>), ScriptReplicationError> {
         let mut scripts = Vec::with_capacity(batch.scripts().len());
         let mut previous = None;
@@ -272,7 +269,7 @@ impl ScriptReplicationCatalog {
         scripts.sort_unstable_by_key(|script| (script.entity(), script.script_type_id()));
         let script_keys = scripts
             .iter()
-            .map(|script| EcsIrScriptKey::new(script.entity(), script.script_type_id()).map_err(invalid))
+            .map(|script| NetworkScriptKey::new(script.entity(), script.script_type_id()).map_err(invalid))
             .collect::<Result<Vec<_>, _>>()?;
         let (removed_scripts, input_acks) = map_keys(batch, |network_type| self.local_script_type_id(network_type))?;
         check_input_acks(&input_acks, &script_keys)?;
@@ -287,9 +284,9 @@ impl ScriptReplicationCatalog {
 }
 
 /// Refuses an acknowledgment of a script that is not among the sorted `keys`.
-fn check_input_acks(acks: &[EcsIrInputAck], keys: &[EcsIrScriptKey]) -> Result<(), ScriptReplicationError> {
+fn check_input_acks(acks: &[InputAck], keys: &[NetworkScriptKey]) -> Result<(), ScriptReplicationError> {
     if acks.iter().any(|ack| keys.binary_search(&ack.key()).is_err()) {
-        return Err(invalid(EcsIrWireError::InvalidInputAck));
+        return Err(invalid(ReplicationWireError::InvalidInputAck));
     }
     Ok(())
 }
@@ -297,14 +294,14 @@ fn check_input_acks(acks: &[EcsIrInputAck], keys: &[EcsIrScriptKey]) -> Result<(
 /// The removals and the acknowledgments of `batch`, their types mapped and
 /// sorted again.
 fn map_keys(
-    batch: &EcsIrSnapshotBatch,
+    batch: &SnapshotBatch,
     map_type: impl Fn(u64) -> Option<u64>,
-) -> Result<(Vec<EcsIrScriptKey>, Vec<EcsIrInputAck>), ScriptReplicationError> {
-    let map_key = |key: EcsIrScriptKey| {
+) -> Result<(Vec<NetworkScriptKey>, Vec<InputAck>), ScriptReplicationError> {
+    let map_key = |key: NetworkScriptKey| {
         let type_id = map_type(key.script_type_id()).ok_or(ScriptReplicationError::UnknownScriptSchema {
             script_type_id: key.script_type_id(),
         })?;
-        EcsIrScriptKey::new(key.entity(), type_id).map_err(invalid)
+        NetworkScriptKey::new(key.entity(), type_id).map_err(invalid)
     };
     let mut removals = batch
         .removed_scripts()
@@ -315,7 +312,7 @@ fn map_keys(
     let mut input_acks = batch
         .input_acks()
         .iter()
-        .map(|ack| EcsIrInputAck::new(map_key(ack.key())?, ack.owner(), ack.sequence()).map_err(invalid))
+        .map(|ack| InputAck::new(map_key(ack.key())?, ack.owner(), ack.sequence()).map_err(invalid))
         .collect::<Result<Vec<_>, _>>()?;
     input_acks.sort_unstable_by_key(|ack| ack.key());
     Ok((removals, input_acks))
