@@ -50,6 +50,8 @@ mod skin;
 pub mod slot_map;
 mod sphere;
 mod triangle;
+#[cfg(feature = "std")]
+mod worker_pool;
 
 pub use aabb3d::Aabb3D;
 pub use acacia_reflect::component;
@@ -102,6 +104,8 @@ pub use skin::SkinInfluence;
 pub use slot_map::SlotTable;
 pub use sphere::Sphere;
 pub use triangle::Triangle;
+#[cfg(feature = "std")]
+pub use worker_pool::{JobHandle, JobPanicked, WorkerPool};
 
 pub use __private::set_fresh_id_seed;
 
