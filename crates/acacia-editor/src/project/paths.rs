@@ -67,7 +67,7 @@ pub(super) fn apply_asset_file_moves(moves: impl IntoIterator<Item = AssetFileMo
     Ok(())
 }
 
-fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
+pub(super) fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
     for file_move in completed.iter().rev() {
         let _ = std::fs::rename(&file_move.to, &file_move.from);
     }

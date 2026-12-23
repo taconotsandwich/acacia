@@ -7,7 +7,7 @@ use acacia_import::ProjectImportService;
 use crate::{EditorHistoryReplay, EditorTransactionId};
 
 use super::EditorProjectError;
-use super::paths::{apply_asset_file_moves, write_project_file_atomically};
+use super::paths::{apply_asset_file_moves, rollback_asset_file_moves, write_project_file_atomically};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetFilesystemOperation {
@@ -89,36 +89,69 @@ impl AssetFilesystemOperation {
     }
 
     pub fn undo(&self, import_service: &ProjectImportService) -> Result<EditorHistoryReplay, EditorProjectError> {
-        self.validate_import_service(import_service)?;
-        self.require_rewrite_sources(true)?;
-        let activation = import_service
-            .prepare_generation_activation(&self.after_generation_sha256, &self.before_generation_sha256)?;
-        let head_path = activation.head_path();
-        apply_asset_file_moves(self.moves.iter().rev().cloned().map(AssetFileMove::reversed))?;
-        for rewrite in &self.rewrites {
-            let file = self.rewrite_undo_path(&rewrite.file);
-            if let Some(bytes) = &rewrite.before_bytes {
-                write_project_file_atomically(&file, bytes)?;
-            } else {
-                std::fs::remove_file(&file)?;
-            }
-        }
-        activation.commit()?;
-        Ok(self.replay_metadata(true, head_path))
+        self.replay(import_service, true)
     }
 
     pub fn redo(&self, import_service: &ProjectImportService) -> Result<EditorHistoryReplay, EditorProjectError> {
+        self.replay(import_service, false)
+    }
+
+    /// Replay the operation in one direction as a whole. When a move, a
+    /// write or the import generation's activation fails, every file the
+    /// replay already moved or wrote goes back to what it held, so the
+    /// project stays as it was and the replay can run again once the cause
+    /// is gone.
+    fn replay(
+        &self,
+        import_service: &ProjectImportService,
+        undo: bool,
+    ) -> Result<EditorHistoryReplay, EditorProjectError> {
         self.validate_import_service(import_service)?;
-        self.require_rewrite_sources(false)?;
-        let activation = import_service
-            .prepare_generation_activation(&self.before_generation_sha256, &self.after_generation_sha256)?;
+        self.require_rewrite_sources(undo)?;
+        let (from_generation, to_generation) = if undo {
+            (&self.after_generation_sha256, &self.before_generation_sha256)
+        } else {
+            (&self.before_generation_sha256, &self.after_generation_sha256)
+        };
+        let activation = import_service.prepare_generation_activation(from_generation, to_generation)?;
         let head_path = activation.head_path();
-        apply_asset_file_moves(self.moves.iter().cloned())?;
-        for rewrite in &self.rewrites {
-            write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
+        let moves: Vec<AssetFileMove> = if undo {
+            self.moves.iter().rev().cloned().map(AssetFileMove::reversed).collect()
+        } else {
+            self.moves.clone()
+        };
+        apply_asset_file_moves(moves.iter().cloned())?;
+        let mut written = Vec::with_capacity(self.rewrites.len());
+        let replayed = self
+            .rewrites
+            .iter()
+            .try_for_each(|rewrite| -> Result<(), EditorProjectError> {
+                let (file, contents, held) = if undo {
+                    (
+                        self.rewrite_undo_path(&rewrite.file),
+                        rewrite.before_bytes.as_deref(),
+                        Some(rewrite.after_bytes.as_slice()),
+                    )
+                } else {
+                    (
+                        rewrite.file.clone(),
+                        Some(rewrite.after_bytes.as_slice()),
+                        rewrite.before_bytes.as_deref(),
+                    )
+                };
+                set_project_file(&file, contents)?;
+                written.push((file, held));
+                Ok(())
+            })
+            .and_then(|()| activation.commit().map(drop).map_err(EditorProjectError::from));
+        if let Err(error) = replayed {
+            for (file, held) in written.iter().rev() {
+                let _ = set_project_file(file, *held);
+            }
+            rollback_asset_file_moves(&moves);
+            return Err(error);
         }
-        activation.commit()?;
-        Ok(self.replay_metadata(false, head_path))
+        Ok(self.replay_metadata(undo, head_path))
     }
 
     /// Refuse a replay before it moves or writes anything when a file it
@@ -177,6 +210,14 @@ impl AssetFilesystemOperation {
             .find(|file_move| file_move.to == path)
             .map(|file_move| file_move.from.clone())
             .unwrap_or_else(|| path.to_path_buf())
+    }
+}
+
+/// Leave `file` holding `contents`, or remove it for `None`.
+fn set_project_file(file: &std::path::Path, contents: Option<&[u8]>) -> Result<(), EditorProjectError> {
+    match contents {
+        Some(bytes) => write_project_file_atomically(file, bytes),
+        None => Ok(std::fs::remove_file(file)?),
     }
 }
 
