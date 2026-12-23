@@ -394,7 +394,7 @@ public class TransformFrameCacheTests
             Assert.True(TransformFrameCache.TryQueueLocal3D(entity, pose));
             TransformFrameCache.StoreWorld3D(child, pose);
             Assert.True(TransformFrameCache.TryReadWorld3D(child, out _));
-            TransformFrameCache.CommitPendingWritesForTeleport();
+            TransformFrameCache.CommitPendingWrites();
             Assert.Equal([1f, 2f], flushes);
             Assert.Equal(0, TransformFrameCache.PendingLocal3DWriteCountForTests);
             Assert.Equal(0, TransformFrameCache.PendingPhaseLocal3DWriteCountForTests);
@@ -416,6 +416,97 @@ public class TransformFrameCacheTests
             TransformFrameCache.End();
             TransformFrameCache.EndPhase();
             Assert.Equal([1f, 2f, 11f], flushes);
+        }
+        finally
+        {
+            TransformFrameCache.FlushOverrideForTests = null;
+            TransformFrameCache.Discard();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WorldPoseReadCommitsTheCallbacksOwnWritesOnce(bool insidePhase)
+    {
+        var entity = new Entity(0x0000000100000A00UL);
+        var pose2D = new FfiTransform2D
+        {
+            Position = new Vec2 { X = 3f, Y = 8f },
+            Scale = new Vec2 { X = 1f, Y = 1f },
+        };
+        var pose3D = new FfiTransform3D
+        {
+            Position = new Vec3 { X = 5f },
+            Rotation = new Quat { W = 1f },
+            Scale = new Vec3
+            {
+                X = 1f,
+                Y = 1f,
+                Z = 1f,
+            },
+        };
+        var flushes = new List<string>();
+        TransformFrameCache.FlushOverrideForTests = (local2D, local3D) =>
+        {
+            foreach (var value in local2D.Values)
+                flushes.Add($"2D {value.Position.X}");
+            foreach (var value in local3D.Values)
+                flushes.Add($"3D {value.Position.X}");
+        };
+        try
+        {
+            if (insidePhase)
+                TransformFrameCache.BeginPhase();
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, pose2D));
+            Assert.False(TransformFrameCache.TryReadWorld2D(entity, out _));
+            Assert.Equal(["2D 3"], flushes);
+
+            Assert.True(TransformFrameCache.TryQueueLocal3D(entity, pose3D));
+            Assert.False(TransformFrameCache.TryReadWorld3D(entity, out _));
+            Assert.Equal(["2D 3", "3D 5"], flushes);
+            TransformFrameCache.End();
+
+            if (insidePhase)
+            {
+                TransformFrameCache.Begin();
+                Assert.True(TransformFrameCache.TryReadLocal2D(entity, out var visible2D));
+                Assert.Equal(3f, visible2D.Position.X);
+                Assert.True(TransformFrameCache.TryReadLocal3D(entity, out var visible3D));
+                Assert.Equal(5f, visible3D.Position.X);
+                TransformFrameCache.End();
+                TransformFrameCache.EndPhase();
+            }
+            Assert.Equal(["2D 3", "3D 5"], flushes);
+        }
+        finally
+        {
+            TransformFrameCache.FlushOverrideForTests = null;
+            TransformFrameCache.Discard();
+        }
+    }
+
+    [Fact]
+    public void LocalWriteForgetsTheWorldPosesOfItsDimension()
+    {
+        var moved = new Entity(0x0000000100000A10UL);
+        var child = new Entity(0x0000000100000A20UL);
+        var pose2D = new FfiTransform2D { Position = new Vec2 { X = 1f } };
+        var pose3D = new FfiTransform3D { Position = new Vec3 { X = 1f } };
+        TransformFrameCache.FlushOverrideForTests = static (_, _) => { };
+        try
+        {
+            TransformFrameCache.Begin();
+            TransformFrameCache.StoreWorld2D(child, pose2D);
+            TransformFrameCache.StoreWorld3D(child, pose3D);
+
+            Assert.True(TransformFrameCache.TryQueueLocal2D(moved, pose2D));
+            Assert.False(TransformFrameCache.TryReadWorld2D(child, out _));
+            Assert.True(TransformFrameCache.TryReadWorld3D(child, out _));
+
+            Assert.True(TransformFrameCache.TryQueueLocal3D(moved, pose3D));
+            Assert.False(TransformFrameCache.TryReadWorld3D(child, out _));
         }
         finally
         {

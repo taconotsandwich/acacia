@@ -128,6 +128,10 @@ include!("script_lifecycle/node_reparent.rs");
 #[path = "script_lifecycle/teleport.rs"]
 mod teleport;
 
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[path = "script_lifecycle/world_pose.rs"]
+mod world_pose;
+
 #[test]
 fn missing_bootstrap_export_initialize_project_assembly_leaves_world_invariant() {
     use acacia_script_cs::ffi::world_ptr::enter_world;

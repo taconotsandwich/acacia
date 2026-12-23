@@ -135,7 +135,7 @@ public sealed partial class Transform3D : Component3D
     )
     {
         EnsureAlive();
-        TransformFrameCache.CommitPendingWritesForTeleport();
+        TransformFrameCache.CommitPendingWrites();
         unsafe
         {
             var transform = ToFfiTransform(position, rotation, scale);
@@ -160,7 +160,7 @@ public sealed partial class Transform3D : Component3D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiPositions = ArrayPool<Vec3>.Shared.Rent(count);
@@ -257,7 +257,7 @@ public sealed partial class Transform3D : Component3D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiPositions = ArrayPool<Vec3>.Shared.Rent(count);
@@ -308,7 +308,7 @@ public sealed partial class Transform3D : Component3D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiRotations = ArrayPool<Quat>.Shared.Rent(count);
@@ -401,7 +401,7 @@ public sealed partial class Transform3D : Component3D
         if (count == 0)
             return;
 
-        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+        TransformFrameCache.CommitPendingWrites();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiTransforms = ArrayPool<FfiTransform3D>.Shared.Rent(count);
