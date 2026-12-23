@@ -1,18 +1,29 @@
 //! Runtime inspection provider for networking (`"acacia.net"` domain).
+//!
+//! A capture reports the session and its connections. A command changes the
+//! link conditions that the session simulates. What it set lasts as long as the
+//! session's generation: a session that starts again reads its launch values.
 
-use acacia_binary::typed_payload;
+use std::net::SocketAddr;
+
+use acacia_binary::{BinaryError, typed_payload};
 use acacia_ecs::World;
-use acacia_inspection::{InspectionProvider, InspectionRecord, identity};
+use acacia_inspection::{InspectionProvider, InspectionProviderError, InspectionRecord, identity};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::core::net::{NetSession, NetStats, SessionRole, SessionState};
+use crate::core::net::{ConnectionId, NetSession, NetStats, SessionRole, SessionState};
+use crate::core::runtime::ConnectionRecord;
+use crate::core::transport::endpoint::NetworkTransportKind;
 
 /// Inspection domain registered for networking runtime statistics.
 pub const NET_INSPECTION_DOMAIN: &str = "acacia.net";
 
 /// Typed-payload schema tag for [`NetInspection`].
 pub const NET_INSPECTION_PAYLOAD: &str = "acacia.net.inspection.summary";
+
+/// Typed-payload schema tag for [`NetInspectionCommand`].
+pub const NET_INSPECTION_COMMAND_PAYLOAD: &str = "acacia.net.inspection.command";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NetSessionRoleSnapshot {
@@ -139,8 +150,55 @@ pub struct NetValidationStatsSnapshot {
     pub rejected: u64,
 }
 
+/// The link conditions a session simulates, in the units of the launch values
+/// `net.sim.latency`, `net.sim.jitter` and `net.sim.loss`. All zero is a link
+/// that is left alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NetLinkConditionsSnapshot {
+    pub latency_ms: u32,
+    pub jitter_ms: u32,
+    pub loss_percent: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NetTransportKindSnapshot {
+    Quic,
+    WebSocket,
+}
+
+impl From<NetworkTransportKind> for NetTransportKindSnapshot {
+    fn from(kind: NetworkTransportKind) -> Self {
+        match kind {
+            NetworkTransportKind::Quic => Self::Quic,
+            NetworkTransportKind::WebSocket => Self::WebSocket,
+        }
+    }
+}
+
+/// One open connection of the session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NetConnectionSnapshot {
+    /// The value of the connection's [`ConnectionId`].
+    pub id: u64,
+    /// Where the peer is.
+    pub address: SocketAddr,
+    /// `None` for a connection in memory, and on a server that listens for both
+    /// kinds.
+    pub transport: Option<NetTransportKindSnapshot>,
+}
+
+impl From<(ConnectionId, ConnectionRecord)> for NetConnectionSnapshot {
+    fn from((id, record): (ConnectionId, ConnectionRecord)) -> Self {
+        Self {
+            id: id.0,
+            address: record.address,
+            transport: record.transport.map(Into::into),
+        }
+    }
+}
+
 /// Combined network and authority validation inspection payload.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct NetInspection {
     pub has_session: bool,
     pub session_role: NetSessionRoleSnapshot,
@@ -148,13 +206,35 @@ pub struct NetInspection {
     pub generation: u64,
     pub connected_peers: u64,
     pub engine_events_dropped: u64,
+    pub link_conditions: NetLinkConditionsSnapshot,
+    /// In the order the game heard of them.
+    pub connections: Vec<NetConnectionSnapshot>,
     pub stats: Option<NetStatsSnapshot>,
     pub validation: Option<NetValidationStatsSnapshot>,
 }
 
 /// Decode a [`NetInspection`] payload emitted on `"acacia.net"`.
-pub fn decode_net_inspection(payload: &[u8]) -> Result<NetInspection, acacia_binary::BinaryError> {
+pub fn decode_net_inspection(payload: &[u8]) -> Result<NetInspection, BinaryError> {
     typed_payload::decode(NET_INSPECTION_PAYLOAD, payload)
+}
+
+/// What a tool can change in a running session. The answer is the record of a
+/// capture with the change in it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum NetInspectionCommand {
+    /// Simulate these link conditions from now on. One that is `None` keeps its
+    /// value. The limits are those of the launch values, and one condition
+    /// outside its limits refuses the command.
+    SetLinkConditions {
+        latency_ms: Option<u32>,
+        jitter_ms: Option<u32>,
+        loss_percent: Option<f32>,
+    },
+}
+
+/// Encode a [`NetInspectionCommand`] for the `"acacia.net"` domain.
+pub fn encode_net_inspection_command(command: &NetInspectionCommand) -> Result<Vec<u8>, BinaryError> {
+    typed_payload::encode(NET_INSPECTION_COMMAND_PAYLOAD, command)
 }
 
 /// [`InspectionProvider`] serving the `"acacia.net"` domain.
@@ -170,11 +250,7 @@ impl InspectionProvider for NetInspectionProvider {
         NET_INSPECTION_DOMAIN
     }
 
-    fn capture(
-        &self,
-        world: &World,
-        _query: &[u8],
-    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let mut snapshot = NetInspection::default();
         if let Some(session) = world.get_resource::<NetSession>() {
             let status = session.status();
@@ -184,6 +260,13 @@ impl InspectionProvider for NetInspectionProvider {
             snapshot.generation = status.generation.value();
             snapshot.connected_peers = session.connections().len() as u64;
             snapshot.engine_events_dropped = session.engine_events_dropped();
+            let conditions = NetSession::simulated_conditions(world);
+            snapshot.link_conditions = NetLinkConditionsSnapshot {
+                latency_ms: conditions.latency.as_millis() as u32,
+                jitter_ms: conditions.jitter.as_millis() as u32,
+                loss_percent: conditions.loss_percent,
+            };
+            snapshot.connections = session.connection_records().into_iter().map(Into::into).collect();
             snapshot.stats = Some(session.stats().into());
         }
         #[cfg(feature = "replication")]
@@ -208,6 +291,23 @@ impl InspectionProvider for NetInspectionProvider {
             identity: identity(Uuid::nil(), None),
             payload,
         }])
+    }
+
+    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
+        let NetInspectionCommand::SetLinkConditions {
+            latency_ms,
+            jitter_ms,
+            loss_percent,
+        } = typed_payload::decode(NET_INSPECTION_COMMAND_PAYLOAD, command)
+            .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?;
+        NetSession::conditioned(world)
+            .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?
+            .ok_or_else(|| InspectionProviderError::MissingState("the network session is not running".to_owned()))?
+            .with(latency_ms, jitter_ms, loss_percent)
+            .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?
+            .simulate(world)
+            .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
+        self.capture(world, &[])
     }
 }
 

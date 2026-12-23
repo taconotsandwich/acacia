@@ -8,7 +8,7 @@ use crate::core::clock::Instant;
 use crate::core::error::NetError;
 use crate::core::join_ticket::JoinTicketIdentity;
 use crate::core::link::LinkConditions;
-use crate::core::runtime::{NetCommand, NetRuntimeHandle, RuntimeOwner};
+use crate::core::runtime::{ConnectionRecord, NetCommand, NetRuntimeHandle, RuntimeOwner};
 use crate::core::transport::TransportConfig;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 use crate::core::transport::endpoint::BoundListeners;
@@ -302,13 +302,11 @@ impl NetSession {
     /// The snapshot is installed before `NetEvent::Connected` is published
     /// and is removed before its matching disconnect becomes visible.
     pub fn authenticated_identity(&self, conn: ConnectionId) -> Option<JoinTicketIdentity> {
-        self.runtime
-            .authenticated_identity(conn)
-            .and_then(|data| data.join_ticket)
+        self.authenticated_client_data(conn).and_then(|data| data.join_ticket)
     }
 
     pub(crate) fn authenticated_client_data(&self, conn: ConnectionId) -> Option<ClientData> {
-        self.runtime.authenticated_identity(conn)
+        self.runtime.connection_record(conn)?.client_data
     }
 
     /// Start listening on `addr`. Returns immediately; readiness surfaces
@@ -405,6 +403,15 @@ impl NetSession {
     /// Snapshot of currently-known connections.
     pub fn connections(&self) -> Vec<ConnectionId> {
         self.state.lock().unwrap_or_else(|e| e.into_inner()).connections.clone()
+    }
+
+    /// The connections of [`Self::connections`] that are still open, with what
+    /// the driver knows of each.
+    pub(crate) fn connection_records(&self) -> Vec<(ConnectionId, ConnectionRecord)> {
+        self.connections()
+            .into_iter()
+            .filter_map(|conn| Some((conn, self.runtime.connection_record(conn)?)))
+            .collect()
     }
 
     /// Snapshot current runtime counters.

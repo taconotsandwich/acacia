@@ -4,8 +4,12 @@ pub(super) use std::time::{Duration, Instant};
 use super::Numbered;
 pub(super) use acacia_app::engine::{LaunchKey, LaunchValuesState};
 pub(super) use acacia_app::{App, LaunchValues};
+use acacia_inspection::{InspectionRegistry, InspectionReply, InspectionRequest, PlaySessionId};
 pub(super) use acacia_net::core::plugin::TransportChoice;
 use acacia_net::engine::session_status;
+use acacia_net::inspection::{
+    NET_INSPECTION_DOMAIN, NetInspection, NetInspectionCommand, decode_net_inspection, encode_net_inspection_command,
+};
 pub(super) use acacia_net::{
     ConnectionId, NetError, NetInbox, NetPlugin, NetSession, Sender, SessionRole, SessionState,
     core::channel::ChannelKind,
@@ -33,6 +37,43 @@ pub(super) fn peer(plugin: NetPlugin, values: LaunchValues) -> (App, Sender<Numb
     app.add_plugin(plugin);
     app.add_resource(values);
     (app, sender.get())
+}
+
+/// Ask the networking of `app` what an inspector asks it.
+fn ask(query: Vec<u8>, answer: impl FnOnce(PlaySessionId, InspectionRequest) -> InspectionReply) -> NetInspection {
+    let session = PlaySessionId::fresh();
+    let request = InspectionRequest {
+        session,
+        domain: NET_INSPECTION_DOMAIN.to_owned(),
+        query,
+    };
+    let snapshot = answer(session, request).expect("the provider answers");
+    decode_net_inspection(&snapshot.records[0].payload).expect("a record")
+}
+
+pub(super) fn inspect(app: &App) -> NetInspection {
+    let registry = InspectionRegistry::from_world(&app.world);
+    ask(Vec::new(), |session, request| {
+        registry.answer_capture(Some(session), 0, request, &app.world)
+    })
+}
+
+/// Change the conditions that are not `None`, and return the answer.
+pub(super) fn set_link_conditions(
+    app: &mut App,
+    latency_ms: Option<u32>,
+    jitter_ms: Option<u32>,
+    loss_percent: Option<f32>,
+) -> NetInspection {
+    let command = NetInspectionCommand::SetLinkConditions {
+        latency_ms,
+        jitter_ms,
+        loss_percent,
+    };
+    let registry = InspectionRegistry::from_world(&app.world);
+    ask(encode_net_inspection_command(&command).unwrap(), |session, request| {
+        registry.answer_command(Some(session), 0, request, &mut app.world)
+    })
 }
 
 pub(super) fn received(app: &App) -> Option<(ConnectionId, u32)> {

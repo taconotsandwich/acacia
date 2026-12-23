@@ -37,11 +37,7 @@ impl NetDriver {
         self.client_authority_conn = None;
         self.pending_client_connected = None;
         self.shared.authoritative_client_id.store(0, Ordering::Release);
-        self.shared
-            .authenticated_clients
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .clear();
+        self.shared.connection_records().clear();
         self.eng_to_tport.clear();
         self.tport_to_eng.clear();
         self.pending_connects.clear();
@@ -75,11 +71,7 @@ impl NetDriver {
         self.client_authority_conn = None;
         self.pending_client_connected = None;
         self.shared.authoritative_client_id.store(0, Ordering::Release);
-        self.shared
-            .authenticated_clients
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .clear();
+        self.shared.connection_records().clear();
         self.eng_to_tport.clear();
         self.tport_to_eng.clear();
         self.pending_connects.clear();

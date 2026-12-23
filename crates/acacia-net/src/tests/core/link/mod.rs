@@ -175,3 +175,86 @@ fn a_refused_key_leaves_the_others_and_its_error_names_the_key_and_the_form_only
     );
     assert!(!latency.contains("s3cret") && !loss.contains("s3cret"));
 }
+
+#[test]
+fn a_changed_condition_leaves_the_others() {
+    let before = LinkConditions {
+        latency: Duration::from_millis(120),
+        jitter: Duration::from_millis(15),
+        loss_percent: 2.5,
+    };
+    let latency = Duration::from_millis(40);
+    let jitter = Duration::from_millis(7);
+    let loss_percent = 0.5;
+    assert_eq!(before.with(None, None, None), Ok(before));
+    assert_eq!(
+        before.with(Some(40), None, None),
+        Ok(LinkConditions { latency, ..before })
+    );
+    assert_eq!(
+        before.with(None, Some(7), None),
+        Ok(LinkConditions { jitter, ..before })
+    );
+    assert_eq!(
+        before.with(None, None, Some(0.5)),
+        Ok(LinkConditions { loss_percent, ..before })
+    );
+    assert_eq!(
+        before.with(Some(40), Some(7), Some(0.5)),
+        Ok(LinkConditions {
+            latency,
+            jitter,
+            loss_percent,
+        })
+    );
+    assert_eq!(
+        before.with(Some(0), Some(0), Some(0.0)),
+        Ok(LinkConditions::default()),
+        "zero is a value, not one left out"
+    );
+}
+
+#[test]
+fn a_changed_condition_has_the_limits_and_the_errors_of_its_launch_key() {
+    let changed = |key: &str, text: &str| {
+        let nothing = LinkConditions::default();
+        match key {
+            LATENCY_KEY => nothing.with(text.parse().ok(), None, None),
+            JITTER_KEY => nothing.with(None, text.parse().ok(), None),
+            _ => nothing.with(None, None, text.parse().ok()),
+        }
+    };
+    let same = |key: &str, text: &str| {
+        let (conditions, mut errors) = from_launch(&[(key, text)]);
+        let launched = errors.pop().map_or(Ok(conditions), Err);
+        assert_eq!(changed(key, text), launched, "{key} {text:?}");
+        launched.is_ok()
+    };
+    for key in TIME_KEYS {
+        for text in ["0", "10000"] {
+            assert!(same(key, text), "{key} {text:?}");
+        }
+        for text in ["10001", "4294967295"] {
+            assert!(!same(key, text), "{key} {text:?}");
+        }
+    }
+    for text in ["0", "0.5", "99.9"] {
+        assert!(same(LOSS_KEY, text), "{text:?}");
+    }
+    for text in ["-0.5", "100", "1000", "inf", "NaN"] {
+        assert!(!same(LOSS_KEY, text), "{text:?}");
+    }
+}
+
+#[test]
+fn one_condition_outside_its_limits_refuses_them_all() {
+    let before = with_time(JITTER_KEY, 15);
+    assert_eq!(
+        before.with(Some(40), Some(10_001), Some(100.0)),
+        Err(needs(JITTER_KEY, TIME_FORM))
+    );
+    assert_eq!(
+        before.with(Some(40), Some(7), Some(100.0)),
+        Err(needs(LOSS_KEY, LOSS_FORM))
+    );
+}
