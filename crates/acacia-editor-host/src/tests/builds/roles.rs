@@ -22,6 +22,15 @@ fn a_client_is_built_before_a_server() {
 }
 
 #[test]
+fn a_role_set_holds_the_roles_it_is_made_of() {
+    let of = |roles: &[RuntimeRole]| roles.iter().copied().collect::<BuildRoles>();
+    assert_eq!(of(&[]), NONE);
+    assert_eq!(of(&[RuntimeRole::Client, RuntimeRole::Client]), CLIENT);
+    assert_eq!(of(&[RuntimeRole::Server]), SERVER);
+    assert_eq!(of(&[RuntimeRole::Server, RuntimeRole::Client]), BOTH);
+}
+
+#[test]
 fn role_sets_join_and_part_by_role() {
     for (left, right, joined, parted, covered) in [
         (NONE, NONE, NONE, NONE, true),

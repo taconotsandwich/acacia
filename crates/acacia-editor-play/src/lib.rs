@@ -6,6 +6,7 @@
 
 use std::path::PathBuf;
 
+use acacia_asset::RuntimeRole;
 #[cfg(test)]
 use acacia_node::{NodeData, NodeFile};
 use serde::{Deserialize, Serialize};
@@ -374,9 +375,9 @@ pub enum PlayError {
     /// This refusal is a variant rather than a phrase because a host recovers
     /// from it: the editor shell offers the plugin build instead of a dead end,
     /// and it decides that by matching this variant. It carries everything such
-    /// a host needs -- which plugin, which artifact was missing, which crate
-    /// builds it -- and it is serialized like every other variant, so it
-    /// survives the play child's wire unchanged.
+    /// a host needs -- which plugin, for which role, which artifact was missing,
+    /// which crate builds it -- and it is serialized like every other variant,
+    /// so it survives the play child's wire unchanged.
     #[error(
         "native plugin '{plugin}' has no compiled dylib at {}; build it with `cargo build` in {} before entering play",
         .dylib.display(),
@@ -384,11 +385,20 @@ pub enum PlayError {
     )]
     NativePluginNotBuilt {
         plugin: String,
+        role: RuntimeRole,
         dylib: PathBuf,
         crate_dir: PathBuf,
     },
     #[error("project Play image requires a build in {}: {reason}", .project_root.display())]
-    NativeScriptsNotBuilt { project_root: PathBuf, reason: String },
+    NativeScriptsNotBuilt {
+        project_root: PathBuf,
+        /// The role whose program is missing or stale.
+        role: RuntimeRole,
+        reason: String,
+    },
+    /// The program that answered `enter` plays the other role.
+    #[error("the game to start is a {}, and the Play program is a {}'s", .game.as_str(), .program.as_str())]
+    WrongRole { game: RuntimeRole, program: RuntimeRole },
     /// The session cannot use the GPU textures a ring's slots live in: the
     /// processes run on different adapters, or a driver refused the memory.
     /// A host shows the session's frames through a ring in memory instead.

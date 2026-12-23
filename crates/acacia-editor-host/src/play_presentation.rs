@@ -202,26 +202,26 @@ impl PlayPresentation {
         Ok(Some(start))
     }
 
-    /// Recover an unbuilt native plugin through its build job. Managed script
-    /// rebuilds remain an explicit choice in the rebuild prompt.
+    /// Recover an unbuilt native plugin or program through the build job of the
+    /// role that was refused. Managed script rebuilds remain an explicit choice
+    /// in the rebuild prompt.
     pub fn enter_or_build_native_plugins(
         &self,
         background: &BackgroundWorkCoordinator,
         surface: Option<RenderBufferMetrics>,
     ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
-        match self.apply(surface, PlayAction::Enter) {
-            Ok(_) => Ok(None),
-            Err(error) if crate::play_runtime::play_error_requires_native_plugin_build(error.play_error()) => self
-                .build_then_play(
-                    background,
-                    PendingPlayBuilds {
-                        native_plugins: PLAY_ROLES,
-                        scripts: BuildRoles::default(),
-                    },
-                    surface,
-                ),
-            Err(error) => Err(error),
-        }
+        let error = match self.apply(surface, PlayAction::Enter) {
+            Ok(_) => return Ok(None),
+            Err(error) => error,
+        };
+        let Some(role) = crate::play_runtime::missing_build_role(error.play_error()) else {
+            return Err(error);
+        };
+        let pending = PendingPlayBuilds {
+            native_plugins: role.into(),
+            scripts: BuildRoles::default(),
+        };
+        self.build_then_play(background, pending, surface)
     }
 
     pub fn game_view_size(&self) -> acacia_editor::presentation::GameViewSize {

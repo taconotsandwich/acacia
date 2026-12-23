@@ -5,17 +5,21 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use acacia_asset::RuntimeRole;
 use acacia_project::{
-    manifest::ProjectManifest, native_plugins::play_image::ProjectPlayImage, play_plan::InstanceView,
+    manifest::ProjectManifest,
+    native_plugins::play_image::{ProjectPlayImage, image_root},
+    play_plan::InstanceView,
 };
 use acacia_scripting_core::ScriptReloadMode;
 
 use super::{publish_image, scratch_project};
 use crate::ipc::{self, Request, RequestEnvelope, Response};
+use crate::ipc_backend::CHILD_PATH_VAR;
 use crate::{
-    FrameDescriptor, PlayChild, PlayError, PlayFailedLoad, PlayLaunchValue, PlayLog, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlaySessionStart, PlayStepResult, PlayViewport, PresentTarget, RenderedFrame,
-    backend_contract::minimal_world,
+    FrameDescriptor, NavBakeParams, PlayChild, PlayError, PlayFailedLoad, PlayLaunchValue, PlayLog, PlayModeBackend,
+    PlayProgress, PlayRunMode, PlaySessionStart, PlayStepResult, PlayViewport, PresentTarget, RenderedFrame,
+    ScriptReloadResult, backend_contract::minimal_world,
 };
 
 /// Answers each request with the file named for its call, after it wrote the
@@ -44,6 +48,14 @@ struct StandIn {
 /// One published image of the project, which is a folder of its own.
 struct Image(PathBuf);
 
+/// What a program of `role` answers once its game entered.
+fn entry(role: RuntimeRole, result: PlayStepResult) -> Response {
+    Response::Entered {
+        role,
+        result: Ok(result),
+    }
+}
+
 impl StandIn {
     fn new() -> Self {
         Self {
@@ -55,17 +67,27 @@ impl StandIn {
         self.project.path().canonicalize().expect("project root")
     }
 
-    /// Publish a child that enters, runs and ends without a word, as the image
-    /// the project's next start runs.
+    /// Publish a client as [`Self::publish_as`] does.
     fn publish(&self, name: &str) -> Image {
+        self.publish_as(RuntimeRole::Client, name)
+    }
+
+    /// Publish a child that enters, runs and ends without a word, as the image
+    /// the project's next start in `role` runs.
+    fn publish_as(&self, role: RuntimeRole, name: &str) -> Image {
         let project = self.root();
         let manifest = ProjectManifest::load(&project).expect("project manifest");
-        let program = publish_image(
-            &project,
-            &acacia_project::native_plugins::play_image::image_root(&project),
-            name,
-            ProjectPlayImage::fingerprint(&manifest).unwrap(),
-        );
+        let root = image_root(&project);
+        let program = match role {
+            RuntimeRole::Client => {
+                let fingerprint = ProjectPlayImage::fingerprint(&manifest).unwrap();
+                publish_image(&project, &root, name, fingerprint)
+            }
+            RuntimeRole::Server => {
+                let fingerprint = ProjectPlayImage::server_fingerprint(&manifest).unwrap();
+                publish_image(&project, &root.join("server"), name, fingerprint)
+            }
+        };
         let image = Image(program.parent().expect("image folder").to_path_buf());
         // Another process writes the program: this one starts children on other
         // threads, which would hold a program open for writing that it is about
@@ -78,7 +100,7 @@ impl StandIn {
             .status()
             .expect("write the program");
         assert!(written.success());
-        image.answer("Enter", &Response::Step(Ok(PlayStepResult::default())));
+        image.answer("Enter", &entry(role, PlayStepResult::default()));
         image.answer("Step", &Response::Step(Ok(PlayStepResult::default())));
         image.answer("Poll", &Response::Progress(Ok(PlayProgress::default())));
         image.answer("Snapshot", &Response::Snapshot(Ok(minimal_world())));
@@ -102,6 +124,11 @@ impl Image {
 
     fn write_to_stderr(&self, call: &str, lines: &str) {
         std::fs::write(self.0.join(format!("{call}.stderr")), lines).expect("stderr file");
+    }
+
+    /// Whether a child of this image was started and asked something.
+    fn has_run(&self) -> bool {
+        self.0.join("requests").exists()
     }
 
     /// What the children of this image were asked, in order.
@@ -160,6 +187,15 @@ fn enter(backend: &mut PlayChild, project_root: &Path) -> Result<PlayStepResult,
     })
 }
 
+fn enter_server(backend: &mut PlayChild, project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    backend.enter(PlaySessionStart {
+        role: RuntimeRole::Server,
+        launch_values: &given(),
+        view: InstanceView::Headless,
+        ..PlaySessionStart::new(&minimal_world(), project_root)
+    })
+}
+
 fn entered(name: &str) -> PlayStepResult {
     PlayStepResult {
         frame: 0,
@@ -196,7 +232,7 @@ fn names(result: &PlayStepResult) -> [Vec<&str>; 3] {
 fn a_restarted_game_gets_its_launch_values_again_and_its_entry_rides_the_next_answer() {
     let project = StandIn::new();
     let first = project.publish("first");
-    first.answer("Enter", &Response::Step(Ok(entered("first"))));
+    first.answer("Enter", &entry(RuntimeRole::Client, entered("first")));
     let mut backend = PlayChild::new();
     let result = enter(&mut backend, &project.root()).expect("the first image must enter");
     assert_eq!(
@@ -207,7 +243,7 @@ fn a_restarted_game_gets_its_launch_values_again_and_its_entry_rides_the_next_an
     backend.set_run_mode(PlayRunMode::Running).expect("a running game");
 
     let second = project.publish("second");
-    second.answer("Enter", &Response::Step(Ok(entered("second"))));
+    second.answer("Enter", &entry(RuntimeRole::Client, entered("second")));
     second.answer("Step", &Response::Step(Ok(stepped("stepped"))));
     let reload = backend.reload_scripts(&project.root()).expect("a new image restarts");
     assert_eq!(reload.mode, ScriptReloadMode::Full);
@@ -239,7 +275,7 @@ fn a_poll_carries_a_restarted_games_entry_too() {
     let mut backend = PlayChild::new();
     enter(&mut backend, &project.root()).expect("the first image must enter");
     let second = project.publish("second");
-    second.answer("Enter", &Response::Step(Ok(entered("second"))));
+    second.answer("Enter", &entry(RuntimeRole::Client, entered("second")));
     let polled = entered("polled");
     second.answer(
         "Poll",
@@ -281,7 +317,7 @@ fn a_game_that_starts_anew_hears_nothing_of_the_one_before() {
     let mut backend = PlayChild::new();
     enter(&mut backend, &project.root()).expect("the first image must enter");
     let second = project.publish("second");
-    second.answer("Enter", &Response::Step(Ok(entered("second"))));
+    second.answer("Enter", &entry(RuntimeRole::Client, entered("second")));
     second.write_to_stderr("Shutdown", "second ends\n");
     backend.reload_scripts(&project.root()).expect("a new image restarts");
     let third = project.publish("third");
@@ -296,7 +332,7 @@ fn a_game_that_starts_anew_hears_nothing_of_the_one_before() {
     assert_eq!(third.entered_with(), [Vec::<PlayLaunchValue>::new()]);
 
     let fourth = project.publish("fourth");
-    fourth.answer("Enter", &Response::Step(Ok(entered("fourth"))));
+    fourth.answer("Enter", &entry(RuntimeRole::Client, entered("fourth")));
     backend.reload_scripts(&project.root()).expect("a new image restarts");
     backend.exit().expect("a scripted exit");
     enter(&mut backend, &project.root()).expect("the fourth image must enter again");
@@ -434,4 +470,94 @@ fn a_preview_after_a_headless_game_has_the_game_views_size() {
         .expect_err("a scripted refusal");
 
     assert_eq!(image.told_of_the_game_view(), [true, false]);
+}
+
+#[test]
+fn a_server_is_played_by_its_own_program_which_a_reload_compares_and_restarts() {
+    let project = StandIn::new();
+    let client = project.publish("client");
+    let first = project.publish_as(RuntimeRole::Server, "first");
+    let patched = ScriptReloadResult {
+        mode: ScriptReloadMode::Patch,
+        message: "patched".to_owned(),
+    };
+    first.answer("ReloadScripts", &Response::ReloadScripts(Ok(patched)));
+    let mut backend = PlayChild::new();
+    enter_server(&mut backend, &project.root()).expect("the server's image must enter");
+
+    let rebuilt_client = project.publish("rebuilt client");
+    let reload = backend.reload_scripts(&project.root()).expect("a reload in place");
+    assert_eq!(reload.mode, ScriptReloadMode::Patch, "the server's program is current");
+
+    let second = project.publish_as(RuntimeRole::Server, "second");
+    let reload = backend.reload_scripts(&project.root()).expect("a new image restarts");
+    assert_eq!(reload.mode, ScriptReloadMode::Full);
+    backend.step(1).expect("a scripted step");
+
+    assert_eq!(first.entered_with(), [given()]);
+    assert_eq!(second.entered_with(), [given()]);
+    assert_eq!([client.has_run(), rebuilt_client.has_run()], [false, false]);
+}
+
+#[test]
+fn a_game_whose_program_plays_the_other_role_does_not_run() {
+    let project = StandIn::new();
+    let image = project.publish_as(RuntimeRole::Server, "server");
+    image.answer("Enter", &entry(RuntimeRole::Client, PlayStepResult::default()));
+    let mut backend = PlayChild::new();
+
+    let error = enter_server(&mut backend, &project.root()).expect_err("a client's program is no server");
+
+    assert!(
+        matches!(
+            error,
+            PlayError::WrongRole {
+                game: RuntimeRole::Server,
+                program: RuntimeRole::Client,
+            }
+        ),
+        "{error:?}"
+    );
+    assert!(matches!(backend.step(1), Err(PlayError::NotActive)));
+}
+
+/// A backend whose server died under a step, which leaves the dead child.
+fn backend_of_a_dead_server(project: &StandIn) -> PlayChild {
+    let server = project.publish_as(RuntimeRole::Server, "server");
+    server.die_at("Step");
+    let mut backend = PlayChild::new();
+    backend.set_viewport(PlayViewport::default()).expect("no child yet");
+    enter_server(&mut backend, &project.root()).expect("the server's image must enter");
+    backend.step(1).expect_err("a child that dies must fail the step");
+    backend
+}
+
+#[test]
+fn a_preview_after_a_server_died_is_drawn_by_the_client() {
+    let project = StandIn::new();
+    let client = project.publish("client");
+    client.answer("RenderFrame", &Response::RenderFrame(Err(PlayError::NotActive)));
+    let mut backend = backend_of_a_dead_server(&project);
+
+    let error = backend
+        .render_frame(&minimal_world(), &project.root(), 64, 32, Path::new("/frames/one.png"))
+        .expect_err("a scripted refusal");
+
+    assert!(matches!(error, PlayError::NotActive), "{error:?}");
+    assert_eq!(client.told_of_the_game_view(), [true, false]);
+}
+
+#[test]
+fn a_bake_after_a_server_died_runs_in_the_prebuilt_child() {
+    assert!(
+        std::env::var_os(CHILD_PATH_VAR).is_some(),
+        "{CHILD_PATH_VAR} must be set to the compiled acacia-play-child binary"
+    );
+    let project = StandIn::new();
+    let mut backend = backend_of_a_dead_server(&project);
+
+    let bake = backend.bake_nav_mesh(&[], &[], &NavBakeParams::default());
+
+    let answer = format!("{bake:?}");
+    assert!(!answer.contains("exited with status"), "{answer}");
 }

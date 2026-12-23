@@ -55,7 +55,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
    `acacia_play_child::main` with its `PlayImage` plus the project's
    script crates, so the scripts land in the same image as the registry
    that renders them, and no dylib is loaded. The role is a fact of the
-   image: no argument or request names it.
+   image: no argument or request names it, and the answer to
+   `Request::Enter` states it.
 2. The manifest half carries no engine; the service half arrives with
    `play-backend`. An image without it still parses the same command line
    and emits the same documents.
@@ -73,7 +74,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
 
 - `acacia-editor-protocol`, `acacia-paths`, `acacia-script-manifest`,
   `acacia-script-host` (`std`, `plugin`), `acacia-process-supervisor`
-  (`trace`), `thiserror`; with `play-backend`, `acacia-editor-play`,
+  (`trace`), `thiserror`; with `play-backend`, `acacia-asset`
+  (`RuntimeRole`), `acacia-editor-play`,
   `acacia-editor-runtime` (`native-play`), `acacia-inspection`,
   `acacia-editor-shaders`, `acacia-editor-manifest`, `acacia-runtime`;
   each package editor runtime crate is optional. The inspection fixture

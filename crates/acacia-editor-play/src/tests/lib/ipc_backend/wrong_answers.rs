@@ -31,6 +31,61 @@ fn an_answer_of_the_wrong_shape_fails_the_call_and_keeps_the_channel() {
 }
 
 #[test]
+fn an_entry_answered_by_a_program_of_the_other_role_names_both() {
+    fn entered_by(role: RuntimeRole, id: u64) -> Option<ResponseEnvelope> {
+        let result = Ok(PlayStepResult::default());
+        Some(ResponseEnvelope::to(id, Response::Entered { role, result }))
+    }
+    let programs: [(RuntimeRole, Answer); 2] = [
+        (RuntimeRole::Client, |id, _| entered_by(RuntimeRole::Client, id)),
+        (RuntimeRole::Server, |id, _| entered_by(RuntimeRole::Server, id)),
+    ];
+    for (program, answer) in programs {
+        for game in [RuntimeRole::Client, RuntimeRole::Server] {
+            let (mut backend, peer) = connect(answer);
+
+            let entered = backend.enter(PlaySessionStart {
+                role: game,
+                ..PlaySessionStart::new(&minimal_world(), Path::new("/projects/demo"))
+            });
+
+            if game == program {
+                entered.unwrap_or_else(|error| panic!("a {} must enter: {error}", game.as_str()));
+            } else {
+                let error = entered.expect_err("the other role's program must not play the game");
+                assert_eq!(
+                    error.to_string(),
+                    format!(
+                        "the game to start is a {}, and the Play program is a {}'s",
+                        game.as_str(),
+                        program.as_str()
+                    )
+                );
+            }
+            drop(backend);
+            assert_eq!(peer.conversation().len(), 2, "the entry must be asked for once");
+        }
+    }
+}
+
+#[test]
+fn an_entry_answered_as_a_step_fails() {
+    let (mut backend, peer) = connect(|id, _| {
+        let stepped = Response::Step(Ok(PlayStepResult::default()));
+        Some(ResponseEnvelope::to(id, stepped))
+    });
+
+    let error = backend
+        .enter(PlaySessionStart::new(&minimal_world(), Path::new("/projects/demo")))
+        .expect_err("a step answer names no role");
+
+    let message = error.to_string();
+    assert!(message.contains("Enter") && message.contains("Step"), "{message}");
+    drop(backend);
+    assert_eq!(peer.conversation().len(), 2, "the entry must be asked for once");
+}
+
+#[test]
 fn a_rejected_frame_is_reported_as_the_child_read_it() {
     let (mut backend, peer) = connect(answer_invalid);
 

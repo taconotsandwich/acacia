@@ -1,3 +1,4 @@
+use acacia_asset::RuntimeRole;
 use acacia_editor::play::{PlayError, PlayViewport};
 use acacia_editor::session::{EditorCommandResult, EditorSession, SessionPlayError};
 use acacia_editor::state::EditorStateError;
@@ -21,7 +22,7 @@ pub enum ExitPlayError {
 /// raised as, beside the cleanup failure a failed enter can leave behind.
 ///
 /// Keeping the two apart is what lets the play flow route a refusal on its kind
-/// (see [`play_error_requires_native_plugin_build`]) rather than on its wording.
+/// (see [`missing_build_role`]) rather than on its wording.
 /// Rendering it produces the same message the flattened string used to.
 #[derive(Debug, thiserror::Error)]
 pub struct PlayActionError {
@@ -95,18 +96,20 @@ pub fn exit_play(
     Ok(command)
 }
 
-/// Whether a failed enter is the play backend refusing a native plugin whose dev
-/// dylib is absent, which the shell answers by offering that plugin's build.
+/// The role a failed enter has no native build of: the play backend refused a
+/// native plugin whose dev dylib is absent, or found no program for the game.
+/// The shell answers by building the plugins of that role. Any other failure
+/// has none.
 ///
 /// The backend reports that refusal as its own variant, so the offer is made
 /// for exactly the refusal it belongs to and no rewording can reach it. The
 /// variant travels the same route in-process and from the play child, which
 /// serializes it whole.
-pub fn play_error_requires_native_plugin_build(error: &PlayError) -> bool {
-    matches!(
-        error,
-        PlayError::NativePluginNotBuilt { .. } | PlayError::NativeScriptsNotBuilt { .. }
-    )
+pub fn missing_build_role(error: &PlayError) -> Option<RuntimeRole> {
+    match error {
+        PlayError::NativePluginNotBuilt { role, .. } | PlayError::NativeScriptsNotBuilt { role, .. } => Some(*role),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

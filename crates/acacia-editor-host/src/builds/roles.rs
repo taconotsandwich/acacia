@@ -53,6 +53,23 @@ impl BuildRoles {
     }
 }
 
+impl From<RuntimeRole> for BuildRoles {
+    fn from(role: RuntimeRole) -> Self {
+        match role {
+            RuntimeRole::Client => Self::CLIENT,
+            RuntimeRole::Server => Self::SERVER,
+        }
+    }
+}
+
+impl FromIterator<RuntimeRole> for BuildRoles {
+    fn from_iter<I: IntoIterator<Item = RuntimeRole>>(roles: I) -> Self {
+        roles
+            .into_iter()
+            .fold(Self::default(), |all, role| all.with(role.into()))
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/builds/roles.rs"]
 mod tests;

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_asset::RuntimeRole;
 use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
 use acacia_project::{
     manifest::ProjectManifest,
@@ -119,8 +120,14 @@ fn missing_project_play_image_reports_native_scripts_not_built() {
         ))
         .expect_err("non-default build features without a published image must fail");
     assert!(
-        matches!(error, PlayError::NativeScriptsNotBuilt { .. }),
-        "expected NativeScriptsNotBuilt, got {error:?}"
+        matches!(
+            error,
+            PlayError::NativeScriptsNotBuilt {
+                role: RuntimeRole::Client,
+                ..
+            }
+        ),
+        "expected the client's NativeScriptsNotBuilt, got {error:?}"
     );
 }
 
@@ -168,8 +175,8 @@ fn each_role_runs_and_holds_its_own_published_image() {
         ProjectPlayImage::server_fingerprint(&manifest).unwrap(),
     );
 
-    for (is_server, expected) in [(false, client), (true, server)] {
-        let (executable, lease) = project_executable(&project, is_server).expect("published image");
+    for (role, expected) in [(RuntimeRole::Client, client), (RuntimeRole::Server, server)] {
+        let (executable, lease) = project_executable(&project, role).expect("published image");
         assert_eq!(executable, expected.canonicalize().expect("published program"));
         assert!(lease.is_some(), "a running image must be kept from pruning");
     }
@@ -179,24 +186,29 @@ fn each_role_runs_and_holds_its_own_published_image() {
 fn a_server_never_falls_back_to_the_prebuilt_child() {
     let project = scratch_project("");
 
-    let error = project_executable(project.path(), true).expect_err("a server without its image must fail");
+    let error =
+        project_executable(project.path(), RuntimeRole::Server).expect_err("a server without its image must fail");
 
     assert!(
-        matches!(&error, PlayError::NativeScriptsNotBuilt { project_root, .. } if project_root == project.path()),
-        "expected NativeScriptsNotBuilt, got {error:?}"
+        matches!(
+            &error,
+            PlayError::NativeScriptsNotBuilt { project_root, role: RuntimeRole::Server, .. }
+                if project_root == project.path()
+        ),
+        "expected the server's NativeScriptsNotBuilt, got {error:?}"
     );
 }
 
 #[test]
 fn an_unreadable_plugin_crate_does_not_ask_either_role_for_a_build() {
     let project = scratch_project("[native_plugins]\nsample = { path = \"plugins/missing\", importers = false }\n");
-    for server in [false, true] {
-        let error = project_executable(project.path(), server).expect_err("the plugin crate is missing");
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        let error = project_executable(project.path(), role).expect_err("the plugin crate is missing");
         assert!(
             !matches!(error, PlayError::NativeScriptsNotBuilt { .. }),
-            "server={server}: {error:?}"
+            "{role:?}: {error:?}"
         );
-        assert!(error.to_string().contains("sample"), "server={server}: {error}");
+        assert!(error.to_string().contains("sample"), "{role:?}: {error}");
     }
 }
 

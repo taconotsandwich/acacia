@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::{PlayChild, PlayLaunchValue, PlayModeBackend, PlaySessionStart};
 use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins, play_plan::InstanceView};
 
@@ -76,18 +77,43 @@ impl Update for Countdown {{
     )
 }
 
+/// Write the crate `name` of the project at `root`, whose scripts are in
+/// `source`.
+fn write_script_crate(root: &Path, name: &str, source: &str) {
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let crate_root = root.join(name);
+    std::fs::create_dir_all(crate_root.join("src")).unwrap();
+    std::fs::write(crate_root.join("Cargo.toml"), format!(
+        "[package]\nname = {name:?}\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
+        engine.join("acacia").to_str().unwrap()
+    )).unwrap();
+    std::fs::write(crate_root.join("src/lib.rs"), source).unwrap();
+}
+
+/// Record that the project at `root` has nothing to import.
+fn write_import_manifest(root: &Path) {
+    let mut write = acacia_asset::ProjectImportStore::begin_write(root).unwrap();
+    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+    write.commit().unwrap();
+}
+
+/// Build the image of `role` in the caller's target folder, when it has one.
+/// These fixture builds run one after the other, so they can reuse the
+/// caller's compiled engine without a copy of the target tree each.
+fn share_target(project: &Path, role: RuntimeRole) {
+    if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
+        let target = PathBuf::from(target).canonicalize().unwrap();
+        let image = acacia_project::native_plugins::play_image::role_image_root(project, role);
+        std::fs::create_dir_all(&image).unwrap();
+        std::os::unix::fs::symlink(target, image.join("target")).unwrap();
+    }
+}
+
 fn project(root: &Path, first: u32, second: u32) -> PathBuf {
     std::fs::create_dir_all(root).unwrap();
     acacia_project::cargo_workspace::write_default(root, &["script_first", "script_second"]).unwrap();
-    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     for (name, threshold) in [("script_first", first), ("script_second", second)] {
-        let crate_root = root.join(name);
-        std::fs::create_dir_all(crate_root.join("src")).unwrap();
-        std::fs::write(crate_root.join("Cargo.toml"), format!(
-            "[package]\nname = {name:?}\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
-            engine.join("acacia").to_str().unwrap()
-        )).unwrap();
-        std::fs::write(crate_root.join("src/lib.rs"), script_source(threshold)).unwrap();
+        write_script_crate(root, name, &script_source(threshold));
     }
     std::fs::write(
         root.join("acacia.toml"),
@@ -104,15 +130,13 @@ second = { path = "script_second", importers = false }
 "#,
     )
     .unwrap();
-    let mut write = acacia_asset::ProjectImportStore::begin_write(root).unwrap();
-    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
-    write.commit().unwrap();
+    write_import_manifest(root);
     root.canonicalize().unwrap()
 }
 
-fn build(root: &Path) {
+fn build(root: &Path, role: RuntimeRole) {
     let manifest = ProjectManifest::load(root).unwrap();
-    build_runtime_plugins(root, &manifest, acacia_asset::RuntimeRole::Client, &|| false).unwrap();
+    build_runtime_plugins(root, &manifest, role, &|| false).unwrap();
 }
 
 fn has(backend: &PlayChild, name: &str) -> bool {
@@ -138,17 +162,10 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
         headless::publishing_view(&script_source(2), "first.view"),
     )
     .unwrap();
-    // These fixture builds run sequentially and can reuse the caller's compiled
-    // engine dependencies without making two complete copies of the target tree.
-    if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
-        let target = PathBuf::from(target).canonicalize().unwrap();
-        for project in [&first, &second] {
-            let image = acacia_project::native_plugins::play_image::image_root(project);
-            std::fs::create_dir_all(&image).unwrap();
-            std::os::unix::fs::symlink(&target, image.join("target")).unwrap();
-        }
+    for project in [&first, &second] {
+        share_target(project, RuntimeRole::Client);
     }
-    build(&first);
+    build(&first, RuntimeRole::Client);
     let image = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
     let metadata: serde_json::Value = serde_json::from_slice(&std::fs::read(&image.manifest).unwrap()).unwrap();
     assert_eq!(metadata["scripts"].as_array().unwrap().len(), 2);
@@ -203,7 +220,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
         headless::publishing_view(&script_source(1), "rebuilt.view"),
     )
     .unwrap();
-    build(&first);
+    build(&first, RuntimeRole::Client);
     let reload = backend.reload_scripts(&first).unwrap();
     assert!(reload.message.contains("Restarted"), "{}", reload.message);
     headless::assert_plays_without_a_picture(&mut backend, headless_game, "rebuilt.view");
@@ -214,7 +231,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     assert!(!has(&backend, "First"), "rebuild must execute the new callback");
     backend.exit().unwrap();
 
-    build(&second);
+    build(&second, RuntimeRole::Client);
     backend.enter(PlaySessionStart::new(&world, &second)).unwrap();
     backend.step(2).unwrap();
     assert!(has(&backend, "First"), "switching project must select its own code");
@@ -224,7 +241,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     std::fs::write(&first_source, "invalid Rust").unwrap();
     let before = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
     let manifest = ProjectManifest::load(&first).unwrap();
-    assert!(build_runtime_plugins(&first, &manifest, acacia_asset::RuntimeRole::Client, &|| false).is_err());
+    assert!(build_runtime_plugins(&first, &manifest, RuntimeRole::Client, &|| false).is_err());
     let after = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
     assert_eq!(
         before.executable, after.executable,
@@ -238,12 +255,7 @@ fn managed_and_native_scripts_run_in_one_session() {
     initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = project(temp.path(), 2, 4);
-    if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
-        let target = PathBuf::from(target).canonicalize().unwrap();
-        let image = acacia_project::native_plugins::play_image::image_root(&root);
-        std::fs::create_dir_all(&image).unwrap();
-        std::os::unix::fs::symlink(target, image.join("target")).unwrap();
-    }
+    share_target(&root, RuntimeRole::Client);
     // The crate holding a Rust script also exports a C function for the C# script.
     // What the function returns depends on the plugin's `load` having run.
     let first_source = root.join("script_first/src/lib.rs");
@@ -320,7 +332,7 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
         |_| {},
     )
     .unwrap();
-    build(&root);
+    build(&root, RuntimeRole::Client);
     let world = acacia_node::parse_node_file(
         &world()
             .replace(
@@ -377,7 +389,7 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     // values the first one was.
     let source = std::fs::read_to_string(&first_source).unwrap();
     std::fs::write(&first_source, source.replace("a Rust line", "a rebuilt Rust line")).unwrap();
-    build(&root);
+    build(&root, RuntimeRole::Client);
     let reload = backend.reload_scripts(&root).unwrap();
     assert!(reload.message.contains("Restarted"), "{}", reload.message);
     launch_values::assert_both_probes_read(&backend.step(1).unwrap(), "127.0.0.1:7777");
@@ -404,9 +416,7 @@ fn play_child_warning_reaches_parent_stderr_while_ipc_stays_intact() {
     std::fs::create_dir_all(&settings_dir).unwrap();
     let unknown_settings = settings_dir.join("unknown_provider.acaciadata");
     std::fs::write(&unknown_settings, "value = 1\n").unwrap();
-    let mut write = acacia_asset::ProjectImportStore::begin_write(root).unwrap();
-    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
-    write.commit().unwrap();
+    write_import_manifest(root);
     let root = root.canonicalize().unwrap();
 
     let world = acacia_node::parse_node_file(&format!(
@@ -462,7 +472,10 @@ dimension = "3d"
             launch_values: Vec::new(),
         },
     );
-    assert!(matches!(warned.response, Response::Step(Err(_))), "{warned:?}");
+    assert!(
+        matches!(warned.response, Response::Entered { result: Err(_), .. }),
+        "{warned:?}"
+    );
 
     std::fs::remove_file(root.join("settings/project/unknown_provider.acaciadata")).unwrap();
     let entered = send(
@@ -475,7 +488,10 @@ dimension = "3d"
             launch_values: Vec::new(),
         },
     );
-    assert!(matches!(entered.response, Response::Step(Ok(_))), "{entered:?}");
+    assert!(
+        matches!(entered.response, Response::Entered { result: Ok(_), .. }),
+        "{entered:?}"
+    );
 
     let snapped = send(&mut stdin, &mut stdout, 3, Request::Snapshot);
     match snapped.response {

@@ -6,6 +6,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
@@ -161,7 +162,13 @@ impl Served {
         let (output, output_writer) = io::pipe().expect("an output pipe");
         let (done, finished) = mpsc::channel();
         thread::spawn(move || {
-            let outcome = serve::run(BufReader::new(input_reader), output_writer, &mut backend, None);
+            let outcome = serve::run(
+                BufReader::new(input_reader),
+                output_writer,
+                &mut backend,
+                RuntimeRole::Client,
+                None,
+            );
             let _ = done.send((outcome, backend));
         });
         let (answered, answers) = mpsc::channel();
@@ -207,7 +214,10 @@ impl Served {
             project_root: PROJECT_ROOT.into(),
             launch_values: Vec::new(),
         });
-        assert!(matches!(response, Response::Step(Ok(_))), "{response:?}");
+        assert!(
+            matches!(response, Response::Entered { result: Ok(_), .. }),
+            "{response:?}"
+        );
     }
 
     /// Leave the session and enter a fresh one.

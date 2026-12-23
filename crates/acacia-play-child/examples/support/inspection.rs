@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
+use acacia_asset::RuntimeRole;
 use acacia_ecs::World;
 #[cfg(test)]
 use acacia_editor_play::backend_contract::minimal_node;
@@ -124,7 +125,7 @@ pub(super) fn serve_child(wire: impl Write) {
     // as the benchmark executable and as the unit-test helper alike.
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
     let mut backend = RuntimePlayBackend::new(&[]).with_inspection_provider(FixtureProvider::default());
-    serve::run(BufReader::new(stdin()), wire, &mut backend, None)
+    serve::run(BufReader::new(stdin()), wire, &mut backend, RuntimeRole::Client, None)
         .expect("the service loop must serve until the host is done");
 }
 

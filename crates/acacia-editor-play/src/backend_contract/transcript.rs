@@ -404,6 +404,7 @@ fn failure(error: &PlayError) -> String {
         PlayError::AlreadyActive => "already-active",
         PlayError::NativePluginNotBuilt { .. } => "native-plugin-not-built",
         PlayError::NativeScriptsNotBuilt { .. } => "native-scripts-not-built",
+        PlayError::WrongRole { .. } => "wrong-role",
         PlayError::FramesNotShared(_) => "frames-not-shared",
         PlayError::Undecodable { .. } => "undecodable",
         PlayError::Backend(_) => "backend",

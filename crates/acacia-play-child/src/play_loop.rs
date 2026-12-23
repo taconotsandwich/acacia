@@ -12,6 +12,7 @@
 
 use std::time::{Duration, Instant};
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
@@ -26,6 +27,8 @@ const DEFAULT_FRAME_RATE: u32 = 60;
 
 #[derive(Debug, Default)]
 pub(crate) struct PlayLoop {
+    /// The role this program plays.
+    role: RuntimeRole,
     mode: PlayRunMode,
     frame: u64,
     logs: Vec<PlayLog>,
@@ -48,8 +51,9 @@ pub(crate) struct PlayLoop {
 }
 
 impl PlayLoop {
-    pub(crate) fn new(frames: Option<FrameHandleReceiver>) -> Self {
+    pub(crate) fn new(role: RuntimeRole, frames: Option<FrameHandleReceiver>) -> Self {
         Self {
+            role,
             frames,
             ..Self::default()
         }
@@ -94,8 +98,8 @@ impl PlayLoop {
                         ..PlayCursor::FREE
                     };
                 }
-                let mut response = protocol::handle(request, backend, self.frames.as_mut());
-                if let Response::Step(Ok(result)) = &mut response {
+                let mut response = protocol::handle(request, backend, self.role, self.frames.as_mut());
+                if let Response::Step(Ok(result)) | Response::Entered { result: Ok(result), .. } = &mut response {
                     self.frame = result.frame;
                     result.logs.splice(0..0, self.logs.drain(..));
                     result.failed_loads.splice(0..0, self.failed_loads.drain(..));

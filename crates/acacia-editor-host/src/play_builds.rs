@@ -50,10 +50,7 @@ impl PlayBuildCheck {
     pub fn pending(&self) -> PendingPlayBuilds {
         let mut pending = PendingPlayBuilds::default();
         for builds in &self.roles {
-            let role = match builds.role {
-                RuntimeRole::Client => BuildRoles::CLIENT,
-                RuntimeRole::Server => BuildRoles::SERVER,
-            };
+            let role = BuildRoles::from(builds.role);
             if builds.scripts.needs_rebuild() {
                 pending.scripts = pending.scripts.with(role);
             }

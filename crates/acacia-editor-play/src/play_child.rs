@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use acacia_asset::RuntimeRole;
 use acacia_inspection::{
     InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId,
 };
@@ -40,6 +41,9 @@ pub struct PlayChild {
     /// The executable the child is running, to compare with the project's current
     /// one when scripts reload.
     executable: Option<PathBuf>,
+    /// The role of the program the child is running. A child that belongs to no
+    /// project is the prebuilt one, which is a client.
+    role: RuntimeRole,
     /// Keeps the running image from being pruned while the child runs it.
     lease: Option<ImageLease>,
     /// The mode the host last set, so a session restarted under it -- a Rust
@@ -68,10 +72,17 @@ impl PlayChild {
         self.child.as_mut().ok_or(PlayError::NotActive)
     }
 
-    /// Start a child for the project in the place of the one there is.
-    fn start_project(&mut self, project_root: &Path) -> Result<(), PlayError> {
+    /// Whether the child is a server whose game is over. Only a client's
+    /// program draws a picture, and the one a bake uses is a client's too.
+    fn is_spent_server(&self) -> bool {
+        self.role.is_server() && !self.is_active()
+    }
+
+    /// Start the project's program for `role` in the place of the child there
+    /// is.
+    fn start_project(&mut self, project_root: &Path, role: RuntimeRole) -> Result<(), PlayError> {
         self.stop_previous_child();
-        let (executable, lease) = project_executable(project_root, false)?;
+        let (executable, lease) = project_executable(project_root, role)?;
         let project_root = project_root
             .canonicalize()
             .map_err(|error| PlayError::backend(error.to_string()))?;
@@ -82,6 +93,7 @@ impl PlayChild {
         }
         self.child = Some(child);
         self.executable = Some(executable);
+        self.role = role;
         self.lease = lease;
         self.project_root = Some(project_root);
         Ok(())
@@ -107,7 +119,7 @@ impl PlayChild {
     /// Start a child and the game in it. A game that does not enter leaves no
     /// child behind.
     fn start_game(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
-        self.start_project(start.project_root)?;
+        self.start_project(start.project_root, start.role)?;
         self.run_mode = PlayRunMode::Paused;
         let result = self.proxy_mut()?.enter(start);
         if result.is_err() {
@@ -132,6 +144,7 @@ impl PlayChild {
     fn drop_child(&mut self) {
         self.project_root = None;
         self.executable = None;
+        self.role = RuntimeRole::Client;
         if let Some(mut child) = self.child.take() {
             self.stderr_logs.append(&mut child.retire());
         }
@@ -243,8 +256,10 @@ impl PlayModeBackend for PlayChild {
         let canonical = project_root
             .canonicalize()
             .map_err(|error| PlayError::backend(error.to_string()))?;
-        if self.project_root.as_ref() != Some(&canonical) {
-            self.start_project(project_root)?;
+        if self.project_root.as_ref() != Some(&canonical) || self.is_spent_server() {
+            // The child draws the host's picture, whatever game ran before it.
+            self.headless = false;
+            self.start_project(project_root, RuntimeRole::Client)?;
         }
         self.proxy_mut()?
             .render_frame(world, project_root, width, height, output)
@@ -256,6 +271,9 @@ impl PlayModeBackend for PlayChild {
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
+        if self.is_spent_server() {
+            self.stop_previous_child();
+        }
         if self.child.is_none() {
             self.child = Some(spawn_child()?);
         }
@@ -275,12 +293,13 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
-        let (current, _lease) = project_executable(project_root, false)?;
+        let (current, _lease) = project_executable(project_root, self.role)?;
         if reload_needs_restart(self.executable.as_deref(), &current) {
             let world = self.proxy()?.snapshot()?;
             let run_mode = self.run_mode;
             let launch_values = self.launch_values.clone();
             self.reentered = self.start_game(PlaySessionStart {
+                role: self.role,
                 launch_values: &launch_values,
                 ..PlaySessionStart::new(&world, project_root)
             })?;
@@ -417,12 +436,12 @@ pub(crate) fn reload_needs_restart(running: Option<&Path>, current: &Path) -> bo
     running != Some(current)
 }
 
-/// The program Play runs for the project's client, or for its server, with the
-/// lease that keeps a published image. Only a client may run the prebuilt
-/// child, which is linked as one.
+/// The program Play runs for `role` of the project, with the lease that keeps a
+/// published image. Only a client may run the prebuilt child, which is linked
+/// as one.
 pub(crate) fn project_executable(
     project_root: &Path,
-    server: bool,
+    role: RuntimeRole,
 ) -> Result<(PathBuf, Option<ImageLease>), PlayError> {
     use acacia_project::native_plugins::{
         play_image::{PlayImageError, ProjectPlayImage},
@@ -434,12 +453,13 @@ pub(crate) fn project_executable(
         PlayImageError::NativePlugin(error) => PlayError::backend(error.to_string()),
         reason => PlayError::NativeScriptsNotBuilt {
             project_root: project_root.to_path_buf(),
+            role,
             reason: reason.to_string(),
         },
     };
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .map_err(|error| PlayError::backend(error.to_string()))?;
-    let image = if server {
+    let image = if role.is_server() {
         Some(ProjectPlayImage::load_server_for_play(project_root, &manifest).map_err(not_built)?)
     } else {
         let plugins = resolve_native_plugins(project_root, &manifest, None, &|| false)

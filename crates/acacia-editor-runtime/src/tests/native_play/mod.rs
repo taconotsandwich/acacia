@@ -5,12 +5,12 @@ use std::path::PathBuf;
 /// The refusal an unbuilt native plugin produces is a cross-crate contract: the
 /// editor shell answers it by offering to build the plugin instead of showing a
 /// dead end, and it recognizes it as `PlayError::NativePluginNotBuilt`. What is
-/// pinned here is the variant and the three things it must carry, because the
+/// pinned here is the variant and the four things it must carry, because the
 /// matching side (`acacia-editor-host/src/play_runtime.rs`) reads the
 /// variant and the console reads the fields. No wording is involved on either
 /// side, so rephrasing the message can no longer disable the recovery.
 #[test]
-fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
+fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_role_dylib_and_crate() {
     let plugin = ResolvedNativePlugin {
         declared: DeclaredNativePlugin {
             key: "ghost".to_owned(),
@@ -20,7 +20,7 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
             cargo_manifest: toml::Value::Table(toml::Table::new()),
             features: Default::default(),
         },
-        role: acacia_asset::RuntimeRole::Client,
+        role: acacia_asset::RuntimeRole::Server,
         links_script_api: false,
         engine_root: acacia_paths::engine_source_root(),
         workspace_root: PathBuf::from("/nonexistent/plugins/ghost"),
@@ -33,6 +33,7 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
     match error {
         PlayError::NativePluginNotBuilt {
             plugin: refused,
+            role,
             dylib,
             crate_dir,
         } => {
@@ -40,6 +41,7 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
                 refused, plugin.declared.package_name,
                 "the refusal must name the plugin package"
             );
+            assert_eq!(role, plugin.role, "the refusal must name the role to build it for");
             assert_eq!(
                 dylib,
                 plugin.dylib_path(),

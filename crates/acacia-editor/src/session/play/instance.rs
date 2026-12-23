@@ -205,6 +205,7 @@ impl PlayInstance {
     fn start(&mut self, game: &WaitingGame, project_root: &Path, game_view: &GameViewSetup) -> Result<(), PlayError> {
         let start = PlaySessionStart {
             world: game.world(),
+            role: self.role,
             project_root,
             launch_values: game.launch_values(),
             view: game.view(),

@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 
+use acacia_asset::RuntimeRole;
 use acacia_node::NodeFile;
 
 use crate::backend_contract::{ROOT_NODE_NAME, WORLD_NAME, minimal_node, minimal_world};
@@ -20,18 +21,24 @@ const REQUEST_ID: u64 = 41;
 
 /// Each error the trait can report, as a constructor so a case can build a fresh
 /// instance for the wire and another to compare against.
-const ERROR_CASES: [fn() -> PlayError; 7] = [
+const ERROR_CASES: [fn() -> PlayError; 8] = [
     || PlayError::NotActive,
     || PlayError::AlreadyActive,
     || PlayError::NativePluginNotBuilt {
         plugin: "ghost".to_owned(),
+        role: RuntimeRole::Server,
         dylib: PathBuf::from("/game/plugins/ghost/target/debug/libghost.dylib"),
         crate_dir: PathBuf::from("/game/plugins/ghost"),
     },
     || PlayError::backend("the engine refused"),
     || PlayError::NativeScriptsNotBuilt {
         project_root: PathBuf::from("/game"),
+        role: RuntimeRole::Server,
         reason: "project Play image is missing".to_owned(),
+    },
+    || PlayError::WrongRole {
+        game: RuntimeRole::Server,
+        program: RuntimeRole::Client,
     },
     || PlayError::FramesNotShared("the slots are on another adapter".to_owned()),
     || PlayError::Undecodable {
@@ -42,8 +49,12 @@ const ERROR_CASES: [fn() -> PlayError; 7] = [
 
 /// Every response variant that carries a `Result`, so one loop can drive each
 /// error through each of them.
-const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 9] = [
+const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 10] = [
     |error| Response::Ack(Err(error)),
+    |error| Response::Entered {
+        role: RuntimeRole::Client,
+        result: Err(error),
+    },
     |error| Response::Step(Err(error)),
     |error| Response::Snapshot(Err(error)),
     |error| Response::UICanvasSnapshots(Err(error)),
@@ -118,25 +129,42 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
         (
             PlayError::NativeScriptsNotBuilt {
                 project_root: decoded_root,
+                role: decoded_role,
                 reason: decoded_reason,
             },
-            PlayError::NativeScriptsNotBuilt { project_root, reason },
-        ) => assert_eq!((decoded_root, decoded_reason), (project_root, reason)),
+            PlayError::NativeScriptsNotBuilt {
+                project_root,
+                role,
+                reason,
+            },
+        ) => assert_eq!(
+            (decoded_root, decoded_role, decoded_reason),
+            (project_root, role, reason)
+        ),
+        (
+            PlayError::WrongRole {
+                game: decoded_game,
+                program: decoded_program,
+            },
+            PlayError::WrongRole { game, program },
+        ) => assert_eq!((decoded_game, decoded_program), (game, program)),
         (
             PlayError::NativePluginNotBuilt {
                 plugin: decoded_plugin,
+                role: decoded_role,
                 dylib: decoded_dylib,
                 crate_dir: decoded_crate_dir,
             },
             PlayError::NativePluginNotBuilt {
                 plugin,
+                role,
                 dylib,
                 crate_dir,
             },
         ) => {
             assert_eq!(
-                (decoded_plugin, decoded_dylib, decoded_crate_dir),
-                (plugin, dylib, crate_dir),
+                (decoded_plugin, decoded_role, decoded_dylib, decoded_crate_dir),
+                (plugin, role, dylib, crate_dir),
                 "an unbuilt-plugin refusal must survive framing whole: a host \
                  routes on it and then names the crate the user must build"
             );
@@ -148,6 +176,7 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
 fn error_of(response: Response) -> PlayError {
     match response {
         Response::Ack(Err(error))
+        | Response::Entered { result: Err(error), .. }
         | Response::Step(Err(error))
         | Response::Snapshot(Err(error))
         | Response::UICanvasSnapshots(Err(error))
@@ -433,6 +462,26 @@ fn a_launch_value_is_formatted_without_its_value() {
     let text = format!("{:?}", PlayLaunchValue::new("net.ticket", "hunter2"));
 
     assert_eq!(text, "PlayLaunchValue { key: \"net.ticket\", .. }");
+}
+
+#[test]
+fn an_entry_is_answered_with_the_role_of_the_program_that_made_it() {
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        let entered = Response::Entered {
+            role,
+            result: Ok(PlayStepResult {
+                frame: 7,
+                ..PlayStepResult::default()
+            }),
+        };
+        match round_trip_response(entered) {
+            Response::Entered {
+                role: decoded,
+                result: Ok(result),
+            } => assert_eq!((decoded, result.frame), (role, 7)),
+            other => panic!("expected an entry, got {other:?}"),
+        }
+    }
 }
 
 #[test]

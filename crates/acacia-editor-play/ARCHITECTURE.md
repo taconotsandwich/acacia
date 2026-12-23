@@ -16,8 +16,8 @@ Package: `acacia-editor`. Zone: tooling.
   carries the imported loads the world failed to decode
   (`PlayFailedLoad`), as a refusal does (`PlayError::Undecodable`), and
   each step and poll result the launch values the game published.
-- Starts a game from one value, `PlaySessionStart`: its world, project
-  root, launch values and whether it has a view.
+- Starts a game from one value, `PlaySessionStart`: its world, role,
+  project root, launch values and whether it has a view.
 - Carries each trait call as one `RequestEnvelope` and one
   `ResponseEnvelope` of compact JSON per line (`ipc`), so the wire lives
   here rather than in the child.
@@ -63,7 +63,8 @@ Package: `acacia-editor`. Zone: tooling.
   hears of none of the first three. A reload that starts the child again
   gives the game the launch values it had. It holds a lease on the project's
   Play image while the child runs it, so publishing newer images never
-  prunes it.
+  prunes it. It runs the program of the game's role, which a reload compares
+  and starts again.
 
 `PlayInput::KeyText` carries a press and its text together across IPC.
 
@@ -87,8 +88,10 @@ Package: `acacia-editor`. Zone: tooling.
    runtime switches require one. Projects without linked Rust scripts
    and with the default selection use the prebuilt child. A server never
    does, since that child is linked as a client: without its image it is
-   an error. `PlayChild` runs the client. Image selection and validation
-   happen before any IPC request.
+   an error. A frame or a bake asked for after a server's game is over runs
+   in a client's program. Image selection and validation happen before any
+   IPC request. The answer to `enter` names the role of the program, and one
+   that is not the game's is `PlayError::WrongRole`.
 6. A launch value can be a secret: `PlayLaunchValue` prints its key alone,
    and no error or log holds a value. Each published value is in one answer.
 7. A script log reaches the host in an answer and as a line of standard
@@ -100,7 +103,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-binary`, `acacia-core`, `acacia-inspection`,
+- `acacia-asset` (`RuntimeRole`), `acacia-binary`, `acacia-core`, `acacia-inspection`,
   `acacia-process-supervisor`, `acacia-project`, `acacia-node`
   (`authoring`, so a `NodeFile` travels as JSON, with defaults disabled), `acacia-paths`,
   `acacia-rhi`, `acacia-scripting-core`, `acacia-window`, `memmap2`,
