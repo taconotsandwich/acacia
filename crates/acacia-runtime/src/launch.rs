@@ -20,6 +20,12 @@ pub(crate) const DATA_DIR: &str = "data.dir";
 /// its address.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const WORLD_STARTUP: &str = "world.startup";
+/// What a client shows its game in: `window`, also when unset, or `headless`
+/// for none, as [`PlayerOutput::Headless`](crate::PlayerOutput::Headless) is.
+/// A dedicated server ignores it, and so does the browser build, whose page a
+/// headless browser shows like any other.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const INSTANCE_VIEW: &str = "instance.view";
 /// The address remote inspection listens on. Unset means it does not run.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const INSPECT_LISTEN: &str = "inspect.listen";
@@ -195,6 +201,27 @@ pub(crate) fn add_packed_launch_values(values: &mut LaunchValues, packed: &[(Lau
 #[cfg(any(not(target_arch = "wasm32"), feature = "remote-inspection"))]
 pub(crate) fn launch_value<'a>(values: &'a LaunchValues, key: &str) -> Option<&'a str> {
     values.get(key).map(str::trim).filter(|value| !value.is_empty())
+}
+
+/// Whether [`INSTANCE_VIEW`] asks for a client without a window.
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+pub(crate) fn is_headless(values: &LaunchValues) -> bool {
+    launch_value(values, INSTANCE_VIEW) == Some("headless")
+}
+
+/// Where the frames of a client started with `values` go, by [`INSTANCE_VIEW`].
+/// `runs_headless` is whether the platform has a client without a window.
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "server")))]
+pub(crate) fn player_output(values: &LaunchValues, runs_headless: bool) -> Result<crate::PlayerOutput, String> {
+    use crate::PlayerOutput;
+    match launch_value(values, INSTANCE_VIEW) {
+        None | Some("window") => Ok(PlayerOutput::Window),
+        Some("headless") if runs_headless => Ok(PlayerOutput::Headless),
+        Some("headless") => Err(format!(
+            "{INSTANCE_VIEW}: must be `window`, because this platform has no `headless` client"
+        )),
+        Some(_) => Err(format!("{INSTANCE_VIEW}: must be `window` or `headless`")),
+    }
 }
 
 /// Print the values published since the last call, one line each.

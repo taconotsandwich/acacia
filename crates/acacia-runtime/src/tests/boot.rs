@@ -34,10 +34,16 @@ const FIXTURE_PACKAGES: &[&str] = if cfg!(all(feature = "scripting-rs", feature 
 
 #[cfg(not(feature = "native-plugin-embedded"))]
 fn fixture() -> tempfile::TempDir {
+    fixture_with_packages(&[])
+}
+
+/// A build with `packages` beside those the boot needs.
+#[cfg(not(feature = "native-plugin-embedded"))]
+fn fixture_with_packages(packages: &[&str]) -> tempfile::TempDir {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
         directory.path().join("runtime.bin"),
-        crate::project_boot::encode_runtime_manifest_with_packages(FIXTURE_PACKAGES),
+        crate::project_boot::encode_runtime_manifest_with_packages(&[FIXTURE_PACKAGES, packages].concat()),
     )
     .unwrap();
     std::fs::write(
@@ -623,5 +629,225 @@ fn the_c_entry_point_boots_with_the_launch_values_of_its_process() {
         let output = player_process(TEST, data_dir).output().unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(stdout.contains(&format!("\nentry returned {code}\n")), "{stdout}");
+    }
+}
+
+#[cfg(not(any(feature = "server", feature = "native-plugin-embedded")))]
+#[test]
+fn a_view_that_is_neither_of_the_two_stops_the_start() {
+    let directory = fixture();
+    let mut prepared = false;
+    let boot = AppBoot::at(directory.path())
+        .launch_values(launch_values(&[("instance.view", "s3cret-view")]))
+        .prepare(|_, _| {
+            prepared = true;
+            Ok(())
+        });
+    let error = build_app(boot).err().expect("a bad view must stop the start");
+    let AppPreparationError::Startup(startup) = error else {
+        panic!("only the start must fail, got {error}");
+    };
+    assert_eq!(startup.errors(), ["instance.view: must be `window` or `headless`"]);
+    assert!(!prepared);
+}
+
+/// A plan gives every instance its view, a server among them.
+#[cfg(all(feature = "server", not(feature = "native-plugin-embedded")))]
+#[test]
+fn a_server_starts_whatever_its_view_is() {
+    let directory = fixture();
+    for view in ["headless", "window", "other"] {
+        let boot = AppBoot::at(directory.path()).launch_values(launch_values(&[("instance.view", view)]));
+        build_app(boot).unwrap().shutdown().unwrap();
+    }
+}
+
+#[cfg(all(
+    feature = "acacia-window",
+    not(any(feature = "server", feature = "native-plugin-embedded"))
+))]
+#[test]
+fn a_headless_client_reports_the_window_of_its_project_and_opens_none() {
+    let directory = fixture_with_packages(&["acacia-window"]);
+    let settings = acacia_app::SettingsScope::Player
+        .directory(directory.path(), None)
+        .unwrap();
+    std::fs::create_dir_all(&settings).unwrap();
+    let size = acacia_binary::Table::from([
+        ("default_width".to_owned(), acacia_binary::Value::Integer(1280)),
+        ("default_height".to_owned(), acacia_binary::Value::Integer(720)),
+    ]);
+    std::fs::write(
+        settings.join("player.acaciadata"),
+        acacia_binary::binary_value::encode_table(&size).unwrap(),
+    )
+    .unwrap();
+    let boot = AppBoot::at(directory.path()).launch_values(launch_values(&[("instance.view", "headless")]));
+    let mut app = build_app(boot).unwrap();
+    app.run_once();
+    assert!(app.world.get_resource::<acacia_window::NativeWindowHandles>().is_none());
+    {
+        let window = app.world.resource::<acacia_window::WindowState>();
+        assert_eq!((window.width, window.height), (1280, 720));
+        assert_eq!(window.scale_factor, 1.0);
+        assert!(window.focused);
+    }
+    app.shutdown().unwrap();
+}
+
+/// Play as a client's entry point does, publish the first and the third frame,
+/// and leave on the third with the code `test.leave` names, if any.
+#[cfg(not(any(feature = "server", feature = "native-plugin-embedded")))]
+fn play_client_and_exit() {
+    if std::env::var_os(PLAYER_PROCESS).is_none() {
+        return;
+    }
+    // The test harness has begun a line of its own.
+    println!();
+    let values = crate::launch_values(std::env::vars_os(), std::env::args_os()).unwrap();
+    let boot = AppBoot::default().launch_values(values).prepare(|app, _| {
+        let mut frame = 0;
+        app.add_exclusive_system(acacia_ecs::Phase::Update, move |world: &mut acacia_ecs::World| {
+            frame += 1;
+            if frame != 1 && frame != 3 {
+                return;
+            }
+            let values = world.resource_mut::<LaunchValues>();
+            values.publish("test.frame", frame.to_string()).unwrap();
+            let leave = values.get("test.leave").map(|code| code.parse().unwrap());
+            if let (3, Some(code)) = (frame, leave) {
+                world.resource::<acacia_app::AppExit>().request_with_code(code);
+            }
+        });
+        app.add_shutdown_hook("publishes-last", |world| {
+            world.resource_mut::<LaunchValues>().publish("test.last", "1")?;
+            Ok(())
+        });
+        Ok(())
+    });
+    std::process::exit(crate::run_native(boot).unwrap());
+}
+
+/// [`player_process`] on a machine without a display.
+#[cfg(not(any(feature = "server", feature = "native-plugin-embedded")))]
+fn client_process(test: &str, data_dir: &std::path::Path) -> std::process::Command {
+    let mut command = player_process(test, data_dir);
+    for display in ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"] {
+        command.env_remove(display);
+    }
+    command
+}
+
+#[cfg(all(unix, not(any(feature = "server", feature = "native-plugin-embedded"))))]
+#[test]
+fn a_headless_client_runs_without_a_display_until_it_is_told_to_stop() {
+    use std::io::BufRead;
+
+    play_client_and_exit();
+    let directory = fixture();
+    let mut child = client_process(
+        "a_headless_client_runs_without_a_display_until_it_is_told_to_stop",
+        directory.path(),
+    )
+    .env("ACACIA_INSTANCE_VIEW", "headless")
+    .spawn()
+    .unwrap();
+    let mut lines = std::io::BufReader::new(child.stdout.take().unwrap())
+        .lines()
+        .map(Result::unwrap);
+    let running = lines.any(|line| line == "acacia:published test.frame=3");
+    if running {
+        let asked = std::process::Command::new("kill")
+            .args(["-TERM", &child.id().to_string()])
+            .status()
+            .unwrap();
+        assert!(asked.success());
+    }
+    let shut_down = lines.any(|line| line == "acacia:published test.last=1");
+    let output = child.wait_with_output().unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(running && shut_down, "{stderr}");
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+}
+
+#[cfg(not(any(feature = "server", feature = "native-plugin-embedded")))]
+#[test]
+fn a_headless_client_ends_with_the_exit_code_of_its_game() {
+    play_client_and_exit();
+    let directory = fixture();
+    let output = client_process(
+        "a_headless_client_ends_with_the_exit_code_of_its_game",
+        directory.path(),
+    )
+    .env("ACACIA_INSTANCE_VIEW", "headless")
+    .env("ACACIA_TEST_LEAVE", "7")
+    .output()
+    .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(7), "{stderr}");
+}
+
+#[cfg(not(any(feature = "server", feature = "native-plugin-embedded", feature = "internal-window")))]
+#[test]
+fn a_client_without_a_window_backend_runs_one_frame() {
+    play_client_and_exit();
+    let directory = fixture();
+    let output = client_process("a_client_without_a_window_backend_runs_one_frame", directory.path())
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let published: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.contains("acacia:published"))
+        .collect();
+    assert_eq!(
+        published,
+        ["acacia:published test.frame=1", "acacia:published test.last=1"],
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+/// The gamepad library runs threads of its own name for as long as it is open.
+#[cfg(all(
+    target_os = "linux",
+    feature = "acacia-input",
+    feature = "gamepad",
+    not(any(feature = "server", feature = "native-plugin-embedded"))
+))]
+#[test]
+fn only_a_client_with_a_view_opens_the_gamepads() {
+    const TEST: &str = "only_a_client_with_a_view_opens_the_gamepads";
+    if std::env::var_os(PLAYER_PROCESS).is_some() {
+        let values = crate::launch_values(std::env::vars_os(), std::env::args_os()).unwrap();
+        let mut app = build_app(AppBoot::default().launch_values(values)).unwrap();
+        let has_gamepads = || {
+            std::fs::read_dir("/proc/self/task").unwrap().any(|task| {
+                let name = task.unwrap().path().join("comm");
+                std::fs::read_to_string(name).is_ok_and(|name| name.trim() == "gilrs")
+            })
+        };
+        // A thread takes its name only once it runs.
+        let limit = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        while !has_gamepads() && std::time::Instant::now() < limit {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        println!("\ngamepads: {}", has_gamepads());
+        app.shutdown().unwrap();
+        return;
+    }
+    let directory = fixture_with_packages(&["acacia-input"]);
+    for (view, opened) in [("window", true), ("headless", false)] {
+        let output = client_process(TEST, directory.path())
+            .env("ACACIA_INSTANCE_VIEW", view)
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains(&format!("\ngamepads: {opened}\n")),
+            "{view}: {stdout}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 }

@@ -29,10 +29,8 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
     let boot = acacia_runtime::AppBoot::default().launch_values(values);
     #[cfg(feature = "server")]
     let exit_code = acacia_runtime::run_server(boot)?;
-    #[cfg(all(not(feature = "server"), feature = "internal-window"))]
+    #[cfg(not(feature = "server"))]
     let exit_code = acacia_runtime::run_native(boot)?;
-    #[cfg(all(not(feature = "server"), not(feature = "internal-window")))]
-    let exit_code = acacia_runtime::run_headless_once(boot)?;
     Ok(exit_code)
 }
 

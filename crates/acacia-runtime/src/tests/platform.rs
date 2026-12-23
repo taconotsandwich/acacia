@@ -110,3 +110,27 @@ fn standard_platform_plugins_install_core_services_without_rendering() {
     assert!(app.world.get_resource::<acacia_node::NodeComponentRegistry>().is_some());
     app.shutdown().expect("core project shutdown");
 }
+
+#[cfg(all(feature = "acacia-rendering", not(target_arch = "wasm32"), not(feature = "server")))]
+#[test]
+fn a_headless_player_loads_shaders_without_a_graphics_device() {
+    let mut config = runtime_config_with_packages(&["acacia-core", "acacia-rendering"]);
+    config.output = PlayerOutput::Headless;
+    let mut app = App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    crate::plugins::add_platform_plugins_for_config(&mut app, &config, PlayerGraphics::default());
+    if let Some(failure) = app.world.get_resource::<StartupError>() {
+        panic!("headless player failed to start: {}", failure.summary());
+    }
+    app.run_once();
+    app.update();
+
+    assert!(app.world.get_resource::<acacia_gpu::GpuDevice>().is_none());
+    assert!(
+        app.world
+            .resource::<acacia_shader::ShaderVariantCache>()
+            .library()
+            .is_empty()
+    );
+    app.shutdown().expect("headless player shutdown");
+}

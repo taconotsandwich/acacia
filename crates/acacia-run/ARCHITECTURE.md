@@ -104,11 +104,11 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
 6. A plan's launch values travel only in the environment or in a page's
    address. Neither that nor a published value is shown: it can be a secret.
    A stack trace can name the address, so its query is cut from console lines.
-7. However a plan run ends, its players and headless browsers are terminated
-   and its servers get `request_stop` and `SERVER_SHUTDOWN` before they are.
-   On Windows `request_stop` sends nothing: only the console's Ctrl-C reaches a
-   server there, and at any other end it is killed when that time is up. The
-   server of the pages goes last, and the default browser is left alone.
+7. However a plan run ends, its players with a window and headless browsers
+   are terminated; its servers and headless players get `request_stop` and
+   `SERVER_SHUTDOWN` first. On Windows `request_stop` sends nothing: only the
+   console's Ctrl-C reaches them, and any other end kills them when that time
+   is up. The server of the pages goes last; the default browser is left alone.
 8. An exit counts once the output of the instance has ended, so a value it
    published last is not missed. A descendant that left the containment can
    hold that output open, so the wait ends after `OUTPUT_GRACE`; a page's

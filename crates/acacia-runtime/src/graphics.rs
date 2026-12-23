@@ -31,6 +31,13 @@ pub(crate) fn install_device(
     Ok(())
 }
 
+/// Load shader assets for a player that draws nothing: a script and a world
+/// may name one, and without a device no shader library is needed to run it.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn install_without_device(app: &mut App) {
+    app.add_plugin(acacia_shader::ShaderPlugin::new(Arc::default()));
+}
+
 /// Logs which backend the opened graphics device runs on, and never the
 /// adapter it opened.
 pub(crate) fn log_active_backend(gpu: &acacia_gpu::GpuDevice) {

@@ -280,7 +280,6 @@ env-filter = ["tracing-subscriber/env-filter"]
 # feature already enabled that crate; the server feature itself must not pull
 # render/window/GPU crates into a minimal headless build.
 server = [
-    "dep:ctrlc",
     "acacia-gizmos?/server",
     "acacia-net?/server",
     "acacia-window?/server",
@@ -779,7 +778,11 @@ acacia-script-manifest = { path = "../acacia-script-manifest", default-features 
 acacia-script-host = { path = "../acacia-script-host", optional = true, default-features = false, features = ["std"] }
 acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false, features = ["std"] }
 linkme = { workspace = true, optional = true }
-ctrlc = { workspace = true, optional = true }
+
+# The headless loop, a dedicated server's and a windowless client's, ends on
+# Ctrl-C and SIGTERM. Android and iOS run neither.
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))'.dependencies]
+ctrlc.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 acacia-net = { path = "../acacia-net", default-features = false, optional = true }

@@ -141,7 +141,7 @@ workspace without wgpu would disagree with the host that loads it.
 | Process | Code | Role |
 |---|---|---|
 | `acacia` | `acacia-cli` | `new`, `build`, `run`, `import`, `test`, `check`, `doctor`, `pkg`, `list`, `stream` and `mcp`, through `acacia-build`, `acacia-run`, `acacia-import-cli` and `acacia-pkg`; `internal editor-host` and `internal editor` run `acacia-editor-cli`; runs the `Acacia.Project` routes of its table in its own process |
-| Player | `acacia-runtime` | Boots a built project: `run_native`, `run_headless_once` or, with `server`, `run_server` |
+| Player | `acacia-runtime` | Boots a built project: `run_native` or, with `server`, `run_server` |
 | Launcher | `crates/acacia-launcher-app`, `acacia-launcher` | The bundle's front door: lists projects and starts the editor |
 | Editor | `crates/acacia-editor-app`, `acacia-editor-host`, `acacia-editor` | Editor shell and session; its UI is the Rust-script crate `acacia-editor-ui` in `assets/scripts/rust` |
 | Play child | `acacia-play-child` | Links a project's Rust scripts and serves Play to the editor |
@@ -260,7 +260,7 @@ can be forwarded through the graph. `acacia-runtime` forwards it weakly
 (`acacia-render?/server`), so it never pulls a render, window or GPU crate
 into a headless build. With `server`:
 
-- `acacia-runtime`'s `main` runs `run_server`: `server_loop` ticks at the
+- `acacia-runtime`'s `main` runs `run_server`: `headless_loop` ticks at the
   project's fixed timestep until `AppExit` or a termination signal;
 - boot installs `ServerPlugins` from `acacia-app` in place of
   `DefaultPlugins`, and the plugins gated `not(feature = "server")` stay

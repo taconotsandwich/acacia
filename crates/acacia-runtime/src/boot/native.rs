@@ -34,7 +34,7 @@ impl<'a> AppBoot<'a> {
     /// any plugin builds. Data discovery prefers the directory `data.dir`
     /// names when it exists; data selected with [`AppBoot::at`] ignores it.
     /// Either way `world.startup` names the world to start in, in place of the
-    /// build's.
+    /// build's, and `instance.view` says whether a client opens a window.
     pub fn launch_values(mut self, values: LaunchValues) -> Self {
         self.launch_values = values;
         self

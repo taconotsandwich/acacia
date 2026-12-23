@@ -33,6 +33,8 @@ mod ffi_exports;
 mod graphics;
 mod graphics_backend_override;
 pub use graphics_backend_override::{GraphicsBackendOverrideError, graphics_backend_override};
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+mod headless_loop;
 #[cfg(all(
     feature = "remote-inspection",
     any(
@@ -129,8 +131,6 @@ mod test_world;
 #[cfg(feature = "project-tests")]
 pub use test_boot::{TestAppMode, TestAppOptions};
 mod project_time;
-#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
-mod server_loop;
 // Boot wiring exists only in a player that selected the Rust scripting package.
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
 mod rust_scripts;
@@ -494,10 +494,13 @@ pub fn run_headless_once(boot: AppBoot<'_>) -> Result<i32, HeadlessRunError> {
     run_headless_app_once(app).map_err(HeadlessRunError::Shutdown)
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
-pub use server_loop::ServerLoopError;
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+pub use headless_loop::HeadlessLoopError;
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+#[cfg(all(
+    not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")),
+    feature = "server"
+))]
 #[derive(Debug, thiserror::Error)]
 pub enum ServerRunError {
     #[error("startup failed: {0}")]
@@ -509,10 +512,13 @@ pub enum ServerRunError {
         shutdown: ShutdownError,
     },
     #[error("{0}")]
-    Loop(#[from] ServerLoopError),
+    Loop(#[from] HeadlessLoopError),
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+#[cfg(all(
+    not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")),
+    feature = "server"
+))]
 impl From<AppPreparationError> for ServerRunError {
     fn from(error: AppPreparationError) -> Self {
         match error {
@@ -524,21 +530,17 @@ impl From<AppPreparationError> for ServerRunError {
     }
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+#[cfg(all(
+    not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")),
+    feature = "server"
+))]
 pub fn run_server(boot: AppBoot<'_>) -> Result<i32, ServerRunError> {
     init_logging();
     let app = build_app(boot).map_err(ServerRunError::from)?;
-    let report = server_loop::run(app)?;
-    tracing::info!(
-        ticks = report.ticks,
-        dropped_ticks = report.dropped_ticks,
-        exit_code = report.exit_code,
-        "dedicated server stopped"
-    );
-    Ok(report.exit_code)
+    Ok(headless_loop::run(app)?)
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, thiserror::Error)]
 pub enum NativeRunError {
     #[error("startup failed: {0}")]
@@ -549,11 +551,17 @@ pub enum NativeRunError {
         startup: StartupError,
         shutdown: ShutdownError,
     },
+    #[error("shutdown failed: {0}")]
+    Shutdown(#[source] ShutdownError),
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+    #[error("{0}")]
+    Loop(#[from] HeadlessLoopError),
+    #[cfg(feature = "internal-window")]
     #[error("window runtime failed: {0}")]
     Winit(#[source] acacia_winit::WinitError),
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
+#[cfg(not(target_arch = "wasm32"))]
 impl From<AppPreparationError> for NativeRunError {
     fn from(error: AppPreparationError) -> Self {
         match error {
@@ -565,13 +573,26 @@ impl From<AppPreparationError> for NativeRunError {
     }
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
+/// Run a client until its game or the user ends it: in the window it opens,
+/// or without one when the launch value `instance.view` is `headless`. A
+/// client built without the window backend has nothing to keep it open, so it
+/// runs one frame unless it is started headless.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run_native(boot: AppBoot<'_>) -> Result<i32, NativeRunError> {
     init_logging();
     let app = build_app(boot).map_err(NativeRunError::from)?;
-    let exit = app.world.resource::<AppExit>().clone();
-    acacia_winit::run_winit(app).map_err(NativeRunError::Winit)?;
-    Ok(exit.exit_code().unwrap_or(0))
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+    if launch::is_headless(&app.world.resource::<acacia_app::LaunchValues>()) {
+        return Ok(headless_loop::run(app)?);
+    }
+    #[cfg(feature = "internal-window")]
+    {
+        let exit = app.world.resource::<AppExit>().clone();
+        acacia_winit::run_winit(app).map_err(NativeRunError::Winit)?;
+        Ok(exit.exit_code().unwrap_or(0))
+    }
+    #[cfg(not(feature = "internal-window"))]
+    run_headless_app_once(app).map_err(NativeRunError::Shutdown)
 }
 
 /// Run `run` with the launch values of this process, for the C entry points

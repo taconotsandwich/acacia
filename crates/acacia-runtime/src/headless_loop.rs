@@ -1,28 +1,33 @@
+//! The loop of a process that opens no window: a dedicated server's, and a
+//! client's whose output is [`PlayerOutput::Headless`](crate::PlayerOutput).
+//! It ticks at the project's fixed timestep in real time until the app asks
+//! for its exit or the process is told to stop.
+
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, AppExit, ShutdownError, TickPanic, Time};
 use acacia_ecs::FixedTimestep;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct ServerLoopTiming {
+struct HeadlessLoopTiming {
     tick_delta: Duration,
     fixed_delta_secs: f32,
     max_catch_up_ticks: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) struct ServerLoopReport {
-    pub(crate) ticks: u64,
-    pub(crate) dropped_ticks: u64,
-    pub(crate) exit_code: i32,
+struct HeadlessLoopReport {
+    ticks: u64,
+    dropped_ticks: u64,
+    exit_code: i32,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum ServerLoopError {
-    #[error("dedicated-server startup failed: {0}")]
+pub enum HeadlessLoopError {
+    #[error("headless startup failed: {0}")]
     Startup(#[source] crate::StartupError),
     #[cfg(feature = "acacia-http-server")]
-    #[error("dedicated-server HTTP server fatal error: {0}")]
+    #[error("HTTP server fatal error: {0}")]
     HttpFatal(String),
     #[error("fixed timestep must be finite and greater than zero, got {fixed_delta_secs}")]
     InvalidFixedTimestep { fixed_delta_secs: f32 },
@@ -32,17 +37,17 @@ pub enum ServerLoopError {
     SignalHandler(#[source] ctrlc::Error),
     #[error("{0}")]
     Tick(#[source] TickPanic),
-    #[error("dedicated-server shutdown failed: {0}")]
+    #[error("headless shutdown failed: {0}")]
     Shutdown(#[source] ShutdownError),
-    #[error("dedicated-server run failed: {run}; shutdown also failed: {shutdown}")]
+    #[error("headless run failed: {run}; shutdown also failed: {shutdown}")]
     RunAndShutdown {
         #[source]
-        run: Box<ServerLoopError>,
+        run: Box<HeadlessLoopError>,
         shutdown: ShutdownError,
     },
 }
 
-trait ServerClock {
+trait LoopClock {
     fn now(&self) -> Duration;
     fn sleep(&mut self, duration: Duration);
 }
@@ -59,7 +64,7 @@ impl SystemClock {
     }
 }
 
-impl ServerClock for SystemClock {
+impl LoopClock for SystemClock {
     fn now(&self) -> Duration {
         self.started_at.elapsed()
     }
@@ -69,24 +74,33 @@ impl ServerClock for SystemClock {
     }
 }
 
-pub(crate) fn run(app: App) -> Result<ServerLoopReport, ServerLoopError> {
-    with_shutdown(app, |app| {
+/// Run `app` to its end and return the exit code it asked for. Ctrl-C and
+/// SIGTERM end it through [`AppExit`], with code 0.
+pub(crate) fn run(app: App) -> Result<i32, HeadlessLoopError> {
+    let report = with_shutdown(app, |app| {
         let exit = ensure_exit_resource(app);
-        install_process_signal_handler(exit).map_err(ServerLoopError::SignalHandler)?;
+        install_process_signal_handler(exit).map_err(HeadlessLoopError::SignalHandler)?;
         let mut clock = SystemClock::new();
         drive(app, &mut clock)
-    })
+    })?;
+    tracing::info!(
+        ticks = report.ticks,
+        dropped_ticks = report.dropped_ticks,
+        exit_code = report.exit_code,
+        "headless loop stopped"
+    );
+    Ok(report.exit_code)
 }
 
-struct ServerAppOwner(Option<App>);
+struct HeadlessLoopOwner(Option<App>);
 
-impl ServerAppOwner {
+impl HeadlessLoopOwner {
     fn new(app: App) -> Self {
         Self(Some(app))
     }
 
     fn app_mut(&mut self) -> &mut App {
-        self.0.as_mut().expect("server app ownership was consumed")
+        self.0.as_mut().expect("headless loop app ownership was consumed")
     }
 
     fn shutdown(mut self) -> Result<(), ShutdownError> {
@@ -97,40 +111,40 @@ impl ServerAppOwner {
     }
 }
 
-impl Drop for ServerAppOwner {
+impl Drop for HeadlessLoopOwner {
     fn drop(&mut self) {
         if let Some(mut app) = self.0.take()
             && let Err(error) = app.shutdown()
         {
-            tracing::error!("dedicated-server shutdown failed during drop: {error}");
+            tracing::error!("headless loop shutdown failed during drop: {error}");
         }
     }
 }
 
 fn with_shutdown<R>(
     app: App,
-    operation: impl FnOnce(&mut App) -> Result<R, ServerLoopError>,
-) -> Result<R, ServerLoopError> {
-    let mut owner = ServerAppOwner::new(app);
+    operation: impl FnOnce(&mut App) -> Result<R, HeadlessLoopError>,
+) -> Result<R, HeadlessLoopError> {
+    let mut owner = HeadlessLoopOwner::new(app);
     let run = operation(owner.app_mut());
     let shutdown = owner.shutdown();
     match (run, shutdown) {
         (Ok(value), Ok(())) => Ok(value),
-        (Ok(_), Err(shutdown)) => Err(ServerLoopError::Shutdown(shutdown)),
+        (Ok(_), Err(shutdown)) => Err(HeadlessLoopError::Shutdown(shutdown)),
         (Err(run), Ok(())) => Err(run),
-        (Err(run), Err(shutdown)) => Err(ServerLoopError::RunAndShutdown {
+        (Err(run), Err(shutdown)) => Err(HeadlessLoopError::RunAndShutdown {
             run: Box::new(run),
             shutdown,
         }),
     }
 }
 
-fn drive<C>(app: &mut App, clock: &mut C) -> Result<ServerLoopReport, ServerLoopError>
+fn drive<C>(app: &mut App, clock: &mut C) -> Result<HeadlessLoopReport, HeadlessLoopError>
 where
-    C: ServerClock,
+    C: LoopClock,
 {
     let (timing, exit) = prepare_app(app)?;
-    let mut report = ServerLoopReport::default();
+    let mut report = HeadlessLoopReport::default();
     let mut next_tick = clock.now();
 
     loop {
@@ -170,9 +184,9 @@ where
     Ok(report)
 }
 
-fn prepare_app(app: &mut App) -> Result<(ServerLoopTiming, AppExit), ServerLoopError> {
+fn prepare_app(app: &mut App) -> Result<(HeadlessLoopTiming, AppExit), HeadlessLoopError> {
     if let Some(failure) = app.world.get_resource::<crate::StartupError>() {
-        return Err(ServerLoopError::Startup(failure.clone()));
+        return Err(HeadlessLoopError::Startup(failure.clone()));
     }
 
     if app.world.get_resource::<FixedTimestep>().is_none() {
@@ -181,21 +195,21 @@ fn prepare_app(app: &mut App) -> Result<(ServerLoopTiming, AppExit), ServerLoopE
 
     let fixed = app.world.resource_mut::<FixedTimestep>();
     if !fixed.fixed_delta_secs.is_finite() || fixed.fixed_delta_secs <= 0.0 {
-        return Err(ServerLoopError::InvalidFixedTimestep {
+        return Err(HeadlessLoopError::InvalidFixedTimestep {
             fixed_delta_secs: fixed.fixed_delta_secs,
         });
     }
     if fixed.max_iterations == 0 {
-        return Err(ServerLoopError::FixedUpdateDisabled);
+        return Err(HeadlessLoopError::FixedUpdateDisabled);
     }
 
-    let timing = ServerLoopTiming {
+    let timing = HeadlessLoopTiming {
         tick_delta: Duration::from_secs_f32(fixed.fixed_delta_secs),
         fixed_delta_secs: fixed.fixed_delta_secs,
         max_catch_up_ticks: fixed.max_iterations,
     };
     if timing.tick_delta.is_zero() {
-        return Err(ServerLoopError::InvalidFixedTimestep {
+        return Err(HeadlessLoopError::InvalidFixedTimestep {
             fixed_delta_secs: fixed.fixed_delta_secs,
         });
     }
@@ -224,19 +238,19 @@ fn ensure_exit_resource(app: &mut App) -> AppExit {
     }
 }
 
-fn advance_tick(app: &mut App, timing: ServerLoopTiming) -> Result<(), ServerLoopError> {
+fn advance_tick(app: &mut App, timing: HeadlessLoopTiming) -> Result<(), HeadlessLoopError> {
     if let Some(time) = app.world.get_resource_mut::<Time>() {
         acacia_app::engine::TimeState::of_mut(time).advance_seconds_before_schedule(timing.fixed_delta_secs);
     }
     app.world.resource_mut::<FixedTimestep>().delta_secs = timing.fixed_delta_secs;
-    app.update_guarded().map_err(ServerLoopError::Tick)?;
+    app.update_guarded().map_err(HeadlessLoopError::Tick)?;
     #[cfg(feature = "acacia-http-server")]
     if let Some(error) = app
         .world
         .get_resource::<acacia_http_server::HttpServer>()
         .and_then(|server| server.fatal_error())
     {
-        return Err(ServerLoopError::HttpFatal(error));
+        return Err(HeadlessLoopError::HttpFatal(error));
     }
     Ok(())
 }
@@ -251,5 +265,5 @@ fn install_process_signal_handler(exit: AppExit) -> Result<(), ctrlc::Error> {
 }
 
 #[cfg(test)]
-#[path = "tests/server_loop/mod.rs"]
+#[path = "tests/headless_loop/mod.rs"]
 mod tests;

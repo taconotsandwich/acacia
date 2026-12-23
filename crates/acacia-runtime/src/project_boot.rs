@@ -30,6 +30,19 @@ pub(crate) fn load_project(
     });
     let (data_dir, mut config) = load_discovered_project(app, data_dir)?;
     add_packed_launch_values(app.world.resource_mut::<LaunchValues>(), &config.launch);
+    // A dedicated server has no view, so it leaves the key that names one alone.
+    #[cfg(not(feature = "server"))]
+    {
+        let runs_headless = cfg!(not(any(target_os = "android", target_os = "ios")));
+        let output = crate::launch::player_output(&app.world.resource::<LaunchValues>(), runs_headless);
+        match output {
+            Ok(output) => config.output = output,
+            Err(error) => {
+                StartupError::record(app, error);
+                return None;
+            }
+        }
+    }
     let selected = select_startup_world(&app.world.resource::<LaunchValues>(), &data_dir, &mut config);
     if let Err(error) = selected {
         StartupError::record(app, error);
@@ -144,6 +157,10 @@ pub(crate) fn boot_project(
             format!("failed to load project settings: {}", settings_report.summary()),
         );
         return;
+    }
+    if config.output == crate::PlayerOutput::Headless {
+        let screen = crate::offscreen_screen::headless_screen(&app.world);
+        crate::set_offscreen_screen(&mut app.world, screen);
     }
     crate::apply_window_settings(&mut app.world, &config.project_name);
     if let Err(err) = configure_fixed_timestep(app, &config.engine_packages) {

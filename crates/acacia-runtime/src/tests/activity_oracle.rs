@@ -23,7 +23,8 @@ const ROUND_TRIP_ALLOWLIST: &[&str] = &[];
 
 const ROUND_TRIP_FRAMES: usize = 3;
 
-fn oracle_config() -> RuntimeConfig {
+/// Every package of this build that has a component.
+fn oracle_packages() -> Vec<&'static str> {
     let mut packages = vec![
         "acacia-core",
         "acacia-input",
@@ -59,7 +60,11 @@ fn oracle_config() -> RuntimeConfig {
             packages.push(package);
         }
     }
-    let mut config = runtime_config_with_packages(&packages);
+    packages
+}
+
+fn oracle_config() -> RuntimeConfig {
+    let mut config = runtime_config_with_packages(&oracle_packages());
     // The adapter class comes from the test env, like the viewport tests.
     config.graphics.software_adapter =
         match acacia_gpu::adapter::gpu_adapter_policy().expect("valid GPU test adapter env") {
@@ -446,4 +451,34 @@ fn despawn_leaves_no_frame_work() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// A world of a rendering client holds cameras, sprites, meshes, lights and UI,
+/// and its scripts read them, whether or not anything is drawn.
+#[test]
+fn every_component_runs_in_a_headless_player_without_a_graphics_device() {
+    let mut flat = runtime_2d_config();
+    let mut full = runtime_config_with_packages(&oracle_packages());
+    assert!(flat.is_2d_only() && !full.is_2d_only());
+    for config in [&mut flat, &mut full] {
+        config.output = PlayerOutput::Headless;
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        crate::plugins::add_platform_plugins_for_config(&mut app, config, crate::PlayerGraphics::default());
+        if let Some(failure) = app.world.get_resource::<StartupError>() {
+            panic!("headless player failed to start: {}", failure.summary());
+        }
+        app.run_once();
+        let mut failures = Vec::new();
+        let entities = spawn_active(&mut app.world, &mut failures);
+        for _ in 0..ROUND_TRIP_FRAMES {
+            app.update();
+        }
+        assert_eq!(failures, [""; 0]);
+        for (name, entity) in entities {
+            assert!(app.world.is_alive(entity), "{name} is gone");
+        }
+        assert!(app.world.get_resource::<acacia_gpu::GpuDevice>().is_none());
+        app.shutdown().expect("headless player shutdown");
+    }
 }

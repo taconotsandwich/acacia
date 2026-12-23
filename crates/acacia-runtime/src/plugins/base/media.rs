@@ -113,7 +113,7 @@ pub(crate) fn install_video_backends(_app: &App, _config: &RuntimeConfig) {}
 
 #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
 pub(crate) fn start_audio_output(app: &mut App, config: &RuntimeConfig) {
-    if config.has_package("acacia-audio") {
+    if config.has_package("acacia-audio") && config.output != crate::PlayerOutput::Headless {
         // Output configuration is immutable once the device opens. Register
         // providers first, then open with the loaded project settings.
         app.add_plugin(acacia_audio::AudioPlugin);

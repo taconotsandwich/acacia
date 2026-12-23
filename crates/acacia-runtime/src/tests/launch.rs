@@ -423,3 +423,38 @@ fn published_values_are_taken_once_in_publish_order() {
         Some("127.0.0.1:2")
     );
 }
+
+#[cfg(not(feature = "server"))]
+#[test]
+fn a_client_shows_its_game_where_the_launch_says() {
+    use crate::PlayerOutput;
+
+    let set = |view: &str| from_args(&["--set", &format!("instance.view={view}")]);
+    for runs_headless in [true, false] {
+        for values in [from_args(&[]), set(""), set(" "), set("window"), set(" window ")] {
+            assert_eq!(player_output(&values, runs_headless), Ok(PlayerOutput::Window));
+        }
+        for view in [SECRET, "Headless", "windowed"] {
+            assert_eq!(
+                player_output(&set(view), runs_headless),
+                Err("instance.view: must be `window` or `headless`".to_owned())
+            );
+        }
+    }
+    for view in ["headless", " headless "] {
+        assert_eq!(player_output(&set(view), true), Ok(PlayerOutput::Headless));
+        assert_eq!(
+            player_output(&set(view), false),
+            Err("instance.view: must be `window`, because this platform has no `headless` client".to_owned())
+        );
+    }
+}
+
+#[test]
+fn only_a_headless_view_runs_without_a_window() {
+    for (view, headless) in [("headless", true), (" headless ", true), ("window", false), ("", false)] {
+        let values = from_args(&["--set", &format!("instance.view={view}")]);
+        assert_eq!(is_headless(&values), headless, "{view:?}");
+    }
+    assert!(!is_headless(&from_args(&[])));
+}

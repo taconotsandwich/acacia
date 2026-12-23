@@ -47,8 +47,9 @@ use ios::{SimctlDevice, parse_simctl_devices};
 const CANCELLATION_POLL: Duration = Duration::from_millis(100);
 
 /// How long a run that ends leaves its server to end by itself. The Ctrl-C of a
-/// terminal reaches the server of a server run as well, and the servers of a
-/// plan are asked to stop, so that each shuts down in order.
+/// terminal reaches the server of a server run as well, and the servers and
+/// headless clients of a plan are asked to stop, so that each shuts down in
+/// order.
 const SERVER_SHUTDOWN: Duration = Duration::from_secs(5);
 
 /// How `cmd_run` launches what it built.
