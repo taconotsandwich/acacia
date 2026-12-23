@@ -294,3 +294,33 @@ fn compile_descriptor_rejects_parameter_kind_mismatch() {
         Err(DescriptorCompileError::ParameterKindMismatch { .. })
     ));
 }
+
+fn rest_pose_graph(node_count: u32) -> AnimationGraphDescriptor {
+    AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
+        skeleton_id: asset("skeleton:hero"),
+        parameters: Vec::new(),
+        slots: Vec::new(),
+        nodes: (1..=node_count)
+            .map(|id| AnimationNodeDescriptor::RestPose {
+                id: AnimationNodeId(id),
+            })
+            .collect(),
+        output: AnimationNodeId(1),
+    }
+}
+
+#[test]
+fn compile_descriptor_gives_each_of_255_nodes_its_own_pose_slot() {
+    let compiled = compile_descriptor(&rest_pose_graph(255)).expect("compile 255 nodes");
+
+    assert_eq!(compiled.max_concurrent_poses, 255);
+}
+
+#[test]
+fn compile_descriptor_rejects_a_graph_with_more_nodes_than_pose_slots() {
+    assert!(matches!(
+        compile_descriptor(&rest_pose_graph(256)),
+        Err(DescriptorCompileError::TooManyNodes { count: 256, max: 255 })
+    ));
+}

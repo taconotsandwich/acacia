@@ -392,6 +392,8 @@ pub enum DescriptorCompileError {
     InvalidParameterDefault { id: u32, kind: AnimationParameterKind },
     #[error("cycle detected in animation graph descriptor")]
     CycleDetected,
+    #[error("animation graph has {count} nodes, more than the {max} pose slots a graph holds")]
+    TooManyNodes { count: usize, max: usize },
     #[error("node {node} has invalid input: {reason}")]
     InvalidNodeInput { node: u32, reason: String },
     #[error("playback channel node {node} has invalid state '{state}'")]

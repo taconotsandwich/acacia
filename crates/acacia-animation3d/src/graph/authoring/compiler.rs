@@ -147,6 +147,7 @@ pub(super) fn descriptor_failure(error: DescriptorCompileError, lowered: &Lowere
         DescriptorCompileError::ParameterKindMismatch { .. } => "animation3d.parameter_kind_mismatch",
         DescriptorCompileError::InvalidParameterDefault { .. } => "animation3d.variable_default",
         DescriptorCompileError::CycleDetected => "animation3d.cycle",
+        DescriptorCompileError::TooManyNodes { .. } => "animation3d.too_many_nodes",
         DescriptorCompileError::InvalidNodeInput { .. } => "animation3d.node_input_invalid",
         DescriptorCompileError::InvalidState { .. } => "animation3d.state_invalid",
     };

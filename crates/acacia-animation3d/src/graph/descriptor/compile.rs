@@ -22,6 +22,14 @@ pub fn compile_descriptor(descriptor: &AnimationGraphDescriptor) -> Result<Anima
 
     let sorted_ids = topological_sort(&descriptor.nodes, &node_by_id)?;
     let layout = ownership::layout(&sorted_ids, &node_by_id, descriptor.output);
+    // Each node writes its own pose slot, and slots and their count are `u8`.
+    let max_poses = usize::from(u8::MAX);
+    if layout.order.len() > max_poses {
+        return Err(DescriptorCompileError::TooManyNodes {
+            count: layout.order.len(),
+            max: max_poses,
+        });
+    }
     // A channel precedes the nodes its states own, so every slot is known
     // before any node is emitted.
     let mut slot_by_node = HashMap::new();
