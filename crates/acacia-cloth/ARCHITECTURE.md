@@ -53,8 +53,7 @@ Package: `acacia-cloth`. Zone: runtime.
   vertex, and `collision_sphere_distance` inflates it in contacts.
 - `ClothCapsuleCollider`, `ClothSphereCollider`: a shape in the local
   space of the entity that carries it.
-- `ClothGeometry`: what one mesh yields, copied into every cloth that
-  references it.
+- `ClothGeometry`: what one mesh yields, copied into every cloth using it.
 
 ## Flow
 
@@ -103,16 +102,14 @@ Package: `acacia-cloth`. Zone: runtime.
 8. A disabled cloth, or one on an inactive entity, keeps its GPU buffer
    but uploads nothing and drops its mesh override; a removed cloth's
    buffer is released.
-9. Stretch and bend constraints come in the order their edge first
-   appears in the index list. The solve is Gauss-Seidel, so the order
-   shapes the result: hash iteration order never decides it.
+9. Constraints come in the order their edge first appears in the index
+   list: the Gauss-Seidel solve depends on it, never on hash order.
 
 ## Dependencies
 
-- Always `glam`, `hashbrown`, `serde`. `runtime`: `acacia-core`,
-  `acacia-ecs` (`dimension-3d`), `acacia-app`, `acacia-node`,
-  `acacia-api-desc`, `thiserror`. `runtime-render`: `acacia-gpu`,
-  `acacia-loader`, `acacia-mesh`, `acacia-render3d`.
+- Always `glam`, `hashbrown`, `serde`. `runtime`: `acacia-core`, `acacia-ecs`
+  (`dimension-3d`), `acacia-app`, `acacia-node`, `acacia-api-desc`, `thiserror`.
+  `runtime-render`: `acacia-gpu`, `acacia-loader`, `acacia-mesh`, `acacia-render3d`.
 - Links no physics; its colliders are its own. The package still requires
   `acacia-rendering3d` and `acacia-physics3d` in `packages.toml`.
 - Dependents: `acacia` (re-exported as `cloth`) and `acacia-runtime`,
