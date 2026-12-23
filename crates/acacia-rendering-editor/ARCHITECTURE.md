@@ -64,8 +64,8 @@ Package: `acacia-rendering`. Zone: tooling.
 3. A panicking tick freezes the viewport; custom `AcaciaRenderPipeline`
    overrides run under `FallbackToDefault`, falling back to `render_cameras`
    and surfacing `RenderPipelineDiagnostics` via `WorldView::take_render_pipeline_diagnostics`.
-4. The editor renderer applies the project's renderer through the same
-   compiler as player bakes, so the Game View draws what the player draws.
+4. The editor renderer applies the project's renderer through the compiler of player bakes, so the
+   Game View draws what the player draws. A view without one assembles the registered ones at its first frame.
 5. Play draws at the Game View's size only. With every ring slot taken a
    frame is dropped, so the game keeps its own pace and the editor shows
    the newest frame it has.

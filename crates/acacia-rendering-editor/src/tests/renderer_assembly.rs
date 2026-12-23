@@ -5,6 +5,7 @@ use acacia_editor_host::world_view::WorldViewConfiguration;
 use acacia_render::config::{RenderFeatureConstructorRegistry, RenderFeatureDescriptor};
 use acacia_render::{AcaciaImmediateOverlayFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind};
 
+use crate::viewport::ViewportRenderer;
 use crate::world_view_factory::CompiledRenderers;
 
 const OVERLAY: &str = "acacia::immediate_overlay";
@@ -13,6 +14,11 @@ const OVERLAY: &str = "acacia::immediate_overlay";
 /// registered its constructor.
 fn plugin_app() -> App {
     let mut app = App::new();
+    register_overlay(&mut app);
+    app
+}
+
+fn register_overlay(app: &mut App) {
     let mut live = AcaciaRenderer::new();
     live.add_feature(Box::new(AcaciaImmediateOverlayFeature));
     app.world.insert_resource(live);
@@ -20,7 +26,6 @@ fn plugin_app() -> App {
         RenderFeatureDescriptor::from_feature(&AcaciaImmediateOverlayFeature, "AcaciaImmediateOverlayFeatureAsset"),
         |_| Ok(Box::new(AcaciaImmediateOverlayFeature)),
     );
-    app
 }
 
 fn features(pipeline: &AcaciaRenderer) -> Vec<(&'static str, bool)> {
@@ -110,4 +115,57 @@ fn editor_viewport_app_installs_fallback_override_policy_and_diagnostics() {
         .get_resource::<acacia_render::RenderPipelineDiagnostics>()
         .expect("editor viewport app must install RenderPipelineDiagnostics");
     assert!(diagnostics.is_empty());
+}
+
+/// A World View whose app has the renderer and constructor of [`plugin_app`].
+fn plugin_view() -> ViewportRenderer {
+    let mut view = ViewportRenderer::new_without_gpu(16, 16);
+    register_overlay(view.app_mut());
+    view
+}
+
+/// The Camera3D default of `view` and its live renderer's features, once its
+/// renderers are assembled.
+fn view_renderers(view: &mut ViewportRenderer) -> Option<String> {
+    let world = &view.app_mut().world;
+    let renderers = world.get_resource::<CameraRenderers>()?;
+    renderers.is_assembled().then(|| {
+        format!(
+            "{:?} {:?}",
+            renderers.resolve(None, Some(CameraSourceKind::Camera3D)),
+            features(&world.resource::<AcaciaRenderer>()),
+        )
+    })
+}
+
+#[test]
+fn a_view_without_a_projects_renderers_assembles_the_registered_ones_for_its_first_frame() {
+    let mut view = plugin_view();
+    assert_eq!(view_renderers(&mut view), None);
+
+    view.render();
+
+    assert_eq!(
+        view_renderers(&mut view),
+        Some(format!("BuiltIn [(\"{OVERLAY}\", true)]"))
+    );
+}
+
+#[test]
+fn a_frame_keeps_the_renderers_of_the_project() {
+    let mut view = plugin_view();
+    let default = renderer("kept-default", false);
+    view.apply_authored_renderer(&acacia_loader::RendererManifest {
+        renderers: vec![default.clone()],
+        defaults: vec![default.id],
+        quality_levels: Vec::new(),
+    })
+    .expect("the view assembles the project's renderers");
+
+    view.render();
+
+    assert_eq!(
+        view_renderers(&mut view),
+        Some(format!("ProjectDefault({:?}) [(\"{OVERLAY}\", false)]", default.id))
+    );
 }
