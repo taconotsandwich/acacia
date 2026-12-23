@@ -1,27 +1,17 @@
 use crate::ffi_types::FfiInputTouch;
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_input::InputProvider;
 use acacia_input::engine::InputState;
-use acacia_input::provider::InputDeviceDescription;
 use acacia_input::raw::touch::{TouchPhase, TouchState};
 use acacia_scripting_core::report;
 
-fn device(input: &InputState) -> Option<&InputDeviceDescription> {
-    input
-        .providers
-        .devices()
-        .iter()
-        .find(|device| input.layouts().is(&device.layout, "TouchScreen"))
-}
-
 fn state(input: &InputState) -> Option<&TouchState> {
-    Some(&input.device_raw_state(device(input)?.id)?.touch)
+    Some(&input.device_raw_state(input.touchscreen()?.id)?.touch)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touchscreen_available() -> u8 {
-    acacia_ffi_abi::guard(|| crate::read_input(|input| u8::from(device(input).is_some())).unwrap_or(0))
+    acacia_ffi_abi::guard(|| crate::read_input(|input| u8::from(input.touchscreen().is_some())).unwrap_or(0))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -45,13 +35,12 @@ pub extern "C" fn acacia_input_get_touch(index: i32, out_touch: Out<'_, FfiInput
         }
         crate::read_input(|input| {
             let finger = state(input)?.active_touches().nth(index)?;
-            let phase = match finger.phase {
+            let phase = match finger.phase? {
                 TouchPhase::Began => 0,
                 TouchPhase::Moved => 1,
                 TouchPhase::Stationary => 2,
                 TouchPhase::Ended => 3,
                 TouchPhase::Canceled => 4,
-                TouchPhase::None => return None,
             };
             out_touch.write(FfiInputTouch {
                 finger_id: finger.id as i32,

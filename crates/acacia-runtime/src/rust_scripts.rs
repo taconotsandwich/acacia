@@ -530,8 +530,7 @@ mod wiring {
         events.register::<acacia_app::app::ApplicationFocusEvent>();
         #[cfg(feature = "acacia-input")]
         {
-            events.register::<acacia_input::plugin::DeviceConnectedEvent>();
-            events.register::<acacia_input::plugin::DeviceDisconnectedEvent>();
+            events.register::<acacia_input::InputDeviceChange>();
             #[cfg(feature = "input-maps")]
             {
                 events.register::<acacia_input::ActionEvent>();

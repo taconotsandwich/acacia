@@ -167,15 +167,7 @@ fn process_touch_event(control_name: &str, value: &InputValue, raw_state: &mut R
             }
             if control == "Phase" {
                 if let InputValue::Axis(value) = value {
-                    use crate::raw::touch::TouchPhase;
-                    let phase = match *value as i32 {
-                        1 => TouchPhase::Began,
-                        2 => TouchPhase::Moved,
-                        3 => TouchPhase::Stationary,
-                        4 => TouchPhase::Ended,
-                        5 => TouchPhase::Canceled,
-                        _ => TouchPhase::None,
-                    };
+                    let phase = crate::raw::touch::phase_from_control(*value);
                     raw_state.touch.set_phase(index, phase);
                 }
                 return;

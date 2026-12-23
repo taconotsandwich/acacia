@@ -4,11 +4,16 @@
 // paths, which this crate's own tests use too.
 extern crate self as acacia_input;
 
+mod device;
+mod device_control;
+mod gamepad;
 pub mod gesture;
 pub mod injection;
 mod keyboard;
+mod mouse;
 pub mod multi_tap;
 pub mod raw_control;
+mod touchscreen;
 // The action-map layer. Everything here reads or produces *actions*; none of
 // it is on the path from a provider event to `raw_state`, which is why a game
 // that reads raw controls can switch the whole group off.
@@ -61,6 +66,7 @@ pub use control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, 
 #[cfg(feature = "action-maps")]
 pub use controls::{InputAction, InputActionMap, InputActionValue, InputMapFrame};
 pub use cursor::{CursorMode, CursorState};
+pub use device::{InputDeviceChange, InputDeviceChangeKind};
 pub use gesture::{GesturePhase, PanGesture, PinchGesture};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{InputIntent, IntentLog};

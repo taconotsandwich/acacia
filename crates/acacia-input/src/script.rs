@@ -35,10 +35,18 @@ pub use crate::Keyboard;
 pub use crate::KeyboardDevice;
 pub use crate::PanGesture;
 pub use crate::PinchGesture;
+pub use crate::device::{InputDevice, InputDeviceChange, InputDeviceChangeKind, InputDeviceLayout, InputLayouts};
+pub use crate::device_control::{InputControl, InputControlPath, InputUsage, InputUsages};
+pub use crate::gamepad::{GamepadAxis, GamepadButton, GamepadDevice};
 #[cfg(feature = "action-maps")]
 pub use crate::mapping::ControlScheme;
+pub use crate::mouse::{Mouse, MouseButton, MouseDevice};
 #[cfg(feature = "action-maps")]
 pub use crate::rebind::{InputBindingOverrides, InputRebindStatus};
-pub use acacia_input_core::script::{ActionId, ControlId, InputDeviceId, InputUser, Key, MapId};
+pub use crate::touchscreen::{Touch, Touchscreen, TouchscreenDevice};
+pub use acacia_input_core::script::{
+    ActionId, ControlId, GamepadStick, InputControlBindingKind, InputDeviceId, InputUser, InputValue, InputValueKind,
+    Key, MapId, PlatformUserId, TouchPhase,
+};
 #[cfg(feature = "action-maps")]
 pub use acacia_input_macros::controls;

@@ -2,6 +2,7 @@
 use super::resolution::{complete_user_frame, prepare_user_frame, resolve_user_sample};
 use super::validation::*;
 use super::*;
+use crate::device::{InputDevice, InputDeviceChange, InputDeviceChangeKind};
 #[cfg(feature = "action-maps")]
 use crate::mapping::candidates::DeviceView;
 
@@ -103,18 +104,21 @@ impl InputState {
     }
 
     fn refresh_devices(&mut self) {
-        self.pending_device_connected.clear();
-        self.pending_device_disconnected.clear();
+        self.pending_device_changes.clear();
         let devices = self.providers.devices();
         self.known_devices.retain(|device_id, known| {
             if devices.iter().any(|device| device.id == *device_id) {
                 return true;
             }
-            self.pending_device_disconnected.push(DeviceDisconnectedEvent {
-                device_id: *device_id,
-                device_type: known.layout.to_string(),
-                device_name: known.name.clone(),
-                platform_user: known.platform_user,
+            self.pending_device_changes.push(InputDeviceChange {
+                device: InputDevice::new(
+                    &self.layouts,
+                    *device_id,
+                    &known.layout,
+                    &known.name,
+                    known.platform_user,
+                ),
+                kind: InputDeviceChangeKind::Disconnected,
             });
             false
         });
@@ -141,11 +145,9 @@ impl InputState {
                 self.physical
                     .connect_gamepad(device.id, device.name.clone(), self.providers.gamepad_model(device.id));
             }
-            self.pending_device_connected.push(DeviceConnectedEvent {
-                device_id: device.id,
-                device_type: device.layout.to_string(),
-                device_name: device.name.clone(),
-                platform_user: device.platform_user,
+            self.pending_device_changes.push(InputDeviceChange {
+                device: InputDevice::of(&self.layouts, device),
+                kind: InputDeviceChangeKind::Connected,
             });
             self.known_devices.insert(
                 device.id,
@@ -335,8 +337,7 @@ impl InputState {
     #[cfg(feature = "action-maps")]
     pub fn resolve_current_raw_state(&mut self, delta: f64) {
         self.advance_frame(delta);
-        self.pending_device_connected.clear();
-        self.pending_device_disconnected.clear();
+        self.pending_device_changes.clear();
         for state in self.users.iter_mut() {
             if let Some(frame) = &mut state.injected_frame {
                 filter_valid_frame_input(&self.action_maps, frame);

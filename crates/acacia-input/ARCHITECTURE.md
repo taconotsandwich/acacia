@@ -25,8 +25,8 @@ Package: `acacia-input`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `plugin` | `Input`, `InputState`, `InputPlugin`, `input_poll` and the events; `src/plugin/resource.rs` holds `poll_tick`, the other files one concern each (assets, bindings, conflicts, rebinding, users, haptics, persistence, action mode) |
-| `keyboard` | `Keyboard` and `KeyboardDevice`: key-by-key reads of `raw_state` for scripts and the C# exports |
+| `plugin` | `Input`, `InputState`, `InputPlugin`, `input_poll` and the events (`InputDeviceChange` for a device that came or went); `src/plugin/resource.rs` holds `poll_tick`, the other files one concern each (assets, bindings, conflicts, rebinding, users, haptics, persistence, action mode) |
+| `device`, `device_control`, `keyboard`, `mouse`, `gamepad`, `touchscreen` | The script device API: `InputDevice`, its layout, controls, control paths and usages, `InputDeviceChange`, and the `Keyboard`, `Mouse`, `GamepadDevice` and `Touchscreen` views of `raw_state`, read through the `InputState` device reads the C# exports share |
 | `devices`, `raw_control`, `layouts` | Per-device raw state folded into `raw_state`; reading a control path's value; `builtin_layouts` from `layouts/*.acaciadata` |
 | `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution, with `HeldButtons`; value processors; Press, Hold, Tap, SlowTap, MultiTap and Threshold |
 | `config`, `project_input`, `settings` | `InputConfig` from input assets; the project `[input]` table; `InputSettings` |

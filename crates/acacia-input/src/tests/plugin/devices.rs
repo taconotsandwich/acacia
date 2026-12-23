@@ -218,7 +218,7 @@ fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
     let mut input = InputState::new();
     input.set_provider(Box::new(provider));
     input.poll_tick(1.0 / 60.0).unwrap();
-    assert_eq!(input.pending_device_connected[0].device_id, InputDeviceId(100));
+    assert_eq!(input.pending_device_changes[0].device.id(), InputDeviceId(100));
     let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
     assert!(input.raw_state.gamepads[0].is_held(south));
 
@@ -230,11 +230,12 @@ fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
     });
     input.set_provider(Box::new(disconnected));
     input.poll_tick(1.0 / 60.0).unwrap();
-    assert_eq!(input.pending_device_disconnected.len(), 1);
-    let event = &input.pending_device_disconnected[0];
-    assert_eq!(event.device_id, InputDeviceId(100));
-    assert_eq!(event.device_type, "Gamepad");
-    assert_eq!(event.device_name, "Test pad");
+    assert_eq!(input.pending_device_changes.len(), 1);
+    let event = &input.pending_device_changes[0];
+    assert_eq!(event.kind, crate::InputDeviceChangeKind::Disconnected);
+    assert_eq!(event.device.id(), InputDeviceId(100));
+    assert_eq!(event.device.layout().name(), "Gamepad");
+    assert_eq!(event.device.name(), "Test pad");
     let pad = &input.raw_state.gamepads[0];
     assert!(!pad.connected);
     assert!(!pad.is_held(south));
@@ -243,7 +244,7 @@ fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
     assert!(pad.axes.is_empty());
 
     input.poll_tick(1.0 / 60.0).unwrap();
-    assert!(input.pending_device_disconnected.is_empty());
+    assert!(input.pending_device_changes.is_empty());
     assert!(!input.raw_state.gamepads[0].is_up(south));
     input.set_provider(Box::new(named_gamepad_provider()));
     input.poll_tick(1.0 / 60.0).unwrap();
@@ -292,8 +293,7 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     app.add_resource(acacia_app::Time::new());
     app.add_resource(Input::new());
     app.add_resource(PendingInputProviders::default());
-    app.add_event::<DeviceConnectedEvent>();
-    app.add_event::<DeviceDisconnectedEvent>();
+    app.add_event::<crate::InputDeviceChange>();
     app.add_event::<ControlSchemeChanged>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
@@ -357,8 +357,7 @@ fn rejected_poll_preserves_mouse_flags() {
     app.add_resource(acacia_app::Time::new());
     app.add_resource(input.into_input());
     app.add_resource(PendingInputProviders::default());
-    app.add_event::<DeviceConnectedEvent>();
-    app.add_event::<DeviceDisconnectedEvent>();
+    app.add_event::<crate::InputDeviceChange>();
     app.add_event::<ControlSchemeChanged>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();

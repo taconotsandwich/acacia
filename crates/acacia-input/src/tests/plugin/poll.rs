@@ -42,8 +42,7 @@ fn hold_completes_after_real_time_not_frame_count() {
     provider.enqueue(make_event("Keyboard/KeyW", InputValue::Bool(true)));
     input.set_provider(Box::new(provider));
     app.add_resource(input.into_input());
-    app.add_event::<DeviceConnectedEvent>();
-    app.add_event::<DeviceDisconnectedEvent>();
+    app.add_event::<crate::InputDeviceChange>();
     app.add_event::<ControlSchemeChanged>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();

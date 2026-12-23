@@ -1,5 +1,7 @@
 //! Physical key state for scripts, read from the raw device state.
 
+use crate::device::{InputDevice, InputLayouts};
+use crate::device_control::InputControlPath;
 use crate::raw::{KEY_PATHS, Key};
 use crate::{ControlId, Input};
 
@@ -23,6 +25,21 @@ pub struct KeyboardDevice<'a> {
 }
 
 impl KeyboardDevice<'_> {
+    /// The first keyboard a provider lists.
+    pub fn device(&self) -> Option<InputDevice> {
+        self.input.first_device(&InputLayouts::KEYBOARD)
+    }
+
+    /// The name the keyboard shows for `key`: the character the user's
+    /// layout prints on it, or the key's name when the provider names none.
+    pub fn display_name(&self, key: Key) -> String {
+        let path = InputControlPath::of_key(key);
+        match self.device() {
+            Some(device) => device.display_name(self.input, &path),
+            None => self.input.state.control_display_name(None, path.as_str()),
+        }
+    }
+
     /// Whether a keyboard is connected.
     pub fn is_available(&self) -> bool {
         self.input.state.has_device("Keyboard")

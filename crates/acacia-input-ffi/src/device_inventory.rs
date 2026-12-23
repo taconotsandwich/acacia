@@ -278,17 +278,7 @@ pub extern "C" fn acacia_input_device_control_value_schema_hash(device_id: u32, 
             device
                 .controls
                 .get(control_index as usize)
-                .map(|control| {
-                    #[cfg(feature = "input-maps")]
-                    {
-                        input.action_maps.value_type_schema_hash(&control.value_type)
-                    }
-                    #[cfg(not(feature = "input-maps"))]
-                    {
-                        let _ = control;
-                        0
-                    }
-                })
+                .map(|control| input.control_schema_hash(&control.value_type))
                 .unwrap_or(0)
         })
         .unwrap_or(0)

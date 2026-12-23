@@ -9,8 +9,10 @@ use crate::devices::PhysicalDevices;
 #[cfg(feature = "action-maps")]
 use crate::users::UserRegistry;
 use acacia_app::{App, Plugin};
+#[cfg(feature = "action-maps")]
+use acacia_ecs::Event;
 use acacia_ecs::system::param::EventWriter;
-use acacia_ecs::{Event, Phase, Resource};
+use acacia_ecs::{Phase, Resource};
 use acacia_input_core::window_feed::WINDOW_INPUT_FEED_SET;
 
 /// EarlyUpdate schedule set where `acacia-input` polls and reduces input state.
@@ -34,24 +36,6 @@ use crate::types::{InputValue, InputValueKind};
 // ---------------------------------------------------------------------------
 // Events
 // ---------------------------------------------------------------------------
-
-#[derive(Debug, Clone)]
-pub struct DeviceConnectedEvent {
-    pub device_id: InputDeviceId,
-    pub device_type: String,
-    pub device_name: String,
-    pub platform_user: Option<crate::provider::PlatformUserId>,
-}
-impl Event for DeviceConnectedEvent {}
-
-#[derive(Debug, Clone)]
-pub struct DeviceDisconnectedEvent {
-    pub device_id: InputDeviceId,
-    pub device_type: String,
-    pub device_name: String,
-    pub platform_user: Option<crate::provider::PlatformUserId>,
-}
-impl Event for DeviceDisconnectedEvent {}
 
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
@@ -152,8 +136,8 @@ pub struct InputState {
     pub frame_delta: f64,
     pub known_devices: HashMap<InputDeviceId, KnownDevice>,
     pub rejected_events: Vec<InputPollError>,
-    pub pending_device_connected: Vec<DeviceConnectedEvent>,
-    pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
+    /// The devices that went this frame, then those that came.
+    pub pending_device_changes: Vec<crate::InputDeviceChange>,
     #[cfg(feature = "action-maps")]
     pub pending_unpaired_device_uses: Vec<InputUnpairedDeviceUse>,
     #[cfg(feature = "action-maps")]
@@ -481,8 +465,7 @@ impl InputState {
             frame_delta: 0.0,
             known_devices: HashMap::default(),
             rejected_events: Vec::new(),
-            pending_device_connected: Vec::new(),
-            pending_device_disconnected: Vec::new(),
+            pending_device_changes: Vec::new(),
             #[cfg(feature = "action-maps")]
             pending_unpaired_device_uses: Vec::new(),
             #[cfg(feature = "action-maps")]
@@ -685,7 +668,7 @@ pub fn input_poll(
     pointer_caps: Option<acacia_ecs::system::param::Res<crate::pointer::PointerCapabilities>>,
     feed: Option<acacia_ecs::system::param::Res<acacia_input_core::window_feed::WindowFramesFeed>>,
     mut engine_events: Option<acacia_ecs::system::param::ResMut<acacia_events::EngineEventQueue>>,
-    (mut connected, mut disconnected): (EventWriter<DeviceConnectedEvent>, EventWriter<DeviceDisconnectedEvent>),
+    mut device_changes: EventWriter<crate::InputDeviceChange>,
     #[cfg(feature = "action-maps")] (mut unpaired_uses, mut rebind_finished, mut action_events, mut scheme_changes): (
         EventWriter<InputUnpairedDeviceUse>,
         EventWriter<crate::InputRebindFinished>,
@@ -724,11 +707,8 @@ pub fn input_poll(
     if let Some(queue) = engine_events.as_deref_mut() {
         input.publish_pending_engine_events(queue);
     }
-    for event in &input.pending_device_disconnected {
-        disconnected.send_current(event.clone());
-    }
-    for event in &input.pending_device_connected {
-        connected.send_current(event.clone());
+    for change in &input.pending_device_changes {
+        device_changes.send_current(change.clone());
     }
     if let Some(cursor) = cursor.as_deref_mut() {
         let custom_images = input.custom_cursor_images;
@@ -818,8 +798,7 @@ impl Plugin for InputPlugin {
         {
             app.add_resource(acacia_input_core::window_feed::WindowFramesFeed::default());
         }
-        app.add_event::<DeviceConnectedEvent>();
-        app.add_event::<DeviceDisconnectedEvent>();
+        app.add_event::<crate::InputDeviceChange>();
         #[cfg(feature = "action-maps")]
         {
             app.add_event::<ControlSchemeChanged>();

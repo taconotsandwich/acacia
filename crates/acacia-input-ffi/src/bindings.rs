@@ -205,7 +205,7 @@ pub extern "C" fn acacia_input_binding_get_state(
                         })
                         .unwrap_or_default();
                     let device = input.binding_device(&slot)?;
-                    let display = super::binding_display::display(input, device, &path);
+                    let display = input.control_display_name(device, &path);
                     out_state.write(FfiInputBindingState {
                         index: input.binding_index(&slot)?,
                         path: intern(input, &path),

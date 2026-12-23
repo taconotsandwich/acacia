@@ -1,7 +1,6 @@
 #[cfg(feature = "input-maps")]
 use super::common::{
     action_id_from_ffi, action_value_to_ffi_control_value, custom_payload_matches_action, ffi_control_value_none,
-    validated_action_value,
 };
 #[cfg(feature = "input-maps")]
 use super::user_access::read_user;
@@ -156,7 +155,7 @@ pub extern "C" fn acacia_input_get_value_tagged(
             out_value.reborrow().write(ffi_control_value_none());
             read_user(user_index, |input, user| {
                 if let Some(action) = action_id_from_ffi(action_id) {
-                    let value = validated_action_value(input, action, user.intent_log.current_value(action));
+                    let value = input.validated_action_value(action, user.intent_log.current_value(action));
                     out_value.write(action_value_to_ffi_control_value(&value));
                 }
                 StatusCode::Ok
