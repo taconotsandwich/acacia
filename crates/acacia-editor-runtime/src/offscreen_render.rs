@@ -54,7 +54,7 @@ pub(super) fn render_frame(
     let composition =
         presenter::build_player_app(&mut app, presenter, project_root, false, screen, PlayAdapter::Editor)?;
     with_offscreen_app(app, |app| {
-        load_world(app, presenter, &composition, node_file, project_root)?;
+        load_world(app, Some(presenter), &composition, node_file, project_root)?;
         let mut frame = presenter.capture(app, width, height, output)?;
         frame.failed_loads = failed_loads::take(&mut app.world);
         Ok(frame)
@@ -66,7 +66,7 @@ pub(super) fn render_frame(
 /// shows the world as authored, not its behaviour.
 fn load_world(
     app: &mut App,
-    presenter: &dyn PlayPresenter,
+    presenter: Option<&dyn PlayPresenter>,
     composition: &PlayerComposition,
     node_file: &NodeFile,
     project_root: &Path,
@@ -74,9 +74,10 @@ fn load_world(
     if app.world.get_resource::<acacia_loader::AssetServer>().is_none() {
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
     }
-    project_config::mount_project_imports(app, project_root, Some(presenter))?;
+    project_config::mount_project_imports(app, project_root, presenter)?;
     failed_loads::collect_each_frame(app);
-    acacia_app::load_all_authored_settings(&mut app.world, project_root);
+    acacia_app::load_authored_runtime_settings(&mut app.world, project_root)
+        .map_err(|report| PlayError::backend(format!("failed to load settings: {}", report.summary())))?;
     composition
         .apply_renderers(app)
         .map_err(|error| PlayError::backend(format!("failed to merge the project's camera renderers: {error}")))?;

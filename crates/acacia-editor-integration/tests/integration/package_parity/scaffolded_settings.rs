@@ -18,8 +18,8 @@ const PACKAGES: &[&str] = &[
     "acacia-rendering3d",
 ];
 
-/// The settings files a project with [`PACKAGES`] starts with, and the C#
-/// class that reads each one.
+/// The settings files a project with [`PACKAGES`] starts with that a game
+/// loads, and the C# class that reads each one.
 const CLASSES: [(&str, &str); 10] = [
     ("audio_mixer", "AudioMixerSettingsAsset"),
     ("collision", "CollisionSettingsAsset"),
@@ -81,20 +81,11 @@ fn a_new_project_s_settings_load_through_both_readers() {
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
     let mut app = RuntimePlayBackend::build_scripting_app();
     RuntimePlayBackend::apply_project_engine_packages(&mut app, &project, PACKAGES).unwrap();
-    let mut settings = acacia_app::scan_authored_settings_dir(&project).unwrap();
-    // The persistence package reads its own file.
-    settings.retain(|file| file.key != "persistence");
+    let settings = acacia_app::load_authored_runtime_settings(&mut app.world, &project)
+        .unwrap_or_else(|report| panic!("{}", report.summary()));
     let mut keys: Vec<&str> = settings.iter().map(|file| file.key.as_str()).collect();
     keys.sort_unstable();
     assert_eq!(keys, CLASSES.map(|(key, _)| key));
-
-    let native = acacia_app::load_scoped_settings_tables(
-        &mut app.world,
-        settings
-            .iter()
-            .map(|file| (file.scope, file.key.clone(), file.data.clone())),
-    );
-    assert!(native.is_success(), "{}", native.summary());
 
     let mut classes = DataAssetStore::new();
     for (type_id, (_, class)) in (1..).zip(CLASSES) {

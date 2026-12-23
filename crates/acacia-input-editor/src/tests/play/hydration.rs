@@ -22,7 +22,8 @@ default = true
     .unwrap();
 
     let mut app = RuntimePlayBackend::build_scripting_app();
-    acacia_app::load_all_authored_settings(&mut app.world, project.path());
+    acacia_app::load_authored_runtime_settings(&mut app.world, project.path())
+        .unwrap_or_else(|report| panic!("{}", report.summary()));
     {
         let input = InputState::of_mut(app.world.resource_mut::<Input>());
         assert!(input.action_maps.maps.is_empty());

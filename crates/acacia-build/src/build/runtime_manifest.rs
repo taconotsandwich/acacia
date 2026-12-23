@@ -192,25 +192,6 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
         .collect()
 }
 
-/// Authored settings files only authoring tools consume, which the build never
-/// stages for the runtime: `persistence` bakes into `runtime.bin`, and `testing`
-/// names where the test runner keeps a project's results. Neither has a runtime
-/// `SettingsProvider`, and the
-/// player's settings loader rejects any staged key without a provider, so
-/// staging them would fail every boot. Provider-owned keys whose registering
-/// package may be compiled out of the player are gated separately by
-/// [`declaring_packages`].
-const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] = &[
-    (SettingsScope::Player, "persistence.acaciadata"),
-    (SettingsScope::Project, "testing.acaciadata"),
-];
-
-fn is_authoring_consumed_settings(scope: SettingsScope, file_name: &str) -> bool {
-    AUTHORING_CONSUMED_SETTINGS
-        .iter()
-        .any(|(consumed_scope, consumed_name)| *consumed_scope == scope && *consumed_name == file_name)
-}
-
 /// The engine packages whose catalog `settings_providers` list the settings
 /// file stem `key`: the packages whose runtime plugins register its
 /// `SettingsProvider`.
@@ -345,16 +326,17 @@ fn select_project_settings(ctx: &BuildContext) -> Result<ProjectSettingsSelectio
             if !path.is_file() || path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
                 continue;
             }
-            let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+            let (Some(file_name), Some(stem)) = (
+                path.file_name().and_then(|name| name.to_str()),
+                path.file_stem().and_then(|stem| stem.to_str()),
+            ) else {
                 continue;
             };
-            if is_authoring_consumed_settings(scope, file_name) {
+            if acacia_app::settings::is_authoring_only_settings(scope, stem) {
                 continue;
             }
             let file_name = file_name.to_string();
-            if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
-                && is_skipped_settings_provider(ctx, stem)
-            {
+            if is_skipped_settings_provider(ctx, stem) {
                 selection.skipped.push(SkippedSettingsFile {
                     scope,
                     file_name,
