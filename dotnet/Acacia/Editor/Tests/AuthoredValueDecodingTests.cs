@@ -4,6 +4,7 @@ using Acacia.Editor.Inspection;
 using Acacia.Engine;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -200,6 +201,17 @@ public sealed class AuthoredValueDecodingTests
             combined.Message
         );
         Assert.Equal(AuthoredValuesLayers.Water, target.Get(s => s.Layers));
+    }
+
+    [Fact]
+    public void InspectorTarget_ReadsAndWritesAnEngineMaskAsItsUint()
+    {
+        var target = new InspectorTarget<AuthoredValuesTestScript>(new JsonObject { ["Mask"] = uint.MaxValue });
+        Assert.Equal(RenderLayerMask.All, target.Get(s => s.Mask));
+
+        target.Set(s => s.Mask, new RenderLayerMask(0x8000_0006u));
+        Assert.Equal(new RenderLayerMask(0x8000_0006u), target.Get(s => s.Mask));
+        Assert.Equal(new[] { new ComponentFieldEdit("Mask", "2147483654") }, target.Reply(null).Edits);
     }
 
     [Theory]
