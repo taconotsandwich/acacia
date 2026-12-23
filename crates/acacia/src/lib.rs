@@ -92,10 +92,13 @@ pub use acacia_cloth_runtime::script as cloth;
 #[cfg(feature = "acacia-collections")]
 pub use acacia_collections::script as collections;
 
-/// `Acacia.Engine.Compute`: compute buffers and asynchronous GPU readback.
+/// `Acacia.Engine.Compute`: compute shaders and buffers, the shader asset
+/// they come from, and asynchronous GPU readback.
 #[cfg(feature = "acacia-compute")]
 pub mod compute {
+    pub use acacia_compute::script::{ComputeBuffer, ComputeBufferError, ComputeShader, ComputeShaderError};
     pub use acacia_gpu::script::{AsyncGpuReadback, ComputeBufferType, GpuReadbackRequest};
+    pub use acacia_shader::script::Shader;
 }
 
 /// `Acacia.Editor`: the API of editor plugins, with `editor`, and of importer

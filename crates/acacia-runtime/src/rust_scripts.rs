@@ -452,6 +452,18 @@ mod wiring {
         resources.register::<acacia_http_server::HttpServer>();
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
+        // What a Rust script's `ComputeShader` and `ComputeBuffer` reach by
+        // name: the compute registries and dispatch queue, and for a new
+        // shader the device, its module store and the baked shader library.
+        #[cfg(feature = "acacia-compute")]
+        {
+            resources.register::<acacia_gpu::ComputeShaderRegistry>();
+            resources.register::<acacia_gpu::ComputeBufferRegistry>();
+            resources.register::<acacia_gpu::ComputeDispatchQueue>();
+            resources.register::<acacia_gpu::GpuDevice>();
+            resources.register::<acacia_gpu::ShaderModuleStore>();
+            resources.register::<acacia_shader::ShaderVariantCache>();
+        }
         // Framebuffer size in physical pixels, so a script can size content to the
         // window it actually got. Only the 2D render package and the editor
         // viewport insert it, so in a graph without them the name resolves and the

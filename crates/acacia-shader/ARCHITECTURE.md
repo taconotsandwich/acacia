@@ -110,7 +110,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - Optional: `naga` and `xxhash-rust` (`authoring`), `acacia-graph`
   (`graph-authoring`).
 - Must not depend on `acacia-material` (cycle).
-- Dependents: `acacia-runtime`, `acacia`, the renderer crates
+- Dependents: `acacia-runtime`, `acacia`, `acacia-compute`, the renderer crates
   (`acacia-render`, `acacia-render2d`, `acacia-render3d`,
   `acacia-material`, `acacia-post`, `acacia-light2d`, `acacia-light3d`
   and others), `acacia-shader-aot` and every `-shader-aot` crate,
@@ -125,8 +125,8 @@ Package: `acacia-rendering`. Zone: runtime.
   forward it as their own `shader-authoring`, which their `-shader-aot`
   crate turns on.
 - `compute`: compute metadata on `Shader` (`acacia-gpu/compute`). On in
-  `acacia-shader-aot`, `acacia-compute-ffi` and the `acacia-compute`
-  feature of `acacia` and `acacia-runtime`.
+  `acacia-shader-aot`, `acacia-compute`, `acacia-compute-ffi` and the
+  `acacia-compute` feature of `acacia-runtime`.
 - `graph-authoring`: `authoring` plus `graph`, `graph_authoring` and
   `graph_compiler`. On in `acacia-graph-import` and
   `acacia-graph-editor`.
@@ -147,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 - `ShaderPlugin::new`, installed by `acacia-runtime` and the editor.
 - `ShaderGraphCompiler` and `shader_graph_domain`, registered by
   `acacia-graph-import` and used by `acacia-graph-editor`.
-- `script`: `Shader`, the twin of C# `ShaderAsset`.
+- `script`: `Shader`, re-exported by the `compute` module of `acacia`.

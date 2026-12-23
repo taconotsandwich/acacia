@@ -15,7 +15,8 @@ Package: `acacia-compute`. Zone: runtime.
   buffer.
 - Holds no GPU logic: the registries, queue and dispatch system belong to
   `acacia-gpu` and are installed by its `GpuComputePlugin`. The exports
-  validate through `acacia-gpu` functions: the registry's parameter writes and
+  validate through the `acacia-gpu` functions the Rust twins in
+  `acacia-compute` call: the registry's parameter writes and
   `check_kernel`, `ComputeDispatchSize::groups` and
   `check_indirect_arguments`; their errors become `set_last_error` text.
 
