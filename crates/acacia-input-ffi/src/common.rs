@@ -99,31 +99,6 @@ pub(super) fn custom_payload_matches_action(
     }
 }
 
-#[cfg(feature = "input-maps")]
-pub(super) fn validated_control_value(input: &InputState, value: InputValue) -> InputValue {
-    let value = input.action_maps.normalize_action_value(value);
-    let InputValue::Custom {
-        type_id,
-        schema_hash,
-        actuated: _,
-        actuation_amount: _,
-        bytes,
-    } = &value
-    else {
-        return value;
-    };
-    if input.action_maps.validate_custom_payload(*type_id, *schema_hash, bytes) {
-        value
-    } else {
-        InputValue::None
-    }
-}
-
-#[cfg(not(feature = "input-maps"))]
-pub(super) fn validated_control_value(_input: &InputState, value: InputValue) -> InputValue {
-    value
-}
-
 pub(crate) fn publish_world_input_events(world: &mut acacia_ecs::world::World) {
     let mut queue = world
         .remove_resource::<acacia_events::EngineEventQueue>()
@@ -132,19 +107,6 @@ pub(crate) fn publish_world_input_events(world: &mut acacia_ecs::world::World) {
         InputState::of_mut(input).publish_pending_engine_events(&mut queue);
     }
     world.insert_resource(queue);
-}
-
-#[cfg(feature = "input-maps")]
-pub(super) fn validated_action_value(input: &InputState, action_id: ActionId, value: InputValue) -> InputValue {
-    let value = input.action_maps.normalize_action_value(value);
-    let Some(value_type) = input.action_maps.action_value_type(action_id) else {
-        return validated_control_value(input, value);
-    };
-    if input.action_maps.validate_action_value(value_type, &value) {
-        value
-    } else {
-        InputValue::None
-    }
 }
 
 /// Copies a custom value's bytes into `payload` at the cursor and advances it.

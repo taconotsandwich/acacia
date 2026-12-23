@@ -124,6 +124,8 @@ pub use cursor::acacia_cursor_set_custom;
 
 mod text;
 
+#[cfg(feature = "window")]
+pub use text::claim_game_text_input;
 pub use text::{
     acacia_input_text_composition, acacia_input_text_session_begin, acacia_input_text_session_end,
     acacia_input_text_session_set_candidate_area, acacia_input_text_sessions_end,

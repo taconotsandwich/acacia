@@ -234,7 +234,7 @@ fn touch_simulation_mirrors_mouse_click() {
         .expect("valid mouse input should poll");
     assert!(matches!(
         res.raw_state.touch.fingers[0].phase,
-        crate::raw::touch::TouchPhase::Began
+        Some(crate::raw::touch::TouchPhase::Began)
     ));
 }
 
@@ -251,10 +251,7 @@ fn touch_simulation_rejects_mouse_left_alias() {
     res.set_provider(Box::new(mock));
     res.poll_tick(1.0 / 60.0)
         .expect("valid mouse alias input should poll");
-    assert!(matches!(
-        res.raw_state.touch.fingers[0].phase,
-        crate::raw::touch::TouchPhase::None
-    ));
+    assert_eq!(res.raw_state.touch.fingers[0].phase, None);
 }
 
 #[test]
@@ -264,11 +261,11 @@ fn device_connected_event_emitted_on_new_device() {
     res.set_provider(Box::new(mock));
     res.poll_tick(1.0 / 60.0)
         .expect("valid device state should poll");
-    assert_eq!(res.pending_device_connected.len(), 2);
+    assert_eq!(res.pending_device_changes.len(), 2);
     // Second tick: no new devices
     let mock2 = crate::provider::MockProvider::with_keyboard_and_mouse();
     res.set_provider(Box::new(mock2));
     res.poll_tick(1.0 / 60.0)
         .expect("valid device state should poll");
-    assert_eq!(res.pending_device_connected.len(), 0);
+    assert_eq!(res.pending_device_changes.len(), 0);
 }

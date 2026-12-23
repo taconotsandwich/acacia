@@ -3249,6 +3249,7 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-engine-packages",
  "acacia-events",
@@ -3338,6 +3339,7 @@ dependencies = [
 name = "acacia-input-macros"
 version = "0.1.0"
 dependencies = [
+ "acacia-macro-paths",
  "proc-macro2",
  "quote",
  "syn 3.0.9",

@@ -51,6 +51,8 @@ pub mod __private {
     pub use acacia_dylib::__private as plugin;
     #[cfg(feature = "editor")]
     pub use acacia_editor_rs::__private as editor;
+    #[cfg(feature = "acacia-input")]
+    pub use acacia_input::__private as input;
     #[cfg(feature = "acacia-networking")]
     pub use acacia_net::__private as net;
     #[cfg(feature = "script")]

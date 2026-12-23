@@ -1,19 +1,26 @@
 #![forbid(unsafe_code)]
 
-// `#[controls]` expands to `::acacia_input::` paths, which this crate's own
-// tests use too.
+// Outside the facade `#[controls]` expands to `::acacia_input::__private`
+// paths, which this crate's own tests use too.
 extern crate self as acacia_input;
 
+mod device;
+mod device_control;
+mod gamepad;
 pub mod gesture;
 pub mod injection;
 mod keyboard;
+mod mouse;
 pub mod multi_tap;
 pub mod raw_control;
+mod touchscreen;
 // The action-map layer. Everything here reads or produces *actions*; none of
 // it is on the path from a provider event to `raw_state`, which is why a game
 // that reads raw controls can switch the whole group off.
 #[cfg(feature = "action-maps")]
 pub mod accessibility;
+#[cfg(feature = "action-maps")]
+mod action_reads;
 #[cfg(feature = "action-maps")]
 pub mod config;
 #[cfg(feature = "action-maps")]
@@ -30,6 +37,7 @@ pub mod plugin;
 #[cfg(feature = "action-maps")]
 pub mod processor;
 pub mod text_edit_keys;
+mod text_session;
 pub mod ui_bridge;
 // `test-support` implies `action-maps`; the bare-`test` arm has to say so
 // too, or `--no-default-features` would compile this against a missing layer.
@@ -56,13 +64,12 @@ pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provide
 
 pub use acacia_input_core::Key;
 #[cfg(feature = "action-maps")]
-pub use acacia_input_macros::controls;
-#[cfg(feature = "action-maps")]
 pub use context::{ContextStack, InputBlocking, InputContext, InputContextDescriptor, InputContextError};
 pub use control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, InputUser, MapId};
 #[cfg(feature = "action-maps")]
 pub use controls::{InputAction, InputActionMap, InputActionValue, InputMapFrame};
 pub use cursor::{CursorMode, CursorState};
+pub use device::{InputDeviceChange, InputDeviceChangeKind};
 pub use gesture::{GesturePhase, PanGesture, PinchGesture};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{InputIntent, IntentLog};
@@ -81,6 +88,7 @@ pub use provider::{
 };
 #[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
+pub use text_session::{TextInputError, TextInputOptions, TextInputSession};
 pub use types::{
     AccessibilityMode, ActionPhase, ActionType, ActionValueParts, CustomValueActuation, CustomValueActuationMode,
     CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, InputControlBindingKind, InputValue,
@@ -92,6 +100,14 @@ pub mod script;
 
 #[doc(hidden)]
 pub mod __private {
+    //! What `#[controls]` expands to. Not part of the public API.
+
+    #[cfg(feature = "action-maps")]
+    pub use crate::controls::{InputAction, InputActionMap, InputMapFrame};
+    #[cfg(feature = "action-maps")]
+    pub use crate::fixed::{FixedFrameSample, InputButtonState};
+    pub use crate::{ActionId, InputValue, MapId};
+
     #[cfg(feature = "action-maps")]
     pub const fn input_action_from_generated<T>(id: u64, path: &'static str) -> crate::InputAction<T> {
         crate::InputAction::from_generated(id, path)
@@ -130,6 +146,8 @@ mod tests;
 
 mod devices;
 pub mod layouts;
+#[cfg(feature = "action-maps")]
+mod user_reads;
 #[cfg(feature = "action-maps")]
 pub mod users;
 #[cfg(feature = "action-maps")]

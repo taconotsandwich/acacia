@@ -61,7 +61,7 @@ pub fn resolve_control_value(path: &str, raw_state: &RawDeviceState, interner: &
                     "Delta" => InputValue::Vector2(finger.delta),
                     "Pressure" => InputValue::Axis(finger.pressure),
                     "Radius" => InputValue::Axis(finger.radius),
-                    "Phase" => InputValue::Axis(finger.phase as i32 as f32),
+                    "Phase" => InputValue::Axis(crate::raw::touch::phase_control_value(finger.phase)),
                     _ => InputValue::default(),
                 }
             }

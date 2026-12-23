@@ -1,9 +1,9 @@
 /// Maximum number of simultaneous touch contacts tracked.
 pub const MAX_FINGERS: usize = 10;
 
+/// Where a contact is in its life. A slot with no contact has no phase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TouchPhase {
-    None,
     Began,
     Moved,
     Stationary,
@@ -17,6 +17,32 @@ impl TouchPhase {
     }
 }
 
+/// The phase a `Finger<n>/Phase` control value names: 1 to 5 for `Began`
+/// through `Canceled`, anything else no contact.
+pub fn phase_from_control(value: f32) -> Option<TouchPhase> {
+    match value as i32 {
+        1 => Some(TouchPhase::Began),
+        2 => Some(TouchPhase::Moved),
+        3 => Some(TouchPhase::Stationary),
+        4 => Some(TouchPhase::Ended),
+        5 => Some(TouchPhase::Canceled),
+        _ => None,
+    }
+}
+
+/// The `Finger<n>/Phase` control value of `phase`, 0 for no contact; the
+/// inverse of [`phase_from_control`].
+pub fn phase_control_value(phase: Option<TouchPhase>) -> f32 {
+    match phase {
+        None => 0.0,
+        Some(TouchPhase::Began) => 1.0,
+        Some(TouchPhase::Moved) => 2.0,
+        Some(TouchPhase::Stationary) => 3.0,
+        Some(TouchPhase::Ended) => 4.0,
+        Some(TouchPhase::Canceled) => 5.0,
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Touch {
     pub id: u32,
@@ -24,7 +50,8 @@ pub struct Touch {
     pub delta: [f32; 2],
     pub pressure: f32,
     pub radius: f32,
-    pub phase: TouchPhase,
+    /// `None` while the slot holds no contact.
+    pub phase: Option<TouchPhase>,
 }
 
 impl Default for Touch {
@@ -35,7 +62,7 @@ impl Default for Touch {
             delta: [0.0, 0.0],
             pressure: 0.0,
             radius: 0.0,
-            phase: TouchPhase::None,
+            phase: None,
         }
     }
 }
@@ -59,10 +86,10 @@ impl TouchState {
     pub fn begin_frame(&mut self) {
         for finger in &mut self.fingers {
             finger.delta = [0.0, 0.0];
-            if finger.phase == TouchPhase::Ended || finger.phase == TouchPhase::Canceled {
-                finger.phase = TouchPhase::None;
-            } else if finger.phase == TouchPhase::Began || finger.phase == TouchPhase::Moved {
-                finger.phase = TouchPhase::Stationary;
+            match finger.phase {
+                Some(TouchPhase::Ended | TouchPhase::Canceled) => finger.phase = None,
+                Some(TouchPhase::Began | TouchPhase::Moved) => finger.phase = Some(TouchPhase::Stationary),
+                Some(TouchPhase::Stationary) | None => {}
             }
         }
     }
@@ -71,16 +98,18 @@ impl TouchState {
     pub fn active_touches(&self) -> impl Iterator<Item = &Touch> {
         self.contact_order.iter().filter_map(|&slot| {
             let finger = &self.fingers[slot];
-            finger.phase.is_active().then_some(finger)
+            finger.phase.is_some_and(TouchPhase::is_active).then_some(finger)
         })
     }
 
     /// Updates a contact slot; an out-of-range slot is ignored.
-    pub fn set_phase(&mut self, slot: usize, phase: TouchPhase) {
+    /// Updates a contact slot's phase, `None` to free it.
+    pub fn set_phase(&mut self, slot: usize, phase: Option<TouchPhase>) {
         let Some(finger) = self.fingers.get_mut(slot) else {
             return;
         };
-        if !finger.phase.is_active() && phase.is_active() {
+        let active = |phase: Option<TouchPhase>| phase.is_some_and(TouchPhase::is_active);
+        if !active(finger.phase) && active(phase) {
             let position = self
                 .contact_order
                 .iter()
@@ -90,7 +119,7 @@ impl TouchState {
         }
         finger.id = slot as u32;
         finger.phase = phase;
-        if phase == TouchPhase::Began {
+        if phase == Some(TouchPhase::Began) {
             finger.delta = [0.0; 2];
         }
         self.touch_count = self.active_touches().count() as u32;

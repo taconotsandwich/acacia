@@ -27,7 +27,7 @@ pub(super) fn record_intent(
         timestamp: intent.timestamp,
         frame: intent.frame,
     });
-    intent.device = device;
+    intent.device_id = device;
     intent_log.push(intent);
 }
 

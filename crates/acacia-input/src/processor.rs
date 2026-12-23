@@ -1,3 +1,4 @@
+use acacia_curve::Curve;
 use serde::{Deserialize, Serialize};
 
 use crate::types::InputValue;
@@ -9,12 +10,23 @@ pub enum Processor {
     ScaleByDeltaTime,
     Clamp(f32),
     Threshold(f32),
-    Curve(Vec<[f32; 2]>),
-    StickDeadzone { min: f32, max: f32 },
+    /// Maps an axis through a response curve: the axis value is the time the
+    /// curve is sampled at.
+    Curve(Curve<f32>),
+    StickDeadzone {
+        min: f32,
+        max: f32,
+    },
     Normalize,
     Invert,
-    InvertVector2 { invert_x: bool, invert_y: bool },
-    ScaleVector2 { x: f32, y: f32 },
+    InvertVector2 {
+        invert_x: bool,
+        invert_y: bool,
+    },
+    ScaleVector2 {
+        x: f32,
+        y: f32,
+    },
 }
 
 impl Processor {
@@ -25,7 +37,7 @@ impl Processor {
             Processor::ScaleByDeltaTime => apply_scale(frame_delta as f32, value),
             Processor::Clamp(max) => apply_clamp(*max, value),
             Processor::Threshold(threshold) => apply_threshold(*threshold, value),
-            Processor::Curve(points) => apply_curve(points, value),
+            Processor::Curve(curve) => apply_curve(curve, value),
             Processor::StickDeadzone { min, max } => apply_stick_deadzone(*min, *max, value),
             Processor::Normalize => apply_normalize(value),
             Processor::Invert => apply_invert(value),
@@ -80,26 +92,28 @@ impl Processor {
                 Ok(Processor::Threshold(v))
             }
             "Curve" => {
-                let mut points: Vec<[f32; 2]> = Vec::new();
+                let mut points = Vec::new();
                 for part in rest.split(',') {
                     let part = part.trim();
                     if part.is_empty() {
                         continue;
                     }
-                    let colon = part
-                        .find(':')
+                    let (x, y) = part
+                        .split_once(':')
                         .ok_or_else(|| ProcessorParseError::InvalidParameter(part.to_string()))?;
-                    let x = part[..colon]
-                        .trim()
-                        .parse::<f32>()
-                        .map_err(|_| ProcessorParseError::InvalidParameter(part.to_string()))?;
-                    let y = part[colon + 1..]
-                        .trim()
-                        .parse::<f32>()
-                        .map_err(|_| ProcessorParseError::InvalidParameter(part.to_string()))?;
-                    points.push([x, y]);
+                    let parse = |text: &str| {
+                        text.trim()
+                            .parse::<f32>()
+                            .ok()
+                            .filter(|value| value.is_finite())
+                            .ok_or_else(|| ProcessorParseError::InvalidParameter(part.to_string()))
+                    };
+                    points.push((parse(x)?, parse(y)?));
                 }
-                Ok(Processor::Curve(points))
+                if points.is_empty() {
+                    return Err(ProcessorParseError::InvalidParameter(rest.to_string()));
+                }
+                Ok(Processor::Curve(Curve::from_pairs(points)))
             }
             "StickDeadzone" => {
                 let parts: Vec<&str> = rest.split(',').collect();
@@ -253,36 +267,10 @@ fn apply_threshold(threshold: f32, value: InputValue) -> InputValue {
     }
 }
 
-fn apply_curve(points: &[[f32; 2]], value: InputValue) -> InputValue {
+fn apply_curve(curve: &Curve<f32>, value: InputValue) -> InputValue {
     match value {
-        InputValue::None
-        | InputValue::Bool(_)
-        | InputValue::Vector2(_)
-        | InputValue::Vector3(_)
-        | InputValue::Quaternion(_)
-        | InputValue::Pose { .. }
-        | InputValue::Custom { .. } => value,
-        InputValue::Axis(v) => {
-            if points.is_empty() {
-                return value;
-            }
-            if v <= points[0][0] {
-                return InputValue::Axis(points[0][1]);
-            }
-            let last = points[points.len() - 1];
-            if v >= last[0] {
-                return InputValue::Axis(last[1]);
-            }
-            for window in points.windows(2) {
-                let [x0, y0] = window[0];
-                let [x1, y1] = window[1];
-                if v >= x0 && v <= x1 {
-                    let t = (v - x0) / (x1 - x0);
-                    return InputValue::Axis(y0 + t * (y1 - y0));
-                }
-            }
-            value
-        }
+        InputValue::Axis(v) if !curve.is_empty() => InputValue::Axis(curve.sample(v)),
+        _ => value,
     }
 }
 

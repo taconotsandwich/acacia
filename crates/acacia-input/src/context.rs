@@ -92,6 +92,8 @@ pub enum InputContextError {
     Capacity,
     #[error("input context ids are exhausted")]
     IdExhausted,
+    #[error("input context names no user")]
+    UnknownUser,
 }
 
 pub struct ContextStack {

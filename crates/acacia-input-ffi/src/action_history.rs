@@ -23,18 +23,11 @@ pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> Ffi
                     return FfiActionPhase::WAITING;
                 };
                 read_user(user_index, |input, user| {
-                    let rings = &user.intent_log;
-                    let val = rings.current_value(action_id);
-                    if val.as_bool() {
-                        if user.intent_log.was_pressed_this_frame(action_id, input.frame) {
-                            FfiActionPhase::STARTED
-                        } else {
-                            FfiActionPhase::PERFORMED
-                        }
-                    } else if user.intent_log.was_released_this_frame(action_id, input.frame) {
-                        FfiActionPhase::CANCELED
-                    } else {
-                        FfiActionPhase::WAITING
+                    match user.intent_log.phase(action_id, input.frame) {
+                        acacia_input::ActionPhase::Started => FfiActionPhase::STARTED,
+                        acacia_input::ActionPhase::Performed => FfiActionPhase::PERFORMED,
+                        acacia_input::ActionPhase::Canceled => FfiActionPhase::CANCELED,
+                        acacia_input::ActionPhase::Waiting => FfiActionPhase::WAITING,
                     }
                 })
                 .unwrap_or(FfiActionPhase::WAITING)

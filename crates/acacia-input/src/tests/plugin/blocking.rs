@@ -232,10 +232,10 @@ fn fully_blocked_composites_do_not_reactuate_a_latch_through_processors() {
                 negative: "Keyboard/KeyA".into(),
                 positive: "Keyboard/Space".into(),
             });
-        binding.processors = vec![crate::processor::Processor::Curve(vec![
-            [0.0, 1.0],
-            [1.0, 1.0],
-        ])];
+        binding.processors = vec![crate::processor::Processor::Curve(acacia_curve::Curve::from_pairs([
+            (0.0, 1.0),
+            (1.0, 1.0),
+        ]))];
     }
     {
         let menu = input.action_maps.maps.get_mut("Menu").unwrap();

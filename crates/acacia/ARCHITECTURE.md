@@ -20,8 +20,8 @@ Package: none. Zone: runtime.
 - Uses the engine package ids as feature names, the same ids a C# game lists in `acacia.toml`.
 - Builds as `no_std` with `alloc` when `std` is off.
 - Carries the hidden `__private` module the engine's macros expand through in a game: `script` (`script`), `editor`
-  (`editor`), `net` (`acacia-networking`), `plugin` (`editor-assets`, the native importer ABI), `testing`
-  (`test-harness`) and `zone` (`std`).
+  (`editor`), `input` (`acacia-input`), `net` (`acacia-networking`), `plugin` (`editor-assets`, the native
+  importer ABI), `testing` (`test-harness`) and `zone` (`std`).
 - Holds no code of its own: no engine logic and no `unsafe` code (`forbid(unsafe_code)`).
 - Must not turn on a tooling feature on any dependency edge it reaches (`edge-feature-purity`).
 
@@ -72,8 +72,8 @@ Package: none. Zone: runtime.
    the dimension features.
 2. The core tier names no codec on `acacia-loader`: `acacia-runtime`'s `content-lz4` and `content-zstd` pick the one
    decoder a build packs with, and a codec named here would add it to every facade game.
-3. `acacia-input` comes with default features off, so the gamepad provider is chosen where the game compiles;
-   native-plugin scripts use the provider-agnostic input API.
+3. `acacia-input` comes with default features off but `action-maps`, which `input::controls` needs, so the gamepad
+   provider is chosen where the game compiles; native-plugin scripts use the provider-agnostic input API.
 4. Every linked crate has a module here. `acacia-asset` is a core tier dependency for `editor::assets`
    alone, which only `editor-assets` turns on: `acacia-loader` links it into every game anyway, and an optional
    dependency would put an optional facade package in the core closure. A crate the runtime switches features of,
@@ -137,7 +137,8 @@ Package: none. Zone: runtime.
   `editor` submodule and the plugin ABI, imports only `acacia`, and checks `script` stays off. The editor macro probe
   turns on `editor` and `script` and expands every editor attribute that registers a window, panel, inspector, tool,
   preview or processor through the facade alone. The testing probe turns on `test-harness` alone, runs a script on
-  `ScriptHarness`, registers an `#[acacia_test]` case and derives a `ZoneOverride`.
+  `ScriptHarness`, registers an `#[acacia_test]` case and derives a `ZoneOverride`. The input probe runs `#[controls]`
+  on the asset in the probe folder named after it, which `execute_probe` copies beside `main.rs`.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`, `acacia-physics3d` and `acacia-tweening`;
   `fast.rust-facade` runs `rust_facade::` with `--no-default-features` and `--ignored`;
   `isolation.engine-no-std-aarch64-check` checks it with `--no-default-features` for `aarch64-unknown-none`.

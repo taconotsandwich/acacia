@@ -11,8 +11,6 @@ mod action_maps {
 
     use crate::InputUser;
     use crate::context::{InputContext, InputContextDescriptor};
-    use crate::controls::{InputAction, InputActionValue};
-    use crate::intent_log::IntentLog;
     use crate::mapping::{ActionMapSet, ControlScheme};
     use crate::rebind::{InputBindingOverrides, InputRebind};
 
@@ -58,10 +56,6 @@ mod action_maps {
 
     pub fn input_rebind_from_raw(user: InputUser, id: u64) -> InputRebind {
         InputRebind::from_raw(user, id)
-    }
-
-    pub fn input_action_value<T: InputActionValue>(action: InputAction<T>, log: &IntentLog) -> T {
-        action.value(log)
     }
 
     pub fn apply_binding_overrides(overrides: &InputBindingOverrides, maps: &mut ActionMapSet) {

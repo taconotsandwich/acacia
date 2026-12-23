@@ -185,6 +185,7 @@ acacia-core = []
 acacia-input = [
     "acacia-core",
     "dep:acacia-input",
+    "acacia-input/action-maps",
 ]
 acacia-window = [
     "acacia-rendering",

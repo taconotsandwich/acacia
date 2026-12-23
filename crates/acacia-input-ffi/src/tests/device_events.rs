@@ -38,12 +38,10 @@ fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
 
     let unpaired = app.world.read_events::<acacia_input::InputUnpairedDeviceUse>().unwrap();
     assert_eq!(unpaired.len(), 1);
-    let connected = app
-        .world
-        .read_events::<acacia_input::plugin::DeviceConnectedEvent>()
-        .unwrap();
+    let connected = app.world.read_events::<acacia_input::InputDeviceChange>().unwrap();
     assert_eq!(connected.len(), 1);
-    assert_eq!(connected[0].device_name, "Test pad");
+    assert_eq!(connected[0].kind, acacia_input::InputDeviceChangeKind::Connected);
+    assert_eq!(connected[0].device.name(), "Test pad");
     drop((unpaired, connected));
 
     InputState::of_mut(app.world.resource_mut::<Input>()).set_provider(Box::new(MockProvider::with_devices(vec![])));
@@ -57,12 +55,10 @@ fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
         acacia_events::EventId::INPUT_DEVICE_DISCONNECTED.0
     );
     assert_eq!(disconnected_records[0].subject_u64, 42);
-    let disconnected = app
-        .world
-        .read_events::<acacia_input::plugin::DeviceDisconnectedEvent>()
-        .unwrap();
+    let disconnected = app.world.read_events::<acacia_input::InputDeviceChange>().unwrap();
     assert_eq!(disconnected.len(), 1);
-    assert_eq!(disconnected[0].device_name, "Test pad");
+    assert_eq!(disconnected[0].kind, acacia_input::InputDeviceChangeKind::Disconnected);
+    assert_eq!(disconnected[0].device.name(), "Test pad");
 }
 
 #[test]

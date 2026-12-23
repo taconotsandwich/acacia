@@ -22,11 +22,11 @@ impl InputState {
         self.fixed_readers.clear();
         self.pending_rebind_finished.clear();
         self.pending_unpaired_device_uses.clear();
-        self.pending_device_connected.clear();
-        self.pending_device_disconnected.clear();
+        self.pending_device_changes.clear();
         self.rebind_suppression = Default::default();
         self.gameplay_keys_blocked = false;
         self.text_input_claimed = false;
+        self.clear_text_sessions();
         self.prev_ui_nav_direction = None;
     }
 

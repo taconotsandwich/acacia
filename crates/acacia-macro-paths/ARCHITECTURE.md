@@ -11,7 +11,7 @@ Package: none. Zone: runtime.
 - Owns the one reading of the expanded crate's `Cargo.toml` that tells
   whether it names the facade and under which name, for every engine macro
   crate (`acacia-script-rs-derive`, `acacia-net-derive`, `acacia-derive`,
-  `acacia-test-derive`).
+  `acacia-test-derive`, `acacia-input-macros`).
 - Builds the root an expansion names: `::<facade>::__private::<module>` or
   `::<engine crate>::__private`.
 - Generates no code of its own and holds no `unsafe` code
@@ -49,7 +49,7 @@ Package: none. Zone: runtime.
   limits that crate's first-party closure to a set that includes this
   crate, so a first-party dependency here breaks that check.
 - Dependents: `acacia-script-rs-derive`, `acacia-net-derive`, `acacia-derive`,
-  `acacia-test-derive`.
+  `acacia-test-derive`, `acacia-input-macros`.
 
 ## Testing
 
@@ -60,4 +60,5 @@ Package: none. Zone: runtime.
 ## Entry points
 
 - `private_root`, called from the `ToTokens` impls of each macro crate's
-  `paths` module and from `acacia-test-derive`'s `test_api`.
+  `paths` module, from `acacia-test-derive`'s `test_api` and from
+  `acacia-input-macros`' `emit`.

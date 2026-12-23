@@ -1,4 +1,4 @@
-use super::common::{action_value_to_ffi_control_value, validated_control_value};
+use super::common::action_value_to_ffi_control_value;
 use super::names::name;
 use crate::ffi_types::FfiControlValue;
 use acacia_ffi_abi::{ArgError, Out, query_out_slice};
@@ -9,8 +9,7 @@ use acacia_scripting_core::{StatusCode, report};
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        crate::read_input(|input| u8::from(input.providers.devices().iter().any(|info| info.id.0 == device)))
-            .unwrap_or(0)
+        crate::read_input(|input| u8::from(input.device_description(InputDeviceId(device)).is_some())).unwrap_or(0)
     })
 }
 
@@ -21,12 +20,7 @@ pub extern "C" fn acacia_input_device_user(device: u32) -> i32 {
         crate::with_input_maps!((device), -1, {
             crate::read_input(|input| {
                 input
-                    .users()
-                    .find(|user| {
-                        input
-                            .user(*user)
-                            .is_ok_and(|state| state.paired_devices().any(|id| id.0 == device))
-                    })
+                    .device_user(InputDeviceId(device))
                     .and_then(|user| user.index())
                     .map_or(-1, |index| index as i32)
             })
@@ -108,20 +102,10 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
             let Some(path) = name(input, control) else {
                 return 0;
             };
-            let Some(info) = input.providers.devices().iter().find(|info| info.id.0 == device) else {
-                return 0;
-            };
-            let Some(layout) = input.layouts().get(&info.layout) else {
-                return 0;
-            };
-            let usages: Vec<String> = layout
-                .usages()
+            let usages: Vec<String> = input
+                .control_usages(InputDeviceId(device), path)
                 .into_iter()
-                .filter_map(|(usage, default)| {
-                    let moved = input.providers.usage_control(info.id, usage);
-                    let matches = moved.map_or_else(|| default.path() == path, |moved| moved == path);
-                    matches.then(|| usage.to_owned())
-                })
+                .map(str::to_owned)
                 .collect();
             for (slot, usage) in out.iter_mut().zip(&usages) {
                 slot.write(input.interner.intern(usage) + 1);
@@ -162,7 +146,7 @@ pub extern "C" fn acacia_input_read_device_control(
             let value = control.checked_sub(1).map_or(InputValue::None, |id| {
                 input.device_control_value(InputDeviceId(device), ControlId(id))
             });
-            action_value_to_ffi_control_value(&validated_control_value(input, value))
+            action_value_to_ffi_control_value(&input.validated_control_value(value))
         })
         .unwrap_or_else(|_| action_value_to_ffi_control_value(&InputValue::None));
         out_value.write(value);

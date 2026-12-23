@@ -1,48 +1,30 @@
-//! Text input sessions: a script's claim on text input.
+//! Text input sessions: a C# script's claim on text input.
 //!
-//! Each open session asks for text until it ends. While any is open the game
-//! claims the primary window's input method, composing at the newest
-//! session's candidate area, and while any that blocks gameplay keys is open
-//! the keyboard drives no action. Text the editor injects reaches gameplay
-//! only while one is open, as a built game's window gives it none otherwise.
-//! Ending the script session that began them ends every one, so a forgotten
-//! `Dispose` cannot outlive play.
+//! The sessions live in the input state, shared with Rust scripts; these
+//! exports open and end C# ones, tagged with the script session that began
+//! them, so ending it ends every one and a forgotten `Dispose` cannot outlive
+//! play. After each change the primary window is told at once what the
+//! sessions add up to, so the script reads the window's answer in the same
+//! call; `claim_game_text_input` is that claim, which the runtime also
+//! runs every frame for Rust scripts' sessions.
 
-use acacia_ecs::{Resource, World};
 use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_input::engine::InputState;
+use acacia_input::{TextInputError, TextInputOptions};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{StatusCode, report};
 
-/// One open text session.
-struct TextSession {
-    handle: u64,
-    generation: u64,
-    /// Where it composes, as x, y, width and height in the window's physical
-    /// pixels.
-    candidate_area: Option<[f32; 4]>,
-    #[cfg(feature = "input-maps")]
-    blocks_gameplay_keys: bool,
-}
-
-/// Every open text session, oldest first.
-#[derive(Default)]
-struct TextInputSessions {
-    next: u64,
-    open: Vec<TextSession>,
-}
-
-impl Resource for TextInputSessions {}
-
-fn area_from_ffi(x: f32, y: f32, width: f32, height: f32, has_area: u8) -> Result<Option<[f32; 4]>, StatusCode> {
+fn area_from_ffi(
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    has_area: u8,
+) -> Result<Option<acacia_core::Rect>, StatusCode> {
     match has_area {
         0 => Ok(None),
-        1 if [x, y, width, height].iter().all(|value| value.is_finite()) => Ok(Some([x, y, width, height])),
-        1 => {
-            set_last_error("text input candidate area must be finite");
-            Err(StatusCode::InvalidArgument)
-        }
+        1 => Ok(Some(acacia_core::Rect { x, y, width, height })),
         _ => {
             set_last_error("invalid text input candidate area flag");
             Err(StatusCode::InvalidArgument)
@@ -50,50 +32,61 @@ fn area_from_ffi(x: f32, y: f32, width: f32, height: f32, has_area: u8) -> Resul
     }
 }
 
-/// Run `f` on the open sessions, then tell input and the window what they add
-/// up to now.
-fn with_sessions<T>(f: impl FnOnce(&mut TextInputSessions) -> T) -> Result<T, StatusCode> {
+fn report_text_error(error: TextInputError) -> StatusCode {
+    set_last_error(&error.to_string());
+    match error {
+        TextInputError::NonFiniteArea => StatusCode::InvalidArgument,
+        TextInputError::Ended => StatusCode::InvalidHandle,
+    }
+}
+
+/// Run `f` on the input state, then claim the window for what the sessions
+/// add up to now.
+fn with_sessions<T>(f: impl FnOnce(&mut InputState) -> T) -> Result<T, StatusCode> {
     write_world(|world| {
-        if world.get_resource::<TextInputSessions>().is_none() {
-            world.insert_resource(TextInputSessions::default());
-        }
-        let result = f(world.resource_mut::<TextInputSessions>());
-        settle(world);
-        result
+        let input = world.get_resource_mut::<acacia_input::Input>()?;
+        let result = f(InputState::of_mut(input));
+        #[cfg(feature = "window")]
+        claim_game_text_input(world);
+        Some(result)
     })
+    .flatten()
     .ok_or_else(|| {
-        set_last_error("no script world is set");
+        set_last_error("no script world with input is set");
         StatusCode::InvalidHandle
     })
 }
 
-fn settle(world: &mut World) {
-    let sessions = world.resource::<TextInputSessions>();
-    #[cfg(feature = "input-maps")]
-    let blocks = sessions.open.iter().any(|session| session.blocks_gameplay_keys);
-    let claimed = !sessions.open.is_empty();
-    #[cfg(feature = "window")]
-    let claim = claimed.then(|| acacia_window::TextInputClaim {
-        candidate_area: sessions
-            .open
-            .last()
-            .and_then(|session| session.candidate_area)
-            .map(|[x, y, width, height]| acacia_core::Rect { x, y, width, height }),
+/// Bring the game's claim on the primary window's text input in line with the
+/// open text sessions: claimed while any is open, composing where the newest
+/// one does. A world without input is left alone, and one without windows
+/// gets them only once a session is open.
+#[cfg(feature = "window")]
+pub fn claim_game_text_input(world: &mut acacia_ecs::World) {
+    let Some(wanted) = world
+        .get_resource::<acacia_input::Input>()
+        .map(|input| InputState::of(&input).text_input_claim())
+    else {
+        return;
+    };
+    if world.get_resource::<acacia_window::Windows>().is_none() {
+        if wanted.is_none() {
+            return;
+        }
+        acacia_window_ffi::ensure_window_resources(world);
+    }
+    let primary = world.resource::<acacia_window::Windows>().primary;
+    let claim = wanted.map(|candidate_area| acacia_window::TextInputClaim {
+        candidate_area,
         ..Default::default()
     });
-    drop(sessions);
-    if let Some(input) = world.get_resource_mut::<acacia_input::Input>() {
-        let input = InputState::of_mut(input);
-        #[cfg(feature = "input-maps")]
-        input.set_gameplay_keys_blocked(blocks);
-        input.set_text_input_claimed(claimed);
+    let held = world
+        .get_resource::<acacia_window::TextInputClaims>()
+        .and_then(|claims| claims.get(primary, acacia_window::TextInputOwner::Game));
+    if held == claim {
+        return;
     }
-    #[cfg(feature = "window")]
-    {
-        acacia_window_ffi::ensure_window_resources(world);
-        let primary = world.resource::<acacia_window::Windows>().primary;
-        acacia_window::claim_text_input(world, primary, acacia_window::TextInputOwner::Game, claim);
-    }
+    acacia_window::claim_text_input(world, primary, acacia_window::TextInputOwner::Game, claim);
 }
 
 /// Opens a text session for the script session `generation` and returns its
@@ -120,19 +113,18 @@ pub extern "C" fn acacia_input_text_session_begin(
             set_last_error("invalid gameplay key blocking flag");
             return 0;
         }
-        with_sessions(|sessions| {
-            sessions.next += 1;
-            let handle = sessions.next;
-            sessions.open.push(TextSession {
-                handle,
-                generation,
-                candidate_area,
-                #[cfg(feature = "input-maps")]
-                blocks_gameplay_keys: block_gameplay_keys == 1,
-            });
-            handle
-        })
-        .unwrap_or(0)
+        let options = TextInputOptions {
+            candidate_area,
+            block_gameplay_keys: block_gameplay_keys == 1,
+        };
+        match with_sessions(|input| input.begin_text_session(generation, options)) {
+            Ok(Ok(handle)) => handle,
+            Ok(Err(error)) => {
+                report_text_error(error);
+                0
+            }
+            Err(_) => 0,
+        }
     })
 }
 
@@ -153,19 +145,11 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
             Ok(area) => area,
             Err(status) => return status,
         };
-        with_sessions(
-            |sessions| match sessions.open.iter_mut().find(|session| session.handle == handle) {
-                Some(session) => {
-                    session.candidate_area = candidate_area;
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("text input session is not open");
-                    StatusCode::InvalidHandle
-                }
-            },
-        )
-        .unwrap_or_else(|status| status)
+        match with_sessions(|input| input.set_text_session_candidate_area(handle, candidate_area)) {
+            Ok(Ok(())) => StatusCode::Ok,
+            Ok(Err(error)) => report_text_error(error),
+            Err(status) => status,
+        }
     })
 }
 
@@ -173,17 +157,10 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        with_sessions(|sessions| {
-            let before = sessions.open.len();
-            sessions.open.retain(|session| session.handle != handle);
-            if sessions.open.len() == before {
-                set_last_error("text input session is not open");
-                return StatusCode::InvalidHandle;
-            }
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|status| status)
+    acacia_ffi_abi::guard(|| match with_sessions(|input| input.end_text_session(handle)) {
+        Ok(true) => StatusCode::Ok,
+        Ok(false) => report_text_error(TextInputError::Ended),
+        Err(status) => status,
     })
 }
 
@@ -192,11 +169,9 @@ pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_sessions(|sessions| {
-            sessions.open.retain(|session| session.generation != generation);
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|status| status)
+        with_sessions(|input| input.end_text_sessions(generation))
+            .map(|()| StatusCode::Ok)
+            .unwrap_or_else(|status| status)
     })
 }
 

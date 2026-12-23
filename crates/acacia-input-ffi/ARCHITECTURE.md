@@ -20,7 +20,7 @@ Package: `acacia-input`. Zone: runtime.
 | `users`, `schemes`, `contexts`, `names` | Users and pairing, control schemes, the context stack; interned names and layout queries |
 | `bindings`, `binding_overrides`, `rebinding`, `binding_display`, `haptics` | Binding inspection, overrides, interactive rebinding, glyphs, rumble |
 | `providers`, `provider_*` | Managed providers: `ManagedDevice` streams, layouts, actions and the binding panel |
-| `cursor`, `text` | Custom cursors; text input sessions |
+| `cursor`, `text` | Custom cursors; C# text input sessions on the input state, tagged with their script session, and `claim_game_text_input`, the game's window text claim, which the runtime also runs each `LateUpdate` for Rust scripts |
 | `test_world`, `test_devices`, `test_haptics` | `acacia_input_test_world_*` exports for project tests |
 | `registration`, `data_asset`, `conversions`, `common` | Hooks; `InputActionMapAsset` loading; `Ffi*` conversions |
 | `ffi_types` | Includes `src/ffi_types_input.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/input.toml` |

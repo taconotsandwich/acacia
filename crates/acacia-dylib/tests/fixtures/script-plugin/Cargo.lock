@@ -283,13 +283,16 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-events",
  "acacia-input-core",
+ "acacia-input-macros",
  "glam 0.34.2",
  "serde",
  "smallvec",
  "thiserror",
+ "toml",
  "tracing",
 ]
 
@@ -303,6 +306,19 @@ dependencies = [
  "hashbrown 0.17.1",
  "serde",
  "thiserror",
+ "toml",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-input-macros"
+version = "0.1.0"
+dependencies = [
+ "acacia-macro-paths",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+ "toml",
  "xxhash-rust",
 ]
 

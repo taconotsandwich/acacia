@@ -9,15 +9,6 @@ use acacia_input::engine::InputState;
 use acacia_input::{InputDeviceId, InputProvider};
 use acacia_scripting_core::report;
 
-pub(super) fn display(input: &InputState, device: Option<InputDeviceId>, path: &str) -> String {
-    device
-        .and_then(|device| input.providers.display_name(device, path))
-        .map_or_else(
-            || path.split_once('/').map_or("", |(_, control)| control).to_owned(),
-            |name| name.into_owned(),
-        )
-}
-
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) -> u32 {
@@ -26,7 +17,7 @@ pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) ->
             let Some(path) = name(input, path) else {
                 return 0;
             };
-            let label = display(input, Some(InputDeviceId(device_id)), path);
+            let label = input.control_display_name(Some(InputDeviceId(device_id)), path);
             intern(input, &label)
         })
         .unwrap_or(0)
@@ -74,9 +65,9 @@ pub extern "C" fn acacia_input_binding_glyph(key: In<'_, FfiInputBindingKey>, ou
             }
             crate::read_input(|input| {
                 let slot = resolve(input, key).ok()?;
-                let device = input.binding_device(&slot).ok()??;
-                let path = input.binding_path(&slot).ok()?;
-                Some(glyph(input, device, path, out_glyph))
+                let glyph = input.binding_glyph(&slot)?;
+                out_glyph.write(*glyph.value().as_bytes());
+                Some(1)
             })
             .ok()
             .flatten()

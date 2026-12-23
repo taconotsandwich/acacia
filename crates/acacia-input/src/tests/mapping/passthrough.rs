@@ -169,7 +169,7 @@ fn resolve_touch_finger_position() {
     let mut raw = RawDeviceState::new();
     raw.touch.touch_count = 1;
     raw.touch.fingers[0].position = [320.0, 480.0];
-    raw.touch.fingers[0].phase = crate::raw::touch::TouchPhase::Began;
+    raw.touch.fingers[0].phase = Some(crate::raw::touch::TouchPhase::Began);
     let value = resolve_control_value("TouchScreen/Finger0/Position", &raw, &interner);
     assert_eq!(value, InputValue::Vector2([320.0, 480.0]));
 }
@@ -196,7 +196,7 @@ fn resolve_touch_finger_pressure() {
 fn resolve_touch_finger_phase() {
     let interner = ControlPathInterner::new();
     let mut raw = RawDeviceState::new();
-    raw.touch.fingers[0].phase = crate::raw::touch::TouchPhase::Began;
+    raw.touch.fingers[0].phase = Some(crate::raw::touch::TouchPhase::Began);
     let value = resolve_control_value("TouchScreen/Finger0/Phase", &raw, &interner);
     assert_eq!(value, InputValue::Axis(1.0));
 }
@@ -216,7 +216,7 @@ fn resolve_touch_primary_position() {
     let mut raw = RawDeviceState::new();
     raw.touch.touch_count = 2;
     raw.touch.fingers[0].position = [100.0, 200.0];
-    raw.touch.fingers[0].phase = crate::raw::touch::TouchPhase::Began;
+    raw.touch.fingers[0].phase = Some(crate::raw::touch::TouchPhase::Began);
     let value = resolve_control_value("TouchScreen/PrimaryPosition", &raw, &interner);
     assert_eq!(value, InputValue::Vector2([100.0, 200.0]));
 }

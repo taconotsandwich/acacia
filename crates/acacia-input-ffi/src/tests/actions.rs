@@ -497,7 +497,7 @@ fn read_history_with_payloads_copies_custom_payload() {
                 value: InputValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
                 timestamp: 0.1,
                 frame: 1,
-                device: Some(InputDeviceId(u32::MAX)),
+                device_id: Some(InputDeviceId(u32::MAX)),
                 ..Default::default()
             });
     }

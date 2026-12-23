@@ -134,7 +134,7 @@ fn process_raw_event_routes_touch_phase_began() {
     process_raw_event(&make_event("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)).intern(&mut interner), &mut raw, &interner);
     assert_eq!(
         raw.touch.fingers[0].phase,
-        crate::raw::touch::TouchPhase::Began
+        Some(crate::raw::touch::TouchPhase::Began)
     );
     assert_eq!(raw.touch.touch_count, 1);
 }
@@ -148,7 +148,7 @@ fn process_raw_event_routes_touch_phase_ended_decrements_count() {
     process_raw_event(&make_event("TouchScreen/Finger0/Phase", InputValue::Axis(4.0)).intern(&mut interner), &mut raw, &interner);
     assert_eq!(
         raw.touch.fingers[0].phase,
-        crate::raw::touch::TouchPhase::Ended
+        Some(crate::raw::touch::TouchPhase::Ended)
     );
     assert_eq!(raw.touch.touch_count, 0);
 }

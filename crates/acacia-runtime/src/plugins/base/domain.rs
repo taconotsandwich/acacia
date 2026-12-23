@@ -29,6 +29,12 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
             app.add_resource(acacia_input::engine::InputState::new().into_input());
         }
         app.add_plugin(acacia_input::InputPlugin);
+        // A Rust script's text session claims the window late in the frame;
+        // a C# one claims it at once as well, through the same function.
+        #[cfg(feature = "acacia-window")]
+        if config.has_package("acacia-window") {
+            app.add_exclusive_system(acacia_ecs::Phase::LateUpdate, acacia_input_ffi::claim_game_text_input);
+        }
     }
     #[cfg(feature = "acacia-behavior")]
     if config.has_package("acacia-behavior") {

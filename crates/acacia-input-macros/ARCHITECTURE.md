@@ -10,7 +10,10 @@ Package: `acacia-input`. Zone: runtime.
 
 - On a unit struct without generics, reads an input asset and its layout
   files at compile time, checks every binding path, and emits typed
-  handles and fixed-step frames that expand to `::acacia_input` paths.
+  handles and fixed-step frames that expand to `acacia-input`'s `__private`
+  paths: `::<facade>::__private::input` in a crate that names the `acacia`
+  facade in its `[dependencies]` (or is the facade), `::acacia_input::__private`
+  in any other, by `acacia-macro-paths`' `private_root`.
 
 ## Layout
 
@@ -18,7 +21,7 @@ Package: `acacia-input`. Zone: runtime.
 |---|---|
 | `lib.rs` | The `controls` attribute and its arguments: an asset path, then optional `layouts = [...]` |
 | `asset` | `BUILTIN_LAYOUTS`, `Layouts`, `read_maps` and the id hash |
-| `emit` | `expand`: one constant per map on the struct, a module of handle and frame types |
+| `emit` | `expand`: one constant per map on the struct, a module of handle and frame types, each naming the `__private` root |
 
 ## Key types
 
@@ -41,20 +44,24 @@ Package: `acacia-input`. Zone: runtime.
 4. A map with an untyped pass-through action gets no fixed-step frame.
 5. The built-in layouts are the files in `crates/acacia-input/layouts/`,
    read with `include_str!`, so both crates read one set of files.
+6. The facade rule is `acacia-macro-paths`', shared with every engine macro,
+   so a game reaches `#[controls]` the way it reaches the others.
 
 ## Dependencies
 
-- `syn`, `quote`, `proc-macro2`, `toml`, `xxhash-rust`; no workspace
-  crates. Dependent: `acacia-input` under `action-maps`, so this crate
-  must not depend on it.
+- `acacia-macro-paths`, `syn`, `quote`, `proc-macro2`, `toml`,
+  `xxhash-rust`. Dependent: `acacia-input` under `action-maps`, so this
+  crate must not depend on it.
 
 ## Testing
 
-- `src/tests/asset.rs` checks layout file typing; compile-fail cases are
-  in `crates/acacia-input/tests/controls_diagnostics.rs`.
+- `src/tests/asset.rs` checks layout file typing; compile-fail cases are in
+  `crates/acacia-input/tests/controls_diagnostics.rs`, and the `acacia`
+  facade's input controls probe expands the attribute through the facade.
 - Steps: `breadth.acacia-input-macros`,
   `quality.input-controls-diagnostics`.
 
 ## Entry points
 
-- `controls`, re-exported as `acacia_input::controls`.
+- `controls`, re-exported as `acacia_input::script::controls` and, through
+  the facade, `acacia::input::controls`.

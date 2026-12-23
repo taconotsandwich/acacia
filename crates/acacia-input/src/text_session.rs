@@ -1,0 +1,228 @@
+//! Text input sessions: a script's claim on text input.
+//!
+//! Each open session asks for text until it ends. While any is open the game
+//! takes text, the window composes at the newest session's candidate area,
+//! and while any that blocks gameplay keys is open the keyboard drives no
+//! action. The sessions of both script languages live here, so a C# session
+//! and a Rust one claim text the same way; whoever holds the world claims the
+//! window from [`InputState::text_input_claim`].
+
+use std::ops::Range;
+
+use acacia_core::Rect;
+
+use crate::Input;
+use crate::engine::InputState;
+
+/// How a text session claims text input.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextInputOptions {
+    /// Where the input method composes, in the primary window's physical
+    /// pixels; `None` lets the platform place its candidates.
+    pub candidate_area: Option<Rect>,
+    /// Whether the keyboard drives no action while the session is open, so
+    /// typing into a chat box does not also move the player.
+    pub block_gameplay_keys: bool,
+}
+
+impl Default for TextInputOptions {
+    fn default() -> Self {
+        Self {
+            candidate_area: None,
+            block_gameplay_keys: true,
+        }
+    }
+}
+
+/// Why a text session refused a request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum TextInputError {
+    #[error("text input candidate area must be finite")]
+    NonFiniteArea,
+    #[error("the text input session has ended")]
+    Ended,
+}
+
+/// A script's claim on text input, from [`Input::begin_text_input`]. It holds
+/// until [`Self::end`] or the end of play.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TextInputSession {
+    handle: u64,
+}
+
+/// One open text session.
+#[derive(Debug)]
+struct OpenSession {
+    handle: u64,
+    /// The C# script session that began it; zero for a Rust script.
+    owner: u64,
+    candidate_area: Option<Rect>,
+    #[cfg(feature = "action-maps")]
+    blocks_gameplay_keys: bool,
+}
+
+/// Every open text session, oldest first.
+#[derive(Debug, Default)]
+pub(crate) struct TextSessions {
+    next: u64,
+    open: Vec<OpenSession>,
+}
+
+fn finite(area: Option<Rect>) -> Result<Option<Rect>, TextInputError> {
+    match area {
+        Some(rect)
+            if ![rect.x, rect.y, rect.width, rect.height]
+                .iter()
+                .all(|value| value.is_finite()) =>
+        {
+            Err(TextInputError::NonFiniteArea)
+        }
+        _ => Ok(area),
+    }
+}
+
+impl InputState {
+    /// Open a text session for `owner`, the C# script session that begins it
+    /// or zero, and return its handle.
+    pub fn begin_text_session(&mut self, owner: u64, options: TextInputOptions) -> Result<u64, TextInputError> {
+        let candidate_area = finite(options.candidate_area)?;
+        self.text_sessions.next += 1;
+        let handle = self.text_sessions.next;
+        self.text_sessions.open.push(OpenSession {
+            handle,
+            owner,
+            candidate_area,
+            #[cfg(feature = "action-maps")]
+            blocks_gameplay_keys: options.block_gameplay_keys,
+        });
+        self.settle_text_sessions();
+        Ok(handle)
+    }
+
+    /// Move where the session `handle` composes.
+    pub fn set_text_session_candidate_area(&mut self, handle: u64, area: Option<Rect>) -> Result<(), TextInputError> {
+        let area = finite(area)?;
+        let session = self
+            .text_sessions
+            .open
+            .iter_mut()
+            .find(|session| session.handle == handle)
+            .ok_or(TextInputError::Ended)?;
+        session.candidate_area = area;
+        Ok(())
+    }
+
+    /// End the session `handle`; false when it was not open.
+    pub fn end_text_session(&mut self, handle: u64) -> bool {
+        let before = self.text_sessions.open.len();
+        self.text_sessions.open.retain(|session| session.handle != handle);
+        let ended = self.text_sessions.open.len() != before;
+        self.settle_text_sessions();
+        ended
+    }
+
+    /// End every session `owner` began.
+    pub fn end_text_sessions(&mut self, owner: u64) {
+        self.text_sessions.open.retain(|session| session.owner != owner);
+        self.settle_text_sessions();
+    }
+
+    /// Whether the session `handle` is open.
+    pub fn text_session_is_open(&self, handle: u64) -> bool {
+        self.text_sessions.open.iter().any(|session| session.handle == handle)
+    }
+
+    /// The game's claim on the primary window's text input: `None` while no
+    /// session is open, otherwise where the newest one composes.
+    pub fn text_input_claim(&self) -> Option<Option<Rect>> {
+        self.text_sessions.open.last().map(|session| session.candidate_area)
+    }
+
+    #[cfg(feature = "action-maps")]
+    pub(crate) fn clear_text_sessions(&mut self) {
+        self.text_sessions.open.clear();
+    }
+
+    fn settle_text_sessions(&mut self) {
+        #[cfg(feature = "action-maps")]
+        {
+            let blocks = self
+                .text_sessions
+                .open
+                .iter()
+                .any(|session| session.blocks_gameplay_keys);
+            self.set_gameplay_keys_blocked(blocks);
+        }
+        self.set_text_input_claimed(!self.text_sessions.open.is_empty());
+    }
+}
+
+impl Input {
+    /// Open a text session: the game takes text until it ends. While a UI
+    /// field has focus, the field's caret places the candidates.
+    pub fn begin_text_input(&mut self, options: TextInputOptions) -> Result<TextInputSession, TextInputError> {
+        let handle = self.state.begin_text_session(0, options)?;
+        Ok(TextInputSession { handle })
+    }
+}
+
+impl TextInputSession {
+    /// Whether the session still claims text input.
+    pub fn is_active(self, input: &Input) -> bool {
+        input.state.text_session_is_open(self.handle)
+    }
+
+    /// Whether the input method holds text it has not committed yet.
+    pub fn is_composing(self, input: &Input) -> bool {
+        !self.composition(input).is_empty()
+    }
+
+    /// The text the input method is composing (its preedit), not yet committed.
+    pub fn composition(self, input: &Input) -> &str {
+        if !self.is_active(input) {
+            return "";
+        }
+        &input.state.raw_state.keyboard.composition().preedit
+    }
+
+    /// The part of [`Self::composition`] the input method selected, in byte
+    /// offsets; an empty range at its end when it selected nothing.
+    pub fn composition_selection(self, input: &Input) -> Range<usize> {
+        if !self.is_active(input) {
+            return 0..0;
+        }
+        let composition = input.state.raw_state.keyboard.composition();
+        let end = composition.preedit.len();
+        match composition.selection {
+            Some((start, stop)) => {
+                let start = start.min(end);
+                start..stop.clamp(start, end)
+            }
+            None => end..end,
+        }
+    }
+
+    /// The text committed this frame, in the order it arrived.
+    pub fn committed_this_frame(self, input: &Input) -> &str {
+        if !self.is_active(input) {
+            return "";
+        }
+        input.state.raw_state.keyboard.text_this_frame()
+    }
+
+    /// Move where the input method composes, in the primary window's
+    /// physical pixels; `None` lets the platform place its candidates.
+    pub fn set_candidate_area(self, input: &mut Input, area: Option<Rect>) -> Result<(), TextInputError> {
+        input.state.set_text_session_candidate_area(self.handle, area)
+    }
+
+    /// End this session's claim on text input. Ending an ended session does
+    /// nothing.
+    pub fn end(self, input: &mut Input) {
+        input.state.end_text_session(self.handle);
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/text_session.rs"]
+mod tests;

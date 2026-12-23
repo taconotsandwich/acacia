@@ -1,4 +1,5 @@
 use super::InputState;
+use crate::InputDeviceChangeKind;
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase, ValueShape};
 
 #[cfg(feature = "action-maps")]
@@ -11,30 +12,21 @@ impl InputState {
             self.published_device_frame = Some(self.frame);
             let layouts = &self.layouts;
             let interner = &mut self.interner;
-            for change in &self.pending_device_disconnected {
-                let layout_id = intern_device_layout(layouts, interner, &change.device_type);
+            for change in &self.pending_device_changes {
+                let (event, phase) = match change.kind {
+                    InputDeviceChangeKind::Connected => (EventId::INPUT_DEVICE_CONNECTED, EventPhase::Start),
+                    InputDeviceChangeKind::Disconnected => (EventId::INPUT_DEVICE_DISCONNECTED, EventPhase::End),
+                };
+                let layout_id = intern_device_layout(layouts, interner, change.device.layout().name());
                 push_device_event(
                     queue,
-                    EventId::INPUT_DEVICE_DISCONNECTED,
-                    EventPhase::End,
-                    change.device_id.0,
+                    event,
+                    phase,
+                    change.device.id().0,
                     layout_id,
-                    change.platform_user.map_or(0, |u| u.value()),
+                    change.device.platform_user().map_or(0, |u| u.value()),
                     0,
-                    &change.device_name,
-                );
-            }
-            for change in &self.pending_device_connected {
-                let layout_id = intern_device_layout(layouts, interner, &change.device_type);
-                push_device_event(
-                    queue,
-                    EventId::INPUT_DEVICE_CONNECTED,
-                    EventPhase::Start,
-                    change.device_id.0,
-                    layout_id,
-                    change.platform_user.map_or(0, |u| u.value()),
-                    0,
-                    &change.device_name,
+                    change.device.name(),
                 );
             }
             #[cfg(feature = "action-maps")]

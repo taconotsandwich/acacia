@@ -22,12 +22,12 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 |---|---|
 | `control_path` | `ControlId`, `ActionId`, `MapId`, `InputDeviceId`, `InputUser` and the `ControlPathInterner` |
 | `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, device and event types, `NullProvider` and `MockProvider` |
-| `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state; the `Key` enum, `KEY_NAMES` and `KEY_PATHS` in `src/raw/keys.rs` |
+| `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state (a contact slot's phase is `None` while it holds no contact, `0` in its `Finger<n>/Phase` control); the `Key` enum, `KEY_NAMES` and `KEY_PATHS` in `src/raw/keys.rs` |
 | `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
-| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `MapId`) |
+| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `InputControlBindingKind`, `InputValue`, `InputValueKind`) |
 
 ## Key types
 
