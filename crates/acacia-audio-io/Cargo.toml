@@ -12,7 +12,7 @@ benchmarks = []
 test-support = ["acacia-audio-mixer/test-support", "acacia-audio-pcm/test-support", "acacia-audio-voice/test-support"]
 # File recording of a capture session.
 wav = ["acacia-audio-mixer/wav", "acacia-audio-pcm/wav", "acacia-audio-voice/wav"]
-asio = ["acacia-audio-mixer/asio", "cpal/asio"]
+asio = ["acacia-audio-mixer/asio"]
 jack = ["acacia-audio-mixer/jack", "cpal/jack"]
 pipewire = ["acacia-audio-mixer/pipewire", "cpal/pipewire"]
 pulseaudio = ["acacia-audio-mixer/pulseaudio", "cpal/pulseaudio"]

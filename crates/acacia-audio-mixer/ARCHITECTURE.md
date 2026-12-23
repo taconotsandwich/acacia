@@ -21,9 +21,9 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns `AudioMixerSettings` and `AudioBusConfig`, their table form and edit schema,
   and the output schema (`HdrConfig`, `SecondaryOutputConfig`,
   `AudioObjectConfig`, `AmbisonicOrder`).
-- Owns output backend selection (`AudioBackend`) over `cpal`, the text
-  form of device ids, `AudioOutputMode`, stream buffering and microphone
-  ring types.
+- Owns output backend selection (`AudioBackend`) over `cpal`, the ASIO
+  host, the text form of device ids, `AudioOutputMode`, stream buffering
+  and microphone ring types.
 - Owns `AudioProcessorRegistry` and native `AudioPlugin` loading through
   `acacia-audio-plugin-api`.
 - Owns the `AudioSource2D` and `AudioSource3D` components and their node
@@ -44,7 +44,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `effects::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
 | `processor` | `AudioProcessorRegistry`, `AudioProcessors`, `AudioProcessorId`, `AudioProcessor`, `AudioPlugin`; `plugin::native` loads libraries |
 | `config`, `schema`, `hdr_inspection` | `AudioMixerSettings`, `AudioBusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
-| `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `device_id` (`parse`, `format`), `phase` (`PhaseLoadError` on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
+| `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `device_id` (`parse`, `format`), `phase` (`PhaseLoadError` on Apple), `asio` (Windows: `host`, `session` for the shared driver, `realtime` for its callback, `driver` over `azo`); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
 | `channels`, `spatial`, `graph_runtime` | `PreparedAmbisonic` soundfield decoding; `SpatialVoiceState`; `instantiate_source_graph` |
 | `components`, `node_descriptors` | `AudioSourceSettings`, `AudioSource2D`, `AudioSource3D`, `AudioSourceComponent`; descriptor registration (dimension features) |
 
@@ -95,7 +95,9 @@ dropped off the audio thread.
    runs library initializers and is `unsafe`.
 7. A real-time bus capture drops and counts frames when its ring is full;
    only manual rendering waits for the writer.
-8. A device id starts with the `AudioBackend` name; `device_id` alone
+8. One ASIO driver is loaded at a time, and its input and output streams
+   share it. Its callback only tries locks, and plays silence on a miss.
+9. A device id starts with the `AudioBackend` name; `device_id` alone
    turns it into the id `cpal` uses.
 
 ## Dependencies
@@ -109,7 +111,7 @@ dropped off the audio thread.
   `acacia-loader`, `acacia-dylib` (not wasm32), `acacia-node` and
   `acacia-api-desc` (dimension features); `cpal`, `objc2` (Apple),
   `rtrb`, `crossbeam-channel`, `bitflags`, `glam`, `serde`,
-  `serde_json`, `postcard`, `thiserror`.
+  `serde_json`, `postcard`, `thiserror`, `azo` (Windows, `asio`).
 - Dependents: `acacia-audio-capture`, `acacia-audio-io`,
   `acacia-audio-event-model`, `acacia-audio-bank`,
   `acacia-audio-mixer-control`, `acacia-audio-device`,
@@ -123,8 +125,8 @@ dropped off the audio thread.
   `authoring`: the settings edit schemas `mixer_schema` and `output_schema`.
 - `analysis`, `vorbis`, `flac`, `mp3`, `opus`, `qoa`, `graph-authoring`,
   `physics-2d`, `physics-3d`: forwarded to the audio crates below.
-- `asio`, `jack`, `pipewire`, `pulseaudio`: the matching `cpal` hosts;
-  turned on by `acacia-audio-io` and `acacia-audio-event`.
+- `asio`: the ASIO host; `jack`, `pipewire`, `pulseaudio`: the matching
+  `cpal` hosts; turned on by `acacia-audio-io` and `acacia-audio-event`.
 - `dimension-2d`, `dimension-3d`: source components and node descriptors.
 - `web-worklet`, `server`: carry no code here; `acacia-audio-io`,
   `acacia-audio-device` and `acacia-audio-event` forward them.
@@ -135,12 +137,13 @@ dropped off the audio thread.
 ## Testing
 
 - Unit tests in `src/tests/` run under `ThreadCountingAllocator`, with
-  `proptest` and `insta`: analysis, backend, commands, components, config
-  schemas, effect chains, event ducking, parameters and snapshots, input
-  rings, mixer buses, topology, snapshot ramps, captures, compensation,
-  graph memory, mixer state (command limits, reclaims, bus presets, HDR
-  windows, reverb zones, tape progress, time stretch), spatial rendering,
-  streams and voices; `benches/constant_q.rs` (`analysis`, `test-support`).
+  `proptest` and `insta`: analysis, backend (ASIO on a fake driver),
+  commands, components, config schemas, effect chains, event ducking,
+  parameters and snapshots, input rings, mixer buses, topology, snapshot
+  ramps, captures, compensation, graph memory, mixer state (command
+  limits, reclaims, bus presets, HDR windows, reverb zones, tape progress,
+  time stretch), spatial rendering, streams and voices;
+  `benches/constant_q.rs` (`analysis`, `test-support`).
 - Steps: `breadth.acacia-audio-mixer.full`, `isolation.audio-backend-tests-check`, `formal.reachability.benchmark-workloads`, and `isolation.audio-{default,2d,3d,ffi,wasm}-lint`.
 
 ## Entry points

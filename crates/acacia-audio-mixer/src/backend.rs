@@ -163,7 +163,8 @@ impl AudioBackend {
                 AudioBackendInfo {
                     backend,
                     compiled,
-                    available: host.is_some_and(|id| available.contains(&id)),
+                    // cpal cannot tell for a host of ours, and ASIO needs no service.
+                    available: host.is_some_and(|id| backend == Self::Asio || available.contains(&id)),
                     is_default: host == Some(default),
                     input: compiled,
                     output: compiled,
@@ -174,7 +175,13 @@ impl AudioBackend {
             })
             .collect()
     }
+    /// The cpal host behind this backend, if the build has one. ASIO runs on
+    /// a host of ours, which cpal only knows as its custom host.
     pub fn host_id(self) -> Option<cpal::HostId> {
+        #[cfg(all(target_os = "windows", feature = "asio"))]
+        if self == Self::Asio {
+            return Some(cpal::HostId::Custom);
+        }
         cpal::ALL_HOSTS
             .iter()
             .copied()
@@ -251,6 +258,8 @@ pub fn host_for(backend: Option<AudioBackend>, device: Option<&str>) -> Result<c
         None => device_host,
     };
     match host {
+        #[cfg(all(target_os = "windows", feature = "asio"))]
+        Some(cpal::HostId::Custom) => Ok(asio::host()),
         Some(id) => cpal::host_from_id(id).map_err(AudioBackendError::HostUnavailable),
         None => Ok(cpal::default_host()),
     }
@@ -295,6 +304,9 @@ impl AudioBackendInternal for AudioBackend {
     }
 }
 
+/// Tests build it everywhere, against a driver of their own.
+#[cfg(any(all(target_os = "windows", feature = "asio"), all(test, not(target_arch = "wasm32"))))]
+mod asio;
 pub mod device_id;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub mod phase;

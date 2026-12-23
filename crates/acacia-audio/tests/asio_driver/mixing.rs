@@ -56,7 +56,7 @@ fn expect_sample(observed: &AtomicU64, failed: &AtomicBool, expected: f64) {
 fn paused_and_dropped_output_silences_native_buffers_while_capture_runs() {
     let _test = DRIVER_TEST.lock().unwrap();
     let _loopback = loopback();
-    let host = cpal::host_from_id(cpal::HostId::Asio).unwrap();
+    let host = asio_host();
     let device = host
         .device_by_id(&device_id("ACACIA_ASIO_TEST_FLOAT64_DEVICE"))
         .unwrap();
@@ -81,7 +81,7 @@ fn paused_and_dropped_output_silences_native_buffers_while_capture_runs() {
 fn distinct_device_handles_mix_into_one_native_output() {
     let _test = DRIVER_TEST.lock().unwrap();
     let _loopback = loopback();
-    let host = cpal::host_from_id(cpal::HostId::Asio).unwrap();
+    let host = asio_host();
     let id = device_id("ACACIA_ASIO_TEST_FLOAT64_DEVICE");
     let first_device = host.device_by_id(&id).unwrap();
     let second_device = host.device_by_id(&id).unwrap();

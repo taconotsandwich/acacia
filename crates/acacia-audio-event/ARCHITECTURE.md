@@ -118,8 +118,8 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 - `convolution`, `analysis`, `hrtf`, `authoring`, `graph-authoring`,
   `dimension-2d`, `dimension-3d`: forwarded to the device, mixer and
   other audio crates; `physics-2d` and `physics-3d` add geometry rays.
-- `asio`, `jack`, `pipewire`, `pulseaudio`: forwarded to the device,
-  mixer and the matching `cpal` hosts; `web-worklet`, `server`: forwarded
+- `jack`, `pipewire`, `pulseaudio`: forwarded to the device, mixer and
+  the matching `cpal` hosts; `asio`, `web-worklet`, `server`: forwarded
   to the device and mixer.
 - `script-bridge`: the state the `acacia-audio-ffi` exports read.
 - `test-support`: internals for cross-crate tests; `benchmarks`: the
