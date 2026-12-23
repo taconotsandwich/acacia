@@ -9,8 +9,8 @@ namespace Acacia.Weaver;
 /// </param>
 /// <param name="ReferencePaths">
 /// Full paths to the implementation reference assemblies the target was compiled
-/// against (MSBuild <c>@(ReferencePath)</c>). Their containing directories seed
-/// the Cecil assembly resolver; directory probing alone is never relied upon.
+/// against (MSBuild <c>@(ReferencePath)</c>). <see cref="WeaverAssemblyResolver"/>
+/// resolves each assembly they name to the listed file.
 /// </param>
 /// <param name="Import">
 /// When <c>true</c>, the target is a prebuilt game library referenced by an

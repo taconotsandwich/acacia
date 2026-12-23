@@ -57,8 +57,7 @@ public static class Weaver
             throw new WeaverException($"assembly to weave was not found: {assemblyPath}");
         }
 
-        var targetDirectory = Path.GetDirectoryName(assemblyPath) ?? ".";
-        using var resolver = new WeaverAssemblyResolver(targetDirectory, options.ReferencePaths);
+        using var resolver = new WeaverAssemblyResolver(assemblyPath, options.ReferencePaths);
 
         var readerParameters = new ReaderParameters
         {

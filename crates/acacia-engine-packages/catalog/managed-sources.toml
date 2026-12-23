@@ -4239,6 +4239,7 @@ files = [
   "WeaverTests.ReferenceArraySnapshots.cs",
   "WeaverTests.ReferenceCollections.cs",
   "WeaverTests.ReferenceFieldsAndArraySafety.cs",
+  "WeaverTests.ReferenceResolution.cs",
   "ScalarAddressFlaw.cs",
   "WeaverTests.ScalarAndReferenceFixtures.cs",
   "WeaverTests.StructElementReferenceReads.cs",

@@ -578,8 +578,7 @@ public sealed partial class WeaverTests
 
         // Re-open the woven module and apply the pass directly, bypassing the
         // marker idempotency guard: it must decline because a facade exists.
-        var directory = Path.GetDirectoryName(dll)!;
-        using var resolver = new WeaverAssemblyResolver(directory, ReferencePaths);
+        using var resolver = new WeaverAssemblyResolver(dll, ReferencePaths);
         var readerParameters = new ReaderParameters { InMemory = true, AssemblyResolver = resolver };
         using var assembly = AssemblyDefinition.ReadAssembly(dll, readerParameters);
         var context = new WeaveContext(assembly.MainModule, Weaver.Version);

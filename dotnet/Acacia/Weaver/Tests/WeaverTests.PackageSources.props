@@ -40,6 +40,7 @@
     <Compile Include="WeaverTests.ReferenceArraySnapshots.cs" />
     <Compile Include="WeaverTests.ReferenceCollections.cs" />
     <Compile Include="WeaverTests.ReferenceFieldsAndArraySafety.cs" />
+    <Compile Include="WeaverTests.ReferenceResolution.cs" />
     <Compile Include="ScalarAddressFlaw.cs" />
     <Compile Include="WeaverTests.ScalarAndReferenceFixtures.cs" />
     <Compile Include="WeaverTests.StructElementReferenceReads.cs" />
