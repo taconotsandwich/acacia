@@ -253,8 +253,8 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
     );
 }
 
-/// An override type a script declares.
-#[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
+/// An override type a script declares through the script module's derive.
+#[derive(Debug, Clone, PartialEq, Default, crate::script::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.tests.ScriptRain", resolve_mode = Ordered)]
 struct ScriptRain {
     #[zone_field(blend = Lerp)]

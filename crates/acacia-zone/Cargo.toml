@@ -25,6 +25,7 @@ linkme.workspace = true
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
+acacia-derive = { path = "../acacia-derive" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
@@ -36,7 +37,6 @@ tracing.workspace = true
 
 [dev-dependencies]
 tracing-subscriber.workspace = true
-acacia-derive = { path = "../acacia-derive" }
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

@@ -1,5 +1,15 @@
+use acacia::core::SettingOverride;
 use acacia::script::{ScriptCtx, Update, script};
 use acacia::test_harness::ScriptHarness;
+use acacia::zones::{ZoneOverride, ZoneResolveMode};
+
+/// An override type a game declares through the facade's zone module.
+#[derive(Default, Clone, ZoneOverride)]
+#[zone_override(type_name = "probe.Rain", resolve_mode = Normalized)]
+struct Rain {
+    #[zone_field(blend = Lerp)]
+    rate: SettingOverride<f32>,
+}
 
 /// Counts the frames the harness runs it for.
 #[script]
@@ -15,6 +25,8 @@ impl Update for Ticker {
 }
 
 fn main() {
+    assert_eq!(Rain::schema().type_name, "probe.Rain");
+    assert_eq!(Rain::resolve_mode(), ZoneResolveMode::Normalized);
     let mut harness = ScriptHarness::new();
     let node = harness.spawn();
     harness.attach(node, Ticker::default());

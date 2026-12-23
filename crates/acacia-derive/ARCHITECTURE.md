@@ -15,7 +15,8 @@ Package: `acacia-core`. Zone: runtime.
 - `#[derive(NodeComponent)]` implements `NodeComponent` of `acacia-node`
   (descriptor, codec, default and `node_component_registration`).
 - `#[derive(ZoneOverride)]` implements `ZoneOverride` of `acacia-zone`
-  and registers its schema in `NATIVE_ZONE_SCHEMAS` off wasm.
+  and registers its schema in `NATIVE_ZONE_SCHEMAS` off wasm. Scripts
+  reach it as `acacia_zone::script::ZoneOverride`.
 - `#[native_export]` adds an MSVC `/EXPORT` linker directive to an
   `acacia_` function, so an executable exports it.
 
@@ -27,6 +28,7 @@ Package: `acacia-core`. Zone: runtime.
 | `component` | The `Component` derive: declarations, entity marks, the `Entity` check |
 | `node_component` | `attrs` (container and field options, parsed with `darling`), `naming` (display names), `codegen` |
 | `zone_override`, `native_export` | The `ZoneOverride` and `native_export` expansions |
+| `paths` | The `acacia-zone` root a `ZoneOverride` expansion names |
 
 ## Key types
 
@@ -36,7 +38,9 @@ None.
 
 1. Generated code names absolute paths and reaches helpers through each
    crate's hidden `__derive` or `__private` module, so the macros need
-   no runtime crate.
+   no runtime crate. `ZoneOverride` names `::acacia::__private::zone`
+   in a crate whose manifest depends on the `acacia` facade (a game),
+   `::acacia_zone::__private` in any other.
 2. `NodeComponent` requires a `key`, the UUIDv5 seed of the descriptor
    id and every field id, and a `category`.
 3. `ZoneOverride` requires a struct with named fields, a `type_name` and
@@ -52,14 +56,16 @@ None.
 - `dependency_contract` (`ui_api_depends_only_on_shared_descriptors`)
   limits `acacia-ui-api`'s first-party closure, which reaches this crate
   through `acacia-ecs`, to a set that includes it.
-- Re-exported by `acacia-ecs`, `acacia-node` and `acacia-ffi-abi`;
-  `acacia-zone` and several domain crates depend on it directly.
+- Re-exported by `acacia-ecs`, `acacia-node`, `acacia-ffi-abi` and the
+  `script` module of `acacia-zone`; several domain crates depend on it
+  directly.
 
 ## Testing
 
 - `src/tests/`: `component` expansion and errors, `native_export`
-  expansion and `node_component` parsing; `tests/integration/main.rs`:
-  `Component` derives against a stand-in `acacia_ecs`.
+  expansion, `node_component` parsing and the `paths` facade check;
+  `tests/integration/main.rs`: `Component` derives against a stand-in
+  `acacia_ecs`.
 - `breadth.acacia-derive`.
 
 ## Entry points

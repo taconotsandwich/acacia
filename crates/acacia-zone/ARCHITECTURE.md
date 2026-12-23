@@ -35,7 +35,7 @@ Package: `acacia-core`. Zone: runtime.
 | `snapshot` | The `Zones` resource: per-dimension change tracking, the committed snapshots, the layer names |
 | `query`, `resolve`, `evaluate` | Hits and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
 | `layer_mask`, `error`, `validation` | `ZoneLayerMask`; `ZoneError`, `ZoneErrorCode`; shape and falloff checks |
-| `src/script.rs`, `src/engine.rs` | Script API re-exports; engine install, prepare and world queries, registry construction and batches, profile authoring, load/publish, descriptor registration, snapshot, profile decode and query helpers |
+| `src/script.rs`, `src/engine.rs` | Script API re-exports with the `ZoneOverride` derive; engine install, prepare and world queries, registry construction and batches, profile authoring, load/publish, descriptor registration, snapshot, profile decode and query helpers |
 
 ## Key types
 
@@ -107,8 +107,8 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 
 ## Dependencies
 
-- Workspace: `acacia-api-desc`, `acacia-binary`, `acacia-core`;
-  `acacia-ecs`, `acacia-loader`, `acacia-node` and
+- Workspace: `acacia-api-desc`, `acacia-binary`, `acacia-core`,
+  `acacia-derive`; `acacia-ecs`, `acacia-loader`, `acacia-node` and
   `acacia-scripting-core` without default features. External: `glam`,
   `linkme`, `serde`, `tracing`; `parry2d` and `parry3d` by dimension.
 - `dependency_contract` (`zone_core_excludes_render_audio_and_physics`)
@@ -146,5 +146,5 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 ## Entry points
 
 - `engine::{install_zones,prepare_zones,query_zones_3d,evaluate_zones_3d}` and the 2D pair, `ZoneSnapshot3D::query_into`, `engine::{load_zone_profile,publish_zone_profile}`.
-- `#[derive(ZoneOverride)]` (`acacia-derive`) with `ZoneOverrideRegistry::register`.
+- `script::ZoneOverride` (the `acacia-derive` derive) with `ZoneOverrideRegistry::register`.
 - `script`: zone components, shapes, profiles, queries, `Zones`, the registry and override traits.

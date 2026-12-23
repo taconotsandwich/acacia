@@ -84,6 +84,7 @@ pub mod __private {
 
     pub use super::SchemaBody;
     pub use crate::field_block::{CachedZoneSchema, cache_zone_schema, encode_derived_block, verify_derived_block};
+    pub use crate::{ZoneError, ZoneErrorCode, ZoneOverride, ZoneResolveMode};
 
     pub fn schema_bytes<T: crate::ZoneOverride>() -> Result<Vec<u8>, ZoneSchemaError> {
         let schema = T::schema();

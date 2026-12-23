@@ -24,3 +24,4 @@ pub use crate::ZoneShape2D;
 pub use crate::ZoneShape3D;
 pub use crate::ZoneType;
 pub use crate::Zones;
+pub use acacia_derive::ZoneOverride;
