@@ -168,7 +168,7 @@ impl BuildService {
         let (ended, errors, value) = match &result {
             Ok(value) => (BuildResultKind::Succeeded, Vec::new(), Some(value)),
             Err(RouteWorkerError::Cancelled) => (BuildResultKind::Cancelled, Vec::new(), None),
-            Err(RouteWorkerError::Failed { message, value }) => {
+            Err(RouteWorkerError::RouteFailed { message, value }) => {
                 (BuildResultKind::Failed, vec![message.clone()], value.as_ref())
             }
             Err(error) => (BuildResultKind::Failed, vec![error.to_string()], None),
@@ -203,7 +203,7 @@ impl BuildService {
                 let message = error.to_string();
                 session.push_console_entry(ConsoleEntry::error(message.clone(), category));
                 match error {
-                    RouteWorkerError::Failed { value: Some(value), .. } => {
+                    RouteWorkerError::RouteFailed { value: Some(value), .. } => {
                         session.fail_job_with_result(job_id, EditorCommandErrorKind::ExternalTool, message, value)
                     }
                     _ => session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, message),

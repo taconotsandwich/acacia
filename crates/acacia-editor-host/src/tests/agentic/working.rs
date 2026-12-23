@@ -35,7 +35,7 @@ fn record_with(gate: &Gate, made: Value, failure: Option<&'static str>) {
                     job.result = Some(result);
                     store.write(&job).expect("the worker's record");
                     match failure {
-                        Some(message) => Err(RouteWorkerError::Failed {
+                        Some(message) => Err(RouteWorkerError::RouteFailed {
                             message: message.into(),
                             value: Some(made.clone()),
                         }),
