@@ -49,7 +49,10 @@ profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 project-tests = []
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
+# The zone profile fixture catalogs its document with a TOML catalog, which
+# acacia-loader builds only for authoring.
 test-fixtures = [
+    "acacia-loader/authoring",
     "acacia-script-cs?/authoring",
     "acacia-tween-ffi?/test-fixtures",
     "acacia-ui-ffi?/test-fixtures",
