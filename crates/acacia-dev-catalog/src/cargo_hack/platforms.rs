@@ -215,6 +215,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-lightbake"
         | "acacia-line"
         | "acacia-loader"
+        | "acacia-macro-paths"
         | "acacia-material"
         | "acacia-mesh"
         | "acacia-navigation"

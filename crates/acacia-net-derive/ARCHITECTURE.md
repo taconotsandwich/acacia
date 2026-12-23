@@ -10,11 +10,12 @@ Package: `acacia-networking`. Zone: runtime.
 
 - Generates impls whose paths start at `paths::NET` (and
   `paths::SCRIPT_API` for `network_methods`):
-  `::acacia::__private::net` and `::acacia::__private::script` in a crate
-  whose `Cargo.toml` names the `acacia` facade (a game), `::acacia_net::__private` and
-  `::acacia_script_rs::__private` in any other. `acacia-script-rs-derive`
-  picks its root by the same reading of the manifest. Emits no unsafe code
-  (`#![forbid(unsafe_code)]`).
+  `<facade>::__private::net` and `<facade>::__private::script` in a crate
+  whose `Cargo.toml` names the `acacia` facade (a game), under the name it
+  gives the facade, `::acacia_net::__private` and
+  `::acacia_script_rs::__private` in any other. `acacia-macro-paths` reads
+  the manifest for this crate and `acacia-script-rs-derive` alike. Emits no
+  unsafe code (`#![forbid(unsafe_code)]`).
 
 ## Layout
 
@@ -49,9 +50,9 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Dependencies
 
-- `syn`, `quote`, `proc-macro2`. Dependent: `acacia-net`, which
-  re-exports every macro (the three RPC attributes with
-  `native-script-replication`).
+- `acacia-macro-paths`, `syn`, `quote`, `proc-macro2`. Dependent:
+  `acacia-net`, which re-exports every macro (the three RPC attributes
+  with `native-script-replication`).
 
 ## Testing
 

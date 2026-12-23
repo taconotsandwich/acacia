@@ -79,6 +79,7 @@ fn ui_api_depends_only_on_shared_descriptors() {
         "acacia-derive",
         "acacia-ecs",
         "acacia-events",
+        "acacia-macro-paths",
         "acacia-profiler",
         "acacia-reflect",
         "acacia-value",

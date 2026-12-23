@@ -179,6 +179,7 @@ _lint-runtime *args:
         -p acacia-light2d-shader-aot \
         -p acacia-line \
         -p acacia-loader \
+        -p acacia-macro-paths \
         -p acacia-material \
         -p acacia-mesh \
         -p acacia-model-import \

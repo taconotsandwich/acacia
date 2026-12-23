@@ -1,0 +1,14 @@
+[package]
+name = "acacia-macro-paths"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+proc-macro2 = "=1.0.107"
+quote = "=1.0.47"
+toml = { workspace = true, features = ["parse"] }
+
+[lints]
+workspace = true

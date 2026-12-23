@@ -532,6 +532,7 @@ dependencies = [
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
+ "acacia-macro-paths",
  "darling",
  "proc-macro2",
  "quote",
@@ -631,6 +632,15 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-macro-paths"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "toml",
 ]
 
 [[package]]

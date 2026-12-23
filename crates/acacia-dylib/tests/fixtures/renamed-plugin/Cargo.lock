@@ -53,6 +53,7 @@ dependencies = [
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
+ "acacia-macro-paths",
  "darling",
  "proc-macro2",
  "quote",
@@ -97,6 +98,15 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "acacia-macro-paths"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "toml",
 ]
 
 [[package]]
