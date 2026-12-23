@@ -123,6 +123,7 @@ fn a_build_of_a_profile_builds_what_its_id_or_its_parts_name() {
     );
     for arguments in [
         json!({"id":"web-release"}),
+        #[cfg(feature = "run")]
         json!({"id":"web-release","options":{"runAfterBuild":true}}),
         json!({"profile":profile}),
         json!({"target":"web","profile":"release"}),
@@ -132,6 +133,20 @@ fn a_build_of_a_profile_builds_what_its_id_or_its_parts_name() {
         let error = reply.error.unwrap().to_string();
         assert!(error.contains("[engine.packages]"), "{arguments}: {error}");
     }
+}
+
+#[cfg(not(feature = "run"))]
+#[test]
+fn a_build_that_is_to_run_its_player_needs_the_run_feature() {
+    let project = project();
+    let arguments = json!({"id":"web-release","options":{"runAfterBuild":true}});
+    let reply = call(api::PROJECT_BUILD, project.path(), arguments);
+    assert!(reply.value.is_none());
+    assert!(
+        matches!(reply.error, Some(CliError::RunUnsupported)),
+        "{:?}",
+        reply.error
+    );
 }
 
 #[test]

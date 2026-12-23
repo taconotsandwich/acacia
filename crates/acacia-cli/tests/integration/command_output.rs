@@ -584,13 +584,14 @@ fn trace_out_writes_chrome_trace_json_for_cli_doctor() {
 fn ctrl_c_cancels_a_command_and_the_tool_it_waits_for() {
     #[cfg(feature = "build")]
     super::support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
-    for command in [
+    let commands = [
         "doctor",
         #[cfg(feature = "build")]
         "build",
         #[cfg(feature = "run")]
         "run",
-    ] {
+    ];
+    for command in commands {
         let directory = tempfile::tempdir().unwrap();
         let project = directory.path();
         write_project(project);
