@@ -20,9 +20,7 @@ pub struct DiskPipelineCache {
 impl DiskPipelineCache {
     pub fn for_device(backend: &str, device: &[u8]) -> Option<Self> {
         static APP: OnceLock<Option<[u8; 24]>> = OnceLock::new();
-        let app = APP
-            .get_or_init(|| executable_identity(&std::env::current_exe().ok()?).ok())
-            .as_ref()?;
+        let app = APP.get_or_init(running_executable_identity).as_ref()?;
         let directory = std::env::var_os("ACACIA_PIPELINE_CACHE_DIR")
             .map(PathBuf::from)
             .or_else(|| {
@@ -139,6 +137,10 @@ impl DiskPipelineCache {
         }
         Ok(())
     }
+}
+
+fn running_executable_identity() -> Option<[u8; 24]> {
+    executable_identity(&std::env::current_exe().ok()?).ok()
 }
 
 /// What tells one build of an executable from another: its length and the time
