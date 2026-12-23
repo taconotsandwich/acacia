@@ -3065,9 +3065,18 @@ acacia-ecs	Acacia.Engine	method	Transform3D	identity	assoc	script
 acacia-ecs	Acacia.Engine	method	Transform3D	local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	local_rotation	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	local_scale	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	look_at	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	move_local	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	move_world	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	rotate_local	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	rotate_world	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	set_local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	set_local_rotation	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	set_local_scale	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	set_world_pose	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	set_world_position	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	set_world_rotation	self	script
+acacia-ecs	Acacia.Engine	method	Transform3D	set_world_scale	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	to_world	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	with_local_position	self	script
 acacia-ecs	Acacia.Engine	method	Transform3D	with_local_rotation	self	script
@@ -3079,10 +3088,17 @@ acacia-ecs	Acacia.Engine	method	WorldTransform2D	position	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	rotation	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform2D	scale	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	combined_with_local	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	forward	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	identity	assoc	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	inverse_transform_direction	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	inverse_transform_point	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	position	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	right	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	rotation	self	script
 acacia-ecs	Acacia.Engine	method	WorldTransform3D	scale	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	transform_direction	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	transform_point	self	script
+acacia-ecs	Acacia.Engine	method	WorldTransform3D	up	self	script
 acacia-ecs	Acacia.Engine	struct	CollisionFilter		pub_fields=membership,mask	script
 acacia-ecs	Acacia.Engine	struct	ComponentClone			script
 acacia-ecs	Acacia.Engine	struct	TagId			script

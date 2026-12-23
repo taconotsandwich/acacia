@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use acacia_derive::Component;
-use glam::{Affine3A, Quat, Vec3};
+use glam::{Affine3A, Mat3, Quat, Vec3};
 use hashbrown::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
@@ -75,6 +75,69 @@ impl Transform3D {
             scale: self.scale,
         }
     }
+
+    /// Move by `offset` in the parent's space, the frame the local position
+    /// is in.
+    pub fn move_local(&mut self, offset: Vec3) {
+        self.position += offset;
+    }
+
+    /// Move by `offset` in world space, under a parent whose world transform
+    /// is `parent` ([`WorldTransform3D::identity`] for a root).
+    pub fn move_world(&mut self, parent: &WorldTransform3D, offset: Vec3) {
+        let world = parent.transform_point(self.position) + offset;
+        self.position = parent.inverse_transform_point(world);
+    }
+
+    /// Apply `rotation` before the local rotation, in the parent's space.
+    pub fn rotate_local(&mut self, rotation: Quat) {
+        self.rotation = rotation * self.rotation;
+    }
+
+    /// Apply `rotation` in world space, under a parent whose world transform
+    /// is `parent`.
+    pub fn rotate_world(&mut self, parent: &WorldTransform3D, rotation: Quat) {
+        let world = rotation * (parent.rotation * self.rotation);
+        self.rotation = parent.rotation.inverse() * world;
+    }
+
+    /// Turn so the local +Z axis points at `target` in world space, under a
+    /// parent whose world transform is `parent`. A target closer than
+    /// `1e-4` leaves the rotation as it is.
+    pub fn look_at(&mut self, parent: &WorldTransform3D, target: Vec3) {
+        let direction = target - parent.transform_point(self.position);
+        if direction.length_squared() < LOOK_AT_MIN_DISTANCE_SQUARED {
+            return;
+        }
+        let world = rotation_from_forward(direction.normalize());
+        self.rotation = parent.rotation.inverse() * world;
+    }
+
+    /// Place this node at the world position `position`, under a parent whose
+    /// world transform is `parent`.
+    pub fn set_world_position(&mut self, parent: &WorldTransform3D, position: Vec3) {
+        self.position = parent.inverse_transform_point(position);
+    }
+
+    /// Give this node the world rotation `rotation`, under a parent whose
+    /// world transform is `parent`.
+    pub fn set_world_rotation(&mut self, parent: &WorldTransform3D, rotation: Quat) {
+        self.rotation = parent.rotation.inverse() * rotation;
+    }
+
+    /// Give this node the world scale `scale`, under a parent whose world
+    /// transform is `parent`. An axis the parent scales to zero gets zero.
+    pub fn set_world_scale(&mut self, parent: &WorldTransform3D, scale: Vec3) {
+        self.scale = divide_or_zero(scale, parent.scale);
+    }
+
+    /// Give this node the world pose `pose`, under a parent whose world
+    /// transform is `parent`.
+    pub fn set_world_pose(&mut self, parent: &WorldTransform3D, pose: &WorldTransform3D) {
+        self.set_world_position(parent, pose.position);
+        self.set_world_rotation(parent, pose.rotation);
+        self.set_world_scale(parent, pose.scale);
+    }
 }
 
 impl Default for Transform3D {
@@ -130,12 +193,78 @@ impl WorldTransform3D {
     pub fn combined_with_local(&self, child: &Transform3D) -> WorldTransform3D {
         combine(self, child)
     }
+
+    /// The world-space direction of the local +Z axis.
+    pub fn forward(&self) -> Vec3 {
+        self.rotation * Vec3::Z
+    }
+
+    /// The world-space direction of the local +X axis.
+    pub fn right(&self) -> Vec3 {
+        self.rotation * Vec3::X
+    }
+
+    /// The world-space direction of the local +Y axis.
+    pub fn up(&self) -> Vec3 {
+        self.rotation * Vec3::Y
+    }
+
+    /// Carry `point` from this transform's local space into world space.
+    pub fn transform_point(&self, point: Vec3) -> Vec3 {
+        self.rotation * (point * self.scale) + self.position
+    }
+
+    /// Carry `point` from world space into this transform's local space. An
+    /// axis this transform scales to zero maps to zero.
+    pub fn inverse_transform_point(&self, point: Vec3) -> Vec3 {
+        divide_or_zero(self.rotation.inverse() * (point - self.position), self.scale)
+    }
+
+    /// Rotate `direction` from this transform's local space into world space,
+    /// ignoring position and scale.
+    pub fn transform_direction(&self, direction: Vec3) -> Vec3 {
+        self.rotation * direction
+    }
+
+    /// Rotate `direction` from world space into this transform's local space,
+    /// ignoring position and scale.
+    pub fn inverse_transform_direction(&self, direction: Vec3) -> Vec3 {
+        self.rotation.inverse() * direction
+    }
 }
 
 impl Default for WorldTransform3D {
     fn default() -> Self {
         Self::identity()
     }
+}
+
+/// Squared distance under which [`Transform3D::look_at`] has no direction to
+/// turn toward.
+const LOOK_AT_MIN_DISTANCE_SQUARED: f32 = 1e-8;
+
+/// `value / divisor` per axis, with zero wherever the divisor is zero.
+fn divide_or_zero(value: Vec3, divisor: Vec3) -> Vec3 {
+    let axis = |value: f32, divisor: f32| if divisor == 0.0 { 0.0 } else { value / divisor };
+    Vec3::new(
+        axis(value.x, divisor.x),
+        axis(value.y, divisor.y),
+        axis(value.z, divisor.z),
+    )
+}
+
+/// The rotation that turns +Z onto the unit vector `forward`, keeping +Y as
+/// close to world up as it can; world +X stands in for up when `forward` is
+/// nearly vertical.
+fn rotation_from_forward(forward: Vec3) -> Quat {
+    let up = if forward.dot(Vec3::Y).abs() > 0.999 {
+        Vec3::X
+    } else {
+        Vec3::Y
+    };
+    let right = up.cross(forward).normalize();
+    let up = forward.cross(right);
+    Quat::from_mat3(&Mat3::from_cols(right, up, forward))
 }
 
 /// Combine a parent's world-space transform with a child's local-space transform
