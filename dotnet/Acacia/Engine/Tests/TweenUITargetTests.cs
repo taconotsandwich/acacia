@@ -36,17 +36,17 @@ public sealed class TweenUITargetTests
                 0.5f
             );
             Assert.Null(ui.Clock);
-            Assert.Equal(Time.RealClock, ui.EffectiveClock);
+            Assert.Equal(ClockId.Real, ui.EffectiveClock);
 
             ui.Clock = "ui";
             Assert.Equal("ui", ui.Clock);
-            Assert.Equal("ui", ui.EffectiveClock);
+            Assert.Equal(new ClockId("ui"), ui.EffectiveClock);
 
             Assert.Throws<ArgumentException>(() => ui.Clock = " ui");
 
             ui.Clock = null;
             Assert.Null(ui.Clock);
-            Assert.Equal(Time.RealClock, ui.EffectiveClock);
+            Assert.Equal(ClockId.Real, ui.EffectiveClock);
         }
         finally
         {
