@@ -70,24 +70,43 @@ pub(super) fn remap_authoring_uuid(stored: &str, authoring_to_new: &HashMap<Uuid
 }
 
 /// Rewrite the node references in one component's `fields`, each stored under
-/// the key `field_key` gives it. A reference that `remap` has no id for names a
-/// node outside the remapped set and stays as authored.
+/// the key `field_key` gives it: the id string of a node reference field, and
+/// every id string of a node reference list. A reference that `remap` has no id
+/// for names a node outside the remapped set and stays as authored.
 pub(crate) fn remap_component_node_refs(
     descriptor: &ComponentDescriptor,
     fields: &mut acacia_binary::Table,
     field_key: impl Fn(&FieldDescriptor) -> String,
     remap: impl Fn(&str) -> Option<String>,
 ) {
-    for field in descriptor
-        .fields
-        .iter()
-        .filter(|field| field.ty == FieldType::EntityRef)
-    {
-        if let Some(acacia_binary::Value::String(stored)) = fields.get_mut(&field_key(field))
-            && let Some(new_id) = remap(stored.trim())
-        {
-            *stored = new_id;
+    for field in descriptor.fields.iter().filter(|field| holds_node_refs(&field.ty)) {
+        match fields.get_mut(&field_key(field)) {
+            Some(acacia_binary::Value::String(stored)) => remap_stored_id(stored, &remap),
+            Some(acacia_binary::Value::Array(items)) => {
+                for item in items {
+                    if let acacia_binary::Value::String(stored) = item {
+                        remap_stored_id(stored, &remap);
+                    }
+                }
+            }
+            _ => {}
         }
+    }
+}
+
+/// Whether a field of type `ty` stores node ids: a node reference, or a list
+/// of them.
+fn holds_node_refs(ty: &FieldType) -> bool {
+    match ty {
+        FieldType::EntityRef => true,
+        FieldType::Array { element } => **element == FieldType::EntityRef,
+        _ => false,
+    }
+}
+
+fn remap_stored_id(stored: &mut String, remap: &impl Fn(&str) -> Option<String>) {
+    if let Some(new_id) = remap(stored.trim()) {
+        *stored = new_id;
     }
 }
 

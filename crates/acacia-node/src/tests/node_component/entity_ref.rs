@@ -193,10 +193,11 @@ impl NodeInstanceResolver for OneSource {
     }
 }
 
-#[test]
-fn every_placed_instance_refers_to_its_own_nodes() {
-    const PLACED: [uuid::Uuid; 2] = [uuid::Uuid::from_u128(0xA1), uuid::Uuid::from_u128(0xA2)];
-    let scene = format!(
+const PLACED: [uuid::Uuid; 2] = [uuid::Uuid::from_u128(0xA1), uuid::Uuid::from_u128(0xA2)];
+
+/// A scene that places one source file twice, as `PLACED`.
+fn scene_placing_twice() -> String {
+    format!(
         r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000002"
@@ -207,18 +208,23 @@ format_version = {format}
 id = "{first}"
 name = "First"
 dimension = "general"
-instance = "anchored.acacia"
+instance = "source.acacia"
 
 [[node]]
 id = "{second}"
 name = "Second"
 dimension = "general"
-instance = "anchored.acacia"
+instance = "source.acacia"
 "#,
         format = crate::NODE_FILE_FORMAT,
         first = PLACED[0],
         second = PLACED[1],
-    );
+    )
+}
+
+#[test]
+fn every_placed_instance_refers_to_its_own_nodes() {
+    let scene = scene_placing_twice();
     let (_, registry) = anchored_world();
     let authored = anchored_file(TARGET_ID);
     for source in [canonical(&authored, &registry), authored] {
@@ -415,4 +421,97 @@ fn a_list_must_hold_uuid_strings() {
             .starts_with("component deserialization error: ListProbe: field 'Targets' has invalid UUID: "),
         "{error}"
     );
+}
+
+/// `listed_registration` with `Targets` declared as a list of node references,
+/// the way a component's descriptor declares one, which is what spawning and
+/// instancing read to find the ids to remap.
+fn declared_list_registration() -> NodeComponentDescriptor {
+    let mut registration = listed_registration();
+    registration
+        .component_descriptor
+        .fields
+        .push(acacia_api_desc::FieldDescriptor::new(
+            "Targets",
+            acacia_api_desc::FieldType::Array {
+                element: Box::new(acacia_api_desc::FieldType::EntityRef),
+            },
+        ));
+    registration
+}
+
+fn declared_list_world() -> (World, NodeComponentRegistry) {
+    let mut world = World::new();
+    crate::register_node_runtime_components(&mut world);
+    world.register_component::<ListProbe>("ListProbe");
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_custom(declared_list_registration());
+    (world, registry)
+}
+
+/// A holder whose list names its own child and then `outside`.
+fn listing_file(outside: uuid::Uuid) -> NodeFile {
+    crate::parse_node_file(&format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000003"
+name = "Listing"
+format_version = {format}
+
+[[node]]
+id = "{HOLDER_ID}"
+name = "Holder"
+dimension = "general"
+
+[node.components.ListProbe]
+Targets = ["{TARGET_ID}", "{outside}"]
+
+[[node]]
+id = "{TARGET_ID}"
+name = "Target"
+dimension = "general"
+parent = "{HOLDER_ID}"
+"#,
+        format = crate::NODE_FILE_FORMAT,
+    ))
+    .unwrap()
+}
+
+#[test]
+fn every_spawned_copy_of_a_file_lists_its_own_nodes_and_keeps_outside_ones() {
+    let (mut world, registry) = declared_list_world();
+    let outside = world.spawn();
+    let outside_id = world.assign_id(outside);
+    let authored = listing_file(outside_id);
+    for file in [canonical(&authored, &registry), authored] {
+        for _ in 0..2 {
+            let spawned =
+                crate::instantiate_node_file_with_sources(&mut world, &registry, &file, Default::default()).unwrap();
+            let holder = spawned.source_entities[&HOLDER_ID];
+            assert_eq!(
+                listed(&world, holder),
+                vec![spawned.source_entities[&TARGET_ID], outside]
+            );
+        }
+    }
+}
+
+#[test]
+fn every_placed_instance_lists_its_own_nodes_and_keeps_outside_ones() {
+    let scene = scene_placing_twice();
+    let (_, registry) = declared_list_world();
+    let authored = listing_file(SECOND_ID);
+    for source in [canonical(&authored, &registry), authored] {
+        let (mut world, registry) = declared_list_world();
+        let outside = world.spawn();
+        world.assign_specific_id(outside, SECOND_ID);
+        load_node_with_resolver(&mut world, &registry, &scene, &mut OneSource(source)).unwrap();
+        for instance in PLACED {
+            let holder = world.lookup_by_id(instance).unwrap();
+            let target = world
+                .lookup_by_id(crate::remap_descendant_id(instance, TARGET_ID))
+                .unwrap();
+            assert_eq!(listed(&world, holder), vec![target, outside]);
+        }
+    }
 }
