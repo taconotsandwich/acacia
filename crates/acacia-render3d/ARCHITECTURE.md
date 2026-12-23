@@ -57,9 +57,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, with per-target
   delta extents; a renderer names only its active `MorphWeight`s.
 - `SkinnedMeshGpuStore`: persistent GPU vertex output for skinned renderers
-  (`prepare`), static morphs (`prepare_static_morph`) and position streams
-  (`prepare_position_stream`), sharing per-asset morph deltas, mesh
-  adjacency and static bind-pose vertices.
+  (`prepare`, LOD levels `maps_level` accepts), static morphs
+  (`prepare_static_morph`) and position streams (`prepare_position_stream`),
+  sharing morph deltas, mesh adjacency and static bind-pose vertices.
 
 ## Flow
 
@@ -77,10 +77,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. `RenderPlugin3D` builds once: a second add returns early. Every mesh
-   uploads as one interleaved `SurfaceVertex` stream (lightmap UVs
-   included); asset events invalidate uploads, and every 30 frames
-   unreferenced meshes are freed.
+1. `RenderPlugin3D` builds once: a second add returns early. Every mesh uploads
+   as one interleaved `SurfaceVertex` stream (lightmap UVs included); asset
+   events invalidate uploads, and every 30 frames unreferenced meshes are freed.
 2. CPU culling, LOD and draws share `render_bounding_sphere`; deformed
    meshes with non-finite bounds are never culled. Level 0 draws the primary
    mesh and level `L + 1` its `lods[L]` (`MeshFilter::lod_mesh`; the primary
@@ -100,13 +99,14 @@ Package: `acacia-rendering3d`. Zone: runtime.
    the table at group 2, binding 1.
 4. Passes reading skinned vertices depend on `SKINNED_DEFORMATION_READY`
    (`depend_on_skinned_deformation`). Deformation outputs persist across
-   frames and dispatch only on input changes. Morph deltas sum from zero
-   in active-weight order, then skin; morph bounds add per-target weighted
-   extents to the base box (exact for one target at non-negative weight,
-   never smaller otherwise). Static morphs keep one output buffer in
-   `MeshVertexOverrideStore`; the surface-frame kernel rebuilds normals for
-   position-only meshes and position streams, and tangents past authored
-   ones like `acacia-mesh`.
+   frames and dispatch only on input changes; a skinned LOD switch has no
+   crossfade or previous vertices, and a level's map and the skin both cover
+   the base mesh. Morph deltas sum from zero in active-weight order, then
+   skin; morph bounds add per-target weighted extents to the base box (exact
+   for one target at non-negative weight, never smaller otherwise). Static
+   morphs keep one output buffer in `MeshVertexOverrideStore`; the
+   surface-frame kernel rebuilds normals for position-only meshes and position
+   streams, and tangents past authored ones like `acacia-mesh`.
 5. `dependency_contract` keeps the crate out of `acacia-zone`,
    `acacia-zone-editor`, `acacia-editor`, `acacia-editor-host` and
    `acacia-editor-app`. `shader-authoring` stays off on game-linked edges

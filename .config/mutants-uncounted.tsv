@@ -116,7 +116,7 @@ acacia-render2d	crates/acacia-render2d/src/render_resources.rs:350:9: replace Sp
 acacia-render2d	crates/acacia-render2d/src/render_resources/pipelines.rs:319:9: replace SpritePipelines::sprite_bindless -> Option<&acacia_gpu::api::RenderPipeline> with None	gpu	SpritePipelines holds pipelines only a GPU device builds
 acacia-render3d	crates/acacia-render3d/src/indirect.rs:119:9: replace <impl IndirectDispatcher for RenderPassDispatcher<'_, '_>>::draw_indexed_indirect with ()	gpu	records a GPU draw
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/feature.rs:49:9: replace <impl AcaciaRenderFeature for AcaciaSkinnedMeshDeformFeature>::build with ()	gpu	needs SkinnedMeshDeformerGpu, built from the baked deform shaders on a GpuDevice
-acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:467:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	gpu	GPU skinning buffers
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:486:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	gpu	GPU skinning buffers
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/static_morph.rs:356:5: replace build_static_entry -> Option<StaticMorphEntry> with None	gpu	takes a GpuDevice and the deformer pipelines built from baked shaders
 acacia-rendering-ffi	crates/acacia-rendering-ffi/src/graphics.rs:236:5: replace encode_snapshot -> Result<Vec<u8>, serde_json::Error> with Ok(vec![1])	gpu	encodes GraphicsRuntimeInfo, which acacia-gpu builds only from a live GpuDevice
 acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/graphics.rs:242:23: replace | with ^ in f32_to_f16_le_bytes	equivalent	the left operand holds bits 15 and 14-10, the right only bit 9: disjoint bits

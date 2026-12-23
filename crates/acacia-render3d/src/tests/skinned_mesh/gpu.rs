@@ -13,6 +13,17 @@ fn test_renderer() -> SkinnedMeshRenderer {
     renderer
 }
 
+/// The renderer's inputs as the base mesh's `vertex_count` vertices read
+/// them.
+fn base_inputs(renderer: &SkinnedMeshRenderer, vertex_count: usize) -> DeformInputs<'_> {
+    DeformInputs {
+        renderer,
+        vertex_count,
+        source_vertices: None,
+        morph_targets: renderer.morph_targets_internal().map(Arc::as_ref),
+    }
+}
+
 fn two_targets() -> Arc<MorphTargetSet> {
     morph_set(
         3,
@@ -60,7 +71,7 @@ fn packed_inputs_preserve_weights_and_column_major_skin_matrices() {
     let mut renderer = test_renderer();
     renderer.set_morphs_internal(two_targets(), vec![weight(1, 0.75)]);
     let layout = renderer_layout(&renderer, 3);
-    let words = pack_deformation_inputs(&renderer, layout);
+    let words = pack_deformation_inputs(&base_inputs(&renderer, 3), layout);
 
     assert_eq!(words.len(), layout.total_words);
     assert_eq!(words[layout.morph_words], 1);
@@ -75,7 +86,7 @@ fn deformation_params_match_packed_word_offsets() {
     let mut renderer = test_renderer();
     renderer.set_morphs_internal(two_targets(), vec![weight(0, 1.0), weight(1, 0.5)]);
     let layout = renderer_layout(&renderer, 3);
-    let params = deformation_params(3, &renderer, layout);
+    let params = deformation_params(&base_inputs(&renderer, 3), layout);
     assert_eq!(size_of::<DeformationParams>(), 32);
     assert_eq!(params.vertex_count, 3);
     assert_eq!(params.vertex_words as u64 * 4, SURFACE_VERTEX_STRIDE);
@@ -88,7 +99,7 @@ fn deformation_params_match_packed_word_offsets() {
 
     renderer.clear_skinning();
     let layout = renderer_layout(&renderer, 3);
-    let params = deformation_params(3, &renderer, layout);
+    let params = deformation_params(&base_inputs(&renderer, 3), layout);
     assert_eq!(layout.morph_words, 0);
     assert_eq!(params.flags, FLAG_HISTORY);
 }
@@ -97,42 +108,244 @@ fn deformation_params_match_packed_word_offsets() {
 fn deformation_validation_rejects_mismatched_or_invalid_inputs() {
     let mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUV);
     let mut renderer = test_renderer();
-    assert!(valid_deformation_inputs(&mesh, &renderer));
+    assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     renderer.set_skin_influences(vec![SkinInfluence::default(); 3]);
-    assert!(!valid_deformation_inputs(&mesh, &renderer));
+    assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     let mut renderer = test_renderer();
     renderer.set_skin_influences(renderer.influences()[..2].to_vec());
-    assert!(!valid_deformation_inputs(&mesh, &renderer));
+    assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     let mut renderer = test_renderer();
     renderer.set_skin_matrices(vec![glam::Mat4::from_cols_array(&[f32::NAN; 16])]);
-    assert!(!valid_deformation_inputs(&mesh, &renderer));
+    assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     let mut renderer = test_renderer();
     renderer.set_morphs_internal(
         morph_set(3, vec![(vec![[f32::INFINITY, 0.0, 0.0]; 3], Vec::new())]),
         vec![weight(0, 1.0)],
     );
-    assert!(!valid_deformation_inputs(&mesh, &renderer));
+    assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     let mut renderer = test_renderer();
     renderer.set_morphs_internal(two_targets(), vec![weight(0, 1.0); 3]);
-    assert!(!valid_deformation_inputs(&mesh, &renderer));
+    assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
+}
+
+/// A mesh of `vertex_count` vertices at the origin.
+fn mesh_of(vertex_count: usize) -> Arc<Mesh> {
+    Arc::new(acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+        positions: vec![[0.0; 3]; vertex_count],
+        indices: (0..vertex_count as u32).collect(),
+        ..Default::default()
+    }))
+}
+
+/// One influence per vertex of a `vertex_count`-vertex base mesh, each
+/// weight telling the vertices apart.
+fn numbered_influences(vertex_count: usize) -> Vec<SkinInfluence> {
+    (0..vertex_count)
+        .map(|vertex| acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0 + vertex as f32, 0.0, 0.0, 0.0]))
+        .collect()
+}
+
+#[test]
+fn level_validation_checks_source_vertices_against_both_meshes_and_the_skin() {
+    let base = mesh_of(5);
+    let level = triangle_mesh(MeshVertexAttributes::PositionNormalUV);
+    let mut renderer = test_renderer();
+    renderer.set_skin_influences(numbered_influences(5));
+    assert!(
+        !valid_deformation_inputs(&base, &level, &renderer, None),
+        "without a map a mesh must be the base mesh itself"
+    );
+    assert!(valid_deformation_inputs(&base, &level, &renderer, Some(&[4, 0, 2])));
+    assert!(SkinnedMeshGpuStore::maps_level(&renderer, &base, &level, &[4, 0, 2]));
+    assert!(
+        !valid_deformation_inputs(&base, &level, &renderer, Some(&[4, 0])),
+        "one source vertex per level vertex"
+    );
+    assert!(!SkinnedMeshGpuStore::maps_level(&renderer, &base, &level, &[4, 0]));
+    assert!(
+        !valid_deformation_inputs(&base, &level, &renderer, Some(&[4, 0, 5])),
+        "a source past the base mesh"
+    );
+    assert!(!SkinnedMeshGpuStore::maps_level(&renderer, &base, &level, &[4, 0, 5]));
+
+    renderer.set_skin_influences(numbered_influences(6));
+    assert!(
+        !valid_deformation_inputs(&base, &level, &renderer, Some(&[4, 0, 2])),
+        "a skin for another base mesh deforms no level of this one"
+    );
+    assert!(!SkinnedMeshGpuStore::maps_level(&renderer, &base, &level, &[4, 0, 2]));
+    renderer.set_skin_influences(numbered_influences(4));
+    assert!(
+        !valid_deformation_inputs(&base, &level, &renderer, Some(&[3, 0, 2])),
+        "a level's sources within the skin do not make up for a short skin"
+    );
+
+    let unskinned = SkinnedMeshRenderer::default();
+    assert!(valid_deformation_inputs(&base, &level, &unskinned, Some(&[4, 4, 4])));
+    assert!(SkinnedMeshGpuStore::maps_level(&unskinned, &base, &level, &[4, 4, 4]));
+    assert!(!valid_deformation_inputs(&base, &level, &unskinned, Some(&[5, 5, 5])));
+    assert!(!valid_deformation_inputs(
+        &base,
+        &level,
+        &unskinned,
+        Some(&[0, 1, 2, 3])
+    ));
+    assert!(
+        !valid_deformation_inputs(&base, &mesh_of(0), &unskinned, Some(&[])),
+        "an empty level"
+    );
+}
+
+#[test]
+fn level_inputs_gather_influences_and_take_the_level_vertex_count() {
+    let mut renderer = test_renderer();
+    let influences = numbered_influences(5);
+    renderer.set_skin_influences(influences.clone());
+    let base_targets = morph_set(5, vec![(vec![[1.0, 0.0, 0.0]; 5], Vec::new())]);
+    let level_targets = base_targets.for_level(&[4, 0, 2]);
+    renderer.set_morphs_internal(base_targets, vec![weight(0, 1.0)]);
+
+    let base = base_inputs(&renderer, 5);
+    assert_eq!(base.influences().as_ref(), influences.as_slice());
+    let level = DeformInputs {
+        renderer: &renderer,
+        vertex_count: 3,
+        source_vertices: Some(&[4, 0, 2]),
+        morph_targets: Some(&level_targets),
+    };
+    assert_eq!(
+        level.influences().as_ref(),
+        [influences[4], influences[0], influences[2]]
+    );
+
+    let layout = renderer_layout(&renderer, 3);
+    let words = pack_deformation_inputs(&level, layout);
+    assert_eq!(
+        &words[..layout.morph_words],
+        pack_influences(&level.influences()).as_slice()
+    );
+    let params = deformation_params(&level, layout);
+    assert_eq!(params.vertex_count, 3);
+    assert_eq!(
+        params.morph_vertex_count, 3,
+        "the level reads the deltas gathered onto it"
+    );
+    assert_eq!(deformation_params(&base, layout).morph_vertex_count, 5);
+}
+
+#[test]
+fn an_entry_level_is_one_mesh_through_one_map() {
+    let renderer = SkinnedMeshRenderer::default();
+    let mesh = mesh_of(3);
+    let level = EntryLevel::new(Arc::clone(&mesh), Some(&[4, 0, 2]), &renderer, []);
+    assert!(level.is(&mesh, Some(&[4, 0, 2])));
+    assert!(!level.is(&mesh, Some(&[4, 0, 1])), "a new map rebuilds the entry");
+    assert!(!level.is(&mesh, None));
+    assert!(!level.is(&mesh_of(3), Some(&[4, 0, 2])), "another mesh, however alike");
+    let base = EntryLevel::new(Arc::clone(&mesh), None, &renderer, []);
+    assert!(base.is(&mesh, None));
+    assert!(!base.is(&mesh, Some(&[0, 1, 2])));
+    assert!(needs_skinned_recreate(
+        64,
+        64,
+        GpuBufferId::PLACEHOLDER,
+        GpuBufferId::PLACEHOLDER,
+        0,
+        0,
+        level.is(&mesh, Some(&[4, 0, 1])),
+    ));
+}
+
+#[test]
+fn a_level_gathers_the_renderer_morph_targets_and_the_base_binds_them_whole() {
+    let mut renderer = SkinnedMeshRenderer::default();
+    let base = EntryLevel::new(mesh_of(3), None, &renderer, []);
+    assert!(base.morph_source.is_none() && base.morph_targets.is_none());
+
+    let targets = morph_set(
+        5,
+        vec![(vec![[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]], Vec::new())],
+    );
+    renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 1.0)]);
+    let base = EntryLevel::new(mesh_of(5), None, &renderer, []);
+    assert!(Arc::ptr_eq(base.morph_source.as_ref().unwrap(), &targets));
+    assert!(Arc::ptr_eq(base.morph_targets.as_ref().unwrap(), &targets));
+
+    let level = EntryLevel::new(mesh_of(2), Some(&[2, 0]), &renderer, [&base]);
+    assert!(
+        Arc::ptr_eq(level.morph_source.as_ref().unwrap(), &targets),
+        "a level remembers the targets it gathered from"
+    );
+    let gathered = level.morph_targets.as_ref().unwrap();
+    assert_eq!(gathered.vertex_count(), 2);
+    assert_eq!(gathered.target(0).positions, [[3.0, 0.0, 0.0], [1.0, 0.0, 0.0]]);
+    let inputs = level.inputs(&renderer, 2);
+    assert_eq!(inputs.source_vertices, Some([2, 0].as_slice()));
+    assert!(std::ptr::eq(inputs.morph_targets.unwrap(), gathered.as_ref()));
+}
+
+#[test]
+fn entities_at_one_level_share_its_gathered_morph_deltas() {
+    let targets = two_targets();
+    let mut renderer = SkinnedMeshRenderer::default();
+    renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 1.0)]);
+    let mesh = mesh_of(2);
+    let first = EntryLevel::new(Arc::clone(&mesh), Some(&[2, 0]), &renderer, []);
+    let gathered = |level: &EntryLevel| Arc::clone(level.morph_targets.as_ref().unwrap());
+
+    let second = EntryLevel::new(Arc::clone(&mesh), Some(&[2, 0]), &renderer, [&first]);
+    assert!(Arc::ptr_eq(&gathered(&second), &gathered(&first)));
+
+    let other_mesh = EntryLevel::new(mesh_of(2), Some(&[2, 0]), &renderer, [&first]);
+    assert!(!Arc::ptr_eq(&gathered(&other_mesh), &gathered(&first)), "another mesh");
+    let other_map = EntryLevel::new(Arc::clone(&mesh), Some(&[1, 0]), &renderer, [&first]);
+    assert!(!Arc::ptr_eq(&gathered(&other_map), &gathered(&first)), "another map");
+    let mut other_renderer = SkinnedMeshRenderer::default();
+    other_renderer.set_morphs_internal(two_targets(), vec![weight(0, 1.0)]);
+    let other_source = EntryLevel::new(Arc::clone(&mesh), Some(&[2, 0]), &other_renderer, [&first]);
+    assert!(
+        !Arc::ptr_eq(&gathered(&other_source), &gathered(&first)),
+        "another morph source"
+    );
+}
+
+#[test]
+fn a_rebound_level_keeps_its_own_gather_until_its_targets_change() {
+    let mut renderer = SkinnedMeshRenderer::default();
+    renderer.set_morphs_internal(two_targets(), vec![weight(0, 1.0)]);
+    let level = EntryLevel::new(mesh_of(2), Some(&[2, 0]), &renderer, []);
+    let gathered = Arc::clone(level.morph_targets.as_ref().unwrap());
+
+    let rebound = level.with_morphs(&renderer, []);
+    assert!(
+        Arc::ptr_eq(rebound.morph_targets.as_ref().unwrap(), &gathered),
+        "a rebind for a bigger layout reuses the deltas, even as the store's only entry"
+    );
+    assert!(rebound.is(&level.mesh, Some(&[2, 0])));
+
+    let retargeted = two_targets();
+    renderer.set_morphs_internal(Arc::clone(&retargeted), vec![weight(0, 1.0)]);
+    let rebound = level.with_morphs(&renderer, []);
+    assert!(Arc::ptr_eq(rebound.morph_source.as_ref().unwrap(), &retargeted));
+    assert!(!Arc::ptr_eq(rebound.morph_targets.as_ref().unwrap(), &gathered));
 }
 
 #[test]
 fn unskinned_renderers_deform_with_skinning_off() {
     let mesh = triangle_mesh(MeshVertexAttributes::PositionNormal);
     let mut renderer = SkinnedMeshRenderer::default();
-    assert!(valid_deformation_inputs(&mesh, &renderer));
+    assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
     renderer.set_morphs_internal(two_targets(), vec![weight(1, 0.5)]);
-    assert!(valid_deformation_inputs(&mesh, &renderer));
+    assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY]);
     assert!(
-        !valid_deformation_inputs(&mesh, &renderer),
+        !valid_deformation_inputs(&mesh, &mesh, &renderer, None),
         "matrices without influences are a broken skin, not an unskinned mesh"
     );
 }
@@ -156,21 +369,21 @@ fn layout_bytes_and_input_validation_boundaries() {
     let mut renderer = test_renderer();
     let targets = two_targets();
     renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.25), weight(1, 0.75)]);
-    assert!(valid_deformation_inputs(&mesh, &renderer));
+    assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     // Zero-weight influence slots may carry an out-of-range joint index safely.
     renderer.set_skinning(
         vec![glam::Mat4::IDENTITY],
         vec![acacia_core::engine::skin_influence_from_arrays([0, 99, 99, 99], [1.0, 0.0, 0.0, 0.0]); 3],
     );
-    assert!(valid_deformation_inputs(&mesh, &renderer));
+    assert!(valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 
     // Total influence weight must be strictly greater than f32::EPSILON.
     renderer.set_skinning(
         vec![glam::Mat4::IDENTITY],
         vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [f32::EPSILON, 0.0, 0.0, 0.0]); 3],
     );
-    assert!(!valid_deformation_inputs(&mesh, &renderer));
+    assert!(!valid_deformation_inputs(&mesh, &mesh, &renderer, None));
 }
 
 #[test]
@@ -292,15 +505,14 @@ fn skinned_update_plan_detects_each_changed_input_independently() {
     let targets = two_targets();
     renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.5)]);
     let layout = renderer_layout(&renderer, 3);
-    let params = deformation_params(3, &renderer, layout);
+    let params = deformation_params(&base_inputs(&renderer, 3), layout);
 
     let idle = plan_skinned_update(
         renderer.influences_revision(),
         renderer.morph_revision_internal(),
         renderer.skin_matrices_revision(),
         params,
-        3,
-        &renderer,
+        &base_inputs(&renderer, 3),
         layout,
     );
     assert!(!idle.upload_influences);
@@ -314,8 +526,7 @@ fn skinned_update_plan_detects_each_changed_input_independently() {
         renderer.morph_revision_internal(),
         renderer.skin_matrices_revision() - 1,
         params,
-        3,
-        &renderer,
+        &base_inputs(&renderer, 3),
         layout,
     );
     assert!(!mat_only.upload_influences);
@@ -329,8 +540,7 @@ fn skinned_update_plan_detects_each_changed_input_independently() {
         renderer.morph_revision_internal() - 1,
         renderer.skin_matrices_revision(),
         params,
-        3,
-        &renderer,
+        &base_inputs(&renderer, 3),
         layout,
     );
     assert!(morph_and_params.upload_influences);
@@ -345,7 +555,7 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
     let targets = two_targets();
     renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.5)]);
     let layout = renderer_layout(&renderer, 3);
-    let params = deformation_params(3, &renderer, layout);
+    let params = deformation_params(&base_inputs(&renderer, 3), layout);
     let mut state = SkinnedInputState::new(
         GpuBufferId::PLACEHOLDER,
         GpuBufferId::PLACEHOLDER,
@@ -356,11 +566,11 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
     let mut buffers = BufferStore::new();
     let mut uploads = FrameUploadBatch::new();
 
-    assert!(update_skinned_input_state(&mut state, 3, &renderer, &buffers, &mut uploads).is_ok());
+    assert!(update_skinned_input_state(&mut state, &base_inputs(&renderer, 3), &buffers, &mut uploads).is_ok());
     assert_eq!(state.geometry_revision, renderer.geometry_revision_internal());
 
     renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY]);
-    assert!(update_skinned_input_state(&mut state, 3, &renderer, &buffers, &mut uploads).is_err());
+    assert!(update_skinned_input_state(&mut state, &base_inputs(&renderer, 3), &buffers, &mut uploads).is_err());
     assert_ne!(state.skin_matrices_revision, renderer.skin_matrices_revision());
 
     let mut influence_state = SkinnedInputState::new(
@@ -377,7 +587,9 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
         );
         3
     ]);
-    assert!(update_skinned_input_state(&mut influence_state, 3, &renderer, &buffers, &mut uploads).is_err());
+    assert!(
+        update_skinned_input_state(&mut influence_state, &base_inputs(&renderer, 3), &buffers, &mut uploads).is_err()
+    );
     assert_ne!(influence_state.influences_revision, renderer.influences_revision());
 
     let mut morph_state = SkinnedInputState::new(
@@ -388,7 +600,7 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
         &renderer,
     );
     renderer.set_morphs_internal(targets, vec![weight(0, 0.25)]);
-    assert!(update_skinned_input_state(&mut morph_state, 3, &renderer, &buffers, &mut uploads).is_err());
+    assert!(update_skinned_input_state(&mut morph_state, &base_inputs(&renderer, 3), &buffers, &mut uploads).is_err());
     assert_ne!(morph_state.morph_revision, renderer.morph_revision_internal());
 
     let mut params_state = SkinnedInputState::new(
@@ -396,12 +608,12 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
         GpuBufferId::PLACEHOLDER,
         DeformationParams {
             morph_count: 99,
-            ..deformation_params(3, &renderer, layout)
+            ..deformation_params(&base_inputs(&renderer, 3), layout)
         },
         layout,
         &renderer,
     );
-    assert!(update_skinned_input_state(&mut params_state, 3, &renderer, &buffers, &mut uploads).is_err());
+    assert!(update_skinned_input_state(&mut params_state, &base_inputs(&renderer, 3), &buffers, &mut uploads).is_err());
     assert_eq!(params_state.params_value.morph_count, 99);
 
     let mut store = SkinnedMeshGpuStore::new();

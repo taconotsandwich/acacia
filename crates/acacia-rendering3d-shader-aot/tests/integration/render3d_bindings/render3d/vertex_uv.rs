@@ -42,10 +42,13 @@ pub(crate) fn qualify(gpu: &GpuDevice) {
     let mut store = SkinnedMeshGpuStore::new();
     store.install_deformer(SkinnedMeshDeformerGpu::from_library(gpu, &library).unwrap());
     let mut uploads = FrameUploadBatch::new();
+    let mesh = Arc::new(mesh);
     let output = store
         .prepare(
             acacia_core::Entity::new(7, 1),
-            Arc::new(mesh),
+            &mesh,
+            Arc::clone(&mesh),
+            None,
             &renderer,
             base,
             gpu,

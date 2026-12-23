@@ -747,10 +747,65 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
             [1.0, 0.0, 0.0, 0.0],
         )],
     );
-    world.add_component(skinned, skinned_renderer);
+    world.add_component(skinned, skinned_renderer.clone());
+
+    // Skinned entities whose one-vertex base mesh of three indices has one
+    // LOD entry: `source_vertices` mapping `level_mesh` onto the base mesh.
+    let spawn_leveled = |world: &mut World,
+                         level: u8,
+                         source_vertices: Vec<u32>,
+                         level_mesh: acacia_loader::Handle<acacia_mesh::Mesh>,
+                         renderer: &SkinnedMeshRenderer| {
+        let base = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+            positions: vec![[0.0, 0.0, 0.0]],
+            indices: vec![0; 3],
+            lods: vec![acacia_mesh::LodLevel {
+                mesh: acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData::default()),
+                screen_threshold: 0.5,
+                source_vertices,
+            }],
+            ..Default::default()
+        });
+        let entity = world.spawn();
+        world.add_component(entity, WorldTransform3D::identity());
+        world.add_component(
+            entity,
+            MeshFilter::new(fixtures::loaded_handle(base)).with_lod_meshes(vec![level_mesh]),
+        );
+        world.add_component(entity, MeshRenderer::default().with_material(mat_id));
+        world.add_component(entity, renderer.clone());
+        world.add_component(entity, LodIndex(level));
+        world.add_component(entity, LodCrossfade(0.5));
+        entity
+    };
+    let six = || loaded_mesh_handle(6);
+    let leveled = spawn_leveled(&mut world, 1, vec![0], six(), &skinned_renderer);
+    let unmapped = spawn_leveled(&mut world, 1, Vec::new(), six(), &skinned_renderer);
+    let misnumbered = spawn_leveled(&mut world, 1, vec![0, 0], six(), &skinned_renderer);
+    let past_base = spawn_leveled(&mut world, 1, vec![1], six(), &skinned_renderer);
+    let pending = acacia_loader::Handle::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&pending);
+    let unloaded = spawn_leveled(&mut world, 1, vec![0], pending, &skinned_renderer);
+    let close = spawn_leveled(&mut world, 0, vec![0], six(), &skinned_renderer);
+    let mut foreign_renderer = skinned_renderer.clone();
+    foreign_renderer.set_skin_influences(vec![skinned_renderer.influences()[0]; 2]);
+    let foreign_skin = spawn_leveled(&mut world, 1, vec![0], six(), &foreign_renderer);
+    let foreign_skin_close = spawn_leveled(&mut world, 0, vec![0], six(), &foreign_renderer);
+    let leveled_entities = [
+        leveled,
+        unmapped,
+        misnumbered,
+        past_base,
+        unloaded,
+        close,
+        foreign_skin,
+        foreign_skin_close,
+    ];
 
     let mut visibility = VisibilityBitset3D::new();
-    visibility.set(skinned.index(), true);
+    for entity in std::iter::once(skinned).chain(leveled_entities) {
+        visibility.set(entity.index(), true);
+    }
 
     install_instance_table(&mut world);
     sync_instance_table(&mut world);
@@ -841,12 +896,56 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
         zone_anchor: None,
         is_main: true,
     };
+    // `(index count, crossfade, vertex override)` of each leveled entity's
+    // draw in `lists`, in `leveled_entities` order.
+    let leveled_draws = |lists: &DrawLists| {
+        leveled_entities.map(|entity| {
+            lists
+                .unlit
+                .iter()
+                .find(|cmd| cmd.entity_index == entity.index())
+                .map(|cmd| {
+                    (
+                        cmd.gpu_mesh.index_count,
+                        cmd.crossfade,
+                        cmd.vertex_buffer_override.is_some(),
+                    )
+                })
+        })
+    };
+    let expected = [
+        Some((6, false, true)),
+        Some((3, false, true)),
+        Some((3, false, true)),
+        Some((3, false, true)),
+        Some((3, false, true)),
+        Some((3, false, true)),
+        None,
+        None,
+    ];
+    // The level, without a crossfade; the base mesh for a level without
+    // source vertices, a map of another length, a source past the base mesh,
+    // a level still loading and at level 0; and nothing for a skin made for
+    // another base mesh, at any level.
     assert!(camera_collection::collect_draw_lists_for_camera(&mut world, &job));
-    assert!(
-        world
-            .resource::<DrawLists>()
-            .unlit
-            .iter()
-            .any(|cmd| cmd.entity_index == skinned.index() && cmd.vertex_buffer_override.is_some())
+    {
+        let lists = world.resource::<DrawLists>();
+        assert!(
+            lists
+                .unlit
+                .iter()
+                .any(|cmd| cmd.entity_index == skinned.index() && cmd.vertex_buffer_override.is_some())
+        );
+        assert_eq!(leveled_draws(&lists), expected, "camera collection");
+    }
+
+    world.insert_resource(DrawLists::new());
+    let mut frame_sys = collect_draw_lists.into_system();
+    frame_sys.initialize(&mut world);
+    frame_sys.run(&mut world);
+    assert_eq!(
+        leveled_draws(&world.resource::<DrawLists>()),
+        expected,
+        "frame collection"
     );
 }

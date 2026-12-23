@@ -106,7 +106,7 @@ fn every_vertex_format_builds_canonical_surface_vertex_bytes() {
             mesh.positions().len() * stride,
             "{vertex_format:?} skinned bytes must match the canonical stride"
         );
-        assert!(inputs::valid_deformation_inputs(&mesh, &renderer));
+        assert!(inputs::valid_deformation_inputs(&mesh, &mesh, &renderer, None));
         assert_eq!(read_f32(&bytes, 0), 0.0);
         assert_eq!(read_f32(&bytes, stride), 1.0);
         assert_eq!(read_f32(&bytes, 2 * stride), 0.0);

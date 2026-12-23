@@ -67,7 +67,7 @@ pub fn collect_draw_lists(
             &MeshFilter,
             &MeshRenderer,
             &SkinnedMeshRenderer,
-            Option<&LodCrossfade>,
+            Option<&LodIndex>,
         ),
         Active,
     >,
@@ -187,11 +187,12 @@ pub fn collect_draw_lists(
     }
     if let Some(mut skinned_gpu_store) = skinned_gpu_store {
         skinned_gpu_store.begin_frame();
-        for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in skinned_renderables.iter() {
+        for (entity, transform, mesh_filter, renderer, skinned_renderer, lod_index) in skinned_renderables.iter() {
             let visible = visibility.test(entity.index());
             if !visible && !renderer.casts_shadows() {
                 continue;
             }
+            let lod_level = resolved_entity_lod(lod_index, &table, entity);
             collect_skinned_entity(
                 &mut res,
                 &table,
@@ -204,10 +205,11 @@ pub fn collect_draw_lists(
                     transform,
                     mesh_filter,
                     renderer,
-                    crossfade: crossfade.is_some_and(|value| value.0 != 0.0),
+                    crossfade: false,
                     visible,
                     shadow_casters: Some(&mut shadow_casters),
                 },
+                lod_level,
             );
         }
         skinned_gpu_store.cleanup_stale(&live_skinned_entities, res.buffers);

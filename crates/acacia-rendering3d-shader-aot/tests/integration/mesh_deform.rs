@@ -106,11 +106,32 @@ fn new_morph_targets_keep_a_skinned_output_and_its_history() {
     let influences = vec![acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count];
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(matrices.to_vec(), influences.clone());
-    let output = skinned_frame(&gpu, &mut world, &mut buffers, entity, &mesh, &renderer, base).expect("skinned output");
+    let output = skinned_frame(
+        &gpu,
+        &mut world,
+        &mut buffers,
+        entity,
+        &mesh,
+        &mesh,
+        None,
+        &renderer,
+        base,
+    )
+    .expect("skinned output");
 
     let targets = wave_targets(count, 3, 0.2);
     acacia_render3d::engine::skinned_mesh_set_morphs(&mut renderer, Arc::clone(&targets), ACTIVE.to_vec());
-    let morphed = skinned_frame(&gpu, &mut world, &mut buffers, entity, &mesh, &renderer, base);
+    let morphed = skinned_frame(
+        &gpu,
+        &mut world,
+        &mut buffers,
+        entity,
+        &mesh,
+        &mesh,
+        None,
+        &renderer,
+        base,
+    );
 
     assert_eq!(morphed, Some(output), "the output buffer stays");
     assert!(
@@ -127,6 +148,116 @@ fn new_morph_targets_keep_a_skinned_output_and_its_history() {
         &reference_vertices(&acacia_mesh::engine::surface_vertices(&mesh), &targets, &ACTIVE, skin),
         "morphed after a skinned frame",
     );
+}
+
+#[test]
+fn a_lod_level_deforms_as_its_source_vertices_and_starts_without_history() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut data = acacia_mesh::engine::mesh_into_data(grid_mesh(12, MeshVertexAttributes::PositionNormalUV));
+    data.tangents = vec![[1.0, 0.0, 0.0, 1.0]; data.positions.len()];
+    let mesh = Arc::new(acacia_mesh::engine::mesh_from_data(data));
+    let count = mesh.vertex_count();
+    let levels = acacia_mesh::generate_lods(&mesh, &acacia_mesh::LodGenConfig::default())
+        .unwrap()
+        .levels;
+    let level = levels.first().expect("the grid simplifies");
+    let level_mesh = Arc::new(level.mesh.clone());
+    let sources = level.source_vertices.as_slice();
+    assert!(level_mesh.vertex_count() < count);
+
+    let targets = wave_targets(count, 3, 0.2);
+    let matrices = vec![
+        Mat4::from_rotation_z(0.3) * Mat4::from_translation(Vec3::new(0.0, 0.5, 0.0)),
+        Mat4::from_translation(Vec3::new(-0.25, 0.0, 0.75)),
+    ];
+    let influences = (0..count)
+        .map(|vertex| {
+            let first = (vertex % 5) as f32 / 4.0;
+            acacia_core::engine::skin_influence_from_arrays([0, 1, 0, 0], [first, 1.0 - first, 0.0, 0.0])
+        })
+        .collect::<Vec<_>>();
+    let mut renderer = SkinnedMeshRenderer::default();
+    renderer.set_skinning(matrices.clone(), influences.clone());
+    acacia_render3d::engine::skinned_mesh_set_morphs(&mut renderer, Arc::clone(&targets), ACTIVE.to_vec());
+
+    let mut buffers = BufferStore::new();
+    let base = base_vertices(&gpu, &mut buffers, &mesh);
+    let level_base = base_vertices(&gpu, &mut buffers, &level_mesh);
+    let mut world = World::new();
+    world.insert_resource(deformer_store(&gpu));
+    let entity = Entity::new(1, 1);
+    let previous = |world: &World| world.resource::<SkinnedMeshGpuStore>().previous_vertices(entity);
+    skinned_frame(
+        &gpu,
+        &mut world,
+        &mut buffers,
+        entity,
+        &mesh,
+        &mesh,
+        None,
+        &renderer,
+        base,
+    )
+    .expect("base output");
+    skinned_frame(
+        &gpu,
+        &mut world,
+        &mut buffers,
+        entity,
+        &mesh,
+        &mesh,
+        None,
+        &renderer,
+        base,
+    )
+    .expect("base output");
+    assert!(previous(&world).is_some(), "the base level moves from its last frame");
+
+    let output = skinned_frame(
+        &gpu,
+        &mut world,
+        &mut buffers,
+        entity,
+        &mesh,
+        &level_mesh,
+        Some(sources),
+        &renderer,
+        level_base,
+    )
+    .expect("level output");
+    assert!(
+        previous(&world).is_none(),
+        "the base level's vertices are not the level's previous vertices"
+    );
+
+    run_deformation(&gpu, &world, &mut buffers);
+    let skin = Some((matrices.as_slice(), influences.as_slice()));
+    let expected = reference_vertices(&acacia_mesh::engine::surface_vertices(&mesh), &targets, &ACTIVE, skin);
+    let expected = sources
+        .iter()
+        .map(|&source| expected[source as usize])
+        .collect::<Vec<_>>();
+    assert_vertices_close(
+        &read_vertices(&gpu, &buffers, output, level_mesh.vertex_count()),
+        &expected,
+        "a level deformed through its source vertices",
+    );
+
+    let output_again = skinned_frame(
+        &gpu,
+        &mut world,
+        &mut buffers,
+        entity,
+        &mesh,
+        &level_mesh,
+        Some(sources),
+        &renderer,
+        level_base,
+    );
+    assert_eq!(output_again, Some(output), "the level keeps its output");
+    assert!(previous(&world).is_some(), "the level moves from its own last frame");
 }
 
 #[test]

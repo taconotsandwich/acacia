@@ -8,9 +8,9 @@ use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 
 use super::inputs::{
-    DeformationInputLayout, DeformationParams, FLAG_HISTORY, FLAG_SKINNED, VERTEX_WORDS, deform_input_usages,
-    deform_output_usages, deform_params_usages, is_skinned, pack_influences, pack_matrices, pack_weights, queue_words,
-    valid_deformation_inputs,
+    DeformInputs, DeformationInputLayout, DeformationParams, FLAG_HISTORY, FLAG_SKINNED, VERTEX_WORDS,
+    deform_input_usages, deform_output_usages, deform_params_usages, is_skinned, pack_influences, pack_matrices,
+    pack_weights, queue_words, reads_base_vertices, valid_deformation_inputs,
 };
 use super::morph::MorphTargetSet;
 use super::pipeline::DeformBindings;
@@ -68,8 +68,7 @@ pub(super) struct SkinnedMeshGpuBuffer {
     bind_group: BindGroup,
     deformer_generation: u64,
     pub(super) vertex_count: u32,
-    pub(super) mesh: Arc<Mesh>,
-    morph_targets: Option<Arc<MorphTargetSet>>,
+    level: EntryLevel,
     queued_batch: Option<u64>,
 }
 
@@ -202,18 +201,26 @@ impl SkinnedMeshGpuStore {
         self.deformer_generation = self.deformer_generation.wrapping_add(1);
     }
 
+    /// Deforms `mesh` for `entity` with `renderer`'s inputs from
+    /// `base_vertices`, `mesh`'s own vertices, and answers the buffer it
+    /// draws with. The renderer's inputs follow `base_mesh`'s vertex order:
+    /// `mesh` is `base_mesh` with no `source_vertices`, or a LOD level of it
+    /// that [`Self::maps_level`] accepts. Another mesh or map rebuilds the
+    /// entry, so the first frame at a new level has no previous vertices.
     #[allow(clippy::too_many_arguments)]
     pub fn prepare(
         &mut self,
         entity: Entity,
+        base_mesh: &Mesh,
         mesh: Arc<Mesh>,
+        source_vertices: Option<&[u32]>,
         renderer: &SkinnedMeshRenderer,
         base_vertices: GpuBufferId,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         uploads: &mut FrameUploadBatch,
     ) -> Option<GpuBufferId> {
-        if !valid_deformation_inputs(mesh.as_ref(), renderer) {
+        if !valid_deformation_inputs(base_mesh, mesh.as_ref(), renderer, source_vertices) {
             self.remove(entity, buffers);
             return None;
         }
@@ -230,18 +237,20 @@ impl SkinnedMeshGpuStore {
                 base_vertices,
                 entry.deformer_generation,
                 self.deformer_generation,
-                Arc::ptr_eq(&entry.mesh, &mesh),
+                entry.level.is(&mesh, source_vertices),
             )
         });
 
         if needs_recreate {
             self.remove(entity, buffers);
-            let morph_deltas = match renderer.morph_targets_internal() {
+            let level = EntryLevel::new(mesh, source_vertices, renderer, self.levels());
+            let morph_targets = level.morph_targets.clone();
+            let morph_deltas = match &morph_targets {
                 Some(targets) => Some(self.acquire_morph_deltas(targets, gpu, buffers)?),
                 None => None,
             };
             let Some(mut entry) = create_entry(
-                mesh,
+                level,
                 renderer,
                 base_vertices,
                 morph_deltas,
@@ -252,7 +261,7 @@ impl SkinnedMeshGpuStore {
                 gpu,
                 buffers,
             ) else {
-                if let Some(targets) = renderer.morph_targets_internal() {
+                if let Some(targets) = &morph_targets {
                     self.morph_deltas.release(targets, buffers);
                 }
                 return None;
@@ -274,19 +283,13 @@ impl SkinnedMeshGpuStore {
             entry.input_state.deformation_capacity,
             entry.input_state.layout,
             layout,
-            same_targets(entry.morph_targets.as_ref(), renderer.morph_targets_internal()),
+            same_targets(entry.level.morph_source.as_ref(), renderer.morph_targets_internal()),
         );
         let updated = if rebind {
             self.rebind_inputs(entity, &mut entry, renderer, layout, &deformer, gpu, buffers)
         } else {
-            update_skinned_input_state(
-                &mut entry.input_state,
-                entry.vertex_count as usize,
-                renderer,
-                buffers,
-                uploads,
-            )
-            .ok()
+            let inputs = entry.level.inputs(renderer, entry.vertex_count as usize);
+            update_skinned_input_state(&mut entry.input_state, &inputs, buffers, uploads).ok()
         };
         match updated {
             Some(()) => {
@@ -305,7 +308,8 @@ impl SkinnedMeshGpuStore {
 
     /// Rebuilds `entry`'s inputs, parameters and bind group for a new input
     /// layout or morph target set. The output and previous vertices stay,
-    /// so the mesh keeps its deformation history.
+    /// so the mesh keeps its deformation history. `entry` is out of the
+    /// store while it rebinds.
     #[allow(clippy::too_many_arguments)]
     fn rebind_inputs(
         &mut self,
@@ -317,7 +321,9 @@ impl SkinnedMeshGpuStore {
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
     ) -> Option<()> {
-        let morph_deltas = match renderer.morph_targets_internal() {
+        let level = entry.level.with_morphs(renderer, self.levels());
+        let morph_targets = level.morph_targets.clone();
+        let morph_deltas = match &morph_targets {
             Some(targets) => Some(self.acquire_morph_deltas(targets, gpu, buffers)?),
             None => None,
         };
@@ -327,8 +333,9 @@ impl SkinnedMeshGpuStore {
             base_vertices: entry.base_vertices,
             morph_deltas,
         };
-        let Some(inputs) = create_inputs(renderer, entry.vertex_count, layout, targets, deformer, gpu, buffers) else {
-            if let Some(targets) = renderer.morph_targets_internal() {
+        let deform = level.inputs(renderer, entry.vertex_count as usize);
+        let Some(inputs) = create_inputs(&deform, layout, targets, deformer, gpu, buffers) else {
+            if let Some(targets) = &morph_targets {
                 self.morph_deltas.release(targets, buffers);
             }
             return None;
@@ -338,11 +345,23 @@ impl SkinnedMeshGpuStore {
         entry.queued_batch = None;
         let _ = buffers.destroy(entry.input_state.deformation_inputs);
         let _ = buffers.destroy(entry.input_state.params);
-        if let Some(targets) = entry.morph_targets.take() {
-            self.morph_deltas.release(&targets, buffers);
+        if let Some(targets) = &entry.level.morph_targets {
+            self.morph_deltas.release(targets, buffers);
         }
-        entry.set_inputs(inputs, renderer);
+        entry.set_inputs(inputs, renderer, level);
         Some(())
+    }
+
+    /// What every skinned entry deforms.
+    fn levels(&self) -> impl Iterator<Item = &EntryLevel> {
+        self.buffers.values().map(|entry| &entry.level)
+    }
+
+    /// Whether `prepare` deforms `level`, a LOD level of `base`, for
+    /// `renderer`: `source_vertices` names a base vertex for each vertex of
+    /// `level`, and a skin, if any, holds one influence per base vertex.
+    pub fn maps_level(renderer: &SkinnedMeshRenderer, base: &Mesh, level: &Mesh, source_vertices: &[u32]) -> bool {
+        reads_base_vertices(base, level, renderer, Some(source_vertices))
     }
 
     pub(super) fn take_dispatch_batch(&self) -> Option<DispatchBatch> {
@@ -438,7 +457,7 @@ impl SkinnedMeshGpuStore {
         let _ = buffers.destroy(entry.previous);
         let _ = buffers.destroy(entry.input_state.deformation_inputs);
         let _ = buffers.destroy(entry.input_state.params);
-        if let Some(targets) = &entry.morph_targets {
+        if let Some(targets) = &entry.level.morph_targets {
             self.morph_deltas.release(targets, buffers);
         }
         self.drop_pending(DispatchOwner::Skinned(entity));
@@ -468,7 +487,7 @@ impl SkinnedMeshGpuStore {
             matches_current_skinned_entry(
                 entry.input_state.geometry_revision,
                 geometry_revision,
-                Arc::ptr_eq(&entry.mesh, mesh),
+                Arc::ptr_eq(&entry.level.mesh, mesh),
             )
             .then(|| {
                 entry.seen_frame = self.frame;
@@ -584,6 +603,87 @@ fn renderer_layout(renderer: &SkinnedMeshRenderer, vertex_count: usize) -> Defor
     )
 }
 
+/// What an entry deforms: a mesh, the source vertices it reads the
+/// renderer's inputs through, and the morph targets whose deltas it binds.
+#[derive(Clone, Debug)]
+struct EntryLevel {
+    /// The base mesh or one of its LOD levels.
+    mesh: Arc<Mesh>,
+    /// For a LOD level, the base vertex each vertex of `mesh` reads the
+    /// renderer's inputs from.
+    source_vertices: Option<Vec<u32>>,
+    /// The renderer's morph targets.
+    morph_source: Option<Arc<MorphTargetSet>>,
+    /// The targets whose shared deltas the entry binds: `morph_source`, or
+    /// for a LOD level its gather onto the level.
+    morph_targets: Option<Arc<MorphTargetSet>>,
+}
+
+impl EntryLevel {
+    /// `mesh` through `source_vertices` with `renderer`'s morph targets. A
+    /// LOD level takes the gather of one of `levels` at the same level from
+    /// the same targets, so their entries share its deltas, or gathers them.
+    fn new<'a>(
+        mesh: Arc<Mesh>,
+        source_vertices: Option<&[u32]>,
+        renderer: &SkinnedMeshRenderer,
+        levels: impl IntoIterator<Item = &'a EntryLevel>,
+    ) -> Self {
+        let morph_source = renderer.morph_targets_internal().cloned();
+        let morph_targets = morph_source.as_ref().map(|targets| match source_vertices {
+            None => Arc::clone(targets),
+            Some(sources) => levels
+                .into_iter()
+                .find(|level| {
+                    level.is(&mesh, source_vertices)
+                        && level
+                            .morph_source
+                            .as_ref()
+                            .is_some_and(|source| Arc::ptr_eq(source, targets))
+                })
+                .and_then(|level| level.morph_targets.clone())
+                .unwrap_or_else(|| Arc::new(targets.for_level(sources))),
+        });
+        Self {
+            mesh,
+            source_vertices: source_vertices.map(<[u32]>::to_vec),
+            morph_source,
+            morph_targets,
+        }
+    }
+
+    /// This level with `renderer`'s morph targets as they are now, sharing
+    /// its own gather or one of `levels`'.
+    fn with_morphs<'a>(
+        &'a self,
+        renderer: &SkinnedMeshRenderer,
+        levels: impl IntoIterator<Item = &'a EntryLevel>,
+    ) -> Self {
+        let levels = std::iter::once(self).chain(levels);
+        Self::new(
+            Arc::clone(&self.mesh),
+            self.source_vertices.as_deref(),
+            renderer,
+            levels,
+        )
+    }
+
+    /// Whether this deforms `mesh` through `source_vertices`.
+    fn is(&self, mesh: &Arc<Mesh>, source_vertices: Option<&[u32]>) -> bool {
+        Arc::ptr_eq(&self.mesh, mesh) && self.source_vertices.as_deref() == source_vertices
+    }
+
+    /// What this level's `vertex_count` vertices read of `renderer`.
+    fn inputs<'a>(&'a self, renderer: &'a SkinnedMeshRenderer, vertex_count: usize) -> DeformInputs<'a> {
+        DeformInputs {
+            renderer,
+            vertex_count,
+            source_vertices: self.source_vertices.as_deref(),
+            morph_targets: self.morph_targets.as_deref(),
+        }
+    }
+}
+
 /// The buffers an entry's deformation reads and writes besides its own inputs.
 struct EntryTargets {
     output: GpuBufferId,
@@ -602,8 +702,8 @@ struct EntryInputs {
 }
 
 impl SkinnedMeshGpuBuffer {
-    /// Takes `inputs`, packed from `renderer` as it is now.
-    fn set_inputs(&mut self, inputs: EntryInputs, renderer: &SkinnedMeshRenderer) {
+    /// Takes `inputs`, packed from `renderer` as it is now for `level`.
+    fn set_inputs(&mut self, inputs: EntryInputs, renderer: &SkinnedMeshRenderer, level: EntryLevel) {
         self.input_state = SkinnedInputState::new(
             inputs.deformation_inputs,
             inputs.params,
@@ -612,13 +712,13 @@ impl SkinnedMeshGpuBuffer {
             renderer,
         );
         self.bind_group = inputs.bind_group;
-        self.morph_targets = renderer.morph_targets_internal().cloned();
+        self.level = level;
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn create_entry(
-    mesh: Arc<Mesh>,
+    level: EntryLevel,
     renderer: &SkinnedMeshRenderer,
     base_vertices: GpuBufferId,
     morph_deltas: Option<GpuBufferId>,
@@ -641,14 +741,15 @@ fn create_entry(
             skinned_previous_usages(),
         ),
     );
-    let vertex_count = mesh.positions().len() as u32;
+    let vertex_count = level.mesh.positions().len() as u32;
     let targets = EntryTargets {
         output,
         previous,
         base_vertices,
         morph_deltas,
     };
-    let Some(inputs) = create_inputs(renderer, vertex_count, layout, targets, deformer, gpu, buffers) else {
+    let deform = level.inputs(renderer, vertex_count as usize);
+    let Some(inputs) = create_inputs(&deform, layout, targets, deformer, gpu, buffers) else {
         let _ = buffers.destroy(output);
         let _ = buffers.destroy(previous);
         return None;
@@ -671,31 +772,29 @@ fn create_entry(
         bind_group: inputs.bind_group,
         deformer_generation,
         vertex_count,
-        mesh,
-        morph_targets: renderer.morph_targets_internal().cloned(),
+        level,
         queued_batch: None,
     })
 }
 
-/// `renderer`'s inputs packed in `layout`, its parameters, and the bind group
+/// `deform`'s inputs packed in `layout`, its parameters, and the bind group
 /// over them and `targets`. None, holding no buffer, when binding fails.
 fn create_inputs(
-    renderer: &SkinnedMeshRenderer,
-    vertex_count: u32,
+    deform: &DeformInputs<'_>,
     layout: DeformationInputLayout,
     targets: EntryTargets,
     deformer: &SkinnedMeshDeformerGpu,
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
 ) -> Option<EntryInputs> {
-    let deformation_words = pack_deformation_inputs(renderer, layout);
+    let deformation_words = pack_deformation_inputs(deform, layout);
     let deformation_inputs = buffers.create_init(
         gpu,
         "skinned_mesh_deformation_inputs",
         bytemuck::cast_slice(&deformation_words),
         deform_input_usages(),
     );
-    let params_value = deformation_params(vertex_count as usize, renderer, layout);
+    let params_value = deformation_params(deform, layout);
     let params = buffers.create_init(
         gpu,
         "skinned_mesh_deformation_params",
@@ -738,11 +837,11 @@ fn plan_skinned_update(
     morph_revision: u64,
     skin_matrices_revision: u64,
     current_params: DeformationParams,
-    vertex_count: usize,
-    renderer: &SkinnedMeshRenderer,
+    deform: &DeformInputs<'_>,
     layout: DeformationInputLayout,
 ) -> SkinnedUpdatePlan {
-    let params = deformation_params(vertex_count, renderer, layout);
+    let renderer = deform.renderer;
+    let params = deformation_params(deform, layout);
     SkinnedUpdatePlan {
         upload_influences: influences_revision != renderer.influences_revision(),
         upload_morph_weights: morph_revision != renderer.morph_revision_internal(),
@@ -754,18 +853,17 @@ fn plan_skinned_update(
 
 fn update_skinned_input_state(
     state: &mut SkinnedInputState,
-    vertex_count: usize,
-    renderer: &SkinnedMeshRenderer,
+    deform: &DeformInputs<'_>,
     buffers: &BufferStore,
     uploads: &mut FrameUploadBatch,
 ) -> Result<(), acacia_gpu::GpuError> {
+    let renderer = deform.renderer;
     let plan = plan_skinned_update(
         state.influences_revision,
         state.morph_revision,
         state.skin_matrices_revision,
         state.params_value,
-        vertex_count,
-        renderer,
+        deform,
         state.layout,
     );
     if plan.upload_influences {
@@ -774,7 +872,7 @@ fn update_skinned_input_state(
             buffers,
             state.deformation_inputs,
             state.layout.influence_words,
-            &pack_influences(renderer.influences()),
+            &pack_influences(&deform.influences()),
         )?;
         state.influences_revision = renderer.influences_revision();
     }
@@ -807,30 +905,26 @@ fn update_skinned_input_state(
     Ok(())
 }
 
-fn deformation_params(
-    vertex_count: usize,
-    renderer: &SkinnedMeshRenderer,
-    layout: DeformationInputLayout,
-) -> DeformationParams {
+fn deformation_params(deform: &DeformInputs<'_>, layout: DeformationInputLayout) -> DeformationParams {
+    let renderer = deform.renderer;
     let skinned = if is_skinned(renderer) { FLAG_SKINNED } else { 0 };
     DeformationParams {
-        vertex_count: vertex_count as u32,
+        vertex_count: deform.vertex_count as u32,
         matrix_count: renderer.skin_matrices().len() as u32,
         matrix_offset: layout.matrix_words as u32,
         vertex_words: VERTEX_WORDS,
         morph_offset: layout.morph_words as u32,
         morph_count: renderer.morph_weights_internal().len() as u32,
-        morph_vertex_count: renderer
-            .morph_targets_internal()
-            .map_or(0, |targets| targets.vertex_count()),
+        morph_vertex_count: deform.morph_targets.map_or(0, MorphTargetSet::vertex_count),
         flags: FLAG_HISTORY + skinned,
     }
 }
 
-fn pack_deformation_inputs(renderer: &SkinnedMeshRenderer, layout: DeformationInputLayout) -> Vec<u32> {
+fn pack_deformation_inputs(deform: &DeformInputs<'_>, layout: DeformationInputLayout) -> Vec<u32> {
+    let renderer = deform.renderer;
     let mut words = vec![0; layout.total_words];
     if is_skinned(renderer) {
-        let influences = pack_influences(renderer.influences());
+        let influences = pack_influences(&deform.influences());
         words[layout.influence_words..layout.morph_words].copy_from_slice(&influences);
     }
     let weights = pack_weights(renderer.morph_weights_internal());

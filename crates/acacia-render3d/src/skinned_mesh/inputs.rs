@@ -1,9 +1,11 @@
+use std::borrow::Cow;
+
 use acacia_core::SkinInfluence;
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuError};
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 use acacia_rhi::BufferUsages;
 
-use super::{MorphWeight, SkinnedMeshRenderer};
+use super::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 
 const INFLUENCE_WORDS_PER_VERTEX: usize = 6;
 const WEIGHT_WORDS: usize = 2;
@@ -59,16 +61,68 @@ impl DeformationInputLayout {
     }
 }
 
+/// What one deformed mesh reads: the renderer's inputs, which follow the base
+/// mesh's vertex order, as the drawn mesh's `vertex_count` vertices take
+/// them. A LOD level reads the influences of its source vertices and the
+/// renderer's morph targets gathered onto it.
+#[derive(Clone, Copy)]
+pub(super) struct DeformInputs<'a> {
+    pub(super) renderer: &'a SkinnedMeshRenderer,
+    pub(super) vertex_count: usize,
+    pub(super) source_vertices: Option<&'a [u32]>,
+    pub(super) morph_targets: Option<&'a MorphTargetSet>,
+}
+
+impl<'a> DeformInputs<'a> {
+    /// The skin influence of each drawn vertex. A level's source vertices
+    /// were checked against the renderer's influences by
+    /// [`reads_base_vertices`].
+    pub(super) fn influences(&self) -> Cow<'a, [SkinInfluence]> {
+        let influences = self.renderer.influences();
+        match self.source_vertices {
+            None => Cow::Borrowed(influences),
+            Some(sources) => Cow::Owned(sources.iter().map(|&source| influences[source as usize]).collect()),
+        }
+    }
+}
+
 /// Skinned and unskinned deformation both run the same kernel; skinning is on
 /// unless the renderer has neither matrices nor influences.
 pub(super) fn is_skinned(renderer: &SkinnedMeshRenderer) -> bool {
     !renderer.skin_matrices().is_empty() || !renderer.influences().is_empty()
 }
 
-pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRenderer) -> bool {
+/// Whether each vertex of `mesh` reads one vertex of `base`, the mesh whose
+/// vertex order `renderer`'s inputs follow: `mesh` is `base` itself without
+/// `source_vertices`, or a LOD level whose `source_vertices` name a base
+/// vertex for each of its vertices. A skin holds one influence per base
+/// vertex, at every level.
+pub(super) fn reads_base_vertices(
+    base: &Mesh,
+    mesh: &Mesh,
+    renderer: &SkinnedMeshRenderer,
+    source_vertices: Option<&[u32]>,
+) -> bool {
+    let vertex_count = mesh.positions().len();
+    let base_count = base.positions().len();
+    let mapped = match source_vertices {
+        None => vertex_count == base_count,
+        Some(sources) => sources.len() == vertex_count && sources.iter().all(|&source| (source as usize) < base_count),
+    };
+    vertex_count != 0 && mapped && (!is_skinned(renderer) || renderer.influences().len() == base_count)
+}
+
+/// Whether `renderer` can deform `mesh`, which reads `base`'s vertices as
+/// [`reads_base_vertices`] says.
+pub(super) fn valid_deformation_inputs(
+    base: &Mesh,
+    mesh: &Mesh,
+    renderer: &SkinnedMeshRenderer,
+    source_vertices: Option<&[u32]>,
+) -> bool {
     // Morph extents are finite exactly when every delta and weighted sum is,
     // and the input buffer holds at most one weight per target.
-    if mesh.positions().is_empty()
+    if !reads_base_vertices(base, mesh, renderer, source_vertices)
         || renderer
             .morphs
             .as_ref()
@@ -84,7 +138,6 @@ pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRender
         .skin_matrices()
         .iter()
         .all(|matrix| matrix.to_cols_array().iter().all(|value| value.is_finite()))
-        && renderer.influences().len() == mesh.positions().len()
         && renderer.influences().iter().all(|influence| {
             let mut total = 0.0;
             for (joint, weight) in acacia_core::engine::skin_influence_joints(influence)

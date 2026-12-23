@@ -234,7 +234,8 @@ type LodEntityQuery<'w> = Query<
 /// (the geometric defaults for boundaries it has none for) and writes a
 /// `LodIndex` (and, while inside the hysteresis band, a `LodCrossfade`)
 /// describing which alternative mesh the renderer should draw on the next
-/// frame.
+/// frame. A skinned entity switches levels without a crossfade: its
+/// deformed vertices belong to one level, so its `LodCrossfade` stays zero.
 ///
 /// The world-space bounding sphere radius is read from the entity's primary
 /// mesh asset; entities whose mesh handle has not finished loading are skipped
@@ -303,7 +304,7 @@ pub fn lod_select_system(
             });
 
         commands.insert(entity, LodIndex(level));
-        commands.insert(entity, LodCrossfade(crossfade));
+        commands.insert(entity, LodCrossfade(if skinned.is_some() { 0.0 } else { crossfade }));
     }
 }
 

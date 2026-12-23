@@ -91,14 +91,18 @@ pub(crate) fn base_vertices(gpu: &GpuDevice, buffers: &mut BufferStore, mesh: &M
 }
 
 /// One frame of `entity`'s deformation by `renderer`: the store's frame
-/// begun, the entity prepared and the frame's uploads submitted.
+/// begun, the entity prepared and the frame's uploads submitted. `mesh` is
+/// `base_mesh`, or with `source_vertices` a LOD level of it.
 #[cfg(feature = "acacia-animation3d")]
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn skinned_frame(
     gpu: &GpuDevice,
     world: &mut World,
     buffers: &mut BufferStore,
     entity: Entity,
+    base_mesh: &Mesh,
     mesh: &Arc<Mesh>,
+    source_vertices: Option<&[u32]>,
     renderer: &SkinnedMeshRenderer,
     base: GpuBufferId,
 ) -> Option<GpuBufferId> {
@@ -106,7 +110,17 @@ pub(crate) fn skinned_frame(
     let output = {
         let store = world.resource_mut::<SkinnedMeshGpuStore>();
         store.begin_frame();
-        store.prepare(entity, Arc::clone(mesh), renderer, base, gpu, buffers, &mut uploads)
+        store.prepare(
+            entity,
+            base_mesh,
+            Arc::clone(mesh),
+            source_vertices,
+            renderer,
+            base,
+            gpu,
+            buffers,
+            &mut uploads,
+        )
     };
     uploads.submit(gpu).unwrap();
     output
@@ -121,8 +135,18 @@ pub(crate) fn deform_renderer(gpu: &GpuDevice, mesh: Mesh, renderer: &SkinnedMes
     let mut world = World::new();
     world.insert_resource(deformer_store(gpu));
     let mesh = Arc::new(mesh);
-    let output = skinned_frame(gpu, &mut world, &mut buffers, Entity::new(1, 1), &mesh, renderer, base)
-        .expect("the deformation inputs are valid");
+    let output = skinned_frame(
+        gpu,
+        &mut world,
+        &mut buffers,
+        Entity::new(1, 1),
+        &mesh,
+        &mesh,
+        None,
+        renderer,
+        base,
+    )
+    .expect("the deformation inputs are valid");
     run_deformation(gpu, &world, &mut buffers);
     read_vertices(gpu, &buffers, output, mesh.vertex_count())
 }

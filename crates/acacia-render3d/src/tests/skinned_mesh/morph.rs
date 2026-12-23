@@ -12,6 +12,42 @@ fn two_targets() -> Arc<MorphTargetSet> {
 }
 
 #[test]
+fn level_targets_gather_each_source_vertex_delta_in_target_order() {
+    let targets = morph_set(
+        3,
+        vec![
+            (vec![[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], Vec::new()),
+            (
+                vec![[0.0, 1.0, 0.0], [0.0, 2.0, 0.0], [0.0, 3.0, 0.0], [0.0, 4.0, 0.0]],
+                vec![[0.0, 0.0, 1.0], [0.0, 0.0, 2.0], [0.0, 0.0, 3.0]],
+            ),
+        ],
+    );
+
+    let level = targets.for_level(&[2, 0, 1, 3]);
+
+    assert_eq!(level.vertex_count(), 4);
+    assert_eq!(level.target_count(), 2);
+    let first = level.target(0);
+    assert_eq!(
+        first.positions,
+        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+        "a short target has no delta past its end"
+    );
+    assert!(first.normals.is_empty());
+    let second = level.target(1);
+    assert_eq!(
+        second.positions,
+        [[0.0, 3.0, 0.0], [0.0, 1.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 0.0]],
+        "a base vertex past the set's vertex count has no delta"
+    );
+    assert_eq!(
+        second.normals,
+        [[0.0, 0.0, 3.0], [0.0, 0.0, 1.0], [0.0, 0.0, 2.0], [0.0, 0.0, 0.0]]
+    );
+}
+
+#[test]
 fn one_target_bounds_are_its_scaled_delta_box_with_zero() {
     let targets = two_targets();
     let bounds = targets.delta_bounds(&[weight(0, 1.0)]).unwrap();
