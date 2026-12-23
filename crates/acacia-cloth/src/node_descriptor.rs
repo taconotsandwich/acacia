@@ -1,13 +1,13 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::ClothData;
+use crate::Cloth;
 
 pub fn register_cloth_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("Cloth").is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<ClothData>("Cloth", cloth_descriptor());
+    registry.register_with_default_component_descriptor::<Cloth>("Cloth", cloth_descriptor());
 }
 
 fn cloth_descriptor() -> desc::ComponentDescriptor {

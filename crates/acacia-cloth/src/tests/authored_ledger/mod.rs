@@ -21,7 +21,7 @@ use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 use serde::Serialize;
 
-use crate::ClothData;
+use crate::Cloth;
 use crate::cloth_data::ClothSkinningCoefficient;
 use crate::node_descriptor::register_cloth_descriptor;
 
@@ -103,7 +103,7 @@ const CLOTH_CLAIMS: &[Entry] = &[
     ),
     (
         "particles",
-        Claim::Consumed("solver::simulate integrates them; generate::apply_pinning fixes the pinned ones"),
+        Claim::Consumed("solver::simulate integrates them; ClothGeometry::apply_to pins them by the coefficients"),
     ),
     (
         "self_collision_distance",
@@ -195,7 +195,7 @@ fn registered_component_surfaces() -> Vec<Surface> {
 /// is a component that was registered without being brought into this ledger.
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
-        "Cloth" => document_keys(&ClothData::default(), subject),
+        "Cloth" => document_keys(&Cloth::default(), subject),
         other => panic!("the consumption ledger has no authored document for the registered component `{other}`"),
     }
 }

@@ -8,14 +8,14 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Responsibilities
 
-- Holds the `Cloth` component, `ClothData`: the authored mesh reference,
-  solver parameters and per-vertex skinning coefficients, plus the
-  particles, constraints and colliders derived at runtime.
+- Holds the `Cloth` component: the authored mesh, solver parameters and
+  skinning coefficients, plus the particles, constraints and colliders
+  derived at runtime. Fields are crate-private; script accessors validate
+  through `engine`, as the C ABI does.
 - Derives particles, stretch constraints (one per unique edge) and bend
   constraints (one per interior edge shared by two triangles) from
   triangle topology.
-- Advances every active cloth on the fixed clock with position-based
-  dynamics.
+- Advances active cloths on the fixed clock with position-based dynamics.
 - Places script-referenced capsule and sphere colliders in world space
   each tick from the transform of the entity that carries them.
 - With `runtime-render`: resolves the authored `Mesh` asset and hands
@@ -27,10 +27,10 @@ Package: `acacia-cloth`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `cloth_data` | `ClothData`, `ClothParticle`, `DistanceConstraint`, `BendConstraint`, `ClothSkinningCoefficient`, `ClothCapsuleCollider`, `ClothSphereCollider` and their world-space forms `CapsuleColliderDef`, `SphereColliderDef` |
+| `cloth_data` | `Cloth` and its accessors, `ClothConfigError`, `ClothParticle`, `DistanceConstraint`, `BendConstraint`, `ClothSkinningCoefficient`, `ClothCapsuleCollider`, `ClothSphereCollider` and their world-space forms `CapsuleColliderDef`, `SphereColliderDef` |
 | `constraint` | `generate_stretch_constraints`, `generate_bend_constraints`, dihedral measurement |
-| `engine` | `ClothConfigError` and pure `check_*` / infallible `apply_*` write helpers for `ClothData` |
-| `generate` | `ClothGeometry`, `vertex_inv_mass`, `apply_pinning`, `clear_generated_geometry`; free of the asset layer |
+| `engine` | Pure `check_*` / infallible `apply_*` write helpers for `Cloth`, and `cloth_particles_mut` |
+| `generate` | `ClothGeometry`, `vertex_inv_mass`, `clear_generated_geometry`; free of the asset layer |
 | `solver` | `simulate`: one fixed step in substeps; `src/solver/bend.rs` holds the dihedral gradients |
 | `collision` | `ContactParams`, `vertex_collision_radius`, capsule and sphere contacts with friction |
 | `self_collision` | `solve_self_collisions` over a uniform grid keyed at the self-collision distance |
@@ -44,10 +44,10 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Key types
 
-- `ClothData`: registered as `Cloth`, enableable. `mesh` is a bare
-  `AssetId` because the `runtime` tier does not link `acacia-mesh`; the
-  descriptor declares it an `AssetRef`, so the node loader fetches the
-  mesh with the node. Defaults: stretch stiffness 1, bend stiffness 0,
+- `Cloth`: the component, registered under its own name, enableable.
+  `mesh` is a bare `AssetId` because the `runtime` tier does not link
+  `acacia-mesh`; the descriptor declares it an `AssetRef`, so the node
+  loader fetches the mesh with the node. Defaults: stretch stiffness 1, bend stiffness 0,
   gravity on, 10 substeps, every contact feature off.
 - `ClothSkinningCoefficient`: per vertex; a `max_distance` of 0 pins the
   vertex, and `collision_sphere_distance` inflates it in contacts.
@@ -80,11 +80,11 @@ Package: `acacia-cloth`. Zone: runtime.
 
 1. Simulation needs no GPU: `runtime` links neither `acacia-gpu` nor
    `acacia-mesh`, so a dedicated server runs `ClothSimulationPlugin` alone
-   and keeps whatever particles were authored or scripted.
-2. `generated_mesh` and every collider field are skipped by serde, so
-   generation bookkeeping and entity handles never reach a document. The
-   particle and constraint lists are hidden runtime fields in the
-   descriptor and default to empty.
+   and keeps whatever particles were authored.
+2. `generated_mesh` (only under `runtime-render`) and every collider field
+   are skipped by serde, so bookkeeping and entity handles never reach a
+   document. The particle and constraint lists are hidden runtime fields
+   in the descriptor and default to empty.
 3. `vertex_inv_mass` is the one reader of `max_distance`: zero or below
    pins, `NaN` leaves the vertex free. Contacts and the solver never move
    a particle with inverse mass 0.
@@ -131,7 +131,7 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` per module: generation, constraints, solver, bend
+- `src/tests/` per module: accessors, generation, constraints, solver, bend
   stability and contact velocity across substep counts, collisions and
   friction, self-collision, collider sync, descriptor round trips,
   plugin scheduling, mesh resolution and mesh output.
@@ -145,5 +145,6 @@ Package: `acacia-cloth`. Zone: runtime.
 ## Entry points
 
 - `ClothPlugin` (`acacia-runtime`, `acacia-editor-manifest`); `ClothSimulationPlugin` under `internal-server-cloth`.
-- `register_cloth_descriptor` (`acacia-build`); `apply_pinning` and collider types (`acacia-cloth-ffi`).
-- `script`: opt-in script surface re-exporting `ClothSkinningCoefficient` under `runtime`.
+- `register_cloth_descriptor` (`acacia-build`); `engine` write helpers and collider types (`acacia-cloth-ffi`);
+  `cloth_particles_mut` (the `acacia-render-integration` deform bench and the `cloth_output` GPU tests).
+- `script`: re-exports `Cloth`, `ClothConfigError` and `ClothSkinningCoefficient` under `runtime`.

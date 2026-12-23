@@ -3,6 +3,8 @@ use acacia_ecs::{Component, MapEntities};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::engine;
+
 /// `AssetId::default()` mints a fresh random id, so it cannot stand in for
 /// "unset": a document written before an asset field existed would deserialize
 /// to a different random id on every load.
@@ -142,12 +144,27 @@ impl MapEntities for ClothSphereCollider {
     }
 }
 
+/// Why a write to a [`Cloth`] setting was rejected.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+pub enum ClothConfigError {
+    #[error("{field} must be finite and in 0..=1, got {value}")]
+    OutOfUnitInterval { field: &'static str, value: f32 },
+    #[error("{field} must be finite and non-negative, got {value}")]
+    NegativeOrNonFinite { field: &'static str, value: f32 },
+    #[error("{field} must be finite and greater than zero, got {value}")]
+    NonPositiveOrNonFinite { field: &'static str, value: f32 },
+    #[error("{field} must have finite components")]
+    NonFiniteVec3 { field: &'static str },
+    #[error("solver frequency must be > 0")]
+    ZeroSolverFrequency,
+}
+
 /// Main cloth simulation component.
 ///
 /// Contains all simulation state and parameters for a single cloth instance.
 #[derive(Clone, Debug, Serialize, Deserialize, Component)]
-#[component(name = "Cloth", enableable)]
-pub struct ClothData {
+#[component(enableable)]
+pub struct Cloth {
     /// Mesh the cloth's particles and constraints are generated from.
     /// [`AssetId::NIL`] (the default) means the cloth has no authored geometry:
     /// it stays empty and the solver has nothing to iterate.
@@ -159,52 +176,54 @@ pub struct ClothData {
     /// derives the load dependency from the descriptor's `AssetRef` field type,
     /// not from the Rust type, so the mesh is still fetched with the node.
     #[serde(default = "nil_asset_id")]
-    pub mesh: AssetId,
+    pub(crate) mesh: AssetId,
 
     /// Mesh id [`Self::particles`] and the constraint lists were last generated
     /// from; [`AssetId::NIL`] when nothing has been generated.
     ///
     /// Derived bookkeeping, never serialized: generation output must not reach
     /// the authored document, and a loaded cloth must re-derive from whatever
-    /// [`Self::mesh`] names now.
+    /// [`Self::mesh`] names now. Only `runtime-render` generates geometry, so
+    /// only it keeps the field.
+    #[cfg(feature = "runtime-render")]
     #[serde(skip, default = "nil_asset_id")]
-    pub generated_mesh: AssetId,
+    pub(crate) generated_mesh: AssetId,
 
     #[serde(default)]
-    pub particles: Vec<ClothParticle>,
+    pub(crate) particles: Vec<ClothParticle>,
     #[serde(default)]
-    pub stretch_constraints: Vec<DistanceConstraint>,
+    pub(crate) stretch_constraints: Vec<DistanceConstraint>,
     #[serde(default)]
-    pub bend_constraints: Vec<BendConstraint>,
+    pub(crate) bend_constraints: Vec<BendConstraint>,
     /// Per-vertex coefficients, index-aligned with [`Self::particles`]. Shorter
     /// than the particle list (empty, by default) leaves the remaining vertices
     /// free.
-    pub coefficients: Vec<ClothSkinningCoefficient>,
+    pub(crate) coefficients: Vec<ClothSkinningCoefficient>,
 
     // Simulation parameters
     /// Stretch constraint stiffness, 0..1, default 1.0.
-    pub stretch_stiffness: f32,
+    pub(crate) stretch_stiffness: f32,
     /// Bend constraint stiffness, 0..1, default 0.0.
-    pub bend_stiffness: f32,
+    pub(crate) bend_stiffness: f32,
     /// Velocity damping factor, 0..1, default 0.0.
-    pub damping: f32,
+    pub(crate) damping: f32,
     /// Constant external acceleration applied to all particles (wind, etc.).
-    pub external_acceleration: Vec3,
+    pub(crate) external_acceleration: Vec3,
     /// Whether gravity is applied.
-    pub use_gravity: bool,
+    pub(crate) use_gravity: bool,
     /// Gravity vector (only used when `use_gravity` is true).
-    pub gravity: Vec3,
+    pub(crate) gravity: Vec3,
     /// Surface friction coefficient, 0..1. The share of a contacting particle's
     /// motion along the collider surface that the contact rubs off; 0 (the
     /// default) leaves a contact frictionless.
-    pub friction: f32,
+    pub(crate) friction: f32,
     /// Self-collision distance. 0 = disabled. Belongs below the mesh's shortest
     /// edge, or the pass and the stretch constraints disagree forever.
-    pub self_collision_distance: f32,
+    pub(crate) self_collision_distance: f32,
     /// World collision skin thickness.
-    pub world_collision_distance: f32,
+    pub(crate) world_collision_distance: f32,
     /// Number of constraint solver substeps per tick. Default 10.
-    pub solver_frequency: u32,
+    pub(crate) solver_frequency: u32,
 
     // Body colliders
     /// Capsules the cloth is skinned against, each naming the entity that
@@ -216,12 +235,12 @@ pub struct ClothData {
     /// document.
     #[serde(skip)]
     #[entities]
-    pub capsule_colliders: Vec<ClothCapsuleCollider>,
+    pub(crate) capsule_colliders: Vec<ClothCapsuleCollider>,
     /// Spheres the cloth is skinned against, referenced the same way
     /// [`Self::capsule_colliders`] are.
     #[serde(skip)]
     #[entities]
-    pub sphere_colliders: Vec<ClothSphereCollider>,
+    pub(crate) sphere_colliders: Vec<ClothSphereCollider>,
 
     /// World-space capsules the contact stage reads, rebuilt from
     /// [`Self::capsule_colliders`] before every solver tick by
@@ -231,31 +250,32 @@ pub struct ClothData {
     /// absent from the next rebuild, so the solver never has to know that an
     /// entity can die.
     #[serde(skip)]
-    pub resolved_capsules: Vec<CapsuleColliderDef>,
+    pub(crate) resolved_capsules: Vec<CapsuleColliderDef>,
     /// World-space spheres the contact stage reads, derived from
     /// [`Self::sphere_colliders`] the same way [`Self::resolved_capsules`] is.
     #[serde(skip)]
-    pub resolved_spheres: Vec<SphereColliderDef>,
+    pub(crate) resolved_spheres: Vec<SphereColliderDef>,
     /// Last tick's resolved capsules, retained only to derive collider velocity.
     #[serde(skip)]
-    pub previous_resolved_capsules: Vec<CapsuleColliderDef>,
+    pub(crate) previous_resolved_capsules: Vec<CapsuleColliderDef>,
     /// Last tick's resolved spheres, retained only to derive collider velocity.
     #[serde(skip)]
-    pub previous_resolved_spheres: Vec<SphereColliderDef>,
+    pub(crate) previous_resolved_spheres: Vec<SphereColliderDef>,
     /// Active capsule references aligned with [`Self::resolved_capsules`].
     #[serde(skip)]
     #[entities]
-    pub resolved_capsule_sources: Vec<ClothCapsuleCollider>,
+    pub(crate) resolved_capsule_sources: Vec<ClothCapsuleCollider>,
     /// Active sphere references aligned with [`Self::resolved_spheres`].
     #[serde(skip)]
     #[entities]
-    pub resolved_sphere_sources: Vec<ClothSphereCollider>,
+    pub(crate) resolved_sphere_sources: Vec<ClothSphereCollider>,
 }
 
-impl Default for ClothData {
+impl Default for Cloth {
     fn default() -> Self {
         Self {
             mesh: AssetId::NIL,
+            #[cfg(feature = "runtime-render")]
             generated_mesh: AssetId::NIL,
             particles: Vec::new(),
             stretch_constraints: Vec::new(),
@@ -280,6 +300,189 @@ impl Default for ClothData {
             resolved_capsule_sources: Vec::new(),
             resolved_sphere_sources: Vec::new(),
         }
+    }
+}
+
+/// Script accessors. Setters validate through [`crate::engine`], the same
+/// checks the C ABI runs, and leave the cloth unchanged on `Err`.
+impl Cloth {
+    /// Stretch constraint stiffness, 0..1.
+    pub fn stretch_stiffness(&self) -> f32 {
+        self.stretch_stiffness
+    }
+
+    /// Set the stretch constraint stiffness; rejects a value outside 0..1.
+    pub fn set_stretch_stiffness(&mut self, value: f32) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_stretch_stiffness(self, value)?;
+        engine::apply_set_stretch_stiffness(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given stretch constraint stiffness.
+    pub fn with_stretch_stiffness(mut self, value: f32) -> Result<Self, ClothConfigError> {
+        self.set_stretch_stiffness(value)?;
+        Ok(self)
+    }
+
+    /// Bend constraint stiffness, 0..1.
+    pub fn bend_stiffness(&self) -> f32 {
+        self.bend_stiffness
+    }
+
+    /// Set the bend constraint stiffness; rejects a value outside 0..1.
+    pub fn set_bend_stiffness(&mut self, value: f32) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_bend_stiffness(self, value)?;
+        engine::apply_set_bend_stiffness(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given bend constraint stiffness.
+    pub fn with_bend_stiffness(mut self, value: f32) -> Result<Self, ClothConfigError> {
+        self.set_bend_stiffness(value)?;
+        Ok(self)
+    }
+
+    /// Velocity damping factor, 0..1.
+    pub fn damping(&self) -> f32 {
+        self.damping
+    }
+
+    /// Set the velocity damping factor; rejects a value outside 0..1.
+    pub fn set_damping(&mut self, value: f32) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_damping(self, value)?;
+        engine::apply_set_damping(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given velocity damping factor.
+    pub fn with_damping(mut self, value: f32) -> Result<Self, ClothConfigError> {
+        self.set_damping(value)?;
+        Ok(self)
+    }
+
+    /// Constant acceleration applied to every particle.
+    pub fn external_acceleration(&self) -> Vec3 {
+        self.external_acceleration
+    }
+
+    /// Set the constant acceleration; rejects a non-finite component.
+    pub fn set_external_acceleration(&mut self, value: Vec3) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_external_acceleration(self, value)?;
+        engine::apply_set_external_acceleration(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given constant acceleration.
+    pub fn with_external_acceleration(mut self, value: Vec3) -> Result<Self, ClothConfigError> {
+        self.set_external_acceleration(value)?;
+        Ok(self)
+    }
+
+    /// Whether [`Self::gravity`] is applied.
+    pub fn use_gravity(&self) -> bool {
+        self.use_gravity
+    }
+
+    /// Turn gravity on or off.
+    pub fn set_use_gravity(&mut self, value: bool) {
+        engine::apply_set_use_gravity(self, value);
+    }
+
+    /// This cloth with gravity on or off.
+    #[must_use]
+    pub fn with_use_gravity(mut self, value: bool) -> Self {
+        self.set_use_gravity(value);
+        self
+    }
+
+    /// Gravity applied to every particle while [`Self::use_gravity`] is on.
+    pub fn gravity(&self) -> Vec3 {
+        self.gravity
+    }
+
+    /// Set the gravity vector; rejects a non-finite component.
+    pub fn set_gravity(&mut self, value: Vec3) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_gravity(self, value)?;
+        engine::apply_set_gravity(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given gravity vector.
+    pub fn with_gravity(mut self, value: Vec3) -> Result<Self, ClothConfigError> {
+        self.set_gravity(value)?;
+        Ok(self)
+    }
+
+    /// Surface friction coefficient, 0..1.
+    pub fn friction(&self) -> f32 {
+        self.friction
+    }
+
+    /// Set the surface friction coefficient; rejects a value outside 0..1.
+    pub fn set_friction(&mut self, value: f32) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_friction(self, value)?;
+        engine::apply_set_friction(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given surface friction coefficient.
+    pub fn with_friction(mut self, value: f32) -> Result<Self, ClothConfigError> {
+        self.set_friction(value)?;
+        Ok(self)
+    }
+
+    /// Self-collision distance; 0 turns self-collision off.
+    pub fn self_collision_distance(&self) -> f32 {
+        self.self_collision_distance
+    }
+
+    /// Set the self-collision distance; rejects a negative or non-finite value.
+    pub fn set_self_collision_distance(&mut self, value: f32) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_self_collision_distance(self, value)?;
+        engine::apply_set_self_collision_distance(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given self-collision distance.
+    pub fn with_self_collision_distance(mut self, value: f32) -> Result<Self, ClothConfigError> {
+        self.set_self_collision_distance(value)?;
+        Ok(self)
+    }
+
+    /// Skin thickness added to every body collider.
+    pub fn world_collision_distance(&self) -> f32 {
+        self.world_collision_distance
+    }
+
+    /// Set the collider skin thickness; rejects a negative or non-finite value.
+    pub fn set_world_collision_distance(&mut self, value: f32) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_world_collision_distance(self, value)?;
+        engine::apply_set_world_collision_distance(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given collider skin thickness.
+    pub fn with_world_collision_distance(mut self, value: f32) -> Result<Self, ClothConfigError> {
+        self.set_world_collision_distance(value)?;
+        Ok(self)
+    }
+
+    /// Constraint solver substeps per fixed tick.
+    pub fn solver_frequency(&self) -> u32 {
+        self.solver_frequency
+    }
+
+    /// Set the substeps per fixed tick; rejects zero.
+    pub fn set_solver_frequency(&mut self, value: u32) -> Result<(), ClothConfigError> {
+        let value = engine::check_set_solver_frequency(self, value)?;
+        engine::apply_set_solver_frequency(self, value);
+        Ok(())
+    }
+
+    /// This cloth with the given substeps per fixed tick.
+    pub fn with_solver_frequency(mut self, value: u32) -> Result<Self, ClothConfigError> {
+        self.set_solver_frequency(value)?;
+        Ok(self)
     }
 }
 

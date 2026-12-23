@@ -19894,6 +19894,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Set the gravity vector applied to the cloth while gravity is on.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_gravity")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_set_gravity_native(Entity entity, float x, float y, float z);
+
+    internal static StatusCode acacia_cloth_set_gravity(Entity entity, float x, float y, float z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_gravity_native(entity, x, y, z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_gravity_native(entity, x, y, z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_gravity", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set whether gravity is applied to the cloth.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_use_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -20009,30 +20033,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_solver_frequency", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-    /// <summary>Set per-vertex skinning coefficients. Each coefficient is 2 f32 values (max_distance, collision_sphere_distance).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_coefficients")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cloth_set_coefficients_native(Entity entity, IntPtr data_ptr, int count);
-
-    internal static StatusCode acacia_cloth_set_coefficients(Entity entity, IntPtr data_ptr, int count)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_cloth_set_coefficients_native(entity, data_ptr, count);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_cloth_set_coefficients_native(entity, data_ptr, count);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_coefficients", __ffiStart);
         }
     }
 

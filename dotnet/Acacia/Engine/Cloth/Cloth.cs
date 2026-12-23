@@ -82,6 +82,22 @@ public sealed partial class Cloth : Component3D
     }
     private bool _useGravity = true;
 
+    /// <summary>
+    /// Gravity applied to all cloth particles while <see cref="UseGravity"/> is on.
+    /// Default (0, -9.81, 0).
+    /// </summary>
+    public Vector3 Gravity
+    {
+        get => _gravity;
+        set
+        {
+            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_gravity(Entity, value.X, value.Y, value.Z));
+            _gravity = value;
+        }
+    }
+    private Vector3 _gravity = new(0f, -9.81f, 0f);
+
     /// <summary>Surface friction coefficient (0..1). Default 0.0.</summary>
     [Range(0f, 1f)]
     public float Friction
@@ -139,37 +155,6 @@ public sealed partial class Cloth : Component3D
         }
     }
     private uint _solverFrequency = 10;
-
-    /// <summary>Set per-vertex skinning coefficients.</summary>
-    public void SetCoefficients(ClothSkinningCoefficient[] coefficients)
-    {
-        ArgumentNullException.ThrowIfNull(coefficients);
-        for (int i = 0; i < coefficients.Length; i++)
-        {
-            RuntimeReferenceGuards.RequireNonNegative(
-                coefficients[i].MaxDistance,
-                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.MaxDistance)}"
-            );
-            RuntimeReferenceGuards.RequireNonNegative(
-                coefficients[i].CollisionSphereDistance,
-                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.CollisionSphereDistance)}"
-            );
-        }
-
-        if (coefficients.Length == 0)
-        {
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity, IntPtr.Zero, 0));
-            return;
-        }
-
-        unsafe
-        {
-            fixed (ClothSkinningCoefficient* ptr = coefficients)
-            {
-                ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity, (nint)ptr, coefficients.Length));
-            }
-        }
-    }
 
     /// <summary>
     /// Skin the cloth against a capsule carried by <paramref name="collider"/>.

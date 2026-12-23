@@ -4,7 +4,7 @@ use acacia_ecs::FixedTimestep;
 use glam::Vec3;
 
 use super::simulate;
-use crate::cloth_data::{ClothData, ClothParticle, ClothSkinningCoefficient, ClothSphereCollider, SphereColliderDef};
+use crate::cloth_data::{Cloth, ClothParticle, ClothSkinningCoefficient, ClothSphereCollider, SphereColliderDef};
 use crate::generate::ClothGeometry;
 use crate::simulation_plugin::ClothSimulationPlugin;
 
@@ -80,7 +80,7 @@ fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
         Vec3::new(-SWEEP_AMPLITUDE, SWEEP_CENTER_Y, SWEEP_CENTER_Z),
     );
 
-    let mut cloth = ClothData {
+    let mut cloth = Cloth {
         coefficients: vec![ClothSkinningCoefficient::default(); 5],
         solver_frequency,
         bend_stiffness: 0.2,
@@ -119,7 +119,7 @@ fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
         );
         app.update();
 
-        let cloth = app.world.get::<ClothData>(cloth_entity).unwrap();
+        let cloth = app.world.get::<Cloth>(cloth_entity).unwrap();
         for (particle_index, particle) in cloth.particles.iter().enumerate() {
             let speed = particle.velocity.length();
             if speed > metrics.peak_speed {
@@ -171,7 +171,7 @@ fn sphere_sweep_speed_does_not_scale_with_substeps() {
 
 #[test]
 fn static_sphere_deep_overlap_does_not_impart_velocity() {
-    let mut cloth = ClothData {
+    let mut cloth = Cloth {
         solver_frequency: 8,
         use_gravity: false,
         particles: vec![ClothParticle::new(Vec3::new(0.2, 0.0, 0.0), 1.0)],
@@ -206,7 +206,7 @@ fn moving_sphere_imparts_only_its_own_speed() {
     let cloth_entity = app.world.spawn();
     app.world.insert(
         cloth_entity,
-        ClothData {
+        Cloth {
             solver_frequency: 8,
             use_gravity: false,
             particles: vec![ClothParticle::new(Vec3::X, 1.0)],
@@ -223,7 +223,7 @@ fn moving_sphere_imparts_only_its_own_speed() {
     place_sphere(&mut app, body, Vec3::new(collider_speed * FIXED_DT, 0.0, 0.0));
     app.update();
 
-    let velocity = app.world.get::<ClothData>(cloth_entity).unwrap().particles[0].velocity;
+    let velocity = app.world.get::<Cloth>(cloth_entity).unwrap().particles[0].velocity;
     assert!(
         (velocity.x - collider_speed).abs() < 1e-4,
         "particle normal speed must match collider speed {collider_speed}, got {velocity}"

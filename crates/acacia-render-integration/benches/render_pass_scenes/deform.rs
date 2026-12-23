@@ -8,7 +8,9 @@ use std::f32::consts::PI;
 use acacia_animation3d::{AnimationPlugin3D, MorphTarget, MorphTargetRef, MorphWeights};
 use acacia_app::{App, FrameExecution};
 #[cfg(feature = "acacia-cloth")]
-use acacia_cloth::{ClothData, ClothParticle, ClothPlugin};
+use acacia_cloth::engine::cloth_particles_mut;
+#[cfg(feature = "acacia-cloth")]
+use acacia_cloth::{Cloth, ClothParticle, ClothPlugin};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, Phase, Resource, WorldTransform3D};
 use acacia_gpu::GpuDevice;
@@ -154,13 +156,9 @@ pub(crate) fn cloth_scene(gpu: &GpuDevice, side: u32, count: usize) -> App {
     let material = add_material(&mut app, white());
     for index in 0..count {
         let entity = spawn_mesh(&mut app, mesh.clone(), material, placement(index, count));
-        app.world.add_component(
-            entity,
-            ClothData {
-                particles: particles.clone(),
-                ..Default::default()
-            },
-        );
+        let mut cloth = Cloth::default();
+        *cloth_particles_mut(&mut cloth) = particles.clone();
+        app.world.add_component(entity, cloth);
     }
     app.add_system(Phase::Update, move_cloth);
     warm_up(&mut app, gpu);
@@ -168,13 +166,13 @@ pub(crate) fn cloth_scene(gpu: &GpuDevice, side: u32, count: usize) -> App {
 }
 
 #[cfg(feature = "acacia-cloth")]
-fn move_cloth(mut clock: ResMut<'_, Clock>, mut cloths: Query<'_, (&mut ClothData, &MeshFilter), Active>) {
+fn move_cloth(mut clock: ResMut<'_, Clock>, mut cloths: Query<'_, (&mut Cloth, &MeshFilter), Active>) {
     clock.0 += 1;
     for (cloth, filter) in cloths.iter_mut() {
         let Some(mesh) = filter.mesh().get() else {
             continue;
         };
-        for (index, (particle, rest)) in cloth.particles.iter_mut().zip(mesh.positions()).enumerate() {
+        for (index, (particle, rest)) in cloth_particles_mut(cloth).iter_mut().zip(mesh.positions()).enumerate() {
             let scale = 1.0 + 0.1 * wave(clock.0 + index as u32);
             particle.position = Vec3::from_array(*rest) * scale;
         }

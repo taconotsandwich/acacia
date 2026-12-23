@@ -132,7 +132,6 @@ typedef struct acacia_audio_plugin_processor acacia_audio_plugin_processor;
 typedef struct acacia_behavior_yield acacia_behavior_yield;
 typedef struct acacia_behavior_state acacia_behavior_state;
 typedef struct acacia_camera3_d acacia_camera3_d;
-typedef struct acacia_cloth_skinning_coefficient acacia_cloth_skinning_coefficient;
 typedef struct acacia_aabb3_d acacia_aabb3_d;
 typedef struct acacia_spatial_handle acacia_spatial_handle;
 typedef struct acacia_bvh_handle acacia_bvh_handle;
@@ -493,11 +492,6 @@ struct acacia_midi_envelope {
     float release_seconds;
     float velocity_attack_cents;
     float key_decay_cents;
-};
-
-struct acacia_cloth_skinning_coefficient {
-    float max_distance;
-    float collision_sphere_distance;
 };
 
 struct acacia_sphere_collider {
@@ -4016,12 +4010,12 @@ acacia_status_code acacia_cloth_set_stretch_stiffness(acacia_entity entity, floa
 acacia_status_code acacia_cloth_set_bend_stiffness(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_damping(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_external_acceleration(acacia_entity entity, float x, float y, float z);
+acacia_status_code acacia_cloth_set_gravity(acacia_entity entity, float x, float y, float z);
 acacia_status_code acacia_cloth_set_use_gravity(acacia_entity entity, uint8_t use_gravity);
 acacia_status_code acacia_cloth_set_friction(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_self_collision_distance(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_world_collision_distance(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_solver_frequency(acacia_entity entity, uint32_t freq);
-acacia_status_code acacia_cloth_set_coefficients(acacia_entity entity, const float* data_ptr, int32_t count);
 acacia_status_code acacia_cloth_add_capsule_collider(acacia_entity entity, acacia_entity collider, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius);
 acacia_status_code acacia_cloth_add_sphere_collider(acacia_entity entity, acacia_entity collider, float x, float y, float z, float radius);
 acacia_status_code acacia_cloth_remove_collider(acacia_entity entity, acacia_entity collider);

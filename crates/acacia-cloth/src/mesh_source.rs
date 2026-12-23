@@ -20,7 +20,7 @@ use acacia_mesh::Mesh;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
-use crate::cloth_data::ClothData;
+use crate::cloth_data::Cloth;
 use crate::generate::{ClothGeometry, clear_generated_geometry};
 
 /// Resolve `mesh_id` through the server and build the cloth geometry for it.
@@ -90,7 +90,7 @@ impl ClothGeometryCache {
 /// that is already up to date, so a populated cloth costs one id comparison per
 /// frame.
 pub fn cloth_geometry_system(
-    mut cloths: Query<'_, &'static mut ClothData, Active>,
+    mut cloths: Query<'_, &'static mut Cloth, Active>,
     server: Option<Res<'_, AssetServer>>,
     cache: Option<ResMut<'_, ClothGeometryCache>>,
 ) {

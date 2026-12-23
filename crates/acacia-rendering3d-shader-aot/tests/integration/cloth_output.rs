@@ -3,8 +3,9 @@
 
 use std::sync::Arc;
 
+use acacia_cloth::engine::cloth_particles_mut;
 use acacia_cloth::{
-    ClothData, ClothMeshOutput, ClothParticle, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system,
+    Cloth, ClothMeshOutput, ClothParticle, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system,
 };
 use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::{Phase, Schedule, World};
@@ -69,7 +70,7 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
     run_upload_system(&mut world);
     let handle = position_stream(&world, entity).unwrap();
 
-    world.get_component_mut::<ClothData>(entity).unwrap().particles[0].position = Vec3::new(1.0, 2.5, 3.0);
+    cloth_particles_mut(world.get_component_mut::<Cloth>(entity).unwrap())[0].position = Vec3::new(1.0, 2.5, 3.0);
     run_sync_system(&mut world);
     world.set_active(entity, false);
     run_upload_system(&mut world);
@@ -100,7 +101,7 @@ fn gpu_upload_drops_the_mesh_override_of_a_disabled_cloth() {
     run_upload_system(&mut world);
     assert!(override_of(&world, entity).is_some());
 
-    assert!(world.set_component_enabled::<ClothData>(entity, false));
+    assert!(world.set_component_enabled::<Cloth>(entity, false));
     run_sync_system(&mut world);
     run_upload_system(&mut world);
     assert!(
@@ -108,7 +109,7 @@ fn gpu_upload_drops_the_mesh_override_of_a_disabled_cloth() {
         "a disabled cloth must leave its mesh undeformed"
     );
 
-    assert!(world.set_component_enabled::<ClothData>(entity, true));
+    assert!(world.set_component_enabled::<Cloth>(entity, true));
     run_sync_system(&mut world);
     run_upload_system(&mut world);
     assert!(override_of(&world, entity).is_some());
@@ -199,7 +200,7 @@ fn rebuilt_vertex_bytes(gpu: &GpuDevice, mesh: Mesh, positions: &[[f32; 3]]) -> 
 /// drawing [`test_mesh`].
 fn cloth_world(gpu: GpuDevice) -> (World, Entity) {
     let mut world = World::new();
-    world.register_component::<ClothData>("Cloth");
+    world.register_component::<Cloth>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     world.register_component::<MeshFilter>("MeshFilter");
     world.insert_resource(deformer_store(&gpu));
@@ -208,13 +209,9 @@ fn cloth_world(gpu: GpuDevice) -> (World, Entity) {
     world.insert_resource(FrameUploadBatch::new());
     world.insert_resource(MeshVertexOverrideStore::new());
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        ClothData {
-            particles: vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)],
-            ..Default::default()
-        },
-    );
+    let mut cloth = Cloth::default();
+    *cloth_particles_mut(&mut cloth) = vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)];
+    world.add_component(entity, cloth);
     world.add_component(entity, MeshFilter::new(acacia_shader_test_support::loaded(test_mesh())));
     (world, entity)
 }

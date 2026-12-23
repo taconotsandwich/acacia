@@ -47,7 +47,7 @@ fn applying_geometry_fills_a_cloth_the_solver_can_iterate() {
     let (positions, indices) = quad();
     let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();
 
-    let mut cloth = ClothData::default();
+    let mut cloth = Cloth::default();
     geometry.apply_to(&mut cloth);
 
     assert_eq!(cloth.particles.len(), 4);
@@ -74,7 +74,7 @@ fn zero_max_distance_pins_and_a_positive_one_frees() {
     let (positions, indices) = quad();
     let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();
 
-    let mut cloth = ClothData {
+    let mut cloth = Cloth {
         coefficients: vec![
             ClothSkinningCoefficient::default(),
             ClothSkinningCoefficient::default(),
@@ -118,7 +118,7 @@ fn flat_grid_at_rest_stays_at_rest_with_bending() {
     assert!(negative_pi > 0, "the grid must contain -pi rest angles");
     assert_eq!(positive_pi + negative_pi, 40);
 
-    let mut cloth = ClothData {
+    let mut cloth = Cloth {
         use_gravity: false,
         bend_stiffness: 0.2,
         ..Default::default()
@@ -141,7 +141,7 @@ fn pinning_the_top_edge_holds_the_cloth_up() {
     let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();
 
     let hanging_cloth = |coefficients: Vec<ClothSkinningCoefficient>| {
-        let mut cloth = ClothData {
+        let mut cloth = Cloth {
             solver_frequency: 4,
             use_gravity: true,
             gravity: Vec3::new(0.0, -9.81, 0.0),
@@ -186,39 +186,10 @@ fn pinning_the_top_edge_holds_the_cloth_up() {
 }
 
 #[test]
-fn applying_pinning_freezes_an_already_moving_particle() {
-    let (positions, indices) = quad();
-    let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();
-
-    let mut cloth = ClothData {
-        solver_frequency: 4,
-        use_gravity: true,
-        ..Default::default()
-    };
-    geometry.apply_to(&mut cloth);
-    for _ in 0..10 {
-        crate::solver::simulate(&mut cloth, 1.0 / 60.0);
-    }
-    assert!(cloth.particles[0].velocity.y < 0.0);
-
-    cloth.coefficients = vec![ClothSkinningCoefficient::default()];
-    apply_pinning(&mut cloth);
-
-    let held = cloth.particles[0].position;
-    assert_eq!(cloth.particles[0].inv_mass, 0.0);
-    assert_eq!(cloth.particles[0].velocity, Vec3::ZERO);
-    for _ in 0..10 {
-        crate::solver::simulate(&mut cloth, 1.0 / 60.0);
-    }
-    assert_eq!(cloth.particles[0].position, held);
-    assert_eq!(cloth.particles[1].inv_mass, 1.0);
-}
-
-#[test]
 fn clearing_generated_geometry_empties_the_solver_inputs() {
     let (positions, indices) = quad();
     let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();
-    let mut cloth = ClothData::default();
+    let mut cloth = Cloth::default();
     geometry.apply_to(&mut cloth);
 
     clear_generated_geometry(&mut cloth);

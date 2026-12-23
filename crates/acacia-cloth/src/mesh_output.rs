@@ -5,7 +5,7 @@ use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice};
 use acacia_render3d::{MeshFilter, MeshVertexOverrideStore, SkinnedMeshGpuStore};
 use std::collections::HashSet;
 
-use crate::cloth_data::ClothData;
+use crate::cloth_data::Cloth;
 
 /// Simulated particle positions the renderer draws the cloth's mesh at. Only
 /// the positions upload; the GPU rebuilds the mesh's normals and tangents.
@@ -16,7 +16,7 @@ pub struct ClothMeshOutput {
 }
 
 impl ClothMeshOutput {
-    pub fn from_cloth(cloth: &ClothData) -> Self {
+    pub fn from_cloth(cloth: &Cloth) -> Self {
         let mut output = Self::default();
         output.sync_from_cloth(cloth);
         output
@@ -30,7 +30,7 @@ impl ClothMeshOutput {
         self.dirty
     }
 
-    pub fn sync_from_cloth(&mut self, cloth: &ClothData) -> bool {
+    pub fn sync_from_cloth(&mut self, cloth: &Cloth) -> bool {
         let positions = cloth
             .particles
             .iter()
@@ -54,11 +54,11 @@ impl ClothMeshOutput {
     }
 }
 
-type ClothMeshOutputSyncQuery<'a> = (Entity, Option<&'a ClothData>, Option<&'a mut ClothMeshOutput>);
+type ClothMeshOutputSyncQuery<'a> = (Entity, Option<&'a Cloth>, Option<&'a mut ClothMeshOutput>);
 
 type ClothMeshOutputUploadQuery<'a> = (
     Entity,
-    &'a ClothData,
+    &'a Cloth,
     Option<&'a MeshFilter>,
     Option<&'a mut ClothMeshOutput>,
 );

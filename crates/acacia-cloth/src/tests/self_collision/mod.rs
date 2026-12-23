@@ -1,5 +1,5 @@
 use super::*;
-use crate::cloth_data::{ClothData, ClothParticle, DistanceConstraint};
+use crate::cloth_data::{Cloth, ClothParticle, DistanceConstraint};
 use crate::solver::simulate;
 use glam::Vec3;
 
@@ -104,7 +104,7 @@ fn coincident_particles_have_no_direction_to_separate_along() {
 
 /// Two four-particle patches driven into each other. Each patch is a unit
 /// square, so the authored separation stays below the shortest edge.
-fn two_patches(self_collision_distance: f32) -> ClothData {
+fn two_patches(self_collision_distance: f32) -> Cloth {
     let patch = |y: f32, velocity: Vec3| {
         [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
             .into_iter()
@@ -125,7 +125,7 @@ fn two_patches(self_collision_distance: f32) -> ClothData {
             })
     };
 
-    let mut cloth = ClothData {
+    let mut cloth = Cloth {
         solver_frequency: 10,
         use_gravity: false,
         self_collision_distance,
@@ -141,7 +141,7 @@ fn two_patches(self_collision_distance: f32) -> ClothData {
     cloth
 }
 
-fn closest_approach(cloth: &ClothData) -> f32 {
+fn closest_approach(cloth: &Cloth) -> f32 {
     let mut closest = f32::MAX;
     for upper in &cloth.particles[..4] {
         for lower in &cloth.particles[4..] {

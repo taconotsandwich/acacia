@@ -30,11 +30,11 @@ fn dropped_onto(app: &mut App, cloth: acacia_core::Entity, ticks: usize) -> f32 
     for _ in 0..ticks {
         app.update();
     }
-    app.world.get::<ClothData>(cloth).unwrap().particles[0].position.y
+    app.world.get::<Cloth>(cloth).unwrap().particles[0].position.y
 }
 
-fn cloth_over(body: acacia_core::Entity) -> ClothData {
-    ClothData {
+fn cloth_over(body: acacia_core::Entity) -> Cloth {
+    Cloth {
         solver_frequency: 10,
         use_gravity: true,
         gravity: Vec3::new(0.0, -9.81, 0.0),
@@ -117,7 +117,7 @@ fn a_removed_reference_stops_holding_the_cloth_up() {
 
     assert_eq!(dropped_onto(&mut app, cloth, 120), 1.0);
 
-    app.world.get_mut::<ClothData>(cloth).unwrap().sphere_colliders.clear();
+    app.world.get_mut::<Cloth>(cloth).unwrap().sphere_colliders.clear();
 
     assert!(
         dropped_onto(&mut app, cloth, 120) < -1.0,
@@ -136,13 +136,13 @@ fn simulation_plugin_runs_without_render_resources() {
     });
 
     let entity = app.world.spawn();
-    let mut cloth = ClothData::default();
+    let mut cloth = Cloth::default();
     cloth.particles.push(ClothParticle::new(Vec3::ZERO, 1.0));
     app.world.insert(entity, cloth);
 
     app.update();
 
-    let cloth = app.world.get::<ClothData>(entity).unwrap();
+    let cloth = app.world.get::<Cloth>(entity).unwrap();
     assert!(cloth.particles[0].position.y < 0.0);
 }
 
@@ -150,13 +150,13 @@ fn simulation_plugin_runs_without_render_resources() {
 fn an_inactive_cloth_holds_still_until_it_is_enabled() {
     let mut app = ticking_app();
     let entity = app.world.spawn();
-    let mut cloth = ClothData::default();
+    let mut cloth = Cloth::default();
     cloth.particles.push(ClothParticle::new(Vec3::ZERO, 1.0));
     app.world.insert(entity, cloth);
     app.world.set_active(entity, false);
 
     app.update();
-    let height = |app: &App| app.world.get::<ClothData>(entity).unwrap().particles[0].position.y;
+    let height = |app: &App| app.world.get::<Cloth>(entity).unwrap().particles[0].position.y;
     assert_eq!(height(&app), 0.0);
 
     app.world.set_active(entity, true);

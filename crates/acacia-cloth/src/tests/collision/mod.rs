@@ -1,13 +1,13 @@
 use super::*;
-use crate::cloth_data::{CapsuleColliderDef, ClothData, ClothParticle, ClothSkinningCoefficient, SphereColliderDef};
+use crate::cloth_data::{CapsuleColliderDef, Cloth, ClothParticle, ClothSkinningCoefficient, SphereColliderDef};
 use crate::solver::simulate;
 use glam::Vec3;
 
 /// A capsule laid along X is a rail: the contact normal is perpendicular to
 /// the slide, so what a contact can take away from the particle is exactly
 /// the tangential motion friction is about.
-fn slid_along_a_rail(friction: f32) -> ClothData {
-    let mut cloth = ClothData {
+fn slid_along_a_rail(friction: f32) -> Cloth {
+    let mut cloth = Cloth {
         solver_frequency: 10,
         use_gravity: true,
         gravity: Vec3::new(0.0, -9.81, 0.0),
@@ -56,7 +56,7 @@ fn friction_slows_a_sliding_contact() {
 /// Drop one particle straight down the sphere's axis so the contact normal
 /// is exactly +Y and the resting height is exactly the contact distance.
 fn dropped_onto_a_sphere(coefficients: Vec<ClothSkinningCoefficient>) -> f32 {
-    let mut cloth = ClothData {
+    let mut cloth = Cloth {
         solver_frequency: 10,
         use_gravity: true,
         gravity: Vec3::new(0.0, -9.81, 0.0),
