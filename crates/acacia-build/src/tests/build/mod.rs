@@ -38,6 +38,8 @@ mod import_cache_retry;
 mod import_handoff;
 #[cfg(all(feature = "acacia-audio", feature = "acacia-tweening"))]
 mod managed_engine_output;
+#[cfg(feature = "scripting")]
+mod managed_importers;
 #[cfg(unix)]
 mod native_build;
 mod native_plugin_control;

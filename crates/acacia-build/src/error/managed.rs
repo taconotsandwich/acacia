@@ -63,6 +63,15 @@ pub enum ManagedBuildError {
     #[error(transparent)]
     MetadataAssemblyList(acacia_scripting_build::MetadataAssemblyListError),
 
+    #[error(
+        "the project's managed importers need the Acacia.Editor.dll of the managed tool source beside {}",
+        engine.display()
+    )]
+    ImporterEditorAssemblyNotFound { engine: PathBuf },
+
+    #[error("pin the project's managed importers: {0}")]
+    PinManagedImporters(#[source] acacia_import::ManagedImporterPinError),
+
     #[error("Acacia.Weaver metadata extraction did not produce {}", path.display())]
     MissingWeaverOutput { path: PathBuf },
 

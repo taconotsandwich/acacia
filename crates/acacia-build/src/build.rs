@@ -52,6 +52,8 @@ mod import_lifetime;
 mod managed;
 #[path = "build/managed_coreclr.rs"]
 mod managed_coreclr;
+#[path = "build/managed_importers.rs"]
+mod managed_importers;
 #[path = "build/managed_metadata.rs"]
 mod managed_metadata;
 #[path = "build/managed_packages.rs"]

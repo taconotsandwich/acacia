@@ -1,23 +1,25 @@
 use std::path::Path;
 
-use acacia_scripting_build::DotnetSdk;
+use acacia_scripting_build::{DotnetSdk, EngineBuildSettings};
 
 use super::BuildError;
-use super::dotnet_output::{DotnetOutput, game_engine_settings, script_engine_settings};
+use super::dotnet_output::{DotnetOutput, game_engine_settings};
 use super::managed::ManagedSdkBuildProps;
 use super::managed_metadata::reset_metadata_assembly_list;
 
+/// Build the scripts of `csproj` into `output_dir` as the flavour of the
+/// engine `settings` names compiles them: the player's, or the editor's.
 pub(super) fn build_coreclr_project(
     ctx: &super::BuildContext,
     dotnet: &DotnetSdk,
     csproj: &Path,
     output_dir: &Path,
     configuration: &str,
+    settings: &EngineBuildSettings<'_>,
     sdk_props: &ManagedSdkBuildProps<'_>,
 ) -> Result<(), BuildError> {
     let working_directory = managed_project_directory(csproj)?;
-    let settings = script_engine_settings(sdk_props.package_defines, ctx.test_host);
-    let dotnet_output = DotnetOutput::acquire(ctx, &settings)?;
+    let dotnet_output = DotnetOutput::acquire(ctx, settings)?;
     std::fs::create_dir_all(output_dir)?;
     reset_metadata_assembly_list(sdk_props.metadata_assembly_list)?;
     let sdk_args = sdk_props.msbuild_arguments()?;

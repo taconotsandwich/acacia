@@ -34,6 +34,9 @@ pub(super) struct ManagedSdkBuildProps<'a> {
     pub(super) package_defines: &'a str,
     pub(super) package_script_projects: &'a [PathBuf],
     pub(super) metadata_assembly_list: &'a Path,
+    /// The `Acacia.Editor.dll` the scripts reference, which only a build of
+    /// their editor flavour names.
+    pub(super) editor_assembly: Option<&'a Path>,
     pub(super) test_assemblies: Option<&'a TestAssemblies>,
 }
 
@@ -82,12 +85,12 @@ impl ManagedSdkBuildProps<'_> {
                     .to_string_lossy()
                     .into_owned(),
             ));
-            if let Some(editor_dll) = &tests.editor_dll {
-                props.push((
-                    "AcaciaEditorAssembly".to_string(),
-                    msbuild_absolute_path(editor_dll)?.to_string_lossy().into_owned(),
-                ));
-            }
+        }
+        if let Some(editor_dll) = self.editor_assembly {
+            props.push((
+                "AcaciaEditorAssembly".to_string(),
+                msbuild_absolute_path(editor_dll)?.to_string_lossy().into_owned(),
+            ));
         }
         Ok(props)
     }
@@ -206,6 +209,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         package_defines: &package_defines,
         package_script_projects: &package_script_projects,
         metadata_assembly_list: &metadata_assembly_list,
+        editor_assembly: test_assemblies.as_ref().and_then(|tests| tests.editor_dll.as_deref()),
         test_assemblies: test_assemblies.as_ref(),
     };
 
@@ -228,7 +232,15 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     if !use_aot {
         match ctx.profile {
             BuildProfile::Dev => {
-                build_coreclr_project(ctx, &sdk_dotnet, &csproj, &output_dir, "Debug", &sdk_props)?;
+                build_coreclr_project(
+                    ctx,
+                    &sdk_dotnet,
+                    &csproj,
+                    &output_dir,
+                    "Debug",
+                    &script_engine_settings(&package_defines, ctx.test_host),
+                    &sdk_props,
+                )?;
                 eprintln!("  CoreCLR (framework-dependent) script build complete");
             }
             BuildProfile::Release => {
@@ -297,7 +309,7 @@ pub(super) fn prepare_sdk_dotnet(ctx: &BuildContext) -> Result<(DotnetSdk, PathB
 ///
 /// With an entry csproj, the project's .NET SDK and `Acacia.Sdk` pin is checked
 /// before any `dotnet` runs in the project.
-fn entry_csproj_for_build(ctx: &BuildContext) -> Result<Option<PathBuf>, BuildError> {
+pub(super) fn entry_csproj_for_build(ctx: &BuildContext) -> Result<Option<PathBuf>, BuildError> {
     let csproj = match resolve_entry_csproj(
         &ctx.asset_dir.join("scripts/csharp"),
         ctx.manifest.scripting.entry_assembly.as_deref(),
@@ -334,7 +346,7 @@ fn prune_desktop_aot_debug_artifacts(output_dir: &Path) -> Result<(), BuildError
     Ok(())
 }
 
-fn reset_empty_script_output(output_dir: &Path) -> Result<(), BuildError> {
+pub(super) fn reset_empty_script_output(output_dir: &Path) -> Result<(), BuildError> {
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }

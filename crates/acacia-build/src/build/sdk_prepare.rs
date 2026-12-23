@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 
 use acacia_asset::RuntimeRole;
 use acacia_engine_packages::{engine_packages_for_role, managed_build_defines};
@@ -93,13 +94,19 @@ pub(super) fn prepare_sdk_from(
         (managed_build_defines(None, role.is_server()), None, Vec::new())
     };
 
-    let (engine_assembly, editor_assembly, testing_assembly) = prepare_assemblies(
-        options,
-        &package_defines,
-        source,
-        engine_source_root,
-        engine_output_root,
-    )?;
+    let request = EngineAssemblyRequest {
+        settings: EngineBuildSettings {
+            package_defines: &package_defines,
+            editor: options.editor,
+            browser: options.browser,
+            native_aot: options.native_aot,
+        },
+        configuration: &options.configuration,
+        test_assembly: options.test_assembly,
+        control: DotnetSdkControl::default(),
+    };
+    let (engine_assembly, editor_assembly, testing_assembly) =
+        prepare_assemblies(&request, source, engine_source_root, engine_output_root)?;
 
     write_state_files(
         &options.state_dir,
@@ -121,40 +128,45 @@ pub(super) fn prepare_sdk_from(
     })
 }
 
+/// The engine assemblies one managed build compiles against: the engine
+/// `settings` names, `Acacia.Editor` beside it when those are the editor's
+/// settings, `Acacia.Testing` when `test_assembly` asks for it, and the
+/// budget every build that makes them runs under.
+pub(super) struct EngineAssemblyRequest<'a> {
+    pub(super) settings: EngineBuildSettings<'a>,
+    pub(super) configuration: &'a str,
+    pub(super) test_assembly: bool,
+    pub(super) control: DotnetSdkControl,
+}
+
 /// The engine assemblies a build compiles against. `ACACIA_ENGINE_DIR` gives
 /// its prebuilt ones and nothing is built. Otherwise the engine at
-/// `engine_source_root` compiles with `package_defines`, the defines of the
-/// role and package set, into the root `engine_output_root` gives: for a
+/// `engine_source_root` compiles with the request's settings, the defines of
+/// the role and package set, into the root `engine_output_root` gives: for a
 /// player the engine its player build compiles, for an editor its editor
 /// flavour, as the editor's script build compiles it. An install pairs it
 /// with the editor and test assemblies it ships; a checkout builds them
 /// beside it.
-fn prepare_assemblies(
-    options: &SdkPrepareOptions,
-    package_defines: &str,
+pub(super) fn prepare_assemblies(
+    request: &EngineAssemblyRequest<'_>,
     source: &ManagedToolSource,
     engine_source_root: &Path,
     engine_output_root: impl FnOnce() -> Result<PathBuf, BuildError>,
 ) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
+    let editor = request.settings.editor;
     let shipped = match source {
         ManagedToolSource::EngineDir(dir) => {
-            return resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
+            return resolve_prebuilt_assemblies(dir, editor, request.test_assembly)
                 .ok_or_else(|| crate::error::ManagedBuildError::EngineDirMissingEngineDll { dir: dir.clone() }.into());
         }
         ManagedToolSource::Install(dir) => {
-            let (_, editor, testing) = resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
+            let (_, editor, testing) = resolve_prebuilt_assemblies(dir, editor, request.test_assembly)
                 .ok_or_else(|| crate::error::ManagedBuildError::BundleMissingEngineDll { dir: dir.clone() })?;
             Some((editor, testing))
         }
         ManagedToolSource::Checkout => None,
     };
-    build_engine_assemblies(
-        options,
-        package_defines,
-        engine_source_root,
-        &engine_output_root()?,
-        shipped,
-    )
+    build_engine_assemblies(request, engine_source_root, &engine_output_root()?, shipped)
 }
 
 fn resolve_prebuilt_assemblies(
@@ -173,10 +185,9 @@ fn resolve_prebuilt_assemblies(
 }
 
 /// Build the engine, and unless `shipped` gives the editor and test
-/// assemblies prebuilt, build the ones `options` asks for beside it.
+/// assemblies prebuilt, build the ones `request` asks for beside it.
 fn build_engine_assemblies(
-    options: &SdkPrepareOptions,
-    package_defines: &str,
+    request: &EngineAssemblyRequest<'_>,
     workspace: &Path,
     engine_output_root: &Path,
     shipped: Option<(Option<PathBuf>, Option<PathBuf>)>,
@@ -186,24 +197,29 @@ fn build_engine_assemblies(
         return Err(crate::error::ManagedBuildError::EngineDllNotFound.into());
     }
 
-    let control = DotnetSdkControl::default();
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&control)?;
-    let settings = EngineBuildSettings {
-        package_defines,
-        editor: options.editor,
-        browser: options.browser,
-        native_aot: options.native_aot,
-    };
-    let output_root = settings.output_root(engine_output_root);
-    let _lock = lock_engine_output_root(&output_root, None, &|| false)?;
-    let msbuild_args = settings.msbuild_arguments(&output_root);
-    let configuration = if options.configuration.eq_ignore_ascii_case("Release") {
+    let control = &request.control;
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(control)?;
+    let output_root = request.settings.output_root(engine_output_root);
+    let _lock = lock_engine_output_root(&output_root, control.deadline, &|| is_canceled(control))?;
+    let msbuild_args = request.settings.msbuild_arguments(&output_root);
+    let configuration = if request.configuration.eq_ignore_ascii_case("Release") {
         "Release"
     } else {
         "Debug"
     };
+    let build = |project: &Path, extra_args: &[String]| {
+        run_incremental_dotnet_build(
+            &dotnet,
+            workspace,
+            project,
+            configuration,
+            &msbuild_args,
+            extra_args,
+            control,
+        )
+    };
 
-    run_incremental_dotnet_build(&dotnet, workspace, &engine_project, configuration, &msbuild_args, &[])?;
+    build(&engine_project, &[])?;
     let engine_dll = output_root
         .join("bin/Acacia.Engine")
         .join(configuration)
@@ -219,9 +235,8 @@ fn build_engine_assemblies(
         return Ok((engine_dll, editor_dll, testing_dll));
     }
 
-    let editor_dll = if options.editor {
-        let editor_project = workspace.join("dotnet/Acacia/Editor/Acacia.Editor.csproj");
-        run_incremental_dotnet_build(&dotnet, workspace, &editor_project, configuration, &msbuild_args, &[])?;
+    let editor_dll = if request.settings.editor {
+        build(&workspace.join("dotnet/Acacia/Editor/Acacia.Editor.csproj"), &[])?;
         let dll = output_root
             .join("bin/Acacia.Editor")
             .join(configuration)
@@ -238,20 +253,12 @@ fn build_engine_assemblies(
         None
     };
 
-    let testing_dll = if options.test_assembly {
-        let testing_project = workspace.join("dotnet/Acacia/Testing/Acacia.Testing.csproj");
+    let testing_dll = if request.test_assembly {
         let extra = [msbuild_property_arg(
             "AcaciaTestingEngineDll",
             &engine_dll.to_string_lossy(),
         )];
-        run_incremental_dotnet_build(
-            &dotnet,
-            workspace,
-            &testing_project,
-            configuration,
-            &msbuild_args,
-            &extra,
-        )?;
+        build(&workspace.join("dotnet/Acacia/Testing/Acacia.Testing.csproj"), &extra)?;
         let dll = output_root
             .join("bin/Acacia.Testing")
             .join(configuration)
@@ -278,6 +285,7 @@ fn run_incremental_dotnet_build(
     configuration: &str,
     msbuild_args: &[String],
     extra_args: &[String],
+    control: &DotnetSdkControl,
 ) -> Result<(), BuildError> {
     let mut command = dotnet.command_in(workspace);
     command
@@ -286,11 +294,22 @@ fn run_incremental_dotnet_build(
         .args(["-c", configuration, "--nologo", "-v", "quiet"])
         .args(msbuild_args)
         .args(extra_args);
-    let output = acacia_process_supervisor::run_captured(&mut command, "prepare Acacia.Sdk engine", None, &|| false)?;
+    let output =
+        acacia_process_supervisor::run_captured(&mut command, "prepare Acacia.Sdk engine", control.deadline, &|| {
+            is_canceled(control)
+        })?;
     if !output.status.success() {
         return Err(build_failure(&project.display().to_string(), &output));
     }
     Ok(())
+}
+
+/// Whether the build `control` budgets was canceled.
+fn is_canceled(control: &DotnetSdkControl) -> bool {
+    control
+        .cancellation
+        .as_ref()
+        .is_some_and(|flag| flag.load(Ordering::Acquire))
 }
 
 fn collect_provider_layouts(project_dir: &Path, manifest: &ProjectManifest) -> Result<Vec<PathBuf>, BuildError> {

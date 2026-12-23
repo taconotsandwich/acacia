@@ -14,6 +14,7 @@ use acacia_script_fields::{
 
 use crate::error::AssetBuildError;
 
+use super::managed_importers::project_managed_importers;
 use super::node_capabilities::PackedNodeCapabilities;
 use super::{BuildContext, BuildError};
 
@@ -54,22 +55,32 @@ pub(super) fn project_import_service_for_build(ctx: &BuildContext) -> Result<Pro
 
 /// Open the build's import service with `worker` as the import worker
 /// executable, or the one beside the running tool when `None`.
+///
+/// A strict build fails on a source bound to an importer it lacks, so it
+/// hosts the project's managed importers; a no_std build tolerates unbound
+/// sources and hosts none.
 pub(super) fn project_import_service_with_worker(
     ctx: &BuildContext,
     worker: Option<PathBuf>,
 ) -> Result<ProjectImportService, BuildError> {
     let target = ctx.import_target()?;
-    Ok(ProjectImportService::open_with_registry_validation_mode(
+    let validation = registry_validation_mode(ctx);
+    let managed_importers = match validation {
+        RegistryValidationMode::Strict => project_managed_importers(ctx)?,
+        RegistryValidationMode::TolerateUnbound => None,
+    };
+    Ok(ProjectImportService::open_with_managed_importers(
         &ctx.project_dir,
         ctx.role,
         &target,
-        registry_validation_mode(ctx),
+        validation,
         acacia_import::ImportPreparationControl {
             deadline: ctx.process_deadline,
             canceled: ctx.process_cancellation.clone().unwrap_or_default(),
             worker,
             cache_retry: ctx.import_cache_retry,
         },
+        managed_importers,
     )?)
 }
 
