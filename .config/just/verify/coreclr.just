@@ -20,20 +20,20 @@ coreclr-engine-build:
 [private, group("coreclr")]
 [metadata("id=coreclr.scripted-play-compile", "timeout=1650", "host=dev-only-host", "resource=dotnet-output")]
 coreclr-scripted-play-compile:
-    cargo test -p acacia-editor-runtime --test scripted_play --no-run --locked
+    cargo test -p acacia-editor-runtime --features presentation --test scripted_play --no-run --locked
 
 # CoreCLR scripted play
 [private, group("coreclr")]
 [metadata("id=coreclr.scripted-play", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    cargo test -p acacia-editor-runtime --test scripted_play coreclr_script_executes_and_mutates_transform --locked -- --ignored --exact
+    cargo test -p acacia-editor-runtime --features presentation --test scripted_play coreclr_script_executes_and_mutates_transform --locked -- --ignored --exact
 
 # CoreCLR and linked Rust scripts in one project child
 [private, group("coreclr")]
 [metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest", "needs=dotnet")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
+    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references,presentation --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
 
 # CoreCLR reload preserves native field state
 [private, group("coreclr")]

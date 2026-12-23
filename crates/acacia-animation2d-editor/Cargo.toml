@@ -18,14 +18,14 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "std"] }

@@ -37,6 +37,7 @@ fn play_child_features_include_backend_and_package_features() {
         .map(str::to_string)
         .to_vec();
     expected.extend(cargo_features_for_packages(CargoFeatureContext::PlayChild, &packages));
+    expected.push("presentation".to_string());
 
     expected.extend(
         [

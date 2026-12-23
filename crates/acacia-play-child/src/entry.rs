@@ -16,20 +16,34 @@ use acacia_editor_play::frame_handles::FrameHandleReceiver;
 
 use crate::{Command, emit};
 
+/// What a child image plays: a game's client or its dedicated server, with the
+/// ids of the engine packages the image links for it.
+///
+/// The image's own `main` names it, so the role is a fact of the executable
+/// and no argument or message can disagree with what it links.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayImage {
+    Client(&'static [&'static str]),
+    Server(&'static [&'static str]),
+}
+
 /// The child binary's entry point: this crate's command line, served by the
-/// editor's live runtime backend.
+/// editor's live runtime backend in the role of `image`.
 ///
 /// A generated per-project child image is this function plus the project's
 /// script crates, which is what puts the project's records in the very image
-/// whose registry `--emit-script-manifests` renders.
+/// whose registry `--emit-script-manifests` renders. An image without
+/// `play-backend` serves nothing, so it plays neither role.
 ///
 /// # Safety
 ///
 /// Call it as the process's `main`, before any other thread starts: a child
 /// that serves Play writes the process environment for CoreCLR, which no other
 /// thread may be reading.
-pub unsafe fn main() -> ExitCode {
+pub unsafe fn main(image: PlayImage) -> ExitCode {
     initialize_editor_registry();
+    #[cfg(not(feature = "play-backend"))]
+    let _ = image;
     #[cfg(feature = "play-backend")]
     {
         // SAFETY: the caller runs this as `main`, before any other thread exists.
@@ -52,13 +66,13 @@ pub unsafe fn main() -> ExitCode {
         #[cfg(feature = "project-tests")]
         if command == Command::ProjectTests {
             return finish(
-                acacia_test_host::worker::serve_stdio(&mut served_backend()).map_err(|error| error.to_string()),
+                acacia_test_host::worker::serve_stdio(&mut served_backend(image)).map_err(|error| error.to_string()),
             );
         }
         execute_command(command, || {
             #[cfg(feature = "play-backend")]
             {
-                serve_stdio(&mut served_backend())
+                serve_stdio(&mut served_backend(image))
             }
             #[cfg(not(feature = "play-backend"))]
             {
@@ -68,12 +82,17 @@ pub unsafe fn main() -> ExitCode {
     })
 }
 
-/// The editor's live runtime backend, inspectable for the domains the
-/// session's plugins register and the editor-owned ones linked here.
+/// The editor's live runtime backend for `image`, inspectable for the domains
+/// the session's plugins register and the editor-owned ones linked here.
 #[cfg(feature = "play-backend")]
-fn served_backend() -> acacia_editor_runtime::RuntimePlayBackend {
+pub(crate) fn served_backend(image: PlayImage) -> acacia_editor_runtime::RuntimePlayBackend {
+    use acacia_editor_runtime::RuntimePlayBackend;
+
     initialize_editor_registry();
-    let backend = acacia_editor_runtime::RuntimePlayBackend::new(crate::package_editors::LINKED_PACKAGES);
+    let backend = match image {
+        PlayImage::Client(linked_packages) => RuntimePlayBackend::new(linked_packages),
+        PlayImage::Server(linked_packages) => RuntimePlayBackend::new_server(linked_packages),
+    };
     #[cfg(feature = "editor-package-acacia-editor")]
     let backend = backend.with_inspection_provider(acacia_zone_editor::runtime::ZoneInspectionProvider);
     backend

@@ -270,6 +270,7 @@ fn generated_images_share_registration_linking_and_only_play_links_the_backend()
                 "gamepad".into(),
                 "input-maps".into(),
                 "node-references".into(),
+                "presentation".into(),
             ]
         } else {
             vec![]

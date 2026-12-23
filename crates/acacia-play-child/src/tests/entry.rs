@@ -7,7 +7,9 @@ use std::process::ExitCode;
 use crate::EMIT_SCRIPT_MANIFESTS;
 use crate::entry::execute;
 #[cfg(feature = "play-backend")]
-use crate::run;
+use crate::entry::served_backend;
+#[cfg(feature = "play-backend")]
+use crate::{PlayImage, run};
 
 #[cfg(feature = "play-backend")]
 use super::RecordingBackend;
@@ -90,4 +92,40 @@ fn play_only_backend_refuses_project_tests_without_starting_play() {
     })
     .unwrap_err();
     assert!(message.contains("project-tests worker"), "{message}");
+}
+
+/// The image decides the role: only a server runs `acacia-http-server`, so only
+/// a server image has to link it, and each role plays with the packages its
+/// image names.
+#[test]
+#[cfg(feature = "play-backend")]
+fn the_backend_plays_the_role_and_packages_of_its_image() {
+    use acacia_editor_play::PlayModeBackend;
+
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[engine.packages]\nenabled = [\"acacia-http-server\"]\n",
+    )
+    .unwrap();
+    let mut imports = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
+    let _ = imports.manifest_mut(&acacia_asset::ImportTarget::editor());
+    imports.commit().unwrap();
+    let world = acacia_editor_play::backend_contract::minimal_world();
+
+    for image in [
+        PlayImage::Client(&[]),
+        PlayImage::Server(&["acacia-core", "acacia-http-server"]),
+    ] {
+        let mut backend = served_backend(image);
+        backend
+            .enter(&world, project.path())
+            .unwrap_or_else(|error| panic!("{image:?}: {error}"));
+        backend.exit().unwrap();
+    }
+    let error = served_backend(PlayImage::Server(&["acacia-core"]))
+        .enter(&world, project.path())
+        .expect_err("a server image must link the server's packages")
+        .to_string();
+    assert!(error.contains("`acacia-http-server`"), "{error}");
 }

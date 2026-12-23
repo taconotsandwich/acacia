@@ -109,7 +109,7 @@ acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features 
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"] }
 # The Play sessions the play start runs in, and the world they run.
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures", "acacia-audio"] }
 acacia-input = { path = "../acacia-input" }

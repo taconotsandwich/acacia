@@ -3,8 +3,9 @@
 //! `PlayModeBackend` trait over a line-framed IPC protocol.
 //!
 //! The crate is a library with a thin binary on top, because a project's child
-//! is generated code: one `main` that calls `acacia_play_child::main` plus the
-//! project's script crates as dependencies. The scripts then land in the same
+//! is generated code: one `main` that calls `acacia_play_child::main` with the
+//! role and packages of the image (see [`PlayImage`]), plus the project's script
+//! crates as dependencies. The scripts then land in the same
 //! image as the registry that renders them, which is what makes the child the
 //! one place a project's manifests are produced - it is the one process where
 //! project code legitimately runs, and it loads no dylib to do it.
@@ -36,9 +37,9 @@ mod tests;
 
 pub use cli::{ArgError, Command, EMIT_EDITOR_DECLARATIONS, EMIT_SCRIPT_MANIFESTS, PROJECT_TESTS};
 pub use emit::{EmitError, emit_editor_declarations, emit_script_manifests};
-pub use entry::main;
 #[cfg(feature = "play-backend")]
 pub use entry::run;
+pub use entry::{PlayImage, main};
 
 #[cfg(all(feature = "play-backend", any(test, feature = "benchmarks")))]
 pub mod workloads;

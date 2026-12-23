@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::{PlayError, PlayModeBackend};
 use acacia_paths::AcaciaPaths;
 use acacia_test::{
@@ -339,7 +340,7 @@ fn preflight(root: &Path, options: &TestOptions, linked_packages: &[&str]) -> Re
     for requirement in &options.requires {
         let supported = match requirement.as_str() {
             "app" | "clock.frame" | "clock.fixed" | "logs" | "snapshots" => true,
-            "rust" => RuntimePlayBackend::project_has_native_scripts(root),
+            "rust" => RuntimePlayBackend::project_has_native_scripts(root, RuntimeRole::Client),
             "csharp" => true,
             "headless" => options.presentation == TestPresentation::Headless,
             "offscreen" | "render.capture" | "snapshots.image" => {

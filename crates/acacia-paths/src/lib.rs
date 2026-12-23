@@ -87,6 +87,13 @@ pub fn editor_scripts_native_dir(project_root: &Path) -> PathBuf {
     project_root.join(EDITOR_SCRIPTS_NATIVE_DIR)
 }
 
+/// The script output directory of a project's dedicated server in the editor,
+/// beside the client's [`editor_scripts_native_dir`]:
+/// `<project_root>/builds/editor/debug/scripts-native-server`.
+pub fn editor_server_scripts_native_dir(project_root: &Path) -> PathBuf {
+    project_root.join("builds/editor/debug/scripts-native-server")
+}
+
 /// A project's generated-binding root: `<project_root>/caches/bindings`.
 ///
 /// Descriptors published here are the input of the managed source generators,

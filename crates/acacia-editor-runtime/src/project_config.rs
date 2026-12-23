@@ -1,18 +1,29 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_app::App;
+use acacia_asset::RuntimeRole;
 use acacia_editor_play::PlayError;
+use acacia_engine_packages::{engine_package_runs_in_role, engine_packages_for_role};
 use acacia_paths::AcaciaPaths;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::{
     PrebuiltNativePlugin, ResolvedNativePlugin, TARGET_TRIPLE, prebuilt_native_plugins,
+    resolve_native_plugins_for_target,
 };
 use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
 
 use super::failed_loads::ServedImports;
 use super::presenter::{self, PlayAdapter};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
+
+/// Where an editor script build puts what a session of `role` loads.
+pub(super) fn scripts_dir(project_root: &Path, role: RuntimeRole) -> PathBuf {
+    match role {
+        RuntimeRole::Client => acacia_paths::editor_scripts_native_dir(project_root),
+        RuntimeRole::Server => acacia_paths::editor_server_scripts_native_dir(project_root),
+    }
+}
 
 /// Whether a built managed script assembly is present to load.
 pub(super) fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
@@ -48,13 +59,14 @@ pub(super) fn project_name(project_root: &Path) -> Result<String, PlayError> {
     Ok(load_manifest(project_root, "the game's window")?.project.name)
 }
 
-/// The engine packages the project enables, with every package they require.
+/// The engine packages the project's player runs: those it enables and every
+/// package they require, without the ones only a dedicated server runs.
 pub(super) fn engine_packages(project_root: &Path) -> Result<Vec<String>, PlayError> {
     let manifest = load_manifest(project_root, "the player's packages")?;
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|error| PlayError::backend(format!("failed to resolve the player's packages: {error}")))?;
-    Ok(packages.enabled().to_vec())
+    Ok(engine_packages_for_role(&packages, false))
 }
 
 pub(super) fn configure_fixed_timestep(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
@@ -117,43 +129,62 @@ pub(super) fn stage_native_payload(project_root: &Path, user_paths: &AcaciaPaths
 
 /// Apply runtime packages declared by the source project manifest before
 /// loading the authored world. This mirrors `acacia build`'s explicit
-/// `[engine.packages]` model for editor play.
+/// `[engine.packages]` model for editor play: a session of `role` leaves out
+/// the packages a build for that role ships without.
 pub(super) fn apply_engine_packages(
     app: &mut App,
     project_root: &Path,
     screen: OffscreenScreen,
     adapter: PlayAdapter,
+    role: RuntimeRole,
     linked_packages: &[&str],
 ) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "play mode")?;
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|err| PlayError::backend(format!("failed to resolve engine packages for play mode: {err}")))?;
-    // The packages the project names are the ones a host links by feature; a
-    // package they require is linked whenever they are, so only the roots are
-    // checked against what the host reports.
-    if let Some(package) = first_unlinked_package(linked_packages, packages.requested().iter().map(String::as_str)) {
+    let running = engine_packages_for_role(&packages, role.is_server());
+    let unlinked = match role {
+        // The packages the project names are the ones a client host links by
+        // feature; a package they require is linked whenever they are, so only
+        // the roots are checked against what the host reports.
+        RuntimeRole::Client => first_unlinked_package(
+            linked_packages,
+            packages
+                .requested()
+                .iter()
+                .map(String::as_str)
+                .filter(|package| engine_package_runs_in_role(package, false)),
+        ),
+        RuntimeRole::Server => first_unlinked_server_package(linked_packages, &running),
+    };
+    if let Some(package) = unlinked {
         return Err(PlayError::backend(format!(
             "engine package `{package}` is not linked into this Play host"
         )));
     }
-    let graphics = if packages.contains("acacia-rendering") {
+    let graphics = if running.iter().any(|package| package == "acacia-rendering") {
         presenter::install_device(app, project_root, adapter)?
     } else {
         PlayerGraphics::Open
     };
-    PlayerComposition::new(
-        packages.enabled().to_vec(),
-        Default::default(),
-        PlayerOutput::Offscreen(screen),
-    )
-    .add_plugins(app, graphics)
-    .map_err(|error| PlayError::backend(error.to_string()))
+    PlayerComposition::new(running, Default::default(), PlayerOutput::Offscreen(screen))
+        .add_plugins(app, graphics)
+        .map_err(|error| PlayError::backend(error.to_string()))
 }
 
-/// The packages this crate links into every Play host through the runtime's
-/// features.
-const RUNTIME_PACKAGES: &[&str] = &["acacia-input", "acacia-rendering", "acacia-ui", "acacia-window"];
+/// The packages this crate links into a Play host through the runtime's
+/// features, with `presentation`.
+const RUNTIME_PACKAGES: &[&str] = &[
+    #[cfg(feature = "presentation")]
+    "acacia-input",
+    #[cfg(feature = "presentation")]
+    "acacia-rendering",
+    #[cfg(feature = "presentation")]
+    "acacia-ui",
+    #[cfg(feature = "presentation")]
+    "acacia-window",
+];
 
 /// The first package of `requested` with play child features that neither
 /// this crate nor the host linking `linked_packages` links.
@@ -175,9 +206,23 @@ pub(super) fn first_unlinked_package<'a>(
     .map(|missing| missing.package)
 }
 
-/// Start the packages the project enables, the way the player's
+/// The first of `running`, the packages a server session runs, with runtime
+/// features for a dedicated server that the host linking `linked_packages`
+/// does not link. A server image links those features itself and lists every
+/// package it runs, also the ones another package requires.
+fn first_unlinked_server_package(linked_packages: &[&str], running: &[String]) -> Option<String> {
+    running
+        .iter()
+        .find(|package| {
+            !acacia_engine_packages::server_runtime_cargo_features_for_package(package).is_empty()
+                && !linked_packages.contains(&package.as_str())
+        })
+        .cloned()
+}
+
+/// Start the packages a session of `role` runs, the way the player's
 /// `boot_project` opens their outputs after the authored settings load.
-pub(super) fn start_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+pub(super) fn start_packages(app: &mut App, project_root: &Path, role: RuntimeRole) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "play mode package starts")?;
     let packages = manifest.resolve_engine_packages().map_err(|err| {
         PlayError::backend(format!(
@@ -187,14 +232,17 @@ pub(super) fn start_packages(app: &mut App, project_root: &Path) -> Result<(), P
     for start in acacia_editor_protocol::editor_registry()
         .entries::<super::PlayStart>()
         .iter()
-        .filter(|start| packages.contains(start.package))
+        .filter(|start| {
+            packages.contains(start.package) && engine_package_runs_in_role(start.package, role.is_server())
+        })
     {
         (start.start)(app, project_root);
     }
     Ok(())
 }
 
-/// Resolve the source project's declared native C-ABI plugins for editor play.
+/// Resolve the source project's declared native C-ABI plugins for editor play
+/// of `role`, whose features select the scripts each one links.
 ///
 /// Delegates to the same resolver `acacia build` uses
 /// (`acacia_project::native_plugins`), so play mode agrees with the build on
@@ -207,12 +255,15 @@ pub(super) fn start_packages(app: &mut App, project_root: &Path) -> Result<(), P
 /// under `<crate>/target/debug` and never invokes cargo, so a plugin must be
 /// built (or rebuilt) out-of-band before pressing Play. The native-play loader
 /// turns a missing artifact into a fatal, actionable error.
-pub(super) fn resolve_native_plugins(project_root: &Path) -> Result<Vec<ResolvedNativePlugin>, PlayError> {
+pub(super) fn resolve_native_plugins(
+    project_root: &Path,
+    role: RuntimeRole,
+) -> Result<Vec<ResolvedNativePlugin>, PlayError> {
     let manifest = load_manifest(project_root, "play mode native plugins")?;
     if manifest.native_plugins.is_empty() {
         return Ok(Vec::new());
     }
-    acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest, None, &|| false)
+    resolve_native_plugins_for_target(project_root, &manifest, TARGET_TRIPLE, role, None, &|| false)
         .map_err(|err| PlayError::backend(format!("failed to resolve native plugins for play mode: {err}")))
 }
 

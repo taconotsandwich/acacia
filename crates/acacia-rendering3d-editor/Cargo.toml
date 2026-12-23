@@ -85,7 +85,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation"], optional = true }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }

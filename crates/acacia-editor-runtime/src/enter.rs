@@ -76,7 +76,7 @@ impl RuntimePlayBackend {
         // BuildScripts route writes here). If the authored world contains script
         // tables, missing or broken script output is a play-mode error; running a
         // scripted world as physics-only would make script failures look valid.
-        let scripts_dir = acacia_paths::editor_scripts_native_dir(project_root);
+        let scripts_dir = project_config::scripts_dir(project_root, self.role);
         // C# (managed) scripting is available when the built assembly's CoreCLR
         // runtimeconfig is present; it gates the managed host, field map, and C#
         // attach below.
@@ -87,7 +87,7 @@ impl RuntimePlayBackend {
         // tables through canonicalization (so they become the runtime's pending
         // script fields) and makes an authored-scripts world legal to enter: a
         // Rust-only scripted world must not be rejected as "unbuilt C#" (S9).
-        let want_native_scripts = Self::project_has_native_scripts(project_root);
+        let want_native_scripts = Self::project_has_native_scripts(project_root, self.role);
         let keep_scripts = want_scripts || want_native_scripts;
         let field_map = if want_scripts {
             Some(load_named_field_map(&scripts_dir).map_err(|err| {
@@ -122,7 +122,8 @@ impl RuntimePlayBackend {
         };
         if authored_scripts && !keep_scripts {
             return Err(PlayError::backend(format!(
-                "world contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
+                "world contains authored scripts but compiled scripts are not available for the {} at {}; run Build Scripts before entering play",
+                self.role.as_str(),
                 scripts_dir.display()
             )));
         }
@@ -159,6 +160,7 @@ impl RuntimePlayBackend {
                     project_root,
                     self.game_screen(),
                     self.session_adapter(),
+                    self.role,
                     self.linked_packages,
                 )?;
                 if want_scripts {
@@ -197,7 +199,7 @@ impl RuntimePlayBackend {
             // The packages start here, as they do in the built player: the
             // game's audio output opens once the authored settings are in,
             // because the output configuration is fixed when the device opens.
-            project_config::start_packages(&mut app, project_root)?;
+            project_config::start_packages(&mut app, project_root, self.role)?;
             play_setup::run(
                 &mut app,
                 &PlaySetup {
@@ -222,14 +224,17 @@ impl RuntimePlayBackend {
 
             // Register native metadata before scene activation, as the player
             // does, so serialized asset fields belong to the readiness closure.
-            let loaded_native_plugins = Self::load_native_play_plugins(&mut app, project_root)?;
+            let loaded_native_plugins = Self::load_native_play_plugins(&mut app, project_root, self.role)?;
 
-            // The game sees the Game View as its window. The player's own
-            // assembly already reports the screen it was built for.
-            if player.is_none() {
-                app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
+            // The game sees the Game View as its window, and a dedicated
+            // server has none. The player's own assembly already reports the
+            // screen it was built for.
+            if !self.role.is_server() {
+                if player.is_none() {
+                    app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
+                }
+                acacia_runtime::apply_window_settings(&mut app.world, &project_config::project_name(project_root)?);
             }
-            acacia_runtime::apply_window_settings(&mut app.world, &project_config::project_name(project_root)?);
             // The scripts load before the world, as in the player's boot: a
             // scene is checked against the script names and data asset types
             // they register.

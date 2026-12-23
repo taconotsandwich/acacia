@@ -285,14 +285,14 @@ fast-editor-play-tests: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
-    cargo test -p acacia-editor-runtime --features test-support --locked --no-fail-fast
+    cargo test -p acacia-editor-runtime --features presentation,test-support --locked --no-fail-fast
 
 # Play child protocol and manifest tests
 [private, group("fast")]
 [metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 [metadata("fixtures=play-child")]
 fast-play-child-tests: editor-play-child-fixture
-    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references --locked --no-fail-fast
+    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references,presentation --locked --no-fail-fast
 
 # editor host contract and contribution tests
 [private, group("fast")]
@@ -344,7 +344,7 @@ fast-runtime-plugin-embedded-host:
 [private, group("fast")]
 [metadata("id=fast.editor-runtime-plugin-embedded-host", "timeout=900", "host=dev-only-host")]
 fast-editor-runtime-plugin-embedded-host:
-    cargo check -p acacia-editor-runtime --features acacia-runtime/native-plugin-embedded --locked
+    cargo check -p acacia-editor-runtime --features presentation,acacia-runtime/native-plugin-embedded --locked
 
 # Acacia facade crate isolation and surface tests
 [private, group("fast")]

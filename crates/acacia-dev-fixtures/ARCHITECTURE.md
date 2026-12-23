@@ -67,7 +67,8 @@ Package: none. Zone: dev.
    coverage's target folder) to the host lookup builds.
 6. When `ACACIA_ENGINE_PROFILE` names a narrower profile than `full`,
    `play-child` and `acacia-cli` build with `--no-default-features` and
-   `acacia_engine_packages::scoped_cargo_features`. `import-worker` keeps
+   `acacia_engine_packages::scoped_cargo_features`; `play-child`, which
+   plays a client, has `presentation` at every profile. `import-worker` keeps
    every package, because tests in many crates enable import packages
    outside their own profile through it; `target-device-runner` keeps its
    baseline build too.
