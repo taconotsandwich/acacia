@@ -269,6 +269,142 @@ fn alpha_edge_case_halo_free_mips() {
     assert!(downscaled[2].abs() < 1e-5);
 }
 
+/// Compress `rgba` and decode the blocks the way a GPU samples them, as whole
+/// blocks of texels.
+fn block_roundtrip(
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+    format: TextureFormatOverride,
+    space: TextureColorSpace,
+) -> Vec<[u8; 4]> {
+    use imgio::{AstcBlock, AstcKind, Format};
+
+    let gpu_format = match (format, space) {
+        (TextureFormatOverride::Bc, _) => Format::Bc7Unorm,
+        (TextureFormatOverride::Astc, TextureColorSpace::Srgb) => Format::Astc(AstcBlock::B4x4, AstcKind::Srgb),
+        (TextureFormatOverride::Astc, TextureColorSpace::Linear) => Format::Astc(AstcBlock::B4x4, AstcKind::Unorm),
+        (TextureFormatOverride::Etc2, _) => Format::Etc2Rgba,
+        (TextureFormatOverride::Original, _) => panic!("RGBA8 has no blocks"),
+    };
+    let mip = compress_mip(rgba, width, height, format, space).unwrap();
+    let texels = imgio::decode_to_buffer(
+        gpu_format,
+        &mip.data,
+        width.next_multiple_of(4),
+        height.next_multiple_of(4),
+    )
+    .unwrap();
+    texels.as_chunks::<4>().0.to_vec()
+}
+
+/// Peak signal-to-noise ratio in dB of the colour and the alpha channels.
+fn psnr(source: &[u8], decoded: &[[u8; 4]]) -> [f64; 2] {
+    let source = source.as_chunks::<4>().0;
+    assert_eq!(source.len(), decoded.len());
+    let ratio = |channels: std::ops::Range<usize>| {
+        let samples = (source.len() * channels.len()) as f64;
+        let squares: f64 = source
+            .iter()
+            .zip(decoded)
+            .flat_map(|(source, decoded)| {
+                channels
+                    .clone()
+                    .map(|c| f64::from(source[c].abs_diff(decoded[c])).powi(2))
+            })
+            .sum();
+        10.0 * (255.0 * 255.0 * samples / squares).log10()
+    };
+    [ratio(0..3), ratio(3..4)]
+}
+
+fn image_64(texel: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
+    (0..64 * 64).flat_map(|i| texel(i % 64, i / 64)).collect()
+}
+
+#[test]
+fn block_formats_keep_the_source_image() {
+    use TextureFormatOverride::{Astc, Bc, Etc2};
+
+    let gradient = image_64(|x, y| [(x * 4) as u8, (y * 4) as u8, ((x + y) * 2) as u8, 255]);
+    let fade = image_64(|x, y| [220, (x * 4) as u8, 60, 255 - (y * 3) as u8]);
+    let cutout = image_64(|x, y| {
+        if (x / 7 + y / 9).is_multiple_of(2) {
+            [250, 200, 30, 255]
+        } else {
+            [0; 4]
+        }
+    });
+    const EXACT: f64 = f64::INFINITY;
+    // The least colour and alpha PSNR each format keeps of the three images.
+    for (format, floors) in [
+        (Bc, [[45.0, EXACT], [52.0, 54.0], [57.0, 52.0]]),
+        (Astc, [[44.0, EXACT], [49.0, 51.0], [EXACT, EXACT]]),
+        (Etc2, [[46.0, EXACT], [51.0, 51.0], [21.0, 46.0]]),
+    ] {
+        for space in [TextureColorSpace::Srgb, TextureColorSpace::Linear] {
+            for (name, image, floor) in [
+                ("gradient", &gradient, floors[0]),
+                ("fade", &fade, floors[1]),
+                ("cutout", &cutout, floors[2]),
+            ] {
+                let quality = psnr(image, &block_roundtrip(image, 64, 64, format, space));
+                assert!(
+                    quality[0] >= floor[0] && quality[1] >= floor[1],
+                    "{name} in {format:?} {space:?}: {quality:.2?} dB, at least {floor:?}"
+                );
+            }
+        }
+    }
+}
+
+/// BC7 can tie the low bit of a block's alpha to its colour, so an opaque
+/// texel may decode one level short of opaque and never further.
+#[test]
+fn opaque_images_stay_opaque_within_one_level() {
+    let image = varied_opaque_rgba(32, 32);
+    for format in [
+        TextureFormatOverride::Bc,
+        TextureFormatOverride::Astc,
+        TextureFormatOverride::Etc2,
+    ] {
+        let decoded = block_roundtrip(&image, 32, 32, format, TextureColorSpace::Srgb);
+        let least = decoded.iter().map(|texel| texel[3]).min();
+        assert!(least >= Some(254), "{format:?}: {least:?}");
+    }
+}
+
+#[test]
+fn partial_edge_blocks_repeat_the_last_texels() {
+    const BODY: [u8; 4] = [200, 30, 40, 255];
+    const RIGHT: [u8; 4] = [20, 180, 60, 255];
+    const BOTTOM: [u8; 4] = [30, 50, 210, 255];
+    const CORNER: [u8; 4] = [230, 210, 20, 255];
+    let texel = |x: usize, y: usize| match (x / 4, y / 4) {
+        (0, 0) => BODY,
+        (_, 0) => RIGHT,
+        (0, _) => BOTTOM,
+        _ => CORNER,
+    };
+    let source: Vec<u8> = (0..5 * 5).flat_map(|i| texel(i % 5, i / 5)).collect();
+    for format in [
+        TextureFormatOverride::Bc,
+        TextureFormatOverride::Astc,
+        TextureFormatOverride::Etc2,
+    ] {
+        let decoded = block_roundtrip(&source, 5, 5, format, TextureColorSpace::Srgb);
+        assert_eq!(decoded.len(), 8 * 8);
+        for (i, decoded) in decoded.iter().enumerate() {
+            let expected = texel(i % 8, i / 8);
+            let error = expected.iter().zip(decoded).map(|(a, b)| a.abs_diff(*b)).max();
+            assert!(
+                error <= Some(8),
+                "{format:?} texel {i}: {decoded:?}, expected {expected:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn pad_to_block_alignment_no_op_when_already_aligned() {
     let data = vec![1, 2, 3, 4, 5, 6, 7, 8]; // 2x1 RGBA pixels

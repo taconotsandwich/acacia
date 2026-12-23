@@ -32,6 +32,7 @@ serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+imgio = { version = "=0.2.0", default-features = false }
 tempfile.workspace = true
 
 [lints]

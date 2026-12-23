@@ -70,7 +70,7 @@ one sprite per emission plus the atlas with `emit_sprite_outputs`.
 - `acacia-asset` for the import request and output types,
   `acacia-core` for texture enums; `acacia-image` and `ctt` with
   `texture`; `acacia-render2d` (`asset-data`), `acacia-binary` and
-  `earcutr` with `sprite`.
+  `earcutr` with `sprite`. Tests decode blocks with `imgio`.
 - Dependents: `acacia-import-core` (`model-textures`),
   `acacia-rendering-import`, `acacia-rendering2d-import`,
   `acacia-tilemap2d-import`, `acacia-animation2d-import`,
@@ -87,7 +87,8 @@ one sprite per emission plus the atlas with `emit_sprite_outputs`.
 ## Testing
 
 - `src/tests/` covers each slicing mode, sprite emission, the GPU
-  formats per target, alpha handling across mips and downscales, block
+  formats per target, how closely each block format's decoded texels
+  match the source, alpha handling across mips and downscales, block
   alignment, and terrain settings limits.
 - Steps: `breadth.acacia-import-support.base`,
   `breadth.acacia-import-support.sprite-texture`.
