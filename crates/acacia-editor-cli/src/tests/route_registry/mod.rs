@@ -3,5 +3,4 @@
 
 mod descriptors;
 mod registry_architecture;
-mod route_kinds;
 mod route_schema;

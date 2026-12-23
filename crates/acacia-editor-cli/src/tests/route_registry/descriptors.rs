@@ -13,6 +13,8 @@ fn registry_has_one_spec_per_route() {
 
     let apis = specs.iter().map(|spec| spec.api).collect::<BTreeSet<_>>();
     assert_eq!(apis.len(), specs.len());
+    let constants = specs.iter().map(|spec| spec.constant).collect::<BTreeSet<_>>();
+    assert_eq!(constants.len(), specs.len());
     assert!(
         specs
             .iter()

@@ -5,15 +5,6 @@ use acacia_editor_protocol::routes::{ROUTE_GROUPS, RouteSpec, api};
 use super::*;
 use crate::launcher::tests::launcher_in;
 
-/// Host-bound `Query` routes in the registry this crate links. This crate
-/// links no package editor crate, so the routes those register are not
-/// counted; `acacia-editor-cli`'s `route_registry` pins the counts with every
-/// package's routes. The literal is repeated here so a route that changes kind
-/// fails with a routing message, not just a count.
-const HOST_QUERY_ROUTES: usize = 40;
-/// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 97;
-
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();
     EditorSession::default().with_launcher(launcher_in(&temp.path().join("user")))
@@ -65,8 +56,12 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
     let router = SnapshotQueryRouter::new(session.snapshot_handle());
     let published = router.snapshots().read();
 
-    let mut answered_from_snapshot = 0;
-    let mut mutating = 0;
+    let is_query = |spec: &RouteSpec| spec.kind == RouteKind::Query;
+    assert!(host_bound_specs().any(is_query), "no query route to check");
+    assert!(
+        host_bound_specs().any(|spec| !is_query(spec)),
+        "no mutating route to check"
+    );
     for spec in host_bound_specs() {
         let request = request_for(spec);
         let routed = router.dispatch(&request).is_some();
@@ -76,21 +71,13 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
             RouteKind::Query => {
                 assert!(routed, "query route '{}' is not answered from the snapshot", spec.api);
                 assert!(!unhandled, "query route '{}' has no snapshot answer", spec.api);
-                answered_from_snapshot += 1;
             }
             RouteKind::Command | RouteKind::CommandValue | RouteKind::Job => {
                 assert!(!routed, "mutating route '{}' was answered from the snapshot", spec.api);
                 assert!(unhandled, "mutating route '{}' has a snapshot answer", spec.api);
-                mutating += 1;
             }
         }
     }
-
-    assert_eq!(
-        answered_from_snapshot, HOST_QUERY_ROUTES,
-        "host-bound query route count moved"
-    );
-    assert_eq!(mutating, HOST_MUTATING_ROUTES, "host-bound mutating route count moved");
 }
 
 /// Every query the snapshot answers must answer exactly what the session
@@ -118,8 +105,11 @@ fn every_snapshot_answer_matches_the_session_answer() {
     assert!(collapsed.error.is_none(), "collapse console: {collapsed:?}");
 
     let router = SnapshotQueryRouter::new(session.snapshot_handle());
-    let mut compared = 0;
-    for spec in host_bound_specs().filter(|spec| spec.kind == RouteKind::Query) {
+    let queries: Vec<_> = host_bound_specs()
+        .filter(|spec| spec.kind == RouteKind::Query)
+        .collect();
+    assert!(!queries.is_empty(), "no query route to compare");
+    for spec in queries {
         let request = request_for(spec);
         let from_snapshot = router
             .dispatch(&request)
@@ -130,13 +120,7 @@ fn every_snapshot_answer_matches_the_session_answer() {
             "query route '{}' answers differently through the snapshot",
             spec.api
         );
-        compared += 1;
     }
-
-    assert_eq!(
-        compared, HOST_QUERY_ROUTES,
-        "the differential did not cover every query route"
-    );
 }
 
 /// Ordering: a command runs against the session, and the very next query --

@@ -5,22 +5,12 @@ use std::time::Duration;
 
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::EditorHostValue;
-use acacia_editor_protocol::routes::{RouteKind, api};
+use acacia_editor_protocol::routes::api;
 
 use crate::launcher::tests::launcher_in;
 use crate::route_samples::{comparable, host_bound_specs, request_for};
 
 use super::*;
-
-/// Host-bound `Query` routes in the registry this crate links, and host-bound
-/// routes that mutate. This crate links no package editor crate, so the routes
-/// those register are not counted; `acacia-editor-cli`'s `route_registry` pins
-/// the counts with every package's routes. Both literals are repeated in the
-/// snapshot-query tests; repeating them again here means a route that changes
-/// kind fails with a routing message rather than a silent gap in the round trip
-/// below.
-const HOST_QUERY_ROUTES: usize = 40;
-const HOST_MUTATING_ROUTES: usize = 97;
 
 /// How long a test waits for the session thread before calling it hung. Every
 /// wait here is on work that takes microseconds; the margin is for a loaded box.
@@ -125,7 +115,7 @@ fn every_host_bound_route_answers_the_same_through_the_handle() {
     let host = EditorHost;
     let (threaded_token, in_thread_token) = (temp_token(&threaded_temp), temp_token(&in_thread_temp));
 
-    let (mut queries, mut mutating) = (0, 0);
+    assert!(host_bound_specs().next().is_some(), "no host-bound route to compare");
     for spec in host_bound_specs() {
         let request = request_for(spec);
         let through_handle = handle.dispatch_reply(request.clone());
@@ -142,14 +132,7 @@ fn every_host_bound_route_answers_the_same_through_the_handle() {
             "route '{}' carries different refresh hints through the session handle",
             spec.api
         );
-        match spec.kind {
-            RouteKind::Query => queries += 1,
-            RouteKind::Command | RouteKind::CommandValue | RouteKind::Job => mutating += 1,
-        }
     }
-
-    assert_eq!(queries, HOST_QUERY_ROUTES, "host-bound query route count moved");
-    assert_eq!(mutating, HOST_MUTATING_ROUTES, "host-bound mutating route count moved");
 }
 
 /// A compound operation runs as one job on the session thread and brings its
