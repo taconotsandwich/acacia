@@ -88,7 +88,7 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
 
 #[cfg(feature = "acacia-input")]
 #[test]
-fn runtime_settings_skip_authoring_consumed_files() {
+fn runtime_settings_skip_authoring_only_files() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
@@ -506,7 +506,7 @@ fn staged_settings_paths(data_dir: &std::path::Path) -> Vec<String> {
 }
 
 /// The runtime manifest, the staged directory and the input validation lookup
-/// read one selection, skip rules included: the authoring-consumed persistence
+/// read one selection, skip rules included: the authoring-only persistence
 /// and testing files, user scope, files that are not `.acaciadata` and settings
 /// whose provider package is not enabled are in none of them.
 #[test]

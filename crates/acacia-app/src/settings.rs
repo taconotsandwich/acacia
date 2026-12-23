@@ -14,11 +14,11 @@ pub use order::{SETTINGS_TABLE_ORDER_KEY, SettingsTableOrderError, settings_tabl
 
 #[cfg(any(feature = "authoring", test))]
 pub use files::decode_authored_settings_table;
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use files::scan_authored_settings_dir;
 pub use files::{SettingsDecodeError, SettingsScope, decode_settings_table};
 #[cfg(feature = "std")]
 pub use files::{SettingsFile, SettingsScanError, scan_settings_dir};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use files::{is_authoring_only_settings, scan_authored_settings_dir};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use load::load_all_authored_settings;
 #[cfg(feature = "std")]

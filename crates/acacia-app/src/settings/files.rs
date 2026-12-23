@@ -100,6 +100,28 @@ impl SettingsScope {
     }
 }
 
+/// The settings files of a runtime scope that only authoring tools read, by
+/// scope and key: the player's `persistence` settings, which a build bakes
+/// into `runtime.bin` and Play's persistence setup reads, and the project's
+/// `testing` settings, which only the test runner reads. No player or Play
+/// world registers a provider for either, and the settings loader refuses a
+/// key without one, so neither may be staged by a build or loaded into a
+/// game's world.
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+const AUTHORING_ONLY_SETTINGS: [(SettingsScope, &str); 2] = [
+    (SettingsScope::Player, "persistence"),
+    (SettingsScope::Project, "testing"),
+];
+
+/// Whether the `key` settings of `scope` are one of the files only
+/// authoring tools read, `AUTHORING_ONLY_SETTINGS`.
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub fn is_authoring_only_settings(scope: SettingsScope, key: &str) -> bool {
+    AUTHORING_ONLY_SETTINGS
+        .iter()
+        .any(|(only_scope, only_key)| *only_scope == scope && *only_key == key)
+}
+
 /// A loaded `.acaciadata` file from a project-owned settings scope.
 #[derive(Debug)]
 #[cfg(feature = "std")]

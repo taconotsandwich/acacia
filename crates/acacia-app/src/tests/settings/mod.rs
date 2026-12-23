@@ -273,6 +273,27 @@ fn scan_authored_settings_dir_reads_source_settings() {
     assert!(scan_settings_dir(dir.path()).is_err());
 }
 
+/// Only the player's persistence settings and the project's testing
+/// settings are authoring-only, each in its own scope alone.
+#[test]
+#[cfg(feature = "std")]
+fn only_authoring_tools_read_the_player_persistence_and_project_testing_settings() {
+    assert!(is_authoring_only_settings(SettingsScope::Player, "persistence"));
+    assert!(is_authoring_only_settings(
+        crate::TestingSettings::SCOPE,
+        crate::TestingSettings::KEY
+    ));
+    for (scope, key) in [
+        (SettingsScope::Project, "persistence"),
+        (SettingsScope::User, "persistence"),
+        (SettingsScope::Player, "testing"),
+        (SettingsScope::Player, "player"),
+        (SettingsScope::Player, "persistence.acaciadata"),
+    ] {
+        assert!(!is_authoring_only_settings(scope, key), "{scope:?} {key}");
+    }
+}
+
 #[test]
 #[cfg(feature = "std")]
 fn scan_settings_dir_rejects_invalid_binary_without_partial_results() {
