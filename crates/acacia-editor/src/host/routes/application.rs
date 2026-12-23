@@ -25,6 +25,7 @@ pub(in crate::host) fn dispatch(
         ApplicationRoute::EditorApplicationEnterPlayMode => play_routes::enter(session, request),
         ApplicationRoute::EditorApplicationPlayPlans => play_routes::plans(session),
         ApplicationRoute::EditorApplicationChoosePlayPlan => play_routes::choose_plan(session, request),
+        ApplicationRoute::EditorApplicationFocusPlayGame => play_routes::focus(session, request),
         ApplicationRoute::EditorApplicationPausePlayMode => play_routes::pause(session),
         ApplicationRoute::EditorApplicationStepFrame => {
             let frames = request

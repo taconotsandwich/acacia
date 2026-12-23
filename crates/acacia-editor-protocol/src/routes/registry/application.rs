@@ -240,6 +240,26 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::PlayState],
         notes: ["The editor keeps the choice for the user and the project, outside acacia.toml."],
     }
+    EDITOR_SESSION_PLAY_FOCUS => EditorApplicationFocusPlayGame {
+        api: "Acacia.Editor.Session.Play.Focus",
+        kind: Command,
+        scope: Session,
+        agent: true,
+        description: "Show a running game of play mode in the Game View and the panels.",
+        arguments: [
+            ("name", "string", true, "The name of the game, from playInstances of the session's snapshot."),
+        ],
+        result: "command result",
+        requirements: [
+            crate::routes::RouteRequirement::RuntimeBackend,
+            crate::routes::RouteRequirement::ActivePlaySession,
+        ],
+        refresh: [crate::routes::RefreshTarget::PlayState, crate::routes::RefreshTarget::World],
+        notes: [
+            "The nodes selected in the game before stay selected where this game holds them too.",
+            "Every route that speaks to the running game speaks to this one from then on.",
+        ],
+    }
     EDITOR_SESSION_PLAY_INSPECT => EditorApplicationPlayInspect {
         api: "Acacia.Editor.Session.Play.Inspect",
         kind: CommandValue,

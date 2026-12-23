@@ -75,9 +75,24 @@ fn match_plan(
 const PLANS: &str = "Acacia.Editor.Session.Play.Plans";
 const CHOOSE: &str = "Acacia.Editor.Session.Play.ChoosePlan";
 const ENTER: &str = "Acacia.Editor.Session.Application.EnterPlayMode";
+const FOCUS: &str = "Acacia.Editor.Session.Play.Focus";
+const SNAPSHOT: &str = "Acacia.Editor.Session.Snapshot";
 
-/// A project whose plan "solo" starts one game, "one", and which enables the
-/// package of the presets.
+/// A plan of a client, a server without a window and a bot that waits for an
+/// address nothing publishes.
+const DUEL: &str = "
+[[plans.duel.instance]]
+name = \"red\"
+[[plans.duel.instance]]
+name = \"referee\"
+role = \"server\"
+[[plans.duel.instance]]
+name = \"bot\"
+launch = { \"net.connect\" = \"{referee:net.address}\" }
+";
+
+/// A project whose plan "solo" starts one game, "one", whose plan "duel" is
+/// [`DUEL`], and which enables the package of the presets.
 fn project() -> (tempfile::TempDir, EditorFixture) {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
@@ -88,6 +103,7 @@ fn project() -> (tempfile::TempDir, EditorFixture) {
     let text = std::fs::read(&manifest).unwrap();
     let mut text = engine_packages_manifest_bytes(&project_dir, &text, &[MATCH.package.to_owned()]).unwrap();
     text.extend(b"\n[[plans.solo.instance]]\nname = \"one\"\n");
+    text.extend(DUEL.as_bytes());
     std::fs::write(&manifest, text).unwrap();
     (temp, EditorFixture::with_session(session))
 }
@@ -118,6 +134,7 @@ fn the_plans_route_lists_every_plan_with_its_source_and_numbers() {
         plans(&mut host),
         serde_json::json!([
             { "name": "Client", "source": "editor", "package": null, "chosen": true, "counts": null },
+            { "name": "duel", "source": "project", "package": null, "chosen": false, "counts": null },
             { "name": "solo", "source": "project", "package": null, "chosen": false, "counts": null },
             {
                 "name": "match",
@@ -148,8 +165,8 @@ fn the_choose_route_sets_the_plan_and_its_numbers() {
     assert!(chosen.is_success(), "{chosen:?}");
     let listed = plans(&mut host);
     assert_eq!(listed[0]["chosen"], false);
-    assert_eq!(listed[2]["chosen"], true);
-    let value = |kind: &str| listed[2]["counts"][kind]["value"].clone();
+    assert_eq!(listed[3]["chosen"], true);
+    let value = |kind: &str| listed[3]["counts"][kind]["value"].clone();
     assert_eq!([value("servers"), value("clients"), value("bots")], [1, 3, 4]);
 }
 
@@ -191,4 +208,84 @@ fn the_enter_route_starts_the_plan_it_names_and_keeps_the_choice() {
     assert!(entered.is_success(), "{entered:?}");
     assert_eq!(host.session.play_instances()[0].name, "one");
     assert_eq!(plans(&mut host)[0]["chosen"], true);
+}
+
+/// What the whole snapshot says of Play.
+fn snapshot(host: &mut EditorFixture) -> serde_json::Value {
+    let response = host.dispatch(EditorHostRequest::new(SNAPSHOT));
+    assert!(response.is_success(), "{response:?}");
+    json(response.value.unwrap())
+}
+
+fn enter_the_duel(host: &mut EditorFixture) {
+    let entered = host.dispatch(EditorHostRequest::new(ENTER).with_argument("plan", "duel".into()));
+    assert!(entered.is_success(), "{entered:?}");
+}
+
+fn focus(host: &mut EditorFixture, name: &str) -> EditorHostResponse {
+    host.dispatch(EditorHostRequest::new(FOCUS).with_argument("name", name.into()))
+}
+
+#[test]
+fn the_snapshot_lists_the_games_of_play_and_the_one_the_panels_show() {
+    let (_temp, mut host) = project();
+    let outside = snapshot(&mut host);
+    assert_eq!(
+        (&outside["playInstances"], &outside["playFocus"]),
+        (&serde_json::json!([]), &serde_json::Value::Null)
+    );
+
+    enter_the_duel(&mut host);
+
+    let playing = snapshot(&mut host);
+    assert_eq!(playing["playFocus"], 0);
+    assert_eq!(
+        playing["playInstances"],
+        serde_json::json!([
+            { "name": "red", "role": "client", "state": "Playing", "frame": 0, "view": "window", "waitsFor": [] },
+            {
+                "name": "referee",
+                "role": "server",
+                "state": "Playing",
+                "frame": 0,
+                "view": "headless",
+                "waitsFor": [],
+            },
+            {
+                "name": "bot",
+                "role": "client",
+                "state": "Starting",
+                "frame": 0,
+                "view": "window",
+                "waitsFor": [{ "instance": "referee", "key": "net.address" }],
+            },
+        ])
+    );
+}
+
+#[test]
+fn the_focus_route_shows_the_game_it_names() {
+    let (_temp, mut host) = project();
+    enter_the_duel(&mut host);
+
+    let focused = focus(&mut host, "referee");
+
+    assert!(focused.is_success(), "{focused:?}");
+    assert_eq!(snapshot(&mut host)["playFocus"], 1);
+}
+
+#[test]
+fn the_focus_route_refuses_what_it_cannot_show() {
+    let (_temp, mut host) = project();
+    let kind = |response: EditorHostResponse| response.error.unwrap().kind;
+    assert_eq!(kind(focus(&mut host, "red")), EditorHostErrorKind::State);
+    enter_the_duel(&mut host);
+
+    let unnamed = host.dispatch(EditorHostRequest::new(FOCUS));
+
+    assert_eq!(kind(unnamed), EditorHostErrorKind::InvalidArguments);
+    for name in ["blue", "bot"] {
+        assert_eq!(kind(focus(&mut host, name)), EditorHostErrorKind::State);
+    }
+    assert_eq!(snapshot(&mut host)["playFocus"], 0);
 }

@@ -130,6 +130,8 @@ pub enum SessionPlayError {
     CannotStep,
     #[error("Play has no running game at index {0}.")]
     NoRunningInstance(usize),
+    #[error("Play has no running game '{game}'; the games that run are: {}", running.join(", "))]
+    NoRunningGame { game: String, running: Vec<String> },
     /// Some of the games of Play failed. The others did what was asked.
     #[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))]
     InstancesFailed(Vec<PlayInstanceError>),

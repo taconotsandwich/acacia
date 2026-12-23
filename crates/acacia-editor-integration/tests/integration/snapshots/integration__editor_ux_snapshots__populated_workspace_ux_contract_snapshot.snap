@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-editor-integration/tests/integration/editor_ux_snapshots.rs
-assertion_line: 28
 expression: value
 ---
 {
@@ -577,6 +576,8 @@ expression: value
           "siblingIndex": 1
         }
       ],
+      "playFocus": null,
+      "playInstances": [],
       "projectName": "ux-product-game",
       "projectPath": "$PROJECT",
       "redoLabel": "",

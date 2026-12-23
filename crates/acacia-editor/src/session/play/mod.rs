@@ -68,6 +68,24 @@ pub struct PlayInstanceStatus {
     pub waits_for: Vec<PlayAwaitedValue>,
 }
 
+impl PlayInstanceStatus {
+    /// Whether the game shows frames in the Game View and hears its input.
+    pub fn has_window(&self) -> bool {
+        self.view == InstanceView::Window
+    }
+
+    /// Whether the game waits for another before it starts.
+    pub fn is_waiting(&self) -> bool {
+        !self.waits_for.is_empty()
+    }
+
+    /// Whether the game runs, held still by a pause included, so it can have
+    /// the focus.
+    pub fn is_running(&self) -> bool {
+        matches!(self.state, PlaySessionState::Playing | PlaySessionState::Paused)
+    }
+}
+
 /// A value one game of Play waits for until another publishes it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PlayAwaitedValue {

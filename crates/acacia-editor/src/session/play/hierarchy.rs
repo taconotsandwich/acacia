@@ -1,8 +1,10 @@
+use std::sync::Arc;
+
 use uuid::Uuid;
 
 use super::instance::PlayInstance;
 use crate::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
-use crate::state::ConsoleEntry;
+use crate::state::{ConsoleEntry, Node};
 
 impl PlayInstance {
     pub(super) fn delete_nodes(&mut self, ids: &[Uuid]) -> Result<(), String> {
@@ -70,14 +72,20 @@ impl EditorSession {
         }
     }
 
-    fn play_hierarchy_applied(&mut self, message: &str, selected: &[String]) -> EditorCommandResult {
-        let running = match self.play.focused_mut().refresh_world() {
+    /// The nodes of the focused game, read from it now. A game that does not
+    /// answer has none, and the Console says why.
+    pub(super) fn read_running_nodes(&mut self) -> Arc<Vec<Node>> {
+        match self.play.focused_mut().refresh_world() {
             Ok(_) => self.play.focused().live_nodes().unwrap_or_default(),
             Err(error) => {
                 self.push_console_entry(ConsoleEntry::warn(error.to_string(), "play"));
                 Default::default()
             }
-        };
+        }
+    }
+
+    fn play_hierarchy_applied(&mut self, message: &str, selected: &[String]) -> EditorCommandResult {
+        let running = self.read_running_nodes();
         self.workspace.state.set_running_node_selection(selected, &running);
         self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(message, "world nodes", hierarchy_refresh())

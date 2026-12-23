@@ -42,6 +42,8 @@ pub(super) struct Game {
     pub(super) presents: bool,
     pub(super) headless: bool,
     pub(super) role: RuntimeRole,
+    /// The nodes the game's world holds beside its own one.
+    pub(super) holds: Vec<Uuid>,
     /// The launch values the plan gives the game.
     pub(super) launch_values: Vec<PlayLaunchValue>,
     /// How the game reloads its scripts, when it has any.
@@ -82,6 +84,14 @@ impl Game {
     pub(super) fn refusing(call: &'static str) -> Self {
         Self {
             refuses: vec![call],
+            ..Self::default()
+        }
+    }
+
+    /// A game whose world holds `nodes` too.
+    pub(super) fn holding(nodes: impl IntoIterator<Item = Uuid>) -> Self {
+        Self {
+            holds: nodes.into_iter().collect(),
             ..Self::default()
         }
     }
@@ -458,9 +468,15 @@ impl Play {
             .instances()
             .iter()
             .enumerate()
-            .map(|(index, instance)| GameStart {
-                instance: instance.clone(),
-                world: Arc::new(world(index)),
+            .map(|(index, instance)| {
+                let mut world = world(index);
+                world
+                    .nodes
+                    .extend(self.stage().games[index].holds.iter().map(|id| node(*id, "Held")));
+                GameStart {
+                    instance: instance.clone(),
+                    world: Arc::new(world),
+                }
             })
             .collect();
         self.session.enter_games(games).map(|_| ())
@@ -574,12 +590,14 @@ pub(super) fn world(index: usize) -> NodeFile {
             format_version: NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
-        nodes: vec![
-            Node::new_with_dimension(running_node(index).to_string(), NAMES[index], NodeDimension::D3)
-                .to_node_data()
-                .unwrap(),
-        ],
+        nodes: vec![node(running_node(index), NAMES[index])],
     }
+}
+
+fn node(id: Uuid, name: &str) -> NodeData {
+    Node::new_with_dimension(id.to_string(), name, NodeDimension::D3)
+        .to_node_data()
+        .unwrap()
 }
 
 /// An imported asset the game at `index` does not decode.

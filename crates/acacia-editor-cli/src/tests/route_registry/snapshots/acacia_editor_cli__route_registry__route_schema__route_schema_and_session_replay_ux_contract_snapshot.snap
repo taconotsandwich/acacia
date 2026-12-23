@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 264,
-  "registeredRouteCount": 264,
+  "describedRouteCount": 265,
+  "registeredRouteCount": 265,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -356,6 +356,27 @@ expression: value
         "play-state"
       ],
       "requirements": [],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Play.Focus",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "play-state",
+        "world"
+      ],
+      "requirements": [
+        "runtime-backend",
+        "active-play-session"
+      ],
       "result": "command result",
       "scope": "session"
     },

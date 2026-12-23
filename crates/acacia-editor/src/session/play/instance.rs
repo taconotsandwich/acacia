@@ -314,6 +314,19 @@ impl PlayInstance {
         Ok(())
     }
 
+    /// Have a paused game draw its world for the Game View that shows it from
+    /// now on. The frame it drew last left its ring when the Game View showed
+    /// it, and a paused game draws no next one.
+    pub(super) fn draw_paused(&mut self, exporter: Option<&dyn FrameSlotExporter>) -> Result<(), SessionPlayError> {
+        let Some(viewport) = self.viewport_sent.filter(|_| self.state == PlaySessionState::Paused) else {
+            return Ok(());
+        };
+        self.present_new_ring(viewport, exporter)
+            .map_err(|error| SessionPlayError::ViewportUpdateFailed(Box::new(error)))?;
+        self.unlink_ring();
+        Ok(())
+    }
+
     /// Hand a session that draws its own frames a new ring of `viewport`'s
     /// size and scale. Its file stays until the caller knows the session
     /// maps it.

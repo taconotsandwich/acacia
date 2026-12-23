@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use acacia_api_desc::DescriptorKey;
 
 use super::tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId};
@@ -242,18 +244,42 @@ impl EditorState {
         self.history.forget_nodes(&self.running_node_ids);
         self.running_node_ids.clear();
         self.clear_stale_inspector_lock();
-        let authored = |id: &String| self.expanded_nodes.iter().any(|node| &node.id == id);
-        if self.selected_node_ids.iter().all(authored)
-            && (self.selected_node_id.is_empty() || authored(&self.selected_node_id))
-        {
+        self.keep_selected(self.selected_in(&self.expanded_nodes));
+    }
+
+    /// Whether the selection or the Inspector lock names a node.
+    pub(crate) fn targets_node(&self) -> bool {
+        let locked = self.inspector_locked_target.as_ref();
+        !self.selected_node_id.is_empty() || locked.is_some_and(|target| !target.node_id.is_empty())
+    }
+
+    /// Forget the nodes `world`, the running world the panels show from now
+    /// on, does not hold: they leave the selection, the Inspector lock and,
+    /// when only a running game held them, the selections the history
+    /// restores.
+    pub(crate) fn keep_selection_in(&mut self, world: &[Node]) {
+        let held: HashSet<&str> = world.iter().map(|node| node.id.as_str()).collect();
+        let is_gone = |id: &str| !held.contains(id);
+        let gone = self.running_node_ids.iter().filter(|id| is_gone(id)).cloned().collect();
+        self.history.forget_nodes(&gone);
+        self.running_node_ids.retain(|id| !gone.contains(id));
+        self.inspector_locked_target
+            .take_if(|target| !target.node_id.is_empty() && is_gone(&target.node_id));
+        self.keep_selected(self.selected_in(world));
+    }
+
+    /// The selected nodes `world` holds, in their order.
+    fn selected_in(&self, world: &[Node]) -> Vec<String> {
+        let held = |id: &&String| world.iter().any(|node| node.id == **id);
+        self.selected_node_ids.iter().filter(held).cloned().collect()
+    }
+
+    /// Leave `kept` of the selected nodes selected, the first of them as the
+    /// active one once a node left the selection.
+    fn keep_selected(&mut self, kept: Vec<String>) {
+        if kept.len() == self.selected_node_ids.len() {
             return;
         }
-        let kept: Vec<String> = self
-            .selected_node_ids
-            .iter()
-            .filter(|id| authored(id))
-            .cloned()
-            .collect();
         self.selected_node_id = kept.first().cloned().unwrap_or_default();
         self.selected_node_ids = kept;
         if self.selected_node_id.is_empty() {

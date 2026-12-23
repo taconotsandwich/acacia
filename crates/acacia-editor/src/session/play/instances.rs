@@ -183,8 +183,29 @@ impl PlayDomain {
         if started { self.send_viewport() } else { Vec::new() }
     }
 
+    /// The index of the running game `name`.
+    pub(super) fn running_game(&self, name: &str) -> Result<usize, SessionPlayError> {
+        if !self.session_state.is_active() {
+            return Err(SessionPlayError::NoActiveSession);
+        }
+        let running = |game: &&PlayInstance| game.is_running();
+        self.instances
+            .iter()
+            .position(|game| game.name() == name && running(&game))
+            .ok_or_else(|| SessionPlayError::NoRunningGame {
+                game: name.to_owned(),
+                running: self
+                    .instances
+                    .iter()
+                    .filter(running)
+                    .map(|game| game.name().to_owned())
+                    .collect(),
+            })
+    }
+
     /// Give the running game `index` the focus. The game before it lets go
-    /// of every key and button, as nothing more reaches it that would.
+    /// of every key and button and ends the text it composes, as nothing more
+    /// reaches it that would.
     pub(super) fn focus(&mut self, index: usize) -> Result<(), SessionPlayError> {
         if !self.instances.get(index).is_some_and(PlayInstance::is_running) {
             return Err(SessionPlayError::NoRunningInstance(index));
@@ -200,6 +221,15 @@ impl PlayDomain {
         let mut failures = self.each(PlayInstance::is_running, |_, game, _| game.release_held_input());
         self.move_focus(index);
         failures.extend(self.send_viewport());
+        failures.extend(self.each(
+            |_| true,
+            |game_index, game, game_view| {
+                if game_index != index {
+                    return Ok(());
+                }
+                game.draw_paused(game_view.frame_exporter.as_deref())
+            },
+        ));
         failures
     }
 
