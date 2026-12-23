@@ -153,7 +153,10 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 }
             }
             CoreCommand::ReparentKeepingWorldPose { child, parent } => {
-                settle(&mut first_error, super::reparent_keeping_world_pose(world, child, parent));
+                settle(
+                    &mut first_error,
+                    super::reparent_keeping_world_pose(world, child, parent),
+                );
             }
             #[cfg(feature = "managed")]
             CoreCommand::InsertComponentById { entity, value } => {

@@ -22,8 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 - Owns node instance expansion (`expand_all_instances`, overrides, and the
   script and component node references inside expanded subtrees),
   `NodePlugin`, `LoadedNodeRegistry`, `load_registered_node_file`,
-  `NodeLoadOperation`, `load_node_async`, `unload_node` and
-  `ScenePreparers`.
+  `NodeLoadOperation`, `load_node_async`, `unload_node` and `ScenePreparers`.
 - With `authoring`: `parse_node_file`, `save_node`, `three_way_merge`,
   `canonicalize_node_components`, `LazyNodeFile`.
 
@@ -137,9 +136,8 @@ decodes each component through the registry, and runs the
 
 - `src/tests/`: per-module tests, with `proptest` load tests and
   dimension-gated save, load and instance fixtures.
-- `tests/integration/main.rs`: dimension boundaries; phase gating and 2D
-  nodes with `authoring`; `rust_scripting_boundary` with `scripting` and
-  `dimension-2d`.
+- `tests/integration/main.rs`: dimension boundaries; phase gating and 2D nodes with
+  `authoring`; `rust_scripting_boundary` with `scripting` and `dimension-2d`.
 - `quality.node-component-diagnostics` runs `node_component_diagnostics.rs`
   against `tests/fixtures/node_component/` with `trybuild`.
 - `breadth.acacia-node` (`authoring`); `isolation.{node-featureless-tests,node-scripting-only-tests,node-file-users-unified-check}`; `net.{node-spawn,native-node-spawn}`.

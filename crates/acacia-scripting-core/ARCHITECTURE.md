@@ -63,9 +63,8 @@ Package: `acacia-core`. Zone: runtime.
 3. The driver calls `flush_core_commands`; any `SetActive` fires
    `register_activity_observer` observers in the same drain. A command that
    fails as it applies goes to the enclosing `CommandStatusScope`, or to the
-   log when there is none.
-   `bail_if_managed_dispatch_failed` turns engine-access fatals into
-   poison and a native panic.
+   log when there is none. `bail_if_managed_dispatch_failed` turns
+   engine-access fatals into poison and a native panic.
 4. Control events go through `dispatch_controls`, or
    `dispatch_or_defer_controls` while a dispatch is running. Despawns run
    `fire_entity_script_teardown` via `install_script_teardown_observer` in
@@ -133,14 +132,12 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules (`node_guard.rs` supplies test
-  `NodeGuardHooks`); `benches/script_command_queue.rs` measures queue
-  allocation. Steps: `breadth.acacia-scripting-core` (with `managed`, `dimension-2d`,
-  `dimension-3d`), `isolation.engine-no-std-aarch64-check`,
-  `isolation.scripting-core-default-lint`,
-  `net.script-commands-native`, `net.script-commands-managed`,
-  `net.managed-storage-release`, `net.script-dispatch`,
-  `net.script-rpc-registry`, `formal.reachability.scripting-command-queue`.
+- `src/tests/` mirrors the modules (`node_guard.rs` supplies test `NodeGuardHooks`);
+  `benches/script_command_queue.rs` measures queue allocation. Steps:
+  `breadth.acacia-scripting-core` (with `managed`, `dimension-2d`, `dimension-3d`),
+  `isolation.engine-no-std-aarch64-check`, `isolation.scripting-core-default-lint`,
+  `net.script-commands-native`, `net.script-commands-managed`, `net.managed-storage-release`,
+  `net.script-dispatch`, `net.script-rpc-registry`, `formal.reachability.scripting-command-queue`.
 
 ## Entry points
 
