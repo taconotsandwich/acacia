@@ -5,8 +5,8 @@ use acacia_window::{WindowCommand, WindowId};
 
 use super::{
     FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, present_mode_from_u8,
-    present_mode_to_u8, update_state_and_queue_by_id, window_mode_from_u8, window_mode_to_u8, window_theme_from_u8,
-    window_theme_to_u8, with_window_state_by_id,
+    present_mode_to_u8, window_mode_from_u8, window_mode_to_u8, window_theme_from_u8, window_theme_to_u8,
+    with_window_state_by_id, write_window_command,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -29,26 +29,14 @@ pub extern "C" fn acacia_window_get_height_by_id(window_id: u64) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_set_size_by_id(window_id: u64, width: i32, height: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if width <= 0 || height <= 0 {
-            set_last_error("window size must be greater than zero");
-            return StatusCode::InvalidArgument;
-        }
-
-        let width = width as u32;
-        let height = height as u32;
-        update_state_and_queue_by_id(
-            window_id,
-            |state| {
-                state.width = width;
-                state.height = height;
-                state.resized = true;
-            },
-            WindowCommand::SetSize {
-                id: WindowId(window_id),
-                width,
-                height,
-            },
-        )
+        // A negative side is as empty as a zero one, and the engine refuses both.
+        let width = u32::try_from(width).unwrap_or(0);
+        let height = u32::try_from(height).unwrap_or(0);
+        write_window_command(WindowCommand::SetSize {
+            id: WindowId(window_id),
+            width,
+            height,
+        })
     })
 }
 
@@ -97,19 +85,10 @@ pub unsafe extern "C" fn acacia_window_set_title_by_id(window_id: u64, ptr: *con
             Ok(value) => value.to_owned(),
             Err(err) => return report("ptr", err),
         };
-        if title.trim().is_empty() {
-            set_last_error("window title must not be empty");
-            return StatusCode::InvalidArgument;
-        }
-        let command_title = title.clone();
-        update_state_and_queue_by_id(
-            window_id,
-            |state| state.title = title.clone(),
-            WindowCommand::SetTitle {
-                id: WindowId(window_id),
-                title: command_title,
-            },
-        )
+        write_window_command(WindowCommand::SetTitle {
+            id: WindowId(window_id),
+            title,
+        })
     })
 }
 
@@ -176,14 +155,10 @@ pub extern "C" fn acacia_window_set_mode_by_id(window_id: u64, mode: u8) -> Stat
             return StatusCode::InvalidArgument;
         };
 
-        update_state_and_queue_by_id(
-            window_id,
-            |state| state.fullscreen = fullscreen,
-            WindowCommand::SetFullscreen {
-                id: WindowId(window_id),
-                mode: fullscreen,
-            },
-        )
+        write_window_command(WindowCommand::SetFullscreen {
+            id: WindowId(window_id),
+            mode: fullscreen,
+        })
     })
 }
 
@@ -203,14 +178,10 @@ pub extern "C" fn acacia_window_set_resizable_by_id(window_id: u64, resizable: u
             Ok(value) => value,
             Err(status) => return status,
         };
-        update_state_and_queue_by_id(
-            window_id,
-            |state| state.resizable = resizable,
-            WindowCommand::SetResizable {
-                id: WindowId(window_id),
-                resizable,
-            },
-        )
+        write_window_command(WindowCommand::SetResizable {
+            id: WindowId(window_id),
+            resizable,
+        })
     })
 }
 
@@ -230,14 +201,10 @@ pub extern "C" fn acacia_window_set_present_mode_by_id(window_id: u64, mode: u8)
             set_last_error("invalid present mode");
             return StatusCode::InvalidArgument;
         };
-        update_state_and_queue_by_id(
-            window_id,
-            |state| state.present_mode = mode,
-            WindowCommand::SetPresentMode {
-                id: WindowId(window_id),
-                mode,
-            },
-        )
+        write_window_command(WindowCommand::SetPresentMode {
+            id: WindowId(window_id),
+            mode,
+        })
     })
 }
 
@@ -257,14 +224,10 @@ pub extern "C" fn acacia_window_set_cursor_visible_by_id(window_id: u64, visible
             Ok(value) => value,
             Err(status) => return status,
         };
-        update_state_and_queue_by_id(
-            window_id,
-            |_| {},
-            WindowCommand::SetCursorVisible {
-                id: WindowId(window_id),
-                visible,
-            },
-        )
+        write_window_command(WindowCommand::SetCursorVisible {
+            id: WindowId(window_id),
+            visible,
+        })
     })
 }
 
@@ -285,14 +248,10 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
             return StatusCode::InvalidArgument;
         };
 
-        update_state_and_queue_by_id(
-            window_id,
-            |_| {},
-            WindowCommand::SetCursorGrab {
-                id: WindowId(window_id),
-                mode: cursor_lock,
-            },
-        )
+        write_window_command(WindowCommand::SetCursorGrab {
+            id: WindowId(window_id),
+            mode: cursor_lock,
+        })
     })
 }
 
@@ -300,13 +259,9 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        update_state_and_queue_by_id(
-            window_id,
-            |state| state.close_requested = true,
-            WindowCommand::RequestClose {
-                id: WindowId(window_id),
-            },
-        )
+        write_window_command(WindowCommand::RequestClose {
+            id: WindowId(window_id),
+        })
     })
 }
 
@@ -326,13 +281,9 @@ pub extern "C" fn acacia_window_set_theme_by_id(window_id: u64, theme: u8) -> St
             set_last_error("invalid window theme");
             return StatusCode::InvalidArgument;
         };
-        update_state_and_queue_by_id(
-            window_id,
-            |state| state.theme = theme,
-            WindowCommand::SetTheme {
-                id: WindowId(window_id),
-                theme,
-            },
-        )
+        write_window_command(WindowCommand::SetTheme {
+            id: WindowId(window_id),
+            theme,
+        })
     })
 }

@@ -109,6 +109,35 @@ pub enum WindowCommand {
     },
 }
 
+impl WindowCommand {
+    /// The window the command is for.
+    pub fn id(&self) -> WindowId {
+        match self {
+            Self::Create { id, .. }
+            | Self::SetTitle { id, .. }
+            | Self::SetSize { id, .. }
+            | Self::SetMinSize { id, .. }
+            | Self::SetMaximized { id, .. }
+            | Self::SetDocumentEdited { id, .. }
+            | Self::SetFullscreen { id, .. }
+            | Self::SetResizable { id, .. }
+            | Self::SetPresentMode { id, .. }
+            | Self::SetCursorVisible { id, .. }
+            | Self::SetCursorGrab { id, .. }
+            | Self::SetCursorIcon { id, .. }
+            | Self::SetCursorImage { id, .. }
+            | Self::SetTextInputEnabled { id, .. }
+            | Self::SetTextInputPurpose { id, .. }
+            | Self::SetImeCandidateArea { id, .. }
+            | Self::ReadClipboardText { id, .. }
+            | Self::WriteClipboardText { id, .. }
+            | Self::RequestClose { id }
+            | Self::Focus { id }
+            | Self::SetTheme { id, .. } => *id,
+        }
+    }
+}
+
 /// Queue for window commands (written by gameplay, consumed by backend).
 #[derive(Default)]
 pub struct WindowCommands {

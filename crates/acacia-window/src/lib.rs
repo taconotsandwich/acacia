@@ -20,6 +20,7 @@ mod player;
 mod preparation;
 mod text;
 mod text_claims;
+mod writes;
 
 #[cfg(feature = "input-injection")]
 pub mod injection;
@@ -56,6 +57,7 @@ pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use text::{WindowComposition, WindowTextEvent};
 pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, TextInputPurpose, claim_text_input};
+pub use writes::WindowError;
 
 // Demonstrator for the workspace-wide `server` Cargo feature. A server
 // build leaves acacia-window out and elides the windowing surface

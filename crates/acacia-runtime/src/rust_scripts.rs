@@ -487,6 +487,16 @@ mod wiring {
         // Input state, when the input package is in the graph.
         #[cfg(feature = "acacia-input")]
         resources.register::<acacia_input::Input>();
+        // What a Rust script's `Window` reads and writes: the window list, the
+        // main window's state, the queue the backend drains, and what the
+        // pointer can do.
+        #[cfg(feature = "acacia-window")]
+        {
+            resources.register::<acacia_window::Windows>();
+            resources.register::<acacia_window::WindowState>();
+            resources.register::<acacia_window::WindowCommands>();
+            resources.register::<acacia_window::PointerCapabilities>();
+        }
         #[cfg(feature = "acacia-audio")]
         {
             resources.register::<acacia_audio::Audio>();

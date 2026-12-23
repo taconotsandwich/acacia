@@ -116,6 +116,30 @@ fn compute_scripts_reach_the_compute_resources_by_their_bare_type_names() {
     }
 }
 
+/// A Rust script's `Window` reaches the window list, the main window's state,
+/// the command queue and the pointer capabilities, each by its bare type name.
+#[cfg(feature = "acacia-window")]
+#[test]
+fn window_scripts_reach_the_window_resources_by_their_bare_type_names() {
+    let resources = super::wiring::build_resource_access_registry();
+    let expected = [
+        ("Windows", TypeId::of::<acacia_window::Windows>()),
+        ("WindowState", TypeId::of::<acacia_window::WindowState>()),
+        ("WindowCommands", TypeId::of::<acacia_window::WindowCommands>()),
+        (
+            "PointerCapabilities",
+            TypeId::of::<acacia_window::PointerCapabilities>(),
+        ),
+    ];
+    for (name, type_id) in expected {
+        assert_eq!(
+            resources.resolve(name).map(|accessor| accessor.type_id()),
+            Some(type_id),
+            "{name}"
+        );
+    }
+}
+
 /// `Terrain3D::release_tile` reaches the terrain render plugin's GPU release
 /// queue by its bare type name.
 #[cfg(feature = "acacia-terrain3d")]

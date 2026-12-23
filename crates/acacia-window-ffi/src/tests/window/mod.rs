@@ -8,8 +8,8 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_window::{
-    CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowSafeArea,
-    WindowState, WindowTheme, Windows,
+    CursorIcon, PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowId,
+    WindowSafeArea, WindowState, WindowTheme, Windows,
 };
 
 fn setup_world() -> World {
@@ -319,6 +319,22 @@ fn invalid_window_values_return_errors() {
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "ptr: null pointer with length 4");
+    let mut window_id = 0_u64;
+    assert_eq!(
+        create(blank, &tool_descriptor(), Out::from(&mut window_id)),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "window title must not be empty");
+    let flat = FfiWindowDescriptor {
+        height: 0,
+        ..tool_descriptor()
+    };
+    assert_eq!(
+        create(b"Tool", &flat, Out::from(&mut window_id)),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "window size must be greater than zero");
+    assert_eq!(window_id, 0);
 }
 
 #[test]

@@ -171,6 +171,7 @@ fn window_package_owns_continuous_hosting_without_ui() {
             "acacia-window",
             "acacia-window-editor",
             "acacia-window-ffi",
+            "acacia-window-script",
             "acacia-winit"
         ]
     );

@@ -11027,6 +11027,7 @@ acacia-water	Acacia.Engine	struct	WaterSurface			script
 acacia-water	Acacia.Engine	variant	WaterKind	Lake	unit	script
 acacia-water	Acacia.Engine	variant	WaterKind	Ocean	unit	script
 acacia-window	Acacia.Engine	const	WindowId	PRIMARY		script
+acacia-window	Acacia.Engine	data_enum	WindowError			script
 acacia-window	Acacia.Engine	enum	WindowTheme			script
 acacia-window	Acacia.Engine	field	WindowDescriptor	always_on_top		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	click_through		script
@@ -11045,9 +11046,50 @@ acacia-window	Acacia.Engine	field	WindowDescriptor	width		script
 acacia-window	Acacia.Engine	method	WindowId	is_primary	self	script
 acacia-window	Acacia.Engine	struct	WindowDescriptor		pub_fields=title,width,height,resizable,transparent,decorations,click_through,fit_primary_monitor,always_on_top,fullscreen,present_mode,cursor_visible,cursor_grab,theme	script
 acacia-window	Acacia.Engine	struct	WindowId			script
+acacia-window	Acacia.Engine	variant	WindowError	EmptySize	unit	script
+acacia-window	Acacia.Engine	variant	WindowError	EmptyTitle	unit	script
+acacia-window	Acacia.Engine	variant	WindowError	MissingResource	data	script
+acacia-window	Acacia.Engine	variant	WindowError	UnknownWindow	data	script
+acacia-window	Acacia.Engine	variant	WindowError	UnsupportedPointer	data	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Dark	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Light	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	System	unit	script
+acacia-window-script	Acacia.Engine	method	Window	all	ctx	script
+acacia-window-script	Acacia.Engine	method	Window	aspect_ratio	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	close_requested	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	create	ctx|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	cursor_lock_mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	cursor_visible	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	focused	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	height	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	id	self	script
+acacia-window-script	Acacia.Engine	method	Window	is_primary	self	script
+acacia-window-script	Acacia.Engine	method	Window	logical_size	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	main	assoc	script
+acacia-window-script	Acacia.Engine	method	Window	minimized	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	present_mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	presentation_wait_seconds	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	request_close	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	resizable	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	resized_this_frame	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	scale_factor	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_cursor_lock_mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_cursor_visible	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_height	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_present_mode	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_resizable	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_size	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_theme	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_title	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_width	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	size	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	theme	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	title	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	try_get	ctx|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	width	self|fallible	script
+acacia-window-script	Acacia.Engine	struct	Window			script
 acacia-zone	Acacia.Engine	attribute		zone_field	derive_helper	script
 acacia-zone	Acacia.Engine	attribute		zone_override	derive_helper	script
 acacia-zone	Acacia.Engine	const	ZoneLayerMask	ALL		script

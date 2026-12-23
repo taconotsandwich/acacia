@@ -4,9 +4,8 @@ use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
-use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowId, WindowState, WindowTheme, Windows,
-};
+use acacia_window::engine::{check_window_command_values, read_window_state, write_window};
+use acacia_window::{WindowCommand, WindowCommands, WindowError, WindowId, WindowState, WindowTheme, Windows};
 
 pub const FFI_ERROR_BOOL: u8 = 255;
 pub const FFI_ERROR_ENUM: u8 = 255;
@@ -22,31 +21,21 @@ pub fn ensure_window_resources(world: &mut World) {
             .unwrap_or_default();
         world.insert_resource(Windows::from_primary(primary));
     }
+    if world.get_resource::<WindowCommands>().is_none() {
+        world.insert_resource(WindowCommands::default());
+    }
 }
 
+/// Read window `id` as the engine reads it for a script, through
+/// `acacia_window::engine::read_window_state`.
 pub fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F) -> Option<T> {
     read_world(|world| {
-        let id = WindowId(id);
-        if let Some(windows) = world.get_resource::<Windows>() {
-            if let Some(state) = windows.get(id) {
-                return Some(f(state));
-            }
-            if id == windows.primary {
-                if let Some(state) = world.get_resource::<WindowState>() {
-                    return Some(f(&state));
-                }
-                return Some(f(&WindowState::default()));
-            }
-            return None;
-        }
-        if id == PRIMARY_WINDOW_ID {
-            match world.get_resource::<WindowState>() {
-                Some(state) => Some(f(&state)),
-                _ => Some(f(&WindowState::default())),
-            }
-        } else {
-            None
-        }
+        read_window_state(
+            world.get_resource::<Windows>().as_deref(),
+            world.get_resource::<WindowState>().as_deref(),
+            WindowId(id),
+            f,
+        )
     })
     .flatten()
     .or_else(|| {
@@ -55,56 +44,36 @@ pub fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F) -> Op
     })
 }
 
-pub fn update_state_and_queue_by_id(
-    id: u64,
-    mut update: impl FnMut(&mut WindowState),
-    command: WindowCommand,
-) -> StatusCode {
+/// Write `command` through `acacia_window::engine::write_window`, after
+/// giving the world the window resources it lacks.
+pub fn write_window_command(command: WindowCommand) -> StatusCode {
+    // A value is judged before the world is, so a bad one is refused even
+    // with no world bound.
+    if let Err(error) = check_window_command_values(&command) {
+        return window_error_status(&error);
+    }
     with_world_mut(|world| {
         ensure_window_resources(world);
-        let id = WindowId(id);
-        let primary = world.resource::<Windows>().primary;
-        if !world.resource::<Windows>().contains(id) {
-            set_last_error("window id not found");
-            return StatusCode::InvalidHandle;
+        match write_window(world, command) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => window_error_status(&error),
         }
-
-        if let Some(operation) = command.pointer_operation() {
-            let capabilities = world
-                .get_resource::<PointerCapabilities>()
-                .map(|value| *value)
-                .unwrap_or_default();
-            if !matches!(operation, acacia_window::PointerOperation::Grab(_))
-                && let Err(error) = capabilities.action(operation)
-            {
-                set_last_error(&error.to_string());
-                return StatusCode::Unsupported;
-            }
-        }
-
-        {
-            let windows = world.resource_mut::<Windows>();
-            if let Some(state) = windows.get_mut(id) {
-                update(state);
-            }
-        }
-
-        if id == primary {
-            update(world.resource_mut::<WindowState>());
-            let primary_state = world.resource::<WindowState>().clone();
-            world.resource_mut::<Windows>().sync_primary_state(&primary_state);
-        }
-
-        if world.get_resource::<WindowCommands>().is_none() {
-            world.insert_resource(WindowCommands::default());
-        }
-        world.resource_mut::<WindowCommands>().queue.push(command);
-        StatusCode::Ok
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
         StatusCode::InternalError
     })
+}
+
+/// Record `error` as the last error and return its status.
+pub fn window_error_status(error: &WindowError) -> StatusCode {
+    set_last_error(&error.to_string());
+    match error {
+        WindowError::UnknownWindow(_) => StatusCode::InvalidHandle,
+        WindowError::EmptyTitle | WindowError::EmptySize => StatusCode::InvalidArgument,
+        WindowError::UnsupportedPointer(_) => StatusCode::Unsupported,
+        _ => StatusCode::InternalError,
+    }
 }
 
 pub fn window_mode_to_u8(mode: WindowMode) -> u8 {

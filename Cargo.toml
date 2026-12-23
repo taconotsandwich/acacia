@@ -294,6 +294,7 @@ members = [
     "crates/acacia-video-ffmpeg",
     "crates/acacia-video-videotoolbox",
     "crates/acacia-window-ffi",
+    "crates/acacia-window-script",
     "crates/acacia-http-server",
     "crates/acacia-http-server-ffi",
     "crates/acacia-http-server-cdylib",

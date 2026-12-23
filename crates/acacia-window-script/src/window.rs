@@ -1,0 +1,314 @@
+use acacia_app::{PresentMode, WindowMode};
+use acacia_core::CursorLockMode;
+use acacia_script_host::ctx::ScriptCtx;
+use acacia_window::engine::{
+    CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_window_command_queue,
+    apply_window_command_state, check_create_window, check_window_command, read_window_state, window_ids,
+};
+use acacia_window::{
+    PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowState,
+    WindowTheme, Windows,
+};
+use glam::{UVec2, Vec2};
+
+/// A window of the game, the twin of C# `Window`.
+///
+/// It is a handle to the window by id: each member reads or writes the window
+/// through the script context. Reads see the window as the game does this
+/// frame. A write is checked, shows in what the rest of the frame reads, and
+/// reaches the platform after the frame, by the path the C ABI's writes take.
+/// A handle can outlive its window: once the window is gone, reads return
+/// `None` and writes [`WindowError::UnknownWindow`].
+///
+/// A script that declares its access declares `Windows` and `WindowState`
+/// to read; to write, it declares them and `WindowCommands` to write and
+/// `PointerCapabilities` to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Window {
+    id: WindowId,
+}
+
+impl Window {
+    /// The game's main window.
+    pub const fn main() -> Self {
+        Self { id: WindowId::PRIMARY }
+    }
+
+    /// Open a window as `descriptor` describes. The game lists it at once,
+    /// and the platform opens it after the frame.
+    pub fn create(ctx: &mut ScriptCtx<'_>, descriptor: &WindowDescriptor) -> Result<Self, WindowError> {
+        let capabilities = pointer_capabilities(ctx);
+        let descriptor = check_create_window(capabilities, descriptor.clone())?;
+        if ctx.resource::<WindowCommands>().is_none() {
+            return Err(WindowError::MissingResource("WindowCommands"));
+        }
+        let id = {
+            let mut windows = ctx
+                .resource_mut::<Windows>()
+                .ok_or(WindowError::MissingResource("Windows"))?;
+            apply_create_window_state(&mut windows, &descriptor)
+        };
+        let mut commands = ctx
+            .resource_mut::<WindowCommands>()
+            .ok_or(WindowError::MissingResource("WindowCommands"))?;
+        apply_create_window_queue(&mut commands, id, descriptor);
+        Ok(Self { id })
+    }
+
+    /// The window with `id`, or `None` when the game has no such window.
+    pub fn try_get(ctx: &ScriptCtx<'_>, id: WindowId) -> Option<Self> {
+        let window = Self { id };
+        window.read(ctx, |_| ()).map(|()| window)
+    }
+
+    /// Every window the game has, in id order, so the main window first.
+    pub fn all(ctx: &ScriptCtx<'_>) -> Vec<Self> {
+        window_ids(ctx.resource::<Windows>().as_deref())
+            .into_iter()
+            .map(|id| Self { id })
+            .collect()
+    }
+
+    /// The window's id, which stays the same for as long as it is open.
+    pub fn id(&self) -> WindowId {
+        self.id
+    }
+
+    /// Whether this is the main window.
+    pub fn is_primary(&self) -> bool {
+        self.id == WindowId::PRIMARY
+    }
+
+    /// The title the operating system shows for the window.
+    pub fn title(&self, ctx: &ScriptCtx<'_>) -> Option<String> {
+        self.read(ctx, |state| state.title.clone())
+    }
+
+    /// Set the title, which must hold more than whitespace.
+    pub fn set_title(&self, ctx: &mut ScriptCtx<'_>, title: &str) -> Result<(), WindowError> {
+        self.write(
+            ctx,
+            WindowCommand::SetTitle {
+                id: self.id,
+                title: title.to_owned(),
+            },
+        )
+    }
+
+    /// The size of the window's client area in physical pixels.
+    pub fn size(&self, ctx: &ScriptCtx<'_>) -> Option<UVec2> {
+        self.read(ctx, |state| UVec2::new(state.width, state.height))
+    }
+
+    /// Resize the client area to `size` physical pixels, neither of them zero.
+    pub fn set_size(&self, ctx: &mut ScriptCtx<'_>, size: UVec2) -> Result<(), WindowError> {
+        self.write(
+            ctx,
+            WindowCommand::SetSize {
+                id: self.id,
+                width: size.x,
+                height: size.y,
+            },
+        )
+    }
+
+    /// The client area's width in physical pixels.
+    pub fn width(&self, ctx: &ScriptCtx<'_>) -> Option<u32> {
+        self.read(ctx, |state| state.width)
+    }
+
+    /// Resize the client area to `width` physical pixels, keeping its height.
+    pub fn set_width(&self, ctx: &mut ScriptCtx<'_>, width: u32) -> Result<(), WindowError> {
+        let height = self.height(ctx).ok_or(WindowError::UnknownWindow(self.id))?;
+        self.set_size(ctx, UVec2::new(width, height))
+    }
+
+    /// The client area's height in physical pixels.
+    pub fn height(&self, ctx: &ScriptCtx<'_>) -> Option<u32> {
+        self.read(ctx, |state| state.height)
+    }
+
+    /// Resize the client area to `height` physical pixels, keeping its width.
+    pub fn set_height(&self, ctx: &mut ScriptCtx<'_>, height: u32) -> Result<(), WindowError> {
+        let width = self.width(ctx).ok_or(WindowError::UnknownWindow(self.id))?;
+        self.set_size(ctx, UVec2::new(width, height))
+    }
+
+    /// The client area's size in logical points: its physical size divided by
+    /// the scale factor, fractions kept.
+    pub fn logical_size(&self, ctx: &ScriptCtx<'_>) -> Option<Vec2> {
+        self.read(ctx, |state| {
+            Vec2::new(
+                (f64::from(state.width) / state.scale_factor) as f32,
+                (f64::from(state.height) / state.scale_factor) as f32,
+            )
+        })
+    }
+
+    /// The client area's width divided by its height.
+    pub fn aspect_ratio(&self, ctx: &ScriptCtx<'_>) -> Option<f32> {
+        self.read(ctx, |state| state.width as f32 / state.height as f32)
+    }
+
+    /// How many physical pixels the platform lays out per logical point.
+    pub fn scale_factor(&self, ctx: &ScriptCtx<'_>) -> Option<f64> {
+        self.read(ctx, |state| state.scale_factor)
+    }
+
+    /// Whether the window has input focus.
+    pub fn focused(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.focused)
+    }
+
+    /// Whether the window is minimized.
+    pub fn minimized(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.minimized)
+    }
+
+    /// Seconds an outstanding frame request has waited to be submitted for
+    /// presentation, zero when none waits. This is not when the display shows
+    /// the frame.
+    pub fn presentation_wait_seconds(&self, ctx: &ScriptCtx<'_>) -> Option<f64> {
+        self.read(ctx, |state| state.presentation_wait_seconds)
+    }
+
+    /// Whether a close has been asked of the window, by the user or by
+    /// [`Self::request_close`].
+    pub fn close_requested(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.close_requested)
+    }
+
+    /// Whether the window's size changed this frame.
+    pub fn resized_this_frame(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.resized)
+    }
+
+    /// Whether the window is windowed or fills its monitor, and how.
+    pub fn mode(&self, ctx: &ScriptCtx<'_>) -> Option<WindowMode> {
+        self.read(ctx, |state| state.fullscreen)
+    }
+
+    /// Show the window windowed or filling its monitor.
+    pub fn set_mode(&self, ctx: &mut ScriptCtx<'_>, mode: WindowMode) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::SetFullscreen { id: self.id, mode })
+    }
+
+    /// Whether the user can resize the window.
+    pub fn resizable(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.resizable)
+    }
+
+    /// Let the user resize the window, or stop them.
+    pub fn set_resizable(&self, ctx: &mut ScriptCtx<'_>, resizable: bool) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::SetResizable { id: self.id, resizable })
+    }
+
+    /// The present mode asked of the window. A surface that lacks it presents
+    /// in the next mode [`PresentMode`] lists for it, and this keeps
+    /// reporting the mode asked for.
+    pub fn present_mode(&self, ctx: &ScriptCtx<'_>) -> Option<PresentMode> {
+        self.read(ctx, |state| state.present_mode)
+    }
+
+    /// Present the window's frames in `mode` from the next frame on.
+    pub fn set_present_mode(&self, ctx: &mut ScriptCtx<'_>, mode: PresentMode) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::SetPresentMode { id: self.id, mode })
+    }
+
+    /// Whether the operating system's cursor shows over the window, as the
+    /// platform last applied it.
+    pub fn cursor_visible(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.cursor_visible)
+    }
+
+    /// Show or hide the cursor over the window. It changes once the platform
+    /// applies it, after the frame.
+    pub fn set_cursor_visible(&self, ctx: &mut ScriptCtx<'_>, visible: bool) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::SetCursorVisible { id: self.id, visible })
+    }
+
+    /// How the window holds the cursor, as the platform last applied it.
+    pub fn cursor_lock_mode(&self, ctx: &ScriptCtx<'_>) -> Option<CursorLockMode> {
+        self.read(ctx, |state| state.cursor_grab)
+    }
+
+    /// Free, lock or confine the cursor. It changes once the platform applies
+    /// it, after the frame; a platform that cannot lock confines instead.
+    pub fn set_cursor_lock_mode(&self, ctx: &mut ScriptCtx<'_>, mode: CursorLockMode) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::SetCursorGrab { id: self.id, mode })
+    }
+
+    /// The window's theme: the one it was given, or under
+    /// [`WindowTheme::System`] the one the platform shows, once it says.
+    pub fn theme(&self, ctx: &ScriptCtx<'_>) -> Option<WindowTheme> {
+        self.read(ctx, |state| state.theme)
+    }
+
+    /// Give the window's frame and system controls `theme`.
+    pub fn set_theme(&self, ctx: &mut ScriptCtx<'_>, theme: WindowTheme) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::SetTheme { id: self.id, theme })
+    }
+
+    /// Ask the window to close. [`Self::close_requested`] reads true from
+    /// now on.
+    pub fn request_close(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), WindowError> {
+        self.write(ctx, WindowCommand::RequestClose { id: self.id })
+    }
+
+    fn read<T>(&self, ctx: &ScriptCtx<'_>, read: impl FnOnce(&WindowState) -> T) -> Option<T> {
+        read_window_state(
+            ctx.resource::<Windows>().as_deref(),
+            ctx.resource::<WindowState>().as_deref(),
+            self.id,
+            read,
+        )
+    }
+
+    /// Check `command` and apply it, one resource at a time as the context
+    /// lends them: to the window's state, which for the primary window is
+    /// its own resource copied into the window list, and then to the queue.
+    fn write(&self, ctx: &mut ScriptCtx<'_>, command: WindowCommand) -> Result<(), WindowError> {
+        let capabilities = pointer_capabilities(ctx);
+        let (command, primary) = {
+            let windows = ctx
+                .resource::<Windows>()
+                .ok_or(WindowError::MissingResource("Windows"))?;
+            (check_window_command(&windows, capabilities, command)?, windows.primary)
+        };
+        if ctx.resource::<WindowCommands>().is_none() {
+            return Err(WindowError::MissingResource("WindowCommands"));
+        }
+        if self.id == primary
+            && let Some(state) = self.apply_to_primary_state(ctx, &command)
+        {
+            if let Some(mut windows) = ctx.resource_mut::<Windows>() {
+                windows.sync_primary_state(&state);
+            }
+        } else if let Some(mut windows) = ctx.resource_mut::<Windows>()
+            && let Some(state) = windows.get_mut(self.id)
+        {
+            apply_window_command_state(state, &command);
+        }
+        let mut commands = ctx
+            .resource_mut::<WindowCommands>()
+            .ok_or(WindowError::MissingResource("WindowCommands"))?;
+        apply_window_command_queue(&mut commands, command);
+        Ok(())
+    }
+
+    fn apply_to_primary_state(&self, ctx: &mut ScriptCtx<'_>, command: &CheckedWindowCommand) -> Option<WindowState> {
+        let mut state = ctx.resource_mut::<WindowState>()?;
+        apply_window_command_state(&mut state, command);
+        Some(state.clone())
+    }
+}
+
+fn pointer_capabilities(ctx: &ScriptCtx<'_>) -> PointerCapabilities {
+    ctx.resource::<PointerCapabilities>()
+        .map(|capabilities| *capabilities)
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+#[path = "tests/window.rs"]
+mod tests;

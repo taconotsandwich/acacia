@@ -1,0 +1,251 @@
+//! What a script reads of a window and the writes it makes to one, checked and
+//! then applied, so the C ABI and the Rust script API take one path.
+
+use acacia_ecs::World;
+
+use crate::{
+    PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, WindowCommand, WindowCommands, WindowDescriptor,
+    WindowId, WindowState, Windows,
+};
+
+/// Why a window refused what a script asked of it.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum WindowError {
+    /// No window has the id, or the window has closed.
+    #[error("window id not found")]
+    UnknownWindow(WindowId),
+    /// The world lacks the named resource, which the window plugin installs.
+    #[error("the world has no {0}, which windows need")]
+    MissingResource(&'static str),
+    /// A title that is empty or only whitespace.
+    #[error("window title must not be empty")]
+    EmptyTitle,
+    /// A width or height of zero.
+    #[error("window size must be greater than zero")]
+    EmptySize,
+    /// The platform's pointer cannot do what the write asks; the message
+    /// names the operation.
+    #[error("{0}")]
+    UnsupportedPointer(String),
+}
+
+/// A write to a window that [`check_window_command`] accepted.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckedWindowCommand(WindowCommand);
+
+impl CheckedWindowCommand {
+    /// The window the write is for.
+    pub fn id(&self) -> WindowId {
+        self.0.id()
+    }
+}
+
+/// A window description that [`check_create_window`] accepted.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckedWindowDescriptor(WindowDescriptor);
+
+/// Read the state of window `id` as the game sees it this frame: its entry in
+/// `windows`, or for the primary window the `primary` mirror, or the default
+/// window in a world that has neither. `None` when the game has no such window.
+pub fn read_window_state<T>(
+    windows: Option<&Windows>,
+    primary: Option<&WindowState>,
+    id: WindowId,
+    read: impl FnOnce(&WindowState) -> T,
+) -> Option<T> {
+    let primary_id = match windows {
+        Some(windows) => {
+            if let Some(state) = windows.get(id) {
+                return Some(read(state));
+            }
+            windows.primary
+        }
+        None => PRIMARY_WINDOW_ID,
+    };
+    if id != primary_id {
+        return None;
+    }
+    Some(match primary {
+        Some(state) => read(state),
+        None => read(&WindowState::default()),
+    })
+}
+
+/// The ids of every window the game has, or only the primary one in a world
+/// without a window list.
+pub fn window_ids(windows: Option<&Windows>) -> Vec<WindowId> {
+    match windows {
+        Some(windows) => windows.ids().collect(),
+        None => vec![PRIMARY_WINDOW_ID],
+    }
+}
+
+/// Check the values `command` writes, which need no window to judge: a
+/// title must hold more than whitespace and a size must not be empty.
+pub fn check_window_command_values(command: &WindowCommand) -> Result<(), WindowError> {
+    match command {
+        WindowCommand::SetTitle { title, .. } => check_title(title),
+        WindowCommand::SetSize { width, height, .. } => check_size(*width, *height),
+        _ => Ok(()),
+    }
+}
+
+/// Check `command`, a write to one of `windows`: its values as
+/// [`check_window_command_values`] does, then that the window exists, and
+/// that a cursor change other than a grab is one `capabilities` can make. A
+/// grab is not refused here: the platform falls back from one it cannot make.
+pub fn check_window_command(
+    windows: &Windows,
+    capabilities: PointerCapabilities,
+    command: WindowCommand,
+) -> Result<CheckedWindowCommand, WindowError> {
+    check_window_command_values(&command)?;
+    let id = command.id();
+    if !windows.contains(id) {
+        return Err(WindowError::UnknownWindow(id));
+    }
+    if let Some(operation) = command.pointer_operation()
+        && !matches!(operation, PointerOperation::Grab(_))
+    {
+        capabilities
+            .action(operation)
+            .map_err(|error| WindowError::UnsupportedPointer(error.to_string()))?;
+    }
+    Ok(CheckedWindowCommand(command))
+}
+
+/// Record what `command` changes in `state`, the window's state as the game
+/// reads it, so the rest of the frame reads the change. A cursor change is not
+/// recorded: it holds once the platform applies it.
+pub fn apply_window_command_state(state: &mut WindowState, command: &CheckedWindowCommand) {
+    match &command.0 {
+        WindowCommand::SetTitle { title, .. } => state.title.clone_from(title),
+        WindowCommand::SetSize { width, height, .. } => {
+            state.width = *width;
+            state.height = *height;
+            state.resized = true;
+        }
+        WindowCommand::SetFullscreen { mode, .. } => state.fullscreen = *mode,
+        WindowCommand::SetResizable { resizable, .. } => state.resizable = *resizable,
+        WindowCommand::SetPresentMode { mode, .. } => state.present_mode = *mode,
+        WindowCommand::SetTheme { theme, .. } => state.theme = *theme,
+        WindowCommand::RequestClose { .. } => state.close_requested = true,
+        _ => {}
+    }
+}
+
+/// Queue `command` for the platform, which carries it out after the frame.
+pub fn apply_window_command_queue(commands: &mut WindowCommands, command: CheckedWindowCommand) {
+    commands.queue.push(command.0);
+}
+
+/// Check the values of `descriptor`, a window to open, which need no world
+/// to judge: its title must hold more than whitespace and its size must not
+/// be empty.
+pub fn check_window_descriptor_values(descriptor: &WindowDescriptor) -> Result<(), WindowError> {
+    check_title(&descriptor.title)?;
+    check_size(descriptor.width, descriptor.height)
+}
+
+/// Check `descriptor`, a window to open: its values as
+/// [`check_window_descriptor_values`] does, then that its cursor is one
+/// `capabilities` can show.
+pub fn check_create_window(
+    capabilities: PointerCapabilities,
+    descriptor: WindowDescriptor,
+) -> Result<CheckedWindowDescriptor, WindowError> {
+    check_window_descriptor_values(&descriptor)?;
+    descriptor
+        .validate_pointer(capabilities)
+        .map_err(|error| WindowError::UnsupportedPointer(error.to_string()))?;
+    Ok(CheckedWindowDescriptor(descriptor))
+}
+
+/// List the window `descriptor` describes in `windows`, under a new id.
+pub fn apply_create_window_state(windows: &mut Windows, descriptor: &CheckedWindowDescriptor) -> WindowId {
+    windows.create(&descriptor.0)
+}
+
+/// Queue the platform to open window `id`, which it does after the frame.
+pub fn apply_create_window_queue(commands: &mut WindowCommands, id: WindowId, descriptor: CheckedWindowDescriptor) {
+    commands.create_for(id, descriptor.0);
+}
+
+/// Check `command` and apply it to `world`: to the window's state, which for
+/// the primary window is its own resource copied into the window list, and
+/// then to the queue. A world without a window list or a queue refuses it.
+pub fn write_window(world: &mut World, command: WindowCommand) -> Result<(), WindowError> {
+    let capabilities = pointer_capabilities(world);
+    let command = {
+        let windows = world
+            .get_resource::<Windows>()
+            .ok_or(WindowError::MissingResource("Windows"))?;
+        check_window_command(&windows, capabilities, command)?
+    };
+    if world.get_resource::<WindowCommands>().is_none() {
+        return Err(WindowError::MissingResource("WindowCommands"));
+    }
+    let id = command.id();
+    let is_primary = id == world.resource::<Windows>().primary;
+    let primary_state = if is_primary {
+        world.get_resource_mut::<WindowState>().map(|state| {
+            apply_window_command_state(state, &command);
+            state.clone()
+        })
+    } else {
+        None
+    };
+    let windows = world.resource_mut::<Windows>();
+    match primary_state {
+        Some(state) => windows.sync_primary_state(&state),
+        None => {
+            if let Some(state) = windows.get_mut(id) {
+                apply_window_command_state(state, &command);
+            }
+        }
+    }
+    apply_window_command_queue(world.resource_mut::<WindowCommands>(), command);
+    Ok(())
+}
+
+/// Check `descriptor` and open the window it describes in `world`: listed at
+/// once, opened by the platform after the frame. A world without a window
+/// list or a queue refuses it.
+pub fn create_window(world: &mut World, descriptor: WindowDescriptor) -> Result<WindowId, WindowError> {
+    let descriptor = check_create_window(pointer_capabilities(world), descriptor)?;
+    if world.get_resource::<WindowCommands>().is_none() {
+        return Err(WindowError::MissingResource("WindowCommands"));
+    }
+    let windows = world
+        .get_resource_mut::<Windows>()
+        .ok_or(WindowError::MissingResource("Windows"))?;
+    let id = apply_create_window_state(windows, &descriptor);
+    apply_create_window_queue(world.resource_mut::<WindowCommands>(), id, descriptor);
+    Ok(id)
+}
+
+fn check_title(title: &str) -> Result<(), WindowError> {
+    if title.trim().is_empty() {
+        return Err(WindowError::EmptyTitle);
+    }
+    Ok(())
+}
+
+fn check_size(width: u32, height: u32) -> Result<(), WindowError> {
+    if width == 0 || height == 0 {
+        return Err(WindowError::EmptySize);
+    }
+    Ok(())
+}
+
+fn pointer_capabilities(world: &World) -> PointerCapabilities {
+    world
+        .get_resource::<PointerCapabilities>()
+        .map(|capabilities| *capabilities)
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+#[path = "tests/writes.rs"]
+mod tests;

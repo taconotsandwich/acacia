@@ -8,13 +8,14 @@ Package: `acacia-window`. Zone: runtime.
 ## Responsibilities
 
 - Exports window creation, listing, getters, setters and close requests.
-  Setters queue a `WindowCommand`; nothing here touches a native window.
+  Each runs the `acacia_window::engine` read or write that a Rust
+  script's `Window` runs; nothing here touches a native window.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `update_state_and_queue_by_id`, `with_window_state_by_id`, `ensure_window_resources`, `u8` encodings |
+| `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `write_window_command` and `with_window_state_by_id` over the engine's `write_window` and `read_window_state`, `window_error_status`, `ensure_window_resources`, `u8` encodings |
 | `lifecycle` | `acacia_window_create`, `acacia_window_exists`, `acacia_window_primary_id`, `acacia_window_count`, `acacia_window_get_ids` |
 | `properties` | Per-window getters and setters: size, title, mode, scale, focus, present mode, theme, cursor, close |
 | `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`), written by `acacia-bindgen` from `crates/acacia-bindgen/api/window.toml` |
@@ -31,12 +32,17 @@ Package: `acacia-window`. Zone: runtime.
    neither changes state or queues a command.
 2. A cursor grab is never refused here and leaves the state as is: the
    backend falls back and records the mode it applied.
-3. `acacia_window_create` validates the descriptor and pointer
-   capabilities before `Windows::create` allocates an id; a refused
-   window publishes no id and queues no command.
+3. `acacia_window_create` checks the descriptor with the engine's
+   `check_create_window` before `Windows::create` allocates an id; a
+   refused window publishes no id and queues no command.
 4. A primary window change updates `Windows` and `WindowState` alike.
 5. Flag and enum getters return 255 on error; the title getter returns
    its byte length, negated when the buffer is null or too small.
+6. A write first gives the world the window resources it lacks, with
+   `ensure_window_resources`, so C# can write before a backend runs.
+7. A title or size is judged with the engine's `*_values` checks before
+   the world is read, so a bad one returns `InvalidArgument` even with no
+   world bound.
 
 ## Dependencies
 

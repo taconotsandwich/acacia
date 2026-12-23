@@ -154,7 +154,7 @@ kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-rendering"]
-crates = ["acacia-input-core", "acacia-window", "acacia-window-editor", "acacia-window-ffi", "acacia-winit"]
+crates = ["acacia-input-core", "acacia-window", "acacia-window-editor", "acacia-window-ffi", "acacia-window-script", "acacia-winit"]
 editor_crates = ["acacia-window-editor"]
 editor_runtime_crates = ["acacia-window-editor"]
 runtime_features = ["acacia-window"]
@@ -163,7 +163,7 @@ runtime_feature_entries = ["internal-window", "dep:acacia-window-ffi", "acacia-i
 import_feature_entries = []
 editor_manifest_feature_entries = []
 facade_features = ["acacia-window"]
-facade_feature_entries = ["dep:acacia-window"]
+facade_feature_entries = ["dep:acacia-window", "dep:acacia-window-script"]
 
 [[packages]]
 id = "acacia-rendering2d"

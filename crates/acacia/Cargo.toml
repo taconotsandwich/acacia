@@ -86,6 +86,7 @@ acacia-particles3d = { path = "../acacia-particles3d", default-features = false,
 acacia-video = { path = "../acacia-video", optional = true }
 acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
+acacia-window-script = { path = "../acacia-window-script", optional = true }
 
 [features]
 acacia-terrain2d = [
@@ -190,6 +191,7 @@ acacia-input = [
 acacia-window = [
     "acacia-rendering",
     "dep:acacia-window",
+    "dep:acacia-window-script",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",
