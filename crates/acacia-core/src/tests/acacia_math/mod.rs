@@ -1,12 +1,13 @@
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use super::*;
 
 /// The rows C# `AcaciaMath` checks too, so both languages give one answer.
-const SHARED_VALUES: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../testdata/mathematics/scalar_helpers.tsv"
-));
+fn shared_values() -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/mathematics/scalar_helpers.tsv");
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+}
 
 fn numbers(column: &str) -> Vec<f32> {
     column.split(' ').map(|n| n.parse().unwrap()).collect()
@@ -34,8 +35,9 @@ fn evaluate(helper: &str, a: &[f32]) -> Vec<f32> {
 
 #[test]
 fn every_shared_row_matches() {
+    let shared = shared_values();
     let mut rows = 0;
-    for line in SHARED_VALUES.lines().filter(|line| !line.starts_with('#')) {
+    for line in shared.lines().filter(|line| !line.starts_with('#')) {
         let columns: Vec<&str> = line.split('\t').collect();
         let [helper, arguments, expected] = columns[..] else {
             panic!("row `{line}` needs three tab-separated columns");
