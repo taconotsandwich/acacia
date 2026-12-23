@@ -23,6 +23,12 @@ fn setup_world() -> World {
     world
 }
 
+fn spawn_rigidbody(world: &mut World) -> FfiEntity {
+    let entity = world.spawn();
+    world.add_component(entity, acacia_physics3d::Rigidbody3D::default());
+    entity.into()
+}
+
 fn live_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
     FfiRigidbody3D {
         gravity_scale,

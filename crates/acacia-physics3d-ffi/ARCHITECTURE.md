@@ -16,7 +16,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `rigidbody`, `collider`, `joints`, `character`, `physics_query`, `physics_debug` | The exports of one `api/` descriptor domain each |
-| `conversions`, `overlays`, `component_probe` | `Ffi*` to `acacia-physics3d` types; a script's pending rigidbody and joint writes; the component-existence probe |
+| `conversions`, `overlays`, `component_probe` | `Ffi*` to `acacia-physics3d` types; a script's pending joint writes; the component-existence probe |
 | `ffi_types` | Includes `src/ffi_types_physics3d.rs`, written by `acacia-bindgen` from `api/*.toml` |
 
 ## Key types
@@ -30,8 +30,12 @@ Package: `acacia-physics3d`. Zone: runtime.
 2. A setter called during script dispatch defers through
    `script_commands::push_world_command` (existing `Rigidbody3D`,
    `CharacterController3D`, and `PhysicsDebugConfig` setters route through
-   `acacia_scripting_core::checked_write`); rigidbody and joint getters read
-   the overlay first, so a script sees its own pending writes.
+   `acacia_scripting_core::checked_write`); rigidbody, joint and gravity
+   getters read the overlay first, so a script sees its own pending writes.
+3. Every rigidbody call fails with `EntityDead` when the entity is gone and
+   with `ComponentNotFound` when it has no `Rigidbody3D`; a setter never
+   adds one. The component and the velocities work before the body is
+   built, and a velocity nobody set reads as zero until then.
 
 ## Dependencies
 
@@ -41,11 +45,12 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 ## Testing
 
-- `tests/integration/`, a module per domain; `live_rigidbody`, `plugin_joint` and
-  `physics_query` run on Rapier, and
+- `tests/integration/`, a module per domain; `live_rigidbody`,
+  `unbuilt_rigidbody`, `plugin_joint` and `physics_query` run on Rapier, and
   `domain_table_registers_every_no_mangle_export` holds invariant 1.
 - `tests/rigidbody_lookup.rs` hosts CoreCLR via `acacia-script-cs::test_harness`
-  to verify managed lookup resolves the registered native `Rigidbody3D`.
+  to verify that managed lookup resolves the registered native `Rigidbody3D`
+  and that a script can set it before its body is built.
 - Steps: `breadth.acacia-physics3d-ffi`,
   `isolation.physics3d-ffi-build`, `fast.bindgen-consistency`.
 

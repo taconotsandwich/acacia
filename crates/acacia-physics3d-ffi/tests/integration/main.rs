@@ -17,6 +17,7 @@ mod physics_debug;
 mod physics_query;
 mod plugin_joint;
 mod rigidbody;
+mod unbuilt_rigidbody;
 
 /// Calls an export with one output slot that starts at `value` and returns
 /// what the slot holds on `Ok`.

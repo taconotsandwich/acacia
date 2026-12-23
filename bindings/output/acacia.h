@@ -4876,9 +4876,9 @@ acacia_status_code acacia_rigidbody3d_get_angular_velocity(acacia_entity entity,
 acacia_status_code acacia_rigidbody3d_set_angular_velocity(acacia_entity entity, const acacia_vec3* velocity);
 acacia_status_code acacia_rigidbody3d_move_position(acacia_entity entity, const acacia_vec3* target);
 acacia_status_code acacia_rigidbody3d_move_rotation(acacia_entity entity, const acacia_quat* target);
-float acacia_rigidbody3d_get_mass(acacia_entity entity);
+acacia_status_code acacia_rigidbody3d_get_mass(acacia_entity entity, float* out);
 acacia_status_code acacia_rigidbody3d_get_center_of_mass(acacia_entity entity, acacia_vec3* out);
-uint8_t acacia_rigidbody3d_is_sleeping(acacia_entity entity);
+acacia_status_code acacia_rigidbody3d_is_sleeping(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_rigidbody3d_wake_up(acacia_entity entity);
 acacia_status_code acacia_rigidbody3d_sleep(acacia_entity entity);
 acacia_status_code acacia_rigidbody2d_get(acacia_entity entity, acacia_rigidbody2_d* out);

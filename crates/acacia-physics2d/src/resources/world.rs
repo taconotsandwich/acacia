@@ -3,23 +3,24 @@
 //!
 //! `PhysicsWorld2D` is a thin, backend-agnostic facade: it forwards every
 //! operation to a boxed [`PhysicsBackend2D`] and owns only the per-world
-//! `gravity` (user-mutable, read at step time) plus the pending joint-break
-//! events (synthesized by the API-side joint-break system rather than the
-//! backend). Constructing a world requires an explicit backend via
-//! [`PhysicsWorld2D::from_backend`]; there is no default backend. New worlds in
-//! the registry are minted through an injected backend factory.
+//! `gravity` (user-mutable, read at step time), the velocities of bodies the
+//! backend has not built and the pending joint-break events (synthesized by the
+//! API-side joint-break system rather than the backend). Constructing a world
+//! requires an explicit backend via [`PhysicsWorld2D::from_backend`]; there is
+//! no default backend. New worlds in the registry are minted through an
+//! injected backend factory.
 
 use std::any::Any;
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_core::inspection::{
     PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
 };
 use glam::Vec2;
-use hashbrown::HashMap;
+use hashbrown::{HashMap, HashSet};
 
 use crate::backend::PhysicsBackend2D;
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
@@ -42,6 +43,18 @@ pub struct PhysicsWorld2D {
     pub gravity: Vec2,
     /// Filled by the joint-break-check system, drained by the publish system.
     pub pending_joint_broken_events: Vec<JointBrokenEvent2D>,
+    unbuilt_bodies: HashMap<Entity, UnbuiltBody2D>,
+    /// Entities whose body stands for a collider without an active rigidbody.
+    /// Motion set on such an entity is for the body its rigidbody will get.
+    collider_bodies: HashSet<Entity>,
+}
+
+/// The velocities set on a body before the backend built it, applied by the
+/// sync that builds it.
+#[derive(Clone, Copy, Default)]
+struct UnbuiltBody2D {
+    linear_velocity: Option<Vec2>,
+    angular_velocity: Option<f32>,
 }
 
 impl PhysicsWorld2D {
@@ -51,10 +64,13 @@ impl PhysicsWorld2D {
             backend,
             gravity,
             pending_joint_broken_events: Vec::new(),
+            unbuilt_bodies: HashMap::new(),
+            collider_bodies: HashSet::new(),
         }
     }
 
     /// Create or update the rapier body and (optional) collider for an entity.
+    /// A body that is built here starts with the velocities set on it before.
     #[allow(clippy::too_many_arguments)]
     pub fn sync_entity(
         &mut self,
@@ -67,6 +83,45 @@ impl PhysicsWorld2D {
     ) {
         self.backend
             .sync_entity(entity, rb, global_pos, global_rot, collider, props);
+        self.collider_bodies.remove(&entity);
+        self.apply_unbuilt_body(entity);
+    }
+
+    /// Create or update the static body of a collider that no active rigidbody
+    /// owns.
+    pub(crate) fn sync_bare_collider(
+        &mut self,
+        entity: Entity,
+        global_pos: Vec2,
+        global_rot: f32,
+        collider: &Collider2D,
+        props: Option<&ColliderProps2D>,
+    ) {
+        let body = Rigidbody2D::default().with_body_type(BodyType::Static);
+        self.backend
+            .sync_entity(entity, &body, global_pos, global_rot, Some(collider), props);
+        self.collider_bodies.insert(entity);
+    }
+
+    /// Whether the backend has built the body of the entity's rigidbody.
+    fn has_built_rigidbody(&self, entity: Entity) -> bool {
+        self.backend.has_body(entity) && !self.collider_bodies.contains(&entity)
+    }
+
+    /// Hand the built body the velocities set on it before.
+    fn apply_unbuilt_body(&mut self, entity: Entity) {
+        if self.unbuilt_bodies.is_empty() || !self.has_built_rigidbody(entity) {
+            return;
+        }
+        let Some(unbuilt) = self.unbuilt_bodies.remove(&entity) else {
+            return;
+        };
+        if let Some(velocity) = unbuilt.linear_velocity {
+            self.backend.set_linear_velocity(entity, velocity);
+        }
+        if let Some(velocity) = unbuilt.angular_velocity {
+            self.backend.set_angular_velocity(entity, velocity);
+        }
     }
 
     /// Rebuild the collider for an entity whose shape or props changed.
@@ -93,12 +148,14 @@ impl PhysicsWorld2D {
     /// Remove a body and its attached colliders.
     pub fn remove_body(&mut self, entity: Entity) {
         self.backend.remove_body(entity);
+        self.collider_bodies.remove(&entity);
     }
 
     /// Drop the bodies and colliders of entities missing from `live.bodies` and
     /// the joints of entities missing from `live.joints`.
     pub fn cleanup_dead(&mut self, live: &PhysicsLiveEntities) {
         self.backend.cleanup_dead(live);
+        self.collider_bodies.retain(|entity| self.backend.has_body(*entity));
     }
 
     /// Whether a rigid body is tracked for the entity.
@@ -141,27 +198,46 @@ impl PhysicsWorld2D {
         self.backend.joint_count()
     }
 
-    /// Read the linear velocity of an entity's body.
+    /// Read the linear velocity of an entity's body, or the one it will start
+    /// with when the backend has not built it.
     pub fn linear_velocity(&self, entity: Entity) -> Option<Vec2> {
-        self.backend.linear_velocity(entity)
+        self.unbuilt_bodies
+            .get(&entity)
+            .and_then(|unbuilt| unbuilt.linear_velocity)
+            .or_else(|| self.backend.linear_velocity(entity))
     }
 
-    /// Read the angular velocity (scalar in 2D) of an entity's body.
+    /// Read the angular velocity (scalar in 2D) of an entity's body, or the one
+    /// it will start with when the backend has not built it.
     pub fn angular_velocity(&self, entity: Entity) -> Option<f32> {
-        self.backend.angular_velocity(entity)
+        self.unbuilt_bodies
+            .get(&entity)
+            .and_then(|unbuilt| unbuilt.angular_velocity)
+            .or_else(|| self.backend.angular_velocity(entity))
     }
 
-    /// Set the linear velocity of an entity's body.
+    /// Set the linear velocity of an entity's body. A body the backend has not
+    /// built starts with it.
     pub fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec2) {
-        self.backend.set_linear_velocity(entity, velocity);
+        if self.has_built_rigidbody(entity) {
+            self.backend.set_linear_velocity(entity, velocity);
+        } else {
+            self.unbuilt_bodies.entry(entity).or_default().linear_velocity = Some(velocity);
+        }
     }
 
-    /// Set the angular velocity (scalar in 2D) of an entity's body.
+    /// Set the angular velocity (scalar in 2D) of an entity's body. A body the
+    /// backend has not built starts with it.
     pub fn set_angular_velocity(&mut self, entity: Entity, velocity: f32) {
-        self.backend.set_angular_velocity(entity, velocity);
+        if self.has_built_rigidbody(entity) {
+            self.backend.set_angular_velocity(entity, velocity);
+        } else {
+            self.unbuilt_bodies.entry(entity).or_default().angular_velocity = Some(velocity);
+        }
     }
 
-    /// Wake up a sleeping rigid body.
+    /// Wake up a sleeping rigid body. A body the backend has not built starts
+    /// awake.
     pub fn wake_up(&mut self, entity: Entity) {
         self.backend.wake_up(entity);
     }
@@ -444,6 +520,39 @@ impl PhysicsWorlds2D {
         let live = &self.cleanup_live_entities;
         for (_, world) in self.worlds.iter_mut() {
             world.cleanup_dead(live);
+        }
+    }
+
+    /// Bring the velocities kept for unbuilt bodies to the world each body will
+    /// be built in, and drop those of entities without a rigidbody. `homes`
+    /// gives the world of every rigidbody, active or not, and is asked for only
+    /// when something is kept. A velocity set in the body's own world wins over
+    /// one set in a world it left.
+    pub(crate) fn settle_unbuilt_bodies(&mut self, homes: impl FnOnce() -> HashMap<Entity, WorldId2D>) {
+        if self.worlds.values().all(|world| world.unbuilt_bodies.is_empty()) {
+            return;
+        }
+        let homes = homes();
+        let mut moved = Vec::new();
+        for (id, world) in &mut self.worlds {
+            world.unbuilt_bodies.retain(|entity, body| {
+                let home = homes.get(entity);
+                if let Some(home) = home
+                    && home != id
+                {
+                    moved.push((*home, *entity, *body));
+                }
+                home == Some(id)
+            });
+        }
+        for (home, entity, body) in moved {
+            let world = self.get_or_default(home);
+            if world.has_built_rigidbody(entity) {
+                continue;
+            }
+            let kept = world.unbuilt_bodies.entry(entity).or_default();
+            kept.linear_velocity = kept.linear_velocity.or(body.linear_velocity);
+            kept.angular_velocity = kept.angular_velocity.or(body.angular_velocity);
         }
     }
 

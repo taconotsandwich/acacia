@@ -45,7 +45,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const Rigidbody2D" },
 ]
-doc = "Write the Rigidbody2D component on an entity."
+doc = "Write the Rigidbody2D component of an entity that has one."
 
 [[functions]]
 name = "acacia_rigidbody2d_add_force"
@@ -110,7 +110,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec2" },
 ]
-doc = "Read the linear velocity of the rigidbody from the live rapier body."
+doc = "Read the linear velocity of the rigidbody. Before its body is built this is the velocity set for it, or zero."
 
 [[functions]]
 name = "acacia_rigidbody2d_set_linear_velocity"
@@ -119,7 +119,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "velocity", type = "*const Vec2" },
 ]
-doc = "Set the linear velocity of the rigidbody on the live rapier body."
+doc = "Set the linear velocity of the rigidbody. A body that is not built starts with it."
 
 [[functions]]
 name = "acacia_rigidbody2d_get_angular_velocity"
@@ -128,7 +128,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut f32" },
 ]
-doc = "Read the angular velocity of the rigidbody (scalar in 2D)."
+doc = "Read the angular velocity of the rigidbody (scalar in 2D). Before its body is built this is the velocity set for it, or zero."
 
 [[functions]]
 name = "acacia_rigidbody2d_set_angular_velocity"
@@ -137,7 +137,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "velocity", type = "f32" },
 ]
-doc = "Set the angular velocity of the rigidbody (scalar in 2D)."
+doc = "Set the angular velocity of the rigidbody (scalar in 2D). A body that is not built starts with it."
 
 [[functions]]
 name = "acacia_rigidbody2d_wake_up"

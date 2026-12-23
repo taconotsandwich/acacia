@@ -257,7 +257,13 @@ public static partial class ScriptRuntime
 
     public static void SetScriptExecutionOrder(ulong typeId, int order)
     {
-        NativeMethods.acacia_script_set_execution_order(new ScriptTypeId { Id = typeId }, order);
+        StatusCode status = NativeMethods.acacia_script_set_execution_order(new ScriptTypeId { Id = typeId }, order);
+        if (status != StatusCode.Ok)
+        {
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Failed to set the execution order of script 0x{typeId:X16}", status)
+            );
+        }
     }
 
     public static void SetScriptRequiredComponents(ulong typeId, ulong[] componentIds)
@@ -266,11 +272,17 @@ public static partial class ScriptRuntime
         {
             fixed (ulong* ptr = componentIds)
             {
-                NativeMethods.acacia_script_set_required_components(
+                StatusCode status = NativeMethods.acacia_script_set_required_components(
                     new ScriptTypeId { Id = typeId },
                     (IntPtr)ptr,
                     componentIds.Length
                 );
+                if (status != StatusCode.Ok)
+                {
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"Failed to set the scripts script 0x{typeId:X16} requires", status)
+                    );
+                }
             }
         }
     }
@@ -393,7 +405,13 @@ public static partial class ScriptRuntime
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(name);
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_data_register_type(typeId, (IntPtr)ptr, bytes.Length);
+                StatusCode status = NativeMethods.acacia_data_register_type(typeId, (IntPtr)ptr, bytes.Length);
+                if (status != StatusCode.Ok)
+                {
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"Failed to register data type '{name}' (0x{typeId:X16})", status)
+                    );
+                }
             }
         }
     }

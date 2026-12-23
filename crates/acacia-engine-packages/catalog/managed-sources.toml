@@ -3706,6 +3706,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-physics2d"], ["acacia-physics3d"]]
 files = [
+  "NativeStatusTests.cs",
   "PhysicsApiTests.cs",
 ]
 

@@ -1,9 +1,18 @@
 #nullable enable
+using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Physics3D;
 
+/// <summary>
+/// 3D rigid body component. Wraps the native <c>Rigidbody3D</c>.
+/// </summary>
+/// <remarks>
+/// Every member throws <see cref="InvalidOperationException"/> when the entity is gone or has no rigidbody. The
+/// physics body is created by the next physics step after the component is added; the settings and the velocities
+/// work before that.
+/// </remarks>
 public sealed partial class Rigidbody3D : Component3D
 {
     internal Rigidbody3D(Entity entity)
@@ -15,75 +24,39 @@ public sealed partial class Rigidbody3D : Component3D
     [Range(0f, 10f)]
     public float GravityScale
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                return data.GravityScale;
-            }
-        }
+        get => ReadData().GravityScale;
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                data.GravityScale = value;
-                NativeMethods.acacia_rigidbody3d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody3D data = ReadData();
+            data.GravityScale = value;
+            WriteData(in data);
         }
     }
 
     [Range(0f, 100f)]
     public float LinearDamping
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                return data.LinearDamping;
-            }
-        }
+        get => ReadData().LinearDamping;
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                data.LinearDamping = value;
-                NativeMethods.acacia_rigidbody3d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody3D data = ReadData();
+            data.LinearDamping = value;
+            WriteData(in data);
         }
     }
 
     [Range(0f, 100f)]
     public float AngularDamping
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                return data.AngularDamping;
-            }
-        }
+        get => ReadData().AngularDamping;
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                data.AngularDamping = value;
-                NativeMethods.acacia_rigidbody3d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody3D data = ReadData();
+            data.AngularDamping = value;
+            WriteData(in data);
         }
     }
 
@@ -91,361 +64,276 @@ public sealed partial class Rigidbody3D : Component3D
     {
         get
         {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                return data.HasMassOverride != 0 ? data.MassOverride : null;
-            }
+            FfiRigidbody3D data = ReadData();
+            return data.HasMassOverride != 0 ? data.MassOverride : null;
         }
         set
         {
             float? checkedMassOverride = value is { } massOverride
                 ? PhysicsGuards.RequirePositive(massOverride, nameof(value))
                 : null;
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                if (checkedMassOverride is { } mass)
-                {
-                    data.HasMassOverride = 1;
-                    data.MassOverride = mass;
-                }
-                else
-                {
-                    data.HasMassOverride = 0;
-                }
-                NativeMethods.acacia_rigidbody3d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody3D data = ReadData();
+            data.HasMassOverride = checkedMassOverride.HasValue ? (byte)1 : (byte)0;
+            data.MassOverride = checkedMassOverride.GetValueOrDefault();
+            WriteData(in data);
         }
     }
 
     public BVec3 FreezeRotation
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                return data.FreezeRotation;
-            }
-        }
+        get => ReadData().FreezeRotation;
         set
         {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                data.FreezeRotation = value;
-                NativeMethods.acacia_rigidbody3d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody3D data = ReadData();
+            data.FreezeRotation = value;
+            WriteData(in data);
         }
     }
 
     public BVec3 FreezePosition
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                return data.FreezePosition;
-            }
-        }
+        get => ReadData().FreezePosition;
         set
         {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                data.FreezePosition = value;
-                NativeMethods.acacia_rigidbody3d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody3D data = ReadData();
+            data.FreezePosition = value;
+            WriteData(in data);
         }
     }
 
     public BodyType BodyType
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                return data.BodyType;
-            }
-        }
+        get => ReadData().BodyType;
         set
         {
             value = PhysicsGuards.RequireBodyType(value, nameof(value));
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                data.BodyType = value;
-                NativeMethods.acacia_rigidbody3d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody3D data = ReadData();
+            data.BodyType = value;
+            WriteData(in data);
         }
     }
 
     [Tooltip("Continuous collision detection")]
     public bool CcdEnabled
     {
-        get
-        {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                return data.CcdEnabled != 0;
-            }
-        }
+        get => ReadData().CcdEnabled != 0;
         set
         {
-            unsafe
-            {
-                FfiRigidbody3D data;
-                NativeMethods.acacia_rigidbody3d_get(Entity, (nint)(&data));
-                data.CcdEnabled = value ? (byte)1 : (byte)0;
-                NativeMethods.acacia_rigidbody3d_set(Entity, (nint)(&data));
-            }
+            FfiRigidbody3D data = ReadData();
+            data.CcdEnabled = value ? (byte)1 : (byte)0;
+            WriteData(in data);
         }
     }
 
     /// <summary>Apply a continuous force to the rigidbody.</summary>
-    public void AddForce(System.Numerics.Vector3 force)
+    public unsafe void AddForce(Vector3 force)
     {
-        force = PhysicsGuards.RequireFinite(force, nameof(force));
-        unsafe
-        {
-            var ffiForce = new Vec3
-            {
-                X = force.X,
-                Y = force.Y,
-                Z = force.Z,
-            };
-            NativeMethods.acacia_rigidbody3d_add_force(Entity, (nint)(&ffiForce));
-        }
+        Vec3 nativeForce = ToVec3(PhysicsGuards.RequireFinite(force, nameof(force)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_add_force(Entity, (nint)(&nativeForce)),
+            "Failed to add a force to Rigidbody3D"
+        );
     }
 
     /// <summary>Apply an instant impulse to the rigidbody.</summary>
-    public void AddImpulse(System.Numerics.Vector3 impulse)
+    public unsafe void AddImpulse(Vector3 impulse)
     {
-        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
-        unsafe
-        {
-            var ffiImpulse = new Vec3
-            {
-                X = impulse.X,
-                Y = impulse.Y,
-                Z = impulse.Z,
-            };
-            NativeMethods.acacia_rigidbody3d_add_impulse(Entity, (nint)(&ffiImpulse));
-        }
+        Vec3 nativeImpulse = ToVec3(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_add_impulse(Entity, (nint)(&nativeImpulse)),
+            "Failed to add an impulse to Rigidbody3D"
+        );
     }
 
     /// <summary>Apply a continuous torque to the rigidbody.</summary>
-    public void AddTorque(System.Numerics.Vector3 torque)
+    public unsafe void AddTorque(Vector3 torque)
     {
-        torque = PhysicsGuards.RequireFinite(torque, nameof(torque));
-        unsafe
-        {
-            var ffiTorque = new Vec3
-            {
-                X = torque.X,
-                Y = torque.Y,
-                Z = torque.Z,
-            };
-            NativeMethods.acacia_rigidbody3d_add_torque(Entity, (nint)(&ffiTorque));
-        }
+        Vec3 nativeTorque = ToVec3(PhysicsGuards.RequireFinite(torque, nameof(torque)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_add_torque(Entity, (nint)(&nativeTorque)),
+            "Failed to add a torque to Rigidbody3D"
+        );
     }
 
     /// <summary>Apply an instant torque impulse to the rigidbody.</summary>
-    public void AddTorqueImpulse(System.Numerics.Vector3 impulse)
+    public unsafe void AddTorqueImpulse(Vector3 impulse)
     {
-        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
-        unsafe
-        {
-            var ffiImpulse = new Vec3
-            {
-                X = impulse.X,
-                Y = impulse.Y,
-                Z = impulse.Z,
-            };
-            NativeMethods.acacia_rigidbody3d_add_torque_impulse(Entity, (nint)(&ffiImpulse));
-        }
+        Vec3 nativeImpulse = ToVec3(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_add_torque_impulse(Entity, (nint)(&nativeImpulse)),
+            "Failed to add a torque impulse to Rigidbody3D"
+        );
     }
 
     /// <summary>Apply a continuous force at a world-space position on the rigidbody.</summary>
-    public void AddForceAtPosition(System.Numerics.Vector3 force, System.Numerics.Vector3 position)
+    public unsafe void AddForceAtPosition(Vector3 force, Vector3 position)
     {
-        force = PhysicsGuards.RequireFinite(force, nameof(force));
-        position = PhysicsGuards.RequireFinite(position, nameof(position));
-        unsafe
-        {
-            var ffiForce = new Vec3
-            {
-                X = force.X,
-                Y = force.Y,
-                Z = force.Z,
-            };
-            var ffiPosition = new Vec3
-            {
-                X = position.X,
-                Y = position.Y,
-                Z = position.Z,
-            };
-            NativeMethods.acacia_rigidbody3d_add_force_at_point(Entity, (nint)(&ffiForce), (nint)(&ffiPosition));
-        }
+        Vec3 nativeForce = ToVec3(PhysicsGuards.RequireFinite(force, nameof(force)));
+        Vec3 nativePosition = ToVec3(PhysicsGuards.RequireFinite(position, nameof(position)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_add_force_at_point(Entity, (nint)(&nativeForce), (nint)(&nativePosition)),
+            "Failed to add a force at a position to Rigidbody3D"
+        );
     }
 
     /// <summary>Apply an instant impulse at a world-space position on the rigidbody.</summary>
-    public void AddImpulseAtPosition(System.Numerics.Vector3 impulse, System.Numerics.Vector3 position)
+    public unsafe void AddImpulseAtPosition(Vector3 impulse, Vector3 position)
     {
-        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
-        position = PhysicsGuards.RequireFinite(position, nameof(position));
-        unsafe
+        Vec3 nativeImpulse = ToVec3(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
+        Vec3 nativePosition = ToVec3(PhysicsGuards.RequireFinite(position, nameof(position)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_add_impulse_at_point(
+                Entity,
+                (nint)(&nativeImpulse),
+                (nint)(&nativePosition)
+            ),
+            "Failed to add an impulse at a position to Rigidbody3D"
+        );
+    }
+
+    /// <summary>
+    /// Linear velocity of the rigidbody. A velocity set before the physics body exists is kept and applied when the
+    /// body is created; until then this reads the kept velocity, or zero when none was set.
+    /// </summary>
+    [HideInInspector]
+    public unsafe Vector3 LinearVelocity
+    {
+        get =>
+            PhysicsGuards.ReadNativeVector3(
+                Entity,
+                NativeMethods.acacia_rigidbody3d_get_linear_velocity,
+                "Failed to read Rigidbody3D.LinearVelocity",
+                nameof(LinearVelocity)
+            );
+        set
         {
-            var ffiImpulse = new Vec3
-            {
-                X = impulse.X,
-                Y = impulse.Y,
-                Z = impulse.Z,
-            };
-            var ffiPosition = new Vec3
-            {
-                X = position.X,
-                Y = position.Y,
-                Z = position.Z,
-            };
-            NativeMethods.acacia_rigidbody3d_add_impulse_at_point(Entity, (nint)(&ffiImpulse), (nint)(&ffiPosition));
+            Vec3 velocity = ToVec3(PhysicsGuards.RequireFinite(value, nameof(value)));
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_rigidbody3d_set_linear_velocity(Entity, (nint)(&velocity)),
+                "Failed to set Rigidbody3D.LinearVelocity"
+            );
         }
     }
 
-    /// <summary>Linear velocity of the rigidbody.</summary>
+    /// <summary>
+    /// Angular velocity of the rigidbody, in radians per second. A velocity set before the physics body exists is
+    /// kept and applied when the body is created; until then this reads the kept velocity, or zero when none was set.
+    /// </summary>
     [HideInInspector]
-    public System.Numerics.Vector3 LinearVelocity
+    public unsafe Vector3 AngularVelocity
     {
-        get
-        {
-            unsafe
-            {
-                Vec3 v;
-                NativeMethods.acacia_rigidbody3d_get_linear_velocity(Entity, (nint)(&v));
-                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
-            }
-        }
+        get =>
+            PhysicsGuards.ReadNativeVector3(
+                Entity,
+                NativeMethods.acacia_rigidbody3d_get_angular_velocity,
+                "Failed to read Rigidbody3D.AngularVelocity",
+                nameof(AngularVelocity)
+            );
         set
         {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            unsafe
-            {
-                var v = new Vec3
-                {
-                    X = value.X,
-                    Y = value.Y,
-                    Z = value.Z,
-                };
-                NativeMethods.acacia_rigidbody3d_set_linear_velocity(Entity, (nint)(&v));
-            }
-        }
-    }
-
-    /// <summary>Angular velocity of the rigidbody.</summary>
-    [HideInInspector]
-    public System.Numerics.Vector3 AngularVelocity
-    {
-        get
-        {
-            unsafe
-            {
-                Vec3 v;
-                NativeMethods.acacia_rigidbody3d_get_angular_velocity(Entity, (nint)(&v));
-                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
-            }
-        }
-        set
-        {
-            value = PhysicsGuards.RequireFinite(value, nameof(value));
-            unsafe
-            {
-                var v = new Vec3
-                {
-                    X = value.X,
-                    Y = value.Y,
-                    Z = value.Z,
-                };
-                NativeMethods.acacia_rigidbody3d_set_angular_velocity(Entity, (nint)(&v));
-            }
+            Vec3 velocity = ToVec3(PhysicsGuards.RequireFinite(value, nameof(value)));
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_rigidbody3d_set_angular_velocity(Entity, (nint)(&velocity)),
+                "Failed to set Rigidbody3D.AngularVelocity"
+            );
         }
     }
 
     /// <summary>Move a kinematic rigidbody to a target position on the next physics step.</summary>
-    public void MovePosition(System.Numerics.Vector3 target)
+    public unsafe void MovePosition(Vector3 target)
     {
-        target = PhysicsGuards.RequireFinite(target, nameof(target));
-        unsafe
-        {
-            var ffiTarget = new Vec3
-            {
-                X = target.X,
-                Y = target.Y,
-                Z = target.Z,
-            };
-            var status = NativeMethods.acacia_rigidbody3d_move_position(Entity, (nint)(&ffiTarget));
-            if (status != StatusCode.Ok)
-                throw new System.InvalidOperationException($"Rigidbody3D.MovePosition failed: {status}");
-        }
+        Vec3 nativeTarget = ToVec3(PhysicsGuards.RequireFinite(target, nameof(target)));
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_move_position(Entity, (nint)(&nativeTarget)),
+            "Failed to move Rigidbody3D to a position"
+        );
     }
 
     /// <summary>Rotate a kinematic rigidbody to a target rotation on the next physics step.</summary>
-    public void MoveRotation(System.Numerics.Quaternion target)
+    public unsafe void MoveRotation(Quaternion target)
     {
         target = PhysicsGuards.RequireFinite(target, nameof(target));
-        unsafe
+        var nativeTarget = new Quat
         {
-            var ffiTarget = new Quat
-            {
-                X = target.X,
-                Y = target.Y,
-                Z = target.Z,
-                W = target.W,
-            };
-            var status = NativeMethods.acacia_rigidbody3d_move_rotation(Entity, (nint)(&ffiTarget));
-            if (status != StatusCode.Ok)
-                throw new System.InvalidOperationException($"Rigidbody3D.MoveRotation failed: {status}");
-        }
+            X = target.X,
+            Y = target.Y,
+            Z = target.Z,
+            W = target.W,
+        };
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_move_rotation(Entity, (nint)(&nativeTarget)),
+            "Failed to move Rigidbody3D to a rotation"
+        );
     }
 
-    /// <summary>The computed mass of the rigidbody (auto-computed from colliders or overridden).</summary>
+    /// <summary>
+    /// The computed mass of the rigidbody (auto-computed from colliders or overridden).
+    /// </summary>
     [HideInInspector]
-    public float Mass => NativeMethods.acacia_rigidbody3d_get_mass(Entity);
-
-    /// <summary>The world-space center of mass.</summary>
-    [HideInInspector]
-    public System.Numerics.Vector3 CenterOfMass
+    public unsafe float Mass
     {
         get
         {
-            unsafe
-            {
-                Vec3 v;
-                NativeMethods.acacia_rigidbody3d_get_center_of_mass(Entity, (nint)(&v));
-                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
-            }
+            float mass;
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_rigidbody3d_get_mass(Entity, (nint)(&mass)),
+                "Failed to read Rigidbody3D.Mass"
+            );
+            return mass;
         }
     }
 
+    /// <summary>The world-space center of mass.</summary>
+    [HideInInspector]
+    public Vector3 CenterOfMass =>
+        PhysicsGuards.ReadNativeVector3(
+            Entity,
+            NativeMethods.acacia_rigidbody3d_get_center_of_mass,
+            "Failed to read Rigidbody3D.CenterOfMass",
+            nameof(CenterOfMass)
+        );
+
     /// <summary>Whether the rigidbody is currently sleeping (inactive due to no forces).</summary>
     [HideInInspector]
-    public bool IsSleeping => NativeMethods.acacia_rigidbody3d_is_sleeping(Entity) != 0;
+    public bool IsSleeping =>
+        PhysicsGuards.ReadNativeBool(
+            Entity,
+            NativeMethods.acacia_rigidbody3d_is_sleeping,
+            "Failed to read Rigidbody3D.IsSleeping",
+            nameof(IsSleeping)
+        );
 
     /// <summary>Wake up a sleeping rigidbody, forcing it to participate in physics again.</summary>
-    public void WakeUp() => NativeMethods.acacia_rigidbody3d_wake_up(Entity);
+    public void WakeUp() =>
+        PhysicsGuards.ThrowIfFailed(NativeMethods.acacia_rigidbody3d_wake_up(Entity), "Failed to wake up Rigidbody3D");
 
     /// <summary>Put the rigidbody to sleep.</summary>
-    public void Sleep() => NativeMethods.acacia_rigidbody3d_sleep(Entity);
+    public void Sleep() =>
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_rigidbody3d_sleep(Entity),
+            "Failed to put Rigidbody3D to sleep"
+        );
+
+    private FfiRigidbody3D ReadData() =>
+        PhysicsGuards.ReadNativeStruct<FfiRigidbody3D>(
+            Entity,
+            NativeMethods.acacia_rigidbody3d_get,
+            "Failed to read Rigidbody3D"
+        );
+
+    private void WriteData(in FfiRigidbody3D data) =>
+        PhysicsGuards.WriteNativeStruct(
+            Entity,
+            in data,
+            NativeMethods.acacia_rigidbody3d_set,
+            "Failed to write Rigidbody3D"
+        );
+
+    private static Vec3 ToVec3(Vector3 value) =>
+        new()
+        {
+            X = value.X,
+            Y = value.Y,
+            Z = value.Z,
+        };
 }

@@ -21,7 +21,6 @@ mod component_probe;
 pub mod extended_colliders;
 pub mod gravity;
 pub mod joints;
-pub mod overlays;
 pub mod queries;
 pub mod rigidbody;
 pub mod test_fixtures;
@@ -122,10 +121,6 @@ pub fn register() {
 #[cfg(test)]
 #[path = "tests/component_probe.rs"]
 mod component_probe_tests;
-
-#[cfg(test)]
-#[path = "tests/overlays.rs"]
-mod overlay_tests;
 
 pub mod ffi_types {
     use acacia_scripting_core::FfiBodyType;

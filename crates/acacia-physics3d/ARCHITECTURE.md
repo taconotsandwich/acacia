@@ -38,7 +38,9 @@ Package: `acacia-physics3d`. Zone: runtime.
   queries and events). A backend's own handles never cross it.
 - `PhysicsWorld3D`: the one 3D world, a facade over
   `Box<dyn PhysicsBackend3D>` built with `from_backend`. It holds the
-  pending joint-broken events; `step` takes the whole `PhysicsSettings3D`.
+  pending joint-broken events and what was asked of bodies the backend has
+  not built (velocities, kinematic targets, sleep); `step` takes the whole
+  `PhysicsSettings3D`.
 - `PhysicsSettings3D`: the `physics3d` settings table (gravity, fixed
   timestep, solver iterations, velocity cap, sleep thresholds, CCD,
   whether queries hit triggers), validated through `acacia-physics-core`.
@@ -47,12 +49,14 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 1. `physics_cleanup_3d` keeps active rigidbodies and the static bodies of
    bare colliders, removes the rest, and takes out disabled colliders
-   while their body stays.
+   while their body stays. What is kept for an unbuilt body stays as long
+   as the entity has its `Rigidbody3D`, active or not.
 2. `physics_sync_3d` rebuilds colliders whose shape or props changed,
    creates or updates bodies, attaches each child collider to the nearest
    ancestor body found with `resolve_owning_body_by`, and makes a static
-   body for a collider with no ancestor body. `joint_sync_3d` inserts
-   active joints and removes deactivated ones.
+   body for a collider with no ancestor body. A body built here starts with
+   what was kept for it. `joint_sync_3d` inserts active joints and removes
+   deactivated ones.
 3. `physics_step_3d` applies `ForceBuffer3D` and steps the world at the
    configured fixed delta.
 4. `joint_break_check_3d` breaks joints past their force or torque
@@ -77,7 +81,13 @@ Package: `acacia-physics3d`. Zone: runtime.
 5. Writeback compares poses by bits and leaves an unmoved body's
    transforms untouched, so change filters and transform propagation pass
    it by.
-6. `authoring` is a tooling feature no game-linked edge turns on
+6. A velocity set before the body is built is kept in `PhysicsWorld3D`,
+   not in `ForceBuffer3D`: it must read back, and the step drains forces.
+   `linear_velocity` and `angular_velocity` give `None` while nothing is
+   set, because the world can't tell an unbuilt body from no body. The
+   static body of a bare collider doesn't count as built: it stands in
+   while the entity's rigidbody is disabled.
+7. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
 
 ## Dependencies

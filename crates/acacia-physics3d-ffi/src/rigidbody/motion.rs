@@ -1,11 +1,23 @@
+use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::validation::require_non_zero_quat;
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode, report};
+use glam::{Quat, Vec3};
 
-use acacia_scripting_core::ffi::validation::{require_finite_vec3, require_non_zero_quat};
+use super::access::{finite_vec3, read_body, write_body};
 
-/// Read the linear velocity of the rigidbody.
+fn write_velocity(out: Out<'_, FfiVec3>, velocity: Result<Option<Vec3>, StatusCode>) -> StatusCode {
+    match velocity {
+        Ok(velocity) => {
+            out.write(FfiVec3::from(velocity.unwrap_or(Vec3::ZERO)));
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// Read the linear velocity of the rigidbody. Before its body is built this is
+/// the velocity set for it, or zero when none was set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_linear_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
@@ -13,91 +25,42 @@ pub extern "C" fn acacia_rigidbody3d_get_linear_velocity(entity: FfiEntity, out:
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            match world.get_resource::<acacia_physics3d::PhysicsWorld3D>() {
-                Some(pw) => match pw.linear_velocity(e) {
-                    Some(v) => {
-                        out.write(FfiVec3::from(v));
-                        StatusCode::Ok
-                    }
-                    None => {
-                        set_last_error("entity has no physics body");
-                        StatusCode::ComponentNotFound
-                    }
-                },
-                None => {
-                    set_last_error("PhysicsWorld resource not found");
-                    StatusCode::InternalError
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        let entity = Entity::from(entity);
+        let velocity = read_body(
+            entity,
+            |body| body.linear_velocity,
+            |physics| physics.linear_velocity(entity),
+        );
+        write_velocity(out, velocity)
     })
 }
 
-/// Set the linear velocity of the rigidbody.
+/// Set the linear velocity of the rigidbody. A body that isn't built starts
+/// with it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set_linear_velocity(entity: FfiEntity, velocity: In<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let velocity = match required(velocity) {
+        let velocity = match finite_vec3(velocity, "velocity", "velocity") {
             Ok(velocity) => velocity,
-            Err(err) => return report("velocity", err),
-        };
-        let v_ffi = *velocity;
-        let v = match require_finite_vec3(glam::Vec3::from(v_ffi), "velocity") {
-            Ok(value) => value,
             Err(status) => return status,
         };
-        if acacia_scripting_core::script_commands::is_deferred() {
-            let e = acacia_core::Entity::from(entity);
-            acacia_scripting_core::script_commands::push_world_command(move |world| {
-                if !world.is_alive(e) {
-                    return;
+        let entity = Entity::from(entity);
+        write_body(
+            entity,
+            |body| {
+                body.linear_velocity = Some(velocity);
+                if velocity != Vec3::ZERO {
+                    body.asleep = Some(false);
                 }
-                if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                    pw.set_linear_velocity(e, v);
-                }
-            });
-            return StatusCode::Ok;
-        }
-        match with_world_mut(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                Some(pw) => {
-                    pw.set_linear_velocity(e, v);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("PhysicsWorld resource not found");
-                    StatusCode::InternalError
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+            },
+            move |physics| physics.set_linear_velocity(entity, velocity),
+        )
     })
 }
 
-/// Read the angular velocity of the rigidbody.
+/// Read the angular velocity of the rigidbody. Before its body is built this is
+/// the velocity set for it, or zero when none was set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
@@ -105,87 +68,37 @@ pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(entity: FfiEntity, out
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            match world.get_resource::<acacia_physics3d::PhysicsWorld3D>() {
-                Some(pw) => match pw.angular_velocity(e) {
-                    Some(v) => {
-                        out.write(FfiVec3::from(v));
-                        StatusCode::Ok
-                    }
-                    None => {
-                        set_last_error("entity has no physics body");
-                        StatusCode::ComponentNotFound
-                    }
-                },
-                None => {
-                    set_last_error("PhysicsWorld resource not found");
-                    StatusCode::InternalError
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        let entity = Entity::from(entity);
+        let velocity = read_body(
+            entity,
+            |body| body.angular_velocity,
+            |physics| physics.angular_velocity(entity),
+        );
+        write_velocity(out, velocity)
     })
 }
 
-/// Set the angular velocity of the rigidbody.
+/// Set the angular velocity of the rigidbody. A body that isn't built starts
+/// with it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(entity: FfiEntity, velocity: In<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let velocity = match required(velocity) {
+        let velocity = match finite_vec3(velocity, "velocity", "angular velocity") {
             Ok(velocity) => velocity,
-            Err(err) => return report("velocity", err),
-        };
-        let v_ffi = *velocity;
-        let v = match require_finite_vec3(glam::Vec3::from(v_ffi), "angular velocity") {
-            Ok(value) => value,
             Err(status) => return status,
         };
-        if acacia_scripting_core::script_commands::is_deferred() {
-            let e = acacia_core::Entity::from(entity);
-            acacia_scripting_core::script_commands::push_world_command(move |world| {
-                if !world.is_alive(e) {
-                    return;
+        let entity = Entity::from(entity);
+        write_body(
+            entity,
+            |body| {
+                body.angular_velocity = Some(velocity);
+                if velocity != Vec3::ZERO {
+                    body.asleep = Some(false);
                 }
-                if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                    pw.set_angular_velocity(e, v);
-                }
-            });
-            return StatusCode::Ok;
-        }
-        match with_world_mut(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                Some(pw) => {
-                    pw.set_angular_velocity(e, v);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("PhysicsWorld resource not found");
-                    StatusCode::InternalError
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+            },
+            move |physics| physics.set_angular_velocity(entity, velocity),
+        )
     })
 }
 
@@ -194,54 +107,12 @@ pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(entity: FfiEntity, vel
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_move_position(entity: FfiEntity, target: In<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let target = match required(target) {
+        let target = match finite_vec3(target, "target", "target position") {
             Ok(target) => target,
-            Err(err) => return report("target", err),
-        };
-        let target = *target;
-        let target_vec = match require_finite_vec3(glam::Vec3::from(target), "target position") {
-            Ok(value) => value,
             Err(status) => return status,
         };
-        if acacia_scripting_core::script_commands::is_deferred() {
-            let e = acacia_core::Entity::from(entity);
-            acacia_scripting_core::script_commands::push_world_command(move |world| {
-                if !world.is_alive(e) {
-                    return;
-                }
-                if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                    pw.move_position(e, target_vec);
-                }
-            });
-            return StatusCode::Ok;
-        }
-        match with_world_mut(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                Some(pw) => {
-                    if !pw.has_body(e) {
-                        set_last_error("entity has no physics body");
-                        return StatusCode::ComponentNotFound;
-                    }
-                    pw.move_position(e, target_vec);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("PhysicsWorld resource not found");
-                    StatusCode::InternalError
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        let entity = Entity::from(entity);
+        write_body(entity, |_| {}, move |physics| physics.move_position(entity, target))
     })
 }
 
@@ -251,52 +122,67 @@ pub extern "C" fn acacia_rigidbody3d_move_position(entity: FfiEntity, target: In
 pub extern "C" fn acacia_rigidbody3d_move_rotation(entity: FfiEntity, target: In<'_, FfiQuat>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let target = match required(target) {
-            Ok(target) => target,
+            Ok(target) => require_non_zero_quat(Quat::from(*target), "target rotation"),
             Err(err) => return report("target", err),
         };
-        let target = *target;
-        let target_quat = match require_non_zero_quat(glam::Quat::from(target), "target rotation") {
-            Ok(value) => value,
+        let target = match target {
+            Ok(target) => target,
             Err(status) => return status,
         };
-        if acacia_scripting_core::script_commands::is_deferred() {
-            let e = acacia_core::Entity::from(entity);
-            acacia_scripting_core::script_commands::push_world_command(move |world| {
-                if !world.is_alive(e) {
-                    return;
-                }
-                if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                    pw.move_rotation(e, target_quat);
-                }
-            });
-            return StatusCode::Ok;
+        let entity = Entity::from(entity);
+        write_body(entity, |_| {}, move |physics| physics.move_rotation(entity, target))
+    })
+}
+
+/// Write to `out` 1 when the rigidbody sleeps and 0 when it is awake. A body
+/// that isn't built is awake unless it was put to sleep.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        match with_world_mut(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+        let entity = Entity::from(entity);
+        match read_body(entity, |body| body.asleep, |physics| physics.is_sleeping(entity)) {
+            Ok(asleep) => {
+                out.write(u8::from(asleep.unwrap_or(false)));
+                StatusCode::Ok
             }
-            match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                Some(pw) => {
-                    if !pw.has_body(e) {
-                        set_last_error("entity has no physics body");
-                        return StatusCode::ComponentNotFound;
-                    }
-                    pw.move_rotation(e, target_quat);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("PhysicsWorld resource not found");
-                    StatusCode::InternalError
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+            Err(status) => status,
         }
+    })
+}
+
+/// Wake the rigidbody from sleep. A body that isn't built starts awake.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let entity = Entity::from(entity);
+        write_body(
+            entity,
+            |body| body.asleep = Some(false),
+            move |physics| physics.wake_up(entity),
+        )
+    })
+}
+
+/// Put the rigidbody to sleep, which stops it. A body that isn't built starts
+/// asleep.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let entity = Entity::from(entity);
+        write_body(
+            entity,
+            |body| {
+                body.linear_velocity = Some(Vec3::ZERO);
+                body.angular_velocity = Some(Vec3::ZERO);
+                body.asleep = Some(true);
+            },
+            move |physics| physics.sleep(entity),
+        )
     })
 }

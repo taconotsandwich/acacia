@@ -138,8 +138,9 @@ fn deferred_rigidbody_write_becomes_live_after_flush() {
         end_script_overlay();
 
         // Overlay cleared at scope end; live component still at the old value.
-        assert!(
-            acacia_physics3d_ffi::overlays::overlay_get_rigidbody(e).is_none(),
+        assert_eq!(
+            get_rb(entity).gravity_scale,
+            1.0,
             "overlay must be cleared after the script scope"
         );
         scope.with_mut(|world| {
@@ -176,8 +177,8 @@ fn deferred_rigidbody_write_becomes_live_after_flush() {
 fn non_deferred_rigidbody_writes_are_immediate() {
     reset_dispatch_state();
     let mut world = setup_world();
+    let entity = spawn_rigidbody(&mut world);
     enter_world(&mut world, |scope| {
-        let entity = acacia_entity_create();
         // Deferred is OFF (editor path).
 
         let status = acacia_rigidbody3d_set(entity, Some(&live_rigidbody(6.0)));

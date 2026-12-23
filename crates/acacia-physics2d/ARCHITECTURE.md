@@ -38,8 +38,8 @@ Package: `acacia-physics2d`. Zone: runtime.
   engine types (`Entity`, `Vec2`, `f32` angles, this crate's components,
   queries and events). A backend's own handles never cross it.
 - `PhysicsWorld2D`: a facade over `Box<dyn PhysicsBackend2D>`, built with
-  `from_backend`; it carries the world's gravity and its pending joint
-  break events.
+  `from_backend`; it carries the world's gravity, its pending joint break
+  events and the velocities set on bodies the backend has not built.
 - `PhysicsWorlds2D`: maps `WorldId2D` to worlds. `get_or_default` mints a
   missing world through the injected `PhysicsBackendFactory2D`;
   `step_all` steps every world.
@@ -51,12 +51,14 @@ Package: `acacia-physics2d`. Zone: runtime.
 
 1. `physics_cleanup_2d` collects the active rigidbodies, bare colliders
    and joints and drops every backend object whose entity is not among
-   them.
+   them. It moves the velocities kept for an unbuilt body to the world its
+   `Rigidbody2D` names, and drops them once the entity has none.
 2. `physics_sync_2d` snapshots rigidbodies and colliders, releasing its
    query borrows before it mutates `PhysicsWorlds2D`. A body whose
    `world` changed leaves its old world. A child collider attaches to the
    nearest ancestor body found with `resolve_owning_body_by`; a collider
-   with no ancestor body becomes a static body in `WorldId2D(0)`.
+   with no ancestor body becomes a static body in `WorldId2D(0)`. A body
+   built here starts with the velocities kept for it.
    `joint_sync_2d` inserts joints.
 3. `physics_step_2d` drains `ForceBuffer2D`, routes each force to its
    body's world, and steps every world at the configured fixed delta.
@@ -88,7 +90,13 @@ force routing, step, writeback and publish once at the given dt.
    not depend on map order.
 7. Writeback leaves an unmoved body's transforms untouched, so change
    filters and transform propagation pass it by.
-8. `authoring` is a tooling feature no game-linked edge turns on
+8. A velocity set before the body is built is kept in `PhysicsWorld2D`,
+   not in `ForceBuffer2D`: it must read back, and the step drains forces.
+   `linear_velocity` and `angular_velocity` give `None` while nothing is
+   set, because the world can't tell an unbuilt body from no body. The
+   static body of a bare collider doesn't count as built: it stands in
+   while the entity's rigidbody is disabled.
+9. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
 
 ## Dependencies

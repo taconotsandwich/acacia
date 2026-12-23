@@ -19,8 +19,10 @@ use acacia_physics3d_rapier::RapierBackend3D;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, enter_deferred, exit_deferred, flush_core_commands};
-use acacia_scripting_core::{FfiQuat, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
+
+use crate::written;
 
 fn setup_world_with_physics() -> World {
     let mut world = World::new();
@@ -33,8 +35,9 @@ fn make_global(pos: Vec3) -> WorldTransform3D {
     acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE)
 }
 
-/// Register a live physics body for `e` from neutral components -- the same
-/// path `physics_sync_3d` uses -- so these tests never touch rapier types.
+/// Give `e` the rigidbody and build its physics body from neutral components --
+/// the same path `physics_sync_3d` uses -- so these tests never touch rapier
+/// types.
 fn sync_body(
     world: &mut World,
     e: acacia_core::Entity,
@@ -44,6 +47,7 @@ fn sync_body(
     props: Option<ColliderProps3D>,
 ) {
     let config = PhysicsSettings3D::default();
+    world.add_component(e, rb);
     world.resource_mut::<PhysicsWorld3D>().sync_entity(
         e,
         &rb,
@@ -63,6 +67,10 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
         None,
         None,
     );
+}
+
+fn is_sleeping(entity: FfiEntity) -> u8 {
+    written(u8::MAX, |out| acacia_rigidbody3d_is_sleeping(entity, out)).expect("the sleep state is readable")
 }
 
 /// Advance the sim one fixed step so a kinematic body's queued next pose
@@ -102,7 +110,7 @@ fn get_mass_prefers_live_physics_body() {
             world.add_component(e, Rigidbody3D::default().with_mass_override(Some(2.0)));
         });
 
-        let mass = acacia_rigidbody3d_get_mass(entity);
+        let mass = written(0.0, |out| acacia_rigidbody3d_get_mass(entity, out)).expect("the mass is readable");
         assert!(mass > 2.0);
     })
     .expect("no world is bound");
@@ -147,11 +155,11 @@ fn sleep_and_wake_up_mutate_live_physics_body() {
 
         let sleep_status = acacia_rigidbody3d_sleep(entity);
         assert_eq!(sleep_status, StatusCode::Ok);
-        assert_eq!(acacia_rigidbody3d_is_sleeping(entity), 1);
+        assert_eq!(is_sleeping(entity), 1);
 
         let wake_status = acacia_rigidbody3d_wake_up(entity);
         assert_eq!(wake_status, StatusCode::Ok);
-        assert_eq!(acacia_rigidbody3d_is_sleeping(entity), 0);
+        assert_eq!(is_sleeping(entity), 0);
     })
     .expect("no world is bound");
 }

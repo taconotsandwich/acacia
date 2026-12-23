@@ -16,7 +16,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `rigidbody`, `colliders`, `extended_colliders`, `joints`, `character`, `gravity`, `queries` | The exports, grouped by the `api/` descriptor domains |
-| `types`, `overlays`, `component_probe` | `Ffi*` to `acacia-physics2d` conversions and constants; a script's pending rigidbody writes; the component-existence probe |
+| `types`, `component_probe` | `Ffi*` to `acacia-physics2d` conversions and constants; the component-existence probe |
 | `test_fixtures` | `acacia_physics2d_test_world_register_components` for the native test world |
 | `ffi_types` | Includes `src/ffi_types_physics2d.rs`, written by `acacia-bindgen` from `api/*.toml` |
 
@@ -33,9 +33,14 @@ Package: `acacia-physics2d`. Zone: runtime.
    force and wake calls defer through
    `script_commands::push_world_command` (existing `Rigidbody2D` and
    `CharacterController2D` setters route through
-   `acacia_scripting_core::checked_write`); the rigidbody getter reads the
-   overlay first, so a script sees its own pending writes.
-3. `FfiColliderProps2D` carries no material, and
+   `acacia_scripting_core::checked_write`); the rigidbody, velocity and
+   gravity getters read the overlay first, so a script sees its own pending
+   writes.
+3. Every rigidbody call fails with `EntityDead` when the entity is gone and
+   with `ComponentNotFound` when it has no `Rigidbody2D`; a setter never
+   adds one. The component and the velocities work before the body is
+   built, and a velocity nobody set reads as zero until then.
+4. `FfiColliderProps2D` carries no material, and
    `acacia_collider_props2d_set` keeps the entity's existing one, so
    scripts never change friction, restitution or combine rules.
 
@@ -47,9 +52,10 @@ Package: `acacia-physics2d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` covers the probe, overlays and generated types;
-  `tests/integration/` covers gravity (on Rapier), physics and rigidbody,
-  and `domain_table_registers_every_no_mangle_export` holds invariant 1.
+- `src/tests/` covers the probe and generated types; `tests/integration/`
+  covers gravity and bodies before and after they are built (on Rapier),
+  physics and rigidbody, and
+  `domain_table_registers_every_no_mangle_export` holds invariant 1.
 - Steps: `breadth.acacia-physics2d-ffi`, `isolation.physics2d-ffi-build`,
   `fast.bindgen-consistency`.
 
