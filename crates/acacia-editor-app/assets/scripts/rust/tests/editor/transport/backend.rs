@@ -9,10 +9,23 @@ use acacia_editor::play::{
 };
 use acacia_node::NodeFile;
 
-/// A game that draws nothing. The games of a plan share all but their worlds.
+/// What a test sees of one game of Play, and what it wants of it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Stage {
+    /// The world the game runs, or none once it ended.
+    pub(crate) world: Arc<Mutex<Option<NodeFile>>>,
+    /// The input the editor sent this game, in order.
+    pub(crate) inputs: Arc<Mutex<Vec<PlayInput>>>,
+    /// Whether the game ends in its next step.
+    pub(crate) ends: Arc<AtomicBool>,
+}
+
+/// A game that draws nothing. The games of a plan share all but their stages.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Backend {
-    world: Option<NodeFile>,
+    stage: Stage,
+    /// The stage of every game that started, in the order they did.
+    pub(crate) started: Arc<Mutex<Vec<Stage>>>,
     pub(crate) steps: Arc<AtomicUsize>,
     /// Whether a step fails.
     pub(crate) broken: Arc<AtomicBool>,
@@ -20,7 +33,7 @@ pub(crate) struct Backend {
     pub(crate) cursor: Arc<Mutex<PlayCursor>>,
     /// The text input the game asks its window for.
     pub(crate) text_input: Arc<Mutex<PlayTextInput>>,
-    /// The input the editor sent the game, in order.
+    /// The input the editor sent the games, in order.
     pub(crate) inputs: Arc<Mutex<Vec<PlayInput>>>,
     pub(crate) pending_input: Arc<Mutex<acacia_input::injection::PendingInput>>,
     /// The launch values the next game that steps publishes.
@@ -34,13 +47,19 @@ impl PlayModeBackend for Backend {
 
     fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         let PlaySessionStart { world, .. } = start;
-        self.world = Some(world.clone());
+        self.stage = Stage::default();
+        *self.stage.world.lock().unwrap() = Some(world.clone());
+        self.started.lock().unwrap().push(self.stage.clone());
         Ok(PlayStepResult::default())
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         if self.broken.load(Ordering::SeqCst) {
             return Err(PlayError::backend("the step broke"));
+        }
+        if self.stage.ends.load(Ordering::SeqCst) {
+            self.exit()?;
+            return Err(PlayError::backend("the game ended"));
         }
         self.steps.fetch_add(frames as usize, Ordering::SeqCst);
         Ok(PlayStepResult {
@@ -50,23 +69,23 @@ impl PlayModeBackend for Backend {
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
-        self.world = None;
+        *self.stage.world.lock().unwrap() = None;
         Ok(())
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
-        self.world.clone().ok_or(PlayError::NotActive)
+        self.stage.world.lock().unwrap().clone().ok_or(PlayError::NotActive)
     }
 
     fn new_instance(&self) -> Option<Box<dyn PlayModeBackend + Send>> {
         Some(Box::new(Self {
-            world: None,
+            stage: Stage::default(),
             ..self.clone()
         }))
     }
 
     fn is_active(&self) -> bool {
-        self.world.is_some()
+        self.stage.world.lock().unwrap().is_some()
     }
 
     fn scripts_loaded(&self) -> bool {
@@ -93,6 +112,7 @@ impl PlayModeBackend for Backend {
                 ..PlayCursor::FREE
             };
         }
+        self.stage.inputs.lock().unwrap().push(input.clone());
         self.inputs.lock().unwrap().push(input);
         Ok(())
     }

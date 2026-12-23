@@ -1,8 +1,7 @@
 use super::*;
-use acacia_editor::play::PlayComposition;
-use acacia_editor_host::viewport_input::{ViewportKeyAction, frame_selection};
+use acacia_editor_host::viewport_input::{GameKey, ViewportKeyAction, frame_selection};
 use acacia_editor_protocol::viewport::ToolModifiers;
-use acacia_window::{PointerId, WindowId, WindowInputFrames, WindowTextEvent, Windows};
+use acacia_window::{PointerId, WindowId, WindowInputFrames, WindowKeyPress, WindowTextEvent, Windows};
 
 use crate::presentation::SHOWN;
 
@@ -103,6 +102,19 @@ impl Viewport {
             );
             keys.sort_by_key(|key| key.key_sequence);
         }
+        // The keys that show another game of Play stay with the editor, or
+        // the game they lead to would hear them.
+        let several = crate::play_games::several(&session.read().snapshot);
+        let sequences = |which: fn(&WindowKeyPress) -> bool| -> Vec<usize> {
+            let presses = frame.key_presses().iter().filter(|press| which(press));
+            presses.map(|press| press.key_sequence).collect()
+        };
+        let repeats = sequences(|press| press.repeat);
+        let taken = if several {
+            sequences(crate::menus::model::shows_another_game)
+        } else {
+            Vec::new()
+        };
         // The game takes the window's text as the platform reported it:
         // what it committed and what it composes, in the order it came.
         let text = if focus.view == View::Game {
@@ -151,7 +163,7 @@ impl Viewport {
                         if let WindowTextEvent::KeyText(text) = event {
                             typed.push_str(&text);
                         } else {
-                            forward_text(&mut session, event);
+                            input.forward_game_text(&mut session, event);
                         }
                     }
                     // Shift+Escape frees the game's cursor and stays with the
@@ -164,22 +176,27 @@ impl Viewport {
                     let Some(control) = key.control_path.strip_prefix("Keyboard/") else {
                         continue;
                     };
-                    let held = input.game_control(control, key.pressed);
-                    if key.pressed && !typed.is_empty() {
-                        let _ = session.send_play_key_text(control, &typed);
+                    let action = if !key.pressed {
+                        GameKey::Up
+                    } else if taken.contains(&key.key_sequence) {
+                        GameKey::Taken
                     } else {
-                        let _ = session.send_play_input(&held);
-                    }
+                        GameKey::Down {
+                            typed: &typed,
+                            repeat: repeats.contains(&key.key_sequence),
+                        }
+                    };
+                    input.forward_game_key(&mut session, control, action);
                     typed.clear();
                 }
                 for (_, event) in text {
-                    forward_text(&mut session, event);
+                    input.forward_game_text(&mut session, event);
                 }
                 if wheel != [0.0, 0.0] {
-                    let _ = session.send_play_scroll(wheel);
+                    input.forward_game_wheel(&mut session, wheel);
                 }
                 if motion != [0.0, 0.0] {
-                    let _ = session.send_play_mouse_motion(motion);
+                    input.forward_game_motion(&mut session, motion);
                 }
             } else {
                 for key in keys {
@@ -221,17 +238,6 @@ impl Viewport {
             }
         });
     }
-}
-
-fn forward_text(session: &mut acacia_editor::session::EditorSession, event: WindowTextEvent) {
-    let _ = match event {
-        WindowTextEvent::Committed(text) | WindowTextEvent::KeyText(text) => session.send_play_text(&text).map(drop),
-        WindowTextEvent::CompositionStarted => session.send_play_composition(PlayComposition::Started),
-        WindowTextEvent::CompositionUpdated { text, selection } => {
-            session.send_play_composition(PlayComposition::Updated { text, selection })
-        }
-        WindowTextEvent::CompositionEnded => session.send_play_composition(PlayComposition::Ended),
-    };
 }
 
 pub(super) fn is_live(doc: &Document<'_>, element: Entity) -> bool {

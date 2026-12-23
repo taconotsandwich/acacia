@@ -255,6 +255,14 @@ impl EditorShell {
                 ))
             });
         }
+        for (name, direction) in [
+            ("--next-game", play_games::Direction::Next),
+            ("--previous-game", play_games::Direction::Previous),
+        ] {
+            if action == acacia_ui_api::UIActionId::from_name(name) {
+                return Some(self.viewport.game.show_beside(session, direction));
+            }
+        }
         if let Some(result) = cx
             .resource_mut::<EditorWorkflow>()
             .and_then(|mut workflow| build::command(action, session, &mut workflow))

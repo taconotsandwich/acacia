@@ -14,10 +14,19 @@
 #game-cursor-hint { flex-shrink: 0; height: 22px; align-content: center; white-space: nowrap; color: var(--text-2); font-size: 11px; pointer-events: none; }
 .game-status { position: relative; flex-grow: 1; min-width: 0; height: 22px; }
 #game-camera-status { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-2); font-size: 11px; pointer-events: none; }
+.game-tabs { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 2px; overflow-x: auto; overflow-y: hidden; background-color: var(--bg-header); }
+.game-tab { display: flex; flex-direction: row; align-items: center; height: 22px; min-width: 56px; max-width: 200px; padding: 0 10px; gap: 6px; border-width: 0; border-radius: var(--r-sm); background-color: transparent; color: var(--text-2); font-size: 11px; font-weight: 600; cursor: pointer; pointer-events: auto; }
+.game-tab label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.game-tab .game-tab-state { flex-shrink: 0; color: var(--text-3); font-weight: 400; }
+.game-tab:hover { background-color: var(--bg-hover); color: var(--text); }
+.game-tab:active { background-color: var(--bg-active); }
+.game-tab.current { background-color: var(--bg-selected); color: var(--text); }
+.game-tab:disabled { background-color: transparent; color: var(--text-3); cursor: default; }
 .game-stage { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #08090d; }
 .game-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-shrink: 0; border-radius: var(--r-sm); box-shadow: var(--shadow-3); overflow: hidden; }
 .game-frame.fitted { left: calc(var(--x, 0) * 1px); top: calc(var(--y, 0) * 1px); width: calc(var(--w, 0) * 1px); height: calc(var(--h, 0) * 1px); }
 .game-frame-border { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-width: 0; pointer-events: none; }
+#game-surface.hidden { visibility: hidden; }
 #game-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: var(--text-2); font-size: 12px; pointer-events: none; }
 .game-stats { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; max-width: 460px; height: 28px; padding: 0 8px; border-width: 0; border-radius: var(--r-md); background-color: rgba(26, 27, 34, 0.94); box-shadow: var(--shadow-2); font-size: 11px; pointer-events: none; }
 .game-stats label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -44,10 +53,14 @@
 <template name="game-profile-option">
   <button id="game-profile-option" class="game-option" command="--game-profile-option" acacia-item-key="$key" acacia-bind-class="$item.state" acacia-bind-disabled="!$item.enabled" acacia-focusable="false"><label acacia-bind-text="$item.label"></label></button>
 </template>
+<template name="game-tab">
+  <button id="game-tab" class="game-tab" command="--game-tab" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-bind-disabled="$item.absent" acacia-focusable="false"><label acacia-bind-text="$item.name"></label><label class="game-tab-state" acacia-bind-hidden="!$item.absent" acacia-bind-text="$item.state"></label></button>
+</template>
 <!-- Slint's GameViewPanel: the preview profile combo, the camera stats
      toggle, the hint that shows while the game holds the cursor, and the
      camera status over a black stage, which centres the frame at the
-     profile's aspect. The script sizes the frame. -->
+     profile's aspect. The script sizes the frame. A tab for each game with
+     a window shows between them while Play has several games. -->
 <acacia-component name="editor-game-view-panel">
   <div id="game-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: game-panel-x; --y: game-panel-y; --w: game-panel-w; --h: game-panel-h">
     <div class="game-toolbar">
@@ -59,10 +72,11 @@
       <label id="game-cursor-hint" acacia-bind-hidden="!game-cursor-hint">Shift+Esc releases the cursor</label>
       <div class="game-status" interestfor="game-status-tip"><label id="game-camera-status" acacia-bind-text="game-camera-status"></label><editor-bound-tooltip text="game-camera-status" style="position-area: bottom span-left;" id="game-status-tip"></editor-bound-tooltip></div>
     </div>
+    <div id="game-tabs" class="game-tabs" acacia-items="game-tabs" acacia-item-template="game-tab" acacia-bind-hidden="!game-tabs-shown"></div>
     <div id="game-stage" class="game-stage">
       <div id="game-input" class="game-frame" tabindex="0" acacia-bind-class="game-input-class" acacia-bind-key-claims="game-key-claims" aria-label="Game View" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: game-input-x; --y: game-input-y; --w: game-input-w; --h: game-input-h">
         <div class="game-frame-border"></div>
-        <img id="game-surface">
+        <img id="game-surface" acacia-bind-class="game-surface-class">
         <label id="game-empty" acacia-bind-hidden="!game-empty-shown" acacia-bind-text="game-empty"></label>
         <div id="game-stats-overlay" class="game-stats" acacia-bind-hidden="!game-stats"><label acacia-bind-text="game-stats-status"></label><label acacia-bind-text="game-stats-input"></label></div>
       </div>

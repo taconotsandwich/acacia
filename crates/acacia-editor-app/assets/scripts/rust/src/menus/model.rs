@@ -1,8 +1,17 @@
 use acacia_editor::{presentation::play::play_chrome_state, state::EditorPanelSnapshot};
 use acacia_editor_host::managed_editor::{ShortcutChord, presentation::ManagedMenuEntry};
-use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, WindowShortcut};
+use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, WindowShortcut};
 
-use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};
+use crate::{
+    authoring::EditorAuthoring,
+    dock::DockFrame,
+    play_games::{self, Direction},
+    workflow::EditorWorkflow,
+};
+
+/// The keys that show another game of Play, each with the primary modifier.
+const NEXT_GAME: &str = "PageDown";
+const PREVIOUS_GAME: &str = "PageUp";
 
 pub const GROUPS: [(&str, &str); 14] = [
     ("File", "menu-file"),
@@ -163,6 +172,24 @@ pub fn build(
         Entry::Item(pause),
         item("step", "Step", state.can_step, None, true),
     ];
+    if play_games::several(snapshot) {
+        let offers = |direction| play_games::beside(snapshot, direction).is_some();
+        play_entries.push(Entry::Separator);
+        play_entries.push(item(
+            "next-game",
+            "Next Game",
+            offers(Direction::Next),
+            Some((NEXT_GAME, false)),
+            true,
+        ));
+        play_entries.push(item(
+            "previous-game",
+            "Previous Game",
+            offers(Direction::Previous),
+            Some((PREVIOUS_GAME, false)),
+            true,
+        ));
+    }
     if crate::play_plans::offered(&snapshot.play_plans) {
         play_entries.push(Entry::Separator);
         play_entries.push(item("play-plan", "Play Plan…", !state.playing, None, true));
@@ -325,6 +352,18 @@ pub(crate) fn shortcut(chord: &ShortcutChord) -> WindowShortcut {
     }
 }
 
+/// Whether `press` is a shortcut that shows another game of Play, which the
+/// game with the keyboard does not hear.
+pub(crate) fn shows_another_game(press: &WindowKeyPress) -> bool {
+    [NEXT_GAME, PREVIOUS_GAME]
+        .into_iter()
+        .any(|key| primary(key, false).matches(press, cfg!(target_os = "macos")))
+}
+
+fn primary(key: &str, shift: bool) -> WindowShortcut {
+    WindowShortcut::new(format!("Keyboard/{key}"), true, shift)
+}
+
 pub(crate) fn item(id: &str, label: &str, enabled: bool, shortcut: Option<(&str, bool)>, allow_in_text: bool) -> Entry {
     Entry::Item(command(id, label, enabled, shortcut, allow_in_text))
 }
@@ -337,7 +376,7 @@ fn command(
     allow_in_text: bool,
 ) -> WindowMenuItem {
     let mut item = WindowMenuItem::new(id, label, enabled);
-    item.shortcut = shortcut.map(|(key, shift)| WindowShortcut::new(format!("Keyboard/{key}"), true, shift));
+    item.shortcut = shortcut.map(|(key, shift)| primary(key, shift));
     item.allow_in_text = allow_in_text;
     item
 }

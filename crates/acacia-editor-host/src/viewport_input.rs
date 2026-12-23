@@ -2,7 +2,7 @@ use acacia_core::{NodePose3D, Rect};
 use acacia_editor::state::BuiltinTool;
 use acacia_editor_protocol::viewport::ToolModifiers;
 use glam::{Quat, Vec3};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{OrientationHit, ViewAxis};
@@ -11,6 +11,7 @@ pub use actions::ViewportViewModeError;
 mod interaction;
 pub use interaction::{ViewportPointer, frame_selection};
 mod play;
+pub use play::GameKey;
 mod tool;
 pub use tool::{WorldPointer, WorldPointerPhase, apply_active_tool};
 
@@ -120,6 +121,13 @@ pub struct ViewportInput {
     /// Keyboard controls currently held from Game View focus, forwarded to the
     /// runtime backend without sharing the editor camera's WASD/QE fly state.
     play_keys: Vec<String>,
+    /// The game of Play the keys and buttons above are held in, by its place
+    /// in Play's list.
+    play_game: Option<usize>,
+    /// The game each key went down in, until the key is let go. A key no game
+    /// got has none.
+    play_key_games: BTreeMap<String, Option<usize>>,
+    composition: play::GameComposition,
     play_position: [f32; 2],
 }
 
@@ -321,28 +329,24 @@ impl ViewportInput {
         action
     }
 
-    pub fn play_buttons(&self) -> &[String] {
-        &self.play_buttons
-    }
-
-    pub fn set_game_position(&mut self, x: f32, y: f32) {
+    fn set_game_position(&mut self, x: f32, y: f32) {
         self.play_position = [x, y];
     }
 
-    pub fn release_game_input(&mut self) -> Option<[f32; 2]> {
+    fn release_game_input(&mut self) -> Option<[f32; 2]> {
         let held = !self.play_keys.is_empty() || !self.play_buttons.is_empty();
         self.play_keys.clear();
         self.play_buttons.clear();
         held.then_some(self.play_position)
     }
 
-    pub fn game_pointer(&mut self, button: &str, kind: &str) -> Vec<String> {
+    fn game_pointer(&mut self, button: &str, kind: &str) -> Vec<String> {
         play::update_play_buttons(&mut self.play_buttons, button, kind)
     }
 
     /// Physical control transitions and committed text arrive separately from
     /// native windows. Updating a held key must never synthesize text input.
-    pub fn game_control(&mut self, control: &str, pressed: bool) -> Vec<String> {
+    fn game_control(&mut self, control: &str, pressed: bool) -> Vec<String> {
         if pressed {
             if !self.play_keys.iter().any(|held| held == control) {
                 self.play_keys.push(control.to_owned());

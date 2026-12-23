@@ -2,7 +2,6 @@ use std::time::{Duration, Instant};
 
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::{EditorSession, SessionPlayError};
-use acacia_project::play_plan::InstanceView;
 
 use super::RenderCoordinatorError;
 use crate::viewport_contract::Presentation;
@@ -20,7 +19,7 @@ impl super::RenderCoordinator {
     ) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let (capture_width, capture_height) = capture_size(width, height, self.game_view_frame_size(session));
         if let Some(focused) = session.focused_play_instance() {
-            if session.play_instances()[focused].view == InstanceView::Headless {
+            if !session.play_instances()[focused].has_window() {
                 return Err(SessionPlayError::GameHasNoPicture.into());
             }
             session.set_play_viewport(acacia_editor::play::PlayViewport {

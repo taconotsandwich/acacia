@@ -288,6 +288,8 @@ mod build;
 
 #[path = "editor/game_input.rs"]
 mod game_input;
+#[path = "editor/play_games.rs"]
+mod play_games;
 #[path = "editor/play_plans.rs"]
 mod play_plans;
 #[path = "editor/transport.rs"]

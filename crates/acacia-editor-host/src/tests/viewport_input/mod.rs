@@ -2,6 +2,7 @@ use super::*;
 mod anchor;
 mod box_select;
 mod extension;
+mod games;
 mod light_handles;
 mod play;
 mod tools;
@@ -79,7 +80,7 @@ fn game_input_tracks_controls_independently_from_editor_navigation() {
     input.game_control("Enter", true);
     assert_eq!(input.game_control("KeyW", false), vec!["Enter"]);
     input.game_pointer("left", "down");
-    assert_eq!(input.play_buttons(), &["LeftButton".to_string()]);
+    assert_eq!(input.play_buttons, ["LeftButton"]);
     assert!(input.game_pointer("left", "cancel").is_empty());
 }
 
@@ -90,7 +91,7 @@ fn game_focus_loss_releases_both_device_states_once() {
     input.game_control("KeyW", true);
     input.game_pointer("left", "down");
     assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
-    assert!(input.play_buttons().is_empty());
+    assert!(input.play_buttons.is_empty());
     assert_eq!(input.game_control("KeyS", true), vec!["KeyS"]);
     assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
     assert_eq!(input.release_game_input(), None);

@@ -86,11 +86,14 @@ impl ViewportInput {
         if !session.play_session_state().is_active() || !session.play_viewport().focused {
             return;
         }
+        if self.follow_focused_game(session).is_none() {
+            return;
+        }
         let [x, y] = position;
         self.set_game_position(x, y);
         if let Some((button, kind)) = button {
             self.game_pointer(button, kind);
         }
-        let _ = session.send_play_pointer(x, y, self.play_buttons());
+        let _ = session.send_play_pointer(x, y, &self.play_buttons);
     }
 }

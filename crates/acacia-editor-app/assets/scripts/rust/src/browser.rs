@@ -3,13 +3,13 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEvent, UIPointerButton, UIPropertyId};
+use acacia_ui_api::{UICollectionKey, UIEvent, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::{
     component_icons::{self, IconImages, IconView},
-    presentation, ui_event,
+    play_games, presentation, ui_event,
 };
 use acacia_node::EditorIcons;
 
@@ -103,7 +103,7 @@ pub fn publish(
         let chosen = snapshot.presentation.hierarchy.role == role;
         presentation::flag(doc, &format!("{ROLE_RADIO}{}", role.as_str()), chosen);
     }
-    presentation::flag(doc, "hierarchy-role-enabled", !snapshot.play_session_state.is_active());
+    publish_games(doc, snapshot, collections);
     let drag = if !filter.is_empty() {
         "filtered"
     } else if target.is_some() {
@@ -112,6 +112,29 @@ pub fn publish(
         ""
     };
     presentation::text(doc, "hierarchy-drag", drag);
+}
+
+/// Publishes the picker of the game the Hierarchy and the Inspector show,
+/// which stands in for the role switch during Play. It offers the games that
+/// run, those without a window too.
+fn publish_games(doc: &Document<'_>, snapshot: &EditorPanelSnapshot, collections: &mut UICollectionRows) {
+    let focused = play_games::focused(snapshot);
+    presentation::flag(doc, "hierarchy-games", focused.is_some());
+    let Some(focused) = focused else {
+        return;
+    };
+    let options = snapshot
+        .play_instances
+        .iter()
+        .filter(|game| game.is_running() || game.name == focused.name)
+        .map(|game| {
+            UICollectionRow::new(game.name.as_str()).text("label", format!("{} ({})", game.name, game.role.as_str()))
+        })
+        .collect();
+    collections.publish(doc, "hierarchy-game-options", options);
+    if let Some(field) = doc.get_element_by_id("hierarchy-game") {
+        let _ = field.set_selected_key(Some(&UICollectionKey::Text(focused.name.clone())));
+    }
 }
 
 /// What hovering a row says, as Slint's hierarchy row does: its issues, why
@@ -167,6 +190,12 @@ pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), cra
     {
         session.with_session(move |session| session.presentation_mut().hierarchy.role = role)?;
         return Some(Ok(()));
+    }
+    if event.authored_id() == "hierarchy-game" && event.changed() == Some(UIPropertyId::SELECTED_KEYS) {
+        let [UICollectionKey::Text(game)] = ui_event::keys(event)? else {
+            return None;
+        };
+        return Some(play_games::focus(session, game.clone()));
     }
     handle_tree_panel_action(
         event,

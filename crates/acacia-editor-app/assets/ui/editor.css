@@ -34,6 +34,9 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .panel-footer { display: flex; align-items: center; justify-content: space-between; height: 22px; padding: 0 8px; background-color: var(--bg-header); color: var(--text-3); font-size: var(--fs-caption); flex-shrink: 0; }
 .panel-footer label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); font-size: var(--fs-caption); }
 .hierarchy-cue { height: 20px; flex-shrink: 0; padding: 0 8px; align-content: center; background-color: var(--bg-header); color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-caption); }
+.hierarchy-games { flex-shrink: 0; }
+#hierarchy-game { appearance: base-select; width: 132px; height: 22px; min-height: 0; padding: 0 7px; border-width: 0; overflow: hidden; font-size: 11px; }
+#hierarchy-game:open ~ .tooltip { visibility: hidden; }
 .hierarchy-filter-strip { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px; gap: 6px; background-color: var(--bg-header); }
 .hierarchy-search { width: 12px; height: 12px; flex-shrink: 0; background-image: url(project://assets/ui/icons/magnifying-glass.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: center; opacity: 0.72; }
 #hierarchy-filter, #asset-filter, #structure-filter, #settings-search { flex-grow: 1; min-width: 0; height: 22px; padding: 0 4px; border-width: 0; background-color: transparent; color: var(--text); }
@@ -403,10 +406,10 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .field-picker.assets #field-options, .field-picker.nodes #field-options { left: 8px; top: 42px; width: auto; height: auto; right: 8px; bottom: 8px; }
 #field-enum-select { position: fixed; left: 0; top: 0; width: 0; height: 0; padding: 0; border-width: 0; background-color: transparent; overflow: hidden; pointer-events: none; appearance: base-select; }
 #field-enum-select::picker-icon { content: none; }
-#field-enum-select::picker(select), #log-game::picker(select) { flex-direction: column; margin-top: 4px; padding: 1px 2px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-3); overflow-y: auto; pointer-events: auto; }
+#field-enum-select::picker(select), #log-game::picker(select), #hierarchy-game::picker(select) { flex-direction: column; margin-top: 4px; padding: 1px 2px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-3); overflow-y: auto; pointer-events: auto; }
 #field-enum-select::picker(select) { width: calc(var(--w, 120) * 1px); height: calc(var(--h, 26) * 1px); }
-#log-game::picker(select) { width: 180px; max-height: 260px; }
-#field-enum-select:open::picker(select), #log-game:open::picker(select) { display: flex; }
+#log-game::picker(select), #hierarchy-game::picker(select) { width: 180px; max-height: 260px; }
+#field-enum-select:open::picker(select), #log-game:open::picker(select), #hierarchy-game:open::picker(select) { display: flex; }
 .field-enum-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 6px; border-radius: var(--r-sm); background-color: transparent; color: var(--text-2); font-size: 11px; text-align: left; pointer-events: auto; }
 .field-enum-option::checkmark { content: none; }
 .field-enum-option:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }

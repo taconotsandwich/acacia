@@ -165,8 +165,10 @@ fn the_inspector_dims_every_section_of_a_node_the_viewed_role_does_not_load() {
 }
 
 #[test]
-fn the_role_switch_rests_while_play_runs_and_the_choice_comes_back() {
+fn the_picker_of_a_game_stands_in_for_the_role_switch_and_the_choice_comes_back() {
     let (mut app, thread, entity) = level();
+    let shown = |app: &App| ["hierarchy-roles", "hierarchy-games"].map(|id| transport::state(app, entity, id).0);
+    assert_eq!(shown(&app), [true, false]);
     choose(&mut app, entity, "client");
     thread
         .handle()
@@ -176,16 +178,11 @@ fn the_role_switch_rests_while_play_runs_and_the_choice_comes_back() {
         })
         .unwrap();
     run_until_idle(&mut app);
-    assert_eq!(switch(&app, entity), [(false, false), (false, false), (true, false)]);
+    assert_eq!(shown(&app), [false, true]);
     assert!(
         world_hierarchy_rows(&thread.handle().read().snapshot)
             .iter()
             .all(|row| row.outside_role.is_none())
-    );
-    choose(&mut app, entity, "server");
-    assert_eq!(
-        thread.handle().read().snapshot.presentation.hierarchy.role.as_str(),
-        "client"
     );
 
     thread
@@ -193,6 +190,7 @@ fn the_role_switch_rests_while_play_runs_and_the_choice_comes_back() {
         .with_session(|session| assert!(session.exit_play_mode().unwrap().is_success()))
         .unwrap();
     run_until_idle(&mut app);
+    assert_eq!(shown(&app), [true, false]);
     assert_eq!(switch(&app, entity), [(false, true), (false, true), (true, true)]);
     assert_eq!(dimmed(&app, entity), [false, true, true]);
     app.shutdown().unwrap();
