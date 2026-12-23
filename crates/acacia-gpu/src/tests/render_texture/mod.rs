@@ -19,6 +19,49 @@ fn create_zero_size_fails() {
 }
 
 #[test]
+fn create_rejects_a_side_past_the_default_limit_every_device_holds() {
+    let mut reg = RenderTextureRegistry::new();
+    let limit = GraphicsLimits::default().max_texture_dimension_2d;
+    for (width, height) in [(limit + 1, 1), (1, limit + 1), (u32::MAX, u32::MAX)] {
+        assert!(
+            reg.create(width, height, TextureFormat::Rgba8UnormSrgb).is_none(),
+            "{width}x{height}"
+        );
+    }
+    assert_eq!(reg.targets.len(), 0);
+    let h = reg.create(limit, 1, TextureFormat::Rgba8UnormSrgb).unwrap();
+    assert_eq!(reg.get(h).map(|rt| rt.width), Some(limit));
+}
+
+#[test]
+fn create_with_gpu_and_the_gpu_target_refuse_a_side_past_the_device_limit() {
+    let fixture = crate::test_helpers::backend::Fixture::with_limits(GraphicsLimits {
+        max_texture_dimension_2d: 64,
+        ..GraphicsLimits::default()
+    });
+    let mut reg = RenderTextureRegistry::new();
+    let mut textures = TextureStore::new();
+    for (width, height) in [(65, 1), (1, 65)] {
+        assert!(
+            reg.create_with_gpu(
+                width,
+                height,
+                TextureFormat::Rgba8UnormSrgb,
+                &fixture.gpu,
+                &mut textures
+            )
+            .is_none(),
+            "{width}x{height}"
+        );
+    }
+    assert_eq!(reg.targets.len(), 0);
+
+    let h = reg.create(65, 1, TextureFormat::Rgba8UnormSrgb).unwrap();
+    assert!(reg.ensure_gpu_target(h, &fixture.gpu, &mut textures).is_none());
+    assert!(reg.get(h).unwrap().state.color_texture.is_none());
+}
+
+#[test]
 fn create_rejects_runtime_only_formats() {
     let mut reg = RenderTextureRegistry::new();
     for format in [

@@ -1,6 +1,8 @@
 use acacia_ecs::Resource;
 
-use acacia_rhi::{BufferDataLayout, Extent3d, Handle, TextureDescriptor, TextureDimension, TextureUsages};
+use acacia_rhi::{
+    BufferDataLayout, Extent3d, GraphicsLimits, Handle, TextureDescriptor, TextureDimension, TextureUsages,
+};
 
 use crate::device::GpuDevice;
 use crate::engine::{RuntimeTextureState, texture_format_to_rhi};
@@ -28,6 +30,25 @@ pub struct RuntimeTexture {
     pub(crate) state: RuntimeTextureState,
 }
 
+/// Why [`RuntimeTextureRegistry::create`] made no texture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum RuntimeTextureError {
+    #[error("a runtime texture needs a non-zero width and height, not {width}x{height}")]
+    ZeroSize { width: u32, height: u32 },
+    #[error("{format:?} is not a runtime texture format")]
+    UnsupportedFormat { format: TextureFormat },
+    #[error("a {width}x{height} {format:?} texture has more bytes than this machine can address")]
+    SizeOverflow {
+        width: u32,
+        height: u32,
+        format: TextureFormat,
+    },
+    #[error("a {width}x{height} texture is larger than this device's textures, at most {limit} texels on a side")]
+    SideOverLimit { width: u32, height: u32, limit: u32 },
+    #[error("the {bytes} bytes of a {width}x{height} texture could not be allocated")]
+    Allocation { width: u32, height: u32, bytes: usize },
+}
+
 /// Registry for runtime textures (Texture2D), backed by a generational slot map.
 pub struct RuntimeTextureRegistry {
     textures: SlotMap<RuntimeTexture>,
@@ -42,14 +63,40 @@ impl RuntimeTextureRegistry {
         }
     }
 
-    /// Create a new runtime texture with the given dimensions and format.
-    /// Returns `None` if width or height is zero or the format is not supported
-    /// for runtime textures.
-    pub fn create(&mut self, width: u32, height: u32, format: TextureFormat) -> Option<Handle<RuntimeTexture>> {
-        if width == 0 || height == 0 || !format.supports_runtime_texture() {
-            return None;
+    /// Create a runtime texture of `width` by `height` texels in `format`,
+    /// its CPU pixels zeroed.
+    ///
+    /// Scripts choose the size, so it is checked before anything is
+    /// allocated: the byte size for overflow, then each side against
+    /// `limits`, the device's or [`GraphicsLimits::default`] without one.
+    /// The pixels are reserved fallibly, and a refused size makes no
+    /// texture.
+    pub fn create(
+        &mut self,
+        width: u32,
+        height: u32,
+        format: TextureFormat,
+        limits: &GraphicsLimits,
+    ) -> Result<Handle<RuntimeTexture>, RuntimeTextureError> {
+        if width == 0 || height == 0 {
+            return Err(RuntimeTextureError::ZeroSize { width, height });
         }
-        let buf_size = (width as usize) * (height as usize) * format.bytes_per_pixel();
+        if !format.supports_runtime_texture() {
+            return Err(RuntimeTextureError::UnsupportedFormat { format });
+        }
+        let bytes = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|texels| texels.checked_mul(format.bytes_per_pixel()))
+            .ok_or(RuntimeTextureError::SizeOverflow { width, height, format })?;
+        let limit = limits.max_texture_dimension_2d;
+        if width > limit || height > limit {
+            return Err(RuntimeTextureError::SideOverLimit { width, height, limit });
+        }
+        let mut cpu_buffer = Vec::new();
+        cpu_buffer
+            .try_reserve_exact(bytes)
+            .map_err(|_| RuntimeTextureError::Allocation { width, height, bytes })?;
+        cpu_buffer.resize(bytes, 0);
         let tex = RuntimeTexture {
             width,
             height,
@@ -57,12 +104,12 @@ impl RuntimeTextureRegistry {
             filter_mode: TextureFilterMode::Bilinear,
             wrap_mode: acacia_core::TextureWrapMode::Repeat,
             state: RuntimeTextureState {
-                cpu_buffer: vec![0u8; buf_size],
+                cpu_buffer,
                 gpu_dirty: false,
                 gpu_texture: None,
             },
         };
-        Some(self.textures.insert(tex))
+        Ok(self.textures.insert(tex))
     }
 
     /// Destroy a runtime texture, returning `true` if it existed.
@@ -165,6 +212,9 @@ impl RuntimeTextureRegistry {
     }
 
     /// Ensure the runtime texture has an up-to-date GPU texture allocation.
+    /// `None` when `gpu` cannot hold a texture that large: one created
+    /// without a device was checked against the default limits, which a
+    /// device can undercut, and the store panics on a size it refuses.
     pub fn ensure_gpu_texture(
         &mut self,
         handle: Handle<RuntimeTexture>,
@@ -175,6 +225,10 @@ impl RuntimeTextureRegistry {
         let gpu_texture = match tex.state.gpu_texture {
             Some(gpu_texture) => gpu_texture,
             None => {
+                let limit = gpu.limits().max_texture_dimension_2d;
+                if tex.width > limit || tex.height > limit {
+                    return None;
+                }
                 let handle = textures.create(
                     gpu,
                     &TextureDescriptor::new(

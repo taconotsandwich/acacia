@@ -80,6 +80,10 @@ Package: `acacia-rendering`. Zone: runtime.
    zones, graphics) live in the core catalog, `crates/acacia-bindgen/api`,
    from which `acacia-bindgen` writes the C header, `ffi_retain.rs`, web
    bridge and P/Invokes.
+6. Runtime and render texture creation, from a size or an image, checks
+   sides against the world's `GpuDevice` limits, or `GraphicsLimits`
+   defaults without one, through the `acacia-gpu` registries, and a refused
+   size is `InvalidArgument` with the registry's reason as the last error.
 
 ## Dependencies
 
@@ -98,11 +102,12 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`: texture image upload, pixel access, blit helpers,
-  `TextRenderer` lifecycle and deferred overlay, captures, zones, the
-  snapshot, pipeline building, features, frame scope, scoped `RenderGraph`
-  / pass builders / feature registration, `RemovedGpuResources`, particle
-  system helpers, loaded-asset queries, and asset request id checks.
+- `src/tests/`: texture creation refusals, image upload, pixel access,
+  blit helpers, `TextRenderer` lifecycle and deferred overlay, captures,
+  zones, the snapshot, pipeline building, features, frame scope, scoped
+  `RenderGraph` / pass builders / feature registration,
+  `RemovedGpuResources`, particle system helpers, loaded-asset queries,
+  and asset request id checks.
 - `tests/integration/readback.rs`: GPU screen capture readback, image
   texture upload/oversize rejection, and active-frame camera, render graph
   execution and unwind-recovery coverage through the FFI surface.

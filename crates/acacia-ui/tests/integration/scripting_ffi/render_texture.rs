@@ -88,7 +88,9 @@ fn runtime_texture_world() -> World {
 /// `uploaded`: nothing here draws, so none has to exist.
 fn runtime_texture(world: &mut World, format: acacia_gpu::TextureFormat, uploaded: bool) -> u64 {
     let registry = world.resource_mut::<acacia_gpu::RuntimeTextureRegistry>();
-    let handle = registry.create(4, 2, format).expect("a texture with area is created");
+    let handle = registry
+        .create(4, 2, format, &acacia_rhi::GraphicsLimits::default())
+        .expect("a texture with area is created");
     if uploaded {
         acacia_gpu::engine::RuntimeTextureState::of_mut(
             registry.get_mut(handle).expect("the texture was just created"),

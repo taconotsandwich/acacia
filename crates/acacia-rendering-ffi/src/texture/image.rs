@@ -6,8 +6,8 @@
 use super::lifecycle::{apply, destroy};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, slice};
+use acacia_gpu::TextureFormat;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
-use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_image::{ImageDecodeError, Texture, decode_image};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
@@ -77,24 +77,14 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
 /// A runtime texture holding `image`'s pixels, uploaded when the world has a
 /// GPU. Nothing is left behind when it fails.
 fn create(world: &mut World, image: &Texture, format: TextureFormat) -> Result<Handle<RuntimeTexture>, StatusCode> {
-    // The GPU refuses a texture past its limit, and creating one panics, so an
-    // image that large is refused before it becomes a texture.
-    if let Some(gpu) = world.get_resource::<GpuDevice>() {
-        let max = gpu.limits().max_texture_dimension_2d;
-        if image.width() > max || image.height() > max {
-            set_last_error(&format!(
-                "data: the image is {}x{}, but this GPU's textures are at most {max} texels on a side",
-                image.width(),
-                image.height()
-            ));
-            return Err(StatusCode::InvalidArgument);
-        }
-    }
+    let limits = super::texture_limits(world);
     let reg = world.resource_mut::<RuntimeTextureRegistry>();
-    let Some(handle) = reg.create(image.width(), image.height(), format) else {
-        set_last_error("data: the image has no pixels");
-        return Err(StatusCode::InvalidArgument);
-    };
+    let handle = reg
+        .create(image.width(), image.height(), format, &limits)
+        .map_err(|error| {
+            set_last_error(&format!("data: {error}"));
+            StatusCode::InvalidArgument
+        })?;
     // Both formats hold four bytes a pixel, as a decoded image does.
     let filled = reg.set_pixels(handle, acacia_image::engine::texture_data(image));
     let status = if filled {

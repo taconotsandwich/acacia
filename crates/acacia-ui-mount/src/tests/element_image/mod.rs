@@ -76,7 +76,9 @@ impl Harness {
     /// when `uploaded`: nothing here draws, so none has to exist.
     fn texture(&mut self, format: TextureFormat, uploaded: bool) -> u64 {
         let registry = self.world.resource_mut::<RuntimeTextureRegistry>();
-        let handle = registry.create(4, 2, format).expect("a texture with area is created");
+        let handle = registry
+            .create(4, 2, format, &acacia_rhi::GraphicsLimits::default())
+            .expect("a texture with area is created");
         if uploaded {
             acacia_gpu::engine::RuntimeTextureState::of_mut(
                 registry.get_mut(handle).expect("the texture was just created"),
