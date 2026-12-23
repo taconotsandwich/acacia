@@ -28,8 +28,9 @@ fields = [
     { name = "present_mode", type = "u8" },
     { name = "cursor_visible", type = "u8" },
     { name = "cursor_lock_mode", type = "u8" },
+    { name = "theme", type = "u8" },
 ]
-doc = "Descriptor for creating a runtime window. mode, present_mode and cursor_lock_mode use the same encoding as the window getter/setter APIs."
+doc = "Descriptor for creating a runtime window. mode, present_mode, cursor_lock_mode and theme use the same encoding as the window getter/setter APIs."
 
 [[functions]]
 name = "acacia_window_primary_id"
@@ -196,6 +197,23 @@ params = [
     { name = "resizable", type = "u8" },
 ]
 doc = "Set whether a runtime window is resizable."
+
+[[functions]]
+name = "acacia_window_get_theme_by_id"
+returns = "u8"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Get a runtime window's theme: the one it was given, or under System the one the platform shows, once it says. 0 = System, 1 = Light, 2 = Dark; 255 when the window is unknown."
+
+[[functions]]
+name = "acacia_window_set_theme_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "theme", type = "u8" },
+]
+doc = "Set the theme of a runtime window's frame and system controls. 0 = System, 1 = Light, 2 = Dark."
 
 [[functions]]
 name = "acacia_window_get_present_mode_by_id"

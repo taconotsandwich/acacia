@@ -50312,6 +50312,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Get a runtime window's theme: the one it was given, or under System the one the platform shows, once it says. 0 = System, 1 = Light, 2 = Dark; 255 when the window is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_theme_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_get_theme_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_get_theme_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_theme_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_theme_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_theme_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Set the theme of a runtime window's frame and system controls. 0 = System, 1 = Light, 2 = Dark.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_theme_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_theme_by_id_native(ulong window_id, byte theme);
+
+    internal static StatusCode acacia_window_set_theme_by_id(ulong window_id, byte theme)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_theme_by_id_native(window_id, theme);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_theme_by_id_native(window_id, theme);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_theme_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Get the present mode asked of a runtime window. 0 = Off, 1 = On, 2 = Adaptive, 3 = Mailbox; 255 when the window is unknown.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_present_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

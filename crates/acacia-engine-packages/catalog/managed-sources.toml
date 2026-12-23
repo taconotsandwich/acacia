@@ -2392,6 +2392,7 @@ files = [
   "Window/WindowDescriptor.cs",
   "Window/WindowId.cs",
   "Window/WindowSize.cs",
+  "Window/WindowTheme.cs",
 ]
 
 [[projects]]

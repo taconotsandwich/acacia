@@ -36,6 +36,7 @@ public sealed class Window
                 PresentMode = (byte)descriptor.PresentMode,
                 CursorVisible = descriptor.CursorVisible ? (byte)1 : (byte)0,
                 CursorLockMode = (byte)descriptor.CursorLockMode,
+                Theme = (byte)descriptor.Theme,
             };
             ulong id = 0;
             ThrowIfFailed(
@@ -214,6 +215,28 @@ public sealed class Window
             ThrowIfFailed(
                 NativeMethods.acacia_window_set_present_mode_by_id(Id.Value, (byte)value),
                 "failed to set window present mode"
+            );
+        }
+    }
+
+    /// <summary>
+    /// The look of the window's frame and system controls: the theme it was given, or under
+    /// <see cref="WindowTheme.System"/> the one the platform shows, once the platform says.
+    /// </summary>
+    public WindowTheme Theme
+    {
+        get
+        {
+            var theme = (WindowTheme)NativeMethods.acacia_window_get_theme_by_id(Id.Value);
+            EnumGuards.ThrowIfUndefined(theme, nameof(Theme));
+            return theme;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_theme_by_id(Id.Value, (byte)value),
+                "failed to set window theme"
             );
         }
     }

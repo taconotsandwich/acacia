@@ -1549,6 +1549,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiWindowDescriptor, present_mode) == 15);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, cursor_visible) == 16);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, cursor_lock_mode) == 17);
+    assert!(std::mem::offset_of!(FfiWindowDescriptor, theme) == 18);
     assert!(std::mem::size_of::<FfiZone2D>() == 64);
     assert!(std::mem::offset_of!(FfiZone2D, profile) == 0);
     assert!(std::mem::offset_of!(FfiZone2D, revision) == 16);

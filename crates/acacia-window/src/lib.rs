@@ -249,12 +249,16 @@ impl WindowEvents {
     }
 }
 
-/// Native window chrome appearance preference requested of the platform.
+/// The look of a window's frame and system controls, asked of the platform.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum WindowTheme {
+    /// The look the operating system gives its own windows, followed as it
+    /// changes.
     #[default]
     System,
+    /// A light frame and controls.
     Light,
+    /// A dark frame and controls.
     Dark,
 }
 
@@ -389,6 +393,8 @@ pub struct WindowState {
     pub keyboard_inset_bottom: f32,
     /// Whether the platform's native touch on-screen keyboard is active.
     pub native_touch_osk_active: bool,
+    /// The window's theme: the one it was given, or under
+    /// [`WindowTheme::System`] the one the platform shows, once it says.
     pub theme: WindowTheme,
 }
 

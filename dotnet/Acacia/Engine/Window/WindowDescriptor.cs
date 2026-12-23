@@ -8,6 +8,7 @@ public sealed class WindowDescriptor
     private WindowMode _mode = WindowMode.Windowed;
     private PresentMode _presentMode = PresentMode.On;
     private CursorLockMode _cursorLockMode = CursorLockMode.None;
+    private WindowTheme _theme = WindowTheme.System;
 
     /// <summary>The window title shown by the operating system.</summary>
     public string Title
@@ -81,6 +82,17 @@ public sealed class WindowDescriptor
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             _cursorLockMode = value;
+        }
+    }
+
+    /// <summary>The look of the window's frame and system controls.</summary>
+    public WindowTheme Theme
+    {
+        get => _theme;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _theme = value;
         }
     }
 }

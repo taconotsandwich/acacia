@@ -54,6 +54,7 @@ public class AppRuntimeApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => descriptor.Mode = (WindowMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => descriptor.PresentMode = (PresentMode)4);
         Assert.Throws<ArgumentOutOfRangeException>(() => descriptor.CursorLockMode = (CursorLockMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => descriptor.Theme = (WindowTheme)3);
     }
 
     [Fact]

@@ -9,7 +9,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_window::{
     CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowSafeArea,
-    WindowState, Windows,
+    WindowState, WindowTheme, Windows,
 };
 
 fn setup_world() -> World {
@@ -123,6 +123,18 @@ fn window_setters_update_state_and_queue_backend_commands() {
         );
         assert_eq!(peek_last_error(), "invalid present mode");
         assert_eq!(acacia_window_get_present_mode_by_id(999), FFI_ERROR_ENUM);
+        assert_eq!(acacia_window_set_theme_by_id(PRIMARY_WINDOW_ID.0, 1), StatusCode::Ok);
+        assert_eq!(acacia_window_get_theme_by_id(PRIMARY_WINDOW_ID.0), 1);
+        assert_eq!(
+            acacia_window_set_theme_by_id(PRIMARY_WINDOW_ID.0, 3),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "invalid window theme");
+        assert_eq!(acacia_window_get_theme_by_id(999), FFI_ERROR_ENUM);
+        assert_eq!(
+            [WindowTheme::System, WindowTheme::Light, WindowTheme::Dark].map(window_theme_to_u8),
+            [0, 1, 2]
+        );
         assert_eq!(
             acacia_window_set_cursor_visible_by_id(PRIMARY_WINDOW_ID.0, 0),
             StatusCode::Ok
@@ -141,6 +153,7 @@ fn window_setters_update_state_and_queue_backend_commands() {
             assert_eq!(state.fullscreen, WindowMode::Borderless);
             assert!(!state.resizable);
             assert_eq!(state.present_mode, PresentMode::Mailbox);
+            assert_eq!(state.theme, WindowTheme::Light);
             // Queue acceptance is not evidence that the OS applied the request.
             assert!(state.cursor_visible);
             assert_eq!(state.cursor_grab, CursorLockMode::None);
@@ -155,7 +168,7 @@ fn window_setters_update_state_and_queue_backend_commands() {
             assert!(primary.cursor_visible);
             assert_eq!(primary.cursor_grab, CursorLockMode::None);
         });
-        scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 8));
+        scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 9));
     })
     .expect("no world is bound");
 }
@@ -178,6 +191,7 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
             present_mode: 2,
             cursor_visible: 1,
             cursor_lock_mode: 0,
+            theme: 2,
         };
         let mut window_id = 0_u64;
 
@@ -197,6 +211,7 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
             assert!(created.fit_primary_monitor);
             assert!(created.always_on_top);
             assert_eq!(created.present_mode, PresentMode::Adaptive);
+            assert_eq!(created.theme, WindowTheme::Dark);
         });
 
         // SAFETY: a null buffer with capacity zero is a count query.
@@ -377,6 +392,7 @@ fn tool_descriptor() -> FfiWindowDescriptor {
         present_mode: 1,
         cursor_visible: 1,
         cursor_lock_mode: 0,
+        theme: 0,
     }
 }
 

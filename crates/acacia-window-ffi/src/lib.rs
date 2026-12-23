@@ -5,7 +5,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowId, WindowState, Windows,
+    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowId, WindowState, WindowTheme, Windows,
 };
 
 pub const FFI_ERROR_BOOL: u8 = 255;
@@ -124,6 +124,23 @@ pub fn window_mode_from_u8(mode: u8) -> Option<WindowMode> {
     }
 }
 
+pub fn window_theme_to_u8(theme: WindowTheme) -> u8 {
+    match theme {
+        WindowTheme::System => 0,
+        WindowTheme::Light => 1,
+        WindowTheme::Dark => 2,
+    }
+}
+
+pub fn window_theme_from_u8(theme: u8) -> Option<WindowTheme> {
+    match theme {
+        0 => Some(WindowTheme::System),
+        1 => Some(WindowTheme::Light),
+        2 => Some(WindowTheme::Dark),
+        _ => None,
+    }
+}
+
 pub fn present_mode_to_u8(mode: PresentMode) -> u8 {
     acacia_app::engine::present_mode_as_u8(mode)
 }
@@ -162,12 +179,13 @@ mod properties;
 pub use properties::{
     acacia_window_get_cursor_lock_mode_by_id, acacia_window_get_height_by_id, acacia_window_get_mode_by_id,
     acacia_window_get_present_mode_by_id, acacia_window_get_presentation_wait_seconds_by_id,
-    acacia_window_get_scale_factor_by_id, acacia_window_get_title_by_id, acacia_window_get_width_by_id,
-    acacia_window_is_close_requested_by_id, acacia_window_is_cursor_visible_by_id, acacia_window_is_focused_by_id,
-    acacia_window_is_minimized_by_id, acacia_window_is_resizable_by_id, acacia_window_is_resized_this_frame_by_id,
-    acacia_window_request_close_by_id, acacia_window_set_cursor_lock_mode_by_id,
-    acacia_window_set_cursor_visible_by_id, acacia_window_set_mode_by_id, acacia_window_set_present_mode_by_id,
-    acacia_window_set_resizable_by_id, acacia_window_set_size_by_id, acacia_window_set_title_by_id,
+    acacia_window_get_scale_factor_by_id, acacia_window_get_theme_by_id, acacia_window_get_title_by_id,
+    acacia_window_get_width_by_id, acacia_window_is_close_requested_by_id, acacia_window_is_cursor_visible_by_id,
+    acacia_window_is_focused_by_id, acacia_window_is_minimized_by_id, acacia_window_is_resizable_by_id,
+    acacia_window_is_resized_this_frame_by_id, acacia_window_request_close_by_id,
+    acacia_window_set_cursor_lock_mode_by_id, acacia_window_set_cursor_visible_by_id, acacia_window_set_mode_by_id,
+    acacia_window_set_present_mode_by_id, acacia_window_set_resizable_by_id, acacia_window_set_size_by_id,
+    acacia_window_set_theme_by_id, acacia_window_set_title_by_id,
 };
 
 #[cfg(test)]
@@ -191,6 +209,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_get_present_mode_by_id,
         acacia_window_get_presentation_wait_seconds_by_id,
         acacia_window_get_scale_factor_by_id,
+        acacia_window_get_theme_by_id,
         acacia_window_get_title_by_id,
         acacia_window_get_width_by_id,
         acacia_window_is_close_requested_by_id,
@@ -207,6 +226,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_set_present_mode_by_id,
         acacia_window_set_resizable_by_id,
         acacia_window_set_size_by_id,
+        acacia_window_set_theme_by_id,
         acacia_window_set_title_by_id,
     ],
 }

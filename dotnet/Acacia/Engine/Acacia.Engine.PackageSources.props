@@ -2219,5 +2219,6 @@
     <Compile Include="Window/WindowDescriptor.cs" />
     <Compile Include="Window/WindowId.cs" />
     <Compile Include="Window/WindowSize.cs" />
+    <Compile Include="Window/WindowTheme.cs" />
   </ItemGroup>
 </Project>

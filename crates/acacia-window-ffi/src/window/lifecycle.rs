@@ -6,7 +6,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommands, Wind
 
 use super::{
     FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, present_mode_from_u8,
-    window_mode_from_u8,
+    window_mode_from_u8, window_theme_from_u8,
 };
 use crate::ffi_types::FfiWindowDescriptor;
 
@@ -34,6 +34,10 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
         return Err(StatusCode::InvalidArgument);
     };
     let cursor_visible = bool_from_u8(ffi.cursor_visible, "cursor visible")?;
+    let Some(theme) = window_theme_from_u8(ffi.theme) else {
+        set_last_error("invalid window theme");
+        return Err(StatusCode::InvalidArgument);
+    };
     let Some(cursor_grab) = cursor_lock_from_u8(ffi.cursor_lock_mode) else {
         set_last_error("invalid cursor lock mode");
         return Err(StatusCode::InvalidArgument);
@@ -53,7 +57,7 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
         present_mode,
         cursor_visible,
         cursor_grab,
-        theme: acacia_window::WindowTheme::System,
+        theme,
     })
 }
 

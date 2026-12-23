@@ -4083,6 +4083,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_scale_factor_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_theme_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_title_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_width_by_id();
@@ -4114,6 +4116,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_set_resizable_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_size_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_theme_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_title_by_id();
         #[cfg(feature = "dimension-2d")]
@@ -8311,6 +8315,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_scale_factor_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_theme_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_title_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_width_by_id as *const () as usize);
@@ -8342,6 +8348,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_set_resizable_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_size_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_theme_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_title_by_id as *const () as usize);
     #[cfg(feature = "dimension-2d")]

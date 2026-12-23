@@ -3034,6 +3034,7 @@ struct acacia_window_descriptor {
     uint8_t present_mode;
     uint8_t cursor_visible;
     uint8_t cursor_lock_mode;
+    uint8_t theme;
 };
 
 typedef uint8_t acacia_zone_shape2_d;
@@ -5310,6 +5311,8 @@ uint8_t acacia_window_get_mode_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_mode_by_id(uint64_t window_id, uint8_t mode);
 uint8_t acacia_window_is_resizable_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_resizable_by_id(uint64_t window_id, uint8_t resizable);
+uint8_t acacia_window_get_theme_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_theme_by_id(uint64_t window_id, uint8_t theme);
 uint8_t acacia_window_get_present_mode_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_present_mode_by_id(uint64_t window_id, uint8_t mode);
 uint8_t acacia_window_is_cursor_visible_by_id(uint64_t window_id);

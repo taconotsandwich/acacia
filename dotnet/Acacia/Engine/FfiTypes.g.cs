@@ -2911,6 +2911,7 @@ internal struct FfiWindowDescriptor
     public byte PresentMode;
     public byte CursorVisible;
     public byte CursorLockMode;
+    public byte Theme;
 }
 
 #endif
