@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "build")]
 mod build;
 #[cfg(feature = "build")]

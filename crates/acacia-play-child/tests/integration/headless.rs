@@ -182,8 +182,8 @@ angular_damping = 0.05
 freeze_rotation = false
 freeze_position = [false, false]
 ccd_enabled = false
-[node.components.Collider2D]
-shape = "circle"
+[node.components.Collider2D.shape]
+type = "Circle"
 radius = 0.5
 "#,
         node_format = acacia_node::NODE_FILE_FORMAT
