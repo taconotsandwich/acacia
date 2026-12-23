@@ -14,6 +14,7 @@ hyper-util = { workspace = true, features = ["service", "tokio"] }
 rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
 rustls = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true, features = ["fs", "macros", "net", "rt", "time"] }
 tokio-rustls = { workspace = true }
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }

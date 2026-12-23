@@ -1,5 +1,3 @@
-use std::fmt;
-
 use acacia_editor_protocol::{
     agentic::{self, ListArguments, ObserveArguments, RunArguments},
     jobs::JobStatus,
@@ -18,30 +16,14 @@ pub enum ToolCall {
 }
 
 /// Why an invocation is no call of a tool.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ToolRequestError {
+    #[error("Unknown tool '{name}'")]
     UnknownTool { name: String },
-    InvalidArguments(serde_json::Error),
+    #[error("{0}")]
+    InvalidArguments(#[source] serde_json::Error),
+    #[error("{code}: {message}")]
     InvalidRunCalls { code: String, message: String },
-}
-
-impl fmt::Display for ToolRequestError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnknownTool { name } => write!(f, "Unknown tool '{name}'"),
-            Self::InvalidArguments(source) => write!(f, "{source}"),
-            Self::InvalidRunCalls { code, message } => write!(f, "{code}: {message}"),
-        }
-    }
-}
-
-impl std::error::Error for ToolRequestError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidArguments(source) => Some(source),
-            Self::UnknownTool { .. } | Self::InvalidRunCalls { .. } => None,
-        }
-    }
 }
 
 pub fn tool_list() -> Vec<Tool> {
