@@ -94,3 +94,47 @@ fn undoing_an_edit_that_created_a_file_removes_it_and_redo_restores_it() {
     edit.redo(&service).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), b"authored");
 }
+
+#[test]
+fn a_replay_that_fails_part_way_puts_back_every_file_it_moved_or_wrote() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = crate::state::EditorState::default();
+    let (_, service) = crate::project::create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (created, _) = crate::project::write_project_asset_bytes_journaled(
+        &service,
+        &mut state,
+        "assets/created.txt",
+        b"authored",
+        "Create",
+    )
+    .unwrap();
+    let file = created.moves[0].to.clone();
+    let trashed = created.moves[0].from.clone();
+    created.undo(&service).unwrap();
+    assert!(trashed.exists() && !file.exists());
+
+    // The second write needs the file the first one wrote as a folder, so
+    // the redo fails after it moved one file and wrote another.
+    let blocker = project_dir.join("assets/blocker");
+    let mut failing = created.clone();
+    for (path, bytes) in [(blocker.clone(), b"first"), (blocker.join("inner.txt"), b"other")] {
+        failing.rewrites.push(AssetFileRewrite {
+            file: path.clone(),
+            reimport_file: path,
+            asset_id: AssetId::new(),
+            before_bytes: None,
+            after_bytes: bytes.to_vec(),
+        });
+    }
+
+    assert!(failing.redo(&service).is_err());
+    assert!(
+        trashed.exists() && !file.exists(),
+        "the failed redo left the created file moved"
+    );
+    assert!(!blocker.exists(), "the failed redo left a file it wrote");
+
+    created.redo(&service).unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), b"authored");
+}
