@@ -25,8 +25,6 @@ use acacia_scripting_core::{
     CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId, ScriptTypeMap,
 };
 
-// Every test that connects a session also needs interest.
-#[cfg(feature = "interest")]
 pub(crate) mod session;
 
 pub(crate) const PEER: ConnectionId = ConnectionId(7);

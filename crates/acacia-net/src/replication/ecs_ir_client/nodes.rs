@@ -7,17 +7,8 @@ use acacia_scripting_core::spawn::SpawnPlacement;
 
 use super::super::entity::{NetworkEntityId, NetworkEntityMappings};
 use super::EcsIrClientApplyError;
-use super::plan::{SpawnLeasePlan, SpawnPlan};
+use super::plan::SpawnPlan;
 use crate::core::net::ConnectionId;
-
-fn physical(lease: SpawnLeasePlan) -> Option<Entity> {
-    match lease {
-        SpawnLeasePlan::Asset(entity) | SpawnLeasePlan::Reserved(entity) | SpawnLeasePlan::ExistingPhysical(entity) => {
-            Some(entity)
-        }
-        SpawnLeasePlan::NewPhysical => None,
-    }
-}
 
 pub(super) fn preflight(world: &World, peer: ConnectionId, spawns: &[SpawnPlan]) -> Result<(), EcsIrClientApplyError> {
     let mappings = world
@@ -26,11 +17,11 @@ pub(super) fn preflight(world: &World, peer: ConnectionId, spawns: &[SpawnPlan])
     let by_id: BTreeMap<_, _> = spawns.iter().map(|spawn| (spawn.network_id, spawn)).collect();
     let by_entity: HashMap<_, _> = spawns
         .iter()
-        .filter_map(|spawn| physical(spawn.lease).map(|entity| (entity, spawn)))
+        .filter_map(|spawn| spawn.lease.entity().map(|entity| (entity, spawn)))
         .collect();
     let resolve = |id| -> Result<Option<Entity>, EcsIrClientApplyError> {
         if let Some(spawn) = by_id.get(&id) {
-            return Ok(physical(spawn.lease));
+            return Ok(spawn.lease.entity());
         }
         let entity = mappings
             .resolve(peer, id)
@@ -53,7 +44,7 @@ pub(super) fn preflight(world: &World, peer: ConnectionId, spawns: &[SpawnPlan])
             .ok_or(EcsIrClientApplyError::NodeHierarchy)?;
         acacia_node::validate_dimension_edge_kinds(node.dimension, parent_dimension)
             .map_err(|_| EcsIrClientApplyError::NodeHierarchy)?;
-        let Some(child) = physical(spawn.lease) else {
+        let Some(child) = spawn.lease.entity() else {
             continue;
         };
         let mut ancestor = parent_entity;

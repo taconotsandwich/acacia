@@ -8,7 +8,7 @@ use flume::Receiver;
 use crate::core::net::NetStats;
 use crate::core::transport::EndpointFactory;
 
-#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 use super::RawInboxBudget;
 #[cfg(feature = "tap")]
 use super::budgets::TypedWireBudget;
@@ -114,11 +114,11 @@ pub(super) fn create_shared() -> (Arc<RuntimeShared>, Receiver<NetCommand>) {
         shutdown_requested: AtomicBool::new(false),
         decoders: Mutex::new(HashMap::new()),
         inboxes: Mutex::new(HashMap::new()),
-        #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+        #[cfg(feature = "replication")]
         raw_inboxes: Mutex::new(HashMap::new()),
         command_bytes: AtomicUsize::new(0),
         typed_inbox_bytes: Arc::new(AtomicUsize::new(0)),
-        #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+        #[cfg(feature = "replication")]
         raw_inbox_budget: Arc::new(RawInboxBudget::default()),
         event_buffer: Mutex::new(VecDeque::new()),
         engine_events_dropped: std::sync::atomic::AtomicU64::new(0),

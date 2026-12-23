@@ -122,12 +122,7 @@ pub(super) fn prepare_storage_publication<'a>(
     let mut changed = false;
     let mut owner_resyncs = Vec::new();
     for (peer, plan) in plans {
-        for entity_plan in plan.entities.iter().chain(
-            plan.despawns
-                .iter()
-                .filter(|despawn| !despawn.physical_removed)
-                .filter_map(|despawn| despawn.cleanup.as_ref()),
-        ) {
+        for entity_plan in &plan.entities {
             changed |= entity_plan_mutates_script_storage(entity_plan);
             let entity = match &entity_plan.target {
                 EntityTarget::Existing(entity) => Some(*entity),
@@ -140,7 +135,7 @@ pub(super) fn prepare_storage_publication<'a>(
                 script: *script,
             }));
         }
-        for despawn in plan.despawns.iter().filter(|despawn| despawn.physical_removed) {
+        for despawn in &plan.despawns {
             let scripts = active_script_storage_on_entity(world, despawn.entity)?;
             changed |= world.get_resource::<ScriptTeardownObserverInstalled>().is_some()
                 || !scripts.is_empty()

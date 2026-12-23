@@ -232,7 +232,6 @@ impl RequiredFixture {
         let catalog = discover_script_replication_catalog(&field_map, &types).unwrap();
 
         let mut world = World::new();
-        world.register_component::<ComponentDomainMarker>("ComponentDomainMarker");
         PendingScriptFields::register(&mut world);
         ScriptReferenceTable::register(&mut world);
         world.insert_resource(types);
@@ -283,7 +282,6 @@ impl RequiredFixture {
 
     pub(super) fn install_local_required_entity(&mut self) -> Entity {
         let entity = self.world.spawn();
-        self.world.add_component(entity, ComponentDomainMarker(91));
         insert_managed_script(
             &mut self.world,
             entity,
@@ -307,7 +305,7 @@ impl RequiredFixture {
             .unwrap() = dynamic;
         self.world
             .resource_mut::<NetworkEntityMappings>()
-            .insert(self.peer, self.network_id, entity, InboundEntityDomain::Components)
+            .reserve(self.peer, self.network_id, entity)
             .unwrap();
         entity
     }

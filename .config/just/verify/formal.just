@@ -26,7 +26,7 @@ formal-reachability-loader-eviction-allocations:
 [private, group("quality")]
 [metadata("id=formal.reachability.net-authority-validation", "timeout=740", "host=per-host")]
 formal-reachability-net-authority-validation:
-    cargo check -p acacia-net --bench authority_validation --features authority --locked
+    cargo check -p acacia-net --bench authority_validation --features replication --locked
 
 # compile the reviewed dense replication benchmark configuration
 [private, group("quality")]

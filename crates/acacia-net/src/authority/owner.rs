@@ -55,14 +55,6 @@ pub enum NetworkAuthorityScope {
     Independent,
 }
 
-impl NetworkAuthorityScope {
-    /// True when this scope means "do not predict the transform locally".
-    /// Used by prediction/replication systems to skip transform writes.
-    pub fn skip_transform_prediction(self) -> bool {
-        matches!(self, NetworkAuthorityScope::Child)
-    }
-}
-
 impl Component for NetworkAuthorityScope {
     const CLONE: ComponentClone<Self> = ComponentClone::copy();
 

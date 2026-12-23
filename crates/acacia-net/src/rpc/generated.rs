@@ -132,13 +132,11 @@ fn send_detailed<T: Component + ScriptRpcMethods>(
         .resource::<ReplicationBridgeSession>()
         .ok_or(ScriptRpcError::PeerNotReady)?;
     let status = ctx.resource::<EcsIrReplicationStatus>();
-    #[cfg(feature = "interest")]
     let interest = ctx.resource::<crate::interest::InterestTracker>();
     super::admission::SendState {
         bridge: &bridge,
         status,
         identity: ctx.network_identity(ctx.entity()),
-        #[cfg(feature = "interest")]
         interest,
     }
     .recipients(ctx.entity(), *expected, target)?;

@@ -6,13 +6,16 @@ use acacia_core::Entity;
 use acacia_net::authority::NetworkOwner;
 use acacia_net::core::net::{ConnectionId, SessionRole};
 use acacia_net::replication::{
-    EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry, NetworkEntityRegistryDomain,
-    ReplicationBridgeSession,
+    EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry, ReplicationBridgeSession,
 };
 use acacia_net::rpc::{ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod};
+use acacia_script_fields::GCHandle;
 use acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint;
 use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
-use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
+use acacia_scripting_core::ffi::access::ffi_entity;
+use acacia_scripting_core::{
+    CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId, ScriptTypeMap,
+};
 
 /// The connection each side knows the other by.
 pub(crate) const PEER: ConnectionId = ConnectionId(7);
@@ -54,13 +57,24 @@ impl ReadyPair {
     }
 }
 
-/// An entity [`PEER`] owns. The first one of each side has the same network id.
+/// An entity [`PEER`] owns with a managed [`SCRIPT_TYPE`] on it, which keeps it
+/// registered. The first one of each side has the same network id.
 pub(crate) fn owned_entity(app: &mut App) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(entity, NetworkOwner(PEER));
+    let slot = ScriptSlot::new(GCHandle(77), ffi_entity(entity).0, CallbackMask::NONE);
+    app.world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE),
+            ManagedScriptEntry::new(slot, Vec::new()),
+            0,
+        )
+        .expect("attach the script");
     app.world
         .resource_mut::<NetworkEntityRegistry>()
-        .reconcile_domain(NetworkEntityRegistryDomain::Components, [entity])
+        .reconcile([entity])
         .expect("register the entity");
     entity
 }

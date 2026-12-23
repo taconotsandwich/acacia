@@ -1,60 +1,28 @@
-use acacia_core::Resource;
+use acacia_core::{Entity, Resource};
 
 use crate::core::net::ConnectionId;
 
 use super::error::NetworkEntityError;
 use super::id::NetworkEntityId;
 use super::mappings::NetworkEntityMappings;
-use super::state::{InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease};
 
 impl NetworkEntityMappings {
+    /// Removes the mapping of `network_id`, reserved or active, and returns
+    /// the entity it held.
     pub fn release_inbound(
         &mut self,
         peer: ConnectionId,
         network_id: NetworkEntityId,
-        domain: InboundEntityDomain,
-    ) -> Result<InboundEntityRelease, NetworkEntityError> {
-        let missing = NetworkEntityError::MissingInboundDomain {
-            peer,
-            network_id,
-            domain,
-        };
-        let Some(mapping) = self
-            .by_peer
-            .get_mut(&peer)
-            .and_then(|mappings| mappings.get_mut(&network_id))
-        else {
-            return Err(missing);
-        };
-        match mapping.inbound_state(domain) {
-            Some(InboundEntityLeaseState::Active) => mapping.active &= !domain.bit(),
-            Some(InboundEntityLeaseState::Reserved) => mapping.reserved &= !domain.bit(),
-            None => return Err(missing),
+    ) -> Result<Entity, NetworkEntityError> {
+        let missing = NetworkEntityError::MissingNetworkIdentity { peer, network_id };
+        let mappings = self.by_peer.get_mut(&peer).ok_or(missing.clone())?;
+        let mapping = mappings.remove(&network_id).ok_or(missing)?;
+        if mappings.is_empty() {
+            self.by_peer.remove(&peer);
         }
-        let release = InboundEntityRelease {
-            entity: mapping.entity,
-            physical_removed: mapping.lease_count() == 0,
-        };
-        if release.physical_removed {
-            self.remove_physical(peer, network_id);
-        }
-        Ok(release)
-    }
-
-    pub fn inbound_release_removes_physical(
-        &self,
-        peer: ConnectionId,
-        network_id: NetworkEntityId,
-        domain: InboundEntityDomain,
-    ) -> Result<bool, NetworkEntityError> {
-        self.mapping(peer, network_id)
-            .filter(|mapping| mapping.inbound_state(domain).is_some())
-            .map(|mapping| mapping.lease_count() == 1)
-            .ok_or(NetworkEntityError::MissingInboundDomain {
-                peer,
-                network_id,
-                domain,
-            })
+        let owner = self.owners_by_local.remove(&mapping.entity);
+        debug_assert_eq!(owner, Some((peer, network_id)));
+        Ok(mapping.entity)
     }
 
     pub fn peer_len(&self, peer: ConnectionId) -> usize {
@@ -67,16 +35,6 @@ impl NetworkEntityMappings {
 
     pub fn is_empty(&self) -> bool {
         self.owners_by_local.is_empty()
-    }
-
-    fn remove_physical(&mut self, peer: ConnectionId, network_id: NetworkEntityId) {
-        let mappings = self.by_peer.get_mut(&peer).expect("released mapping has a peer");
-        let mapping = mappings.remove(&network_id).expect("released mapping exists");
-        if mappings.is_empty() {
-            self.by_peer.remove(&peer);
-        }
-        let owner = self.owners_by_local.remove(&mapping.entity);
-        debug_assert_eq!(owner, Some((peer, network_id)));
     }
 }
 

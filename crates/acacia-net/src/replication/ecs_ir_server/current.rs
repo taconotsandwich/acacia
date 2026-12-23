@@ -8,7 +8,7 @@ use acacia_scripting_core::script_packet::wire::{OwnerKey, OwnerKind};
 use acacia_scripting_core::{ManagedScriptStore, ScriptMutationBatch, ScriptTypeId, ScriptTypeMap};
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
-use super::super::entity::{NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain};
+use super::super::entity::{NetworkEntityId, NetworkEntityRegistry};
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
 use super::super::script::{ScriptReplicationCatalog, script_registration_revision};
@@ -28,7 +28,6 @@ pub(super) struct CurrentScripts {
     pub(super) dependencies: BTreeMap<u64, Vec<u64>>,
     pub(super) local_keys: HashMap<(Entity, u64), EcsIrScriptKey>,
     pub(super) entity_scripts: HashMap<Entity, Vec<EcsIrScriptKey>>,
-    #[cfg(feature = "interest")]
     pub(super) network_entities: HashMap<Entity, NetworkEntityId>,
     pub(super) local_entities: BTreeMap<NetworkEntityId, Entity>,
     pub(super) entities: BTreeSet<NetworkEntityId>,
@@ -169,7 +168,7 @@ pub(super) fn collect_current_scripts(
     world
         .get_resource_mut::<NetworkEntityRegistry>()
         .ok_or(EcsIrServerError::MissingResource("NetworkEntityRegistry"))?
-        .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, replicated_entities.iter().copied())?;
+        .reconcile(replicated_entities.iter().copied())?;
 
     let registry = world
         .get_resource::<NetworkEntityRegistry>()
@@ -177,7 +176,6 @@ pub(super) fn collect_current_scripts(
     let mut scripts = BTreeMap::new();
     let mut local_keys = HashMap::new();
     let mut entity_scripts = HashMap::<Entity, Vec<EcsIrScriptKey>>::new();
-    #[cfg(feature = "interest")]
     let mut network_entities = HashMap::new();
     let mut local_entities = BTreeMap::new();
     let mut entities = BTreeSet::new();
@@ -187,7 +185,6 @@ pub(super) fn collect_current_scripts(
         let network_entity = registry
             .id_for(entity)
             .ok_or(EcsIrServerError::MissingNetworkIdentity { entity })?;
-        #[cfg(feature = "interest")]
         network_entities.insert(entity, network_entity);
         local_entities.insert(network_entity, entity);
         entities.insert(network_entity);
@@ -240,7 +237,6 @@ pub(super) fn collect_current_scripts(
         dependencies,
         local_keys,
         entity_scripts,
-        #[cfg(feature = "interest")]
         network_entities,
         local_entities,
         entities,

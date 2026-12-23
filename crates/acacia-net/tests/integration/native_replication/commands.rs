@@ -2,7 +2,7 @@ use super::*;
 use acacia_app::App;
 use acacia_net::NetError;
 use acacia_net::authority::NetworkOwner;
-use acacia_net::replication::{NetworkEntityRegistryDomain, NetworkScriptCommands, NetworkScriptExt};
+use acacia_net::replication::{NetworkScriptCommands, NetworkScriptExt};
 use acacia_net::{NetPlugin, NetSession};
 use acacia_script_host::ctx::ScriptSeams;
 use acacia_script_host::{access::EventAccessRegistry, access::ResourceAccessRegistry};
@@ -12,9 +12,7 @@ fn setup() -> (World, Entity, ScriptSeams) {
     let mut world = World::new();
     let entity = world.spawn();
     let mut registry = NetworkEntityRegistry::new();
-    registry
-        .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, [entity])
-        .unwrap();
+    registry.reconcile([entity]).unwrap();
     world.insert_resource(registry);
     world.insert_resource(bridge());
     world.insert_resource(NetworkScriptCommands::default());

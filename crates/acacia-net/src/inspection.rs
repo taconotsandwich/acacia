@@ -186,7 +186,7 @@ impl InspectionProvider for NetInspectionProvider {
             snapshot.engine_events_dropped = session.engine_events_dropped();
             snapshot.stats = Some(session.stats().into());
         }
-        #[cfg(feature = "authority")]
+        #[cfg(feature = "replication")]
         if let Some(val) = world.get_resource::<crate::authority::ValidationStats>() {
             snapshot.validation = Some(NetValidationStatsSnapshot {
                 passes: val.passes,

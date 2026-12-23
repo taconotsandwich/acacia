@@ -27,17 +27,17 @@ mod bookkeeping;
 mod messaging;
 mod session;
 
-#[cfg(feature = "script-replication")]
+#[cfg(feature = "replication")]
 fn managed_play_start_admission() -> Result<acacia_scripting_core::dispatch::ManagedPlayServiceStartAdmission, NetError>
 {
     acacia_scripting_core::dispatch::enter_managed_play_service_start()
         .map_err(|error| NetError::Transport(error.to_string()))
 }
 
-#[cfg(not(feature = "script-replication"))]
+#[cfg(not(feature = "replication"))]
 struct UnmanagedPlayStartAdmission;
 
-#[cfg(not(feature = "script-replication"))]
+#[cfg(not(feature = "replication"))]
 fn managed_play_start_admission() -> Result<UnmanagedPlayStartAdmission, NetError> {
     Ok(UnmanagedPlayStartAdmission)
 }

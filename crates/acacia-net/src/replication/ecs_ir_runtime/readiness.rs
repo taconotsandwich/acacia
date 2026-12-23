@@ -5,7 +5,7 @@ use acacia_ecs::World;
 use acacia_script_fields::PendingScriptFields;
 
 use crate::core::net::ConnectionId;
-use crate::replication::{InboundEntityDomain, InboundEntityLeaseState, NetworkEntityMappings};
+use crate::replication::{InboundEntityLeaseState, NetworkEntityMappings};
 
 use super::super::bridge::ReplicationBridgeError;
 use super::super::ecs_ir_wire::{EcsIrMessage, encode_ecs_ir_message};
@@ -118,14 +118,11 @@ fn attachments_hydrated(world: &World, peer: ConnectionId) -> bool {
     let Some(mappings) = world.get_resource::<NetworkEntityMappings>() else {
         return false;
     };
-    mappings
-        .inbound_pairs(peer, InboundEntityDomain::EcsIr)
-        .iter()
-        .all(|(id, entity)| {
-            mappings.inbound_state(peer, *id, InboundEntityDomain::EcsIr) == Some(InboundEntityLeaseState::Active)
-                && world.is_alive(*entity)
-                && world
-                    .get_component::<PendingScriptFields>(*entity)
-                    .is_none_or(|pending| pending.is_empty())
-        })
+    mappings.pairs(peer).iter().all(|(id, entity)| {
+        mappings.inbound_state(peer, *id) == Some(InboundEntityLeaseState::Active)
+            && world.is_alive(*entity)
+            && world
+                .get_component::<PendingScriptFields>(*entity)
+                .is_none_or(|pending| pending.is_empty())
+    })
 }

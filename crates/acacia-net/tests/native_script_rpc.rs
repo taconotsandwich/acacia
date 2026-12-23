@@ -156,7 +156,6 @@ impl Fixture {
         resources.register::<EcsIrReplicationStatus>();
         resources.register::<acacia_net::replication::NetworkEntityRegistry>();
         resources.register::<NetworkEntityMappings>();
-        #[cfg(feature = "interest")]
         resources.register::<acacia_net::interest::InterestTracker>();
         let mut registry = NativeScriptRegistry::new();
         registry.set_resource_access(resources);
@@ -405,16 +404,13 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
     client.send(replica, true, |ctx| {
         assert_eq!(Player::send_apply(ctx, 1, vec![], vec![]), Err(NetError::NotConnected));
     });
-    #[cfg(feature = "interest")]
-    {
-        server
-            .app
-            .world
-            .insert_resource(acacia_net::interest::InterestTracker::new(Default::default()));
-        server.send(entity, true, |ctx| {
-            assert_eq!(Player::send_notice(ctx, 1, PEER), Err(NetError::Conflict));
-        });
-    }
+    server
+        .app
+        .world
+        .insert_resource(acacia_net::interest::InterestTracker::new(Default::default()));
+    server.send(entity, true, |ctx| {
+        assert_eq!(Player::send_notice(ctx, 1, PEER), Err(NetError::Conflict));
+    });
     assert_eq!(server.read(entity).calls, 0);
 }
 

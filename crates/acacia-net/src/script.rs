@@ -31,7 +31,7 @@ pub use crate::QuicClientTrust;
 pub use crate::QuicEndpointConfig;
 #[cfg(feature = "quic")]
 pub use crate::QuicLocalDevelopmentIdentity;
-#[cfg(feature = "rpc")]
+#[cfg(feature = "replication")]
 pub use crate::RpcTarget;
 pub use crate::Sender;
 pub use crate::SessionRole;
@@ -42,21 +42,21 @@ pub use crate::core::net_serializable::NetReader;
 pub use crate::core::net_serializable::NetSerializable;
 pub use crate::core::net_serializable::NetWriter;
 pub use crate::core::wire::NetWire;
-#[cfg(feature = "interest")]
+#[cfg(feature = "replication")]
 pub use crate::interest::NetworkInterest;
-#[cfg(feature = "interest")]
+#[cfg(feature = "replication")]
 pub use crate::interest::NetworkVisibility;
-#[cfg(all(feature = "replication", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 pub use crate::replication::identity::NetworkIdentity;
-#[cfg(all(feature = "replication", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 pub use crate::replication::identity::NetworkScriptExt;
-#[cfg(all(feature = "replication", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 pub use crate::replication::input_progress::NetworkInputAck;
-#[cfg(all(feature = "replication", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 pub use crate::replication::network_clock::NetworkTime;
-#[cfg(all(feature = "rpc", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 pub use crate::rpc::RpcContext;
-#[cfg(all(feature = "rpc", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 pub use crate::rpc::RpcPhase;
 #[cfg(feature = "native-script-replication")]
 pub use crate::{client_rpc, network_methods, server_rpc};

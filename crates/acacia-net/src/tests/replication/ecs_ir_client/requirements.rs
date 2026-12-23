@@ -194,7 +194,7 @@ fn local_requirement_root_demotes_automatic_script_before_direct_removal() {
 }
 
 #[test]
-fn clear_peer_preserves_local_requirement_storage_and_dynamic_values() {
+fn local_requirement_keeps_its_values_while_the_network_script_comes_and_goes() {
     let mut fixture = RequiredFixture::new();
     let entity = fixture.install_local_required_entity();
     let initial = fixture.dependent_batch(1);
@@ -206,12 +206,20 @@ fn clear_peer_preserves_local_requirement_storage_and_dynamic_values() {
     assert_eq!(ownership.direct, BTreeSet::from([DEPENDENT_SCRIPT_TYPE_ID]));
     assert!(ownership.automatic.is_empty());
 
-    assert_eq!(fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap(), 1);
-    assert!(fixture.world.is_alive(entity));
-    assert_eq!(
-        *fixture.world.get_component::<ComponentDomainMarker>(entity).unwrap(),
-        ComponentDomainMarker(91)
-    );
+    let removal = EcsIrSnapshotBatch::new(
+        NonZeroU64::new(2).unwrap(),
+        Default::default(),
+        Vec::new(),
+        Vec::new(),
+        vec![EcsIrScriptKey::new(fixture.network_id, DEPENDENT_SCRIPT_TYPE_ID).unwrap()],
+        Vec::new(),
+    )
+    .unwrap();
+    fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &removal)
+        .unwrap();
+    assert!(!has_managed_script(&fixture.world, entity, DEPENDENT_SCRIPT_TYPE_ID));
     assert_eq!(
         managed_fixed_fields(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID),
         303_i32.to_le_bytes()
@@ -234,51 +242,11 @@ fn clear_peer_preserves_local_requirement_storage_and_dynamic_values() {
     );
     assert!(pending.origin("Game.Dependent").is_none());
     assert_eq!(fixture.client.owned_script_count, 0);
-    assert!(fixture.client.script_ownership.is_empty());
-    assert_eq!(
-        fixture.world.resource::<NetworkEntityMappings>().inbound_state(
-            fixture.peer,
-            fixture.network_id,
-            InboundEntityDomain::Components,
-        ),
-        Some(InboundEntityLeaseState::Active)
-    );
-}
+    drop(pending);
 
-#[test]
-fn reset_preserves_local_script_state_on_shared_physical_entities() {
-    let mut fixture = RequiredFixture::new();
-    let entity = fixture.install_local_required_entity();
-    let initial = fixture.dependent_batch(1);
-    fixture
-        .client
-        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
-        .unwrap();
-    assert_eq!(fixture.client.reset(&mut fixture.world).unwrap(), 1);
-    assert!(fixture.world.is_alive(entity));
-    assert!(has_managed_script(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID));
-    assert_eq!(
-        fixture
-            .world
-            .resource::<ManagedScriptStore>()
-            .dynamic_fields(entity)
-            .unwrap()
-            .get(REQUIRED_SCRIPT_TYPE_ID, "LocalName")
-            .unwrap()
-            .bytes,
-        string_payload("local-value")
-    );
-    assert_eq!(fixture.client.reference_mapping_count, 0);
-    assert_eq!(fixture.client.owned_script_count, 0);
+    assert_eq!(fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap(), 1);
+    assert!(!fixture.world.is_alive(entity));
     assert!(fixture.client.script_ownership.is_empty());
-    assert_eq!(
-        fixture.world.resource::<NetworkEntityMappings>().inbound_state(
-            fixture.peer,
-            fixture.network_id,
-            InboundEntityDomain::Components,
-        ),
-        Some(InboundEntityLeaseState::Active)
-    );
 }
 
 #[test]
@@ -304,12 +272,11 @@ fn incoming_direct_script_rejects_preexisting_local_storage_atomically() {
     assert_eq!(fixture.client.owned_script_count, 0);
     assert!(fixture.client.script_ownership.is_empty());
     assert_eq!(
-        fixture.world.resource::<NetworkEntityMappings>().inbound_state(
-            fixture.peer,
-            fixture.network_id,
-            InboundEntityDomain::EcsIr,
-        ),
-        None
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .inbound_state(fixture.peer, fixture.network_id),
+        Some(InboundEntityLeaseState::Reserved)
     );
     assert_eq!(
         managed_fixed_fields(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID),
@@ -322,7 +289,7 @@ fn incoming_direct_script_rejects_preexisting_local_storage_atomically() {
 }
 
 #[test]
-fn final_physical_despawn_tears_down_retained_local_script_once() {
+fn network_despawn_tears_down_the_local_scripts_of_its_entity_once() {
     let mut fixture = RequiredFixture::new();
     let entity = fixture.install_local_required_entity();
     let initial = fixture.dependent_batch(1);
@@ -330,12 +297,6 @@ fn final_physical_despawn_tears_down_retained_local_script_once() {
         .client
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
         .unwrap();
-    let release = fixture
-        .world
-        .resource_mut::<NetworkEntityMappings>()
-        .release_inbound(fixture.peer, fixture.network_id, InboundEntityDomain::Components)
-        .unwrap();
-    assert!(!release.physical_removed);
     TEARDOWN_DISPATCHES.with(|count| count.set(0));
     ENTITY_DESTROYED_DISPATCHES.with(|count| count.set(0));
     TEARDOWN_FIRST_STORAGE_EPOCH.with(|epoch| epoch.set(None));

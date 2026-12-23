@@ -63,7 +63,6 @@ fn a_replicated_child_emits_its_unscripted_asset_root_and_initial_fields_togethe
     assert_eq!(decode_script_snapshot(&batch.scripts()[0]).unwrap().entity(), child_id);
 }
 
-#[cfg(feature = "interest")]
 #[test]
 fn visibility_of_one_asset_member_enters_and_leaves_the_complete_instance() {
     let (mut fixture, _, _) = asset_fixture();

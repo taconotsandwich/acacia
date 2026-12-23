@@ -50,11 +50,6 @@ const REFERENCE_SCRIPT_A: u64 = 0x4020_3040_5060_7080;
 const REFERENCE_SCRIPT_B: u64 = 0x5020_3040_5060_7080;
 const REFERENCE_TYPE_ID: u64 = 0x60a1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct ComponentDomainMarker(u32);
-
-acacia_ecs::impl_component!(ComponentDomainMarker);
-
 thread_local! {
     static TEARDOWN_DISPATCHES: Cell<usize> = const { Cell::new(0) };
     static ENTITY_DESTROYED_DISPATCHES: Cell<usize> = const { Cell::new(0) };

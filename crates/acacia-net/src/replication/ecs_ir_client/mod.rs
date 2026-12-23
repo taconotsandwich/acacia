@@ -49,7 +49,7 @@ use {
 use crate::core::net::ConnectionId;
 
 use super::ecs_ir_wire::{EcsIrAck, EcsIrSnapshotBatch, EcsIrSnapshotTime};
-use super::entity::{InboundEntityDomain, MAX_NETWORK_ENTITY_PEERS, NetworkEntityId, NetworkEntityMappings};
+use super::entity::{MAX_NETWORK_ENTITY_PEERS, NetworkEntityId, NetworkEntityMappings};
 use super::script::ScriptReplicationCatalog;
 use super::script_reference::{MAX_NETWORK_REFERENCES_PER_ENTITY, NetworkReferenceMap};
 
@@ -270,7 +270,7 @@ impl EcsIrClientReplication {
         peers.sort_unstable_by_key(|peer| peer.0);
         let mut unique = HashSet::new();
         for peer in &peers {
-            for (_network_id, entity) in mappings.inbound_pairs(*peer, InboundEntityDomain::EcsIr) {
+            for (_network_id, entity) in mappings.pairs(*peer) {
                 if !unique.insert(entity) {
                     return Err(EcsIrClientApplyError::CommitInvariant(
                         "one replica entity is mapped by multiple peers",

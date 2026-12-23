@@ -24,7 +24,7 @@ fn registered_net_provider_snapshots_session_and_validation_stats() {
     let registry = InspectionRegistry::from_world(&app.world);
     assert!(registry.domains().contains(&NET_INSPECTION_DOMAIN));
 
-    #[cfg(feature = "authority")]
+    #[cfg(feature = "replication")]
     app.add_resource(crate::authority::ValidationStats {
         passes: 7,
         clamped: 3,
@@ -51,7 +51,7 @@ fn registered_net_provider_snapshots_session_and_validation_stats() {
     assert_eq!(snapshot.session_state, NetSessionStateSnapshot::Stopped);
     assert!(snapshot.stats.is_some());
 
-    #[cfg(feature = "authority")]
+    #[cfg(feature = "replication")]
     {
         let val = snapshot.validation.as_ref().expect("validation stats present");
         assert_eq!(val.passes, 7);

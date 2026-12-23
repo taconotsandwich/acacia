@@ -4,7 +4,6 @@ use std::num::NonZeroU64;
 use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
-#[cfg(feature = "interest")]
 use crate::interest::InterestTracker;
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
@@ -36,7 +35,6 @@ pub(super) struct ServerMembershipCache {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum InterestSourceRevision {
     AllEntities,
-    #[cfg(feature = "interest")]
     Tracked {
         tracker_instance: u64,
         client_revision: u64,
@@ -47,7 +45,6 @@ impl InterestSourceRevision {
     pub(super) const fn is_stable(self) -> bool {
         match self {
             Self::AllEntities => true,
-            #[cfg(feature = "interest")]
             Self::Tracked {
                 tracker_instance,
                 client_revision,
@@ -62,23 +59,15 @@ pub(super) struct DesiredPeerMembership {
 }
 
 pub(super) fn peer_interest_source(world: &World, peer: ConnectionId) -> InterestSourceRevision {
-    #[cfg(feature = "interest")]
-    {
-        world
-            .get_resource::<InterestTracker>()
-            .map_or(InterestSourceRevision::AllEntities, |tracker| {
-                let (tracker_instance, client_revision) = tracker.client_source_token(peer).unwrap_or((0, 0));
-                InterestSourceRevision::Tracked {
-                    tracker_instance,
-                    client_revision,
-                }
-            })
-    }
-    #[cfg(not(feature = "interest"))]
-    {
-        let _ = (world, peer);
-        InterestSourceRevision::AllEntities
-    }
+    world
+        .get_resource::<InterestTracker>()
+        .map_or(InterestSourceRevision::AllEntities, |tracker| {
+            let (tracker_instance, client_revision) = tracker.client_source_token(peer).unwrap_or((0, 0));
+            InterestSourceRevision::Tracked {
+                tracker_instance,
+                client_revision,
+            }
+        })
 }
 
 pub(super) fn desired_peer_membership(
@@ -87,14 +76,11 @@ pub(super) fn desired_peer_membership(
     current: &CurrentScripts,
     interest: InterestSourceRevision,
 ) -> DesiredPeerMembership {
-    #[cfg(not(feature = "interest"))]
-    let _ = (world, peer);
     match interest {
         InterestSourceRevision::AllEntities => DesiredPeerMembership {
             entities: current.entities.clone(),
             scripts: current.scripts.keys().copied().collect(),
         },
-        #[cfg(feature = "interest")]
         InterestSourceRevision::Tracked { .. } => {
             let tracker = world
                 .get_resource::<InterestTracker>()

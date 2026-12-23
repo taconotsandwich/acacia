@@ -86,7 +86,7 @@ net-native-script-rpc:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.native-transport", "timeout=600", "host=per-host", "kind=libtest")]
 net-native-transport:
-    cargo test --locked -p acacia-net --no-default-features --features native-script-replication,interest,dimension-2d,dimension-3d --test native_script_rpc transport::
+    cargo test --locked -p acacia-net --no-default-features --features native-script-replication,dimension-2d,dimension-3d --test native_script_rpc transport::
 
 # script method dispatch and callback transactions
 [private, group("network-integration"), group("network-fast")]

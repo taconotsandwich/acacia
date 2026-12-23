@@ -3,8 +3,8 @@
 //! This crate provides:
 //! - `core/` (always on): connections, channels, typed messages, framing, and
 //!   engine integration via `NetPlugin`.
-//! - Game-layer modules behind Cargo features (`replication`, `prediction`,
-//!   `interpolation`, `interest`, `authority`, `rpc`).
+//! - The game layer behind the `replication` feature: `replication`, `rpc`,
+//!   `prediction`, `interpolation`, `interest` and `authority`.
 //!
 //! # How the modules compose
 //!
@@ -41,27 +41,27 @@ pub mod inspection;
 
 pub mod script;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "replication"))]
 #[path = "tests/test_dispatch/mod.rs"]
 mod test_dispatch;
 
 // Game-layer modules.
-#[cfg(feature = "authority")]
+#[cfg(feature = "replication")]
 #[forbid(unsafe_code)]
 pub mod authority;
-#[cfg(feature = "interest")]
+#[cfg(feature = "replication")]
 #[forbid(unsafe_code)]
 pub mod interest;
-#[cfg(feature = "interpolation")]
+#[cfg(feature = "replication")]
 #[forbid(unsafe_code)]
 pub mod interpolation;
-#[cfg(feature = "prediction")]
+#[cfg(feature = "replication")]
 #[forbid(unsafe_code)]
 pub mod prediction;
 #[cfg(feature = "replication")]
 #[forbid(unsafe_code)]
 pub mod replication;
-#[cfg(feature = "rpc")]
+#[cfg(feature = "replication")]
 #[forbid(unsafe_code)]
 pub mod rpc;
 
@@ -79,7 +79,7 @@ pub use crate::core::join_ticket::{
     MAX_JOIN_TICKET_REPLAY_CAPACITY,
 };
 pub use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
-pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
+pub use crate::core::message::{MessageTypeId, NetInbox, NetMessage};
 pub use crate::core::net::{
     ConnectionId, NetEvent, NetSession, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus,
 };
@@ -98,7 +98,7 @@ pub use crate::core::transport::quic::{
 #[cfg(feature = "websocket")]
 pub use crate::core::transport::websocket::WebSocketServerSecurity;
 
-#[cfg(feature = "authority")]
+#[cfg(feature = "replication")]
 pub use crate::authority::{
     AuthorityPlugin, Health, NET_VALIDATE_SET, NetworkAuthorityScope, NetworkOwner, NetworkValidator,
     ValidationBaseline, ValidationCtx, ValidationOutcome, ValidationStats, ValidatorRegistry, Velocity, ViolationKind,
@@ -116,12 +116,12 @@ pub use acacia_net_derive::NetMessage;
 #[cfg(feature = "native-script-replication")]
 pub use acacia_net_derive::{client_rpc, network_methods, server_rpc};
 
-#[cfg(feature = "rpc")]
+#[cfg(feature = "replication")]
 pub use crate::rpc::RpcTarget;
 
-#[cfg(feature = "script-replication")]
+#[cfg(feature = "replication")]
 pub use crate::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
 
-#[cfg(all(test, feature = "script-replication"))]
+#[cfg(all(test, feature = "replication"))]
 #[path = "tests/node_assets.rs"]
 mod test_node_assets;

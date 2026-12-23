@@ -32,11 +32,8 @@ impl Default for NetworkScriptCommands {
     fn default() -> Self {
         Self {
             rpc_budget: Default::default(),
-            #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
             set_owner: enqueue_owner_change,
-            #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
             disconnect: enqueue_disconnect,
-            #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
             send_rpc: crate::rpc::script_commands::enqueue_rpc,
         }
     }

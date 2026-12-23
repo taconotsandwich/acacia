@@ -21,7 +21,7 @@ use super::super::bridge::{
 };
 use super::super::ecs_ir_server::{EcsIrServerEmission, EcsIrServerError};
 use super::super::ecs_ir_wire::{EcsIrAck, EcsIrMessage, decode_ecs_ir_message, encode_ecs_ir_message};
-use super::super::entity::{NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain};
+use super::super::entity::{NetworkEntityMappings, NetworkEntityRegistry};
 use super::super::schema::{SchemaGeneration, ScriptReplicationSchema, ScriptSchemaAccept};
 use super::disconnect::terminal_disconnect;
 use super::emit::{
@@ -84,17 +84,12 @@ fn bounded_error_snapshot_preserves_utf8_boundaries() {
 }
 
 #[test]
-fn protocol_reset_releases_only_the_authoritative_ecs_ir_registry_domain() {
+fn protocol_reset_releases_every_registered_entity() {
     let mut app = empty_metadata_app(SessionRole::Server);
     let entity = app.world.spawn();
     let registry = app.world.resource_mut::<NetworkEntityRegistry>();
-    registry
-        .reconcile_domain(NetworkEntityRegistryDomain::Components, [entity])
-        .unwrap();
-    registry
-        .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, [entity])
-        .unwrap();
-    let stable_id = registry.id_for(entity).unwrap();
+    registry.reconcile([entity]).unwrap();
+    let instance = registry.instance();
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
 
     reset_protocol_state(
@@ -106,9 +101,8 @@ fn protocol_reset_releases_only_the_authoritative_ecs_ir_registry_domain() {
     .unwrap();
 
     let registry = app.world.resource::<NetworkEntityRegistry>();
-    assert_eq!(registry.id_for(entity), Some(stable_id));
-    assert!(registry.domain_contains(NetworkEntityRegistryDomain::Components, entity));
-    assert!(!registry.domain_contains(NetworkEntityRegistryDomain::EcsIr, entity));
+    assert!(registry.is_empty());
+    assert_eq!(registry.instance(), instance);
     drop(registry);
     resources.restore(&mut app.world);
 }
@@ -121,17 +115,13 @@ fn zero_ready_runtime_reconciles_registry_before_clearing_mutation_journal() {
     let entity = app.world.spawn();
     app.world
         .resource_mut::<NetworkEntityRegistry>()
-        .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, [entity])
+        .reconcile([entity])
         .unwrap();
     app.world.resource_mut::<ScriptMutationJournal>().force_full_resync();
 
     ecs_ir_emit(&mut app.world);
 
-    assert!(
-        !app.world
-            .resource::<NetworkEntityRegistry>()
-            .domain_contains(NetworkEntityRegistryDomain::EcsIr, entity)
-    );
+    assert_eq!(app.world.resource::<NetworkEntityRegistry>().id_for(entity), None);
     assert!(app.world.resource::<ScriptMutationJournal>().is_empty());
 }
 

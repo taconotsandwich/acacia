@@ -117,7 +117,6 @@ fn entity_rpc_waits_for_backpressured_spawn_and_preserves_call_order() {
     assert!(calls[0].sequence() < calls[1].sequence());
 }
 
-#[cfg(feature = "interest")]
 #[test]
 fn entity_rpc_explicit_target_outside_interest_is_rejected() {
     let (mut server, _, entity, _) = replicated_pair();
@@ -230,9 +229,7 @@ pub(super) fn target(app: &mut App, owner: u64) -> (acacia_core::Entity, Network
     let entity = app.world.spawn();
     app.world.add_component(entity, NetworkOwner(ConnectionId(owner)));
     let registry = app.world.resource_mut::<NetworkEntityRegistry>();
-    registry
-        .reconcile_domain(NetworkEntityRegistryDomain::Components, [entity])
-        .unwrap();
+    registry.reconcile([entity]).unwrap();
     (entity, registry.id_for(entity).unwrap())
 }
 

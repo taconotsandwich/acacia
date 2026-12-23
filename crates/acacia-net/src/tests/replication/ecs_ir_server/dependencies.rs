@@ -388,7 +388,6 @@ fn empty_current_scripts() -> CurrentScripts {
         dependencies: BTreeMap::new(),
         local_keys: HashMap::new(),
         entity_scripts: HashMap::new(),
-        #[cfg(feature = "interest")]
         network_entities: HashMap::new(),
         local_entities: BTreeMap::new(),
         entities: BTreeSet::new(),

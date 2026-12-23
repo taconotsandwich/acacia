@@ -603,8 +603,7 @@ acacia-tweening = [
 acacia-networking = [
     "acacia-core",
     "dep:acacia-net",
-    "acacia-net/script-replication",
-    "acacia-net/interest",
+    "acacia-net/replication",
     "dep:acacia-net-ffi",
 ]
 acacia-persistence = [

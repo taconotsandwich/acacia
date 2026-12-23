@@ -60,7 +60,7 @@ fn shared_network_reference_identity_survives_cross_script_updates_without_churn
 }
 
 #[test]
-fn clear_peer_removes_network_reference_identity_but_preserves_local_reference_graph() {
+fn removing_a_network_script_keeps_the_local_references_of_its_entity() {
     let mut fixture = ReferenceFixture::new();
     let (entity, local_id) = fixture.install_local_reference_entity();
     let initial = fixture.batch(1, &[REFERENCE_SCRIPT_B], true);
@@ -68,36 +68,35 @@ fn clear_peer_removes_network_reference_identity_but_preserves_local_reference_g
         .client
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
         .unwrap();
+    let network_rid = fixture.local_rid(entity, REFERENCE_SCRIPT_B);
+    assert_ne!(network_rid, local_id);
     assert_eq!(fixture.local_rid(entity, REFERENCE_SCRIPT_A), local_id);
-    assert!(
-        fixture
-            .client
-            .reference_mappings
-            .get(&fixture.peer)
-            .and_then(|entities| entities.get(&fixture.network_id))
-            .is_some()
+    assert_eq!(
+        fixture.client.reference_mappings[&fixture.peer][&fixture.network_id]
+            .resolve(NetworkReferenceId::new(700).unwrap()),
+        Some(network_rid)
     );
 
-    fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap();
-    assert!(fixture.world.is_alive(entity));
+    let removal = EcsIrSnapshotBatch::new(
+        NonZeroU64::new(2).unwrap(),
+        Default::default(),
+        Vec::new(),
+        Vec::new(),
+        vec![EcsIrScriptKey::new(fixture.network_id, REFERENCE_SCRIPT_B).unwrap()],
+        Vec::new(),
+    )
+    .unwrap();
+    fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &removal)
+        .unwrap();
     assert_eq!(fixture.local_rid(entity, REFERENCE_SCRIPT_A), local_id);
     assert!(!has_managed_script(&fixture.world, entity, REFERENCE_SCRIPT_B));
-    assert!(
-        fixture
-            .world
-            .get_component::<ScriptReferenceTable>(entity)
-            .unwrap()
-            .get(local_id)
-            .is_some()
-    );
+    let table = fixture.world.get_component::<ScriptReferenceTable>(entity).unwrap();
+    assert!(table.get(local_id).is_some());
+    assert!(table.get(network_rid).is_none());
     assert_eq!(fixture.client.reference_mapping_count, 0);
-    assert!(fixture.client.reference_mappings.is_empty());
     assert_eq!(fixture.client.owned_script_count, 0);
-    assert!(fixture.client.script_ownership.is_empty());
-    assert_eq!(
-        *fixture.world.get_component::<ComponentDomainMarker>(entity).unwrap(),
-        ComponentDomainMarker(73)
-    );
 }
 
 #[test]
@@ -107,7 +106,7 @@ fn reserved_spawn_with_references_binds_and_hydrates_the_reserved_entity() {
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(fixture.peer, fixture.network_id, reserved, InboundEntityDomain::EcsIr)
+        .reserve(fixture.peer, fixture.network_id, reserved)
         .unwrap();
     let initial = fixture.batch(1, &[REFERENCE_SCRIPT_A], true);
     fixture
@@ -122,11 +121,10 @@ fn reserved_spawn_with_references_binds_and_hydrates_the_reserved_entity() {
         Some(reserved)
     );
     assert_eq!(
-        fixture.world.resource::<NetworkEntityMappings>().inbound_state(
-            fixture.peer,
-            fixture.network_id,
-            InboundEntityDomain::EcsIr,
-        ),
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .inbound_state(fixture.peer, fixture.network_id),
         Some(InboundEntityLeaseState::Active)
     );
     assert_eq!(

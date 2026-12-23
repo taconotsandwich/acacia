@@ -4,7 +4,7 @@ use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::{MessageTypeId, NetInbox, NetMessage};
 use crate::core::runtime::NetCommand;
-#[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+#[cfg(feature = "replication")]
 use crate::core::runtime::RawInboxQueue;
 use crate::core::sender::Sender;
 
@@ -150,7 +150,7 @@ impl NetSession {
     /// The queue stores `(from, channel, payload_bytes)` triples in
     /// receive order. Drain semantics match [`crate::NetInbox`]: a single
     /// consumer per type.
-    #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
+    #[cfg(feature = "replication")]
     pub(crate) fn register_raw_recv(
         &self,
         type_id: MessageTypeId,

@@ -3,7 +3,7 @@ use acacia_scripting_core::ScriptTypeMap;
 
 use super::super::ecs_ir_client::EcsIrClientReplication;
 use super::super::ecs_ir_server::EcsIrServerReplication;
-use super::super::entity::{NetworkEntityRegistry, NetworkEntityRegistryDomain};
+use super::super::entity::NetworkEntityRegistry;
 use super::super::schema::ScriptSchemaHandshake;
 use super::super::script::{
     ScriptReplicationCatalog, ScriptReplicationError, discover_world_script_replication_catalog,
@@ -126,7 +126,7 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
 
 fn suspend_catalog(world: &mut World, resources: &mut RuntimeResources) -> bool {
     if !resources.runtime.catalog_usable {
-        if let Err(error) = release_server_registry_domain(world) {
+        if let Err(error) = release_server_registry(world) {
             handle_protocol_reset_failure(world, resources, "catalog suspension", error);
             return false;
         }
@@ -250,7 +250,7 @@ pub(super) fn reset_protocol_state(
     let client_result = client
         .reset(world)
         .map_err(|error| format!("failed to reset ECS IR client state: {error}"));
-    let registry_result = release_server_registry_domain(world);
+    let registry_result = release_server_registry(world);
     runtime.peers.clear();
     runtime.offers_sent.clear();
     runtime.accepted_generations.clear();
@@ -264,12 +264,12 @@ pub(super) fn reset_protocol_state(
     Ok(())
 }
 
-fn release_server_registry_domain(world: &mut World) -> Result<(), String> {
+fn release_server_registry(world: &mut World) -> Result<(), String> {
     world
         .get_resource_mut::<NetworkEntityRegistry>()
-        .ok_or_else(|| "failed to release ECS IR registry domain: resource is missing".to_owned())?
-        .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, std::iter::empty())
-        .map_err(|error| format!("failed to release ECS IR registry domain: {error}"))
+        .ok_or_else(|| "failed to release the network entity registry: resource is missing".to_owned())?
+        .reconcile(std::iter::empty())
+        .map_err(|error| format!("failed to release the network entity registry: {error}"))
 }
 
 fn handle_protocol_reset_failure(world: &mut World, resources: &mut RuntimeResources, context: &str, error: String) {

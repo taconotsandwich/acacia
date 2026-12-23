@@ -8,8 +8,7 @@ use acacia_ffi_abi::{Out, out_value};
 use acacia_net::NetPlugin;
 use acacia_net::core::net::{NetSession, SessionRole};
 use acacia_net::replication::{
-    InboundEntityDomain, NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
-    NetworkScriptCommands, ReplicationBridgeSession,
+    NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands, ReplicationBridgeSession,
 };
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::{
@@ -39,14 +38,9 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
     let id = NetworkEntityId::new(u64::MAX).unwrap();
     let peer = ConnectionId(1 << 63);
     let mut mappings = NetworkEntityMappings::new();
-    mappings.insert(peer, id, entity, InboundEntityDomain::EcsIr).unwrap();
+    mappings.insert(peer, id, entity).unwrap();
     mappings
-        .reserve(
-            peer,
-            NetworkEntityId::new(u64::MAX - 1).unwrap(),
-            reserved,
-            InboundEntityDomain::EcsIr,
-        )
+        .reserve(peer, NetworkEntityId::new(u64::MAX - 1).unwrap(), reserved)
         .unwrap();
     world.insert_resource(mappings);
     enter_world(&mut world, |scope| {
@@ -66,9 +60,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
         bridge.transition(SessionRole::Server, 1).unwrap();
         bridge.connect_peer(peer).unwrap();
         let mut registry = NetworkEntityRegistry::new();
-        registry
-            .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, [entity])
-            .unwrap();
+        registry.reconcile([entity]).unwrap();
         scope.with_mut(|world| {
             world.insert_resource(bridge);
             world.insert_resource(registry);

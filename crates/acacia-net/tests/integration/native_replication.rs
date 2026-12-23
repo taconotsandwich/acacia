@@ -33,10 +33,8 @@ mod clock;
 mod commands;
 #[path = "native_replication/contracts.rs"]
 mod contracts;
-#[cfg(feature = "interest")]
 #[path = "native_replication/convergence.rs"]
 mod convergence;
-#[cfg(feature = "interest")]
 #[path = "native_replication/interest.rs"]
 mod interest;
 #[cfg(feature = "dimension-2d")]
