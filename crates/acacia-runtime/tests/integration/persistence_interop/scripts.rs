@@ -13,7 +13,7 @@ use acacia_script_host::{
 };
 use acacia_tree::TreeObject;
 
-use super::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
+use super::golden::{GoldenOptions, GoldenSave, golden_options, golden_save};
 use super::{Store, fixture};
 
 /// Run `body` inside a script context over `world` whose seams reach `persistence`.
@@ -70,7 +70,6 @@ fn a_script_reads_the_csharp_written_slot() {
             (save.level.as_str(), save.facing.as_slice()),
             ("forest", &[0.0, 0.0, 0.0, 1.0][..])
         );
-        assert_eq!(shared_quest_name(&save), "dragon");
 
         let slots = ctx.save_system().list_slots().expect("lists");
         let [slot] = &slots[..] else {
@@ -95,7 +94,7 @@ fn an_empty_slot_reads_as_missing_or_the_default() {
         assert!(!empty.exists);
         assert!(empty.data.is_none());
         let fallback: GoldenSave = saves.read_or_default("slot_2").expect("reads");
-        assert!(fallback.level.is_empty() && fallback.quests.is_empty());
+        assert!(fallback.level.is_empty() && fallback.built.is_empty());
 
         saves.write("slot_2", &mut golden_save(), None).expect("writes");
         assert_eq!(saves.exists("slot_2"), Ok(true));

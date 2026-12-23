@@ -304,12 +304,7 @@ impl acacia_tree::TreeObject for Upgraded {
         Ok(table)
     }
 
-    fn read_fields<'a>(
-        &mut self,
-        reader: &mut acacia_tree::TreeReader<'a>,
-        table: &'a Table,
-        _: usize,
-    ) -> Result<(), TreeError> {
+    fn read_fields(&mut self, reader: &mut acacia_tree::TreeReader, table: &Table) -> Result<(), TreeError> {
         let mut found = 0;
         acacia_tree::via_serde::read_upgradable_field(reader, table, &mut found, "mood", &[], &mut self.mood)
     }

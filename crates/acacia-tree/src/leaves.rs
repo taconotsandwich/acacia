@@ -30,18 +30,18 @@ macro_rules! leaf_codec {
                 $write
             }
 
-            fn read_into<'a>(
+            fn read_into(
                 &mut self,
-                reader: &mut $crate::reader::TreeReader<'a>,
-                value: &'a acacia_binary::Value,
+                reader: &mut $crate::reader::TreeReader,
+                value: &acacia_binary::Value,
             ) -> Result<(), $crate::error::TreeError> {
                 *self = <Self as $crate::codec::TreeCodec>::read_new(reader, value)?;
                 Ok(())
             }
 
-            fn read_new<'a>(
-                _: &mut $crate::reader::TreeReader<'a>,
-                $tree: &'a acacia_binary::Value,
+            fn read_new(
+                _: &mut $crate::reader::TreeReader,
+                $tree: &acacia_binary::Value,
             ) -> Result<Self, $crate::error::TreeError> {
                 $read
             }
@@ -165,21 +165,19 @@ impl<T: Resource> TreeCodec for AssetRef<T> {
         }))
     }
 
-    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
+    fn read_into(&mut self, reader: &mut TreeReader, value: &Value) -> Result<(), TreeError> {
         *self = Self::read_new(reader, value)?;
         Ok(())
     }
 
-    fn read_new<'a>(_: &mut TreeReader<'a>, value: &'a Value) -> Result<Self, TreeError> {
+    fn read_new(_: &mut TreeReader, value: &Value) -> Result<Self, TreeError> {
         Ok(to_asset_id(value)?.map_or_else(Self::nil, Self::from_uuid))
     }
 }
 
-/// A nullable value: `None` is `{"$null": true}`. A present by-value object reads the
-/// stored fields into itself; anything else is replaced.
+/// A nullable value: `None` is `{"$null": true}`. A present value reads the stored value
+/// into itself, so a present object keeps the fields the tree does not name.
 impl<T: TreeCodec> TreeCodec for Option<T> {
-    const IS_REFERENCE: bool = T::IS_REFERENCE;
-
     fn write(&mut self, writer: &mut TreeWriter) -> Result<Value, TreeError> {
         match self {
             Some(value) => value.write(writer),
@@ -187,51 +185,41 @@ impl<T: TreeCodec> TreeCodec for Option<T> {
         }
     }
 
-    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
+    fn read_into(&mut self, reader: &mut TreeReader, value: &Value) -> Result<(), TreeError> {
         if is_null(value) {
             *self = None;
             return Ok(());
         }
         match self {
-            Some(current) if !T::IS_REFERENCE => current.read_into(reader, value),
-            _ => {
-                *self = T::read_nullable(reader, value)?;
+            Some(current) => current.read_into(reader, value),
+            None => {
+                *self = Some(T::read_new(reader, value)?);
                 Ok(())
             }
         }
     }
 
-    fn read_new<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Self, TreeError> {
-        T::read_nullable(reader, value)
-    }
-
-    fn identity(&self) -> Option<usize> {
-        self.as_ref().and_then(T::identity)
+    fn read_new(reader: &mut TreeReader, value: &Value) -> Result<Self, TreeError> {
+        if is_null(value) {
+            Ok(None)
+        } else {
+            T::read_new(reader, value).map(Some)
+        }
     }
 }
 
 /// A boxed value is the value: boxing only lets a type hold itself.
 impl<T: TreeCodec> TreeCodec for Box<T> {
-    const IS_REFERENCE: bool = T::IS_REFERENCE;
-
     fn write(&mut self, writer: &mut TreeWriter) -> Result<Value, TreeError> {
         self.as_mut().write(writer)
     }
 
-    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
+    fn read_into(&mut self, reader: &mut TreeReader, value: &Value) -> Result<(), TreeError> {
         self.as_mut().read_into(reader, value)
     }
 
-    fn read_new<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Self, TreeError> {
+    fn read_new(reader: &mut TreeReader, value: &Value) -> Result<Self, TreeError> {
         T::read_new(reader, value).map(Box::new)
-    }
-
-    fn read_nullable<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Option<Self>, TreeError> {
-        T::read_nullable(reader, value).map(|read| read.map(Box::new))
-    }
-
-    fn identity(&self) -> Option<usize> {
-        self.as_ref().identity()
     }
 }
 

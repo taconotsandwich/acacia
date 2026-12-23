@@ -39,16 +39,11 @@ impl TreeObject for GraphAssetPayload {
         Ok(table)
     }
 
-    fn read_fields<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        table: &'a Table,
-        reserved: usize,
-    ) -> Result<(), TreeError> {
+    fn read_fields(&mut self, reader: &mut TreeReader, table: &Table) -> Result<(), TreeError> {
         let Some(_) = reader.version(table, Self::VERSION)? else {
             return Ok(());
         };
-        let mut found = reserved;
+        let mut found = 0;
         reader.field(
             table,
             &mut found,
@@ -56,7 +51,7 @@ impl TreeObject for GraphAssetPayload {
             &[],
             &mut self.runtime_bytes_base64,
         )?;
-        reader.end_table(table, found, Self::KEYS, reserved != 0)
+        reader.end_table(table, found, Self::KEYS)
     }
 }
 

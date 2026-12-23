@@ -9,7 +9,7 @@
 
 use crate::codec::TreeCodec;
 use crate::error::TreeError;
-use crate::reader::{DATA_TYPE_KEY, LoadMode, TreeReader};
+use crate::reader::{LoadMode, TreeReader};
 use acacia_binary::{Table, Value};
 use alloc::string::String;
 
@@ -31,62 +31,45 @@ pub trait Upgradable {
 }
 
 /// The stored table of one value an upgrade brings up to date: every key the tree holds,
-/// known or not, except the reserved ones (`$version`, `$id`, `$type`, and a data asset's
-/// reference `type`).
+/// known or not, except the reserved ones, which start with `$`.
 pub struct StoredFields<'r, 'a> {
     table: &'a Table,
-    reader: &'r mut TreeReader<'a>,
-    reference: bool,
+    reader: &'r mut TreeReader,
 }
 
 impl<'a> StoredFields<'_, 'a> {
     /// The stored keys, in the order the tree holds them.
     pub fn names(&self) -> impl Iterator<Item = &'a str> + '_ {
-        self.table
-            .keys()
-            .map(String::as_str)
-            .filter(|name| !self.is_reserved(name))
+        self.table.keys().map(String::as_str).filter(|name| !is_reserved(name))
     }
 
     /// The value stored under `name`, read by the rules a Strict read of a `T` field uses;
-    /// `None` when the key is missing, reserved, or its value does not read as a `T`. A
-    /// reference object, stored in full or as a `$ref`, reads as the one object the rest of
-    /// the tree shares.
+    /// `None` when the key is missing, reserved, or its value does not read as a `T`.
     pub fn try_get<T: TreeCodec>(&mut self, name: &str) -> Option<T> {
-        if self.is_reserved(name) {
+        if is_reserved(name) {
             return None;
         }
         let value = self.table.get(name)?;
         self.reader.read_stored(value).ok()
     }
-
-    fn is_reserved(&self, name: &str) -> bool {
-        name.starts_with('$') || (self.reference && self.reader.is_data_asset() && name == DATA_TYPE_KEY)
-    }
 }
 
-impl<'a> TreeReader<'a> {
+fn is_reserved(name: &str) -> bool {
+    name.starts_with('$')
+}
+
+impl TreeReader {
     /// Runs the upgrade of `value`, whose known fields are read, with every key of `table`.
-    /// `reference` marks a reference object, whose reference keys are left out.
-    pub fn upgrade<T: Upgradable>(&mut self, value: &mut T, from_version: i32, table: &'a Table, reference: bool) {
-        let mut stored = StoredFields {
-            table,
-            reader: self,
-            reference,
-        };
+    pub fn upgrade<T: Upgradable>(&mut self, value: &mut T, from_version: i32, table: &Table) {
+        let mut stored = StoredFields { table, reader: self };
         value.upgrade(from_version, &mut stored);
     }
 
-    /// Reads `value` Strict for [`StoredFields::try_get`], sharing this read's reference
-    /// objects. A read that fails forgets the objects it registered.
-    fn read_stored<T: TreeCodec>(&mut self, value: &'a Value) -> Result<T, TreeError> {
+    /// Reads `value` Strict for [`StoredFields::try_get`].
+    fn read_stored<T: TreeCodec>(&mut self, value: &Value) -> Result<T, TreeError> {
         let mode = core::mem::replace(&mut self.mode, LoadMode::Strict);
-        let registered = self.graph.count();
         let read = T::read_new(self, value);
         self.mode = mode;
-        if read.is_err() {
-            self.graph.rollback(registered);
-        }
         read
     }
 }

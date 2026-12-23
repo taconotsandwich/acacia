@@ -30,7 +30,7 @@ pub fn restore_window<T: EditorWindow>(
     window: &mut T,
     bytes: &[u8],
     known: &[&str],
-    read: impl for<'a> Fn(&mut T, &mut TreeReader<'a>, &'a Table, &mut usize) -> Result<(), TreeError>,
+    read: impl Fn(&mut T, &mut TreeReader, &Table, &mut usize) -> Result<(), TreeError>,
 ) -> Result<(), WindowStateError> {
     let before = window
         .capture_fields()

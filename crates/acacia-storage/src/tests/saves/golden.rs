@@ -67,8 +67,8 @@ fn entries<const N: usize>(entries: [(&str, Value); N]) -> Table {
     entries.map(|(key, value)| (key.to_owned(), value)).into()
 }
 
-// The C# `GoldenSave` tree: an unset quaternion written as identity, a set in
-// key order, and a `[Reference]` list holding one quest twice.
+// The C# `GoldenSave` tree: an unset quaternion written as identity and a set
+// in key order.
 fn golden_payload() -> Table {
     let floats = |values: [f64; 4]| Value::Array(values.map(Value::Float).to_vec());
     entries([
@@ -83,18 +83,6 @@ fn golden_payload() -> Table {
         ),
         ("level", text("forest")),
         ("portrait", text("6f9619ff-8b86-d011-b42d-00cf4fc964ff")),
-        (
-            "quests",
-            Value::Array(vec![
-                Value::Table(entries([
-                    ("$id", Value::Integer(1)),
-                    ("$type", text("Acacia.Engine.Tests.GoldenQuest")),
-                    ("name", text("dragon")),
-                    ("stage", Value::Integer(2)),
-                ])),
-                Value::Table(entries([("$ref", Value::Integer(1))])),
-            ]),
-        ),
         (
             "stats",
             Value::Table(entries([("health", Value::Integer(80)), ("xp", Value::Float(42.25))])),

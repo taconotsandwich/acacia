@@ -631,10 +631,8 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="PersistenceTests.cs" />
     <Compile Include="GoldenOptions.cs" />
-    <Compile Include="GoldenQuest.cs" />
     <Compile Include="GoldenSave.cs" />
     <Compile Include="GoldenStats.cs" />
-    <Compile Include="IGoldenQuest.cs" />
     <Compile Include="SerializationGoldenTests.Persistence.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">

@@ -34,20 +34,3 @@ fn serializable_unit_enum_emits_variant_members() {
     assert!(tokens.contains("\"Fast\""), "{tokens}");
     assert!(tokens.contains("\"Slow\""), "{tokens}");
 }
-
-#[test]
-fn serializable_reference_emits_tree_reference_contract() {
-    let tokens = expand(
-        quote!(reference),
-        quote!(
-            enum Shape {
-                Circle(CircleData),
-                Box(BoxData),
-            }
-        ),
-    )
-    .to_string();
-    assert!(!tokens.contains("compile_error"), "{tokens}");
-    assert!(tokens.contains("TreeReference for Shape"), "{tokens}");
-    assert!(tokens.contains("CircleData"), "{tokens}");
-}

@@ -16,37 +16,29 @@ fn stored() -> Table {
     .collect()
 }
 
-fn names(table: &Table, data_asset: bool, reference: bool) -> Vec<String> {
-    let mut reader = TreeReader::new(LoadMode::Strict, table, data_asset);
+#[test]
+fn the_stored_fields_leave_out_the_reserved_keys() {
+    let table = stored();
+    let mut reader = TreeReader::new(LoadMode::Strict);
     let mut fields = StoredFields {
-        table,
+        table: &table,
         reader: &mut reader,
-        reference,
     };
-    let names = fields.names().map(String::from).collect();
+    assert_eq!(fields.names().collect::<Vec<_>>(), ["rank", "type"]);
+    assert_eq!(fields.try_get::<i64>("$id"), None);
     assert_eq!(fields.try_get::<i64>("$version"), None);
     assert_eq!(fields.try_get::<i64>("rank"), Some(4));
-    names
-}
-
-#[test]
-fn a_data_asset_reference_leaves_out_its_type_key() {
-    let table = stored();
-    assert_eq!(names(&table, true, true), ["rank"]);
-    assert_eq!(names(&table, true, false), ["rank", "type"]);
-    assert_eq!(names(&table, false, true), ["rank", "type"]);
 }
 
 #[test]
 fn a_stored_read_is_strict_and_the_mode_comes_back() {
     let table = stored();
-    let mut reader = TreeReader::new(LoadMode::Lenient, &table, true);
+    let mut reader = TreeReader::new(LoadMode::Lenient);
     let mut fields = StoredFields {
         table: &table,
         reader: &mut reader,
-        reference: true,
     };
-    assert_eq!(fields.try_get::<String>("type"), None);
+    assert_eq!(fields.try_get::<String>("type").as_deref(), Some("Dash"));
     assert_eq!(fields.try_get::<String>("rank"), None);
     assert_eq!(reader.mode(), LoadMode::Lenient);
 }

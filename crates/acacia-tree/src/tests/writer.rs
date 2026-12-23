@@ -17,15 +17,6 @@ fn depth_stops_past_sixty_four_objects() {
 }
 
 #[test]
-fn ids_count_from_one_in_write_order() {
-    let mut writer = TreeWriter::new();
-    assert_eq!(writer.add_id(40), 1);
-    assert_eq!(writer.add_id(8), 2);
-    assert_eq!(writer.id_of(40), Some(1));
-    assert_eq!(writer.id_of(9), None);
-}
-
-#[test]
 fn keys_escape_a_leading_dollar_and_quotes() {
     assert_eq!(key_of("$gold"), "$$gold");
     assert_eq!(key_of("wood"), "wood");

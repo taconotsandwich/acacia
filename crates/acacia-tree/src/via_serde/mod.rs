@@ -88,7 +88,7 @@ pub fn write_field<T: Serialize + ?Sized>(
 /// Reads `stored` into `value` by the rules of the reader's mode.
 pub fn read_into<T: Serialize + DeserializeOwned>(
     value: &mut T,
-    reader: &TreeReader<'_>,
+    reader: &TreeReader,
     stored: &Value,
 ) -> Result<(), TreeError> {
     let current = value
@@ -119,9 +119,9 @@ pub fn read_into<T: Serialize + DeserializeOwned>(
 
 /// Reads the field stored under `key`, or else under the first of its former names
 /// present, as [`TreeReader::field`] reads a native field.
-pub fn read_field<'a, T: Serialize + DeserializeOwned>(
-    reader: &mut TreeReader<'a>,
-    table: &'a Table,
+pub fn read_field<T: Serialize + DeserializeOwned>(
+    reader: &mut TreeReader,
+    table: &Table,
     found: &mut usize,
     key: &str,
     former: &[&str],
@@ -132,9 +132,9 @@ pub fn read_field<'a, T: Serialize + DeserializeOwned>(
 
 /// [`read_field`] for an upgradable type, as [`TreeReader::upgradable_field`]: a name
 /// that is not a member of the field's enum leaves the field as it is.
-pub fn read_upgradable_field<'a, T: Serialize + DeserializeOwned>(
-    reader: &mut TreeReader<'a>,
-    table: &'a Table,
+pub fn read_upgradable_field<T: Serialize + DeserializeOwned>(
+    reader: &mut TreeReader,
+    table: &Table,
     found: &mut usize,
     key: &str,
     former: &[&str],
@@ -143,9 +143,9 @@ pub fn read_upgradable_field<'a, T: Serialize + DeserializeOwned>(
     read_stored_field(reader, table, found, key, former, true, value)
 }
 
-fn read_stored_field<'a, T: Serialize + DeserializeOwned>(
-    reader: &mut TreeReader<'a>,
-    table: &'a Table,
+fn read_stored_field<T: Serialize + DeserializeOwned>(
+    reader: &mut TreeReader,
+    table: &Table,
     found: &mut usize,
     key: &str,
     former: &[&str],

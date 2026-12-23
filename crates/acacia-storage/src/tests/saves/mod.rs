@@ -281,13 +281,12 @@ impl acacia_tree::TreeObject for PlayerSave {
         ]))
     }
 
-    fn read_fields<'a>(
+    fn read_fields(
         &mut self,
-        reader: &mut acacia_tree::TreeReader<'a>,
-        table: &'a acacia_tree::Table,
-        reserved: usize,
+        reader: &mut acacia_tree::TreeReader,
+        table: &acacia_tree::Table,
     ) -> Result<(), acacia_tree::TreeError> {
-        let mut found = reserved;
+        let mut found = 0;
         if let Some(value) = table.get("level") {
             found += 1;
             let Value::String(level) = value else {
@@ -302,7 +301,7 @@ impl acacia_tree::TreeObject for PlayerSave {
             };
             self.score = *score;
         }
-        reader.end_table(table, found, Self::KEYS, false)
+        reader.end_table(table, found, Self::KEYS)
     }
 }
 
@@ -328,18 +327,17 @@ impl acacia_tree::TreeObject for VersionedSave {
         )]))
     }
 
-    fn read_fields<'a>(
+    fn read_fields(
         &mut self,
-        reader: &mut acacia_tree::TreeReader<'a>,
-        table: &'a acacia_tree::Table,
-        reserved: usize,
+        reader: &mut acacia_tree::TreeReader,
+        table: &acacia_tree::Table,
     ) -> Result<(), acacia_tree::TreeError> {
-        let mut found = reserved;
+        let mut found = 0;
         if let Some(Value::String(level)) = table.get("level") {
             found += 1;
             self.level = level.clone();
         }
-        reader.end_table(table, found, Self::KEYS, false)
+        reader.end_table(table, found, Self::KEYS)
     }
 }
 

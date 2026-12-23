@@ -27,16 +27,7 @@ public partial class SerializationGoldenTests
         Assert.Equal(Items(0.0, 0.0, 0.0, 1.0), table["facing"]);
         Assert.Equal(Items("forge", "mill"), table["built"]);
         Assert.Equal(GoldenPortraitId, table["portrait"]);
-        Assert.Equal(
-            Items(
-                Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.GoldenQuest"), ("name", "dragon"), ("stage", 2L)),
-                TreeRef(1)
-            ),
-            table["quests"]
-        );
-        GoldenSave copy = SaveSystem.Decode<GoldenSave>(fixture);
-        Assert.Same(copy.quests[0], copy.quests[1]);
-        AssertRewritesTo(fixture, copy);
+        AssertRewritesTo(fixture, SaveSystem.Decode<GoldenSave>(fixture));
     }
 
     [Fact]
@@ -68,7 +59,6 @@ public partial class SerializationGoldenTests
         );
         GoldenSave save = SaveSystem.Decode<GoldenSave>(payload);
         Assert.Equal(("forest", Quaternion.Identity), (save.level, save.facing));
-        Assert.Same(save.quests[0], save.quests[1]);
     }
 
     [Fact]

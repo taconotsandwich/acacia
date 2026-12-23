@@ -59,8 +59,8 @@ help: the trait `acacia_script_rs::__private::acacia_tree::TreeCodec` is not imp
 note: required by a bound in `acacia_script_rs::__private::acacia_tree::__private::UpgradeFallback::field`
   --> $WORKSPACE/crates/acacia-tree/src/probe.rs
    |
-   |     fn field<'a, F: TreeCodec>(
-   |                     ^^^^^^^^^ required by this bound in `UpgradeFallback::field`
+   |     fn field<F: TreeCodec>(
+   |                 ^^^^^^^^^ required by this bound in `UpgradeFallback::field`
 
 error[E0277]: `Widget` is not a supported `#[field]` element type
   --> tests/fixtures/scripting/fail/data_unsupported_element.rs:12:12

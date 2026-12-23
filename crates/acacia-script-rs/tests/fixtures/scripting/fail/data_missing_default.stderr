@@ -86,7 +86,7 @@ note: required by a bound in `acacia_script_rs::__private::acacia_tree::TreeObje
   |
   | pub trait TreeObject: TreeCodec + Default {
   |                                   ^^^^^^^ required by this bound in `TreeObject::NAME`
-  |     /// The canonical name: `$type` of a reference implementation, the source of the type id.
+  |     /// The canonical name, the source of the type id.
   |     const NAME: &'static str;
   |           ---- required by a bound in this associated constant
 help: consider annotating `Invalid` with `#[derive(Default)]`

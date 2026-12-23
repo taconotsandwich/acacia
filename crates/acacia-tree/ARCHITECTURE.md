@@ -13,12 +13,12 @@ Package: none. Zone: runtime.
   for a table of named fields (the shape the `#[serializable]` derive in
   `acacia-script-rs-derive` generates) and `TreeKey` for dictionary keys.
 - Owns `TreeWriter`, `TreeReader` and `LoadMode`, and the reserved keys
-  `$null`, `$id`, `$type`, `$ref` and `$version`.
+  `$null` and `$version`.
 - Owns the encodings of leaves, engine leaves (GUIDs, entities, asset
   references), `glam` math types and colours, `RangeInt`, arrays, sets,
   dictionaries and unit enums.
-- Owns reference objects (`Shared`, `TreeReference`, `Implementation`) and
-  data assets, which name an implementation with `type`.
+- Owns the data-asset read: `read_data_asset` reads an asset's fields
+  Strict, without the root `type` (`DATA_TYPE_KEY`) that names the asset.
 - Owns the hooks `SerializationCallbacks` and `Upgradable`, and
   `StoredFields` for upgrades.
 - Owns `via_serde`, which stores a type through its `serde` impls under
@@ -35,9 +35,7 @@ Package: none. Zone: runtime.
 | `writer` | `TreeWriter`, the reserved keys, `MAX_DEPTH`, set ordering |
 | `reader` | `TreeReader`, `LoadMode`, version checks, the unknown-key check, key and table helpers |
 | `leaves`, `values`, `math`, `collections`, `enums` | The stored forms and the strict conversions back |
-| `references`, `shared` (`std`) | Reference objects, `$id` and `$ref`, data-asset implementations; `Shared` |
 | `upgrade` | `SerializationCallbacks`, `Upgradable`, `StoredFields` |
-| `contract` | Compile-time checks for reference contracts (ACASER002 to ACASER004) |
 | `probe` | How the derive finds a type's optional hooks |
 | `text` | How error messages name values, as the managed reader does |
 | `error` | `TreeError`, a message with the path of the failing value, and `From<TreeError>` for `PersistenceError` |
@@ -49,12 +47,9 @@ Package: none. Zone: runtime.
 - `TreeObject`: `NAME`, `FORMER_NAMES`, `VERSION`, `KEYS`, `FIELDS` and
   `TYPE_ID`, the XXH64 of `NAME` with seed 0, the id the managed side
   derives from the same name; `write_fields` and `read_fields`.
-- `TreeReader`: one read in a `LoadMode`, with the reference graph of the
-  tree; `version` reads `$version` (the default when absent).
-- `TreeWriter`: one write, with the ids handed to reference objects and
-  the nesting depth.
-- `Shared<T>`: a reference object behind an `Arc` and `RwLock`; clones
-  point at the same object and compare equal.
+- `TreeReader`: one read in a `LoadMode`; `version` reads `$version` (the
+  default when absent).
+- `TreeWriter`: one write, with the nesting depth.
 
 ## Flow
 
@@ -62,10 +57,8 @@ Package: none. Zone: runtime.
 writes its value under the snake_case form of the field's name (the key
 the managed codec writes for the C# field, which drops one leading
 underscore, so `_sampleCount` and `SampleCount` both store as
-`sample_count`), object fields land in UTF-8 key order, `$version` is
-added for a nondefault version, and a reference object is written in
-full with `$id` and `$type` the first time and as `$ref` after. `read`
-decodes the table and calls `read_fields` on a default value: the version
+`sample_count`), object fields land in UTF-8 key order, and `$version`
+is added for a nondefault version. `read` decodes the table and calls `read_fields` on a default value: the version
 check, the known fields by current or former name, the upgrade, then the
 after-load hook, in the managed order.
 
@@ -79,13 +72,14 @@ after-load hook, in the managed order.
 3. An `Upgradable` type keeps the keys it does not know for its upgrade,
    so its Strict read does not reject them.
 4. Sets are written in a canonical order and dictionaries by encoded key,
-   so the bytes are deterministic and every `$ref` follows its `$id`.
+   so the bytes are deterministic.
 5. Writes and reads follow at most `MAX_DEPTH` (64) levels of nesting,
    so a by-value cycle fails instead of recursing.
-6. A data asset reads Strict and shares no object.
+6. A data asset reads Strict. Reference objects (`$id`, `$type`, `$ref`)
+   are a C# feature: a Rust Strict read fails on those keys as unknown.
 7. Error text matches the C# `TreeValueException` for the same tree.
 8. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
-   without `std`, which drops `Shared`.
+   without `std`, which drops the `HashMap` and `HashSet` codecs.
 
 ## Dependencies
 
@@ -98,8 +92,8 @@ after-load hook, in the managed order.
 
 ## Features
 
-- `std` (default): `std` in the dependencies, and `Shared` with the
-  reference reads.
+- `std` (default): `std` in the dependencies, and the `HashMap` and
+  `HashSet` codecs.
 
 ## Testing
 
