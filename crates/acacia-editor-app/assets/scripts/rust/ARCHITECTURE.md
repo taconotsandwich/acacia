@@ -18,6 +18,7 @@ Package: `acacia-editor`. Zone: tooling.
 - Presents the hierarchy, inspector, asset browser and preview, activity
   log, build, profiler, notifications, menus and project panels. The
   hierarchy's role switch dims what a server or a client would not load.
+  The Console tells the games of Play apart once there are several.
 - Offers the plans Play can start, and the numbers of a chosen preset, in
   the menu beside Play, hidden while "Client" is all a project offers.
 - Presents the top bar: the project switcher (recent projects, create,

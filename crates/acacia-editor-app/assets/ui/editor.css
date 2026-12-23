@@ -403,8 +403,10 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .field-picker.assets #field-options, .field-picker.nodes #field-options { left: 8px; top: 42px; width: auto; height: auto; right: 8px; bottom: 8px; }
 #field-enum-select { position: fixed; left: 0; top: 0; width: 0; height: 0; padding: 0; border-width: 0; background-color: transparent; overflow: hidden; pointer-events: none; appearance: base-select; }
 #field-enum-select::picker-icon { content: none; }
-#field-enum-select::picker(select) { flex-direction: column; width: calc(var(--w, 120) * 1px); height: calc(var(--h, 26) * 1px); margin-top: 4px; padding: 1px 2px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-3); overflow-y: auto; pointer-events: auto; }
-#field-enum-select:open::picker(select) { display: flex; }
+#field-enum-select::picker(select), #log-game::picker(select) { flex-direction: column; margin-top: 4px; padding: 1px 2px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-3); overflow-y: auto; pointer-events: auto; }
+#field-enum-select::picker(select) { width: calc(var(--w, 120) * 1px); height: calc(var(--h, 26) * 1px); }
+#log-game::picker(select) { width: 180px; max-height: 260px; }
+#field-enum-select:open::picker(select), #log-game:open::picker(select) { display: flex; }
 .field-enum-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 6px; border-radius: var(--r-sm); background-color: transparent; color: var(--text-2); font-size: 11px; text-align: left; pointer-events: auto; }
 .field-enum-option::checkmark { content: none; }
 .field-enum-option:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }

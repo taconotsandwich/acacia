@@ -410,7 +410,7 @@ impl EditorSession {
 
     pub fn clear_console(&mut self) -> EditorCommandResult {
         self.workspace.state.clear_console();
-        self.log_view.clear_selection();
+        self.log_view.console_cleared();
         EditorCommandResult::succeeded("Console cleared.", "console", vec![EditorRefreshHint::Console])
     }
 

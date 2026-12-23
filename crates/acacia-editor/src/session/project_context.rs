@@ -223,7 +223,7 @@ impl EditorSession {
         self.previews_project_switched();
         self.workspace
             .replace_project(replacement.candidate_state, replacement.import_service);
-        self.log_view.clear_selection();
+        self.log_view.project_replaced();
         self.animation_view.clear();
         self.timeline_view.clear();
         self.role_view.clear();

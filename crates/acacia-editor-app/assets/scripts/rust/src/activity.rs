@@ -1,4 +1,4 @@
-use acacia_editor::presentation::activity::{debugger_rows, task_rows};
+use acacia_editor::presentation::activity::{LogGame, LogGames, debugger_rows, task_rows};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes};
@@ -30,6 +30,43 @@ fn cancel(session: &SessionHandle, job: &str) -> Result<(), crate::actions::Shel
         None => Ok(()),
         Some(error) => Err(crate::actions::ShellActionError::RouteRejected(error.message)),
     }
+}
+
+/// What the options of the Console's game field stand for. A game's key says
+/// that it is one, so a game may have any name.
+const ALL_GAMES: &str = "all";
+const EDITOR_ENTRIES: &str = "editor";
+const GAME_PREFIX: &str = "game:";
+
+fn log_game(key: &str) -> Option<LogGame> {
+    match key {
+        ALL_GAMES => Some(LogGame::All),
+        EDITOR_ENTRIES => Some(LogGame::Editor),
+        _ => key
+            .strip_prefix(GAME_PREFIX)
+            .map(|name| LogGame::Named(name.to_owned())),
+    }
+}
+
+fn log_game_key(game: &LogGame) -> String {
+    match game {
+        LogGame::All => ALL_GAMES.to_owned(),
+        LogGame::Editor => EDITOR_ENTRIES.to_owned(),
+        LogGame::Named(name) => format!("{GAME_PREFIX}{name}"),
+    }
+}
+
+/// The options of the game field: all, the editor, and each game.
+fn log_game_options(games: &LogGames) -> Vec<UICollectionRow> {
+    let named = games
+        .names
+        .iter()
+        .map(|name| (LogGame::Named(name.clone()), name.as_str()));
+    [(LogGame::All, "All games"), (LogGame::Editor, "Editor")]
+        .into_iter()
+        .chain(named)
+        .map(|(game, label)| UICollectionRow::new(log_game_key(&game)).text("label", label))
+        .collect()
 }
 
 impl Activity {
@@ -103,6 +140,20 @@ impl Activity {
                         .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
                 );
             }
+        }
+        if id == "log-game"
+            && event.changed() == Some(UIPropertyId::SELECTED_KEYS)
+            && let Some(keys) = ui_event::keys(event)
+        {
+            let game = keys.first().and_then(|key| match key {
+                UICollectionKey::Text(key) => log_game(key),
+                _ => None,
+            })?;
+            return Some(
+                session
+                    .with_session(move |session| session.log_view_mut().show_game(game))
+                    .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
+            );
         }
         if matches!(id, "log-info" | "log-warn" | "log-error" | "log-collapse")
             && let Some(value) = ui_event::boolean(event)
@@ -181,6 +232,8 @@ impl Activity {
                 .map(|row| {
                     UICollectionRow::new(row.index.to_string())
                         .text("summary", &row.summary)
+                        .flag("named", !row.game.is_empty())
+                        .text("game", &row.game)
                         .text("source", &row.source)
                         .text("class", &row.level)
                 })
@@ -193,7 +246,20 @@ impl Activity {
                 .map(|row| UICollectionKey::Text(row.index.to_string()));
             let _ = logs.set_selected_key(selected.as_ref());
         }
+        flag(doc, "log-games", panel.games.is_some());
+        if let Some(games) = &panel.games {
+            collections.publish(doc, "log-game-options", log_game_options(games));
+            if let Some(field) = doc.get_element_by_id("log-game") {
+                let shown = UICollectionKey::Text(log_game_key(&games.shown));
+                let _ = field.set_selected_key(Some(&shown));
+            }
+        }
         let selected = panel.selected.as_ref();
+        flag(
+            doc,
+            "log-selected-named",
+            selected.is_some_and(|row| !row.game.is_empty()),
+        );
         for (name, value) in [
             (
                 "log-selected-level",
@@ -201,6 +267,7 @@ impl Activity {
             ),
             ("log-selected-class", selected.map_or("", |row| row.level.as_str())),
             ("log-selected-summary", selected.map_or("", |row| row.summary.as_str())),
+            ("log-selected-game", selected.map_or("", |row| row.game.as_str())),
             ("log-selected-source", selected.map_or("", |row| row.source.as_str())),
             ("log-selected-detail", selected.map_or("", |row| row.detail.as_str())),
         ] {
