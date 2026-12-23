@@ -1,3 +1,5 @@
+use acacia_curve::Curve;
+
 use crate::{ZoneError, ZoneErrorCode};
 
 pub(crate) fn invalid_shape(type_name: &str, field: &str, message: impl Into<String>) -> ZoneError {
@@ -36,7 +38,12 @@ pub(crate) fn check_non_negative_scalar(value: f32, type_name: &str, field: &str
     }
 }
 
-pub(crate) fn check_zone_falloff(type_name: &str, blend_distance: f32, weight: f32) -> Result<(), ZoneError> {
+pub(crate) fn check_zone_falloff(
+    type_name: &str,
+    blend_distance: f32,
+    weight: f32,
+    falloff: Option<&Curve<f32>>,
+) -> Result<(), ZoneError> {
     if !blend_distance.is_finite() || blend_distance < 0.0 {
         return Err(invalid_value(
             type_name,
@@ -49,6 +56,15 @@ pub(crate) fn check_zone_falloff(type_name: &str, blend_distance: f32, weight: f
             type_name,
             "weight",
             "weight must be finite and in [0, 1]",
+        ));
+    }
+    if let Some(falloff) = falloff
+        && let Err(error) = acacia_curve::engine::curve_validate_normalized(falloff)
+    {
+        return Err(invalid_value(
+            type_name,
+            "falloff",
+            format!("falloff must be a curve normalized over [0, 1]: {error}"),
         ));
     }
     Ok(())

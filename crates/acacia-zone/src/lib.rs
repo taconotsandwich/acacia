@@ -17,6 +17,7 @@ mod field_block;
 mod geometry2d;
 #[cfg(feature = "dimension-3d")]
 mod geometry3d;
+mod hit;
 mod layer_mask;
 mod loader;
 mod native_schemas;
@@ -50,6 +51,7 @@ pub use geometry2d::{ZoneBounds2D, ZoneGeometry2D, ZoneProjection2D, ZoneShape2D
 pub use geometry3d::PlacedZone3D;
 #[cfg(feature = "dimension-3d")]
 pub use geometry3d::{ZoneBounds3D, ZoneGeometry3D, ZoneProjection3D, ZoneShape3D};
+pub use hit::ZoneHit;
 pub use layer_mask::ZoneLayerMask;
 pub use profile::ZoneProfile;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -62,6 +64,7 @@ pub use query::{ZoneQuery2D, ZoneSnapshot2D};
 pub use query::{ZoneQuery3D, ZoneSnapshot3D};
 pub use registry::{ZoneOverride, ZoneOverrideRegistry, ZoneRegistration, ZoneType};
 pub use resolve_mode::ZoneResolveMode;
+pub use snapshot::Zones;
 #[cfg(feature = "dimension-2d")]
 pub use zone2d::Zone2D;
 #[cfg(feature = "dimension-3d")]

@@ -473,6 +473,7 @@ files = [
   "Zones/ZoneProjection3D.cs",
   "Zones/ZoneContribution.cs",
   "Zones/ZoneDimension.cs",
+  "Zones/ZoneHit.cs",
   "Zones/ZoneQuery.cs",
   "Zones/ZoneQuery2D.cs",
   "Zones/ZoneQuery3D.cs",

@@ -16,7 +16,7 @@ use acacia_loader::Handle;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::ZoneProfile;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{insert_zone_override, install_zones, prepare_zones};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::collections::HashMap;
 #[cfg(feature = "dimension-2d")]
@@ -93,10 +93,10 @@ fn listener_at(position: Vec3, dimension: GeometryDimension, layers: u32) -> Lis
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn register_zone_overrides(world: &mut World) {
-    Zones::install(world);
+    install_zones(world);
     let reverb_send = {
         let registry = world.resource::<acacia_zone::ZoneOverrideRegistry>();
-        let batch = registry.begin_registration("acacia-audio-spatial").unwrap();
+        let batch = acacia_zone::engine::begin_zone_registration(&registry, "acacia-audio-spatial").unwrap();
         let reverb_send = batch.register::<AudioReverbSend>().unwrap();
         batch.commit().unwrap();
         reverb_send
@@ -106,7 +106,8 @@ fn register_zone_overrides(world: &mut World) {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn profile_handle(bindings: &AudioZoneBindings, send: AudioReverbSend) -> Handle<ZoneProfile> {
-    let profile = ZoneProfile::new().with(&bindings.reverb_send, send).unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &bindings.reverb_send, send).unwrap();
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(acacia_loader::engine::handle_set_loaded(&handle, profile));
@@ -130,7 +131,7 @@ fn compile_world(
     room_entities: &HashMap<Entity, &AudioRoom>,
     resolve_bus: impl FnMut(&str) -> Option<AudioBusId>,
 ) -> Result<PreparedAudioReverbZones, acacia_audio_core::AudioError> {
-    Zones::prepare(world);
+    prepare_zones(world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
     #[cfg(feature = "dimension-2d")]
     let snap_2d = acacia_zone::engine::snapshot_2d(world);

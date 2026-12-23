@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Zones;
 
 namespace Acacia.Engine.Zones;
@@ -57,6 +58,25 @@ public sealed partial class Zone3D : Component3D
             data.BlendDistance = value;
             WriteData(data, points);
         }
+    }
+
+    /// <summary>
+    /// How the zone fades across <see cref="BlendDistance"/>: a curve over
+    /// [0, 1], from the shape's edge at 0 to the blend distance at 1, giving
+    /// the share of <see cref="Weight"/> that applies there, clamped to
+    /// [0, 1]. Null fades linearly from full weight to none.
+    /// </summary>
+    public Curve<float>? Falloff
+    {
+        get => ZoneInterop.ReadFalloff(Entity, NativeMethods.acacia_zone3d_get_falloff, FailureMessage);
+        set =>
+            ZoneInterop.WriteFalloff(
+                Entity,
+                value,
+                NativeMethods.acacia_zone3d_set_falloff,
+                nameof(Zone3D),
+                FailureMessage
+            );
     }
 
     /// <summary>How strongly the zone applies, in [0, 1].</summary>
@@ -119,6 +139,7 @@ public sealed partial class Zone3D : Component3D
                 field: "weight"
             );
         }
+        ZoneInterop.RequireFalloff(Falloff, nameof(Zone3D));
     }
 
     private const string FailureMessage = "Native Zone3D call failed";

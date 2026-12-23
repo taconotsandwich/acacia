@@ -140,7 +140,7 @@ pub use types::{
     FfiNavMeshHitFfi, FfiNavMeshStats3DFfi, FfiNodeSpawnOptions, FfiOffMeshLinkDataFfi, FfiParticle,
     FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem, FfiParticleSystemStatus, FfiPlaybackHandle,
     FfiPlaybackStatus, FfiQuat, FfiScriptTypeId, FfiStepPosition, FfiTransform2D, FfiTransform3D, FfiValueShape,
-    FfiVec2, FfiVec3, FfiZone2D, FfiZone3D, FfiZoneBounds2D, FfiZoneBounds3D, FfiZoneContributionHeader,
+    FfiVec2, FfiVec3, FfiZone2D, FfiZone3D, FfiZoneBounds2D, FfiZoneBounds3D, FfiZoneContributionHeader, FfiZoneHit,
     FfiZoneProjection2D, FfiZoneProjection3D, FfiZoneQuery2DInfo, FfiZoneQuery3DInfo, FfiZoneShape2D, FfiZoneShape3D,
     FfiZoneSnapshotInfo,
 };

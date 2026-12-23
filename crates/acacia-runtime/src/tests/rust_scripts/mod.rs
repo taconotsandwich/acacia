@@ -88,6 +88,24 @@ fn declared_scripts_can_read_the_screen_size_by_its_bare_type_name() {
     );
 }
 
+/// A script reads zone queries and binds its own override types through the
+/// `Zones` and `ZoneOverrideRegistry` resources, named by their bare type names.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn declared_scripts_can_read_zones_and_the_zone_override_registry() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources.resolve("Zones").map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_zone::Zones>())
+    );
+    assert_eq!(
+        resources
+            .resolve("ZoneOverrideRegistry")
+            .map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_zone::ZoneOverrideRegistry>())
+    );
+}
+
 /// A fresh app whose world can already resolve every declared name the linked
 /// fixtures use - see [`fixtures::register_declared_components`] for why every
 /// wiring test needs that, physics world or not.
@@ -345,10 +363,7 @@ fn native_zone_declarations_install_zones_and_skip_engine_owners() {
     )
     .expect("user zone schemas register cleanly");
 
-    let registered: Vec<_> = app
-        .world
-        .resource::<ZoneOverrideRegistry>()
-        .schemas()
+    let registered: Vec<_> = acacia_zone::engine::zone_schemas(&app.world.resource::<ZoneOverrideRegistry>())
         .into_iter()
         .map(|(schema, _)| schema.type_name)
         .collect();

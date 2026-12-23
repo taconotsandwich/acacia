@@ -1,6 +1,7 @@
 //! A `Zone2D`'s authored fields and point buffer across the scripting boundary.
 
 use acacia_core::AssetId;
+use acacia_curve::Curve;
 use acacia_ecs::{Entity, World};
 use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, slice};
 use acacia_loader::Handle;
@@ -10,8 +11,8 @@ use acacia_zone::{Zone2D, ZoneShape2D};
 use glam::Vec2;
 
 use super::{
-    FNV_OFFSET, ZoneFfiComponent, ZoneRevisions, combine_revision, fnv_write, invalid_shape, profile_bytes, read_zone,
-    read_zone_with_world, set_zone, zone_error,
+    FNV_OFFSET, FfiCurveKey, ZoneFfiComponent, ZoneRevisions, combine_revision, fnv_write, invalid_shape,
+    profile_bytes, read_falloff, read_zone, read_zone_with_world, set_zone, write_falloff, zone_error,
 };
 
 const MISSING: &str = "entity has no Zone2D";
@@ -210,6 +211,14 @@ impl ZoneFfiComponent for Zone2D {
     fn bump_rev(revisions: &mut ZoneRevisions, entity: Entity) {
         revisions.bump_2d(entity);
     }
+
+    fn falloff(zone: &Self) -> Option<&Curve<f32>> {
+        zone.falloff()
+    }
+
+    fn set_falloff(zone: &mut Self, falloff: Option<Curve<f32>>) {
+        zone.set_falloff(falloff);
+    }
 }
 
 /// Validate and update a 2D zone's authored fields in place. Never inserts the
@@ -232,6 +241,53 @@ pub unsafe extern "C" fn acacia_zone2d_set(
             Err(err) => return report("points", err),
         };
         set_zone::<Zone2D>(entity, data, point_slice)
+    })
+}
+
+/// Copy a 2D zone's falloff curve keys and write their count, interpolation
+/// and extrapolations; a zone that fades linearly has no curve and writes a
+/// count of zero.
+///
+/// # Safety
+/// `out_keys` must be valid for `capacity` writable keys when non-null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_zone2d_get_falloff(
+    entity: FfiEntity,
+    out_keys: *mut FfiCurveKey,
+    capacity: u32,
+    out_count: Out<'_, u32>,
+    out_interpolation: Out<'_, u8>,
+    out_pre_extrapolation: Out<'_, u8>,
+    out_post_extrapolation: Out<'_, u8>,
+) -> StatusCode {
+    let sampling = [out_interpolation, out_pre_extrapolation, out_post_extrapolation];
+    // SAFETY: the caller supplies `capacity` writable keys when non-null.
+    acacia_ffi_abi::guard(|| unsafe { read_falloff::<Zone2D>(entity, out_keys, capacity, out_count, sampling) })
+}
+
+/// Set a 2D zone's falloff curve from keys normalized over [0, 1], or clear
+/// it with no keys. Never inserts the component: a missing zone is reported.
+///
+/// # Safety
+/// `keys` must be valid for `count` readable keys when `count` is non-zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_zone2d_set_falloff(
+    entity: FfiEntity,
+    keys: *const FfiCurveKey,
+    count: u32,
+    interpolation: u8,
+    pre_extrapolation: u8,
+    post_extrapolation: u8,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: the caller supplies `count` readable keys when count > 0.
+        let keys = match unsafe { slice::<FfiCurveKey>(keys, count) } {
+            Ok(keys) => keys,
+            Err(err) => return report("keys", err),
+        };
+        write_falloff::<Zone2D>(entity, keys, [interpolation, pre_extrapolation, post_extrapolation])
     })
 }
 

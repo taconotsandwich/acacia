@@ -19,12 +19,14 @@ use crate::error::NodeError;
 use crate::registry::{DefaultFn, SerializeFn};
 use crate::registry::{DeserializeFn, NodeComponentDescriptor};
 
+mod curve;
 mod entity_ref;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod equivalence;
 mod field;
 mod group;
 
+pub use curve::OptionalCurveField;
 pub use entity_ref::{OptionalEntityRefField, with_optional_entity_ref};
 pub use field::{DescriptorField, asset_reference_is_none, expect_table, field_error};
 pub use group::{DescriptorFieldGroup, encode_group_default, group_key};

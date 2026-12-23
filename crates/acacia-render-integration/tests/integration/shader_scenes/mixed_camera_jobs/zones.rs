@@ -8,6 +8,7 @@ use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaColorGradingFeature, ColorGradingOverride};
 use acacia_render::{AcaciaRenderer, FrameTarget};
 use acacia_render3d::Camera3D;
+use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 use glam::{Quat, Vec3};
 
@@ -23,7 +24,8 @@ fn spawn_grey_zone(app: &mut App) {
         .unwrap();
     let mut grading = ColorGradingOverride::default();
     grading.saturation = SettingOverride::set(0.0);
-    let profile = ZoneProfile::new().with(&binding, grading).unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &binding, grading).unwrap();
     let zone = app.world.spawn();
     app.world.add_component(
         zone,
@@ -64,7 +66,7 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
     app.world
         .resource_mut::<AcaciaRenderer>()
         .add_feature(Box::new(AcaciaColorGradingFeature::new()));
-    acacia_zone::engine::Zones::install(&mut app.world);
+    acacia_zone::engine::install_zones(&mut app.world);
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     spawn_grey_zone(&mut app);
 

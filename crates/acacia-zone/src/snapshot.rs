@@ -8,7 +8,10 @@ use std::sync::{Arc, Mutex};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::{AssetId, AssetState, ComponentTypeId, Entity};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_curve::Curve;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::change_detection::ChangeReader;
+use acacia_ecs::layers::ZoneLayerNames;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::world::ComponentHook;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -21,7 +24,6 @@ use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
 use glam::Vec3;
 
-use crate::engine::Zones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::query::{BoundedZoneRow, GlobalZoneRow, SnapshotData};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -48,6 +50,7 @@ struct CachedZoneRow<G, B> {
     layers: u32,
     weight: f32,
     blend_distance: f32,
+    falloff: Option<Arc<Curve<f32>>>,
     shape: PreparedShape<G, B>,
     profile_handle: Handle<ZoneProfile>,
     profile_id: AssetId,
@@ -65,6 +68,7 @@ trait PreparedDimension: 'static {
     fn is_global(zone: &Self::ZoneComp) -> bool;
     fn priority(zone: &Self::ZoneComp) -> i32;
     fn blend_distance(zone: &Self::ZoneComp) -> f32;
+    fn falloff(zone: &Self::ZoneComp) -> Option<&Curve<f32>>;
     fn weight(zone: &Self::ZoneComp) -> f32;
     fn layers(zone: &Self::ZoneComp) -> u32;
     fn profile(zone: &Self::ZoneComp) -> &Handle<ZoneProfile>;
@@ -94,6 +98,9 @@ impl PreparedDimension for Dim2D {
     }
     fn blend_distance(zone: &Self::ZoneComp) -> f32 {
         zone.blend_distance
+    }
+    fn falloff(zone: &Self::ZoneComp) -> Option<&Curve<f32>> {
+        zone.falloff.as_ref()
     }
     fn weight(zone: &Self::ZoneComp) -> f32 {
         zone.weight
@@ -151,6 +158,9 @@ impl PreparedDimension for Dim3D {
     }
     fn blend_distance(zone: &Self::ZoneComp) -> f32 {
         zone.blend_distance
+    }
+    fn falloff(zone: &Self::ZoneComp) -> Option<&Curve<f32>> {
+        zone.falloff.as_ref()
     }
     fn weight(zone: &Self::ZoneComp) -> f32 {
         zone.weight
@@ -405,6 +415,7 @@ impl<D: PreparedDimension> DimensionTracker<D> {
                     layers: row.layers,
                     weight: row.weight,
                     blend_distance: row.blend_distance,
+                    falloff: row.falloff.clone(),
                     expanded_bounds: expanded_bounds.clone(),
                     geometry: geometry.clone(),
                     profile_slot,
@@ -468,6 +479,19 @@ fn prepare_row<D: PreparedDimension>(
         raw_blend
     };
 
+    let falloff = D::falloff(zone).and_then(|curve| match acacia_curve::engine::curve_validate_normalized(curve) {
+        Ok(()) => Some(Arc::new(curve.clone())),
+        Err(error) => {
+            tracing::warn!(
+                target: "acacia_zone",
+                source = ?entity,
+                %error,
+                "fading zone linearly: its falloff is not a curve normalized over [0, 1]"
+            );
+            None
+        }
+    });
+
     let shape = if D::is_global(zone) {
         PreparedShape::Global
     } else {
@@ -497,6 +521,7 @@ fn prepare_row<D: PreparedDimension>(
         layers: D::layers(zone),
         weight,
         blend_distance,
+        falloff,
         shape,
         profile_handle: profile,
         profile_id,
@@ -560,68 +585,78 @@ fn resolve_profile_slot(
     slot
 }
 
-/// World-stored prepared zone snapshot state for active 2D and 3D dimensions.
-pub(crate) struct ZonesState {
+/// The world's zones as scripts see them: the committed 2D and 3D snapshots
+/// that point queries read, and the zone layer names as of the last prepare.
+/// A world resource that the engine installs and prepares; a script reaches
+/// it through the script context.
+pub struct Zones {
     #[cfg(feature = "dimension-2d")]
     dim_2d: DimensionTracker<Dim2D>,
     #[cfg(feature = "dimension-3d")]
     dim_3d: DimensionTracker<Dim3D>,
+    layer_names: ZoneLayerNames,
 }
 
-impl Resource for ZonesState {}
+impl Resource for Zones {}
 
-impl ZonesState {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+impl Zones {
     pub(crate) fn install(world: &mut World) {
         if world.get_resource::<Self>().is_some() {
             return;
         }
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         let registry_state = world.get_resource::<ZoneOverrideRegistry>().map(|r| r.state.clone());
         #[cfg(feature = "dimension-2d")]
         let dim_2d = DimensionTracker::<Dim2D>::new(world, registry_state.clone());
         #[cfg(feature = "dimension-3d")]
         let dim_3d = DimensionTracker::<Dim3D>::new(world, registry_state);
+        let layer_names = world
+            .get_resource::<ZoneLayerNames>()
+            .map(|names| names.clone())
+            .unwrap_or_default();
         world.insert_resource(Self {
             #[cfg(feature = "dimension-2d")]
             dim_2d,
             #[cfg(feature = "dimension-3d")]
             dim_3d,
+            layer_names,
         });
     }
 
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    pub(crate) fn install(world: &mut World) {
-        if world.get_resource::<Self>().is_none() {
-            world.insert_resource(Self {});
-        }
-    }
-
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub(crate) fn prepare(world: &mut World) {
         let Some(mut state) = world.remove_resource::<Self>() else {
             return;
         };
-        let registry = world.get_resource::<ZoneOverrideRegistry>().map(|r| r.clone());
-        let (inventory, allow_unknown) = registry.as_ref().map_or_else(
-            || (Arc::default(), cfg!(feature = "authoring")),
-            |reg| {
-                let guard = reg.state.read().expect("zone registry poisoned");
-                (guard.inventory.clone(), guard.allow_unknown_types)
-            },
-        );
-        #[cfg(feature = "dimension-2d")]
-        state
-            .dim_2d
-            .prepare(world, registry.as_ref(), &inventory, allow_unknown);
-        #[cfg(feature = "dimension-3d")]
-        state
-            .dim_3d
-            .prepare(world, registry.as_ref(), &inventory, allow_unknown);
+        if let Some(names) = world.get_resource::<ZoneLayerNames>()
+            && *names != state.layer_names
+        {
+            state.layer_names = names.clone();
+        }
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+        {
+            let registry = world.get_resource::<ZoneOverrideRegistry>().map(|r| r.clone());
+            let (inventory, allow_unknown) = registry.as_ref().map_or_else(
+                || (Arc::default(), cfg!(feature = "authoring")),
+                |reg| {
+                    let guard = reg.state.read().expect("zone registry poisoned");
+                    (guard.inventory.clone(), guard.allow_unknown_types)
+                },
+            );
+            #[cfg(feature = "dimension-2d")]
+            state
+                .dim_2d
+                .prepare(world, registry.as_ref(), &inventory, allow_unknown);
+            #[cfg(feature = "dimension-3d")]
+            state
+                .dim_3d
+                .prepare(world, registry.as_ref(), &inventory, allow_unknown);
+        }
         world.insert_resource(state);
     }
 
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    pub(crate) fn prepare(_world: &mut World) {}
+    pub(crate) fn layer_names(&self) -> &ZoneLayerNames {
+        &self.layer_names
+    }
 
     #[cfg(feature = "dimension-2d")]
     pub(crate) fn snapshot_2d(&self) -> ZoneSnapshot2D {
@@ -641,7 +676,7 @@ impl ZonesState {
 /// Acquires the latest committed 2D zone snapshot without scanning ECS.
 #[cfg(feature = "dimension-2d")]
 pub(crate) fn snapshot_2d(world: &World) -> ZoneSnapshot2D {
-    world.get_resource::<ZonesState>().map_or_else(
+    world.get_resource::<Zones>().map_or_else(
         || ZoneSnapshot2D {
             data: SnapshotData::empty(),
         },
@@ -652,18 +687,10 @@ pub(crate) fn snapshot_2d(world: &World) -> ZoneSnapshot2D {
 /// Acquires the latest committed 3D zone snapshot without scanning ECS.
 #[cfg(feature = "dimension-3d")]
 pub(crate) fn snapshot_3d(world: &World) -> ZoneSnapshot3D {
-    world.get_resource::<ZonesState>().map_or_else(
+    world.get_resource::<Zones>().map_or_else(
         || ZoneSnapshot3D {
             data: SnapshotData::empty(),
         },
         |state| state.snapshot_3d(),
     )
-}
-
-impl Zones {
-    /// Synchronizes committed zone snapshots with pending ECS mutations,
-    /// transform propagation, profile reloads, and schema updates.
-    pub fn prepare(world: &mut World) {
-        ZonesState::prepare(world);
-    }
 }

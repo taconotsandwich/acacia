@@ -9,20 +9,20 @@ use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{encode_zone_profile, install_zones};
 use glam::Vec3;
 use std::ptr::{null, null_mut};
 
 fn zone_world() -> World {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 
 fn server_world() -> World {
     let mut world = World::new();
     world.insert_resource(AssetServer::new());
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 
@@ -248,7 +248,7 @@ fn missing_component_and_null_pointers_are_reported() {
 fn a_new_profile_starts_loading_through_the_asset_server_and_keeps_id_without_one() {
     let mut world = server_world();
     let next_id = AssetId::new();
-    let empty = ZoneProfile::new().encode().unwrap();
+    let empty = encode_zone_profile(&ZoneProfile::default()).unwrap();
     let loaded = world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(next_id, &empty);
@@ -303,5 +303,153 @@ fn a_new_profile_starts_loading_through_the_asset_server_and_keeps_id_without_on
         );
         let id = read_world(|w| w.get_component::<Zone3D>(Entity::from(e2)).unwrap().profile().id()).unwrap();
         assert_eq!(id, next_id);
+    });
+}
+
+/// What a falloff read returns: its status, the keys it copied, how many the
+/// curve holds, and its interpolation and extrapolation bytes.
+type FalloffRead = (StatusCode, Vec<FfiCurveKey>, u32, [u8; 3]);
+
+fn get_falloff(entity: FfiEntity, cap: usize) -> FalloffRead {
+    let mut keys = vec![FfiCurveKey::default(); cap];
+    let (mut count, mut sampling) = (0_u32, [9_u8; 3]);
+    let ptr = if cap == 0 { null_mut() } else { keys.as_mut_ptr() };
+    let [interpolation, pre, post] = &mut sampling;
+    // SAFETY: `ptr` points to `cap` writable keys when `cap > 0`.
+    let status = unsafe {
+        acacia_zone3d_get_falloff(
+            entity,
+            ptr,
+            cap as u32,
+            Out::from(&mut count),
+            Out::from(interpolation),
+            Out::from(pre),
+            Out::from(post),
+        )
+    };
+    keys.truncate(count.min(cap as u32) as usize);
+    (status, keys, count, sampling)
+}
+
+fn set_falloff(entity: FfiEntity, keys: &[FfiCurveKey], sampling: [u8; 3]) -> StatusCode {
+    let [interpolation, pre, post] = sampling;
+    // SAFETY: slice pointer and length come from the same live slice.
+    unsafe { acacia_zone3d_set_falloff(entity, keys.as_ptr(), keys.len() as u32, interpolation, pre, post) }
+}
+
+fn key(time: f32, value: f32) -> FfiCurveKey {
+    let mut key = FfiCurveKey {
+        time,
+        ..FfiCurveKey::default()
+    };
+    key.value.x = value;
+    key
+}
+
+/// Linear interpolation, clamped before the first key, linear after the last.
+const LINEAR_THEN_EXTENDED: [u8; 3] = [1, 0, 4];
+
+#[test]
+fn a_3d_zone_falloff_round_trips_as_curve_keys_and_clears_with_no_keys() {
+    let mut world = zone_world();
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
+        let (status, keys, count, _) = get_falloff(entity, 0);
+        assert_eq!((status, keys.len(), count), (StatusCode::Ok, 0, 0), "linear by default");
+
+        let mut hermite_end = key(1.0, 0.0);
+        hermite_end.in_tangent.x = -2.0;
+        hermite_end.in_weight = 0.25;
+        hermite_end.flags = 1 | (1 << 3);
+        let shoulder = [key(0.0, 1.0), key(0.5, 0.25), hermite_end];
+        assert_eq!(set_falloff(entity, &shoulder, LINEAR_THEN_EXTENDED), StatusCode::Ok);
+        read_world(|world| {
+            let zone = world.get_component::<Zone3D>(Entity::from(entity)).unwrap();
+            let curve = zone.falloff().unwrap();
+            assert_eq!(curve.len(), 3);
+            assert_eq!(curve.post_extrapolation, acacia_curve::CurveExtrapolation::Linear);
+            let end = curve.key(2).unwrap();
+            assert_eq!(
+                (end.in_tangent, end.out_tangent, end.in_weight),
+                (Some(-2.0), None, Some(0.25))
+            );
+        })
+        .unwrap();
+
+        let (status, _, count, sampling) = get_falloff(entity, 0);
+        assert_eq!(
+            status,
+            StatusCode::InvalidArgument,
+            "a count query reports how many keys it needs"
+        );
+        assert_eq!((count, sampling), (3, LINEAR_THEN_EXTENDED));
+        assert!(peek_last_error().contains("InsufficientCapacity"));
+        let (status, keys, _, _) = get_falloff(entity, 3);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(keys, shoulder);
+
+        assert_eq!(set_falloff(entity, &[], [0; 3]), StatusCode::Ok);
+        let (status, keys, count, _) = get_falloff(entity, 4);
+        assert_eq!((status, keys.len(), count), (StatusCode::Ok, 0, 0));
+    });
+}
+
+#[test]
+fn a_3d_zone_falloff_must_be_a_normalized_curve() {
+    let mut world = zone_world();
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
+        let shoulder = [key(0.0, 1.0), key(0.5, 0.25), key(1.0, 0.0)];
+        assert_eq!(set_falloff(entity, &shoulder, LINEAR_THEN_EXTENDED), StatusCode::Ok);
+
+        let rejected: [(&[FfiCurveKey], [u8; 3]); 4] = [
+            (&[key(0.0, 1.0), key(2.0, 0.0)], LINEAR_THEN_EXTENDED),
+            (&[key(0.0, 1.0)], LINEAR_THEN_EXTENDED),
+            (&shoulder, [7, 0, 0]),
+            (&shoulder, [1, 0, 9]),
+        ];
+        for (keys, sampling) in rejected {
+            assert_eq!(
+                set_falloff(entity, keys, sampling),
+                StatusCode::InvalidArgument,
+                "{sampling:?}"
+            );
+        }
+        let (_, keys, _, _) = get_falloff(entity, 3);
+        assert_eq!(keys, shoulder, "a rejected curve changes nothing");
+
+        let (mut count, mut byte) = (0_u32, 0_u8);
+        // SAFETY: a null output with no capacity only asks for the count.
+        let status = unsafe {
+            acacia_zone3d_get_falloff(
+                entity,
+                null_mut(),
+                0,
+                Out::null(),
+                Out::null(),
+                Out::null(),
+                Out::null(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument, "the count output is required");
+        let missing = acacia_entity_create();
+        let [a, b, c] = [&mut 0_u8, &mut 0_u8, &mut byte];
+        // SAFETY: as above; the entity carries no zone.
+        let status = unsafe {
+            acacia_zone3d_get_falloff(
+                missing,
+                null_mut(),
+                0,
+                Out::from(&mut count),
+                Out::from(a),
+                Out::from(b),
+                Out::from(c),
+            )
+        };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert_eq!(set_falloff(missing, &[], [0; 3]), StatusCode::ComponentNotFound);
+        // SAFETY: a null span with a non-zero count is refused before it is read.
+        let status = unsafe { acacia_zone3d_set_falloff(entity, null(), 4, 1, 0, 0) };
+        assert_eq!(status, StatusCode::InvalidArgument);
     });
 }

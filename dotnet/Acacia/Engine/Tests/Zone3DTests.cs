@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Zones;
 using Xunit;
 
@@ -103,6 +104,8 @@ public class Zone3DTests
                 "acacia_zone3d_get",
                 "acacia_zone3d_get_points",
                 "acacia_zone3d_set",
+                "acacia_zone3d_get_falloff",
+                "acacia_zone3d_set_falloff",
                 "acacia_error_get_last",
                 "acacia_error_clear"
             )
@@ -113,5 +116,63 @@ public class Zone3DTests
 
         Assert.Throws<InvalidOperationException>(() => zone.Weight);
         Assert.Throws<InvalidOperationException>(() => zone.Weight = 0.5f);
+        Assert.Throws<InvalidOperationException>(() => zone.Falloff);
+        Assert.Throws<InvalidOperationException>(() => zone.Falloff = null);
+    }
+
+    [Fact]
+    public void Falloff_ReadsBackFromTheKeysItCarriesToTheNativeZone()
+    {
+        Curve<float>[] falloffs =
+        [
+            Curve<float>.FromPairs([(0f, 1f), (0.5f, 0.25f), (1f, 0f)]),
+            new Curve<float>(
+                [
+                    CurveKey<float>.Hermite(0f, 1f, 0f, -0.5f) with
+                    {
+                        OutWeight = 0.25f,
+                    },
+                    CurveKey<float>.Hermite(1f, 0f, -2f, 0f),
+                ],
+                CurveInterpolation.CubicHermite
+            )
+            {
+                PostExtrapolation = CurveExtrapolation.Linear,
+            },
+            new Curve<float>([new CurveKey<float>(0f, 1f, Ease.InQuad), new CurveKey<float>(1f, 0f)]),
+        ];
+        foreach (Curve<float> falloff in falloffs)
+        {
+            Curve<float> read = Curve<float>.ReadScalarNative(
+                falloff.NativeKeys,
+                falloff.Interpolation,
+                falloff.PreExtrapolation,
+                falloff.PostExtrapolation
+            );
+
+            Assert.Equal(falloff.Keys, read.Keys);
+            Assert.Equal(falloff.Interpolation, read.Interpolation);
+            Assert.Equal(falloff.PreExtrapolation, read.PreExtrapolation);
+            Assert.Equal(falloff.PostExtrapolation, read.PostExtrapolation);
+        }
+    }
+
+    [Fact]
+    public void Falloff_RejectsCurvesNotNormalizedOverTheUnitIntervalBeforeNativeCall()
+    {
+        var zone = new Zone3D(TestEntity(684));
+        Curve<float>[] invalid =
+        [
+            Curve<float>.FromPairs([(0f, 1f), (2f, 0f)]),
+            Curve<float>.FromPairs([(0.25f, 1f), (1f, 0f)]),
+            Curve<float>.Constant(1f),
+        ];
+        foreach (Curve<float> falloff in invalid)
+        {
+            var err = Assert.Throws<ZoneError>(() => zone.Falloff = falloff);
+            Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
+            Assert.Equal(nameof(Zone3D), err.TypeName);
+            Assert.Equal("falloff", err.Field);
+        }
     }
 }

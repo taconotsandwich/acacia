@@ -71,6 +71,15 @@ internal static partial class NativeTestFixtures
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial byte acacia_test_world_uninstall(ulong handle);
 
+    /// <summary>
+    /// Load a zone profile document into the asset server of the world <see cref="acacia_test_world_install"/>
+    /// pinned, under a new id the catalog lists as a zone profile, and write that id to <paramref name="out_id"/>.
+    /// Returns zero, with the native last error set, when the document does not load.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_world_load_zone_profile(nint bytes, int len, nint out_id);
+
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial ulong acacia_test_tween_audio_voice();

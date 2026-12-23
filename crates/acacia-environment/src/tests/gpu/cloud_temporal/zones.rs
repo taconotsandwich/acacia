@@ -2,28 +2,28 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_core::SettingOverride;
 use acacia_loader::Handle;
+use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 
 fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight: f32) -> Entity {
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &fixture
+            .scene
+            .app
+            .world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        crate::cloud_zone::VolumetricCloudsOverride {
+            coverage: SettingOverride::set(coverage),
+        },
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &fixture
-                    .scene
-                    .app
-                    .world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                crate::cloud_zone::VolumetricCloudsOverride {
-                    coverage: SettingOverride::set(coverage),
-                },
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let entity = fixture.scene.app.world.spawn();
     fixture.scene.app.world.insert(
         entity,
@@ -156,7 +156,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<WorldTransform3D>(zone)
         .unwrap();
     *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
-    acacia_zone::engine::Zones::prepare(&mut zoned.scene.app.world);
+    acacia_zone::engine::prepare_zones(&mut zoned.scene.app.world);
     let origin = cloud_render::capture_field(&mut zoned.scene.app.world).unwrap();
     assert_eq!(origin.key.params.layer[2], 0.5);
     assert_eq!(origin.key.params.offset[3], 1.0);
@@ -167,7 +167,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<WorldTransform3D>(zone)
         .unwrap();
     *zone_wt = acacia_ecs::engine::world_transform_3d(a.position, zone_wt.rotation(), zone_wt.scale());
-    acacia_zone::engine::Zones::prepare(&mut zoned.scene.app.world);
+    acacia_zone::engine::prepare_zones(&mut zoned.scene.app.world);
     assert!(cloud_render::capture_field(&mut zoned.scene.app.world).is_none());
     let after_capture = zoned.render(gpu, a, options);
     let expected_after_capture = authored.render(gpu, authored_view, options);

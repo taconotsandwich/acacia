@@ -285,6 +285,8 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
         ],
         #[cfg(all(feature = "test-fixtures", feature = "acacia-rendering"))]
         &["acacia_test_world_assemble_renderers"],
+        #[cfg(all(feature = "test-fixtures", any(feature = "dimension-2d", feature = "dimension-3d")))]
+        &["acacia_test_world_load_zone_profile"],
         #[cfg(feature = "acacia-audio")]
         &["acacia_audio_play"],
         #[cfg(feature = "acacia-rendering2d")]

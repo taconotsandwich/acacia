@@ -483,32 +483,81 @@ public sealed class Curve<T>
                 item.TryGetProperty("ease", out JsonElement easeEl) && easeEl.ValueKind != JsonValueKind.Null
                     ? Ease.ReadJson(easeEl)
                     : null;
-            CurveKey<float> key;
-            if (hasIn || hasOut)
-            {
-                float inTan = hasIn ? inEl.GetSingle() : 0f;
-                float outTan = hasOut ? outEl.GetSingle() : 0f;
-                key = new CurveKey<float>(time, value, inTan, outTan);
-            }
-            else if (keyEase is { } ke)
-            {
-                key = new CurveKey<float>(time, value, ke);
-            }
-            else
-            {
-                key = new CurveKey<float>(time, value);
-            }
-            keys[i++] = key with
-            {
-                InWeight = ReadWeight(item, "in_weight"),
-                OutWeight = ReadWeight(item, "out_weight"),
-            };
+            keys[i++] = ScalarKey(
+                time,
+                value,
+                hasIn ? inEl.GetSingle() : null,
+                hasOut ? outEl.GetSingle() : null,
+                keyEase,
+                ReadWeight(item, "in_weight"),
+                ReadWeight(item, "out_weight")
+            );
         }
         return new Curve<float>(keys, interpolation, normalized: true)
         {
             PreExtrapolation = preExtrapolation,
             PostExtrapolation = postExtrapolation,
         };
+    }
+
+    /// <summary>The keys as the C ABI carries them; empty for a value type the native curve does not cover.</summary>
+    internal ReadOnlySpan<FfiCurveKey> NativeKeys => _nativeKeys;
+
+    /// <summary>
+    /// Read back a scalar curve normalized over [0, 1] from the C ABI keys
+    /// and the interpolation and extrapolations it samples with.
+    /// </summary>
+    internal static Curve<float> ReadScalarNative(
+        ReadOnlySpan<FfiCurveKey> native,
+        CurveInterpolation interpolation,
+        CurveExtrapolation preExtrapolation,
+        CurveExtrapolation postExtrapolation
+    )
+    {
+        var keys = new CurveKey<float>[native.Length];
+        for (int i = 0; i < native.Length; i++)
+        {
+            FfiCurveKey key = native[i];
+            keys[i] = ScalarKey(
+                key.Time,
+                key.Value.X,
+                (key.Flags & FlagHasInTangent) != 0 ? key.InTangent.X : null,
+                (key.Flags & FlagHasOutTangent) != 0 ? key.OutTangent.X : null,
+                (key.Flags & FlagHasEase) != 0 ? new Ease(key.Ease) : null,
+                (key.Flags & FlagHasInWeight) != 0 ? key.InWeight : null,
+                (key.Flags & FlagHasOutWeight) != 0 ? key.OutWeight : null
+            );
+        }
+        return new Curve<float>(keys, interpolation, normalized: true)
+        {
+            PreExtrapolation = preExtrapolation,
+            PostExtrapolation = postExtrapolation,
+        };
+    }
+
+    /// <summary>
+    /// A scalar key from its parts. A key with either tangent carries both,
+    /// the missing one as zero, and then no ease: the shapes a
+    /// <see cref="CurveKey{T}"/> holds.
+    /// </summary>
+    private static CurveKey<float> ScalarKey(
+        float time,
+        float value,
+        float? inTangent,
+        float? outTangent,
+        Ease? ease,
+        float? inWeight,
+        float? outWeight
+    )
+    {
+        CurveKey<float> key;
+        if (inTangent.HasValue || outTangent.HasValue)
+            key = new CurveKey<float>(time, value, inTangent ?? 0f, outTangent ?? 0f);
+        else if (ease is { } keyEase)
+            key = new CurveKey<float>(time, value, keyEase);
+        else
+            key = new CurveKey<float>(time, value);
+        return key with { InWeight = inWeight, OutWeight = outWeight };
     }
 
     private static float? ReadWeight(JsonElement key, string name) =>

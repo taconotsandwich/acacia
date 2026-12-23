@@ -154,6 +154,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
     use acacia_core::SettingOverride;
     use acacia_post::MotionBlurOverride;
     use acacia_shader_test_support::loaded;
+    use acacia_zone::engine::insert_zone_override;
     use acacia_zone::{Zone3D, ZoneProfile};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
@@ -161,7 +162,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
     for samples in [1, 4] {
         let mut view = BlurView::new(&gpu, samples, 1.0);
         view.app.world.remove_component::<CameraRenderOverrides>(view.camera);
-        acacia_zone::engine::Zones::install(&mut view.app.world);
+        acacia_zone::engine::install_zones(&mut view.app.world);
         acacia_post::install_fullscreen_pipelines(&mut view.app.world);
         let binding = view
             .app
@@ -175,7 +176,9 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
             motion_blur.enabled = SettingOverride::set(true);
             motion_blur.amount = SettingOverride::set(amount);
             motion_blur.max_blur_radius = SettingOverride::set(radius);
-            ZoneProfile::new().with(&binding, motion_blur).unwrap()
+            let mut profile = ZoneProfile::default();
+            insert_zone_override(&mut profile, &binding, motion_blur).unwrap();
+            profile
         };
         view.app
             .world

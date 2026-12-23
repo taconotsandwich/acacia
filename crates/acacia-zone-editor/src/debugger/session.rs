@@ -9,7 +9,8 @@ use acacia_core::AssetId;
 use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::state::{EditorPanelSnapshot, EditorState, Node, NodeDimension};
 use acacia_loader::Handle;
-use acacia_zone::engine::Zones;
+use acacia_node::node_component::{DescriptorFieldGroup, OptionalCurveField};
+use acacia_zone::engine::{install_zones, prepare_zones};
 use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 
@@ -53,7 +54,7 @@ fn evaluate_nodes_and_project(
     let mut diagnostics = catalog.diagnostics.clone();
 
     world.insert_resource(catalog.registry.clone());
-    Zones::install(&mut world);
+    install_zones(&mut world);
 
     let store = project_dir.and_then(|dir| ProjectImportStore::open_immutable(dir).ok());
     let mut loaded_profiles: HashMap<AssetId, Handle<ZoneProfile>> = HashMap::new();
@@ -146,7 +147,7 @@ fn evaluate_nodes_and_project(
         }
     }
 
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let mut report =
         build_zone_debug_report_with_anchors(&world, request, ZoneDebugSourceKind::SessionFallback, anchors);
     report.diagnostics.splice(0..0, diagnostics);
@@ -319,6 +320,7 @@ fn build_zone_2d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
                 .and_then(acacia_binary::Value::as_integer)
                 .unwrap_or(1) as u32,
         )
+        .with_falloff(OptionalCurveField::decode_group("Zone2D", "Falloff", table).unwrap_or_default())
         .with_profile(profile)
 }
 
@@ -392,6 +394,7 @@ fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
                 .and_then(acacia_binary::Value::as_integer)
                 .unwrap_or(1) as u32,
         )
+        .with_falloff(OptionalCurveField::decode_group("Zone3D", "Falloff", table).unwrap_or_default())
         .with_profile(profile)
 }
 

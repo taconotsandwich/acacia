@@ -25,11 +25,21 @@ field 5 Priority
   id 58434aad-0542-57a7-b30f-28add8ea1da9
 field 6 BlendDistance
   id 4f2d3287-c8da-56a0-a3e8-fdd1d79c15f9
-field 7 Weight
+field 7 Falloff
+  id 2917e752-c7b9-5fa6-b22c-a4b521ee46f6
+field 0 Falloff.keys
+  id b6d16d2f-2407-58b5-b88b-8398de47a6cc
+field 1 Falloff.interpolation
+  id eca109e0-63a8-53ad-a3d2-45b513f5d39c
+field 2 Falloff.pre_extrapolation
+  id 471723fc-7101-52c0-bacc-b6d6e4837e46
+field 3 Falloff.post_extrapolation
+  id 2fcab76a-6673-54a0-9161-81f0e6bbdc27
+field 8 Weight
   id b98ab5cc-4e6d-5924-91e6-fee2f3790072
-field 8 Layers
+field 9 Layers
   id 8bce9a3f-f9d9-5752-87a7-560d5348a2a2
-field 9 Profile
+field 10 Profile
   id d8d648be-1292-599e-9928-c882c2a33559
 "#;
 
@@ -84,10 +94,10 @@ fn spawn_2d(world: &mut World, zone: Zone2D, transform: Option<WorldTransform2D>
 }
 
 fn density_at_2d(world: &mut World, point: Vec2) -> f32 {
-    Zones::prepare(world);
+    prepare_zones(world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
-    Zones::evaluate_2d(world, point, ZoneLayerMask::ALL, &fog_type, base())
+    evaluate_zones_2d(world, point, ZoneLayerMask::ALL, &fog_type, base())
         .unwrap()
         .density
         .value
@@ -97,6 +107,7 @@ fn assert_same(actual: &Zone2D, expected: &Zone2D) {
     assert_eq!(actual.shape, expected.shape);
     assert_eq!(actual.priority, expected.priority);
     assert_eq!(actual.blend_distance, expected.blend_distance);
+    assert_eq!(actual.falloff, expected.falloff);
     assert_eq!(actual.weight, expected.weight);
     assert_eq!(actual.layers, expected.layers);
     assert_eq!(actual.profile.id(), expected.profile.id());
@@ -105,7 +116,7 @@ fn assert_same(actual: &Zone2D, expected: &Zone2D) {
 fn node_world() -> World {
     let mut world = World::new();
     world.insert_resource(NodeComponentRegistry::new());
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 
@@ -216,11 +227,11 @@ fn zone2d_priority_weight_layers_and_enablement_work_as_for_zone3d() {
         None,
     );
     assert_eq!(density_at_2d(&mut world, Vec2::ZERO), 0.5, "half weight on top");
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
     assert_eq!(
-        Zones::evaluate_2d(&world, Vec2::ZERO, ZoneLayerMask::new(0b01), &fog_type, base())
+        evaluate_zones_2d(&world, Vec2::ZERO, ZoneLayerMask::new(0b01), &fog_type, base())
             .unwrap()
             .density
             .value,
@@ -299,6 +310,7 @@ fn zone2d_saves_and_loads_through_its_node_registration() {
             shape,
             priority: -3,
             blend_distance: 2.5,
+            falloff: Some(Curve::from_pairs([(0.0, 1.0), (0.25, 0.5), (1.0, 0.0)])),
             weight: 0.75,
             layers: 0b101,
             profile: Handle::new(AssetId::new()),
@@ -355,4 +367,81 @@ fn install_registers_both_zone_descriptors() {
 
     assert!(registry.get_by_name(Zone2D::COMPONENT_NAME).is_some());
     assert!(registry.get_by_name(Zone3D::COMPONENT_NAME).is_some());
+}
+
+#[test]
+fn the_zones_resource_queries_and_evaluates_the_committed_2d_snapshot() {
+    let mut world = world();
+    spawn_2d(&mut world, circle(1.0, 0.0, 0.5), Some(at(Vec2::new(5.0, 0.0))));
+    prepare_zones(&mut world);
+    let fog_type = binding::<Fog>(&world.resource::<ZoneOverrideRegistry>());
+    let zones = world.resource::<Zones>();
+    let inside = Vec2::new(5.0, 0.0);
+
+    let query = zones.query_2d(inside, ZoneLayerMask::DEFAULT).unwrap();
+    assert_eq!(query.point(), inside);
+    assert_eq!(query.layers(), ZoneLayerMask::DEFAULT);
+    assert_eq!(query.contributions(&fog_type, None).unwrap().len(), 1);
+    assert_eq!(query, query_zones_2d(&world, inside, ZoneLayerMask::DEFAULT).unwrap());
+
+    let fogged = zones
+        .evaluate_2d(inside, ZoneLayerMask::DEFAULT, &fog_type, base())
+        .unwrap();
+    assert_eq!(fogged.density.value, 0.5);
+    assert!(fogged.enabled.value);
+    assert_eq!(
+        zones
+            .evaluate_2d(inside, ZoneLayerMask::NONE, &fog_type, base())
+            .unwrap(),
+        base()
+    );
+    assert_eq!(
+        zones
+            .evaluate_2d(Vec2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+            .unwrap(),
+        base()
+    );
+}
+
+#[test]
+fn a_2d_query_lists_the_zones_it_hits_in_resolution_order() {
+    let mut world = world();
+    let near_zone = Zone2D {
+        priority: 3,
+        ..circle(1.0, 2.0, 0.5)
+    };
+    let near_profile = AssetRef::new(near_zone.profile.id());
+    let near = spawn_2d(&mut world, near_zone, Some(at(Vec2::ZERO)));
+    let low = spawn_2d(
+        &mut world,
+        Zone2D {
+            priority: -4,
+            weight: 0.25,
+            ..global_2d(1.0)
+        },
+        None,
+    );
+    spawn_2d(&mut world, circle(1.0, 0.0, 1.0), Some(at(Vec2::new(50.0, 0.0))));
+    prepare_zones(&mut world);
+
+    let query = query_zones_2d(&world, Vec2::new(2.0, 0.0), ZoneLayerMask::ALL).unwrap();
+    let hits: Vec<ZoneHit> = query.hits().collect();
+    assert_eq!(query.hits().len(), 2);
+    assert_eq!(
+        hits.iter()
+            .map(|hit| (hit.source, hit.priority, hit.is_global, hit.factor))
+            .collect::<Vec<_>>(),
+        [(low, -4, true, 0.25), (near, 3, false, 0.5)]
+    );
+    assert_eq!(hits[1].profile, near_profile);
+
+    let mut out = vec![hits[0]];
+    assert_eq!(query.hits_into(&mut out), 2);
+    assert_eq!(&out[1..], &hits[..]);
+
+    let shared = crate::ZoneQuery::Query2D(query.clone());
+    assert_eq!(shared.hits().collect::<Vec<_>>(), hits);
+    let mut shared_out = Vec::new();
+    assert_eq!(shared.hits_into(&mut shared_out), 2);
+    assert_eq!(shared_out, hits);
 }

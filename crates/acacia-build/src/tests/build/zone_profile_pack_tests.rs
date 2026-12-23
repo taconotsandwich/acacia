@@ -575,8 +575,7 @@ fn build_zone_registry_loads_default_managed_manifest_for_native_and_web() {
 
         let registry = super::zone_validation::build_zone_registry(&ctx).unwrap();
         assert!(
-            registry
-                .schemas()
+            acacia_zone::engine::zone_schemas(&registry)
                 .iter()
                 .any(|schema| schema.0.type_name == "game.cs.DefaultManifestZone"),
             "missing schema for {target:?}"
@@ -591,9 +590,8 @@ fn build_zone_registry_registers_engine_schemas_only_for_packages_in_the_role_ru
     let project_root = dir.path();
     write_test_project_toml(project_root, &["acacia-post", "acacia-audio"], "");
     let type_names = |ctx: &BuildContext| {
-        super::zone_validation::build_zone_registry(ctx)
-            .unwrap()
-            .schemas()
+        acacia_zone::engine::zone_schemas(&super::zone_validation::build_zone_registry(ctx)
+            .unwrap())
             .iter()
             .map(|schema| schema.0.type_name.clone())
             .collect::<Vec<_>>()

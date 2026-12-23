@@ -1,3 +1,4 @@
+use crate::paths::ZONE;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::spanned::Spanned;
@@ -151,11 +152,11 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
         let asset_type = asset_type.map_or_else(|| quote!(None), |value| quote!(Some(#value.into())));
         let name_scope = name_scope.map_or_else(|| quote!(None), |value| quote!(Some(#value.into())));
         let former_names = former_names.map_or_else(
-            || quote!(::acacia_zone::__private::Vec::new()),
+            || quote!(#ZONE::Vec::new()),
             |value| quote!(#value.into_iter().map(::std::string::String::from).collect()),
         );
         let default = match kind_name {
-            "AssetReference" => quote!(::acacia_zone::__private::AssetId::NIL),
+            "AssetReference" => quote!(#ZONE::AssetId::NIL),
             "Enum" => {
                 needs_default = true;
                 quote!(default.#ident.value.into())
@@ -166,11 +167,11 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             }
         };
         schemas.push(quote! {
-            ::acacia_zone::__private::SettingField {
+            #ZONE::SettingField {
                 name: #name.into(),
-                value_kind: ::acacia_zone::__private::SettingValueKind::#kind,
-                default_value: ::acacia_zone::__private::SettingValue::#kind(#default),
-                blend: ::acacia_zone::__private::SettingBlend::#blend,
+                value_kind: #ZONE::SettingValueKind::#kind,
+                default_value: #ZONE::SettingValue::#kind(#default),
+                blend: #ZONE::SettingBlend::#blend,
                 label: #label.into(),
                 units: #units.into(),
                 range: #range,
@@ -185,17 +186,15 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             "NameReference" => quote!(self.#ident.value.clone()),
             _ => quote!(self.#ident.value),
         };
-        encoders.push(
-            quote!(::acacia_zone::__private::SettingOverride { overrides: self.#ident.overrides,
-            value: ::acacia_zone::__private::SettingValue::#kind(#encoded) }),
-        );
+        encoders.push(quote!(#ZONE::SettingOverride { overrides: self.#ident.overrides,
+            value: #ZONE::SettingValue::#kind(#encoded) }));
         let index = syn::Index::from(field_index);
         let decoded = if kind_name == "Enum" {
             quote! {
                 match &field.value {
-                    ::acacia_zone::__private::SettingValue::Enum(value) => <#value_path>::try_from(*value).map_err(|_| {
-                        ::acacia_zone::ZoneError {
-                            code: ::acacia_zone::ZoneErrorCode::InvalidValue,
+                    #ZONE::SettingValue::Enum(value) => <#value_path>::try_from(*value).map_err(|_| {
+                        #ZONE::ZoneError {
+                            code: #ZONE::ZoneErrorCode::InvalidValue,
                             message: "enum value differs from codec".into(),
                             source: None,
                             profile: None,
@@ -203,8 +202,8 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                             field: Some(#name.into()),
                         }
                     })?,
-                    _ => return Err(::acacia_zone::ZoneError {
-                        code: ::acacia_zone::ZoneErrorCode::InvalidValue,
+                    _ => return Err(#ZONE::ZoneError {
+                        code: #ZONE::ZoneErrorCode::InvalidValue,
                         message: "field value kind differs from codec".into(),
                         source: None,
                         profile: None,
@@ -221,9 +220,9 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             };
             quote! {
                 match &field.value {
-                    ::acacia_zone::__private::SettingValue::#kind(value) => #extract,
-                    _ => return Err(::acacia_zone::ZoneError {
-                        code: ::acacia_zone::ZoneErrorCode::InvalidValue,
+                    #ZONE::SettingValue::#kind(value) => #extract,
+                    _ => return Err(#ZONE::ZoneError {
+                        code: #ZONE::ZoneErrorCode::InvalidValue,
                         message: "field value kind differs from codec".into(),
                         source: None,
                         profile: None,
@@ -236,7 +235,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
         decoders.push(quote! {
             #ident: {
                 let field = &values[#index];
-                ::acacia_zone::__private::SettingOverride { overrides: field.overrides, value: #decoded }
+                #ZONE::SettingOverride { overrides: field.overrides, value: #decoded }
             }
         });
     }
@@ -244,45 +243,45 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     let default_init = needs_default.then(|| quote!(let default = <#ident as ::core::default::Default>::default();));
     Ok(quote! {
         const _: () = {
-            static SCHEMA: ::acacia_zone::__private::OnceLock<::acacia_zone::__private::CachedZoneSchema> =
-                ::acacia_zone::__private::OnceLock::new();
+            static SCHEMA: #ZONE::OnceLock<#ZONE::CachedZoneSchema> =
+                #ZONE::OnceLock::new();
 
             #[inline]
-            fn cached_schema() -> &'static ::acacia_zone::__private::CachedZoneSchema {
+            fn cached_schema() -> &'static #ZONE::CachedZoneSchema {
                 SCHEMA.get_or_init(|| {
                     #default_init
-                    ::acacia_zone::__private::cache_zone_schema(::acacia_zone::__private::SettingSchema {
+                    #ZONE::cache_zone_schema(#ZONE::SettingSchema {
                         type_name: #type_name.into(),
                         fields: vec![#(#schemas),*],
                     })
                 })
             }
 
-            impl ::acacia_zone::ZoneOverride for #ident {
-                fn schema() -> ::acacia_zone::__private::SettingSchema {
+            impl #ZONE::ZoneOverride for #ident {
+                fn schema() -> #ZONE::SettingSchema {
                     cached_schema().schema.as_ref().clone()
                 }
-                fn resolve_mode() -> ::acacia_zone::ZoneResolveMode {
-                    ::acacia_zone::ZoneResolveMode::#mode
+                fn resolve_mode() -> #ZONE::ZoneResolveMode {
+                    #ZONE::ZoneResolveMode::#mode
                 }
-                fn encode_fields(&self) -> Result<::acacia_zone::__private::SettingBlock, ::acacia_zone::ZoneError> {
-                    ::acacia_zone::__private::encode_derived_block(cached_schema(), vec![#(#encoders),*])
+                fn encode_fields(&self) -> Result<#ZONE::SettingBlock, #ZONE::ZoneError> {
+                    #ZONE::encode_derived_block(cached_schema(), vec![#(#encoders),*])
                 }
                 fn decode_fields(
-                    block: &::acacia_zone::__private::SettingBlock,
-                ) -> Result<Self, ::acacia_zone::ZoneError> {
-                    let values = ::acacia_zone::__private::verify_derived_block(cached_schema(), block)?;
+                    block: &#ZONE::SettingBlock,
+                ) -> Result<Self, #ZONE::ZoneError> {
+                    let values = #ZONE::verify_derived_block(cached_schema(), block)?;
                     let _ = values;
                     Ok(Self { #(#decoders),* })
                 }
             }
 
             #[cfg(not(target_arch = "wasm32"))]
-            #[::acacia_zone::__private::linkme::distributed_slice(::acacia_zone::__private::NATIVE_ZONE_SCHEMAS)]
-            #[linkme(crate = ::acacia_zone::__private::linkme)]
-            static REGISTER: ::acacia_zone::__private::ZoneSchemaRecord = ::acacia_zone::__private::ZoneSchemaRecord {
+            #[#ZONE::linkme::distributed_slice(#ZONE::NATIVE_ZONE_SCHEMAS)]
+            #[linkme(crate = #ZONE::linkme)]
+            static REGISTER: #ZONE::ZoneSchemaRecord = #ZONE::ZoneSchemaRecord {
                 owner: env!("CARGO_PKG_NAME"),
-                encode: ::acacia_zone::__private::schema_bytes::<#ident>,
+                encode: #ZONE::schema_bytes::<#ident>,
             };
         };
     })

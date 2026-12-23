@@ -5,7 +5,7 @@ use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use glam::{Vec2, Vec3};
 
 use crate as zone_api;
-use crate::engine::Zones;
+use crate::engine::{evaluate_zones_2d, evaluate_zones_3d, prepare_zones};
 use crate::{
     Zone2D, Zone3D, ZoneGeometry2D, ZoneGeometry3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneQueryBuffer,
 };
@@ -31,7 +31,7 @@ fn every_zone_in_the_budget_world_reaches_the_query_point() {
         let t = transform.copied().unwrap_or_default();
         let geometry = ZoneGeometry3D::prepare(&zone.shape, t.position(), t.rotation(), t.scale()).unwrap();
         let distance = geometry.project(Vec3::new(1.75, 0.5, 0.0)).distance;
-        if crate::query::falloff(zone.weight, zone.blend_distance, distance) > 0.0 {
+        if crate::query::falloff(zone.weight, zone.blend_distance, zone.falloff(), distance) > 0.0 {
             reached += 1;
         }
     });
@@ -46,7 +46,7 @@ fn every_zone_in_the_2d_budget_world_reaches_the_query_point() {
         let t = transform.copied().unwrap_or_default();
         let geometry = ZoneGeometry2D::prepare(&zone.shape, t.position(), t.rotation(), t.scale()).unwrap();
         let distance = geometry.project(Vec2::new(1.75, 0.5)).distance;
-        if crate::query::falloff(zone.weight, zone.blend_distance, distance) > 0.0 {
+        if crate::query::falloff(zone.weight, zone.blend_distance, zone.falloff(), distance) > 0.0 {
             reached += 1;
         }
     });
@@ -87,7 +87,7 @@ fn sparse_4096_3d_matches_equivalence_layer_masks_and_low_overlap() {
     let snap = crate::engine::snapshot_3d(&world);
     let mut buf = ZoneQueryBuffer::new(32);
     for (idx, &point) in POINTS_3D.iter().enumerate() {
-        let direct = Zones::evaluate_3d(&world, point, ZoneLayerMask::ALL, &b.fog, base()).unwrap();
+        let direct = evaluate_zones_3d(&world, point, ZoneLayerMask::ALL, &b.fog, base()).unwrap();
         let q = snap.query(point, ZoneLayerMask::ALL).unwrap();
         let q_buf = snap.query_into(point, ZoneLayerMask::ALL, &mut buf).unwrap();
         assert_eq!(q.resolve(&b.fog, base(), None).unwrap(), direct);
@@ -108,7 +108,7 @@ fn sparse_4096_3d_matches_equivalence_layer_masks_and_low_overlap() {
     let masked = snap.query_into(POINTS_3D[3], ZoneLayerMask::DEFAULT, &mut buf).unwrap();
     assert_eq!(
         masked.resolve(&b.fog, base(), None).unwrap(),
-        Zones::evaluate_3d(&world, POINTS_3D[3], ZoneLayerMask::DEFAULT, &b.fog, base()).unwrap(),
+        evaluate_zones_3d(&world, POINTS_3D[3], ZoneLayerMask::DEFAULT, &b.fog, base()).unwrap(),
     );
 }
 
@@ -144,7 +144,7 @@ fn sparse_4096_2d_matches_equivalence_layer_masks_and_low_overlap() {
     let snap = crate::engine::snapshot_2d(&world);
     let mut buf = ZoneQueryBuffer::new(32);
     for (idx, &point) in POINTS_2D.iter().enumerate() {
-        let direct = Zones::evaluate_2d(&world, point, ZoneLayerMask::ALL, &b.fog, base()).unwrap();
+        let direct = evaluate_zones_2d(&world, point, ZoneLayerMask::ALL, &b.fog, base()).unwrap();
         let q = snap.query(point, ZoneLayerMask::ALL).unwrap();
         let q_buf = snap.query_into(point, ZoneLayerMask::ALL, &mut buf).unwrap();
         assert_eq!(q.resolve(&b.fog, base(), None).unwrap(), direct);
@@ -165,7 +165,7 @@ fn sparse_4096_2d_matches_equivalence_layer_masks_and_low_overlap() {
     let masked = snap.query_into(POINTS_2D[3], ZoneLayerMask::DEFAULT, &mut buf).unwrap();
     assert_eq!(
         masked.resolve(&b.fog, base(), None).unwrap(),
-        Zones::evaluate_2d(&world, POINTS_2D[3], ZoneLayerMask::DEFAULT, &b.fog, base()).unwrap(),
+        evaluate_zones_2d(&world, POINTS_2D[3], ZoneLayerMask::DEFAULT, &b.fog, base()).unwrap(),
     );
 }
 
@@ -179,13 +179,13 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
 
     for point in POINTS_3D {
         let q = snap_c3.query_into(point, ZoneLayerMask::ALL, &mut buf).unwrap();
-        let direct = Zones::evaluate_3d(&complex_3d, point, ZoneLayerMask::ALL, &cb3.fog, base()).unwrap();
+        let direct = evaluate_zones_3d(&complex_3d, point, ZoneLayerMask::ALL, &cb3.fog, base()).unwrap();
         assert_eq!(q.resolve(&cb3.fog, base(), None).unwrap(), direct);
         assert!(direct.density.value.is_finite());
     }
     for point in POINTS_2D {
         let q = snap_c2.query_into(point, ZoneLayerMask::ALL, &mut buf).unwrap();
-        let direct = Zones::evaluate_2d(&complex_2d, point, ZoneLayerMask::ALL, &cb2.fog, base()).unwrap();
+        let direct = evaluate_zones_2d(&complex_2d, point, ZoneLayerMask::ALL, &cb2.fog, base()).unwrap();
         assert_eq!(q.resolve(&cb2.fog, base(), None).unwrap(), direct);
         assert!(direct.density.value.is_finite());
     }
@@ -195,7 +195,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     let q3 = snap_m3.query_into(POINTS_3D[2], ZoneLayerMask::ALL, &mut buf).unwrap();
     assert_eq!(
         q3.resolve(&b3.bloom, RenderBloom::default(), None).unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -207,7 +207,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     assert_eq!(
         q3.resolve(&b3.color_grading, RenderColorGrading::default(), None)
             .unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -218,7 +218,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     );
     assert_eq!(
         q3.resolve(&b3.tonemap, RenderTonemap::default(), None).unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -229,7 +229,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     );
     assert_eq!(
         q3.resolve(&b3.dof, RenderDepthOfField::default(), None).unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -240,7 +240,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     );
     assert_eq!(
         q3.resolve(&b3.motion_blur, RenderMotionBlur::default(), None).unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -252,7 +252,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     assert_eq!(
         q3.resolve(&b3.contact_shadow, RenderContactShadow::default(), None)
             .unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -263,7 +263,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     );
     assert_eq!(
         q3.resolve(&b3.exposure, RenderExposure::default(), None).unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -274,7 +274,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     );
     assert_eq!(
         q3.resolve(&b3.atmosphere, RenderAtmosphere::default(), None).unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -285,7 +285,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     );
     assert_eq!(
         q3.resolve(&b3.clouds, RenderCloudCoverage::default(), None).unwrap(),
-        Zones::evaluate_3d(
+        evaluate_zones_3d(
             &multi_3d,
             POINTS_3D[2],
             ZoneLayerMask::ALL,
@@ -300,7 +300,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     assert!(audio_contribs.iter().all(|c| (c.value.listener_mask.value & 1) != 0));
     assert_eq!(
         q3.resolve(&b3.audio, audio_base(), None).unwrap(),
-        Zones::evaluate_3d(&multi_3d, POINTS_3D[2], ZoneLayerMask::ALL, &b3.audio, audio_base()).unwrap(),
+        evaluate_zones_3d(&multi_3d, POINTS_3D[2], ZoneLayerMask::ALL, &b3.audio, audio_base()).unwrap(),
     );
 
     let (multi_2d, b2) = crowded_multi_type_world_2d();
@@ -308,7 +308,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     let q2 = snap_m2.query_into(POINTS_2D[2], ZoneLayerMask::ALL, &mut buf).unwrap();
     assert_eq!(
         q2.resolve(&b2.bloom, RenderBloom::default(), None).unwrap(),
-        Zones::evaluate_2d(
+        evaluate_zones_2d(
             &multi_2d,
             POINTS_2D[2],
             ZoneLayerMask::ALL,
@@ -327,35 +327,35 @@ fn dirty_zone_and_dirty_profile_rigs_rebuild_snapshots() {
     let mut rig_3d = DirtyZoneRig3D::new(true);
     let edge_3d = Vec3::new(-0.50, 0.5, 0.0);
     let fog_rig_3d = workload::binding::<workload::Fog>(&rig_3d.world);
-    let before_zone_3d = Zones::evaluate_3d(&rig_3d.world, edge_3d, ZoneLayerMask::ALL, &fog_rig_3d, base()).unwrap();
+    let before_zone_3d = evaluate_zones_3d(&rig_3d.world, edge_3d, ZoneLayerMask::ALL, &fog_rig_3d, base()).unwrap();
     rig_3d.dirty_next();
-    Zones::prepare(&mut rig_3d.world);
-    let after_zone_3d = Zones::evaluate_3d(&rig_3d.world, edge_3d, ZoneLayerMask::ALL, &fog_rig_3d, base()).unwrap();
+    prepare_zones(&mut rig_3d.world);
+    let after_zone_3d = evaluate_zones_3d(&rig_3d.world, edge_3d, ZoneLayerMask::ALL, &fog_rig_3d, base()).unwrap();
     assert_ne!(before_zone_3d, after_zone_3d);
 
     let mut rig_2d = DirtyZoneRig2D::new(true);
     let edge_2d = Vec2::new(-0.50, 0.5);
     let fog_rig_2d = workload::binding::<workload::Fog>(&rig_2d.world);
-    let before_zone_2d = Zones::evaluate_2d(&rig_2d.world, edge_2d, ZoneLayerMask::ALL, &fog_rig_2d, base()).unwrap();
+    let before_zone_2d = evaluate_zones_2d(&rig_2d.world, edge_2d, ZoneLayerMask::ALL, &fog_rig_2d, base()).unwrap();
     rig_2d.dirty_next();
-    Zones::prepare(&mut rig_2d.world);
-    let after_zone_2d = Zones::evaluate_2d(&rig_2d.world, edge_2d, ZoneLayerMask::ALL, &fog_rig_2d, base()).unwrap();
+    prepare_zones(&mut rig_2d.world);
+    let after_zone_2d = evaluate_zones_2d(&rig_2d.world, edge_2d, ZoneLayerMask::ALL, &fog_rig_2d, base()).unwrap();
     assert_ne!(before_zone_2d, after_zone_2d);
 
     let mut prof_3d = DirtyProfileRig::new_3d();
     let fog_b3 = workload::binding::<workload::Fog>(&prof_3d.world);
-    let before_3d = Zones::evaluate_3d(&prof_3d.world, POINTS_3D[0], ZoneLayerMask::ALL, &fog_b3, base()).unwrap();
+    let before_3d = evaluate_zones_3d(&prof_3d.world, POINTS_3D[0], ZoneLayerMask::ALL, &fog_b3, base()).unwrap();
     prof_3d.dirty_next();
-    Zones::prepare(&mut prof_3d.world);
-    let after_3d = Zones::evaluate_3d(&prof_3d.world, POINTS_3D[0], ZoneLayerMask::ALL, &fog_b3, base()).unwrap();
+    prepare_zones(&mut prof_3d.world);
+    let after_3d = evaluate_zones_3d(&prof_3d.world, POINTS_3D[0], ZoneLayerMask::ALL, &fog_b3, base()).unwrap();
     assert_ne!(before_3d, after_3d);
 
     let mut prof_2d = DirtyProfileRig::new_2d();
     let fog_b2 = workload::binding::<workload::Fog>(&prof_2d.world);
-    let before_2d = Zones::evaluate_2d(&prof_2d.world, POINTS_2D[0], ZoneLayerMask::ALL, &fog_b2, base()).unwrap();
+    let before_2d = evaluate_zones_2d(&prof_2d.world, POINTS_2D[0], ZoneLayerMask::ALL, &fog_b2, base()).unwrap();
     prof_2d.dirty_next();
-    Zones::prepare(&mut prof_2d.world);
-    let after_2d = Zones::evaluate_2d(&prof_2d.world, POINTS_2D[0], ZoneLayerMask::ALL, &fog_b2, base()).unwrap();
+    prepare_zones(&mut prof_2d.world);
+    let after_2d = evaluate_zones_2d(&prof_2d.world, POINTS_2D[0], ZoneLayerMask::ALL, &fog_b2, base()).unwrap();
     assert_ne!(before_2d, after_2d);
 }
 

@@ -22,7 +22,7 @@ fn world() -> World {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    acacia_zone::engine::Zones::install(&mut world);
+    acacia_zone::engine::install_zones(&mut world);
     world.insert_resource(ScreenSize::new(64, 64));
     world.insert_resource(PixelsPerUnit(1.0));
     world
@@ -57,7 +57,7 @@ fn render_camera(entity: Entity, camera: Camera2D) -> RenderCamera2D {
 }
 
 fn output(world: &mut World, camera: &RenderCamera2D, is_main: bool, first: bool) -> RenderOutputDescriptor {
-    acacia_zone::engine::Zones::prepare(world);
+    acacia_zone::engine::prepare_zones(world);
     let view = sprite_view_data(camera, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0)).0;
     camera2d_render_output(world, camera, is_main, first, view)
 }
@@ -111,9 +111,9 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
     let view = sprite_view_data(&job, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0)).0;
-    acacia_zone::engine::Zones::prepare(&mut world);
+    acacia_zone::engine::prepare_zones(&mut world);
     let expected_query = acacia_zone::ZoneQuery::Query2D(
-        acacia_zone::engine::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::ALL).unwrap(),
+        acacia_zone::engine::query_zones_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::ALL).unwrap(),
     );
 
     assert_eq!(
@@ -328,7 +328,7 @@ fn each_camera2d_output_carries_its_zone_query_and_layers() {
     assert_eq!(jobs[0].entity, entity);
     let output = output(&mut world, &jobs[0], true, true);
     let expected = acacia_zone::ZoneQuery::Query2D(
-        acacia_zone::engine::Zones::query_2d(&world, position, acacia_zone::ZoneLayerMask::new(0b1010)).unwrap(),
+        acacia_zone::engine::query_zones_2d(&world, position, acacia_zone::ZoneLayerMask::new(0b1010)).unwrap(),
     );
     assert_eq!(output.zone_query(), Some(&expected));
     assert_eq!(output.zone_anchor(), None);
@@ -354,7 +354,7 @@ fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
     let job = camera_2d_render_jobs(&world)[0];
     let out_anchored = output(&mut world, &job, true, true);
     let expected_anchored = acacia_zone::ZoneQuery::Query2D(
-        acacia_zone::engine::Zones::query_2d(&world, Vec2::new(25.0, -8.0), acacia_zone::ZoneLayerMask::new(0b0101))
+        acacia_zone::engine::query_zones_2d(&world, Vec2::new(25.0, -8.0), acacia_zone::ZoneLayerMask::new(0b0101))
             .unwrap(),
     );
     assert_eq!(out_anchored.zone_query(), Some(&expected_anchored));
@@ -365,7 +365,7 @@ fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
     let job = camera_2d_render_jobs(&world)[0];
     let out_fallback = output(&mut world, &job, true, true);
     let expected_fallback = acacia_zone::ZoneQuery::Query2D(
-        acacia_zone::engine::Zones::query_2d(&world, Vec2::new(1.0, 2.0), acacia_zone::ZoneLayerMask::new(0b0101))
+        acacia_zone::engine::query_zones_2d(&world, Vec2::new(1.0, 2.0), acacia_zone::ZoneLayerMask::new(0b0101))
             .unwrap(),
     );
     assert_eq!(out_fallback.zone_query(), Some(&expected_fallback));

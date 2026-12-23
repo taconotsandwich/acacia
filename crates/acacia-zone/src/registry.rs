@@ -174,6 +174,9 @@ impl<T> ZoneType<T> {
     }
 }
 
+/// The world's override types: every registered schema, by type name, with
+/// its owner. A script reaches it as a resource to bind the override types it
+/// declares.
 #[derive(Clone, Default)]
 pub struct ZoneOverrideRegistry {
     pub(crate) state: Arc<RwLock<RegistryState>>,
@@ -181,21 +184,19 @@ pub struct ZoneOverrideRegistry {
 impl Resource for ZoneOverrideRegistry {}
 
 impl ZoneOverrideRegistry {
-    #[doc(hidden)]
-    pub fn new_runtime() -> Self {
+    pub(crate) fn new_runtime() -> Self {
         Self {
             state: Arc::new(RwLock::new(RegistryState::with_unknown_types(false))),
         }
     }
 
-    #[doc(hidden)]
-    pub fn new_authoring() -> Self {
+    pub(crate) fn new_authoring() -> Self {
         Self {
             state: Arc::new(RwLock::new(RegistryState::with_unknown_types(true))),
         }
     }
 
-    pub fn begin_registration(&self, owner: &str) -> Result<ZoneRegistration, ZoneError> {
+    pub(crate) fn begin_registration(&self, owner: &str) -> Result<ZoneRegistration, ZoneError> {
         if owner.trim().is_empty() {
             return Err(ZoneError::new(
                 ZoneErrorCode::InvalidSchema,
@@ -224,6 +225,10 @@ impl ZoneOverrideRegistry {
         })
     }
 
+    /// The binding of override type `T`. Inside a pending registration batch
+    /// this stages `T`'s schema; otherwise it binds the registered type of
+    /// `T`'s name, which fails with `UnknownType` when nobody registered it and
+    /// with `SchemaConflict` when its schema differs from `T`'s.
     pub fn register<T: ZoneOverride>(&self) -> Result<ZoneType<T>, ZoneError> {
         let id = self
             .state
@@ -238,7 +243,7 @@ impl ZoneOverrideRegistry {
         }
     }
 
-    pub fn bind(&self, type_name: &str) -> Result<ZoneType<SettingBlock>, ZoneError> {
+    pub(crate) fn bind(&self, type_name: &str) -> Result<ZoneType<SettingBlock>, ZoneError> {
         let state = self.state.read().expect("zone registry poisoned");
         let inventory = &state.inventory;
         let slot = inventory.slot(type_name).ok_or_else(|| {
@@ -260,7 +265,7 @@ impl ZoneOverrideRegistry {
         })
     }
 
-    pub fn schemas(&self) -> Vec<(SettingSchema, ZoneResolveMode)> {
+    pub(crate) fn schemas(&self) -> Vec<(SettingSchema, ZoneResolveMode)> {
         let state = self.state.read().expect("zone registry poisoned");
         let inventory = &state.inventory;
         inventory
@@ -271,7 +276,7 @@ impl ZoneOverrideRegistry {
             .collect()
     }
 
-    pub fn unregister(&self, owner: &str) -> Result<(), ZoneError> {
+    pub(crate) fn unregister(&self, owner: &str) -> Result<(), ZoneError> {
         self.begin_registration(owner)?.commit()
     }
 
@@ -334,6 +339,10 @@ pub struct ZoneRegistration {
 }
 
 impl ZoneRegistration {
+    /// The binding of override type `T`. Inside a pending registration batch
+    /// this stages `T`'s schema; otherwise it binds the registered type of
+    /// `T`'s name, which fails with `UnknownType` when nobody registered it and
+    /// with `SchemaConflict` when its schema differs from `T`'s.
     pub fn register<T: ZoneOverride>(&self) -> Result<ZoneType<T>, ZoneError> {
         self.registry
             .stage(self.id, T::schema(), T::resolve_mode())

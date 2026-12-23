@@ -294,7 +294,7 @@ macro_rules! enum_field_type {
     ($variants:expr $(,)?) => {
         $crate::FieldType::Enum {
             variants: $variants,
-            values: ::std::vec::Vec::new(),
+            values: ::core::default::Default::default(),
         }
     };
 }

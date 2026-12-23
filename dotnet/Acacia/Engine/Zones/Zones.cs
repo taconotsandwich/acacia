@@ -6,7 +6,7 @@ namespace Acacia.Engine.Zones;
 
 public static partial class Zones
 {
-    public static void Prepare() => ZoneNative.Check(NativeMethods.acacia_zone_prepare());
+    internal static void Prepare() => ZoneNative.Check(NativeMethods.acacia_zone_prepare());
 
     internal static ZoneSnapshot2D Snapshot2D() => ZoneSnapshot2D.Acquire();
 
@@ -36,5 +36,5 @@ public static partial class Zones
         return query.Resolve(type, @base);
     }
 
-    public static void Install() => ZoneNative.Check(NativeMethods.acacia_zone_install());
+    internal static void Install() => ZoneNative.Check(NativeMethods.acacia_zone_install());
 }

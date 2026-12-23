@@ -16,10 +16,10 @@ fn load(document: &Value, registry: &ZoneOverrideRegistry) -> Result<ZoneProfile
     ZoneProfile::decode_bytes(&bytes(document), registry)
 }
 fn save(profile: &ZoneProfile) -> Value {
-    binary_value::decode(&profile.encode().unwrap()).unwrap()
+    binary_value::decode(&encode_zone_profile(profile).unwrap()).unwrap()
 }
 fn baked(density: f32) -> Vec<u8> {
-    profile(fog(density)).encode().unwrap()
+    encode_zone_profile(&profile(fog(density))).unwrap()
 }
 fn partial_fog() -> Fog {
     Fog {
@@ -53,11 +53,9 @@ fn a_saved_profile_loads_back() {
     let wind = Wind {
         speed: SettingOverride::set(3.5),
     };
-    let profile = ZoneProfile::new()
-        .with(&fog_type, partial_fog())
-        .unwrap()
-        .with(&wind_type, wind.clone())
-        .unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &fog_type, partial_fog()).unwrap();
+    insert_zone_override(&mut profile, &wind_type, wind.clone()).unwrap();
     let loaded = load(&save(&profile), &registry).unwrap();
     assert_eq!(loaded.get(&fog_type).unwrap(), Some(partial_fog()));
     assert_eq!(loaded.get(&wind_type).unwrap(), Some(wind));
@@ -209,7 +207,7 @@ fn a_published_profile_loads_and_republishing_under_its_id_replaces_it() {
     let world = node_world(true);
     let first = profile(partial_fog()).publish(&world, AssetId::NIL).unwrap();
     assert!(first.get().is_some());
-    let again = ZoneProfile::new().publish(&world, first.id()).unwrap();
+    let again = ZoneProfile::default().publish(&world, first.id()).unwrap();
     assert_eq!(again.id(), first.id());
     assert!(again.get().is_some());
 }
@@ -233,7 +231,7 @@ fn node_world(server: bool) -> World {
     if server {
         world.insert_resource(AssetServer::new());
     }
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 
@@ -268,11 +266,11 @@ fn a_zone2d_read_from_a_node_file_starts_its_profile_through_the_asset_server() 
             ..Zone2D::default()
         },
     );
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
     assert_eq!(
-        Zones::evaluate_2d(&world, glam::Vec2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+        evaluate_zones_2d(&world, glam::Vec2::ZERO, ZoneLayerMask::ALL, &fog_type, base())
             .unwrap()
             .density
             .value,

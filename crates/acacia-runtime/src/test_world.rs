@@ -121,3 +121,69 @@ pub extern "C" fn acacia_test_world_assemble_renderers(quality_levels: u32) -> a
 pub extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
     acacia_ffi_abi::guard(|| acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle))
 }
+
+/// Load `bytes`, a zone profile document as the asset pipeline bakes an
+/// authored one, into the asset server of the world this thread pinned. The
+/// profile gets a new id that the catalog lists as a zone profile, so managed
+/// references to it resolve; the id is written, big-endian, to `out_id`.
+/// Returns `false` with the last error set when the document does not load.
+///
+/// # Safety
+///
+/// `bytes` must point to `len` readable bytes.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_test_world_load_zone_profile(
+    bytes: *const u8,
+    len: i32,
+    out_id: acacia_ffi_abi::IdOut<'_>,
+) -> bool {
+    use acacia_core::{Asset, AssetId, AssetState};
+    use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
+    use acacia_loader::{AssetServer, TomlCatalog};
+    use acacia_zone::ZoneProfile;
+
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: the caller guarantees the document's bytes.
+        let bytes = match unsafe { acacia_ffi_abi::slice(bytes, len) } {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                acacia_scripting_core::report("bytes", err);
+                return false;
+            }
+        };
+        if out_id.is_null() {
+            set_last_error("out_id is null");
+            return false;
+        }
+        let id = AssetId::new();
+        let catalog = format!(
+            "schema = {TOML_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+             [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\n\
+             content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
+             keys = [\"project://assets/{id}.acaciadata\"]\n",
+            ZoneProfile::TYPE_NAME
+        );
+        let loaded = acacia_scripting_core::ffi::access::write_world(|world| {
+            let server = world.get_resource_mut::<AssetServer>()?;
+            server.add_catalog(TomlCatalog::from_toml(&catalog).expect("fixture catalog"));
+            let handle = server.load_from_bytes::<ZoneProfile>(id, bytes);
+            if let Some(error) = acacia_loader::engine::handle_error(&handle) {
+                set_last_error(&error.to_string());
+            }
+            Some(handle.state() == AssetState::Loaded)
+        });
+        match loaded.flatten() {
+            Some(true) => {
+                out_id.write(*id.value().as_bytes());
+                true
+            }
+            Some(false) => false,
+            None => {
+                set_last_error("no test world with an asset server is installed on this thread");
+                false
+            }
+        }
+    })
+}

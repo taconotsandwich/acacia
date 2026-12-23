@@ -11,6 +11,7 @@ use acacia_audio_spatial::{
 use acacia_core::SettingOverride;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::AssetLoaderPlugin;
+use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{Zone2D, Zone3D, ZoneGeometry3D, ZoneProfile, ZoneShape2D, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 
@@ -180,17 +181,18 @@ fn reverb_profile(
     fade_seconds: f32,
 ) -> Handle<ZoneProfile> {
     let bindings = world.resource::<AudioZoneBindings>();
-    let profile = ZoneProfile::new()
-        .with(
-            &bindings.reverb_send,
-            AudioReverbSend {
-                bus: SettingOverride::set(bus.to_string()),
-                level: SettingOverride::set(level),
-                listener_mask: SettingOverride::set(listener_mask),
-                fade_seconds: SettingOverride::set(fade_seconds),
-            },
-        )
-        .unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(
+        &mut profile,
+        &bindings.reverb_send,
+        AudioReverbSend {
+            bus: SettingOverride::set(bus.to_string()),
+            level: SettingOverride::set(level),
+            listener_mask: SettingOverride::set(listener_mask),
+            fade_seconds: SettingOverride::set(fade_seconds),
+        },
+    )
+    .unwrap();
     loaded(profile)
 }
 

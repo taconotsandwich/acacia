@@ -4,6 +4,7 @@ use super::*;
 use acacia_core::SettingOverride;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::Handle;
+use acacia_zone::engine::insert_zone_override;
 use acacia_zone::{
     Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType,
 };
@@ -71,29 +72,26 @@ impl crate::AcaciaRenderFeature for ZoneFeature {
 impl crate::engine::NativeRenderFeature for ZoneFeature {}
 
 fn profile(world: &World, amount: f32) -> Handle<ZoneProfile> {
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &binding(world),
+        Look {
+            amount: SettingOverride::set(amount),
+        },
+    )
+    .unwrap();
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &handle,
-        ZoneProfile::new()
-            .with(
-                &binding(world),
-                Look {
-                    amount: SettingOverride::set(amount),
-                }
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, authored));
     handle
 }
 
 #[test]
 fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut world = World::new();
-    acacia_zone::engine::Zones::install(&mut world);
-    let batch = world
-        .resource::<ZoneOverrideRegistry>()
-        .begin_registration("render-tests")
+    acacia_zone::engine::install_zones(&mut world);
+    let batch = acacia_zone::engine::begin_zone_registration(&world.resource::<ZoneOverrideRegistry>(), "render-tests")
         .unwrap();
     batch.register::<Look>().unwrap();
     batch.commit().unwrap();
@@ -121,7 +119,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         Zone3D::default().with_layers(4).with_profile(profile(&world, 30.0)),
     );
 
-    acacia_zone::engine::Zones::prepare(&mut world);
+    acacia_zone::engine::prepare_zones(&mut world);
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(ZoneFeature));
     world.insert_resource(pipeline);
@@ -135,24 +133,23 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
     let outputs = [
         Some(acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::engine::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+            acacia_zone::engine::query_zones_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
         )),
         Some(acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::engine::Zones::query_3d(&world, Vec3::splat(10.0), acacia_zone::ZoneLayerMask::new(1))
-                .unwrap(),
+            acacia_zone::engine::query_zones_3d(&world, Vec3::splat(10.0), acacia_zone::ZoneLayerMask::new(1)).unwrap(),
         )),
         Some(acacia_zone::ZoneQuery::Query2D(
-            acacia_zone::engine::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
+            acacia_zone::engine::query_zones_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
         )),
         Some(acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::engine::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
+            acacia_zone::engine::query_zones_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
         )),
         Some(acacia_zone::ZoneQuery::Query2D(
-            acacia_zone::engine::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+            acacia_zone::engine::query_zones_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
         )),
         None,
         Some(acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::engine::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(4)).unwrap(),
+            acacia_zone::engine::query_zones_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(4)).unwrap(),
         )),
     ];
     for zone_query in outputs {
@@ -182,9 +179,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
 }
 
 fn binding(world: &World) -> ZoneType<Look> {
-    world
-        .resource::<ZoneOverrideRegistry>()
-        .bind(&Look::schema().type_name)
+    acacia_zone::engine::bind_zone_type(&world.resource::<ZoneOverrideRegistry>(), &Look::schema().type_name)
         .unwrap()
         .try_into()
         .unwrap()

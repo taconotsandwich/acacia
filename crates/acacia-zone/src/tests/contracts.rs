@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::remove_zone_override;
 use crate::{Zone2D, ZoneErrorCode, ZoneShape2D};
 use acacia_core::{SettingBlock, SettingValue};
 use glam::Vec2;
@@ -28,10 +29,14 @@ fn profile_rejects_foreign_world_reads_and_removals_without_mutating() {
     let second = test_registry();
     let own = binding::<Fog>(&first);
     let foreign = binding::<Fog>(&second);
-    let mut profile = ZoneProfile::new().with(&own, fog(0.5)).unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &own, fog(0.5)).unwrap();
     let revision = profile.snapshot_revision();
     assert_eq!(profile.get(&foreign).unwrap_err().code, ZoneErrorCode::StaleBinding);
-    assert_eq!(profile.remove(&foreign).unwrap_err().code, ZoneErrorCode::StaleBinding);
+    assert_eq!(
+        remove_zone_override(&mut profile, &foreign).unwrap_err().code,
+        ZoneErrorCode::StaleBinding
+    );
     assert_eq!(profile.get(&own).unwrap(), Some(fog(0.5)));
     assert_eq!(profile.snapshot_revision(), revision);
 }
@@ -43,8 +48,8 @@ fn intersected_layer_mask_is_preserved_in_2d_queries() {
     assert_eq!(mask & ZoneLayerMask::NONE, ZoneLayerMask::NONE);
     assert_eq!(mask & ZoneLayerMask::ALL, mask);
     let mut world = world();
-    Zones::prepare(&mut world);
-    let query = Zones::query_2d(&world, Vec2::new(1.0, 2.0), mask).unwrap();
+    prepare_zones(&mut world);
+    let query = query_zones_2d(&world, Vec2::new(1.0, 2.0), mask).unwrap();
     assert_eq!(query.layers(), mask);
     assert_eq!(query.clone().layers(), mask);
 }
@@ -70,7 +75,7 @@ fn normalized_vectors_share_weight_with_a_nonzero_base() {
             scalar: SettingOverride::set(scalar),
             vector: SettingOverride::set(vector),
         };
-        let profile = ZoneProfile::new().with(&binding, value).unwrap();
+        let profile = profile_of(&binding, value);
         spawn(
             &mut world,
             Zone3D {
@@ -81,12 +86,12 @@ fn normalized_vectors_share_weight_with_a_nonzero_base() {
             None,
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let base = NormalizedVector {
         scalar: SettingOverride::inherit(8.0),
         vector: SettingOverride::inherit(Vec3::new(8.0, 4.0, 0.0)),
     };
-    let resolved = Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
+    let resolved = evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
     assert_eq!(resolved.scalar, SettingOverride::inherit(8.0));
     assert_eq!(resolved.vector, SettingOverride::inherit(Vec3::splat(8.0)));
 }

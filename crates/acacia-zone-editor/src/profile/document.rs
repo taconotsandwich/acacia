@@ -358,7 +358,7 @@ fn build_block_view(
     };
 
     let schema = &discovered.schema;
-    let binding = catalog.registry.bind(&type_name)?;
+    let binding = acacia_zone::engine::bind_zone_type(&catalog.registry, &type_name)?;
     let block: SettingBlock = profile
         .get(&binding)?
         .ok_or_else(|| ZoneProfileError::InvalidDocument(format!("missing decoded block '{type_name}'")))?;

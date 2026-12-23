@@ -116,7 +116,7 @@ impl ZoneSchemaCatalog {
         managed_json_docs: &[(String, String)],
         enabled_crates: Option<&HashSet<String>>,
     ) -> Self {
-        let registry = ZoneOverrideRegistry::new_authoring();
+        let registry = acacia_zone::engine::authoring_zone_registry();
         let mut entries = BTreeMap::new();
         let mut diagnostics = Vec::new();
 
@@ -327,7 +327,7 @@ fn register_one_schema(
     resolve_mode: ZoneResolveMode,
     diagnostics: &mut Vec<String>,
 ) -> bool {
-    let batch = match registry.begin_registration(owner) {
+    let batch = match acacia_zone::engine::begin_zone_registration(registry, owner) {
         Ok(batch) => batch,
         Err(error) => {
             diagnostics.push(format!(

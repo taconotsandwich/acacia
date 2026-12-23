@@ -7,10 +7,14 @@ use acacia_core::{SettingBlend, SettingEnumValue, SettingField, SettingSchema, S
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::AssetServer;
+use acacia_loader::handle::UntypedHandle;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::__private::SchemaBody;
+use acacia_zone::engine::{encode_zone_profile, insert_zone_override, remove_zone_override};
 use acacia_zone::{ZoneErrorCode, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode};
 
 use super::*;
@@ -88,7 +92,7 @@ fn read_bytes(mut call: impl FnMut(*mut u8, u32, Out<'_, u32>) -> StatusCode) ->
 }
 
 #[test]
-fn zone_schema_ffi_registry_profile_publish_and_reload() {
+fn zone_schema_ffi_registry_reads_loaded_profiles_and_reloads() {
     let mut world = World::new();
     world.insert_resource(AssetServer::new());
     enter_world(&mut world, |_| {
@@ -119,18 +123,26 @@ fn zone_schema_ffi_registry_profile_publish_and_reload() {
         );
         assert_eq!(acacia_zone_registry_commit_registration(batch), StatusCode::Ok);
 
+        let payload = block_bytes(Color::new(0.2, 0.4, 0.6, 1.0), 2);
+        let (asset_id, asset) = write_world(|world| {
+            let binding =
+                acacia_zone::engine::bind_zone_type(&world.resource::<ZoneOverrideRegistry>(), "ffi.zone.CustomLook")
+                    .unwrap();
+            let mut authored = ZoneProfile::default();
+            insert_zone_override(&mut authored, &binding, binding.decode_block(&payload).unwrap()).unwrap();
+            let id = AssetId::new();
+            let handle = world
+                .resource::<AssetServer>()
+                .load_from_bytes::<ZoneProfile>(id, &encode_zone_profile(&authored).unwrap());
+            (id, alloc_asset_handle(UntypedHandle::from_typed(&handle)))
+        })
+        .unwrap();
+
         let mut profile = 0u64;
         assert_eq!(
-            profiles::acacia_zone_profile_create(Out::from(&mut profile)),
+            profiles::acacia_zone_profile_clone(asset, Out::from(&mut profile)),
             StatusCode::Ok
         );
-        let payload = block_bytes(Color::new(0.2, 0.4, 0.6, 1.0), 2);
-        assert_eq!(
-            // SAFETY: `payload` is valid for `payload.len()` bytes for this call.
-            unsafe { profiles::acacia_zone_profile_insert(profile, binding, payload.as_ptr(), payload.len() as u32,) },
-            StatusCode::Ok
-        );
-
         let mut present = 0u8;
         let fetched = read_bytes(|ptr, cap, req| {
             // SAFETY: `read_bytes` provides `ptr` writable for `cap` bytes alongside valid `Out` spans.
@@ -138,48 +150,26 @@ fn zone_schema_ffi_registry_profile_publish_and_reload() {
         })
         .unwrap();
         assert_eq!(present, 1);
-        assert!(!fetched.is_empty());
+        assert_eq!(fetched, payload);
+        assert_eq!(profiles::acacia_zone_profile_validate(profile), StatusCode::Ok);
 
-        let mut published_bytes = [0u8; 16];
-        let nil_bytes = [0u8; 16];
-        assert_eq!(
-            profiles::acacia_zone_profile_publish(profile, Some(&nil_bytes), Out::from(&mut published_bytes)),
-            StatusCode::Ok
-        );
-        let published_id = AssetId::from_uuid(uuid::Uuid::from_bytes(published_bytes));
-        assert_ne!(published_id, AssetId::NIL);
-
+        let asset_bytes = *asset_id.value().as_bytes();
         let mut loaded_bytes = [0u8; 16];
         assert_eq!(
-            profiles::acacia_zone_profile_load(Some(&published_bytes), Out::from(&mut loaded_bytes)),
+            profiles::acacia_zone_profile_load(Some(&asset_bytes), Out::from(&mut loaded_bytes)),
             StatusCode::Ok
         );
-        assert_eq!(loaded_bytes, published_bytes);
+        assert_eq!(loaded_bytes, asset_bytes);
 
-        let mut cloned = 0u64;
-        assert_eq!(
-            profiles::acacia_zone_profile_clone(profile, Out::from(&mut cloned)),
+        let mut from_profile = 0u64;
+        assert_ne!(
+            profiles::acacia_zone_profile_clone(profile, Out::from(&mut from_profile)),
             StatusCode::Ok
         );
-        let mut removed = 0u8;
-        assert_eq!(
-            profiles::acacia_zone_profile_remove(cloned, binding, Out::from(&mut removed)),
-            StatusCode::Ok
-        );
-        assert_eq!(removed, 1);
+        assert!(peek_last_error().contains("StaleHandle"));
 
         #[cfg(not(feature = "authoring"))]
         {
-            assert_eq!(
-                read_bytes(|ptr, cap, req| {
-                    // SAFETY: `read_bytes` supplies a writable buffer of `cap` bytes and valid `req` out-pointer.
-                    unsafe { profiles::acacia_zone_profile_encode(profile, ptr, cap, req) }
-                })
-                .unwrap_err(),
-                StatusCode::NotReady
-            );
-            assert!(peek_last_error().contains("UnavailableContent"));
-
             let unknown_doc =
                 acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::from([
                     (
@@ -199,7 +189,7 @@ fn zone_schema_ffi_registry_profile_publish_and_reload() {
                 ])))
                 .unwrap();
             assert_eq!(
-                acacia_zone::engine::decode_zone_profile(&unknown_doc, &ZoneOverrideRegistry::new_runtime())
+                acacia_zone::engine::decode_zone_profile(&unknown_doc, &acacia_zone::engine::runtime_zone_registry())
                     .unwrap_err()
                     .code,
                 ZoneErrorCode::UnavailableContent
@@ -246,7 +236,6 @@ fn zone_schema_ffi_registry_profile_publish_and_reload() {
             .is_ok()
         );
 
-        assert_eq!(profiles::acacia_zone_profile_release(cloned), StatusCode::Ok);
         assert_eq!(profiles::acacia_zone_profile_release(profile), StatusCode::Ok);
         assert_eq!(acacia_zone_type_release(binding), StatusCode::Ok);
         assert_eq!(acacia_zone_type_release(next_binding), StatusCode::Ok);
@@ -256,10 +245,10 @@ fn zone_schema_ffi_registry_profile_publish_and_reload() {
 
 #[test]
 fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
-    let registry = ZoneOverrideRegistry::new_runtime();
+    let registry = acacia_zone::engine::runtime_zone_registry();
     let schema = custom_schema("ffi.zone.Concurrent");
     let binding = {
-        let batch = registry.begin_registration("concurrent-tests").unwrap();
+        let batch = acacia_zone::engine::begin_zone_registration(&registry, "concurrent-tests").unwrap();
         let b = batch.register_schema(schema.clone(), ZoneResolveMode::Ordered).unwrap();
         batch.commit().unwrap();
         b
@@ -273,7 +262,8 @@ fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
     for (name, val) in fields {
         block.set(&name, val).unwrap();
     }
-    let profile = ZoneProfile::new().with(&binding, block).unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, &binding, block).unwrap();
 
     thread::scope(|scope| {
         for i in 0..4 {
@@ -282,17 +272,17 @@ fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
             let mut prof = profile.clone();
             scope.spawn(move || {
                 for step in 0..25 {
-                    let b = reg.bind(&sch.type_name).unwrap();
+                    let b = acacia_zone::engine::bind_zone_type(&reg, &sch.type_name).unwrap();
                     let _ = prof.clone();
                     let _ = prof.get(&b);
                     if (i + step) % 3 == 0 {
-                        let _ = prof.remove(&b);
+                        let _ = remove_zone_override(&mut prof, &b);
                     }
                     match SettingBlock::try_from(&b) {
                         Ok(mut blk) => {
                             blk.set("mode", acacia_core::SettingOverride::set(SettingValue::Enum(1)))
                                 .unwrap();
-                            if let Err(err) = prof.insert(&b, blk) {
+                            if let Err(err) = insert_zone_override(&mut prof, &b, blk) {
                                 assert_eq!(err.code, ZoneErrorCode::StaleBinding);
                             }
                         }
@@ -302,7 +292,7 @@ fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
             });
         }
         for _ in 0..20 {
-            let batch = registry.begin_registration("concurrent-tests").unwrap();
+            let batch = acacia_zone::engine::begin_zone_registration(&registry, "concurrent-tests").unwrap();
             let _ = batch.register_schema(schema.clone(), ZoneResolveMode::Ordered).unwrap();
             if let Err(err) = batch.commit() {
                 assert_ne!(err.code, ZoneErrorCode::WrongThread);

@@ -117,7 +117,7 @@ struct Fixture {
 impl Fixture {
     fn new(gpu: &GpuDevice, coverage: f32, injected_noise: bool) -> Self {
         let mut app = super::app(gpu);
-        acacia_zone::engine::Zones::install(&mut app.world);
+        acacia_zone::engine::install_zones(&mut app.world);
         super::sky::add_view(&mut app, gpu);
         let camera_buffer = app.world.resource::<CameraUniformBuffer>().buffer;
         app.world.insert_resource(SceneCameraBuffer(camera_buffer));
@@ -254,9 +254,9 @@ impl Fixture {
                 output.environment_effects = output.environment_effects & !EnvironmentEffects::CLOUDS;
             }
         }
-        acacia_zone::engine::Zones::prepare(&mut app.world);
+        acacia_zone::engine::prepare_zones(&mut app.world);
         let query = acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::engine::Zones::query_3d(
+            acacia_zone::engine::query_zones_3d(
                 &app.world,
                 view.position,
                 acacia_zone::ZoneLayerMask::new(view.layers),

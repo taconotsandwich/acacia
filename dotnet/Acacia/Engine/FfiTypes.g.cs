@@ -3067,3 +3067,17 @@ internal struct FfiZoneContributionHeader
     public uint Pad3;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZoneHit
+{
+    public Entity Source;
+    public FfiAssetRef ProfileId;
+    public float Factor;
+    public int Priority;
+    public byte IsGlobal;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public uint Pad3;
+}
+

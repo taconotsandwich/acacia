@@ -3,55 +3,54 @@ use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
 use glam::Vec3;
 
+#[cfg(feature = "dimension-2d")]
+use crate::ZoneQuery2D;
+#[cfg(feature = "dimension-3d")]
+use crate::ZoneQuery3D;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_ecs::World;
-
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::engine::Zones;
+use crate::snapshot::Zones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::{ZoneError, ZoneLayerMask, ZoneType};
-#[cfg(feature = "dimension-2d")]
-use crate::{ZoneQuery2D, ZoneSnapshot2D};
-#[cfg(feature = "dimension-3d")]
-use crate::{ZoneQuery3D, ZoneSnapshot3D};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl Zones {
-    /// Evaluates a 2D point query against the latest committed 2D zone snapshot.
+    /// The zones covering `point` in the committed 2D snapshot, on the layers
+    /// in `layers`.
     #[cfg(feature = "dimension-2d")]
-    pub fn query_2d(world: &World, point: Vec2, layers: ZoneLayerMask) -> Result<ZoneQuery2D<'static>, ZoneError> {
-        let snapshot: ZoneSnapshot2D = crate::snapshot::snapshot_2d(world);
-        snapshot.query(point, layers)
+    pub fn query_2d(&self, point: Vec2, layers: ZoneLayerMask) -> Result<ZoneQuery2D<'static>, ZoneError> {
+        self.snapshot_2d().query(point, layers)
     }
 
-    /// Evaluates a 3D point query against the latest committed 3D zone snapshot.
+    /// The zones covering `point` in the committed 3D snapshot, on the layers
+    /// in `layers`.
     #[cfg(feature = "dimension-3d")]
-    pub fn query_3d(world: &World, point: Vec3, layers: ZoneLayerMask) -> Result<ZoneQuery3D<'static>, ZoneError> {
-        let snapshot: ZoneSnapshot3D = crate::snapshot::snapshot_3d(world);
-        snapshot.query(point, layers)
+    pub fn query_3d(&self, point: Vec3, layers: ZoneLayerMask) -> Result<ZoneQuery3D<'static>, ZoneError> {
+        self.snapshot_3d().query(point, layers)
     }
 
-    /// Convenience 2D query plus single-type resolution against a prebound override type.
+    /// `base` with the overrides of `binding`'s type that the 2D zones covering
+    /// `point` hold, resolved the way the type's resolve mode says.
     #[cfg(feature = "dimension-2d")]
     pub fn evaluate_2d<T>(
-        world: &World,
+        &self,
         point: Vec2,
         layers: ZoneLayerMask,
         binding: &ZoneType<T>,
         base: T,
     ) -> Result<T, ZoneError> {
-        Self::query_2d(world, point, layers)?.resolve(binding, base, None)
+        self.query_2d(point, layers)?.resolve(binding, base, None)
     }
 
-    /// Convenience 3D query plus single-type resolution against a prebound override type.
+    /// `base` with the overrides of `binding`'s type that the 3D zones covering
+    /// `point` hold, resolved the way the type's resolve mode says.
     #[cfg(feature = "dimension-3d")]
     pub fn evaluate_3d<T>(
-        world: &World,
+        &self,
         point: Vec3,
         layers: ZoneLayerMask,
         binding: &ZoneType<T>,
         base: T,
     ) -> Result<T, ZoneError> {
-        Self::query_3d(world, point, layers)?.resolve(binding, base, None)
+        self.query_3d(point, layers)?.resolve(binding, base, None)
     }
 }

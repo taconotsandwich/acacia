@@ -82,28 +82,26 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         shadow_occluder(&mut app, FACE - Vec3::Z * 4.1, 8.0);
     }
     if let Some(length) = scene.zone_length {
-        acacia_zone::engine::Zones::install(&mut app.world);
+        acacia_zone::engine::install_zones(&mut app.world);
         acacia_material::ZoneOverrides::register(&mut app.world);
         let binding = app
             .world
             .resource::<acacia_zone::ZoneOverrideRegistry>()
             .register::<acacia_material::ContactShadowOverride>()
             .unwrap();
+        let mut authored = acacia_zone::ZoneProfile::default();
+        acacia_zone::engine::insert_zone_override(
+            &mut authored,
+            &binding,
+            acacia_material::ContactShadowOverride {
+                length: acacia_core::SettingOverride::set(length),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let zone = app.world.spawn();
-        app.world.add_component(
-            zone,
-            acacia_zone::Zone3D::default().with_profile(loaded(
-                acacia_zone::ZoneProfile::new()
-                    .with(
-                        &binding,
-                        acacia_material::ContactShadowOverride {
-                            length: acacia_core::SettingOverride::set(length),
-                            ..Default::default()
-                        },
-                    )
-                    .unwrap(),
-            )),
-        );
+        app.world
+            .add_component(zone, acacia_zone::Zone3D::default().with_profile(loaded(authored)));
     }
     if blocker {
         shadow_occluder(&mut app, FACE + Vec3::new(-0.8, 0.0, 0.8), 0.8);

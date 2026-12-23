@@ -347,6 +347,10 @@ fn directly_retained_exports(root: &Path, errors: &mut Vec<String>) -> BTreeSet<
             Some("acacia_test_world_assemble_renderers"),
             "retain_ffi_symbol(crate::test_world::acacia_test_world_assemble_renderers as *const () as usize);",
         ),
+        (
+            Some("acacia_test_world_load_zone_profile"),
+            "retain_ffi_symbol(crate::test_world::acacia_test_world_load_zone_profile as *const () as usize);",
+        ),
     ];
     let mut symbols = BTreeSet::new();
     for (symbol, expression) in contracts {

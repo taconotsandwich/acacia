@@ -34,7 +34,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_ecs::{Active, Phase, Resource, World};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::prepare_zones;
 #[cfg(feature = "dimension-2d")]
 use acacia_zone::{Zone2D, ZoneGeometry2D, ZoneShape2D};
 #[cfg(feature = "dimension-3d")]
@@ -71,7 +71,7 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.add_resource(RoomTones::default());
     app.add_resource(SurfaceMaterials::default());
     app.add_resource(ReverbSendRevision::default());
-    app.add_exclusive_system_to_set(Phase::PreRender, "PrepareZones", Zones::prepare);
+    app.add_exclusive_system_to_set(Phase::PreRender, "PrepareZones", prepare_zones);
     app.schedule
         .configure_set_order(Phase::PreRender, "PropagateTransforms", "PrepareZones");
     app.add_exclusive_system_to_set(Phase::PreRender, "UpdateAudioRooms", update_rooms);

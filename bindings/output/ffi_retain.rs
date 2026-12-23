@@ -4168,15 +4168,23 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_get();
         #[cfg(feature = "dimension-2d")]
+        fn acacia_zone2d_get_falloff();
+        #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_get_points();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_set();
+        #[cfg(feature = "dimension-2d")]
+        fn acacia_zone2d_set_falloff();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone3d_get();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_zone3d_get_falloff();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone3d_get_points();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone3d_set();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_zone3d_set_falloff();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone_geometry2d_bounds();
         #[cfg(feature = "dimension-2d")]
@@ -4200,29 +4208,19 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_clone();
         #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_create();
-        #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_decode();
-        #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_encode();
-        #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_get();
-        #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_insert();
         #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_load();
         #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_publish();
-        #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_release();
-        #[cfg(feature = "acacia-core")]
-        fn acacia_zone_profile_remove();
         #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_type_names();
         #[cfg(feature = "acacia-core")]
         fn acacia_zone_profile_validate();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone_query2d_contributions();
+        #[cfg(feature = "dimension-2d")]
+        fn acacia_zone_query2d_hits();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone_query2d_info();
         #[cfg(feature = "dimension-2d")]
@@ -4231,6 +4229,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_zone_query2d_resolve();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone_query3d_contributions();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_zone_query3d_hits();
         #[cfg(feature = "dimension-3d")]
         fn acacia_zone_query3d_info();
         #[cfg(feature = "dimension-3d")]
@@ -8445,15 +8445,23 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_get as *const () as usize);
     #[cfg(feature = "dimension-2d")]
+    black_box(acacia_zone2d_get_falloff as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_get_points as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_set as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
+    black_box(acacia_zone2d_set_falloff as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone3d_get as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_zone3d_get_falloff as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone3d_get_points as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone3d_set as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_zone3d_set_falloff as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone_geometry2d_bounds as *const () as usize);
     #[cfg(feature = "dimension-2d")]
@@ -8477,29 +8485,19 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_clone as *const () as usize);
     #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_create as *const () as usize);
-    #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_decode as *const () as usize);
-    #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_encode as *const () as usize);
-    #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_get as *const () as usize);
-    #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_insert as *const () as usize);
     #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_load as *const () as usize);
     #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_publish as *const () as usize);
-    #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_release as *const () as usize);
-    #[cfg(feature = "acacia-core")]
-    black_box(acacia_zone_profile_remove as *const () as usize);
     #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_type_names as *const () as usize);
     #[cfg(feature = "acacia-core")]
     black_box(acacia_zone_profile_validate as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone_query2d_contributions as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
+    black_box(acacia_zone_query2d_hits as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone_query2d_info as *const () as usize);
     #[cfg(feature = "dimension-2d")]
@@ -8508,6 +8506,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_zone_query2d_resolve as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone_query3d_contributions as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_zone_query3d_hits as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_zone_query3d_info as *const () as usize);
     #[cfg(feature = "dimension-3d")]

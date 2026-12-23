@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::hint::black_box;
 
 use acacia_benchmark_support::{Instructions, criterion_case};
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{evaluate_zones_2d, evaluate_zones_3d, prepare_zones};
 use acacia_zone::{self as zone_api, ZoneLayerMask, ZoneQueryBuffer};
 use criterion::{BatchSize, Criterion};
 
@@ -25,26 +25,26 @@ fn run(criterion: &mut Criterion<Instructions>) {
 
     // Retained 256-zone crowded workloads (8 points per iteration; divide by 8 for per-point).
     let mut world_256_3d = crowded_world();
-    Zones::prepare(&mut world_256_3d);
+    prepare_zones(&mut world_256_3d);
     let fog_3d = binding::<Fog>(&world_256_3d);
     criterion_case!(group, "zone.evaluate-256.3d", |bencher| {
         bencher.iter(|| {
             for point in POINTS_3D {
                 black_box(
-                    Zones::evaluate_3d(&world_256_3d, black_box(point), ZoneLayerMask::ALL, &fog_3d, base()).unwrap(),
+                    evaluate_zones_3d(&world_256_3d, black_box(point), ZoneLayerMask::ALL, &fog_3d, base()).unwrap(),
                 );
             }
         });
     });
 
     let mut world_256_2d = crowded_world_2d();
-    Zones::prepare(&mut world_256_2d);
+    prepare_zones(&mut world_256_2d);
     let fog_2d = binding::<Fog>(&world_256_2d);
     criterion_case!(group, "zone.evaluate-256.2d", |bencher| {
         bencher.iter(|| {
             for point in POINTS_2D {
                 black_box(
-                    Zones::evaluate_2d(&world_256_2d, black_box(point), ZoneLayerMask::ALL, &fog_2d, base()).unwrap(),
+                    evaluate_zones_2d(&world_256_2d, black_box(point), ZoneLayerMask::ALL, &fog_2d, base()).unwrap(),
                 );
             }
         });
@@ -275,22 +275,22 @@ fn run(criterion: &mut Criterion<Instructions>) {
 
     // Clean no-op prepare and dirty snapshot rebuilds.
     let (mut clean_3d, _) = sparse_world_3d();
-    Zones::prepare(&mut clean_3d);
+    prepare_zones(&mut clean_3d);
     let (mut clean_2d, _) = sparse_world_2d();
-    Zones::prepare(&mut clean_2d);
+    prepare_zones(&mut clean_2d);
 
     criterion_case!(group, "zone.rebuild.clean-4096.3d", |bencher| {
-        bencher.iter(|| Zones::prepare(&mut clean_3d));
+        bencher.iter(|| prepare_zones(&mut clean_3d));
     });
     criterion_case!(group, "zone.rebuild.clean-4096.2d", |bencher| {
-        bencher.iter(|| Zones::prepare(&mut clean_2d));
+        bencher.iter(|| prepare_zones(&mut clean_2d));
     });
 
     let dirty_256_3d = RefCell::new(DirtyZoneRig3D::new(false));
     criterion_case!(group, "zone.rebuild.dirty-zone-256.3d", |bencher| {
         bencher.iter_batched_ref(
             || dirty_256_3d.borrow_mut().dirty_next(),
-            |()| Zones::prepare(&mut dirty_256_3d.borrow_mut().world),
+            |()| prepare_zones(&mut dirty_256_3d.borrow_mut().world),
             BatchSize::SmallInput,
         );
     });
@@ -298,7 +298,7 @@ fn run(criterion: &mut Criterion<Instructions>) {
     criterion_case!(group, "zone.rebuild.dirty-zone-256.2d", |bencher| {
         bencher.iter_batched_ref(
             || dirty_256_2d.borrow_mut().dirty_next(),
-            |()| Zones::prepare(&mut dirty_256_2d.borrow_mut().world),
+            |()| prepare_zones(&mut dirty_256_2d.borrow_mut().world),
             BatchSize::SmallInput,
         );
     });
@@ -307,7 +307,7 @@ fn run(criterion: &mut Criterion<Instructions>) {
     criterion_case!(group, "zone.rebuild.dirty-zone-4096.3d", |bencher| {
         bencher.iter_batched_ref(
             || dirty_4096_3d.borrow_mut().dirty_next(),
-            |()| Zones::prepare(&mut dirty_4096_3d.borrow_mut().world),
+            |()| prepare_zones(&mut dirty_4096_3d.borrow_mut().world),
             BatchSize::SmallInput,
         );
     });
@@ -315,7 +315,7 @@ fn run(criterion: &mut Criterion<Instructions>) {
     criterion_case!(group, "zone.rebuild.dirty-zone-4096.2d", |bencher| {
         bencher.iter_batched_ref(
             || dirty_4096_2d.borrow_mut().dirty_next(),
-            |()| Zones::prepare(&mut dirty_4096_2d.borrow_mut().world),
+            |()| prepare_zones(&mut dirty_4096_2d.borrow_mut().world),
             BatchSize::SmallInput,
         );
     });
@@ -324,7 +324,7 @@ fn run(criterion: &mut Criterion<Instructions>) {
     criterion_case!(group, "zone.rebuild.dirty-profile-256.3d", |bencher| {
         bencher.iter_batched_ref(
             || dirty_profile_3d.borrow_mut().dirty_next(),
-            |()| Zones::prepare(&mut dirty_profile_3d.borrow_mut().world),
+            |()| prepare_zones(&mut dirty_profile_3d.borrow_mut().world),
             BatchSize::SmallInput,
         );
     });
@@ -332,7 +332,7 @@ fn run(criterion: &mut Criterion<Instructions>) {
     criterion_case!(group, "zone.rebuild.dirty-profile-256.2d", |bencher| {
         bencher.iter_batched_ref(
             || dirty_profile_2d.borrow_mut().dirty_next(),
-            |()| Zones::prepare(&mut dirty_profile_2d.borrow_mut().world),
+            |()| prepare_zones(&mut dirty_profile_2d.borrow_mut().world),
             BatchSize::SmallInput,
         );
     });

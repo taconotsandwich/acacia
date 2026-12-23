@@ -51119,6 +51119,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Copy a 2D zone's falloff curve keys and write their count, interpolation and extrapolations; a zone that fades linearly has none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_get_falloff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone2d_get_falloff_native(Entity entity, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation);
+
+    internal static StatusCode acacia_zone2d_get_falloff(Entity entity, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone2d_get_falloff_native(entity, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone2d_get_falloff_native(entity, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.SnapshotRead, "acacia_zone2d_get_falloff", __ffiStart);
+        }
+    }
+
+    /// <summary>Set a 2D zone's falloff curve from keys normalized over [0, 1], or clear it with no keys; never inserts the component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_set_falloff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone2d_set_falloff_native(Entity entity, IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation);
+
+    internal static StatusCode acacia_zone2d_set_falloff(Entity entity, IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone2d_set_falloff_native(entity, keys, count, interpolation, pre_extrapolation, post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone2d_set_falloff_native(entity, keys, count, interpolation, pre_extrapolation, post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone2d_set_falloff", __ffiStart);
+        }
+    }
+
     /// <summary>Read a 3D zone's authored header and active scalar slots.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -51182,6 +51226,50 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone3d_set", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy a 3D zone's falloff curve keys and write their count, interpolation and extrapolations; a zone that fades linearly has none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_get_falloff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone3d_get_falloff_native(Entity entity, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation);
+
+    internal static StatusCode acacia_zone3d_get_falloff(Entity entity, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone3d_get_falloff_native(entity, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone3d_get_falloff_native(entity, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.SnapshotRead, "acacia_zone3d_get_falloff", __ffiStart);
+        }
+    }
+
+    /// <summary>Set a 3D zone's falloff curve from keys normalized over [0, 1], or clear it with no keys; never inserts the component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone3d_set_falloff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone3d_set_falloff_native(Entity entity, IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation);
+
+    internal static StatusCode acacia_zone3d_set_falloff(Entity entity, IntPtr keys, uint count, byte interpolation, byte pre_extrapolation, byte post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone3d_set_falloff_native(entity, keys, count, interpolation, pre_extrapolation, post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone3d_set_falloff_native(entity, keys, count, interpolation, pre_extrapolation, post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Zones", FfiCallMode.CommandWrite, "acacia_zone3d_set_falloff", __ffiStart);
         }
     }
 
@@ -51625,6 +51713,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Copy up to `capacity` of the zones a 2D zone query hits, in resolution order, and write how many it hits.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query2d_hits")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query2d_hits_native(ulong query, IntPtr out_hits, uint capacity, IntPtr total);
+
+    internal static StatusCode acacia_zone_query2d_hits(ulong query, IntPtr out_hits, uint capacity, IntPtr total)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query2d_hits_native(query, out_hits, capacity, total);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query2d_hits_native(query, out_hits, capacity, total);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query2d_hits", __ffiStart);
+        }
+    }
+
     /// <summary>Resolve a schema-bound zone override block across a 2D zone query.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query2d_resolve")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -51820,6 +51930,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query3d_contributions", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy up to `capacity` of the zones a 3D zone query hits, in resolution order, and write how many it hits.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_query3d_hits")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_zone_query3d_hits_native(ulong query, IntPtr out_hits, uint capacity, IntPtr total);
+
+    internal static StatusCode acacia_zone_query3d_hits(ulong query, IntPtr out_hits, uint capacity, IntPtr total)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_zone_query3d_hits_native(query, out_hits, capacity, total);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_zone_query3d_hits_native(query, out_hits, capacity, total);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("ZoneQueries", FfiCallMode.Direct, "acacia_zone_query3d_hits", __ffiStart);
         }
     }
 
@@ -52077,27 +52209,6 @@ internal static partial class NativeMethods
         }
     }
 
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_create")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_create_native(IntPtr @out);
-
-    internal static StatusCode acacia_zone_profile_create(IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_create_native(@out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_create_native(@out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_create", __ffiStart);
-        }
-    }
-
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_clone")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_zone_profile_clone_native(ulong profile, IntPtr @out);
@@ -52140,27 +52251,6 @@ internal static partial class NativeMethods
         }
     }
 
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_insert")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_insert_native(ulong profile, ulong binding, IntPtr data_ptr, uint data_len);
-
-    internal static StatusCode acacia_zone_profile_insert(ulong profile, ulong binding, IntPtr data_ptr, uint data_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_insert_native(profile, binding, data_ptr, data_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_insert_native(profile, binding, data_ptr, data_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_insert", __ffiStart);
-        }
-    }
-
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_zone_profile_get_native(ulong profile, ulong binding, IntPtr out_ptr, uint capacity, IntPtr required, IntPtr present);
@@ -52179,27 +52269,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_get", __ffiStart);
-        }
-    }
-
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_remove_native(ulong profile, ulong binding, IntPtr removed);
-
-    internal static StatusCode acacia_zone_profile_remove(ulong profile, ulong binding, IntPtr removed)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_remove_native(profile, binding, removed);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_remove_native(profile, binding, removed);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_remove", __ffiStart);
         }
     }
 
@@ -52245,48 +52314,6 @@ internal static partial class NativeMethods
         }
     }
 
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_encode")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_encode_native(ulong profile, IntPtr out_ptr, uint capacity, IntPtr required);
-
-    internal static StatusCode acacia_zone_profile_encode(ulong profile, IntPtr out_ptr, uint capacity, IntPtr required)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_encode_native(profile, out_ptr, capacity, required);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_encode_native(profile, out_ptr, capacity, required);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_encode", __ffiStart);
-        }
-    }
-
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_decode")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_decode_native(IntPtr data_ptr, uint data_len, IntPtr @out);
-
-    internal static StatusCode acacia_zone_profile_decode(IntPtr data_ptr, uint data_len, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_decode_native(data_ptr, data_len, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_decode_native(data_ptr, data_len, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_decode", __ffiStart);
-        }
-    }
-
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_zone_profile_load_native(IntPtr asset_id, IntPtr @out);
@@ -52305,27 +52332,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_load", __ffiStart);
-        }
-    }
-
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone_profile_publish")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_zone_profile_publish_native(ulong profile, IntPtr asset_id, IntPtr @out);
-
-    internal static StatusCode acacia_zone_profile_publish(ulong profile, IntPtr asset_id, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_zone_profile_publish_native(profile, asset_id, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_zone_profile_publish_native(profile, asset_id, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("ZoneSchemas", FfiCallMode.Direct, "acacia_zone_profile_publish", __ffiStart);
         }
     }
 

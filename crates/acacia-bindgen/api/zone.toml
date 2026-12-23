@@ -73,6 +73,37 @@ params = [
 ]
 doc = "Validate and update a 2D zone's authored fields in place; never inserts the component."
 
+[[functions]]
+name = "acacia_zone2d_get_falloff"
+package = "dimension-2d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_keys", type = "*mut FfiCurveKey" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+    { name = "out_interpolation", type = "*mut u8", web_single_value = true },
+    { name = "out_pre_extrapolation", type = "*mut u8", web_single_value = true },
+    { name = "out_post_extrapolation", type = "*mut u8", web_single_value = true },
+]
+doc = "Copy a 2D zone's falloff curve keys and write their count, interpolation and extrapolations; a zone that fades linearly has none."
+
+[[functions]]
+name = "acacia_zone2d_set_falloff"
+package = "dimension-2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "keys", type = "*const FfiCurveKey" },
+    { name = "count", type = "u32" },
+    { name = "interpolation", type = "u8" },
+    { name = "pre_extrapolation", type = "u8" },
+    { name = "post_extrapolation", type = "u8" },
+]
+doc = "Set a 2D zone's falloff curve from keys normalized over [0, 1], or clear it with no keys; never inserts the component."
+
 [[types]]
 name = "ZoneShape3D"
 kind = "enum"
@@ -143,3 +174,34 @@ params = [
     { name = "point_count", type = "u32" },
 ]
 doc = "Validate and update a 3D zone's authored fields in place; never inserts the component."
+
+[[functions]]
+name = "acacia_zone3d_get_falloff"
+package = "dimension-3d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_keys", type = "*mut FfiCurveKey" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+    { name = "out_interpolation", type = "*mut u8", web_single_value = true },
+    { name = "out_pre_extrapolation", type = "*mut u8", web_single_value = true },
+    { name = "out_post_extrapolation", type = "*mut u8", web_single_value = true },
+]
+doc = "Copy a 3D zone's falloff curve keys and write their count, interpolation and extrapolations; a zone that fades linearly has none."
+
+[[functions]]
+name = "acacia_zone3d_set_falloff"
+package = "dimension-3d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "keys", type = "*const FfiCurveKey" },
+    { name = "count", type = "u32" },
+    { name = "interpolation", type = "u8" },
+    { name = "pre_extrapolation", type = "u8" },
+    { name = "post_extrapolation", type = "u8" },
+]
+doc = "Set a 3D zone's falloff curve from keys normalized over [0, 1], or clear it with no keys; never inserts the component."

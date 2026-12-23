@@ -30,6 +30,13 @@ public static class ZoneDeclarations
             Stage(owner, Declared[owner]);
     }
 
+    /// <summary>
+    /// The untyped binding of the registered override type <paramref name="typeName"/>, which a generated
+    /// override's <c>EncodeFields</c> builds its block against.
+    /// </summary>
+    public static ZoneType<SettingBlock> Bind(string typeName) =>
+        new(ZoneOverrideRegistry.BindHandle(typeName), block => block.Clone(), block => block.Clone());
+
     internal static void Begin()
     {
         Abort();

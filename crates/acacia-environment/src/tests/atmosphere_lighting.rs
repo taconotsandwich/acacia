@@ -92,29 +92,28 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     use acacia_core::SettingOverride;
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
-    use acacia_zone::engine::Zones;
+    use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};
     use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
     let (mut world, _, _) = scene();
-    acacia_zone::engine::Zones::install(&mut world);
+    acacia_zone::engine::install_zones(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     let clear = primary(&mut world);
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        AtmosphereOverride {
+            haze: SettingOverride::set(7.0),
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                AtmosphereOverride {
-                    haze: SettingOverride::set(7.0),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = world.spawn();
     world.insert(
         zone,
@@ -128,8 +127,8 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     );
     world.insert(zone, WorldTransform3D::default());
     let set_zones = |world: &mut World, layers: u32| {
-        Zones::prepare(world);
-        let query = ZoneQuery::Query3D(Zones::query_3d(world, Vec3::ZERO, ZoneLayerMask::new(layers)).unwrap());
+        prepare_zones(world);
+        let query = ZoneQuery::Query3D(query_zones_3d(world, Vec3::ZERO, ZoneLayerMask::new(layers)).unwrap());
         world.insert_resource(CurrentRenderZones { query, anchor: None });
     };
     set_zones(&mut world, 1);

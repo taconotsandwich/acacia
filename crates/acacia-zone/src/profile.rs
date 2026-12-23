@@ -104,16 +104,7 @@ impl Clone for ZoneProfile {
 }
 
 impl ZoneProfile {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn with<T>(mut self, binding: &ZoneType<T>, value: T) -> Result<Self, ZoneError> {
-        self.insert(binding, value)?;
-        Ok(self)
-    }
-
-    pub fn insert<T>(&mut self, binding: &ZoneType<T>, value: T) -> Result<(), ZoneError> {
+    pub(crate) fn insert<T>(&mut self, binding: &ZoneType<T>, value: T) -> Result<(), ZoneError> {
         self.check_world(&binding.registry)?;
         let block = (binding.encode)(&value)?;
         if self.registry.is_none() {
@@ -166,7 +157,7 @@ impl ZoneProfile {
             .transpose()
     }
 
-    pub fn remove<T>(&mut self, binding: &ZoneType<T>) -> Result<bool, ZoneError> {
+    pub(crate) fn remove<T>(&mut self, binding: &ZoneType<T>) -> Result<bool, ZoneError> {
         self.check_world(&binding.registry)?;
         let state = binding.registry.read().expect("zone registry poisoned");
         let slot = binding.checked_slot_with(&state)?;
@@ -221,14 +212,9 @@ impl ZoneProfile {
         Ok(())
     }
 
-    #[cfg(any(feature = "authoring", test))]
-    pub fn encode(&self) -> Result<Vec<u8>, ZoneError> {
-        self.encode_bytes()
-    }
-
     pub(crate) fn decode_bytes(bytes: &[u8], registry: &ZoneOverrideRegistry) -> Result<Self, ZoneError> {
         let raw = decode_document(bytes)?;
-        let mut profile = Self::new();
+        let mut profile = Self::default();
         profile.data.write().expect("zone profile poisoned").raw = raw;
         profile.attach(&registry.state)?;
         Ok(profile)
@@ -271,7 +257,7 @@ impl ZoneProfile {
         Ok(handle)
     }
 
-    fn encode_bytes(&self) -> Result<Vec<u8>, ZoneError> {
+    pub(crate) fn encode_bytes(&self) -> Result<Vec<u8>, ZoneError> {
         self.validate()?;
         encode_document(&self.data.read().expect("zone profile poisoned").raw)
     }

@@ -6,6 +6,7 @@ use syn::{DeriveInput, parse_macro_input};
 mod component;
 mod native_export;
 mod node_component;
+mod paths;
 mod zone_override;
 
 #[proc_macro_derive(ZoneOverride, attributes(zone_override, zone_field))]

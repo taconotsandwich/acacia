@@ -4,7 +4,7 @@ use acacia_core::SettingOverride;
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
 use acacia_render::PlannedRenderView;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Mat4, Quat, Vec2};
 
@@ -13,27 +13,26 @@ fn qualify(gpu: &GpuDevice) {
     component.casts_shadows = true;
     component.extinction = 0.001;
     app.world.insert(cloud, component);
-    acacia_zone::engine::Zones::install(&mut app.world);
+    acacia_zone::engine::install_zones(&mut app.world);
     let atmosphere = app.world.spawn();
     app.world.insert(atmosphere, crate::Atmosphere::default());
     let query_point = Vec3::new(1000.0, 1500.0, 0.0);
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &app.world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        crate::atmosphere_zone::AtmosphereOverride {
+            sea_level: SettingOverride::set(500.0),
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &app.world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                crate::atmosphere_zone::AtmosphereOverride {
-                    sea_level: SettingOverride::set(500.0),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = app.world.spawn();
     app.world.insert(
         zone,
@@ -51,9 +50,9 @@ fn qualify(gpu: &GpuDevice) {
             .to_world(),
     );
     app.update();
-    Zones::prepare(&mut app.world);
+    prepare_zones(&mut app.world);
     let zones = |world: &World, layers| CurrentRenderZones {
-        query: ZoneQuery::Query3D(Zones::query_3d(world, query_point, ZoneLayerMask::new(layers)).unwrap()),
+        query: ZoneQuery::Query3D(query_zones_3d(world, query_point, ZoneLayerMask::new(layers)).unwrap()),
         anchor: None,
     };
     let other_camera = app.world.spawn();

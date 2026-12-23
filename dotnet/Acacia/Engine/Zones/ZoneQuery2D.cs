@@ -66,6 +66,32 @@ public sealed class ZoneQuery2D : IDisposable
         }
     }
 
+    /// <summary>
+    /// Copy the zones covering <see cref="Point"/> into
+    /// <paramref name="destination"/>, in the order resolution applies them:
+    /// ascending priority, a global zone before a bounded one at a tie.
+    /// </summary>
+    /// <returns>
+    /// How many zones cover the point. When that is more than the span
+    /// holds, only the first ones were copied.
+    /// </returns>
+    public int Hits(Span<ZoneHit> destination)
+    {
+        RequireLive();
+        return ZoneQueryWire.Hits(_handle, destination, NativeMethods.acacia_zone_query2d_hits);
+    }
+
+    /// <summary>
+    /// Clear <paramref name="destination"/> and fill it with the zones
+    /// covering <see cref="Point"/>, in the order resolution applies them.
+    /// </summary>
+    /// <returns>How many zones cover the point, the list's new length.</returns>
+    public int Hits(List<ZoneHit> destination)
+    {
+        RequireLive();
+        return ZoneQueryWire.Hits(_handle, destination, NativeMethods.acacia_zone_query2d_hits);
+    }
+
     public IReadOnlyList<ZoneContribution<T>> Contributions<T>(ZoneType<T> type, Func<T, bool>? eligibility = null)
     {
         RequireLive();

@@ -1624,4 +1624,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiZoneContributionHeader, _pad1) == 50);
     assert!(std::mem::offset_of!(FfiZoneContributionHeader, _pad2) == 51);
     assert!(std::mem::offset_of!(FfiZoneContributionHeader, _pad3) == 52);
+    assert!(std::mem::size_of::<FfiZoneHit>() == 40);
+    assert!(std::mem::offset_of!(FfiZoneHit, source) == 0);
+    assert!(std::mem::offset_of!(FfiZoneHit, profile_id) == 8);
+    assert!(std::mem::offset_of!(FfiZoneHit, factor) == 24);
+    assert!(std::mem::offset_of!(FfiZoneHit, priority) == 28);
+    assert!(std::mem::offset_of!(FfiZoneHit, is_global) == 32);
+    assert!(std::mem::offset_of!(FfiZoneHit, _pad0) == 33);
+    assert!(std::mem::offset_of!(FfiZoneHit, _pad1) == 34);
+    assert!(std::mem::offset_of!(FfiZoneHit, _pad2) == 35);
+    assert!(std::mem::offset_of!(FfiZoneHit, _pad3) == 36);
 };

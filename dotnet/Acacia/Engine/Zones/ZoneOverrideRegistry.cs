@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Zones;
@@ -56,11 +55,7 @@ public static class ZoneOverrideRegistry
         );
     }
 
-    [EditorBrowsable(EditorBrowsableState.Never)]
-    public static ZoneType<SettingBlock> Bind(string typeName) =>
-        new(BindHandle(typeName), block => block.Clone(), block => block.Clone());
-
-    private static unsafe ulong BindHandle(string name)
+    internal static unsafe ulong BindHandle(string name)
     {
         Zones.Install();
         byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
@@ -74,7 +69,7 @@ public static class ZoneOverrideRegistry
         return handle;
     }
 
-    public static IReadOnlyList<(SettingSchema Schema, ZoneResolveMode ResolveMode)> Schemas
+    internal static IReadOnlyList<(SettingSchema Schema, ZoneResolveMode ResolveMode)> Schemas
     {
         get
         {
@@ -88,7 +83,7 @@ public static class ZoneOverrideRegistry
         }
     }
 
-    public static unsafe void Unregister(string owner)
+    internal static unsafe void Unregister(string owner)
     {
         Zones.Install();
         byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(owner);

@@ -53,6 +53,8 @@ pub mod __private {
     pub use acacia_net::__private as net;
     #[cfg(feature = "script")]
     pub use acacia_script_rs::__private as script;
+    #[cfg(feature = "std")]
+    pub use acacia_zone::__private as zone;
 }
 
 /// `Acacia.Engine.Mathematics`: glam's linear-algebra types, the geometry

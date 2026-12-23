@@ -19,7 +19,7 @@ use acacia_scripting_core::StatusCode;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::ffi::access::ffi_entity;
 use acacia_scripting_core::ffi::access::write_world;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::prepare_zones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::{ZoneContribution, ZoneLayerMask, ZoneType};
 use acacia_zone::{ZoneError, ZoneErrorCode, ZoneQueryBuffer};
@@ -35,6 +35,9 @@ use glam::Vec3;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::zone_schema::{clone_binding_in_world, input, output};
 use super::zone_schema::{error, invalid, stale, status};
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub mod hits;
 
 struct ZoneBufferSlot {
     buffer: ZoneQueryBuffer,
@@ -335,7 +338,7 @@ unsafe fn write_resolved<Q: FfiZoneQueryOps>(
 pub extern "C" fn acacia_zone_prepare() -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let result = write_world(|world| {
-            Zones::prepare(world);
+            prepare_zones(world);
             Ok(())
         })
         .unwrap_or_else(|| {

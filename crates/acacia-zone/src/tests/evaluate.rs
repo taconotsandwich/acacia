@@ -91,6 +91,70 @@ fn blend_distance_fades_the_zone_out_to_its_edge() {
     assert_eq!(density_at(&mut world, Vec3::new(9.0, 0.0, 0.0)), 0.0, "beyond");
 }
 
+/// A falloff that holds most of the weight through the first half of the
+/// band, then drops away.
+fn shoulder() -> Curve<f32> {
+    Curve::from_pairs([(0.0, 1.0), (0.5, 0.75), (1.0, 0.0)])
+}
+
+#[test]
+fn a_falloff_curve_shapes_the_fade_across_the_blend_band() {
+    let mut world = world();
+    let zone = sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder()));
+    spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
+
+    assert_eq!(density_at(&mut world, Vec3::new(0.5, 0.0, 0.0)), 1.0, "inside");
+    assert_eq!(density_at(&mut world, Vec3::new(1.5, 0.0, 0.0)), 0.875, "a quarter in");
+    assert_eq!(density_at(&mut world, Vec3::new(2.0, 0.0, 0.0)), 0.75, "halfway");
+    assert_eq!(density_at(&mut world, Vec3::new(2.5, 0.0, 0.0)), 0.375);
+    assert_eq!(density_at(&mut world, Vec3::new(3.0, 0.0, 0.0)), 0.0, "blend edge");
+    assert_eq!(density_at(&mut world, Vec3::new(9.0, 0.0, 0.0)), 0.0, "beyond");
+}
+
+#[test]
+fn a_falloff_curve_is_clamped_to_the_unit_interval_and_scaled_by_weight() {
+    let mut world = world();
+    let overshoot = Curve::from_pairs([(0.0, 2.0), (0.5, -1.0), (1.0, 0.0)]);
+    let zone = Zone3D {
+        weight: 0.5,
+        ..sphere(1.0, 2.0, 1.0).with_falloff(Some(overshoot))
+    };
+    spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
+
+    assert_eq!(density_at(&mut world, Vec3::new(1.0, 0.0, 0.0)), 0.5, "surface");
+    assert_eq!(density_at(&mut world, Vec3::new(1.25, 0.0, 0.0)), 0.5, "above one");
+    assert_eq!(density_at(&mut world, Vec3::new(2.0, 0.0, 0.0)), 0.0, "below zero");
+}
+
+#[test]
+fn a_falloff_that_is_not_normalized_fades_linearly_and_fails_validation() {
+    let mut world = world();
+    let stretched = Curve::from_pairs([(0.0, 1.0), (2.0, 1.0)]);
+    let zone = sphere(1.0, 2.0, 1.0).with_falloff(Some(stretched));
+    let error = zone.validate().unwrap_err();
+    assert_eq!(error.code, crate::ZoneErrorCode::InvalidValue);
+    assert_eq!(error.field.as_deref(), Some("falloff"));
+    spawn(&mut world, zone, Some(transform(Vec3::ZERO)));
+
+    assert_eq!(density_at(&mut world, Vec3::new(2.0, 0.0, 0.0)), 0.5, "linear halfway");
+    assert!(sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder())).validate().is_ok());
+}
+
+#[test]
+fn a_hit_reports_the_factor_its_falloff_gives() {
+    let mut world = world();
+    let near = spawn(
+        &mut world,
+        sphere(1.0, 2.0, 1.0).with_falloff(Some(shoulder())),
+        Some(transform(Vec3::ZERO)),
+    );
+    prepare_zones(&mut world);
+
+    let query = query_zones_3d(&world, Vec3::new(2.0, 0.0, 0.0), ZoneLayerMask::ALL).unwrap();
+    let hits: Vec<(Entity, f32)> = query.hits().map(|hit| (hit.source, hit.factor)).collect();
+    assert_eq!(hits, [(near, 0.75)]);
+}
+
 #[test]
 fn box_blend_measures_distance_to_the_nearest_point_of_the_box() {
     let mut world = world();
@@ -198,12 +262,12 @@ fn zones_on_other_layers_are_skipped() {
         },
         None,
     );
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
 
     let at = |layers| {
-        Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::new(layers), &fog_type, base())
+        evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::new(layers), &fog_type, base())
             .unwrap()
             .density
             .value
@@ -289,11 +353,11 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
         ..fog(1.0)
     };
     set_zone(&mut world, entity, zone(ZoneShape3D::Global, profile(off)));
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
     assert!(
-        !Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &fog_type, on)
+        !evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &fog_type, on)
             .unwrap()
             .enabled
             .value
@@ -393,10 +457,10 @@ fn zones_without_the_override_a_loaded_profile_or_a_placement_are_skipped() {
 #[test]
 fn an_unregistered_override_type_cannot_be_bound() {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     let entity = world.spawn();
     world.add_component(entity, global(1.0));
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
 
     let err = world
         .resource::<ZoneOverrideRegistry>()
@@ -431,14 +495,15 @@ fn color_fields_blend_in_linear_light() {
         batch.commit().unwrap();
         binding
     };
-    let profile = ZoneProfile::new()
-        .with(
-            &binding,
-            ColorTint {
-                tint: SettingOverride::set(acacia_core::Color::WHITE),
-            },
-        )
-        .unwrap();
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(
+        &mut profile,
+        &binding,
+        ColorTint {
+            tint: SettingOverride::set(acacia_core::Color::WHITE),
+        },
+    )
+    .unwrap();
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -452,8 +517,8 @@ fn color_fields_blend_in_linear_light() {
     let base = ColorTint {
         tint: SettingOverride::inherit(acacia_core::Color::BLACK),
     };
-    Zones::prepare(&mut world);
-    let result = Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
+    prepare_zones(&mut world);
+    let result = evaluate_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();
     let expected = acacia_core::Color::from_linear(glam::Vec4::new(0.5, 0.5, 0.5, 1.0));
     assert!((result.tint.value.r - expected.r).abs() < 1e-6);
     assert!((result.tint.value.g - expected.g).abs() < 1e-6);
@@ -511,4 +576,106 @@ fn capsule_cylinder_and_hull_evaluate_and_invalid_transforms_are_omitted() {
         )),
     );
     assert_eq!(density_at(&mut world, Vec3::new(0.1, 0.1, 0.1)), 0.6);
+}
+
+#[test]
+fn the_zones_resource_queries_and_evaluates_the_committed_3d_snapshot() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        sphere(1.0, 0.0, 0.5),
+        Some(transform(Vec3::new(5.0, 0.0, 0.0))),
+    );
+    prepare_zones(&mut world);
+    let fog_type = binding::<Fog>(&world.resource::<ZoneOverrideRegistry>());
+    let zones = world.resource::<Zones>();
+    let inside = Vec3::new(5.0, 0.0, 0.0);
+
+    let query = zones.query_3d(inside, ZoneLayerMask::DEFAULT).unwrap();
+    assert_eq!(query.point(), inside);
+    assert_eq!(query.layers(), ZoneLayerMask::DEFAULT);
+    assert_eq!(query.contributions(&fog_type, None).unwrap().len(), 1);
+    assert_eq!(query, query_zones_3d(&world, inside, ZoneLayerMask::DEFAULT).unwrap());
+
+    assert_eq!(
+        zones
+            .evaluate_3d(inside, ZoneLayerMask::DEFAULT, &fog_type, base())
+            .unwrap(),
+        fog_result(0.5, Vec3::splat(0.5), true)
+    );
+    assert_eq!(
+        zones
+            .evaluate_3d(inside, ZoneLayerMask::NONE, &fog_type, base())
+            .unwrap(),
+        base()
+    );
+    assert_eq!(
+        zones
+            .evaluate_3d(Vec3::ZERO, ZoneLayerMask::ALL, &fog_type, base())
+            .unwrap(),
+        base()
+    );
+}
+
+#[test]
+fn a_query_lists_the_zones_it_hits_in_resolution_order() {
+    let mut world = world();
+    let near_zone = Zone3D {
+        priority: 2,
+        ..sphere(1.0, 2.0, 0.5)
+    };
+    let near_profile = AssetRef::new(near_zone.profile.id());
+    let near = spawn(&mut world, near_zone, Some(transform(Vec3::ZERO)));
+    let everywhere = spawn(
+        &mut world,
+        Zone3D {
+            priority: 2,
+            ..global(1.0)
+        },
+        None,
+    );
+    let low = spawn(
+        &mut world,
+        Zone3D {
+            priority: -1,
+            weight: 0.5,
+            ..global(0.25)
+        },
+        None,
+    );
+    spawn(
+        &mut world,
+        sphere(1.0, 0.0, 1.0),
+        Some(transform(Vec3::new(50.0, 0.0, 0.0))),
+    );
+    prepare_zones(&mut world);
+
+    let query = query_zones_3d(&world, Vec3::new(2.0, 0.0, 0.0), ZoneLayerMask::ALL).unwrap();
+    let hits: Vec<ZoneHit> = query.hits().collect();
+    assert_eq!(query.hits().len(), 3);
+    assert_eq!(
+        hits.iter()
+            .map(|hit| (hit.source, hit.priority, hit.is_global, hit.factor))
+            .collect::<Vec<_>>(),
+        [(low, -1, true, 0.5), (everywhere, 2, true, 1.0), (near, 2, false, 0.5)]
+    );
+    assert_eq!(hits[2].profile, near_profile);
+    assert_ne!(hits[0].profile, hits[1].profile);
+
+    let mut out = vec![hits[1]];
+    assert_eq!(query.hits_into(&mut out), 3);
+    assert_eq!(out[0], hits[1]);
+    assert_eq!(&out[1..], &hits[..]);
+
+    let shared = crate::ZoneQuery::Query3D(query.clone());
+    assert_eq!(shared.hits().len(), 3);
+    assert_eq!(shared.hits().collect::<Vec<_>>(), hits);
+    let mut shared_out = Vec::new();
+    assert_eq!(shared.hits_into(&mut shared_out), 3);
+    assert_eq!(shared_out, hits);
+
+    let outside = query_zones_3d(&world, Vec3::new(20.0, 0.0, 0.0), ZoneLayerMask::NONE).unwrap();
+    assert_eq!(outside.hits().len(), 0);
+    assert_eq!(outside.hits_into(&mut out), 0);
+    assert_eq!(out.len(), 4);
 }

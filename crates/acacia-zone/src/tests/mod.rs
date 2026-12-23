@@ -1,10 +1,15 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, AssetRef};
+use acacia_curve::Curve;
 use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::engine::Zones;
-use crate::{Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType};
+use crate::Zones;
+use crate::engine::{
+    encode_zone_profile, evaluate_zones_2d, evaluate_zones_3d, insert_zone_override, install_zones, prepare_zones,
+    query_zones_2d, query_zones_3d,
+};
+use crate::{Zone3D, ZoneHit, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType};
 use acacia_core::SettingOverride;
 
 mod asset;
@@ -56,7 +61,7 @@ fn fog(density: f32) -> Fog {
 
 fn world() -> World {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     let registry = world.resource::<ZoneOverrideRegistry>();
     let batch = registry.begin_registration("zone-tests").unwrap();
     batch.register::<Fog>().unwrap();
@@ -105,10 +110,10 @@ fn set_zone(world: &mut World, entity: Entity, zone: Zone3D) {
 }
 
 fn evaluate(world: &mut World, point: Vec3) -> Fog {
-    Zones::prepare(world);
+    prepare_zones(world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
     let fog_type = binding::<Fog>(&registry);
-    Zones::evaluate_3d(world, point, ZoneLayerMask::ALL, &fog_type, base()).unwrap()
+    evaluate_zones_3d(world, point, ZoneLayerMask::ALL, &fog_type, base()).unwrap()
 }
 
 fn density_at(world: &mut World, point: Vec3) -> f32 {
@@ -129,14 +134,20 @@ fn test_registry() -> ZoneOverrideRegistry {
 }
 
 fn profile<T: ZoneOverride>(value: T) -> ZoneProfile {
-    let registry = test_registry();
-    ZoneProfile::new().with(&binding::<T>(&registry), value).unwrap()
+    profile_of(&binding::<T>(&test_registry()), value)
+}
+
+/// A profile holding `value` as its one override, under `binding`.
+fn profile_of<T>(binding: &ZoneType<T>, value: T) -> ZoneProfile {
+    let mut profile = ZoneProfile::default();
+    insert_zone_override(&mut profile, binding, value).unwrap();
+    profile
 }
 
 fn bind_profile(world: &World, handle: &Handle<ZoneProfile>) {
     if let Some(profile) = handle.get() {
         let registry = world.resource::<ZoneOverrideRegistry>();
-        let bytes = profile.encode().unwrap();
+        let bytes = encode_zone_profile(&profile).unwrap();
         assert!(acacia_loader::engine::handle_reload_with(
             handle,
             ZoneProfile::decode_bytes(&bytes, &registry).unwrap()

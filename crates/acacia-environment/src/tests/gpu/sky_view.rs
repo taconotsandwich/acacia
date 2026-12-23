@@ -277,11 +277,11 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     use acacia_core::SettingOverride;
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
-    use acacia_zone::engine::Zones;
+    use acacia_zone::engine::{insert_zone_override, prepare_zones, query_zones_3d};
     use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
     let make = |haze| {
         let mut app = super::app(gpu);
-        acacia_zone::engine::Zones::install(&mut app.world);
+        acacia_zone::engine::install_zones(&mut app.world);
         super::sky::add_view(&mut app, gpu);
         let camera = app.world.spawn();
         app.world.insert(
@@ -310,23 +310,22 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     let expected = render_view(&mut reference, gpu).unwrap();
     let mut app = make(1.0);
     let clear = render_view(&mut app, gpu).unwrap();
+    let mut authored = ZoneProfile::default();
+    insert_zone_override(
+        &mut authored,
+        &app.world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register()
+            .unwrap(),
+        AtmosphereOverride {
+            haze: SettingOverride::set(4.0),
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&profile));
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &profile,
-        ZoneProfile::new()
-            .with(
-                &app.world
-                    .resource::<acacia_zone::ZoneOverrideRegistry>()
-                    .register()
-                    .unwrap(),
-                AtmosphereOverride {
-                    haze: SettingOverride::set(4.0),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-    ));
+    assert!(acacia_loader::engine::handle_set_loaded(&profile, authored));
     let zone = app.world.spawn();
     app.world.insert(
         zone,
@@ -347,10 +346,10 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
         .world
         .resource::<crate::environment_capture::EnvironmentCapture>()
         .count();
-    Zones::prepare(&mut app.world);
+    prepare_zones(&mut app.world);
     for layers in [1, 2, 1, 2] {
         let query = ZoneQuery::Query3D(
-            Zones::query_3d(&app.world, Vec3::new(1000.0, 100.0, 0.0), ZoneLayerMask::new(layers)).unwrap(),
+            query_zones_3d(&app.world, Vec3::new(1000.0, 100.0, 0.0), ZoneLayerMask::new(layers)).unwrap(),
         );
         app.world.insert_resource(CurrentRenderZones { query, anchor: None });
         let actual = render_view(&mut app, gpu).unwrap();

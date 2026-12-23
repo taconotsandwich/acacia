@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Zones;
 using Xunit;
 
@@ -95,6 +96,8 @@ public class Zone2DTests
                 "acacia_zone2d_get",
                 "acacia_zone2d_get_points",
                 "acacia_zone2d_set",
+                "acacia_zone2d_get_falloff",
+                "acacia_zone2d_set_falloff",
                 "acacia_error_get_last",
                 "acacia_error_clear"
             )
@@ -105,5 +108,26 @@ public class Zone2DTests
 
         Assert.Throws<InvalidOperationException>(() => zone.Weight);
         Assert.Throws<InvalidOperationException>(() => zone.Weight = 0.5f);
+        Assert.Throws<InvalidOperationException>(() => zone.Falloff);
+        Assert.Throws<InvalidOperationException>(() => zone.Falloff = null);
+    }
+
+    [Fact]
+    public void Falloff_RejectsCurvesNotNormalizedOverTheUnitIntervalBeforeNativeCall()
+    {
+        var zone = new Zone2D(TestEntity(694));
+        Curve<float>[] invalid =
+        [
+            Curve<float>.FromPairs([(0f, 1f), (2f, 0f)]),
+            Curve<float>.FromPairs([(0.25f, 1f), (1f, 0f)]),
+            Curve<float>.Constant(1f),
+        ];
+        foreach (Curve<float> falloff in invalid)
+        {
+            var err = Assert.Throws<ZoneError>(() => zone.Falloff = falloff);
+            Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
+            Assert.Equal(nameof(Zone2D), err.TypeName);
+            Assert.Equal("falloff", err.Field);
+        }
     }
 }

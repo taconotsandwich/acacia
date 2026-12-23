@@ -7,7 +7,7 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 
 use super::*;
-use crate::engine::Zones;
+use crate::engine::{install_zones, prepare_zones, query_zones_3d};
 use crate::{ZoneDimension, ZoneErrorCode, ZoneQuery, ZoneQueryBuffer};
 use acacia_core::{SettingOverride, SettingValue};
 
@@ -57,61 +57,83 @@ fn zone_layer_mask_names_and_masks_follow_domain_2() {
     names.set(1, "Environment");
     names.set(4, "Audio");
     world.insert_resource(names);
+    install_zones(&mut world);
+    let zones = world.resource::<Zones>();
 
     assert_eq!(ZoneLayerMask::NONE.value(), 0);
     assert_eq!(ZoneLayerMask::ALL.value(), u32::MAX);
     assert_eq!(ZoneLayerMask::DEFAULT.value(), 1);
-    assert_eq!(crate::engine::zone_layer_name_to_layer(&world, "Default").unwrap(), 0);
-    assert_eq!(
-        crate::engine::zone_layer_name_to_layer(&world, "Environment").unwrap(),
-        1
-    );
-    assert_eq!(crate::engine::zone_layer_name_to_layer(&world, "Missing").unwrap(), -1);
-    assert!(crate::engine::zone_layer_name_to_layer(&world, " ").is_err());
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Default").unwrap(), 0);
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Environment").unwrap(), 1);
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Missing").unwrap(), -1);
+    assert!(ZoneLayerMask::name_to_layer(&zones, " ").is_err());
 
     assert_eq!(
-        crate::engine::zone_layer_to_name(&world, 4).unwrap().as_deref(),
+        ZoneLayerMask::layer_to_name(&zones, 4).unwrap().as_deref(),
         Some("Audio")
     );
-    assert_eq!(crate::engine::zone_layer_to_name(&world, 9).unwrap(), None);
-    assert!(crate::engine::zone_layer_to_name(&world, -1).is_err());
-    assert!(crate::engine::zone_layer_to_name(&world, 32).is_err());
+    assert_eq!(ZoneLayerMask::layer_to_name(&zones, 9).unwrap(), None);
+    assert!(ZoneLayerMask::layer_to_name(&zones, -1).is_err());
+    assert!(ZoneLayerMask::layer_to_name(&zones, 32).is_err());
 
     assert_eq!(ZoneLayerMask::get_mask(3).unwrap().value(), 8);
     assert!(ZoneLayerMask::get_mask(-1).is_err());
     assert!(ZoneLayerMask::get_mask(32).is_err());
 
-    let mask = crate::engine::zone_layer_names_to_mask(&world, &["Default", "Audio"]).unwrap();
+    let mask = ZoneLayerMask::names_to_mask(&zones, ["Default", "Audio"]).unwrap();
     assert_eq!(u32::from(mask), 0b10001);
-    assert!(crate::engine::zone_layer_names_to_mask(&world, &["Unknown"]).is_err());
+    assert!(ZoneLayerMask::names_to_mask(&zones, ["Unknown"]).is_err());
+}
+
+#[test]
+fn zone_layer_names_follow_the_settings_from_the_next_prepare() {
+    let mut world = World::new();
+    install_zones(&mut world);
+    assert_eq!(
+        ZoneLayerMask::name_to_layer(&world.resource::<Zones>(), "Water").unwrap(),
+        -1
+    );
+
+    let mut names = acacia_ecs::layers::ZoneLayerNames::default();
+    names.set(7, "Water");
+    world.insert_resource(names);
+    assert_eq!(
+        ZoneLayerMask::name_to_layer(&world.resource::<Zones>(), "Water").unwrap(),
+        -1
+    );
+    prepare_zones(&mut world);
+    let zones = world.resource::<Zones>();
+    assert_eq!(ZoneLayerMask::name_to_layer(&zones, "Water").unwrap(), 7);
+    assert_eq!(
+        ZoneLayerMask::layer_to_name(&zones, 7).unwrap().as_deref(),
+        Some("Water")
+    );
 }
 
 #[test]
 fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     let (mut world, mix) = normalized_world();
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let rev0 = crate::engine::snapshot_3d(&world).revision();
 
     // No mutations -> no-op prepare.
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     assert_eq!(crate::engine::snapshot_3d(&world).revision(), rev0);
 
-    let p1 = ZoneProfile::new()
-        .with(
-            &mix,
-            AudioMix {
-                wet: SettingOverride::set(0.4),
-                bus: SettingOverride::set(2),
-                tint: SettingOverride::set(Color::WHITE),
-            },
-        )
-        .unwrap();
+    let p1 = profile_of(
+        &mix,
+        AudioMix {
+            wet: SettingOverride::set(0.4),
+            bus: SettingOverride::set(2),
+            tint: SettingOverride::set(Color::WHITE),
+        },
+    );
     let id = AssetId::new();
     world.insert_resource(AssetServer::new());
-    Zones::install(&mut world);
+    install_zones(&mut world);
     let handle = world
         .resource::<AssetServer>()
-        .load_from_bytes::<ZoneProfile>(id, &p1.encode().unwrap());
+        .load_from_bytes::<ZoneProfile>(id, &encode_zone_profile(&p1).unwrap());
 
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
@@ -136,7 +158,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     );
     world.propagate_transforms_3d();
 
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let snap1 = crate::engine::snapshot_3d(&world);
     let rev1 = snap1.revision();
     assert!(rev1 > rev0);
@@ -153,7 +175,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     );
 
     // Repeating prepare does not bump revision.
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     assert_eq!(crate::engine::snapshot_3d(&world).revision(), rev1);
 
     // Ancestor movement + propagation invalidates snapshot.
@@ -162,7 +184,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
         .unwrap()
         .set_local_position(Vec3::new(100.0, 0.0, 0.0));
     world.propagate_transforms_3d();
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let snap2 = crate::engine::snapshot_3d(&world);
     assert!(snap2.revision() > rev1);
     assert_eq!(
@@ -188,21 +210,19 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     );
 
     // Asset reload invalidates snapshot even with no ECS edits.
-    let p2 = ZoneProfile::new()
-        .with(
-            &mix,
-            AudioMix {
-                wet: SettingOverride::set(0.8),
-                bus: SettingOverride::set(7),
-                tint: SettingOverride::set(Color::BLACK),
-            },
-        )
-        .unwrap();
+    let p2 = profile_of(
+        &mix,
+        AudioMix {
+            wet: SettingOverride::set(0.8),
+            bus: SettingOverride::set(7),
+            tint: SettingOverride::set(Color::BLACK),
+        },
+    );
     world
         .resource::<AssetServer>()
-        .perform_reload(id, &p2.encode().unwrap())
+        .perform_reload(id, &encode_zone_profile(&p2).unwrap())
         .unwrap();
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let snap3 = crate::engine::snapshot_3d(&world);
     assert!(snap3.revision() > snap2.revision());
     assert_eq!(
@@ -218,7 +238,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
 
     // Profile unload/missing keeps geometry in snapshot with 0 override blocks.
     assert!(acacia_loader::engine::handle_set_missing(&handle));
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let snap4 = crate::engine::snapshot_3d(&world);
     assert!(snap4.revision() > snap3.revision());
     assert_eq!(snap4.zone_count(), 1);
@@ -250,7 +270,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
 fn stale_bindings_and_schema_conflicts_fail_loudly() {
     let (mut world, mix) = normalized_world();
     let e = world.spawn();
-    let profile = ZoneProfile::new().with(&mix, AudioMix::default()).unwrap();
+    let profile = profile_of(&mix, AudioMix::default());
     set_zone(
         &mut world,
         e,
@@ -260,8 +280,8 @@ fn stale_bindings_and_schema_conflicts_fail_loudly() {
             ..Zone3D::default()
         },
     );
-    Zones::prepare(&mut world);
-    let query = Zones::query_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL).unwrap();
+    prepare_zones(&mut world);
+    let query = query_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL).unwrap();
     // Advancing registry epoch (even re-registering the same schema) stales old bindings.
     let reg = world.resource::<ZoneOverrideRegistry>().clone();
     let batch = reg.begin_registration("norm-tests").unwrap();
@@ -304,7 +324,7 @@ fn stale_bindings_and_schema_conflicts_fail_loudly() {
 #[test]
 fn query_buffer_enforces_capacity_and_never_reallocates() {
     let (mut world, mix) = normalized_world();
-    let profile = loaded(ZoneProfile::new().with(&mix, AudioMix::default()).unwrap());
+    let profile = loaded(profile_of(&mix, AudioMix::default()));
     for _ in 0..3 {
         let e = world.spawn();
         set_zone(
@@ -317,7 +337,7 @@ fn query_buffer_enforces_capacity_and_never_reallocates() {
             },
         );
     }
-    Zones::prepare(&mut world);
+    prepare_zones(&mut world);
     let snap = crate::engine::snapshot_3d(&world);
 
     let mut small = ZoneQueryBuffer::new(2);
@@ -340,7 +360,7 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
 
     let spawn_mix = |w: &mut World, priority: i32, weight: f32, value: AudioMix| {
         let e = w.spawn();
-        let p = ZoneProfile::new().with(&mix, value).unwrap();
+        let p = profile_of(&mix, value);
         set_zone(
             w,
             e,
@@ -400,8 +420,8 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
     );
     assert!(low1 < low2);
 
-    Zones::prepare(&mut world);
-    let query = Zones::query_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL).unwrap();
+    prepare_zones(&mut world);
+    let query = query_zones_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL).unwrap();
     let pred = |v: &AudioMix| v.bus.value != 99;
     let contributions = query.contributions(&mix, Some(&pred)).unwrap();
     assert_eq!(contributions.len(), 3);
@@ -426,16 +446,14 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
     // Also test exact 0.5 Step tie between base and single source (source wins).
     let (mut world2, mix2) = normalized_world();
     let e = world2.spawn();
-    let p = ZoneProfile::new()
-        .with(
-            &mix2,
-            AudioMix {
-                wet: SettingOverride::set(1.0),
-                bus: SettingOverride::set(42),
-                tint: SettingOverride::set(Color::WHITE),
-            },
-        )
-        .unwrap();
+    let p = profile_of(
+        &mix2,
+        AudioMix {
+            wet: SettingOverride::set(1.0),
+            bus: SettingOverride::set(42),
+            tint: SettingOverride::set(Color::WHITE),
+        },
+    );
     set_zone(
         &mut world2,
         e,
@@ -446,8 +464,8 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
             ..Zone3D::default()
         },
     );
-    Zones::prepare(&mut world2);
-    let q2 = ZoneQuery::Query3D(Zones::query_3d(&world2, Vec3::ZERO, ZoneLayerMask::ALL).unwrap());
+    prepare_zones(&mut world2);
+    let q2 = ZoneQuery::Query3D(query_zones_3d(&world2, Vec3::ZERO, ZoneLayerMask::ALL).unwrap());
     assert_eq!(q2.dimension(), ZoneDimension::ThreeD);
     let dyn_mix = reg.bind(&AudioMix::schema().type_name);
     assert!(dyn_mix.is_ok());
@@ -473,18 +491,14 @@ fn defensive_preparation_clamps_negative_blend_and_omits_nonfinite_with_diagnost
     let subscriber = tracing_subscriber::registry().with(WarningSink(logs.clone()));
     tracing::subscriber::with_default(subscriber, || {
         let (mut world, mix) = normalized_world();
-        let profile = loaded(
-            ZoneProfile::new()
-                .with(
-                    &mix,
-                    AudioMix {
-                        wet: SettingOverride::set(1.0),
-                        bus: SettingOverride::set(5),
-                        tint: SettingOverride::set(Color::WHITE),
-                    },
-                )
-                .unwrap(),
-        );
+        let profile = loaded(profile_of(
+            &mix,
+            AudioMix {
+                wet: SettingOverride::set(1.0),
+                bus: SettingOverride::set(5),
+                tint: SettingOverride::set(Color::WHITE),
+            },
+        ));
         let bad_weight = world.spawn();
         set_zone(
             &mut world,
@@ -509,7 +523,7 @@ fn defensive_preparation_clamps_negative_blend_and_omits_nonfinite_with_diagnost
             },
         );
         world.add_component(clamped_neg_blend, transform(Vec3::ZERO));
-        Zones::prepare(&mut world);
+        prepare_zones(&mut world);
         let snap = crate::engine::snapshot_3d(&world);
         assert_eq!(snap.zone_count(), 1);
         // Inside sphere -> clamped weight 1.0 applies; just outside -> negative blend treated as hard edge 0!

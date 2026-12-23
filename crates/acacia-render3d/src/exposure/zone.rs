@@ -3,7 +3,7 @@
 use acacia_core::Entity;
 use acacia_core::SettingOverride;
 use acacia_ecs::{World, WorldTransform3D};
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::query_zones_3d;
 
 use super::ExposureSettings;
 use crate::camera3d::Camera3D;
@@ -79,7 +79,7 @@ pub fn camera_3d_zone_query(
     if let Some(anchor) = camera.zone_anchor {
         if let Some(anchor_tx) = world.query_one::<&WorldTransform3D, acacia_ecs::Active, ()>(anchor) {
             let pos = anchor_tx.get().position();
-            match Zones::query_3d(world, pos, layers) {
+            match query_zones_3d(world, pos, layers) {
                 Ok(query) => return (Some(acacia_zone::ZoneQuery::Query3D(query)), Some(anchor)),
                 Err(err) => {
                     tracing::warn!(
@@ -109,7 +109,7 @@ pub fn camera_3d_zone_query(
     let Some(pos) = camera_pos else {
         return (None, None);
     };
-    match Zones::query_3d(world, pos, layers) {
+    match query_zones_3d(world, pos, layers) {
         Ok(query) => (Some(acacia_zone::ZoneQuery::Query3D(query)), None),
         Err(err) => {
             tracing::warn!(

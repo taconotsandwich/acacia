@@ -9,13 +9,13 @@ use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
-use acacia_zone::engine::Zones;
+use acacia_zone::engine::{encode_zone_profile, install_zones};
 use glam::Vec2;
 use std::ptr::{null, null_mut};
 
 fn zone_world() -> World {
     let mut world = World::new();
-    Zones::install(&mut world);
+    install_zones(&mut world);
     world
 }
 
@@ -273,9 +273,9 @@ fn missing_component_and_null_pointers_are_reported() {
 fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
     let mut world = zone_world();
     world.insert_resource(AssetServer::new());
-    Zones::install(&mut world);
+    install_zones(&mut world);
     let next_id = AssetId::new();
-    let empty = ZoneProfile::new().encode().unwrap();
+    let empty = encode_zone_profile(&ZoneProfile::default()).unwrap();
     let loaded = world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(next_id, &empty);
@@ -306,5 +306,76 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
         })
         .unwrap();
         assert_eq!(cleared, AssetState::NotLoaded);
+    });
+}
+
+fn falloff_keys(entity: FfiEntity) -> (StatusCode, Vec<FfiCurveKey>, [u8; 3]) {
+    let (mut count, mut sampling) = (0_u32, [0_u8; 3]);
+    let [interpolation, pre, post] = &mut sampling;
+    // SAFETY: a null output with no capacity only asks for the count.
+    let status = unsafe {
+        acacia_zone2d_get_falloff(
+            entity,
+            null_mut(),
+            0,
+            Out::from(&mut count),
+            Out::from(&mut *interpolation),
+            Out::from(&mut *pre),
+            Out::from(&mut *post),
+        )
+    };
+    if count == 0 {
+        return (status, Vec::new(), sampling);
+    }
+    let mut keys = vec![FfiCurveKey::default(); count as usize];
+    // SAFETY: `keys` holds `count` writable keys.
+    let status = unsafe {
+        acacia_zone2d_get_falloff(
+            entity,
+            keys.as_mut_ptr(),
+            count,
+            Out::from(&mut count),
+            Out::from(interpolation),
+            Out::from(pre),
+            Out::from(post),
+        )
+    };
+    (status, keys, sampling)
+}
+
+#[test]
+fn a_2d_zone_falloff_round_trips_as_curve_keys_and_rejects_curves_that_are_not_normalized() {
+    let mut world = zone_world();
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
+        assert_eq!(falloff_keys(entity), (StatusCode::Ok, Vec::new(), [0; 3]));
+
+        let key = |time: f32, value: f32, tangent: f32| {
+            let mut key = FfiCurveKey {
+                time,
+                flags: 0b11,
+                ..FfiCurveKey::default()
+            };
+            key.value.x = value;
+            key.in_tangent.x = tangent;
+            key.out_tangent.x = tangent;
+            key
+        };
+        let hermite = [key(0.0, 1.0, -0.5), key(1.0, 0.0, -2.0)];
+        // SAFETY: slice pointer and length come from the same live slice.
+        let status = unsafe { acacia_zone2d_set_falloff(entity, hermite.as_ptr(), 2, 3, 2, 0) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(falloff_keys(entity), (StatusCode::Ok, hermite.to_vec(), [3, 2, 0]));
+
+        let stretched = [key(0.0, 1.0, 0.0), key(2.0, 0.0, 0.0)];
+        // SAFETY: as above.
+        let status = unsafe { acacia_zone2d_set_falloff(entity, stretched.as_ptr(), 2, 3, 0, 0) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(falloff_keys(entity), (StatusCode::Ok, hermite.to_vec(), [3, 2, 0]));
+
+        // SAFETY: no keys clears the curve.
+        let status = unsafe { acacia_zone2d_set_falloff(entity, null(), 0, 0, 0, 0) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(falloff_keys(entity).1, Vec::new());
     });
 }
