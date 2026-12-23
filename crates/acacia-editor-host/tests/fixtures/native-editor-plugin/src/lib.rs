@@ -6,7 +6,33 @@
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-use acacia::plugin::{export_plugin, EditorService, PluginHost, EDITOR_SERVICE, EDITOR_SERVICE_VERSION, PLUGIN_OK};
+use acacia::plugin::{export_plugin, PluginHost, PLUGIN_OK};
+
+/// `ACACIA_EDITOR_SERVICE` from `acacia_plugin.h`. The editor service is a C
+/// table a plugin binds from the header, as a C or C++ plugin does; the Rust
+/// facade offers the typed `acacia::editor` API instead.
+const EDITOR_SERVICE: &CStr = c"acacia.editor";
+const EDITOR_SERVICE_VERSION: u32 = 0;
+
+/// `acacia_editor_event_fn` from `acacia_plugin.h`.
+pub type EditorEventFn = unsafe extern "C" fn(event_json: *const c_char, user: *mut c_void);
+
+/// `acacia_editor_command_fn` from `acacia_plugin.h`.
+pub type EditorCommandFn = unsafe extern "C" fn(user: *mut c_void);
+
+/// `acacia_editor_service` from `acacia_plugin.h`.
+#[repr(C)]
+pub struct EditorService {
+    pub subscribe: unsafe extern "C" fn(kind: *const c_char, callback: Option<EditorEventFn>, user: *mut c_void) -> i32,
+    pub add_command: unsafe extern "C" fn(
+        id: *const c_char,
+        menu_path: *const c_char,
+        run: Option<EditorCommandFn>,
+        user: *mut c_void,
+    ) -> i32,
+    pub call:
+        unsafe extern "C" fn(api: *const c_char, arguments_json: *const c_char, out_json: *mut *const c_char) -> i32,
+}
 
 /// The test's `acacia.test_probe` service.
 #[repr(C)]

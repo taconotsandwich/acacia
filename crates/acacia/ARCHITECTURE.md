@@ -37,7 +37,7 @@ Package: none. Zone: runtime.
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks, `AssetHandle`, ...) with `script`;
   `test_harness`: `ScriptHarness`, the world a game's tests drive its scripts in, with `test-harness`.
 - Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s `export_plugin!`,
-  `PluginHost`, the editor service and, with `editor-assets`, `#[asset_importer]` over the native importer ABI). The
+  `PluginHost` and, with `editor-assets`, `#[asset_importer]` over the native importer ABI). The
   curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as C# keeps them in
   `Acacia.Engine.Curves`.
 - `mathematics`: the `acacia-core` bounds, `Color`, `Color32`, `Frustum`, `Plane` and `Ray`, all of `glam` and
