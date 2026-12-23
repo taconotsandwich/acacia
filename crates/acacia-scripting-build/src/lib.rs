@@ -2,7 +2,6 @@ mod acacia_sdk;
 mod dotnet_output;
 mod dotnet_sdk;
 pub mod macos;
-pub mod manifest;
 pub mod nativeaot;
 pub mod script_test_assembly;
 
@@ -17,7 +16,6 @@ pub use dotnet_sdk::{
     DotnetSdk, DotnetSdkControl, DotnetSdkError, SDK_MANIFEST_SCHEMA, ensure_pinned_dotnet_sdk, find_pinned_dotnet_sdk,
     pinned_dotnet_version, pinned_global_json,
 };
-pub use manifest::CSharpManifest;
 pub use nativeaot::{NativeAotBuilder, NativeAotError};
 
 mod runtime_config;

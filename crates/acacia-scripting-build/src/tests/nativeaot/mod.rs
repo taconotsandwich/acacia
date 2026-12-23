@@ -80,32 +80,16 @@ fn builder_configuration() {
 }
 
 #[test]
-fn build_incremental_skips_when_not_stale() {
-    let tmp = tempfile::tempdir().unwrap();
-    let project_dir = tmp.path();
-
-    let manifest = CSharpManifest::new(project_dir);
-    manifest.save().unwrap();
-
-    let expected_output = project_dir.join("out");
-    let builder = NativeAotBuilder::new(project_dir, project_dir, "").output_dir(&expected_output);
-
-    let result = builder.build_incremental().unwrap();
-    assert_eq!(result, expected_output);
-}
-
-#[test]
-fn canceled_incremental_build_does_not_report_a_cached_success() {
+fn a_build_past_its_deadline_stops_before_it_reads_the_project() {
     let directory = tempfile::tempdir().unwrap();
-    CSharpManifest::new(directory.path()).save().unwrap();
-    let result = NativeAotBuilder::new(directory.path(), directory.path(), "")
+    let result = NativeAotBuilder::new(directory.path().join("Missing.csproj"), directory.path(), "")
         .control(DotnetSdkControl {
             deadline: Some(std::time::Instant::now()),
             cancellation: None,
         })
-        .build_incremental();
+        .build();
     let Err(NativeAotError::DotnetSdk(DotnetSdkError::Process(error))) = result else {
-        panic!("expired budget reported a cached success: {result:?}");
+        panic!("a build past its deadline went on: {result:?}");
     };
     assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
 }

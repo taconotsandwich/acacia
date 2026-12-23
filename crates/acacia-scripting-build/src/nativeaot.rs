@@ -2,7 +2,6 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
-use crate::manifest::CSharpManifest;
 use crate::{
     DotnetOutputError, DotnetSdk, DotnetSdkControl, DotnetSdkError, EngineBuildSettings, WHOLE_ENGINE,
     ensure_pinned_dotnet_sdk, lock_engine_output_root, msbuild_property_arg,
@@ -132,20 +131,6 @@ impl NativeAotBuilder {
         // NuGet rejects verbatim Windows project paths. Keep canonical paths
         // in ordinary form whenever they can name the same file.
         dunce::canonicalize(&self.project_path)
-    }
-
-    /// Build only if source files have changed since the last build.
-    ///
-    /// Returns the cached output path immediately when nothing has changed.
-    pub fn build_incremental(&self) -> Result<PathBuf, NativeAotError> {
-        self.control.check()?;
-        let manifest = CSharpManifest::new(&self.project_path);
-        if !manifest.is_stale().unwrap_or(true) {
-            return Ok(self.output_dir.clone());
-        }
-        let result = self.build()?;
-        manifest.save().ok();
-        Ok(result)
     }
 
     /// Run `dotnet publish` with NativeAOT and return the path to the output shared library.
