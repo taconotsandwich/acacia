@@ -11,12 +11,11 @@ Package: none. Zone: tooling.
 - Owns `ProjectImportService`, the entry for one project, target and host
   role: it starts the importers, runs import batches in transactions and
   commits import store generations.
-- Owns planning and execution (discovery, analysis, source claims,
-  dependency order, freshness, the shared action cache, publication), both
-  halves of the import worker (the coordinator's process pool and the
-  `acacia-import-worker` binary, whose runtime registers built-in, native
-  and managed importers) and asset hot reload for editor and development
-  apps.
+- Owns planning and execution (discovery, analysis, source claims, dependency
+  order, freshness, the shared action cache, publication), both halves of the
+  import worker (the coordinator's process pool and the `acacia-import-worker`
+  binary, whose runtime registers built-in, native and managed importers) and
+  asset hot reload for editor and development apps.
 - Owns the authoring component registry: the node component descriptors of
   every engine package it is compiled with, each attributed to its owning
   package; the node importer and `acacia-build` resolve authored component
@@ -28,7 +27,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl` (its flag cancels worker starts and requests and an `import_all_report` batch), `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`, `FailedLoadRetry`; `WorkerInitialization` (`project_catalog`: engine packages, native importer artifacts built for the service's `RuntimeRole`, which must be the runtime role of the target's import role, script crates under the assets); incremental editor target preparation (`prepare_editor_target`), importer reload, cache settings, failed load retry, batch progress |
+| `project_service`, `managed_importer_pin` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl` (its flag cancels worker starts and requests and an `import_all_report` batch), `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`, `FailedLoadRetry`; `WorkerInitialization` (`project_catalog`: engine packages, native importer artifacts built for the service's `RuntimeRole`, which must be the runtime role of the target's import role, script crates under the assets); incremental editor target preparation (`prepare_editor_target`), importer reload, cache settings, failed load retry, batch progress; `pin_managed_importers`, the `ManagedImporterRuntime` the editor and the player build hand a service, each assembly their script build's list names pinned to the digest of its bytes |
 | `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, stale cache retry (`retry`), resolution, publication, Stage 2 project shader/material compilation (`project_materials`) and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `ProjectMaterialCompileReport`, `CompiledAssetDiagnostic`, `RetriedImport`, `ImportBatchProgress`, `RegistryValidationMode` |
 | `registry`, `evaluation`, `action_cache` | `ImporterRegistry`, the first worker's catalog and the supervisor behind `analyze` and `execute`; `ImportEvaluation`, whether a recorded action is current; `ActionCacheTransport`, `HttpActionCacheTransport`, `ActionCacheStats` |
 | `worker` | Coordinator: `WorkerSupervisor` (`client`), `WorkerProcess` and its protocol driver (`process`), `WorkerPoolConfig`, executable lookup, failures. Worker: `runtime`, `capabilities`, `builtins`; `src/bin/acacia-import-worker.rs` is the worker binary (`import-worker`), initialized with stderr `init_process_logging` (`warn`) |
@@ -132,7 +131,8 @@ Commit writes one generation and morph bindings.
 
 - `src/tests/` covers planning, claims, batch graphs, progress, scheduling, cache
   and retry, state, Stage 2, worker lifecycle, catalog scoping, service, failed
-  loads, built-in importers, the authoring registry, watcher and rename detection.
+  loads, built-in importers, managed importer pins, the authoring registry,
+  watcher and rename detection.
 - `tests/integration/` runs `acacia-import-worker` end-to-end: worker
   contracts, package importers (`import_*`), `tests/fixtures/import_model_parity/`
   and the game importer plugin `tests/fixtures/native-importer-workflow/`,
@@ -147,4 +147,4 @@ Commit writes one generation and morph bindings.
 - `ProjectImportService::open`, `open_editor`, `prepare_editor_target`,
   `retry_failed_load`, `collect_project_material_inputs` (`shader-compiler`),
   `root_compiled_asset_diagnostics`, `run_import_worker_stdio`,
-  `authoring_components` and `AssetWatcherPlugin`.
+  `authoring_components`, `pin_managed_importers` and `AssetWatcherPlugin`.
