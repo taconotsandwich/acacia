@@ -149,3 +149,153 @@ fn packing_a_source_that_is_neither_a_checkout_nor_stamped_names_its_missing_sta
     );
     assert!(!dir.path().join("target").exists());
 }
+
+/// A zip archive of stored entries that were all written at `dos_time`.
+fn stored_zip(dos_time: u16, entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let crc32 = |bytes: &[u8]| {
+        !bytes.iter().fold(!0_u32, |crc, &byte| {
+            (0..8).fold(crc ^ u32::from(byte), |crc, _| {
+                (crc >> 1) ^ (0xedb8_8320 & (0_u32.wrapping_sub(crc & 1)))
+            })
+        })
+    };
+    let (mut archive, mut directory) = (Vec::new(), Vec::new());
+    for (name, content) in entries {
+        let mut fields = Vec::new();
+        for field in [20, 0, 0, dos_time, 0x21] {
+            fields.extend_from_slice(&u16::to_le_bytes(field));
+        }
+        for field in [crc32(content), content.len() as u32, content.len() as u32] {
+            fields.extend_from_slice(&field.to_le_bytes());
+        }
+        fields.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        fields.extend_from_slice(&[0; 2]);
+        directory.extend_from_slice(b"PK\x01\x02\x14\x00");
+        directory.extend_from_slice(&fields);
+        directory.extend_from_slice(&[0; 10]);
+        directory.extend_from_slice(&(archive.len() as u32).to_le_bytes());
+        directory.extend_from_slice(name.as_bytes());
+        archive.extend_from_slice(b"PK\x03\x04");
+        archive.extend_from_slice(&fields);
+        archive.extend_from_slice(name.as_bytes());
+        archive.extend_from_slice(content);
+    }
+    let count = (entries.len() as u16).to_le_bytes();
+    let offset = archive.len() as u32;
+    archive.extend_from_slice(&directory);
+    archive.extend_from_slice(b"PK\x05\x06\0\0\0\0");
+    archive.extend_from_slice(&count);
+    archive.extend_from_slice(&count);
+    archive.extend_from_slice(&(directory.len() as u32).to_le_bytes());
+    archive.extend_from_slice(&offset.to_le_bytes());
+    archive.extend_from_slice(&[0; 2]);
+    archive
+}
+
+#[test]
+fn packages_are_compared_by_their_entries() {
+    let packed = stored_zip(0, &[("sdk/Sdk.props", b"props"), ("tools/weaver", b"weaver")]);
+    for (name, published, same) in [
+        ("equal bytes", Some(packed.clone()), true),
+        (
+            "other entry times",
+            Some(stored_zip(
+                1,
+                &[("sdk/Sdk.props", b"props"), ("tools/weaver", b"weaver")],
+            )),
+            true,
+        ),
+        (
+            "other content",
+            Some(stored_zip(
+                0,
+                &[("sdk/Sdk.props", b"props"), ("tools/weaver", b"reaver")],
+            )),
+            false,
+        ),
+        (
+            "other name",
+            Some(stored_zip(
+                0,
+                &[("sdk/Sdk.props", b"props"), ("tools/reaver", b"weaver")],
+            )),
+            false,
+        ),
+        (
+            "fewer entries",
+            Some(stored_zip(0, &[("sdk/Sdk.props", b"props")])),
+            false,
+        ),
+        ("torn", Some(packed[..packed.len() / 2].to_vec()), false),
+        ("missing", None, false),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let packed_path = dir.path().join("packed.nupkg");
+        let published_path = dir.path().join("published.nupkg");
+        std::fs::write(&packed_path, &packed).unwrap();
+        if let Some(published) = published {
+            std::fs::write(&published_path, published).unwrap();
+        }
+        let scratch = dir.path().join("scratch");
+        assert_eq!(
+            hold_the_same_entries(&packed_path, &published_path, &scratch, &Default::default()),
+            same,
+            "{name}"
+        );
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.nupkg");
+    assert!(!hold_the_same_entries(
+        &missing,
+        &missing,
+        dir.path(),
+        &Default::default()
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn packing_replaces_the_feed_package_only_when_its_entries_differ() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("dotnet/Acacia/Sdk/Acacia.Sdk.csproj");
+    std::fs::create_dir_all(project.parent().unwrap()).unwrap();
+    std::fs::create_dir(dir.path().join(".git")).unwrap();
+    std::fs::write(&project, b"<Project />").unwrap();
+    let sdk = test_sdk(dir.path());
+    std::fs::create_dir_all(sdk.root()).unwrap();
+    let script = "#!/bin/sh\nwhile [ \"$1\" != -o ]; do shift; done\n\
+                  [ ! -f next.nupkg ] || cp next.nupkg \"$2/Acacia.Sdk.0.1.0.nupkg\"\n";
+    let program = dir.path().join("dotnet-root/dotnet");
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let feed = dir.path().join("target/dotnet/nuget");
+    let staging = dir.path().join("target/dotnet/nuget-staging");
+    let published = feed.join("Acacia.Sdk.0.1.0.nupkg");
+    let pack = |package: &[u8]| {
+        std::fs::write(dir.path().join("next.nupkg"), package).unwrap();
+        pack_workspace_acacia_sdk(&sdk, dir.path(), "0.1.0", &Default::default())
+    };
+
+    let first = stored_zip(0, &[("sdk/Sdk.props", b"first")]);
+    std::fs::create_dir_all(&staging).unwrap();
+    std::fs::write(staging.join("left-over"), b"").unwrap();
+    assert_eq!(pack(&first).unwrap(), feed);
+    assert_eq!(std::fs::read(&published).unwrap(), first);
+    assert!(!staging.exists());
+
+    pack(&stored_zip(1, &[("sdk/Sdk.props", b"first")])).unwrap();
+    assert_eq!(std::fs::read(&published).unwrap(), first);
+    assert!(!staging.exists());
+
+    let second = stored_zip(1, &[("sdk/Sdk.props", b"second")]);
+    pack(&second).unwrap();
+    assert_eq!(std::fs::read(&published).unwrap(), second);
+
+    std::fs::remove_file(dir.path().join("next.nupkg")).unwrap();
+    let error = pack_workspace_acacia_sdk(&sdk, dir.path(), "0.1.0", &Default::default()).unwrap_err();
+    assert!(matches!(&error, DotnetSdkError::InvalidInstall(reason) if reason.contains("did not produce")));
+    assert_eq!(std::fs::read(&published).unwrap(), second);
+}

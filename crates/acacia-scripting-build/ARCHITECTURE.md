@@ -113,8 +113,9 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
    NativeAOT publish and its source generator build included, holds that root's
    `.lock`. `Directory.Build.props` refuses an engine build without a root.
    Packing `Acacia.Sdk` stays checkout-only: `ensure_acacia_sdk_source` answers
-   the bundle's feed in an install; the `acacia-build` binary builds against
-   `acacia_paths::engine_source_root`.
+   the bundle's feed in an install. The feed keeps its package when a pack holds
+   the same entries, since the package's bytes name the private SDK home. The
+   `acacia-build` binary builds against `acacia_paths::engine_source_root`.
 
 ## Dependencies
 
@@ -132,8 +133,8 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
 
 - `src/tests/dotnet_sdk/` runs against local fixtures (manifest hosts,
   cache reuse, identities, hostfxr, version checks, workload,
-  cancellation); `src/tests/acacia_sdk/` tests SDK feed lookup and private
-  NuGet config; `src/tests/dotnet_output/`, `nativeaot/`, `manifest/`,
+  cancellation); `src/tests/acacia_sdk/` tests SDK feed lookup, packing and
+  private NuGet config; `src/tests/dotnet_output/`, `nativeaot/`, `manifest/`,
   `macos/`, `tests/integration/acacia_build_bin.rs`.
 - `tests/integration/nativeaot_engine.rs`: `engine_publishes_through_nativeaot`
   (ignored; run by `quality.nativeaot-link` by exact name).

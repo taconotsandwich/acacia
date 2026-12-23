@@ -14,6 +14,8 @@ mod assets;
 mod audio_toolchain;
 #[path = "build/authoring_registry.rs"]
 mod authoring_registry;
+#[path = "build/browser_publish.rs"]
+mod browser_publish;
 #[path = "build/browser_wasm.rs"]
 mod browser_wasm;
 #[path = "build/bundle_step.rs"]
@@ -138,6 +140,8 @@ use assets::{
     project_import_service_for_build, reset_build_data_dir, step_import, step_merge_package_assets, step_pack_nodes,
     step_validate_project_audio_buses,
 };
+#[cfg(test)]
+use browser_publish::BrowserPublishReceipt;
 #[cfg(test)]
 use browser_wasm::{prepare_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
 use bundle_step::step_bundle;

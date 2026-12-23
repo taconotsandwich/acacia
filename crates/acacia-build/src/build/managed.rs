@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::RuntimeRole;
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
-use acacia_scripting_build::{DotnetSdk, ensure_acacia_sdk_source, msbuild_property_arg};
+use acacia_scripting_build::{DotnetSdk, acacia_sdk_nupkg_name, ensure_acacia_sdk_source, msbuild_property_arg};
 
 use super::context::TestBuildHost;
 use super::dotnet_command::build_failure;
@@ -149,9 +149,17 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     if ctx.target == TargetPlatform::Web {
         if let Some(csproj) = csproj {
             ensure_weaver_dll(ctx)?;
-            let (sdk_dotnet, _sdk_source) = prepare_sdk_dotnet(ctx)?;
+            let (sdk_dotnet, sdk_source) = prepare_sdk_dotnet(ctx)?;
+            let sdk_package = sdk_source.join(acacia_sdk_nupkg_name(acacia_engine_identity::ENGINE_VERSION));
             let metadata_assembly_list = ctx.paths.script_metadata_dir().join("web-assemblies.txt");
-            build_web_csharp_project(ctx, &sdk_dotnet, &csproj, &output_dir, &metadata_assembly_list)?;
+            build_web_csharp_project(
+                ctx,
+                &sdk_dotnet,
+                &sdk_package,
+                &csproj,
+                &output_dir,
+                &metadata_assembly_list,
+            )?;
             let weaver_dll = resolve_weaver_dll(ctx)?;
             emit_script_metadata(
                 ctx,

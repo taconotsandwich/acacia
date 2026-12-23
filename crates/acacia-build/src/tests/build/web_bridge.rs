@@ -52,3 +52,29 @@ fn write_web_bridge_artifacts_writes_generated_bridge_files_under_cache_dir() {
         );
     }
 }
+
+#[test]
+fn an_unchanged_bridge_file_is_not_written_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let ctx = context(directory.path(), false);
+    let (c_path, js_path, host_js_path, browser_exports_cs_path) = write_web_bridge_artifacts(&ctx).unwrap();
+    let paths = [c_path, js_path, host_js_path, browser_exports_cs_path];
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+    let set_old = |path: &Path| {
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(old).unwrap();
+    };
+    let modified = |path: &Path| std::fs::metadata(path).unwrap().modified().unwrap();
+    for changed in 0..paths.len() {
+        let expected = std::fs::read(&paths[changed]).unwrap();
+        std::fs::write(&paths[changed], "changed").unwrap();
+        for path in &paths {
+            set_old(path);
+        }
+        write_web_bridge_artifacts(&ctx).unwrap();
+        assert_eq!(std::fs::read(&paths[changed]).unwrap(), expected);
+        for (index, path) in paths.iter().enumerate() {
+            assert_eq!(modified(path) == old, index != changed, "{}", path.display());
+        }
+    }
+}

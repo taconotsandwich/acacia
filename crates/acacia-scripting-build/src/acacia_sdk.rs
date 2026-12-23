@@ -1,6 +1,9 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use acacia_download::DownloadControl;
+use acacia_download::archive::{self, ArchiveFormat};
+use acacia_fs::{WalkOptions, walk_files};
 use acacia_paths::install::InstallLayout;
 use sha2::{Digest, Sha256};
 
@@ -93,6 +96,8 @@ pub fn ensure_acacia_sdk_source(
 }
 
 /// Pack `dotnet/Acacia/Sdk/Acacia.Sdk.csproj` from `workspace` into `<workspace>/target/dotnet/nuget`.
+///
+/// The feed keeps the package it has when the packed one holds the same entries.
 pub fn pack_workspace_acacia_sdk(
     dotnet: &DotnetSdk,
     workspace: &Path,
@@ -113,6 +118,10 @@ pub fn pack_workspace_acacia_sdk(
         .map_err(|source| DotnetSdkError::io("create workspace Acacia.Sdk feed", &feed_dir, source))?;
 
     let _lock = lock_engine_output_root(&output_root, control.deadline, &|| control.canceled())?;
+    let staging_dir = workspace.join("target/dotnet/nuget-staging");
+    remove_staging(&staging_dir)?;
+    std::fs::create_dir_all(&staging_dir)
+        .map_err(|source| DotnetSdkError::io("create Acacia.Sdk staging directory", &staging_dir, source))?;
 
     let mut command = dotnet.command_in(workspace);
     command
@@ -120,7 +129,7 @@ pub fn pack_workspace_acacia_sdk(
         .arg(&sdk_project)
         .args(["-c", "Release", "--nologo", "-v", "quiet"])
         .arg("-o")
-        .arg(&feed_dir)
+        .arg(&staging_dir)
         .arg(msbuild_property_arg("Version", version));
     let output = acacia_process_supervisor::run_captured(&mut command, "pack Acacia.Sdk", control.deadline, &|| {
         control.canceled()
@@ -133,14 +142,49 @@ pub fn pack_workspace_acacia_sdk(
             String::from_utf8_lossy(&output.stderr).trim()
         )));
     }
-    let nupkg = feed_dir.join(acacia_sdk_nupkg_name(version));
-    if !nupkg.is_file() {
+    let nupkg = acacia_sdk_nupkg_name(version);
+    let packed = staging_dir.join(&nupkg);
+    if !packed.is_file() {
         return Err(DotnetSdkError::InvalidInstall(format!(
             "Acacia.Sdk pack did not produce {}",
-            nupkg.display()
+            packed.display()
         )));
     }
+    let published = feed_dir.join(&nupkg);
+    if !hold_the_same_entries(&packed, &published, &staging_dir, control) {
+        acacia_paths::durable_fs::rename(&packed, &published)
+            .map_err(|source| DotnetSdkError::io("publish the packed Acacia.Sdk", &published, source))?;
+    }
+    remove_staging(&staging_dir)?;
     Ok(feed_dir)
+}
+
+fn remove_staging(directory: &Path) -> Result<(), DotnetSdkError> {
+    match std::fs::remove_dir_all(directory) {
+        Err(source) if source.kind() != std::io::ErrorKind::NotFound => Err(DotnetSdkError::io(
+            "remove Acacia.Sdk staging directory",
+            directory,
+            source,
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Whether two packages hold the same files with the same content. The bytes of a package also carry the
+/// time it was packed at, and the private SDK home is named by them. A package that cannot be read holds
+/// nothing that is worth keeping. Both are extracted below `scratch`.
+fn hold_the_same_entries(packed: &Path, published: &Path, scratch: &Path, control: &DotnetSdkControl) -> bool {
+    let control = DownloadControl::new("Acacia.Sdk comparison", control.deadline, control.cancellation.clone());
+    let entries = |package: &Path, name: &str| -> Option<Vec<(PathBuf, Vec<u8>)>> {
+        let root = scratch.join(name);
+        archive::extract(package, ArchiveFormat::Zip, &root, &control).ok()?;
+        let files = walk_files(&root, WalkOptions::default()).ok()?;
+        files
+            .into_iter()
+            .map(|file| Some((file.strip_prefix(&root).ok()?.to_path_buf(), std::fs::read(&file).ok()?)))
+            .collect()
+    };
+    entries(packed, "packed").is_some_and(|packed| entries(published, "published") == Some(packed))
 }
 
 /// Content-addressed private `DOTNET_CLI_HOME` and `NUGET_PACKAGES` rooted under `base_cli_home`
