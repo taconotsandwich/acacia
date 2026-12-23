@@ -367,6 +367,36 @@ impl EditorServices {
         response.unwrap_or_else(|error| EditorHostResponse::error(EditorHostErrorKind::HostFailure, error))
     }
 
+    /// Run the C# editor code's work that is due this tick, in the host
+    /// scope: the awaits that resumed since the last one, on the session
+    /// thread that owns the code. Returns whether the session changed: a
+    /// route the code called, or the tick failing.
+    pub(crate) fn tick_editor_code(self: &Rc<Self>) -> bool {
+        if !self.uses_managed_extensions() {
+            return false;
+        }
+        let dispatches = self.route_dispatches.get();
+        let ran = {
+            let _scope = self.extension_scope();
+            crate::managed_editor::tick_session()
+        };
+        match ran {
+            Ok(false) => false,
+            Ok(true) => {
+                self.editor_events.invalidate_menu_state();
+                self.window_refresh_due.set(true);
+                self.route_dispatches.get() != dispatches
+            }
+            Err(error) => {
+                self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                    format!("Editor code could not resume: {error}"),
+                    "editor extensions",
+                ));
+                true
+            }
+        }
+    }
+
     pub fn shutdown_with_host(self: &Rc<Self>) {
         let _host = self.extension_scope();
         self.shutdown();

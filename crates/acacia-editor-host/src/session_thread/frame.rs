@@ -231,6 +231,8 @@ impl SessionState {
         }
         let windows_updated = services.update_extension_windows(now);
         changed |= windows_updated;
+        // C# editor code that awaited resumes here, on the thread that owns it.
+        changed |= services.tick_editor_code();
         // A viewport that opened or closed has its overlays created or
         // destroyed here, which runs their managed OnCreated or OnWillBeDestroyed.
         if !services.viewport_overlays_settled() {

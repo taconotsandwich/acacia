@@ -332,6 +332,31 @@ internal static partial class EditorPluginBootstrap
         return code;
     }
 
+    /// <summary>
+    /// Run the loaded session's due work, once per session tick on the thread
+    /// that owns the session: what its editor code awaited and has resumed.
+    /// Returns how many items ran, none when no session is loaded.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(TickStartupSession))]
+    public static int TickStartupSession()
+    {
+        try
+        {
+            _startupError = null;
+            lock (StartupGate)
+            {
+                return _startupSession?.Tick() ?? 0;
+            }
+        }
+        catch (Exception error)
+        {
+            var message = error.ToString();
+            _startupError = Encoding.UTF8.GetBytes(message);
+            Console.Error.WriteLine("Acacia editor plugin tick failed: " + message);
+            return -2;
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static int ShutdownStartupSession()
     {

@@ -60,7 +60,9 @@ pub use project::{
 };
 pub use rust_producer::RustDeclarationProducer;
 
-use bootstrap::{BOOTSTRAP_TYPE, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn};
+use bootstrap::{
+    BOOTSTRAP_TYPE, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn, StartupTickFn,
+};
 use paths::resolve_dotnet_dir;
 
 static MANAGED_EDITOR_DOTNET: std::sync::OnceLock<acacia_scripting_build::DotnetSdk> = std::sync::OnceLock::new();
@@ -415,6 +417,19 @@ fn retired(code: i32, read_error: impl FnOnce() -> String) -> Result<(), Managed
             code,
             detail: read_error(),
         }),
+    }
+}
+
+/// Run the C# editor code's work that is due on the session thread: the
+/// awaits that resumed since the last tick. Returns whether any ran.
+pub(crate) fn tick_session() -> Result<bool, ManagedEditorInvokeError> {
+    let binding = EditorBinding::bind()?;
+    // SAFETY: `EditorPluginBootstrap.TickStartupSession` takes no arguments
+    // and returns how many work items ran, or a negative code.
+    let tick: StartupTickFn = unsafe { binding.fn_ptr("TickStartupSession") }?;
+    match tick() {
+        code if code < 0 => Err(binding.failed(code)),
+        ran => Ok(ran > 0),
     }
 }
 

@@ -50,6 +50,50 @@ public sealed class EditorPluginLiveHostTests
         }
     }
 
+    private static int? _resumedOn;
+
+    private static async void ClearAfterYield()
+    {
+        await Task.Yield();
+        _resumedOn = Environment.CurrentManagedThreadId;
+        EditorConsole.Clear();
+    }
+
+    [Fact]
+    public unsafe void An_awaiting_command_resumes_on_the_session_thread_at_the_next_tick()
+    {
+        delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
+            &EditorPluginBootstrap.BindStartupHost;
+        delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> dispatch = &Dispatch;
+        _requests = new List<string>();
+        _resumedOn = null;
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
+        bind(dispatch);
+        try
+        {
+            session.Invoke(() =>
+            {
+                EditorCommands.Register(new CommandDescriptor("test.awaiting", "Awaiting", "Tests", ""), _ =>
+                    ClearAfterYield()
+                );
+                EditorCommands.Execute("test.awaiting");
+            });
+            Assert.Null(_resumedOn);
+            Assert.Empty(_requests);
+
+            Assert.Equal(1, session.Tick());
+            Assert.Equal(Environment.CurrentManagedThreadId, _resumedOn);
+            Assert.Equal(new[] { RouteIds.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
+            Assert.Equal(0, session.Tick());
+        }
+        finally
+        {
+            bind(null);
+            _requests = null;
+            _response = null;
+        }
+    }
+
     [Route("Tests.Editor.Session.Live.Clear", Scope = RouteScope.Session)]
     internal static async Task ClearFromRoute()
     {

@@ -523,12 +523,25 @@ internal static partial class EditorPluginBootstrap
         /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>
         public void RaiseEvent(string eventJson) => Invoke(() => _host.Events.Raise(eventJson));
 
+        /// <summary>
+        /// Run what this session's editor code awaited and has resumed, on the
+        /// thread that owns the session. Returns how many items ran.
+        /// </summary>
+        internal int Tick()
+        {
+            var ran = 0;
+            Invoke(() => ran = _host.Context.Pump());
+            return ran;
+        }
+
+        // The callback runs with the session's context current, so what it
+        // awaits resumes on the session thread at a later tick.
         internal void Invoke(Action callback)
         {
             ObjectDisposedException.ThrowIf(_bridge is null, this);
             using var scope = EditorApi.InstallBridge(_bridge);
             using var pluginScope = ScriptRuntime.EnterEditorPluginContext();
-            callback();
+            _host.Context.Run(callback);
         }
 
         // A failing hook is reported and the rest still run, so one broken
