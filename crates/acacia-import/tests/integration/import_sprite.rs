@@ -9,7 +9,7 @@ use acacia_asset::{
     AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRole, ImportTarget, ImporterSettings,
 };
 use acacia_binary::{Table, Value};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Rect};
 use acacia_import::ImporterRegistry;
 use image::ImageEncoder;
 
@@ -61,22 +61,7 @@ struct StoredTextureAtlasOutput {
 #[derive(serde::Deserialize)]
 struct StoredAtlasEntryOutput {
     name: String,
-    rect: StoredRectOutput,
-}
-
-#[derive(serde::Deserialize, Debug)]
-struct StoredRectOutput {
-    min: [f32; 2],
-    max: [f32; 2],
-}
-
-impl StoredRectOutput {
-    fn intersects(&self, other: &Self) -> bool {
-        self.min[0] < other.max[0]
-            && self.max[0] > other.min[0]
-            && self.min[1] < other.max[1]
-            && self.max[1] > other.min[1]
-    }
+    rect: Rect,
 }
 
 fn execute_request(

@@ -140,9 +140,10 @@ path = "ui/*.png"
     assert_eq!(stored.sprites.len(), 4);
     assert!(stored.width <= 128 && stored.height <= 128);
     for (i, a) in stored.sprites.iter().enumerate() {
+        assert!(!a.rect.is_empty(), "atlas rect has no area: {:?}", a.rect);
         for b in stored.sprites.iter().skip(i + 1) {
             assert!(
-                !a.rect.intersects(&b.rect),
+                !a.rect.intersects_open(b.rect),
                 "atlas rects must not overlap: {:?} vs {:?}",
                 a.rect,
                 b.rect
@@ -349,33 +350,19 @@ value = 1.0
     let bytes = fs::read(animation_output).expect("read animation clip");
     let clip: AnimationClip =
         acacia_animation3d::asset_codec::decode(&bytes).expect("decode AnimationClip");
+    let tracks = acacia_animation3d::engine::clip_tracks(&clip)
+        .resident()
+        .expect("an imported clip keeps its tracks resident");
 
-    assert_eq!(clip.duration, 1.0);
-    assert_eq!(clip.sample_rate, 30.0);
-    assert_eq!(clip.tracks.resident().unwrap().bones.len(), 1);
-    assert_eq!(clip.tracks.resident().unwrap().bones[0].bone_index, 0);
-    assert_eq!(
-        clip.tracks.resident().unwrap().bones[0].translations.len(),
-        2
-    );
-    assert_eq!(
-        clip.tracks.resident().unwrap().bones[0]
-            .translations
-            .sample(1.0)
-            .x,
-        2.0
-    );
-    assert_eq!(clip.tracks.resident().unwrap().morphs.len(), 1);
-    assert_eq!(
-        clip.tracks.resident().unwrap().morphs[0].target_name,
-        "Smile"
-    );
-    assert_eq!(
-        clip.tracks.resident().unwrap().morphs[0]
-            .weights
-            .sample(1.0),
-        1.0
-    );
+    assert_eq!(clip.duration(), 1.0);
+    assert_eq!(clip.sample_rate(), 30.0);
+    assert_eq!(tracks.bones.len(), 1);
+    assert_eq!(tracks.bones[0].bone_index, 0);
+    assert_eq!(tracks.bones[0].translations.len(), 2);
+    assert_eq!(tracks.bones[0].translations.sample(1.0).x, 2.0);
+    assert_eq!(tracks.morphs.len(), 1);
+    assert_eq!(tracks.morphs[0].target_name, "Smile");
+    assert_eq!(tracks.morphs[0].weights.sample(1.0), 1.0);
 
     fs::remove_dir_all(&project).ok();
     fs::remove_dir_all(&cache).ok();
