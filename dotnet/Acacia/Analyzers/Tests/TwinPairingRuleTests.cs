@@ -310,6 +310,28 @@ public sealed class TwinPairingRuleTests
     }
 
     [Fact]
+    public async Task ContextFirstFunctionPairsWithAStaticOrInstanceMemberOfAWrapper()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                Row("struct", "Rig", ""),
+                Row("method", "Rig", "of", "ctx|fallible"),
+                Row("method", "Rig", "bone_count", "ctx")
+            ),
+            """
+            namespace Acacia.Engine;
+            public sealed class Rig
+            {
+                public static Rig Of(ulong entity) => new();
+                public int BoneCount => 0;
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
     public async Task NetSerializableHelperPairsWithINetSerializable()
     {
         ImmutableArray<Diagnostic> diags = await RunAsync(
