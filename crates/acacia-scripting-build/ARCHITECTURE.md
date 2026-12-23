@@ -33,6 +33,7 @@ Package: none. Zone: tooling.
 | `script_test_assembly` | `ScriptTestAssemblyPaths`, `ScriptTestAssemblyError`, `script_test_assembly_paths`, `build_script_test_assembly`, `emit_script_test_metadata` |
 | `src/dotnet_sdk.rs`, `src/dotnet_sdk/` | `DotnetSdk`, `DotnetSdkError`, `ensure_pinned_dotnet_sdk`, `find_pinned_dotnet_sdk`, `pinned_dotnet_version`, `pinned_global_json`; the child environment; atomic metadata writes; `manifest.rs` parses and checks `dotnet-sdk.toml` against `global.json` and detects the host; `install.rs` holds cache identity, install lookup, install lock, completion marker, hostfxr lookup and version probe; `control.rs` has `DotnetSdkControl`; `workload.rs` installs the `wasm-tools` workload |
 | `dotnet_output` | `EngineBuildSettings`, `WHOLE_ENGINE`, `lock_engine_output_root`, `msbuild_property_arg` |
+| `metadata_assembly_list` | `read_metadata_assembly_list`, `MetadataAssemblyListError`: the canonical, sorted, deduplicated `.dll` paths of the list an `Acacia.Sdk` entry build writes to `AcaciaMetadataAssemblyList`; the player build, the editor's script build and its managed importer loader read every list through it |
 | `nativeaot` | `NativeAotBuilder`, `NativeAotError` |
 | `macos`, `src/runtime_config.rs` | `CORECLR_HARDENED_RUNTIME_ENTITLEMENTS`, `coreclr_hardened_runtime_entitlements_xml`; `retain_coreclr_runtime_config` |
 | `dotnet-sdk.toml` | The SDK version and one archive URL and SHA-512 per host |
@@ -133,8 +134,8 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
 - `src/tests/dotnet_sdk/` runs against local fixtures (manifest hosts,
   cache reuse, identities, hostfxr, version checks, workload,
   cancellation); `src/tests/acacia_sdk/` tests SDK feed lookup, packing and
-  private NuGet config; `src/tests/dotnet_output/`, `nativeaot/`,
-  `macos/`, `tests/integration/acacia_build_bin.rs`.
+  private NuGet config; `src/tests/dotnet_output/`, `nativeaot/`, `macos/`,
+  `metadata_assembly_list/`, `tests/integration/acacia_build_bin.rs`.
 - `tests/integration/nativeaot_engine.rs`: `engine_publishes_through_nativeaot`
   (ignored; run by `quality.nativeaot-link` by exact name).
 - Steps: `breadth.acacia-scripting-build`, `quality.nativeaot-link`.

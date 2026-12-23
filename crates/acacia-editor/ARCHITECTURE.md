@@ -53,8 +53,7 @@ Package: `acacia-editor`. Zone: tooling.
   project is replaced, and the editor lock with them through its
   `project::ProjectLock`; a bare session takes no lock.
 - `EditorHost`: a stateless dispatcher over a session.
-- `SnapshotHandle`: a versioned shared slot holding the latest
-  `EditorPanelSnapshot`.
+- `SnapshotHandle`: a versioned shared slot with the latest `EditorPanelSnapshot`.
 - `SessionLauncher`: the launcher's project list as a session calls it, given
   by the host (`EditorSession::with_launcher`). It names the file whose change
   means new recents, and reads and forgets the recent projects without blocking.
@@ -98,9 +97,10 @@ Package: `acacia-editor`. Zone: tooling.
    `acacia_paths::engine_source_root`, the one engine source every build, tool
    lookup and managed importer fallback reads, so an install's snapshot is never
    written; a source without one fails the build (`EditorProjectError::Paths`).
-   Each role has the assembly list and metadata folder `acacia-paths` names. The
-   editor, its managed importer loader and App-host project test builds read the
-   client's; a server's build changes no editor state and builds no editor plugin.
+   Each role has the assembly list (read by `read_metadata_assembly_list`) and
+   metadata folder `acacia-paths` names. The editor, its managed importer loader
+   and App-host project test builds read the client's; a server's build changes
+   no editor state and builds no editor plugin.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`) intersects shared components and
     scripts by descriptor identity, collapses differing field values to `"-"`, and commits
     multi-target field edits, node actions (including Add Component) and `SetValue` on `nodes` as one

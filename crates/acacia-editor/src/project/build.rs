@@ -21,7 +21,6 @@ mod process;
 #[path = "build/worker.rs"]
 mod worker;
 use acacia_scripting_build::msbuild_property_arg;
-pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
     ENGINE_BUILD_STAGE, ensure_editor_engine_dll, ensure_source_generator_dll, lock_output_root, map_output_lock_error,

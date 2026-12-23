@@ -144,7 +144,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             emit_script_metadata(
                 ctx,
                 &weaver_dll,
-                &[metadata_assembly_list],
+                &metadata_assembly_list,
                 &ctx.paths.script_metadata_dir().join("web-rust"),
                 &output_dir,
             )?;
@@ -265,13 +265,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     }
 
     let weaver_dll = resolve_weaver_dll(ctx)?;
-    emit_script_metadata(
-        ctx,
-        &weaver_dll,
-        &[metadata_assembly_list],
-        &rust_output_dir,
-        &output_dir,
-    )?;
+    emit_script_metadata(ctx, &weaver_dll, &metadata_assembly_list, &rust_output_dir, &output_dir)?;
 
     Ok(ManagedBuildOutput {
         scripts_dir: output_dir,
