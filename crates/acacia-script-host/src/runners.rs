@@ -383,7 +383,7 @@ fn collect_tick_plan<'a>(world: &World, registry: &'a NativeScriptRegistry, cb: 
 
 /// Every instance in column `cid`, ascending by entity index - including
 /// hierarchy-inactive ones, which may be owed an `OnDisable` transition.
-fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
+pub(crate) fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
     instances(world, cid, IncludeInactive.into())
 }
 

@@ -33,7 +33,7 @@ Package: `acacia-core`. Zone: runtime.
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
 | `ui` | Per-canvas `Document` (`ScriptCtx::ui_document`) and bound script methods (`ScriptCtx::ui_listener` -> `UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; teardown removes an instance's listeners, and a listener of an attached but disabled instance waits until it is enabled |
 | `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference`, `engine` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath`; cross-crate `ScriptCtx` constructors (`new_script_ctx`, `new_declared_script_ctx`, `script_ctx_with_unscaled_timing`) |
-| `test_harness` | `ScriptHarness`: a world wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs the passes on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
+| `test_harness` | `ScriptHarness`: a world wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs each frame phase as boot installs it (declared nodes, then the exclusive runner) on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
 
 ## Key types
 
@@ -96,10 +96,10 @@ Package: `acacia-core`. Zone: runtime.
 8. A declared script reaches only what it declared, else a `Violation`
    diagnostic; declared and exclusive runs end in the same world state.
    Manifest rendering is canonical: equal manifests are equal bytes.
-9. `ScriptHarness` runs the host's own passes and adds none. It resolves no
-   access, so every script runs exclusively (invariant 8 keeps the end
-   state); `insert_resource` widens its world's allowlist, and a callback
-   fault fails the harness call that ran it.
+9. `ScriptHarness` runs the host's own passes and nodes, adding none; each
+   frame pass first resolves the declared scripts attached since the last,
+   so an undeclared reach raises the game's `Violation`. `insert_resource`
+   widens its allowlist; a callback fault fails the call that ran it.
 
 ## Dependencies
 
@@ -133,8 +133,8 @@ Package: `acacia-core`. Zone: runtime.
 - `src/tests/` mirrors the modules; `equivalence` runs one program
   declared and exclusive, `soundness` holds the guard-laundering and
   provenance suites, `nostd_surface` keeps std use gated.
-  `test_harness` drives `ScriptHarness` over hand-built records; the
-  linked path `ScriptHarness::new` takes runs in `acacia-script-rs`.
+  `test_harness` drives `ScriptHarness` over hand-built records, declared
+  ones among them; the linked path of `new` runs in `acacia-script-rs`.
 - No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-host-tests`,
   `fast.script-host-parallel-tests`, `fast.script-rs-node-components-tests`,
   `fast.coroutines-sequential`, `fast.coroutines-sequential-registration`,

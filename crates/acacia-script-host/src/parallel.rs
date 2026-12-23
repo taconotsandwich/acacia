@@ -117,6 +117,8 @@ use crate::registry::records::CallbackThunk;
 
 pub(crate) use install::build_declared_node_access;
 pub use install::install_declared_script_nodes;
+#[cfg(all(feature = "std", feature = "test-harness"))]
+pub(crate) use install::{DeclaredNodeSlot, declared_script_nodes};
 
 /// The per-type started-set shared by a declared type's three stage nodes. It is
 /// node-private (never the shared `NativeScriptStates` resource), so no two
