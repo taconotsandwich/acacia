@@ -1,7 +1,7 @@
 //! A tick reads the running world only for a panel that shows it, and
 //! reads it again for one once a game on a loop of its own moved on unread.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_editor::panels::{ASSET_PREVIEW, ASSET_STRUCTURE};
@@ -90,6 +90,8 @@ fn a_tick_asks_for_no_world_while_no_panel_shows_it() {
     render.shutdown();
 }
 
+type Said = Arc<Mutex<PlayProgress>>;
+
 /// A game on a loop of its own, as the play child runs it: it moves on
 /// between the polls that read it. The test changes its world the way the
 /// game would.
@@ -97,7 +99,11 @@ fn a_tick_asks_for_no_world_while_no_panel_shows_it() {
 struct Looping {
     world: Arc<Mutex<Vec<NodeData>>>,
     /// What the game said, and the error it stopped on, since its last poll.
-    said: Arc<Mutex<PlayProgress>>,
+    said: Said,
+    /// What each game made beside this one said, in the order they were made.
+    others: Arc<Mutex<Vec<Said>>>,
+    /// Whether the world cannot be read.
+    torn: Arc<AtomicBool>,
     active: bool,
     input: Arc<Mutex<acacia_editor::play::PlayInputState>>,
     input_reads: Arc<std::sync::atomic::AtomicUsize>,
@@ -132,6 +138,9 @@ impl PlayModeBackend for Looping {
     }
 
     fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        if self.torn.load(Ordering::SeqCst) {
+            return Err(PlayError::backend("the world is torn"));
+        }
         let nodes = self.world.lock().unwrap().clone();
         Ok(PlayWorldDiff::whole(query, nodes, None))
     }
@@ -149,6 +158,12 @@ impl PlayModeBackend for Looping {
     fn input_state(&self) -> Result<acacia_editor::play::PlayInputState, PlayError> {
         self.input_reads.fetch_add(1, Ordering::SeqCst);
         Ok(self.input.lock().unwrap().clone())
+    }
+
+    fn new_instance(&self) -> Option<Box<dyn PlayModeBackend + Send>> {
+        let game = Self::default();
+        self.others.lock().unwrap().push(Arc::clone(&game.said));
+        Some(Box::new(game))
     }
 
     fn is_active(&self) -> bool {
@@ -276,6 +291,142 @@ fn a_game_no_view_draws_still_logs_to_the_console() {
     let error = update.surfaces.play_error.expect("the error the game stopped on");
     assert!(error.contains("Spawner.Update threw"), "{error}");
     assert_ne!(session.play_session_state(), PlaySessionState::Playing);
+    session.exit_play_mode().unwrap();
+    render.shutdown();
+}
+
+/// Play with a server it cannot go on without, and two clients. The Hierarchy
+/// reads the world of the server.
+struct Match {
+    _project: tempfile::TempDir,
+    session: EditorSession,
+    server: Said,
+    red: Said,
+    blue: Said,
+    torn: Arc<AtomicBool>,
+    render: RenderCoordinator,
+    dock: DockState,
+}
+
+impl Match {
+    fn start() -> Self {
+        crate::initialize_editor_registry();
+        let project = tempfile::tempdir().unwrap();
+        let root = project.path().join("match");
+        EditorSession::create_project(&root, None).unwrap();
+        let manifest = root.join("acacia.toml");
+        let mut plans = std::fs::read_to_string(&manifest).unwrap();
+        plans.push_str(
+            "\n[[plans.match.instance]]\nname = \"server\"\nessential = true\n\
+             \n[[plans.match.instance]]\nname = \"red\"\n\
+             \n[[plans.match.instance]]\nname = \"blue\"\n",
+        );
+        std::fs::write(&manifest, plans).unwrap();
+        let (mut session, _) = EditorSession::open_project(&root, None).unwrap();
+        let backend = Looping::default();
+        let (server, others, torn) = (
+            Arc::clone(&backend.said),
+            Arc::clone(&backend.others),
+            Arc::clone(&backend.torn),
+        );
+        session.install_play_backend(backend).unwrap();
+        session.enter_play_plan(Some("match")).unwrap();
+        let clients = others.lock().unwrap().clone();
+        let [red, blue] = <[Said; 2]>::try_from(clients).unwrap();
+        let mut game = Self {
+            _project: project,
+            session,
+            server,
+            red,
+            blue,
+            torn,
+            render: render(),
+            dock: DockState::new(),
+        };
+        assert_eq!(game.tick(), None);
+        game
+    }
+
+    /// The error a tick reports.
+    fn tick(&mut self) -> Option<String> {
+        tick(&self.render, &mut self.session, &self.dock).surfaces.play_error
+    }
+
+    fn stop(mut self) {
+        self.session.exit_play_mode().unwrap();
+        self.render.shutdown();
+    }
+}
+
+fn throw(game: &Said, error: &str) {
+    game.lock().unwrap().runtime_error = Some(error.to_owned());
+}
+
+#[test]
+fn a_game_that_ends_alone_is_named_and_play_goes_on() {
+    let mut game = Match::start();
+
+    throw(&game.blue, "Hud.Update threw");
+    assert_eq!(
+        game.tick().as_deref(),
+        Some("'blue' ended, play goes on: Play failed: Hud.Update threw")
+    );
+    assert_eq!(game.session.play_session_state(), PlaySessionState::Playing);
+    assert_eq!(game.tick(), None, "a game ends once");
+    game.stop();
+}
+
+#[test]
+fn a_failure_the_game_survives_does_not_say_that_it_ended() {
+    let mut game = Match::start();
+
+    game.torn.store(true, Ordering::SeqCst);
+    throw(&game.red, "Hud.Update threw");
+    assert_eq!(
+        game.tick().as_deref(),
+        Some(
+            "server: Play world update failed: the world is torn; \
+             'red' ended, play goes on: Play failed: Hud.Update threw"
+        )
+    );
+    assert_eq!(game.session.play_session_state(), PlaySessionState::Playing);
+    game.stop();
+}
+
+#[test]
+fn play_that_ends_with_a_game_says_that_it_stopped() {
+    let mut game = Match::start();
+
+    throw(&game.server, "Rules.Update threw");
+    assert_eq!(
+        game.tick().as_deref(),
+        Some("play stopped: server: Play failed: Rules.Update threw")
+    );
+    assert!(!game.session.play_session_state().can_toggle_pause());
+    game.stop();
+}
+
+#[test]
+fn play_of_one_game_stops_with_it_and_not_with_a_world_it_cannot_read() {
+    let backend = Looping::default();
+    let (said, torn) = (Arc::clone(&backend.said), Arc::clone(&backend.torn));
+    let mut session = session(backend);
+    session.enter_play_mode().unwrap();
+    let render = render();
+    let dock = DockState::new();
+    let failure = |session: &mut EditorSession| tick(&render, session, &dock).surfaces.play_error;
+    assert_eq!(failure(&mut session), None);
+
+    torn.store(true, Ordering::SeqCst);
+    assert_eq!(
+        failure(&mut session).as_deref(),
+        Some("Play world update failed: the world is torn")
+    );
+    throw(&said, "Rules.Update threw");
+    assert_eq!(
+        failure(&mut session).as_deref(),
+        Some("play stopped: Play failed: Rules.Update threw")
+    );
     session.exit_play_mode().unwrap();
     render.shutdown();
 }

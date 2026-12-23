@@ -5,7 +5,7 @@ use acacia_editor::panels::{INSPECTOR, WORLD_HIERARCHY};
 use acacia_editor::play::{PlaySessionState, PlayWorldView};
 use acacia_editor::presentation::play::{play_should_step_state, viewport_should_consume_play_snapshot};
 use acacia_editor::presentation::preview::AssetPreviewSelection;
-use acacia_editor::session::EditorSession;
+use acacia_editor::session::{EditorSession, SessionPlayError};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
@@ -117,7 +117,7 @@ impl RenderCoordinator {
             let current = session.play_viewport();
             let viewport = shared_game_view_surface.map(|surface| surface.play_viewport(current));
             if let Err(error) = session.step_play_at(1, viewport) {
-                step_error = Some(format!("play stopped: {error}"));
+                step_error = Some(step_failure(session, &error));
             }
         } else {
             if session.play_session_state().is_paused()
@@ -255,6 +255,33 @@ impl RenderCoordinator {
             play_input_changed,
         }
     }
+}
+
+/// What the Console says of a step that failed. Play goes on when a game that
+/// is not essential ends, so the text names that game, and says that Play
+/// stopped only when it did.
+fn step_failure(session: &EditorSession, error: &SessionPlayError) -> String {
+    if !session.play_session_state().can_toggle_pause() {
+        return format!("play stopped: {error}");
+    }
+    let SessionPlayError::InstancesFailed(failures) = error else {
+        return error.to_string();
+    };
+    let games = session.play_instances();
+    failures
+        .iter()
+        .map(|failure| {
+            let runs = games
+                .iter()
+                .any(|game| game.name == failure.name && game.state.can_toggle_pause());
+            if runs {
+                failure.to_string()
+            } else {
+                format!("'{}' ended, play goes on: {}", failure.name, failure.source)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 /// What the panels shown read of the running world: the Hierarchy its tree,
