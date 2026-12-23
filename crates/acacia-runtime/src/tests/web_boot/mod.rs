@@ -3,7 +3,8 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
-use acacia_ecs::Resource;
+use acacia_app::engine::{LaunchKey, LaunchValuesState};
+use acacia_ecs::{Resource, World};
 
 use super::*;
 
@@ -28,6 +29,73 @@ fn app_with_shutdown_probe(shutdowns: Arc<AtomicUsize>, drops: Arc<AtomicUsize>,
         }
     });
     app
+}
+
+fn publish(world: &mut World, key: &str) {
+    world.resource_mut::<LaunchValues>().publish(key, "1").unwrap();
+}
+
+/// The published values no one has printed, which leaves none behind.
+fn take_unprinted(app: &mut App) -> Vec<String> {
+    LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>())
+        .drain_published()
+        .map(|published| published.key.to_string())
+        .collect()
+}
+
+#[test]
+fn a_web_app_holds_its_launch_values_before_the_boot_adds_a_plugin() {
+    let mut values = LaunchValues::default();
+    LaunchValuesState::of_mut(&mut values).set(LaunchKey::new("game.mode").unwrap(), "duel");
+
+    let (mut app, mode) = boot_web_app(values, true, |app| {
+        Ok(app.world.resource::<LaunchValues>().get("game.mode").map(str::to_owned))
+    })
+    .unwrap();
+
+    assert_eq!(mode.as_deref(), Some("duel"));
+    assert_eq!(app.world.resource::<LaunchValues>().get("game.mode"), Some("duel"));
+    app.shutdown().unwrap();
+}
+
+/// What the boot registers publishes last in a frame and last in a shutdown,
+/// so a value left over means the printing does not come after it.
+#[test]
+fn a_web_app_prints_what_it_published_in_the_frame_and_the_shutdown_unless_a_test_hosts_it() {
+    for (prints_published, after_frame, after_shutdown) in
+        [(true, &[][..], &[][..]), (false, &["test.frame"], &["test.shutdown"])]
+    {
+        let (mut app, ()) = boot_web_app(LaunchValues::default(), prints_published, |app| {
+            app.schedule.add_frame_end_system(|world| publish(world, "test.frame"));
+            app.add_shutdown_hook("publishes", |world| {
+                publish(world, "test.shutdown");
+                Ok(())
+            });
+            Ok(())
+        })
+        .unwrap();
+
+        app.update();
+        assert_eq!(take_unprinted(&mut app), after_frame, "{prints_published}");
+        app.shutdown().unwrap();
+        assert_eq!(take_unprinted(&mut app), after_shutdown, "{prints_published}");
+    }
+}
+
+#[test]
+fn a_web_app_that_failed_to_boot_is_not_returned() {
+    let shutdowns = Arc::new(AtomicUsize::new(0));
+    let counted = shutdowns.clone();
+    let error = boot_web_app::<()>(LaunchValues::default(), true, |app| {
+        app.add_shutdown_hook("web-boot-test", move |_| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        });
+        Err(RuntimeError::Web("injected web boot failure".to_string()))
+    })
+    .err();
+    assert!(matches!(error, Some(RuntimeError::Web(message)) if message == "injected web boot failure"));
+    assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
 }
 
 #[test]

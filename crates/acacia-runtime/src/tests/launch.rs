@@ -208,6 +208,132 @@ fn a_launch_file_beats_the_environment_and_skips_a_malformed_line() {
     );
 }
 
+/// The keys and values `address` sets, and the warnings that reading it logs.
+fn from_page(address: &str, keys: &[&str]) -> (Vec<Option<String>>, Vec<String>) {
+    let warnings = Warnings::default();
+    let values = tracing::subscriber::with_default(tracing_subscriber::registry().with(warnings.clone()), || {
+        page_launch_values(address)
+    });
+    let values = keys.iter().map(|key| values.get(key).map(str::to_owned)).collect();
+    let warnings = warnings.0.lock().unwrap().clone();
+    (values, warnings)
+}
+
+#[test]
+fn a_page_address_sets_the_launch_keys_in_its_query() {
+    let (values, warnings) = from_page(
+        "https://example.com/play/index.html?net.connect=wss%3A%2F%2Fexample.com%2Facacia&instance.name=player-2",
+        &["net.connect", "instance.name"],
+    );
+    assert_eq!(
+        values,
+        [Some("wss://example.com/acacia".to_owned()), Some("player-2".to_owned())]
+    );
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
+fn a_page_value_is_percent_encoded_text_with_plus_for_a_space() {
+    for (encoded, value) in [
+        ("a+b%20c%2Bd", "a b c+d"),
+        ("a=b==", "a=b=="),
+        ("a%3Db%26game.other%3D1", "a=b&game.other=1"),
+        ("gr%C3%BC%c3%9fe%20%F0%9F%8C%B3", "gr\u{fc}\u{df}e \u{1f333}"),
+        ("gr\u{fc}n", "gr\u{fc}n"),
+        ("what?", "what?"),
+        ("100%25", "100%"),
+        ("%2525", "%25"),
+        ("", ""),
+    ] {
+        let (values, warnings) = from_page(
+            &format!("http://localhost/?game.value={encoded}"),
+            &["game.value", "game.other"],
+        );
+        assert_eq!(values, [Some(value.to_owned()), None], "{encoded}");
+        assert!(warnings.is_empty(), "{encoded}: {warnings:?}");
+    }
+    assert_eq!(
+        from_page("http://localhost/?game.value", &["game.value"]).0,
+        [Some(String::new())]
+    );
+}
+
+#[test]
+fn an_address_without_a_launch_key_sets_nothing_and_logs_nothing() {
+    for address in [
+        "",
+        "?",
+        "http://localhost/",
+        "http://localhost/?",
+        "http://localhost/?&&=&=x",
+        "http://localhost/game.value=1&game.value=2",
+        "http://localhost/#game.value=1",
+        "http://localhost/#?game.value=1",
+        "http://localhost/?utm_source=mail&fbclid=%ZZ&server=here&Game.Value=1&game%2Evalue=1",
+    ] {
+        let warnings = Warnings::default();
+        let values = tracing::subscriber::with_default(tracing_subscriber::registry().with(warnings.clone()), || {
+            page_launch_values(address)
+        });
+        assert_eq!(
+            format!("{values:?}"),
+            format!("{:?}", LaunchValues::default()),
+            "{address}"
+        );
+        assert!(warnings.0.lock().unwrap().is_empty(), "{address}");
+    }
+}
+
+#[test]
+fn a_parameter_that_is_no_launch_key_leaves_the_others_in_place() {
+    let (values, warnings) = from_page(
+        "http://localhost/?utm_source=mail&game.first=1&&server=here&game.last=2#game.first=3",
+        &["game.first", "game.last", "server", "utm_source"],
+    );
+    assert_eq!(values, [Some("1".to_owned()), Some("2".to_owned()), None, None]);
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
+fn the_later_of_two_page_parameters_with_one_key_counts() {
+    let (values, _) = from_page("http://localhost/?game.value=1&game.value=2", &["game.value"]);
+    assert_eq!(values, [Some("2".to_owned())]);
+    let (values, _) = from_page("http://localhost/?game.value=1&game.value=", &["game.value"]);
+    assert_eq!(values, [Some(String::new())]);
+}
+
+#[test]
+fn a_page_value_that_cannot_be_decoded_is_skipped_and_the_warning_names_only_its_key() {
+    for broken in [
+        "hunter2%",
+        "hunter2%4",
+        "hunter2%4x",
+        "hunter2%x4",
+        "hunter2%+41",
+        "hunter2%FF",
+        "hunter2%C3",
+    ] {
+        let (values, warnings) = from_page(
+            &format!("http://localhost/?game.first=1&inspect.token={broken}&game.last=2"),
+            &["game.first", "inspect.token", "game.last"],
+        );
+        assert_eq!(values, [Some("1".to_owned()), None, Some("2".to_owned())], "{broken}");
+        assert_eq!(
+            warnings,
+            ["message=skipped launch key `inspect.token` of the page address: its value is no percent-encoded UTF-8;"],
+            "{broken}"
+        );
+    }
+
+    let (values, warnings) = from_page("http://localhost/?game.value=1&game.value=%", &["game.value"]);
+    assert_eq!(
+        values,
+        [Some("1".to_owned())],
+        "a skipped value leaves the earlier one in place"
+    );
+    assert_eq!(warnings.len(), 1);
+}
+
 #[test]
 fn a_setting_is_trimmed_and_blank_means_unset() {
     let values = from_args(&["--set", "data.dir= /packed/data ", "--set", "inspect.token= "]);

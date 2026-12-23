@@ -15,15 +15,15 @@ use crate::persistence::configure_persistence;
 #[cfg(feature = "scripting")]
 use crate::retain_managed_pinvoke_exports;
 use crate::{
-    RuntimeConfig, RuntimeError, asset_data::mount_asset_data_web, logging::init_logging, plugins,
-    project_time::configure_fixed_timestep, world_boot::load_startup_node_bytes,
+    RuntimeConfig, RuntimeError, asset_data::mount_asset_data_web, launch::page_launch_values, logging::init_logging,
+    plugins, project_time::configure_fixed_timestep, world_boot::load_startup_node_bytes,
 };
 #[cfg(feature = "scripting")]
 use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
 
 #[cfg(not(feature = "scripting"))]
 use crate::web_boot::reject_script_metadata_without_scripting;
-use crate::web_boot::{canvas_id_is_blank, run_owned_web_boot};
+use crate::web_boot::{boot_web_app, canvas_id_is_blank};
 use boot_data::load_web_boot_data;
 #[cfg(feature = "scripting")]
 use managed::{init_web_managed_scripts, install_web_script_metadata};
@@ -106,7 +106,12 @@ async fn build_web_app(
         &config.graphics.to_gpu_config(),
     )
     .await?;
-    let (app, ()) = run_owned_web_boot(App::new(), |app| {
+    // A test host reads the published values from the world.
+    #[cfg(feature = "project-tests")]
+    let prints_published = test_boot.is_none();
+    #[cfg(not(feature = "project-tests"))]
+    let prints_published = true;
+    let (app, ()) = boot_web_app(page_launch_values(&page_address()?), prints_published, |app| {
         app.add_plugins(DefaultPlugins);
         // `add_2d_tail_plugins` only exist under
         // `acacia-rendering2d`; folding the
@@ -204,7 +209,7 @@ async fn build_web_app(
             install_pending_script_attach_pass(app);
         }
         #[cfg(feature = "remote-inspection")]
-        crate::inspect_remote::install_from_web_location(app).map_err(RuntimeError::Web)?;
+        crate::inspect_remote::install_from_boot(app).map_err(RuntimeError::Web)?;
         Ok(())
     })?;
     Ok((app, primary_surface))
@@ -244,6 +249,14 @@ impl raw_window_handle::HasWindowHandle for CanvasSurfaceTarget {
         // resolves; it stays valid for any lifetime.
         Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(raw) })
     }
+}
+
+fn page_address() -> Result<String, RuntimeError> {
+    let window = web_sys::window().ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
+    window
+        .location()
+        .href()
+        .map_err(|_| RuntimeError::Web("the page address is unavailable".to_string()))
 }
 
 fn canvas_by_id(id: &str) -> Result<web_sys::HtmlCanvasElement, RuntimeError> {

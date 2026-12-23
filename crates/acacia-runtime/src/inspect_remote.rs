@@ -1,5 +1,5 @@
 //! Opt-in runtime hook exposing remote TCP/WebSocket inspection (`--inspect`, or the launch value
-//! `inspect.listen`) without disturbing shipped release binaries or default runs.
+//! `inspect.listen`; in a browser `inspect.connect`) without disturbing shipped release binaries or default runs.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
@@ -92,13 +92,68 @@ pub use native::RemoteInspectionPlugin;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use native::install_from_boot;
 
+/// The settings of remote inspection in a browser. They hold no browser state,
+/// so the host test build compiles them too.
+#[cfg(any(test, target_arch = "wasm32"))]
+mod web_config {
+    use acacia_app::LaunchValues;
+    use acacia_inspection::InspectToken;
+
+    use crate::launch::{INSPECT_CONNECT, INSPECT_TOKEN, launch_value};
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub(super) struct WebInspectConfig {
+        pub(super) ws_url: String,
+        pub(super) token: InspectToken,
+    }
+
+    /// The relay `inspect.connect` names, on the `host` the page came from by
+    /// its `protocol`, and the bearer token `inspect.token` a client must show.
+    /// `None` without an address.
+    ///
+    /// The address is a path and nothing more. Whoever wrote the link to the
+    /// page chose it, and a link must not give the inspection of somebody's
+    /// game to another machine. A page without a host is refused for the same
+    /// reason: the first segment of the path would stand where the host does.
+    pub(super) fn web_inspect_config(
+        values: &LaunchValues,
+        protocol: &str,
+        host: &str,
+    ) -> Result<Option<WebInspectConfig>, String> {
+        let Some(path) = launch_value(values, INSPECT_CONNECT) else {
+            return Ok(None);
+        };
+        if !path.starts_with('/') || path.starts_with("//") {
+            return Err(format!(
+                "`{INSPECT_CONNECT}` must be a path on the page's own host: it starts with one `/` and names no scheme \
+                 and no host"
+            ));
+        }
+        if host.is_empty() {
+            return Err(format!("`{INSPECT_CONNECT}` needs a page that came from a host"));
+        }
+        let token = launch_value(values, INSPECT_TOKEN)
+            .ok_or_else(|| format!("`{INSPECT_CONNECT}` needs `{INSPECT_TOKEN}`"))?;
+        let token = InspectToken::from_hex(token).map_err(|err| format!("invalid remote inspection config: {err}"))?;
+        let scheme = if protocol.eq_ignore_ascii_case("https:") {
+            "wss"
+        } else {
+            "ws"
+        };
+        Ok(Some(WebInspectConfig {
+            ws_url: format!("{scheme}://{host}{path}"),
+            token,
+        }))
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod wasm {
     use std::cell::RefCell;
     use std::collections::VecDeque;
     use std::sync::{Arc, Mutex};
 
-    use acacia_app::{App, FrameDemand, Time};
+    use acacia_app::{App, FrameDemand, LaunchValues, Time};
     use acacia_ecs::{Phase, Resource, World};
     use acacia_inspection::remote::{decode_frame, encode_frame};
     use acacia_inspection::{
@@ -108,11 +163,8 @@ mod wasm {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::closure::Closure;
 
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub(crate) struct WebInspectConfig {
-        pub(crate) ws_url: String,
-        pub(crate) token: InspectToken,
-    }
+    use super::web_config::{WebInspectConfig, web_inspect_config};
+    use crate::launch::INSPECT_CONNECT;
 
     struct ActiveWebSocket {
         socket: web_sys::WebSocket,
@@ -135,17 +187,20 @@ mod wasm {
 
     impl Resource for WebInspectState {}
 
-    pub(crate) fn install_from_web_location(app: &mut App) -> Result<(), String> {
+    /// Serve remote inspection through the relay `inspect.connect` names on the
+    /// page's own host, for the bearer of `inspect.token`. Without an address
+    /// the player opens no connection.
+    pub(crate) fn install_from_boot(app: &mut App) -> Result<(), String> {
         let Some(window) = web_sys::window() else {
             return Ok(());
         };
-        let search = window.location().search().unwrap_or_default();
-        let protocol = window.location().protocol().unwrap_or_else(|_| "http:".to_owned());
+        let protocol = window.location().protocol().unwrap_or_default();
         let host = window.location().host().unwrap_or_default();
-        let Some(config) = parse_web_inspect_query(&search, &protocol, &host)? else {
-            return Ok(());
-        };
-        install_web_inspect(app, config)
+        let config = web_inspect_config(&app.world.resource::<LaunchValues>(), &protocol, &host)?;
+        match config {
+            Some(config) => install_web_inspect(app, config),
+            None => Ok(()),
+        }
     }
 
     fn install_web_inspect(app: &mut App, config: WebInspectConfig) -> Result<(), String> {
@@ -154,8 +209,9 @@ mod wasm {
         let authenticated = Arc::new(Mutex::new(false));
         let demand = app.world.get_resource::<FrameDemand>().map(|d| d.clone());
 
+        // The browser's error repeats the address, which is a launch value.
         let socket = web_sys::WebSocket::new(&config.ws_url)
-            .map_err(|err| format!("failed to open inspect WebSocket {}: {err:?}", config.ws_url))?;
+            .map_err(|_| format!("the browser refused to open a WebSocket at `{INSPECT_CONNECT}`"))?;
         socket.set_binary_type(web_sys::BinaryType::Arraybuffer);
 
         let msg_inbound = Arc::clone(&inbound);
@@ -288,89 +344,7 @@ mod wasm {
             }
         });
     }
-
-    pub(crate) fn parse_web_inspect_query(
-        search: &str,
-        protocol: &str,
-        host: &str,
-    ) -> Result<Option<WebInspectConfig>, String> {
-        let query = search.strip_prefix('?').unwrap_or(search);
-        if query.trim().is_empty() {
-            return Ok(None);
-        }
-        let mut ws_spec = None;
-        let mut token_spec = None;
-        for pair in query.split('&') {
-            if pair.is_empty() {
-                continue;
-            }
-            let (key, val) = pair.split_once('=').unwrap_or((pair, ""));
-            let decoded_val = decode_query_component(val)?;
-            match key {
-                "inspect_ws" => ws_spec = Some(decoded_val),
-                "inspect_token" => token_spec = Some(decoded_val),
-                _ => {}
-            }
-        }
-        let Some(raw_ws) = ws_spec.filter(|s| !s.is_empty()) else {
-            return Ok(None);
-        };
-        let raw_token = token_spec
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| "inspect_ws query param requires inspect_token".to_owned())?;
-        let token = InspectToken::from_hex(&raw_token).map_err(|err| err.to_string())?;
-        let ws_url = if raw_ws.starts_with('/') {
-            let ws_scheme = if protocol.eq_ignore_ascii_case("https:") {
-                "wss"
-            } else {
-                "ws"
-            };
-            format!("{ws_scheme}://{host}{raw_ws}")
-        } else {
-            raw_ws
-        };
-        Ok(Some(WebInspectConfig { ws_url, token }))
-    }
-
-    fn decode_query_component(raw: &str) -> Result<String, String> {
-        let bytes = raw.as_bytes();
-        let mut out = Vec::with_capacity(bytes.len());
-        let mut i = 0;
-        while i < bytes.len() {
-            match bytes[i] {
-                b'+' => {
-                    out.push(b' ');
-                    i += 1;
-                }
-                b'%' => {
-                    let hi = bytes.get(i + 1).copied().and_then(hex_nibble);
-                    let lo = bytes.get(i + 2).copied().and_then(hex_nibble);
-                    match (hi, lo) {
-                        (Some(h), Some(l)) => {
-                            out.push((h << 4) | l);
-                            i += 3;
-                        }
-                        _ => return Err("invalid percent-encoding in inspect query parameter".to_owned()),
-                    }
-                }
-                b => {
-                    out.push(b);
-                    i += 1;
-                }
-            }
-        }
-        String::from_utf8(out).map_err(|err| err.to_string())
-    }
-
-    fn hex_nibble(b: u8) -> Option<u8> {
-        match b {
-            b'0'..=b'9' => Some(b - b'0'),
-            b'a'..=b'f' => Some(b - b'a' + 10),
-            b'A'..=b'F' => Some(b - b'A' + 10),
-            _ => None,
-        }
-    }
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(crate) use wasm::install_from_web_location;
+pub(crate) use wasm::install_from_boot;
