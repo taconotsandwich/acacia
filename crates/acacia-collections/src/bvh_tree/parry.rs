@@ -1,14 +1,16 @@
-//! The bridge from a [`Space`] to its parry BVH, `parry3d`'s for 3D.
+//! The bridge from a [`Space`] to its parry BVH: `parry2d` for 2D and
+//! `parry3d` for 3D.
 //!
-//! A dimension converts its points and bounds here, and the store and
-//! queries are written over [`BvhSpace`]. Leaves are the compact keys the
-//! store hands to [`BvhSpace::build_bvh`].
+//! The two crates share one BVH design under separate types, so each
+//! dimension converts its points and bounds here and the store and queries
+//! are written once over [`BvhSpace`]. Leaves are the compact keys the store
+//! hands to [`BvhSpace::build_bvh`].
 
 use alloc::vec::Vec;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
-use crate::space::{Space, Space3D};
-use acacia_core::Aabb3D;
+use crate::space::{Space, Space2D, Space3D};
+use acacia_core::{Aabb3D, Rect};
 
 /// A dimension whose bounds a parry BVH indexes.
 pub(crate) trait BvhSpace: Space {
@@ -49,9 +51,63 @@ pub(crate) trait BvhSpace: Space {
     fn nearest_leaf(bvh: &Self::Bvh, point: Self::Point, closest: impl Fn(u32) -> Option<Self::Point>) -> Option<u32>;
 }
 
+/// `parry2d`'s vector, from the glam major that parry depends on.
+fn vec2_to_parry(v: Vec2) -> parry2d::math::Vector {
+    parry2d::math::Vector::new(v.x, v.y)
+}
+
 /// `parry3d`'s vector, from the glam major that parry depends on.
 fn vec3_to_parry(v: Vec3) -> parry3d::math::Vector {
     parry3d::math::Vector::new(v.x, v.y, v.z)
+}
+
+impl BvhSpace for Space2D {
+    type Bvh = parry2d::partitioning::Bvh;
+
+    fn build_bvh(leaves: Vec<(usize, Rect)>) -> Self::Bvh {
+        let leaves = leaves.into_iter().map(|(key, rect)| (key, rect_to_parry(&rect)));
+        parry2d::partitioning::Bvh::from_iter(parry2d::partitioning::BvhBuildStrategy::default(), leaves)
+    }
+
+    fn for_each_overlapping(bvh: &Self::Bvh, query: &Rect, visit: impl FnMut(u32)) {
+        bvh.intersect_aabb(&rect_to_parry(query)).for_each(visit);
+    }
+
+    fn for_each_on_ray(bvh: &Self::Bvh, origin: Vec2, direction: Vec2, max_distance: f32, mut visit: impl FnMut(u32)) {
+        use parry2d::partitioning::{BvhNode, TraversalAction};
+        let ray = parry2d::query::Ray::new(vec2_to_parry(origin), vec2_to_parry(direction));
+        bvh.traverse(|node: &BvhNode| {
+            if node.cast_ray(&ray, max_distance) >= max_distance {
+                return TraversalAction::Prune;
+            }
+            if let Some(leaf) = node.leaf_data() {
+                visit(leaf);
+            }
+            TraversalAction::Continue
+        });
+    }
+
+    fn first_on_ray(
+        bvh: &Self::Bvh,
+        origin: Vec2,
+        direction: Vec2,
+        max_distance: f32,
+        entry: impl Fn(u32) -> Option<f32>,
+    ) -> Option<(u32, f32)> {
+        let ray = parry2d::query::Ray::new(vec2_to_parry(origin), vec2_to_parry(direction));
+        bvh.cast_ray(&ray, max_distance, |leaf, _| entry(leaf))
+    }
+
+    fn nearest_leaf(bvh: &Self::Bvh, point: Vec2, closest: impl Fn(u32) -> Option<Vec2>) -> Option<u32> {
+        let (leaf, _) = bvh.project_point(vec2_to_parry(point), f32::INFINITY, |leaf, _| {
+            let closest = closest(leaf)?;
+            Some(parry2d::query::PointProjection::new(
+                closest == point,
+                vec2_to_parry(closest),
+            ))
+        })?;
+        Some(leaf)
+    }
 }
 
 impl BvhSpace for Space3D {
@@ -101,6 +157,11 @@ impl BvhSpace for Space3D {
         })?;
         Some(leaf)
     }
+}
+
+/// `parry2d`'s box for a rectangle: the same corners.
+fn rect_to_parry(r: &Rect) -> parry2d::bounding_volume::Aabb {
+    parry2d::bounding_volume::Aabb::new(vec2_to_parry(r.min()), vec2_to_parry(r.max()))
 }
 
 /// `parry3d`'s box for an `Aabb3D`: the same corners.

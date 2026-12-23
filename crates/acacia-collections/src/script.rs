@@ -1,6 +1,7 @@
 //! Script-facing API re-exports.
 
 pub use crate::BvhHandle;
+pub use crate::BvhTree2D;
 pub use crate::BvhTree3D;
 pub use crate::KdTree2D;
 pub use crate::KdTree3D;

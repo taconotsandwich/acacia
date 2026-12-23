@@ -1,4 +1,5 @@
-//! Traversals for `BvhTree3D`, written over [`BvhSpace`].
+//! Traversals for `BvhTree2D` and `BvhTree3D`, written once over
+//! [`BvhSpace`].
 //!
 //! Each function drives the dimension's parry BVH through [`BvhSpace`] and
 //! resolves every leaf it reaches to the live element behind it through the

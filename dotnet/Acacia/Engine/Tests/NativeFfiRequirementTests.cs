@@ -281,7 +281,7 @@ public sealed class NativeFfiRequirementTests
                 .Select(File.ReadAllText)
         );
 
-        Assert.Equal(3, Count(sources, @"if \(\s*!CollectionsFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
+        Assert.Equal(4, Count(sources, @"if \(\s*!CollectionsFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
         Assert.Equal(30, Count(sources, @"if \(\s*!TiledNavMeshFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
         Assert.Equal(1, Count(sources, @"if \(\s*!TimelineFfiAvailability\.IsAvailable\s*\)\s+return;"));
         Assert.Equal(12, Count(sources, @"if \(\s*!NativeAvailable\s*\)"));

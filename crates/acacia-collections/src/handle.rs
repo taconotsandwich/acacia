@@ -34,7 +34,7 @@ impl SpatialHandle {
     }
 }
 
-/// A stable handle to an element in a `BvhTree3D`.
+/// A stable handle to an element in a `BvhTree2D` or `BvhTree3D`.
 ///
 /// Distinct from `SpatialHandle` so the type system prevents using a handle
 /// from one container with another. Generational semantics match

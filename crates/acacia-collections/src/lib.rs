@@ -18,7 +18,7 @@ pub mod spatial_map;
 
 mod space;
 
-pub use bvh_tree::{BvhTree3D, RayHit};
+pub use bvh_tree::{BvhTree2D, BvhTree3D, RayHit};
 pub use handle::{BvhHandle, SpatialHandle};
 pub use kd_tree::{KdTree2D, KdTree3D, NearestResult2D, NearestResult3D};
 pub use spatial_map::{SpatialMap2D, SpatialMap3D, SpatialMapConfig2D, SpatialMapConfig3D};

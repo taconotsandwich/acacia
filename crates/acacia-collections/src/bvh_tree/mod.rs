@@ -1,12 +1,13 @@
-//! Bounding volume hierarchy over boxes, backed by the `Bvh` of `parry3d`.
+//! Bounding volume hierarchies over rectangles in 2D and boxes in 3D, backed
+//! by the `Bvh` of `parry2d` and `parry3d`.
 //!
 //! Storage layout mirrors the other collections in this crate: a slot table is
 //! indexed by stable `u32`s — the indices that `BvhHandle` wraps. Each slot
 //! owns the element's bounds, value, generation, and a live/dead flag. Free
 //! slots are recycled via a LIFO free list; reuse bumps the generation so a
 //! stale handle never aliases the new occupant. The store in `store.rs` and
-//! the traversals in `query.rs` are written over the private `BvhSpace` in
-//! `parry.rs`, and the tree wraps them.
+//! the traversals in `query.rs` are written once over the private
+//! `BvhSpace` in `parry.rs`, and both trees wrap them.
 //!
 //! Build once, query many: every `insert`, `remove`, and `update` triggers a
 //! full rebuild of the underlying parry BVH. Queries can then assume the BVH
@@ -18,13 +19,13 @@
 #[cfg(test)]
 use alloc::vec;
 use alloc::vec::Vec;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use smallvec::SmallVec;
 
 use crate::handle::BvhHandle;
-use crate::kd_tree::NearestResult3D;
-use crate::space::Space3D;
-use acacia_core::{Aabb3D, Ray};
+use crate::kd_tree::{NearestResult2D, NearestResult3D};
+use crate::space::{Space2D, Space3D};
+use acacia_core::{Aabb3D, Ray, Ray2D, Rect};
 
 mod parry;
 mod query;
@@ -212,6 +213,189 @@ impl<T: Clone> BvhTree3D<T> {
         let ray = Ray::new(origin, direction);
         query::ray_hits(&self.inner, origin, direction, max_distance, |b: &Aabb3D| {
             ray.intersect_aabb(b)
+        })
+    }
+}
+
+/// Bounding volume hierarchy over rectangles for rectangle, circle, point,
+/// raycast and nearest queries.
+///
+/// Wraps `parry2d::partitioning::Bvh` with the slot-and-handle interface of
+/// [`BvhTree3D`]. Mutating methods rebuild the underlying BVH eagerly; see
+/// the module-level docs for the rationale.
+pub struct BvhTree2D<T> {
+    inner: BvhStore<Space2D, T>,
+}
+
+impl<T: Clone> Default for BvhTree2D<T> {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+impl<T: Clone> BvhTree2D<T> {
+    /// Build a BVH from a set of rectangle-tagged elements.
+    pub fn build(elements: impl IntoIterator<Item = (Rect, T)>) -> Self {
+        Self {
+            inner: BvhStore::build(elements),
+        }
+    }
+
+    /// Create an empty BVH. Queries return empty results.
+    pub fn empty() -> Self {
+        Self {
+            inner: BvhStore::empty(),
+        }
+    }
+
+    /// Rebuild the underlying parry BVH from the current live slots.
+    ///
+    /// All mutating methods already do this eagerly; the public method is
+    /// kept for tests that want to assert rebuilds are idempotent.
+    pub fn rebuild(&mut self) {
+        self.inner.rebuild();
+    }
+
+    /// Insert a single element. Eagerly rebuilds the BVH.
+    pub fn insert(&mut self, rect: Rect, value: T) -> BvhHandle {
+        self.inner.insert(rect, value)
+    }
+
+    /// Insert a batch of elements. Equivalent to `insert` per element but only
+    /// rebuilds once at the end.
+    pub fn insert_batch(&mut self, elements: impl IntoIterator<Item = (Rect, T)>) {
+        self.inner.insert_batch(elements);
+    }
+
+    /// Remove the element identified by `handle`. Returns the value or `None`
+    /// if the handle is stale. Eagerly rebuilds the BVH on success.
+    pub fn remove(&mut self, handle: BvhHandle) -> Option<T> {
+        self.inner.remove(handle)
+    }
+
+    /// Update the rectangle of an existing element. Silent no-op for stale
+    /// handles. Eagerly rebuilds the BVH when the handle is valid.
+    pub fn update(&mut self, handle: BvhHandle, new_rect: Rect) {
+        self.inner.update(handle, new_rect);
+    }
+
+    /// Remove all elements.
+    pub fn clear(&mut self) {
+        self.inner.clear();
+    }
+
+    /// Number of elements currently stored.
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    /// Returns `true` when the tree contains no elements.
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    /// Iterate over all elements whose rectangles overlap `query`.
+    pub fn query_rect(&self, query: Rect) -> impl Iterator<Item = &T> + '_ {
+        let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
+        query::overlapping(&self.inner, &query, |_| true, &mut buf);
+        buf.into_iter()
+    }
+
+    /// Iterate over all elements whose rectangles overlap a circle.
+    pub fn query_circle(&self, center: Vec2, radius: f32) -> impl Iterator<Item = &T> + '_ {
+        let mut buf: SmallVec<[&T; 8]> = SmallVec::new();
+        self.collect_circle(center, radius, &mut buf);
+        buf.into_iter()
+    }
+
+    /// Append rectangle-query results to `out`. Returns the number of
+    /// results appended by this call.
+    pub fn query_rect_into<'a>(&'a self, query: Rect, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        query::overlapping(&self.inner, &query, |_| true, out);
+        out.len() - before
+    }
+
+    /// Append circle-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_circle_into<'a>(&'a self, center: Vec2, radius: f32, out: &mut Vec<&'a T>) -> usize {
+        let before = out.len();
+        self.collect_circle(center, radius, out);
+        out.len() - before
+    }
+
+    /// Iterate over all elements whose rectangles contain `point`, edges
+    /// included.
+    pub fn query_point(&self, point: Vec2) -> impl Iterator<Item = &T> + '_ {
+        self.query_rect(Rect::from_min_max(point, point))
+    }
+
+    /// Append point-query results to `out`. Returns the number of results
+    /// appended by this call.
+    pub fn query_point_into<'a>(&'a self, point: Vec2, out: &mut Vec<&'a T>) -> usize {
+        self.query_rect_into(Rect::from_min_max(point, point), out)
+    }
+
+    /// The first element a ray hits: the one whose rectangle it enters
+    /// soonest, within `max_distance` in multiples of `direction`, 0 when it
+    /// starts inside. `None` when it hits nothing, `direction` is zero or
+    /// `max_distance` is not positive.
+    pub fn raycast(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> Option<RayHit<'_, T>> {
+        let ray = Ray2D::new(origin, direction);
+        query::first_ray_hit(&self.inner, origin, direction, max_distance, |b: &Rect| {
+            ray.intersect_rect(b)
+        })
+    }
+
+    /// Cast a ray through the BVH and return all elements whose rectangles
+    /// the ray intersects, ordered by ascending entry distance.
+    pub fn raycast_all(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> impl Iterator<Item = RayHit<'_, T>> {
+        self.ray_hits(origin, direction, max_distance).into_iter()
+    }
+
+    /// Append every element whose rectangle the ray intersects to `out`,
+    /// ordered by ascending entry distance, keeping what `out` already holds.
+    /// Returns the number of hits appended by this call.
+    pub fn raycast_all_into<'a>(
+        &'a self,
+        origin: Vec2,
+        direction: Vec2,
+        max_distance: f32,
+        out: &mut Vec<RayHit<'a, T>>,
+    ) -> usize {
+        let before = out.len();
+        out.extend(self.ray_hits(origin, direction, max_distance));
+        out.len() - before
+    }
+
+    /// The element nearest `point`: the one whose rectangle comes closest,
+    /// with the closest point of that rectangle and its squared distance, 0
+    /// when the rectangle contains `point`. `None` when the tree is empty.
+    pub fn nearest(&self, point: Vec2) -> Option<NearestResult2D<'_, T>> {
+        let (value, position, distance_sq) = query::nearest(&self.inner, point, |b: &Rect| b.closest_point(point))?;
+        Some(NearestResult2D {
+            value,
+            position,
+            distance_sq,
+        })
+    }
+
+    /// Circle query: parry prunes by the circle's bounding rectangle, then
+    /// each element passes the exact circle-against-rectangle test. A
+    /// negative radius finds nothing, and a NaN radius counts as 0.
+    fn collect_circle<'a>(&'a self, center: Vec2, radius: f32, out: &mut impl Extend<&'a T>) {
+        if radius < 0.0 {
+            return;
+        }
+        let r = radius.max(0.0);
+        let bounds = Rect::from_min_max(center - Vec2::splat(r), center + Vec2::splat(r));
+        query::overlapping(&self.inner, &bounds, |b: &Rect| b.intersects_circle(center, r), out);
+    }
+
+    fn ray_hits(&self, origin: Vec2, direction: Vec2, max_distance: f32) -> Vec<RayHit<'_, T>> {
+        let ray = Ray2D::new(origin, direction);
+        query::ray_hits(&self.inner, origin, direction, max_distance, |b: &Rect| {
+            ray.intersect_rect(b)
         })
     }
 }

@@ -1186,6 +1186,7 @@
     <Compile Include="Cloth/ClothSkinningCoefficient.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS;'))))">
+    <Compile Include="Collections/BvhTree2D.cs" />
     <Compile Include="Collections/BvhTree3D.cs" />
     <Compile Include="Collections/CollectionsFfiExtensions.cs" />
     <Compile Include="Collections/BvhHandle.cs" />

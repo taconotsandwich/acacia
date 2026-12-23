@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Acacia.Engine.Collections;
 
 /// <summary>
-/// A stable, generational handle to an element in a <see cref="BvhTree3D{T}"/>.
+/// A stable, generational handle to an element in a <see cref="BvhTree2D{T}"/> or <see cref="BvhTree3D{T}"/>.
 /// Distinct from <see cref="SpatialHandle"/> so the type system prevents cross-container misuse.
 /// Layout-compatible with the native <c>FfiBvhHandle</c> struct.
 /// </summary>

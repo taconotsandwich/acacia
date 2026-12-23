@@ -2,7 +2,7 @@
 
 Generic spatial containers for game code: quadtree and octree maps for
 range queries, static 2D and 3D k-d trees for nearest-neighbour queries and
-a 3D bounding volume hierarchy for overlap and ray queries.
+2D and 3D bounding volume hierarchies for overlap and ray queries.
 
 Package: `acacia-collections`. Zone: runtime.
 
@@ -20,6 +20,8 @@ Package: `acacia-collections`. Zone: runtime.
 - Owns `BvhTree3D<T>`: values with an `Aabb3D` over the `parry3d` BVH,
   queried by box, sphere and point, by `raycast` for the first hit and
   `raycast_all` for every hit, and by `nearest`.
+- Owns `BvhTree2D<T>`: values with a `Rect` over the `parry2d` BVH, with
+  the same members, queried by rectangle, circle and point.
 - Owns the generational handles `SpatialHandle` and `BvhHandle`.
 - Holds no world and no ECS integration; `acacia-collections-ffi` exposes
   the containers to C#, and the `acacia` facade re-exports the crate as
@@ -34,7 +36,7 @@ Package: `acacia-collections`. Zone: runtime.
 | `space` | The private `Space` trait: a dimension's point and bounds types and the operations the trees run on them, so each tree algorithm is written once |
 | `spatial_map` | `SpatialMap2D`, `SpatialMap3D` and their configs; the region tree storage in `src/spatial_map/tree.rs` and the traversals in `src/spatial_map/query.rs`, the overlap walk and the best-first search, both generic over `Space` |
 | `kd_tree` | `KdTree2D`, `KdTree3D`, `NearestResult2D`, `NearestResult3D` over the generic `PointTree`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
-| `bvh_tree` | `BvhTree3D`, `RayHit`; the slot table in `src/bvh_tree/store.rs` and the traversals in `src/bvh_tree/query.rs`, generic over the private `BvhSpace` in `src/bvh_tree/parry.rs`, which bridges each `Space` to its parry BVH |
+| `bvh_tree` | `BvhTree2D`, `BvhTree3D`, `RayHit`; the slot table in `src/bvh_tree/store.rs` and the traversals in `src/bvh_tree/query.rs`, generic over the private `BvhSpace` in `src/bvh_tree/parry.rs`, which bridges each `Space` to its parry BVH |
 | `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer`, `OverflowPolicy` and `ObjectPool` from `acacia-core` among them |
 
 ## Key types
@@ -45,9 +47,9 @@ Package: `acacia-collections`. Zone: runtime.
   `insert`, `insert_batch`, `remove`, `update`, `clear`, `rebuild`.
 - `KdTree2D<T>` and `KdTree3D<T>`: a `PointTree`, an arena of nodes with
   sentinel child links; `build` and `empty`.
-- `BvhTree3D<T>`: a `BvhStore`, a slot table with a free list over a
-  `parry3d` `Bvh`; `build`, `empty`, `insert`, `insert_batch`, `remove`,
-  `update`, `rebuild`.
+- `BvhTree2D<T>` and `BvhTree3D<T>`: a `BvhStore`, a slot table with a
+  free list over the `parry2d` or `parry3d` `Bvh`; `build`, `empty`,
+  `insert`, `insert_batch`, `remove`, `update`, `rebuild`.
 - Every multi-result query comes in two forms: one returns an iterator, and
   its `_into` twin appends to a caller `Vec` and returns how many it
   appended, so a hot path reuses one buffer.
@@ -72,11 +74,10 @@ Package: `acacia-collections`. Zone: runtime.
 3. A k-d tree splits on the median along each axis in turn, so the tree is
    deterministic for a given input order; it is immutable, so moving
    points means a rebuild.
-4. 2D and 3D share one region tree and one k-d tree, generic over the
-   private `Space` trait; each public container only names its own point,
-   bounds and result types. The BVH store is generic over `BvhSpace`, which
-   extends `Space` with the calls into `parry3d`. `BvhTree2D` does not
-   exist: it needs `parry2d`.
+4. 2D and 3D share one region tree, one k-d tree and one BVH store,
+   generic over the private `Space` trait, which `BvhSpace` extends with
+   the calls into `parry2d` and `parry3d`; each public container only
+   names its own point, bounds and result types.
 5. Every BVH mutation rebuilds the parry BVH at once, trading mutation
    throughput for tree quality and queries that never see a stale tree.
    The rebuild hands parry compact leaf keys and maps them back to slots,
@@ -98,7 +99,7 @@ Package: `acacia-collections`. Zone: runtime.
 
 - Workspace: `acacia-core`, for `Aabb3D`, `Rect`, `Frustum`, the `ObjectPool` and the `RingBuffer`
   its script API re-exports, without default features. External: `glam`,
-  `parry3d`, `smallvec`.
+  `parry2d` (`alloc` only), `parry3d`, `smallvec`.
 - Dependents: `acacia-collections-ffi` and the `acacia` facade, behind
   their `acacia-collections` features.
 
@@ -121,5 +122,6 @@ Package: `acacia-collections`. Zone: runtime.
 ## Entry points
 
 - `SpatialMap2D::new`, `SpatialMap3D::new` and their `build`,
-  `KdTree2D::build`, `KdTree3D::build`, `BvhTree3D::build`.
+  `KdTree2D::build`, `KdTree3D::build`, `BvhTree2D::build`,
+  `BvhTree3D::build`.
 - `script`: opt-in script surface re-exporting the spatial containers, their configs, handles and query hits, and `RingBuffer`, `OverflowPolicy` and `ObjectPool` from `acacia-core`, so they sit beside the C# `Collections` twins.
