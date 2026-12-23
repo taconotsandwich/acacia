@@ -20,9 +20,9 @@ use std::rc::Rc;
 use acacia_node::{NodeData, NodeFile};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState, PlayModeBackend,
-    PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState, PlayLog,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionStart, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -130,9 +130,9 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
-        let result = self.backend.enter(world, project_root);
-        self.note(format!("enter({})", world.header.name), advanced(&result));
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let result = self.backend.enter(start);
+        self.note(format!("enter({})", start.world.header.name), advanced(&result));
         result
     }
 
@@ -316,6 +316,12 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         let rate = self.backend.target_frame_rate();
         self.note("target_frame_rate()".to_owned(), format!("{rate:?}"));
         rate
+    }
+
+    /// Not a step of the transcript: only a backend with a process of its own
+    /// has lines to answer with.
+    fn take_stderr_logs(&mut self) -> Vec<PlayLog> {
+        self.backend.take_stderr_logs()
     }
 
     fn is_active(&self) -> bool {

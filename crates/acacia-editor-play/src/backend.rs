@@ -2,8 +2,9 @@ use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailabl
 
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputDiff, PlayInputQuery,
-    PlayInputState, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    PlayInputState, PlayLog, PlayProgress, PlayRunMode, PlaySessionStart, PlayStepResult, PlayTextInput,
+    PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_node::{NodeData, NodeFile};
 use std::path::Path;
@@ -19,10 +20,12 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// window: its size, its scale factor and whether it is focused.
     fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError>;
 
-    /// Begin play on `world`, loading it into a fresh live world rooted at
-    /// `project_root` (used to resolve assets/scripts/csharp) and running entry
-    /// lifecycle. Returns initial logs. Errors if a session is already active.
-    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError>;
+    /// Begin play on `start.world`, loading it into a fresh live world rooted at
+    /// `start.project_root` (used to resolve assets/scripts/csharp) and running
+    /// entry lifecycle, with the launch values in place before any of it.
+    /// Returns initial logs. Errors if a session is already active, and if a
+    /// launch value's key is not a valid one.
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError>;
 
     /// Advance `frames` deterministic fixed-step frames. Errors if not active,
     /// and while the session's own loop is running (see
@@ -237,6 +240,18 @@ pub trait PlayModeBackend: std::fmt::Debug {
     fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
         let _ = world;
         Err(PlayError::backend("this play backend has no loop of its own"))
+    }
+
+    /// The lines the game's process wrote to its standard error since the last
+    /// call, in order, as logs with the source `stderr`. A host asks after a
+    /// call that failed too: the last lines of a process that died are there
+    /// when the call reports it. A log the session also returned from `enter`,
+    /// `step` or `poll` is left out.
+    ///
+    /// The default implementation has none: a backend in the host's own process
+    /// writes to the host's standard error.
+    fn take_stderr_logs(&mut self) -> Vec<PlayLog> {
+        Vec::new()
     }
 
     /// The frame rate the session's player settings ask for, when they name

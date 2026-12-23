@@ -2,7 +2,7 @@ use std::process::ExitStatus;
 use std::sync::{Arc, atomic::AtomicBool};
 use std::time::Instant;
 
-use acacia_process_supervisor::LineChannel;
+use acacia_process_supervisor::{LineChannel, StderrLines};
 
 use crate::PlayError;
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
@@ -28,6 +28,12 @@ impl Channel {
 
     pub(super) fn child_id(&self) -> Option<u32> {
         self.transport.child_id()
+    }
+
+    /// The standard error lines read since the last call, and whether the child
+    /// has ended, so that no more follow.
+    pub(super) fn take_stderr_lines(&mut self) -> (StderrLines, bool) {
+        (self.transport.take_stderr_lines(), self.transport.has_ended())
     }
 
     pub(super) fn call(&mut self, request: Request) -> Result<Response, PlayError> {

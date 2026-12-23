@@ -7,9 +7,9 @@
 
 use std::time::Duration;
 
-use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -37,7 +37,7 @@ fn the_play_child_protects_saves_with_the_key_the_editor_sees() {
     let mut backend =
         IpcPlayBackend::spawn_with_timeout(&crate::play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
 
-    let entered = backend.enter(&minimal_world(), project.path());
+    let entered = backend.enter(PlaySessionStart::new(&minimal_world(), project.path()));
     entered.expect("the child must open save data protected as the player's");
 
     let status = backend

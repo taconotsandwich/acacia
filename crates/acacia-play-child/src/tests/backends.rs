@@ -12,8 +12,8 @@ use std::path::Path;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog, PlayModeBackend,
-    PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
-    ScriptReloadResult,
+    PlaySessionStart, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    RenderedFrame, ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_core::ScriptReloadMode;
@@ -49,7 +49,13 @@ impl PlayModeBackend for RecordingBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart {
+            world,
+            project_root,
+            launch_values,
+            ..
+        } = start;
         self.record(format!(
             "enter({}, {} node(s), {})",
             world.header.name,
@@ -59,7 +65,8 @@ impl PlayModeBackend for RecordingBackend {
         Ok(PlayStepResult {
             frame: 0,
             logs: vec![PlayLog::info("entered")],
-            failed_loads: Vec::new(),
+            published_values: launch_values.to_vec(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -67,8 +74,7 @@ impl PlayModeBackend for RecordingBackend {
         self.record(format!("step({frames})"));
         Ok(PlayStepResult {
             frame: u64::from(frames) * 10,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -246,7 +252,7 @@ impl PlayModeBackend for DefaultOnlyBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         Err(PlayError::NotActive)
     }
 

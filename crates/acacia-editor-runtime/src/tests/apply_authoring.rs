@@ -9,7 +9,7 @@ fn apply_node_updates_live_transform_and_active_state() {
     let world = node_world_at(4.0);
     let node_id = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     let mut edit = world.nodes[0].clone();
     let transform = edit.transform_3d.as_mut().unwrap();
@@ -43,7 +43,7 @@ fn apply_node_renames_the_live_node() {
     let project = no_package_project();
     let world = node_world_at(4.0);
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     let mut edit = world.nodes[0].clone();
     edit.name = "Renamed".into();
 
@@ -58,7 +58,7 @@ fn apply_node_rejects_short_disabled_component_key() {
     let world = node_world_at(4.0);
     let node_id = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     let mut edit = world.nodes[0].clone();
     edit.components.insert(
@@ -110,7 +110,7 @@ fn authoring_world_drops_unknown_components_with_warnings() {
 
     let project = no_package_project();
     let mut backend = RuntimePlayBackend::new(&[]);
-    let result = backend.enter(&world, project.path()).unwrap();
+    let result = backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     assert!(result.logs.iter().any(|log| log.message.contains("MadeUpComponent")));
 
@@ -128,7 +128,7 @@ fn enter_errors_after_app_construction_shutdown_once() {
     OwnedApp::reset_shutdown_count_for_tests();
     let mut backend = RuntimePlayBackend::new(&[]);
     let error = backend
-        .enter(&world, malformed_project.path())
+        .enter(PlaySessionStart::new(&world, malformed_project.path()))
         .expect_err("invalid project config should fail after App construction");
     assert!(error.to_string().contains("failed to load project manifest"));
     assert_eq!(OwnedApp::shutdown_count_for_tests(), 1);
@@ -140,7 +140,7 @@ fn enter_errors_after_app_construction_shutdown_once() {
     OwnedApp::reset_shutdown_count_for_tests();
     let mut backend = RuntimePlayBackend::new(&[]);
     let error = backend
-        .enter(&duplicate_world, duplicate_project.path())
+        .enter(PlaySessionStart::new(&duplicate_world, duplicate_project.path()))
         .expect_err("duplicate node ids should fail during live-world load");
     let message = error.to_string();
     assert!(message.contains("node instance expansion failed"));
@@ -155,7 +155,7 @@ fn authored_scripts_require_compiled_script_output() {
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let err = backend
-        .enter(&world, Path::new("."))
+        .enter(PlaySessionStart::new(&world, Path::new(".")))
         .expect_err("scripted worlds must not enter play without compiled scripts");
 
     assert!(
@@ -174,7 +174,7 @@ fn authored_scripts_reject_incomplete_compiled_metadata() {
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let error = backend
-        .enter(&authored_script_world(), project.path())
+        .enter(PlaySessionStart::new(&authored_script_world(), project.path()))
         .expect_err("play must reject a managed payload without strict field metadata");
     assert!(
         error.to_string().contains("compiled script metadata")
@@ -236,7 +236,7 @@ scale = [1.0, 1.0, 1.0]
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let error = backend
-        .enter(&world, project.path())
+        .enter(PlaySessionStart::new(&world, project.path()))
         .expect_err("nested authored scripts must not be dropped into physics-only play");
     assert!(
         error.to_string().contains("compiled scripts are not available"),

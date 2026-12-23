@@ -134,7 +134,7 @@ pub(in crate::host) fn console_entries(
     // diagnostics after them are current state rather than history, so they
     // have none and a reader asking for what is new does not get them again.
     let logged = snapshot.console_entries.len();
-    let mut seen = HashSet::<(&'static str, String, String)>::new();
+    let mut seen = HashSet::<(&'static str, String, String, Option<String>)>::new();
     let entries = console_entries_with_diagnostics(snapshot)
         .into_iter()
         .enumerate()
@@ -155,7 +155,12 @@ pub(in crate::host) fn console_entries(
         .filter(|(_, entry)| {
             !snapshot.console_collapse_enabled
                 || include_collapsed
-                || seen.insert((entry.level.label(), entry.source.clone(), entry.message.clone()))
+                || seen.insert((
+                    entry.level.label(),
+                    entry.source.clone(),
+                    entry.message.clone(),
+                    entry.instance.clone(),
+                ))
         })
         .map(|(sequence, entry)| {
             let mut value = console_entry_value(entry);

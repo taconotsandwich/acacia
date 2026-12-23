@@ -1,6 +1,7 @@
 #![cfg(unix)]
 
 mod standard_streams;
+mod stderr_lines;
 #[cfg(feature = "trace")]
 mod trace;
 
@@ -46,7 +47,8 @@ fn process_tree_helper() {
         }
         return;
     }
-    if role == "escaped-session-root" {
+    if role == "escaped-session-root" || role == "escaped-session-sharing-stderr" {
+        let shares_stderr = role == "escaped-session-sharing-stderr";
         let pid_file = PathBuf::from(std::env::var_os(HELPER_PID_FILE_ENV).expect("session root requires a PID file"));
         let mut leaf = Command::new(std::env::current_exe().unwrap());
         leaf.args(["--exact", HELPER_TEST, "--ignored", "--nocapture"])
@@ -55,7 +57,7 @@ fn process_tree_helper() {
             .env(HELPER_PID_FILE_ENV, &pid_file)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stderr(if shares_stderr { Stdio::inherit() } else { Stdio::null() });
         // SAFETY: The closure runs in the forked child before `exec` and only calls rustix
         // `setsid`, a single async-signal-safe syscall; converting its `Errno` into `io::Error`
         // wraps the raw code without allocating, and the closure captures nothing from the parent.
@@ -64,6 +66,9 @@ fn process_tree_helper() {
         }
         #[allow(clippy::zombie_processes)]
         let leaf = leaf.spawn().unwrap();
+        if shares_stderr {
+            eprintln!("last words");
+        }
         fs::write(pid_file, leaf.id().to_string()).unwrap();
         return;
     }

@@ -23,9 +23,9 @@ use crate::backend_contract::{WORLD_NAME, minimal_node, minimal_world};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
-    PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLaunchValue,
+    PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionStart, PlayStepResult, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_scripting_core::ScriptReloadMode;
 
@@ -114,7 +114,22 @@ fn label(request: &Request) -> String {
         Request::SetViewport { viewport } => {
             format!("SetViewport {}x{}", viewport.width, viewport.height)
         }
-        Request::Enter { world, project_root } => format!("Enter {} at {}", world.header.name, project_root.display()),
+        Request::Enter {
+            world,
+            project_root,
+            launch_values,
+        } => {
+            let values: Vec<_> = launch_values
+                .iter()
+                .map(|value| format!("{}={}", value.key, value.value))
+                .collect();
+            format!(
+                "Enter {} at {} with [{}]",
+                world.header.name,
+                project_root.display(),
+                values.join(" ")
+            )
+        }
         Request::Step { frames } => format!("Step {frames}"),
         Request::Exit => "Exit".to_owned(),
         Request::Snapshot => "Snapshot".to_owned(),
@@ -209,12 +224,11 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         Request::Enter { .. } => Response::Step(Ok(PlayStepResult {
             frame: 0,
             logs: vec![PlayLog::info("entered")],
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })),
         Request::Step { frames } => Response::Step(Ok(PlayStepResult {
             frame: u64::from(*frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })),
         Request::Snapshot => Response::Snapshot(Ok(minimal_world())),
         Request::UICanvasSnapshots => Response::UICanvasSnapshots(Ok(Vec::new())),
@@ -303,7 +317,13 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .set_viewport(sized(320, 240))
         .expect("a forwarded viewport must be accepted");
     let entered = backend
-        .enter(&world, project_root)
+        .enter(PlaySessionStart {
+            launch_values: &[
+                PlayLaunchValue::new("net.role", "server"),
+                PlayLaunchValue::new("net.port", "0"),
+            ],
+            ..PlaySessionStart::new(&world, project_root)
+        })
         .expect("a forwarded enter must be accepted");
     assert_eq!(entered.frame, 0);
     assert_eq!(entered.logs.len(), 1, "the child's logs must come back");
@@ -429,7 +449,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         peer.conversation(),
         vec![
             "1 SetViewport 320x240",
-            "2 Enter BackendContractWorld at /projects/demo",
+            "2 Enter BackendContractWorld at /projects/demo with [net.role=server net.port=0]",
             "3 Step 3",
             "4 Snapshot",
             "5 UICanvasSnapshots",

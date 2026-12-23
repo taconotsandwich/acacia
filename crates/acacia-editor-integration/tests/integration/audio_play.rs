@@ -9,7 +9,7 @@ extern crate acacia_audio_session_editor;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use acacia_editor_play::{PlayError, PlayModeBackend};
+use acacia_editor_play::{PlayError, PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
@@ -56,5 +56,5 @@ fn write_manifest(project: &Path, packages: &[&str], extra: &str) {
 
 fn enter(backend: &mut RuntimePlayBackend, project: &Path) -> Result<(), PlayError> {
     let world: NodeFile = toml::from_str(&world()).unwrap();
-    backend.enter(&world, project).map(drop)
+    backend.enter(PlaySessionStart::new(&world, project)).map(drop)
 }

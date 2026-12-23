@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::{RuntimePlayBackend, test_support::write_test_manifest};
 use acacia_node::NodeFile;
 
@@ -47,6 +47,6 @@ fn audio_project() -> tempfile::TempDir {
 fn play(project: &Path) -> RuntimePlayBackend {
     crate::initialize_editor_registry();
     let mut backend = RuntimePlayBackend::new(&["acacia-audio"]);
-    backend.enter(&world(), project).unwrap();
+    backend.enter(PlaySessionStart::new(&world(), project)).unwrap();
     backend
 }

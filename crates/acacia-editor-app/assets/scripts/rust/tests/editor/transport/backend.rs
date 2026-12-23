@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 use acacia_editor::play::{
-    PlayCursor, PlayError, PlayInput, PlayModeBackend, PlayStepResult, PlayTextInput, PlayViewport,
+    PlayCursor, PlayError, PlayInput, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayTextInput, PlayViewport,
 };
 use acacia_node::NodeFile;
 
@@ -28,7 +28,8 @@ impl PlayModeBackend for Backend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &std::path::Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.world = Some(world.clone());
         Ok(PlayStepResult::default())
     }

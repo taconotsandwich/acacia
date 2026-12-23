@@ -50,7 +50,9 @@ pub(super) fn render_frame(
         scale_factor: 1.0,
         focused: true,
     };
-    let (app, composition) = presenter::build_player_app(presenter, project_root, false, screen, PlayAdapter::Editor)?;
+    let mut app = App::new();
+    let composition =
+        presenter::build_player_app(&mut app, presenter, project_root, false, screen, PlayAdapter::Editor)?;
     with_offscreen_app(app, |app| {
         load_world(app, &composition, node_file, project_root)?;
         let mut frame = presenter.capture(app, width, height, output)?;

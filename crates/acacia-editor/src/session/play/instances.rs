@@ -1,7 +1,7 @@
 //! The games of Play as one list: how an action reaches each of them, which
 //! one has the focus, and whether Play goes on once one of them ended.
 
-use crate::play::{PlayError, PlayFailedLoad, PlayLog, PlaySessionState, PlayViewport};
+use crate::play::{PlayError, PlayFailedLoad, PlayLaunchValue, PlaySessionState, PlayViewport};
 
 use super::error::{PlayInstanceError, SessionPlayError};
 use super::instance::{PlayInstance, state_after_failure};
@@ -14,6 +14,7 @@ impl Default for PlayDomain {
             instances: vec![PlayInstance::default()],
             focused: 0,
             game_view: GameViewSetup::default(),
+            logs: Vec::new(),
             console_error_pause_enabled: false,
             console_collapse_enabled: false,
             console_clear_on_play: false,
@@ -50,6 +51,11 @@ impl PlayDomain {
         self.instances.iter().map(PlayInstance::status).collect()
     }
 
+    /// The newest value of each key the game `index` published.
+    pub(super) fn published_values(&self, index: usize) -> &[PlayLaunchValue] {
+        self.instances.get(index).map_or(&[], PlayInstance::published_values)
+    }
+
     /// Do `action` to every game `which` picks, also after one fails, and
     /// return the failures.
     pub(super) fn each(
@@ -69,6 +75,7 @@ impl PlayDomain {
                 });
             }
             self.game_view.follow_refusal(game);
+            self.logs.extend(game.take_logs());
         }
         failures
     }
@@ -106,14 +113,14 @@ impl PlayDomain {
         &mut self,
         games: &[GameStart],
         project_root: &std::path::Path,
-    ) -> Result<Vec<PlayLog>, PlayError> {
-        let mut logs = Vec::new();
+    ) -> Result<(), PlayError> {
         for (instance, game) in self.instances.iter_mut().zip(games) {
-            let entered = instance.enter(&game.world, project_root, &self.game_view);
+            let entered = instance.enter(game, project_root, &self.game_view);
             self.game_view.follow_refusal(instance);
-            logs.extend(entered?);
+            self.logs.extend(instance.take_logs());
+            entered?;
         }
-        Ok(logs)
+        Ok(())
     }
 
     /// Stop the games that started before one was refused, and leave those
@@ -218,6 +225,7 @@ impl PlayDomain {
         for mut extra in self.instances.split_off(1) {
             self.instances[0].keep_failed_loads(extra.take_failed_loads());
         }
+        self.instances[0].leave_play();
     }
 
     pub(super) fn take_failed_loads(&mut self) -> Vec<PlayFailedLoad> {

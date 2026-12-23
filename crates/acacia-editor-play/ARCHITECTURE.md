@@ -14,12 +14,17 @@ Package: `acacia-editor`. Zone: tooling.
   and navmesh bakes, with `PlaySessionState` as the lifecycle the editor
   session owns. Each step and poll result, and each rendered frame,
   carries the imported loads the world failed to decode
-  (`PlayFailedLoad`), as a refusal does (`PlayError::Undecodable`).
+  (`PlayFailedLoad`), as a refusal does (`PlayError::Undecodable`), and
+  each step and poll result the launch values the game published.
+- Starts a game from one value, `PlaySessionStart`: its world, project
+  root, launch values and whether it has a view.
 - Carries each trait call as one `RequestEnvelope` and one
   `ResponseEnvelope` of compact JSON per line (`ipc`), so the wire lives
   here rather than in the child.
 - Forwards every call to a child process through `IpcPlayBackend`, and
-  picks which child to run for a project through `PlayChild`.
+  picks which child to run for a project through `PlayChild`. The lines a
+  child writes to its standard error are logs of the source `stderr`
+  (`take_stderr_logs`).
 - Moves rendered frames through a `FrameRing` mapped by both processes,
   with pixels in the file or in shared GPU textures (`SharedFrameSlots`)
   when both share an adapter.
@@ -37,7 +42,8 @@ Package: `acacia-editor`. Zone: tooling.
 | `backend` | `PlayModeBackend` |
 | `backend_contract` | Conformance cases over the trait alone; `src/backend_contract/transcript.rs` |
 | `ipc` | `Request`, `Response`, the envelopes, `encode` and `decode` |
-| `ipc_backend` | `IpcPlayBackend`, `CHILD_PATH_VAR`, `REQUEST_TIMEOUT`; `src/ipc_backend/channel.rs` and `src/ipc_backend/workloads.rs` (`WorkloadPrepareError`) |
+| `launch` | `PlaySessionStart`, `PlayLaunchValue` |
+| `ipc_backend` | `IpcPlayBackend`, `CHILD_PATH_VAR`, `REQUEST_TIMEOUT`; `src/ipc_backend/channel.rs`, `src/ipc_backend/child_stderr.rs` (standard error as logs) and `src/ipc_backend/workloads.rs` (`WorkloadPrepareError`) |
 | `play_child` | `PlayChild`, `bake_nav_mesh_in_new_child` |
 | `frame_ring`, `frame_descriptor` | `FrameRing`, `FRAME_RING_SLOTS`, `FrameDescriptor` |
 | `frame_handles` | `SharedFrameSlots`, handle passing in `src/frame_handles/linux.rs` and `src/frame_handles/macos.rs` |
@@ -53,7 +59,9 @@ Package: `acacia-editor`. Zone: tooling.
   child process, with request ids counting up.
 - `PlayChild`: a backend that starts a fresh child per entry, keeps the
   viewport, present target, frame slots and run mode the host set, and
-  applies them to each child it starts. It holds a lease on the project's
+  applies them to each child it starts; a child whose game has no view
+  hears of none of the first three. A reload that starts the child again
+  gives the game the launch values it had. It holds a lease on the project's
   Play image while the child runs it, so publishing newer images never
   prunes it.
 
@@ -81,7 +89,12 @@ Package: `acacia-editor`. Zone: tooling.
    does, since that child is linked as a client: without its image it is
    an error. `PlayChild` runs the client. Image selection and validation
    happen before any IPC request.
-6. Only the node the Inspector shows travels whole in a world diff; every
+6. A launch value can be a secret: `PlayLaunchValue` prints its key alone,
+   and no error or log holds a value. Each published value is in one answer.
+7. A script log reaches the host in an answer and as a line of standard
+   error; `take_stderr_logs` leaves that line out, unless the child ended
+   before it sent the log.
+8. Only the node the Inspector shows travels whole in a world diff; every
    other node travels as its outline. A mirror that missed a revision is
    answered with the whole world.
 
@@ -106,8 +119,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `src/tests/lib/`: the backend contract suite, backend equivalence,
   frame ring and frame handles, input and world diffs, inspection, the
-  wire, and the proxy against real child processes (containment, wrong
-  answers).
+  wire, the proxy against real child processes (containment, wrong
+  answers, last lines of standard error), and `PlayChild` over scripted
+  images.
 - Steps: `fast.editor-play-tests`, `formal.reachability.benchmark-workloads`.
 
 ## Entry points

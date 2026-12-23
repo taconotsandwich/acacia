@@ -41,7 +41,8 @@ impl crate::play::PlayModeBackend for Backend {
         self.viewports.lock().unwrap().push(viewport);
         Ok(())
     }
-    fn enter(&mut self, world: &NodeFile, _root: &std::path::Path) -> Result<crate::play::PlayStepResult, PlayError> {
+    fn enter(&mut self, start: crate::play::PlaySessionStart<'_>) -> Result<crate::play::PlayStepResult, PlayError> {
+        let crate::play::PlaySessionStart { world, .. } = start;
         if let Some(path) = &self.script_image {
             self.entered_images
                 .lock()
@@ -54,8 +55,7 @@ impl crate::play::PlayModeBackend for Backend {
         }
         Ok(crate::play::PlayStepResult {
             frame: 0,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..crate::play::PlayStepResult::default()
         })
     }
     fn step(&mut self, frames: u32) -> Result<crate::play::PlayStepResult, PlayError> {
@@ -67,8 +67,7 @@ impl crate::play::PlayModeBackend for Backend {
             .fetch_add(frames as usize, std::sync::atomic::Ordering::SeqCst);
         Ok(crate::play::PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..crate::play::PlayStepResult::default()
         })
     }
     fn exit(&mut self) -> Result<(), PlayError> {

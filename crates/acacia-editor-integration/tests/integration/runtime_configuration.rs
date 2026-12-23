@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::{two_root_world, write_test_manifest};
 use acacia_node::{NodeComponentRegistry, create_node};
@@ -26,7 +26,9 @@ fn enter_without_persistence_package_does_not_install_persistence() {
     write_test_manifest(project.path(), &["acacia-rendering2d"], "");
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering2d"]);
 
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
 
     let world = backend.play_session().unwrap().world();
     assert!(

@@ -36,7 +36,7 @@ fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
                 fixed_delta: Some(0.03125),
             })
             .unwrap();
-        backend.enter(&world, project.path()).unwrap();
+        backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
         observe_ticks(&mut backend);
 
         assert_eq!(backend.step(1).unwrap().frame, 1);
@@ -72,7 +72,9 @@ fn controlled_clock_preserves_authored_physics_rate_without_override() {
             fixed_delta: None,
         })
         .unwrap();
-    backend.enter(&falling_body_world(10.0), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&falling_body_world(10.0), project.path()))
+        .unwrap();
     observe_ticks(&mut backend);
 
     backend.step(1).unwrap();
@@ -106,7 +108,9 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
         fixed_delta: Some(0.015625),
     };
     backend.set_controlled_clock(clock).unwrap();
-    backend.enter(&falling_body_world(10.0), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&falling_body_world(10.0), project.path()))
+        .unwrap();
     observe_ticks(&mut backend);
 
     backend.step(1).unwrap();
@@ -138,7 +142,7 @@ fn segmented_controlled_steps_preserve_remainder_and_observable_state() {
                 fixed_delta: Some(0.03125),
             })
             .unwrap();
-        backend.enter(&world, project.path()).unwrap();
+        backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
         observe_ticks(&mut backend);
         for frames in segments {
             backend.step(*frames).unwrap();
@@ -189,7 +193,9 @@ fn conflicting_authored_fixed_rates_fail_entry_and_release_the_session() {
         .unwrap();
     let world = falling_body_world(10.0);
 
-    let error = backend.enter(&world, project.path()).unwrap_err();
+    let error = backend
+        .enter(PlaySessionStart::new(&world, project.path()))
+        .unwrap_err();
     assert!(error.to_string().contains("must share one fixed_timestep"));
     assert!(!backend.is_active());
 
@@ -198,7 +204,7 @@ fn conflicting_authored_fixed_rates_fail_entry_and_release_the_session() {
         "settings/project/physics2d.acaciadata",
         "fixed_timestep = 0.03125\n",
     );
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     observe_ticks(&mut backend);
     backend.step(2).unwrap();
     assert_eq!(ticks(&backend), 1);

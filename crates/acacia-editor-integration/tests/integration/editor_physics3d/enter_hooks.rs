@@ -47,7 +47,9 @@ fn an_active_session_rejects_installation_without_invoking_it() {
     crate::initialize_editor_registry();
     let project = physics_project();
     let mut backend = RuntimePlayBackend::new(LINKED);
-    backend.enter(&falling_body_world(10.0), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&falling_body_world(10.0), project.path()))
+        .unwrap();
     let mut invoked = false;
     let error = enter_with(&mut backend, &falling_body_world(20.0), project.path(), |_| {
         invoked = true;

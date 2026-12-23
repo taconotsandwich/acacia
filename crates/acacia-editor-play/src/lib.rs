@@ -56,6 +56,10 @@ mod input;
 mod input_diff;
 pub use backend::PlayModeBackend;
 
+// What a game is started with, and the values it publishes for the games that
+// start after it.
+mod launch;
+
 // Whether the game takes text travels like its cursor, and the Game View
 // opens the editor window's input method for it.
 mod text_input;
@@ -75,6 +79,7 @@ pub use input::{
     PlayInputDevice, PlayInputHandler, PlayInputScheme, PlayInputState, PlayInputTraceEntry, PlayInputUser,
 };
 pub use input_diff::{PlayInputDiff, PlayInputMirror, PlayInputQuery, PlayInputTracker};
+pub use launch::{PlayLaunchValue, PlaySessionStart};
 pub use nav_bake::{NavBakeParams, NavBakeReport};
 pub use play_child::{PlayChild, bake_nav_mesh_in_new_child};
 pub use text_input::PlayTextInput;
@@ -221,6 +226,9 @@ pub struct PlayStepResult {
     /// The imported assets this call's frames failed to decode, each object
     /// once a session, for the editor to import again from source.
     pub failed_loads: Vec<PlayFailedLoad>,
+    /// The launch values the game published during this call, in order, each
+    /// reported once.
+    pub published_values: Vec<PlayLaunchValue>,
 }
 
 /// Whether a session's own loop advances the game.
@@ -259,6 +267,9 @@ pub struct PlayProgress {
     /// each object once a session, for the editor to import again from
     /// source.
     pub failed_loads: Vec<PlayFailedLoad>,
+    /// The launch values the game published since the last poll, in order,
+    /// each reported once.
+    pub published_values: Vec<PlayLaunchValue>,
 }
 
 /// An imported asset a play session read from the project's import and

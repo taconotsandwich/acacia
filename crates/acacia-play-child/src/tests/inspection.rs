@@ -6,8 +6,8 @@ use std::os::fd::FromRawFd;
 
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node};
-use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_inspection::{GraphRevision, InspectionIdentity, InspectionRequest, InspectionUnavailable};
 
 use crate as runtime_api;
@@ -80,7 +80,7 @@ fn a_request_for_an_earlier_session_is_refused_before_it_reaches_the_provider() 
     );
 
     backend
-        .enter(&minimal_world(), project.path())
+        .enter(PlaySessionStart::new(&minimal_world(), project.path()))
         .expect("the child must enter the world again");
     let running = backend
         .inspection_session()

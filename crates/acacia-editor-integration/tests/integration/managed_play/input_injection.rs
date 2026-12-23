@@ -25,7 +25,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor::session::EditorSession;
-use acacia_editor_play::{PlayInput, PlayModeBackend};
+use acacia_editor_play::{PlayInput, PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
@@ -172,7 +172,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
 
     let world = session.to_node_file().unwrap();
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-input"]);
-    let enter = backend.enter(&world, &project).unwrap();
+    let enter = backend.enter(PlaySessionStart::new(&world, &project)).unwrap();
     assert!(
         enter.logs.iter().any(|l| l.message.contains("Loaded C# scripts")),
         "scripts should load: {:?}",

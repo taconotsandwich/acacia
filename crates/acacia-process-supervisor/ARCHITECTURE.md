@@ -27,7 +27,7 @@ Package: none. Zone: runtime.
 | `unix`, `windows` | The platform halves: a separate process group with group signals through `rustix`; a suspended start, a job object with kill on close, then resume through `windows-sys` |
 | `command` | `run_captured`, `check_cancellation`, `lock_file`, `lock_file_shared`, `ProcessRunError` and `ProcessRunErrorKind` |
 | `capture` | `BoundedPipeCapture`, `BoundedPipeOutput`, `PipeCaptureError`: reader threads capped at `MAX_CAPTURE_BYTES_PER_STREAM`, `display_output` previews |
-| `line_channel` | `LineChannel`, `LineChannelError`, `LineChannelCleanup`, `LineChannelCleanupError`: request and answer frames over a child's standard streams, a TCP socket or any reader and writer, capped at `MAX_LINE_FRAME_BYTES`; `tcp` and `transport` hold the socket and worker thread halves |
+| `line_channel` | `LineChannel`, `LineChannelError`, `LineChannelCleanup`, `LineChannelCleanupError`: request and answer frames over a child's standard streams, a TCP socket or any reader and writer, capped at `MAX_LINE_FRAME_BYTES`; `tcp` and `transport` hold the socket and worker thread halves, `stderr` the reader of a child's standard error (`StderrLines`, `MAX_STDERR_LINES`, `MAX_STDERR_LINE_BYTES`) |
 | `standard_streams` (Unix) | `take_stdin` and `take_stdout`: the stream as a file of the caller's own, while file descriptor 0 reads nothing and 1 goes to standard error |
 | `trace_env` | `TRACE_OUT_ENV`, `TRACE_EPOCH_NS_ENV`, `propagate_trace_env` |
 | `trace` (`trace`) | `init_process_logging`, `TraceConfig`, `TraceGuard`, `TraceWriterLayer`, `finalize_trace` |
@@ -45,7 +45,11 @@ Package: none. Zone: runtime.
   with serde.
 - `LineChannel`: one request at a time with `exchange`, fire and forget
   with `send_oneway`; any failure retires the channel and every later
-  call returns the remembered reason.
+  call returns the remembered reason. `spawn` leaves a child the caller's
+  standard error; `spawn_reading_stderr` passes it on there line by line
+  and keeps the lines for `take_stderr_lines`. Its reader ends with the
+  child, also when a descendant holds the pipe open, and the last lines
+  are there once the channel is retired.
 
 ## Flow
 
@@ -70,7 +74,8 @@ abort the whole tree, reap the root and finish the readers.
 4. Cleanup is bounded even with no deadline; a command without a
    deadline may run for as long as it takes.
 5. Output and frames are capped; an overflowing stream fails the run or
-   retires the channel instead of growing without bound.
+   retires the channel instead of growing without bound. Standard error
+   lines nobody takes push the oldest out, and `StderrLines` counts those.
 6. `process_is_running` counts a permission error as running, so a
    caller never discards a session it cannot inspect.
 7. `ProcessContainment::spawn` holds a process-wide gate shared while it
@@ -113,7 +118,8 @@ abort the whole tree, reap the root and finish the readers.
   processes.
 - `tests/integration/` checks containment against real process trees,
   who still reads standard input and what still reaches standard output
-  once they are taken (`standard_streams.rs`) and, in `trace.rs`, stderr
+  once they are taken (`standard_streams.rs`), the standard error lines of
+  a child that ends (`stderr_lines.rs`) and, in `trace.rs`, stderr
   logging, `RUST_LOG` overrides, unfiltered extra layers, and a trace
   merged from a root and supervised children.
 - `src/tests/capture.rs` injects queued output and read failures;

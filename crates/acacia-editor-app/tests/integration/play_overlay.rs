@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn play_snapshot_overlay_preserves_geometry() {
-    use acacia_editor::play::PlayModeBackend;
+    use acacia_editor::play::{PlayModeBackend, PlaySessionStart};
     use acacia_editor::session::overlay_live_transforms;
     use acacia_editor_runtime::RuntimePlayBackend;
 
@@ -18,7 +18,9 @@ fn play_snapshot_overlay_preserves_geometry() {
     let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
     write.commit().expect("commit empty editor manifest");
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&cube_world(), project.path()).expect("enter play");
+    backend
+        .enter(PlaySessionStart::new(&cube_world(), project.path()))
+        .expect("enter play");
     backend.step(5).expect("step play");
     let live = backend.snapshot().expect("snapshot play world");
 

@@ -6,14 +6,15 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
 use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings};
+use acacia_project::play_plan::InstanceView;
 use acacia_scripting_core::ScriptReloadMode;
 use uuid::Uuid;
 
 use crate::play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayInputState,
-    PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionState, PlayStepResult, PlayTextInput, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PlayWorldTracker, PresentTarget, RenderedFrame, ScriptReloadResult,
-    SharedFrameSlots,
+    PlayLaunchValue, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionStart,
+    PlaySessionState, PlayStepResult, PlayTextInput, PlayViewport, PlayWorldDiff, PlayWorldQuery, PlayWorldTracker,
+    PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use crate::session::EditorSession;
 use crate::state::{EditorState, Node, NodeDimension};
@@ -37,6 +38,9 @@ pub(super) enum End {
 pub(super) struct Game {
     pub(super) own_loop: bool,
     pub(super) presents: bool,
+    pub(super) headless: bool,
+    /// The launch values Play gives the game.
+    pub(super) launch_values: Vec<PlayLaunchValue>,
     /// How the game reloads its scripts, when it has any.
     pub(super) scripts: Option<ScriptReloadMode>,
     /// The calls the game refuses, by the name of the backend's method.
@@ -45,8 +49,12 @@ pub(super) struct Game {
     pub(super) ends: Option<End>,
     pub(super) cursor: PlayCursor,
     pub(super) text_input: PlayTextInput,
-    /// What the game says in its next step.
+    /// What the game says as it enters, or else in its next step.
     pub(super) logs: Vec<PlayLog>,
+    /// The values the game publishes as it enters, or else in its next step.
+    pub(super) publishes: Vec<PlayLaunchValue>,
+    /// The lines the game's process wrote to its stderr.
+    pub(super) stderr: Vec<&'static str>,
     /// What the game fails to decode in its next step.
     pub(super) failed_loads: Vec<PlayFailedLoad>,
     /// The session the game runs, once it entered.
@@ -133,6 +141,16 @@ impl StagedGame {
         Ok(())
     }
 
+    /// What the game answers its enter or a step with.
+    fn answer(&self) -> PlayStepResult {
+        self.game(|game| PlayStepResult {
+            frame: self.frame,
+            logs: std::mem::take(&mut game.logs),
+            failed_loads: std::mem::take(&mut game.failed_loads),
+            published_values: std::mem::take(&mut game.publishes),
+        })
+    }
+
     /// The error the game ends with now, if the test wants it to.
     fn end(&mut self) -> Option<String> {
         let end = self.game(|game| game.ends.take())?;
@@ -159,17 +177,25 @@ impl PlayModeBackend for StagedGame {
         )
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
-        self.called("enter", "").map_err(|_| PlayError::Undecodable {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let mut with: String = start
+            .launch_values
+            .iter()
+            .map(|given| format!(" {}={}", given.key, given.value))
+            .collect();
+        if start.view == InstanceView::Headless {
+            with.push_str(" headless");
+        }
+        self.called("enter", &with).map_err(|_| PlayError::Undecodable {
             message: "enter refused".to_owned(),
             load: failed_load(self.index),
         })?;
         self.active = true;
         self.frame = 0;
-        self.nodes.clone_from(&world.nodes);
+        self.nodes.clone_from(&start.world.nodes);
         self.sent = PlayWorldTracker::default();
         self.game(|game| game.session = Some(PlaySessionId::fresh()));
-        Ok(PlayStepResult::default())
+        Ok(self.answer())
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
@@ -178,19 +204,18 @@ impl PlayModeBackend for StagedGame {
             return Err(PlayError::backend(error));
         }
         self.frame += u64::from(frames);
-        Ok(PlayStepResult {
-            frame: self.frame,
-            logs: self.game(|game| std::mem::take(&mut game.logs)),
-            failed_loads: self.game(|game| std::mem::take(&mut game.failed_loads)),
-        })
+        Ok(self.answer())
     }
 
     fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
         self.called("poll", if world.is_some() { " with the world" } else { "" })?;
         self.frame += 1;
+        let answer = self.answer();
         Ok(PlayProgress {
-            frame: self.frame,
-            logs: self.game(|game| std::mem::take(&mut game.logs)),
+            frame: answer.frame,
+            logs: answer.logs,
+            failed_loads: answer.failed_loads,
+            published_values: answer.published_values,
             runtime_error: self.end(),
             world: world.map(|query| Ok(self.sent.diff(query, self.nodes.clone(), None))),
             ..PlayProgress::default()
@@ -208,6 +233,13 @@ impl PlayModeBackend for StagedGame {
         self.called("exit", "")?;
         self.active = false;
         Ok(())
+    }
+
+    fn take_stderr_logs(&mut self) -> Vec<PlayLog> {
+        self.game(|game| std::mem::take(&mut game.stderr))
+            .into_iter()
+            .map(|line| PlayLog::new(PlayLogLevel::Warn, line, "stderr"))
+            .collect()
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
@@ -393,12 +425,21 @@ impl Play {
 
     /// Start every game, those at `essential` as essential ones.
     pub(super) fn enter_with(&mut self, essential: &[usize]) -> Result<(), PlayError> {
-        let count = self.stage().games.len();
-        let games: Vec<GameStart> = (0..count)
-            .map(|index| GameStart {
+        let games: Vec<GameStart> = self
+            .stage()
+            .games
+            .iter()
+            .enumerate()
+            .map(|(index, game)| GameStart {
                 name: NAMES[index].to_owned(),
                 essential: essential.contains(&index),
                 world: world(index),
+                launch_values: game.launch_values.clone(),
+                view: if game.headless {
+                    InstanceView::Headless
+                } else {
+                    InstanceView::Window
+                },
             })
             .collect();
         self.session.enter_games(&games).map(|_| ())

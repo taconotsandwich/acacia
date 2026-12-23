@@ -15,6 +15,7 @@ pub use command::{
 };
 pub use line_channel::{
     LineChannel, LineChannelCleanup, LineChannelCleanupError, LineChannelError, MAX_LINE_FRAME_BYTES,
+    MAX_STDERR_LINE_BYTES, MAX_STDERR_LINES, StderrLines,
 };
 #[cfg(unix)]
 pub use standard_streams::{take_stdin, take_stdout};

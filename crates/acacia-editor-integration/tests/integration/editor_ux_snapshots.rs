@@ -9,7 +9,7 @@ use acacia_api_desc::{
 };
 use acacia_editor::{
     host::EditorHost,
-    play::{PlayError, PlayInput, PlayModeBackend, PlayStepResult, PlayViewport},
+    play::{PlayError, PlayInput, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport},
     protocol::{
         SessionReplayLog, SessionReplayOptions, dispatch_session_line, replay_session_log, snapshot::normalize_snapshot,
     },
@@ -104,7 +104,7 @@ impl PlayModeBackend for SnapshotInputBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _node_file: &acacia_node::NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
         Err(PlayError::NotActive)
     }
 

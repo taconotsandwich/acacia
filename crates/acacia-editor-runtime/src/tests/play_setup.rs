@@ -40,7 +40,9 @@ fn enter_runs_the_linked_play_setup_for_the_played_project() {
     let data_dir = user_paths.data_dir().to_owned();
     let mut backend = RuntimePlayBackend::new(&[]).with_user_paths(user_paths);
 
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
 
     assert!(
         SEEN.lock()
@@ -57,7 +59,9 @@ fn a_play_setup_that_fails_stops_the_entry() {
     std::fs::write(project.path().join(REFUSE), "").unwrap();
     let mut backend = RuntimePlayBackend::new(&[]);
 
-    let error = backend.enter(&two_root_world(), project.path()).unwrap_err();
+    let error = backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap_err();
 
     assert!(
         error.to_string().contains("the fixture setup refuses this project"),

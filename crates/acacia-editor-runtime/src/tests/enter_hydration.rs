@@ -58,7 +58,7 @@ fn enter_loads_world_and_reports_logs() {
     let world = node_world_at(10.0);
     let mut backend = RuntimePlayBackend::new(&[]);
 
-    let result = backend.enter(&world, project.path()).unwrap();
+    let result = backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     assert!(backend.is_active());
     assert_eq!(result.frame, 0);
     assert!(result.logs.iter().any(|log| log.message.contains("loaded")));
@@ -74,7 +74,7 @@ fn enter_reports_the_player_settings_target_frame_rate() {
     let unpaced = tempfile::tempdir().unwrap();
     write_test_manifest(unpaced.path(), &[], "");
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, unpaced.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, unpaced.path())).unwrap();
     assert_eq!(backend.target_frame_rate(), None, "no authored rate, no pace");
     backend.exit().unwrap();
 
@@ -85,7 +85,7 @@ fn enter_reports_the_player_settings_target_frame_rate() {
         "settings/player/player.acaciadata",
         "target_frame_rate = 30\n",
     );
-    backend.enter(&world, paced.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, paced.path())).unwrap();
     assert_eq!(backend.target_frame_rate(), Some(30));
     backend.exit().unwrap();
     assert_eq!(backend.target_frame_rate(), None, "a closed session has no pace");
@@ -112,7 +112,9 @@ fn enter_describes_the_games_window_from_the_projects_settings() {
             focused: true,
         })
         .unwrap();
-    backend.enter(&node_world_at(10.0), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&node_world_at(10.0), project.path()))
+        .unwrap();
 
     let state = backend
         .session
@@ -133,7 +135,7 @@ fn enter_loads_multi_root_world() {
     let world = two_root_world();
     let mut backend = RuntimePlayBackend::new(&[]);
 
-    let result = backend.enter(&world, project.path()).unwrap();
+    let result = backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     assert_eq!(result.frame, 0);
     assert!(result.logs.iter().any(|log| log.message.contains("loaded 2 entities")));
@@ -167,7 +169,7 @@ fn enter_hydrates_authored_classification_settings_at_play_start() {
         .components
         .insert("Tags".into(), acacia_binary::Value::Table(tags));
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     let world = &backend.session.as_ref().unwrap().app.world;
     let tag = world
         .resource::<acacia_ecs::TagRegistry>()
@@ -193,7 +195,7 @@ fn enter_without_settings_dir_keeps_default_layers() {
     let project = no_package_project();
     let world = node_world_at(10.0);
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     let world = &backend.session.as_ref().unwrap().app.world;
     let names = world.resource::<RenderLayerNames>();
@@ -327,7 +329,7 @@ fn enter_expands_an_imported_node_subasset_instance() {
 
     let mut backend = RuntimePlayBackend::new(&[]);
     backend
-        .enter(&world, project.path())
+        .enter(PlaySessionStart::new(&world, project.path()))
         .expect("an imported node subasset instance must expand in play");
     assert!(backend.is_active());
 

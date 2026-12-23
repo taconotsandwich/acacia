@@ -164,6 +164,59 @@ fn a_one_way_frame_never_waits_on_the_child() {
 }
 
 #[test]
+#[cfg(unix)]
+fn the_last_stderr_lines_of_a_child_that_dies_are_there_with_the_failure() {
+    let mut command = Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg("IFS= read -r request; echo first >&2; echo second >&2; printf 'last' >&2; exit 3");
+    let mut channel = LineChannel::spawn_reading_stderr(&mut command, Duration::from_secs(5)).unwrap();
+    assert!(!channel.has_ended());
+
+    channel.exchange("request\n".to_owned()).unwrap_err();
+
+    assert!(channel.has_ended());
+    assert_eq!(channel.take_stderr_lines().lines, ["first", "second", "last"]);
+    assert_eq!(channel.take_stderr_lines().lines, [""; 0]);
+}
+
+#[test]
+#[cfg(unix)]
+fn stderr_lines_arrive_while_the_child_runs() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg("echo ready >&2; exec sleep 30");
+    let mut channel = LineChannel::spawn_reading_stderr(&mut command, Duration::from_secs(20)).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let mut read = Vec::new();
+    while read.is_empty() {
+        assert!(std::time::Instant::now() < deadline, "the line did not arrive");
+        std::thread::sleep(Duration::from_millis(5));
+        read = channel.take_stderr_lines().lines;
+    }
+    assert_eq!(read, ["ready"]);
+    assert!(!channel.has_ended());
+    channel.abort().unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn a_channel_that_was_not_asked_to_leaves_its_childs_stderr_alone() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg(
+        "IFS= read -r request; if test -S /dev/stderr; then echo read; else echo inherited; fi; \
+         IFS= read -r end; exit 0",
+    );
+    command.stderr(std::process::Stdio::null());
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(5)).unwrap();
+    assert_eq!(
+        channel.exchange("request\n".to_owned()).unwrap(),
+        ("inherited\n".to_owned(), true)
+    );
+    channel.close(None).unwrap();
+    assert_eq!(channel.take_stderr_lines().lines, [""; 0]);
+}
+
+#[test]
 fn unterminated_response_flood_is_bounded_and_retires_the_channel() {
     let mut channel = LineChannel::over_transport(std::io::repeat(b'x'), std::io::sink(), Duration::from_secs(2));
     let failure = channel.exchange("request\n".to_owned()).unwrap_err();

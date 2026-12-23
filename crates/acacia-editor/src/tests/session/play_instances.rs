@@ -4,6 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_inspection::{InspectionRequest, InspectionUnavailable};
+use acacia_project::play_plan::InstanceView;
 use acacia_scripting_core::ScriptReloadMode;
 
 use crate::play::frame_handles::SharedTextureMemory;
@@ -16,8 +17,14 @@ use crate::session::{FrameSlotExportError, FrameSlotExporter, SessionPlayError};
 
 use super::{GameStart, PlayInstanceStatus};
 
+#[path = "play_instances/console.rs"]
+mod console;
 #[path = "play_instances/games.rs"]
 mod games;
+#[path = "play_instances/headless.rs"]
+mod headless;
+#[path = "play_instances/launch_values.rs"]
+mod launch_values;
 
 use games::{End, Game, NAMES, Play, authored_node, failed_load, running_node};
 
@@ -941,6 +948,8 @@ fn a_game_starts_in_the_world_it_was_given() {
         name: "level".to_owned(),
         essential: false,
         world: play.session.to_node_file().unwrap(),
+        launch_values: Vec::new(),
+        view: InstanceView::Window,
     };
 
     play.session.enter_games(&[start]).unwrap();

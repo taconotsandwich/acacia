@@ -3,7 +3,7 @@
 
 use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
 
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::write_test_manifest;
 use acacia_node::{NodeFile, create_node, save_world_node};
@@ -145,7 +145,9 @@ fn a_running_canvas_shows_its_document_once_it_is_imported_again() {
     let id = AssetId::new();
     publish_ui_document(project.path(), id, &hud("first"));
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&ui_canvas_world(id), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&ui_canvas_world(id), project.path()))
+        .unwrap();
     step_until_shown(&mut backend, "first");
 
     publish_ui_document(project.path(), id, &hud("second"));
@@ -199,7 +201,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
 
     let world = ui_canvas_world(asset_id);
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     backend.step(1).unwrap();
 
     {

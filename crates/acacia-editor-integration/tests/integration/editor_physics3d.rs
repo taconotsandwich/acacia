@@ -4,7 +4,7 @@
 
 use acacia_app::App;
 use acacia_ecs::Transform3D;
-use acacia_editor_play::{PlayError, PlayModeBackend};
+use acacia_editor_play::{PlayError, PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::{
     ControlledClock, RuntimePlayBackend,
     test_support::{write_test_manifest, write_test_setting},

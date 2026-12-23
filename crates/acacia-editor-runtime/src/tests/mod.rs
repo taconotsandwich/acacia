@@ -3,6 +3,7 @@ use super::test_support::{two_root_world, write_test_manifest, write_test_settin
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::Transform3D;
+use acacia_editor_play::PlaySessionStart;
 use acacia_node::create_node;
 use std::sync::{
     Arc,

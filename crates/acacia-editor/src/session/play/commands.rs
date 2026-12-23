@@ -1,17 +1,19 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use acacia_project::play_plan::InstanceView;
+
 use crate::{
     play::{
         LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayError, PlayGamepadValue,
-        PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend, PlaySessionState, PlayTextInput,
+        PlayInput, PlayInputState, PlayLaunchValue, PlayLogLevel, PlayModeBackend, PlaySessionState, PlayTextInput,
         PlayViewport, PlayWorldView, RenderedFrame, ScriptReloadResult, frame_ring::FrameRing,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
 };
 
-use super::{FrameSlotExporter, GameStart, PlayFrame, PlayInstanceStatus, PlayStatus, SessionPlayError};
+use super::{FrameSlotExporter, GameStart, InstanceLog, PlayFrame, PlayInstanceStatus, PlayStatus, SessionPlayError};
 
 impl EditorSession {
     pub fn install_play_backend<B>(&mut self, backend: B) -> Result<(), SessionPlayError>
@@ -72,14 +74,17 @@ impl EditorSession {
             name: "client".to_owned(),
             essential: true,
             world,
+            launch_values: Vec::new(),
+            view: InstanceView::Window,
         }])
     }
 
     /// Enter Play with `games`, in their order.
     pub(super) fn enter_games(&mut self, games: &[GameStart]) -> Result<EditorCommandResult, PlayError> {
         let project_root = PathBuf::from(self.project_path());
-        let logs = self.play.enter(games, &project_root)?;
-        self.forward_play_logs(logs);
+        let entered = self.play.enter(games, &project_root);
+        self.forward_play_logs();
+        entered?;
         self.sync_previews_with_play();
         self.sync_profiler_target_with_play();
         self.publish_snapshot();
@@ -109,8 +114,8 @@ impl EditorSession {
 
     pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, SessionPlayError> {
         let shown = self.play.focused_index();
-        let (logs, outcome) = self.play.step(frames);
-        self.forward_play_logs(logs);
+        let outcome = self.play.step(frames);
+        self.forward_play_logs();
         self.show_focused_game(shown);
         self.sync_previews_with_play();
         self.sync_profiler_target_with_play();
@@ -121,6 +126,7 @@ impl EditorSession {
 
     pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, SessionPlayError> {
         let result = self.play.exit().map(project_command);
+        self.forward_play_logs();
         self.workspace.state.forget_running_nodes();
         self.sync_previews_with_play();
         self.sync_profiler_target_with_play();
@@ -132,6 +138,14 @@ impl EditorSession {
     /// included. There is none outside Play.
     pub fn play_instances(&self) -> Vec<PlayInstanceStatus> {
         self.play.instance_statuses()
+    }
+
+    /// The newest value of each key the game `index` of
+    /// [`play_instances`](Self::play_instances) published. There is none
+    /// outside Play. A value can be a secret, so it goes to a game that waits
+    /// for it and never to the Console or a log.
+    pub fn play_published_values(&self, index: usize) -> &[PlayLaunchValue] {
+        self.play.published_values(index)
     }
 
     /// The index in [`play_instances`](Self::play_instances) of the game the
@@ -448,7 +462,9 @@ impl EditorSession {
 
     pub fn reload_active_play_scripts(&mut self) -> Result<ScriptReloadResult, SessionPlayError> {
         let project_root = PathBuf::from(self.project_path());
-        self.play.reload_active_scripts(&project_root)
+        let reload = self.play.reload_active_scripts(&project_root);
+        self.forward_play_logs();
+        reload
     }
 
     /// The imported outputs that failed to load since the last call, for the
@@ -478,9 +494,10 @@ impl EditorSession {
         Ok(true)
     }
 
-    fn forward_play_logs(&mut self, logs: Vec<PlayLog>) {
+    /// Tell the Console what the games said, each by its name.
+    fn forward_play_logs(&mut self) {
         let mut contains_error = false;
-        for log in logs {
+        for InstanceLog { instance, log } in self.play.take_logs() {
             let level = match log.level {
                 PlayLogLevel::Info => ConsoleLevel::Info,
                 PlayLogLevel::Warn => ConsoleLevel::Warn,
@@ -491,6 +508,7 @@ impl EditorSession {
                 level,
                 message: log.message,
                 source: log.source,
+                instance: Some(instance),
             });
         }
         self.play.accept_logs(contains_error);

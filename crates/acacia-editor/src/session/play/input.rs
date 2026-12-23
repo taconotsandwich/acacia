@@ -151,8 +151,10 @@ impl PlayInstance {
         }
     }
 
+    /// Tell the game the labels of the platform's keys. A headless one shows
+    /// none.
     pub(super) fn send_key_labels(&mut self, game_view: &GameViewSetup) -> Result<(), PlayError> {
-        if self.key_labels_sent {
+        if self.headless || self.key_labels_sent {
             return Ok(());
         }
         if let Some(labels) = &game_view.key_labels {

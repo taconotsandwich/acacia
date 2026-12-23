@@ -53,7 +53,9 @@ fn play_window_reports_the_game_views_scale_factor_and_focus() {
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = RuntimePlayBackend::new(&[]);
     backend.set_viewport(game_view).unwrap();
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
     backend.step(1).unwrap();
     assert_eq!(
         window_facts(&backend),

@@ -7,7 +7,7 @@ use acacia_node::NodeFile;
 
 use crate::{
     launcher::tests::FileLauncher,
-    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport},
+    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionStart, PlaySessionState, PlayStepResult, PlayViewport},
     project::ProjectLock,
     state::ConsoleEntry,
 };
@@ -56,7 +56,8 @@ impl PlayModeBackend for ReplacementBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         if self.fail_on_enter {
             return Err(PlayError::backend("replacement enter failed"));
         }
@@ -73,7 +74,7 @@ impl PlayModeBackend for ReplacementBackend {
         Ok(PlayStepResult {
             frame: 0,
             logs,
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -83,8 +84,7 @@ impl PlayModeBackend for ReplacementBackend {
         }
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 

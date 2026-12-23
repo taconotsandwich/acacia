@@ -1,5 +1,5 @@
 use super::*;
-use crate::play::PlayModeBackend;
+use crate::play::{PlayModeBackend, PlaySessionStart};
 use crate::session::{EditorCommandStatus, EditorSession};
 use crate::state::Node;
 use crate::state::{EditorState, SerializedReferenceEditorMetadata};
@@ -127,7 +127,7 @@ impl PlayModeBackend for LogPlayBackend {
         Ok(())
     }
 
-    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, crate::play::PlayError> {
+    fn enter(&mut self, _start: PlaySessionStart<'_>) -> Result<PlayStepResult, crate::play::PlayError> {
         self.active = true;
         Ok(PlayStepResult::default())
     }
@@ -137,7 +137,7 @@ impl PlayModeBackend for LogPlayBackend {
         Ok(PlayStepResult {
             frame: self.stepped_frames as u64,
             logs: self.step_logs.clone(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 

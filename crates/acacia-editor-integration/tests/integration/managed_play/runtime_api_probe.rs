@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor::session::EditorSession;
-use acacia_editor_play::{PlayInput, PlayModeBackend, PlayViewport};
+use acacia_editor_play::{PlayInput, PlayModeBackend, PlaySessionStart, PlayViewport};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
@@ -163,7 +163,7 @@ fn runtime_window_input_and_asset_server_apis() {
             ..PlayViewport::default()
         })
         .unwrap();
-    let enter = backend.enter(&world, &project).unwrap();
+    let enter = backend.enter(PlaySessionStart::new(&world, &project)).unwrap();
     assert!(
         enter.logs.iter().any(|log| log.message.contains("Loaded C# scripts")),
         "scripts should load: {:?}",

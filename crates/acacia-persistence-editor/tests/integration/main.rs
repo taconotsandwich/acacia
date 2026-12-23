@@ -1,7 +1,7 @@
 extern crate acacia_persistence_editor;
 
-use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 
 fn initialize_editor_registry() {
@@ -37,7 +37,9 @@ fn enter_rejects_invalid_persistence_fields_and_scope() {
         std::fs::write(setting, contents).unwrap();
         let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
         let mut backend = RuntimePlayBackend::new(&["acacia-persistence"]).with_user_paths(user_paths);
-        let error = backend.enter(&minimal_world(), project.path()).unwrap_err();
+        let error = backend
+            .enter(PlaySessionStart::new(&minimal_world(), project.path()))
+            .unwrap_err();
         assert!(error.to_string().contains(expected), "{path}: {error}");
     }
 }

@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_node::{NodeData, NodeFile};
+use acacia_project::play_plan::InstanceView;
 
-use crate::play::{PlaySessionState, PlayUICanvasSnapshot, PlayViewport};
+use crate::play::{PlayLaunchValue, PlayLog, PlaySessionState, PlayUICanvasSnapshot, PlayViewport};
 
 mod commands;
 mod domain;
@@ -62,6 +63,17 @@ struct GameStart {
     /// Whether Play ends when this game does.
     essential: bool,
     world: NodeFile,
+    launch_values: Vec<PlayLaunchValue>,
+    /// Whether the game has a window. A headless one hears nothing of the Game
+    /// View and shows no frames.
+    view: InstanceView,
+}
+
+/// What one game said, with the name of the game.
+#[derive(Debug)]
+struct InstanceLog {
+    instance: String,
+    log: PlayLog,
 }
 
 /// What the Game View gives every game of Play.
@@ -83,6 +95,8 @@ pub(super) struct PlayDomain {
     /// The index of the game the Game View and the panels show.
     focused: usize,
     game_view: GameViewSetup,
+    /// What the games said, until the Console is told of it.
+    logs: Vec<InstanceLog>,
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,

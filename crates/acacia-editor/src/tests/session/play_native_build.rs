@@ -9,7 +9,7 @@ use acacia_project::bundle_staging::host_platform_token;
 use acacia_project::native_build::native_step_output_dir;
 use uuid::Uuid;
 
-use crate::play::{PlayError, PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport};
+use crate::play::{PlayError, PlayModeBackend, PlaySessionStart, PlaySessionState, PlayStepResult, PlayViewport};
 use crate::session::EditorSession;
 use crate::state::{EditorState, Node, NodeDimension};
 
@@ -27,7 +27,8 @@ impl PlayModeBackend for OrderingPlayBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.entered.store(true, Ordering::SeqCst);
         self.output_existed_before_enter
             .store(self.expected_output.is_file(), Ordering::SeqCst);

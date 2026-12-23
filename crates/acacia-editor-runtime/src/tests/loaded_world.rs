@@ -10,7 +10,7 @@ fn play_loads_the_world_as_an_owned_file_that_unloads() {
     let file = world.header.id;
     let node = world.nodes[0].id;
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     let entity = {
         let session = backend.session.as_mut().unwrap();

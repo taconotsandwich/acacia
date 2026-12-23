@@ -15,7 +15,10 @@ use std::time::{Duration, Instant};
 
 use crate::{ProcessContainment, ProcessSpawnError};
 
+mod stderr;
+pub use stderr::{MAX_STDERR_LINE_BYTES, MAX_STDERR_LINES, StderrLines};
 mod transport;
+use stderr::StderrReader;
 use transport::Transport;
 mod tcp;
 use tcp::InterruptibleTcp;
@@ -72,6 +75,10 @@ pub enum LineChannelCleanupError {
     TransportWorkerBlocked,
     #[error("process transport worker panicked")]
     TransportWorkerPanicked,
+    #[error("reader of the process's standard error remained blocked after cleanup")]
+    StderrReaderBlocked,
+    #[error("reader of the process's standard error panicked")]
+    StderrReaderPanicked,
 }
 
 fn write_cleanup_errors(formatter: &mut fmt::Formatter<'_>, errors: &[LineChannelCleanupError]) -> fmt::Result {
@@ -289,6 +296,7 @@ pub struct LineChannel {
     child: Option<Child>,
     containment: Option<ProcessContainment>,
     socket: Option<Socket>,
+    stderr: Option<StderrReader>,
     timeout: Duration,
     deadline: Option<Instant>,
     cancellation: Option<Arc<AtomicBool>>,
@@ -368,6 +376,39 @@ impl LineChannel {
         ))
     }
 
+    /// Start `command` as [`spawn`](Self::spawn) does, and read its standard
+    /// error too. Each line goes on to this process's own standard error and
+    /// waits for [`take_stderr_lines`](Self::take_stderr_lines).
+    #[cfg(unix)]
+    pub fn spawn_reading_stderr(command: &mut Command, timeout: Duration) -> Result<Self, LineChannelError> {
+        let socket_err = |error: std::io::Error| LineChannelError::SocketPair {
+            source: Arc::new(error),
+        };
+        let (ours, theirs) = UnixStream::pair().map_err(socket_err)?;
+        let childs = theirs.try_clone().map_err(socket_err)?;
+        command.stderr(Stdio::from(std::os::fd::OwnedFd::from(childs)));
+        let spawned = Self::spawn(command, timeout);
+        command.stderr(Stdio::inherit());
+        let mut channel = spawned?;
+        channel.stderr = Some(StderrReader::start(ours, theirs));
+        Ok(channel)
+    }
+
+    /// Start `command` as [`spawn`](Self::spawn) does, and read its standard
+    /// error too. Each line goes on to this process's own standard error and
+    /// waits for [`take_stderr_lines`](Self::take_stderr_lines).
+    #[cfg(not(unix))]
+    pub fn spawn_reading_stderr(command: &mut Command, timeout: Duration) -> Result<Self, LineChannelError> {
+        command.stderr(Stdio::piped());
+        let mut channel = Self::spawn(command, timeout)?;
+        channel.stderr = channel
+            .child
+            .as_mut()
+            .and_then(|child| child.stderr.take())
+            .map(StderrReader::start);
+        Ok(channel)
+    }
+
     pub fn over_transport(
         answers: impl Read + Send + 'static,
         requests: impl Write + Send + 'static,
@@ -407,6 +448,7 @@ impl LineChannel {
             child,
             containment,
             socket: None,
+            stderr: None,
             timeout,
             deadline: None,
             cancellation: None,
@@ -425,6 +467,19 @@ impl LineChannel {
 
     pub fn child_id(&self) -> Option<u32> {
         self.child.as_ref().map(Child::id)
+    }
+
+    /// The lines the child wrote to its standard error since the last call,
+    /// which are none for a child whose standard error this channel does not
+    /// read. Once the channel [ended](Self::has_ended), the child's last
+    /// lines are among them.
+    pub fn take_stderr_lines(&mut self) -> StderrLines {
+        self.stderr.as_ref().map(StderrReader::take).unwrap_or_default()
+    }
+
+    /// Whether the channel is over and its child with it.
+    pub fn has_ended(&self) -> bool {
+        self.cleanup.is_some()
     }
 
     pub fn close(&mut self, shutdown: Option<String>) -> Result<Option<ExitStatus>, LineChannelError> {
@@ -685,6 +740,11 @@ impl LineChannel {
             }
         }
         if let Err(error) = self.transport.join_until(cleanup_deadline) {
+            errors.push(error);
+        }
+        if let Some(stderr) = &mut self.stderr
+            && let Err(error) = stderr.finish_until(Instant::now() + EXIT_GRACE)
+        {
             errors.push(error);
         }
         let outcome = if errors.is_empty() { Ok(status) } else { Err(errors) };

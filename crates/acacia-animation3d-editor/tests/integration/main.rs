@@ -7,8 +7,8 @@ use acacia_animation3d::graph::descriptor::{
 use acacia_animation3d::inspection::{ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection};
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
-use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_inspection::{InspectionRequest, InspectionTransport};
 use acacia_loader::Handle;
@@ -43,7 +43,7 @@ fn editor_play_consumes_runtime_animator_provider_through_transport_port() {
     let mut backend = RuntimePlayBackend::new(&[])
         .with_inspection_provider(acacia_animation3d::inspection::AnimatorInspectionProvider);
     backend
-        .enter(&minimal_world(), project.path())
+        .enter(PlaySessionStart::new(&minimal_world(), project.path()))
         .expect("enter play session");
     let play_session = backend.play_session_mut().expect("active play session");
     play_session.app_mut().add_plugin(AnimationRuntimePlugin);

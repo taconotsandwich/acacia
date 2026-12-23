@@ -10,9 +10,9 @@ fn double_enter_and_inactive_calls_error() {
     assert!(matches!(backend.step(1), Err(PlayError::NotActive)));
     assert!(matches!(backend.snapshot(), Err(PlayError::NotActive)));
 
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     assert!(matches!(
-        backend.enter(&world, project.path()),
+        backend.enter(PlaySessionStart::new(&world, project.path())),
         Err(PlayError::AlreadyActive)
     ));
 

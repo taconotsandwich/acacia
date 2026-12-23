@@ -5,8 +5,8 @@ use acacia_core::playback::{
     PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistoryEntry, PlaybackRow,
     SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
-use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::{RuntimePlayBackend, test_support::TestProjectDir};
 use acacia_inspection::{InspectionRequest, InspectionTransport};
 use acacia_loader::Handle;
@@ -18,7 +18,7 @@ fn editor_play_consumes_runtime_sprite_provider_through_transport_port() {
     let mut backend =
         RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_animation2d::inspection::SpriteInspectionProvider);
     backend
-        .enter(&minimal_world(), project.path())
+        .enter(PlaySessionStart::new(&minimal_world(), project.path()))
         .expect("enter play session");
     let play_session = backend.play_session_mut().expect("active play session");
     play_session.app_mut().add_plugin(AnimationPlugin2D);

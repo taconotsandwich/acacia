@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
-use acacia_editor_play::{FrameDescriptor, PlayError, PlayModeBackend};
+use acacia_editor_play::{FrameDescriptor, PlayError, PlayModeBackend, PlaySessionStart};
 
 /// How long the child waits for slot memories the editor named. They travel
 /// ahead of the request that names them, so they are there already unless
@@ -30,7 +30,14 @@ pub fn handle(
 ) -> Response {
     match request {
         Request::SetViewport { viewport } => Response::Ack(backend.set_viewport(viewport)),
-        Request::Enter { world, project_root } => Response::Step(backend.enter(&world, &project_root)),
+        Request::Enter {
+            world,
+            project_root,
+            launch_values,
+        } => Response::Step(backend.enter(PlaySessionStart {
+            launch_values: &launch_values,
+            ..PlaySessionStart::new(&world, &project_root)
+        })),
         Request::Step { frames } => Response::Step(backend.step(frames)),
         Request::Exit => Response::Ack(backend.exit()),
         Request::Snapshot => Response::Snapshot(backend.snapshot()),

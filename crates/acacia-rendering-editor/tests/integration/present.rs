@@ -1,4 +1,4 @@
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::{present_target, two_root_world, write_test_manifest};
 use acacia_paths::AcaciaPaths;
@@ -14,7 +14,7 @@ fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
     let (ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
     let mut backend = RuntimePlayBackend::new(&[]).with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
     backend.set_present(present).unwrap();
-    assert_eq!(backend.enter(&world, &project).unwrap().frame, 0);
+    assert_eq!(backend.enter(PlaySessionStart::new(&world, &project)).unwrap().frame, 0);
     assert_eq!(backend.step(3).unwrap().frame, 3);
     assert_eq!(ring.newest_sequence(), 0);
 

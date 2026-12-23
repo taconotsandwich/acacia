@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use acacia_app::App;
@@ -57,6 +58,11 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
 /// The project's name, which titles the game's window.
 pub(super) fn project_name(project_root: &Path) -> Result<String, PlayError> {
     Ok(load_manifest(project_root, "the game's window")?.project.name)
+}
+
+/// `[launch]` of the project: the launch values of a game that is given none.
+pub(super) fn launch_defaults(project_root: &Path) -> Result<BTreeMap<String, String>, PlayError> {
+    Ok(load_manifest(project_root, "the game's launch values")?.launch)
 }
 
 /// The engine packages the project's player runs: those it enables and every

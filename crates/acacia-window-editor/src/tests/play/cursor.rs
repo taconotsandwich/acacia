@@ -13,7 +13,9 @@ fn the_cursor_is_the_one_the_game_asks_its_window_for() {
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = backend();
     assert_eq!(backend.cursor(), PlayCursor::default(), "no game asks for a cursor");
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
     assert_eq!(
         backend.cursor(),
         PlayCursor::default(),
@@ -58,7 +60,9 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
     };
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = backend();
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
     lock(&mut backend);
     backend.step(1).unwrap();
     assert_eq!(backend.cursor(), locked);
@@ -94,7 +98,9 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
 fn the_cursor_icon_the_game_asks_for_reaches_the_editor() {
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = backend();
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
     let ask = |backend: &mut RuntimePlayBackend, icon: CursorIcon| {
         let world = backend.play_session_mut().unwrap().world_mut();
         world.resource_mut::<WindowCommands>().set_cursor_icon(icon);
@@ -164,7 +170,9 @@ fn reload(backend: &mut RuntimePlayBackend, managed_reload: ManagedReload) -> Pl
 fn a_script_reload_starts_the_game_cursor_over() {
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = backend();
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
     backend.play_session_mut().unwrap().mark_scripts_running_for_tests();
     lock(&mut backend);
     {
@@ -224,7 +232,9 @@ fn play_starts_and_reloads_with_the_cursor_the_project_opens_with() {
         "default_cursor_lock_mode = \"locked\"\n",
     );
     let mut backend = backend();
-    backend.enter(&two_root_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
     assert_eq!(backend.cursor(), locked);
 
     backend.play_session_mut().unwrap().mark_scripts_running_for_tests();

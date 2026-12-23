@@ -5,17 +5,18 @@
 //! answers the requests that are about the loop itself -- the run mode and the
 //! progress since the last poll, with the world the editor shows riding on
 //! it -- and passes every other request to the backend. Whatever the game reports between two answers, the logs a tick
-//! produced, the imports it failed to decode and the refusal of a one-way input
-//! above all, waits here until the next answer that carries logs, so nothing
-//! the game says is lost and nothing is said twice.
+//! produced, the imports it failed to decode, the launch values it published
+//! and the refusal of a one-way input above all, waits here until the next
+//! answer that carries logs, so nothing the game says is lost and nothing is
+//! said twice.
 
 use std::time::{Duration, Instant};
 
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
-    PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlayTextInput, PlayWorldQuery,
+    PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayLaunchValue, PlayLog, PlayLogLevel, PlayModeBackend,
+    PlayProgress, PlayRunMode, PlayTextInput, PlayWorldQuery,
 };
 
 use crate::protocol;
@@ -29,6 +30,7 @@ pub(crate) struct PlayLoop {
     frame: u64,
     logs: Vec<PlayLog>,
     failed_loads: Vec<PlayFailedLoad>,
+    published_values: Vec<PlayLaunchValue>,
     runtime_error: Option<String>,
     /// The camera status the last poll reported, so a poll reports it only
     /// when it changed.
@@ -65,11 +67,12 @@ impl PlayLoop {
                 Response::Step(Err(PlayError::backend("Step is valid only while Play is paused")))
             }
             request => {
-                // A session starts paused, and an error belongs to the session
-                // it ended.
+                // A session starts paused, and an error and a published value
+                // belong to the session they came from.
                 if matches!(request, Request::Enter { .. } | Request::Exit) {
                     self.set_mode(PlayRunMode::Paused);
                     self.runtime_error = None;
+                    self.published_values.clear();
                     self.camera_status = None;
                     self.cursor = PlayCursor::default();
                     self.text_input = PlayTextInput::default();
@@ -96,6 +99,7 @@ impl PlayLoop {
                     self.frame = result.frame;
                     result.logs.splice(0..0, self.logs.drain(..));
                     result.failed_loads.splice(0..0, self.failed_loads.drain(..));
+                    result.published_values.splice(0..0, self.published_values.drain(..));
                 }
                 response
             }
@@ -142,6 +146,7 @@ impl PlayLoop {
                 self.frame = result.frame;
                 self.logs.extend(result.logs);
                 self.failed_loads.extend(result.failed_loads);
+                self.published_values.extend(result.published_values);
             }
             Err(error) => {
                 self.set_mode(PlayRunMode::Paused);
@@ -183,6 +188,7 @@ impl PlayLoop {
             cursor,
             text_input,
             failed_loads: std::mem::take(&mut self.failed_loads),
+            published_values: std::mem::take(&mut self.published_values),
         }
     }
 }

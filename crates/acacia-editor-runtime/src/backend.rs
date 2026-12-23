@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
-    ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend,
+    PlaySessionStart, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_inspection::{
     InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId,
@@ -12,8 +12,8 @@ use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
-    RuntimePlayBackend, failed_loads, live_world, logs, nav_mesh, node_hierarchy, offscreen_render, play_ui, presenter,
-    project_config, script_command, script_reload, session_extension, world_node,
+    RuntimePlayBackend, failed_loads, launch_values, live_world, logs, nav_mesh, node_hierarchy, offscreen_render,
+    play_ui, presenter, project_config, script_command, script_reload, session_extension, world_node,
 };
 
 impl PlayModeBackend for RuntimePlayBackend {
@@ -43,8 +43,8 @@ impl PlayModeBackend for RuntimePlayBackend {
         }
     }
 
-    fn enter(&mut self, node_file: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
-        self.enter_with(node_file, project_root, |_| Ok(()))
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        self.enter_with(start, |_| Ok(()))
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
@@ -88,6 +88,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             frame: session.frame,
             logs,
             failed_loads: failed_loads::take(&mut session.app.world),
+            published_values: launch_values::take_published(&mut session.app.world),
         })
     }
 

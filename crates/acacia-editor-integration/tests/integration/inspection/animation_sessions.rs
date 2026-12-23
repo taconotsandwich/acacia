@@ -15,9 +15,9 @@ use acacia_core::playback::{
     PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
 use acacia_ecs::World;
-use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_inspection::{
     GraphRevision, InspectionIdentity, InspectionProvider, InspectionRecord, InspectionRequest, InspectionSnapshot,
@@ -156,7 +156,9 @@ fn a_compiled_play_child_says_what_its_animators_are_doing() {
     let project = project();
     let mut child =
         IpcPlayBackend::spawn_with_timeout(&play_child(), LOAD_TIMEOUT).expect("the compiled child must spawn");
-    child.enter(&project.world, project.dir.path()).unwrap();
+    child
+        .enter(PlaySessionStart::new(&project.world, project.dir.path()))
+        .unwrap();
     let session = child.inspection_session().unwrap();
 
     let snapshot = run_until(&mut child, session, ANIMATION3D_INSPECTION_DOMAIN, |snapshot| {
@@ -233,7 +235,9 @@ fn a_session_lists_a_playback_from_its_start_to_its_end() {
             fixed_delta: None,
         })
         .unwrap();
-    backend.enter(&project.world, project.dir.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&project.world, project.dir.path()))
+        .unwrap();
     let session = backend.inspection_session().unwrap();
     run_until(&mut backend, session, ANIMATION3D_INSPECTION_DOMAIN, |snapshot| {
         animator_of(snapshot, project.walker).is_some_and(|reading| reading.graph_revision.is_some())
@@ -296,7 +300,9 @@ fn a_session_with_nothing_animating_answers_with_no_rows() {
         .with_inspection_provider(acacia_animation3d::inspection::AnimatorInspectionProvider)
         .with_inspection_provider(acacia_animation2d::inspection::SpriteInspectionProvider);
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
-    backend.enter(&minimal_world(), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&minimal_world(), project.path()))
+        .unwrap();
     let session = backend.inspection_session().unwrap();
     backend.step(2).unwrap();
 

@@ -30,7 +30,7 @@ fn panic_in_scripted_step_runs_cleanup_and_shutdown() {
     let project = no_package_project();
     let world = node_world_at(10.0);
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
     assert!(backend.is_active());
 
     let cleanup_calls = Arc::new(AtomicUsize::new(0));
@@ -104,7 +104,7 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
     let project = no_package_project();
     let world = node_world_at(10.0);
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     let cleanup_calls = Arc::new(AtomicUsize::new(0));
     let cleanup_fails = Arc::new(AtomicBool::new(true));
@@ -143,7 +143,7 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
     assert!(matches!(backend.input_state(), Err(PlayError::Backend(_))));
     assert!(matches!(backend.ui_canvas_snapshots(), Err(PlayError::Backend(_))));
     assert!(matches!(
-        backend.enter(&world, project.path()),
+        backend.enter(PlaySessionStart::new(&world, project.path())),
         Err(PlayError::Backend(_))
     ));
     assert_eq!(cleanup_calls.load(Ordering::SeqCst), 1);
@@ -165,7 +165,7 @@ fn terminal_app_shutdown_failure_releases_the_backend_session() {
     let project = no_package_project();
     let world = node_world_at(10.0);
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     let shutdown_calls = Arc::new(AtomicUsize::new(0));
     {
@@ -269,7 +269,7 @@ fn cleanup_retry_that_reaches_shutdown_failure_releases_the_session() {
     let project = no_package_project();
     let world = node_world_at(10.0);
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     let cleanup_calls = Arc::new(AtomicUsize::new(0));
     let cleanup_fails = Arc::new(AtomicBool::new(true));

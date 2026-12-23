@@ -1,15 +1,14 @@
 //! The running world as the Hierarchy and the Inspector show it: read from
 //! the session as diffs, and only while a panel shows it.
 
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
 
 use crate::play::{
-    LiveNodeEdit, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
-    PlayWorldTracker, PlayWorldView,
+    LiveNodeEdit, PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PlayWorldTracker, PlayWorldView,
 };
 use crate::presentation::hierarchy::world_hierarchy_rows;
 
@@ -62,22 +61,21 @@ impl PlayModeBackend for RunningGame {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
         self.active = true;
         self.sent = PlayWorldTracker::default();
         self.game.lock().unwrap().nodes = world.nodes.clone();
         Ok(PlayStepResult {
             frame: 0,
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 

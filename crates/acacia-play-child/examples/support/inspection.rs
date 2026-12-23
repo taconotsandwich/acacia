@@ -5,11 +5,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use acacia_ecs::World;
-use acacia_editor_play::PlayModeBackend;
 #[cfg(test)]
 use acacia_editor_play::backend_contract::minimal_node;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_inspection::{
     GraphRevision, InspectionIdentity, InspectionProvider, InspectionRecord, InspectionRequest, InspectionUnavailable,
@@ -184,7 +184,7 @@ pub(super) fn entered_with_script(project: &Path, script: &Path) -> (IpcPlayBack
 fn enter(mut backend: IpcPlayBackend, project: &Path) -> (IpcPlayBackend, PlaySessionId) {
     ensure_empty_editor_manifest(project);
     backend
-        .enter(&minimal_world(), project)
+        .enter(PlaySessionStart::new(&minimal_world(), project))
         .expect("the fixture child must enter the world");
     let session = backend
         .inspection_session()

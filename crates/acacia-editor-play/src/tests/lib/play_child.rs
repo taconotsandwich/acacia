@@ -12,7 +12,10 @@ use crate::backend_contract;
 use crate::frame_ring::FRAME_RING_SLOTS;
 use crate::ipc_backend::CHILD_PATH_VAR;
 use crate::play_child::{project_executable, reload_needs_restart};
-use crate::{FrameDescriptor, PlayChild, PlayError, PlayModeBackend, PlayViewport, SharedFrameSlots};
+use crate::{FrameDescriptor, PlayChild, PlayError, PlayModeBackend, PlaySessionStart, PlayViewport, SharedFrameSlots};
+
+#[cfg(unix)]
+mod stand_in;
 
 #[test]
 fn editor_defers_child_selection_until_a_project_is_known() {
@@ -110,7 +113,10 @@ fn missing_project_play_image_reports_native_scripts_not_built() {
     let mut backend = PlayChild::new();
 
     let error = backend
-        .enter(&backend_contract::minimal_world(), project.path())
+        .enter(PlaySessionStart::new(
+            &backend_contract::minimal_world(),
+            project.path(),
+        ))
         .expect_err("non-default build features without a published image must fail");
     assert!(
         matches!(error, PlayError::NativeScriptsNotBuilt { .. }),
@@ -121,8 +127,8 @@ fn missing_project_play_image_reports_native_scripts_not_built() {
 /// Publish an image as a build does into `root`, a role's folder of `project`,
 /// with the fingerprint of that role's inputs and the engine of this editor,
 /// the only one whose images it runs.
-fn publish_image(project: &Path, root: &Path, fingerprint: impl serde::Serialize) -> PathBuf {
-    let directory = root.join("images/fixture");
+fn publish_image(project: &Path, root: &Path, name: &str, fingerprint: impl serde::Serialize) -> PathBuf {
+    let directory = root.join("images").join(name);
     std::fs::create_dir_all(&directory).expect("image folder");
     for name in ["program", "scripts.json", "editor-declarations.json"] {
         std::fs::write(directory.join(name), "{}").expect("image file");
@@ -149,10 +155,16 @@ fn each_role_runs_and_holds_its_own_published_image() {
     let project = scratch.path().canonicalize().expect("project root");
     let manifest = ProjectManifest::load(&project).expect("project manifest");
     let root = image_root(&project);
-    let client = publish_image(&project, &root, ProjectPlayImage::fingerprint(&manifest).unwrap());
+    let client = publish_image(
+        &project,
+        &root,
+        "fixture",
+        ProjectPlayImage::fingerprint(&manifest).unwrap(),
+    );
     let server = publish_image(
         &project,
         &root.join("server"),
+        "fixture",
         ProjectPlayImage::server_fingerprint(&manifest).unwrap(),
     );
 
@@ -197,7 +209,10 @@ fn active_play_child_exposes_inspection_session_and_forwards_frame_slots() {
     let project = scratch_project("");
     let mut backend = PlayChild::new();
     backend
-        .enter(&backend_contract::minimal_world(), project.path())
+        .enter(PlaySessionStart::new(
+            &backend_contract::minimal_world(),
+            project.path(),
+        ))
         .expect("default project must enter play using the configured play child");
 
     let session = backend
@@ -238,7 +253,10 @@ fn queued_frame_slots_are_forwarded_when_play_starts() {
         .expect("frame slots queued before enter are retained");
 
     let error = backend
-        .enter(&backend_contract::minimal_world(), project.path())
+        .enter(PlaySessionStart::new(
+            &backend_contract::minimal_world(),
+            project.path(),
+        ))
         .expect_err("starting PlayChild must forward queued frame slots and surface refusals");
     assert!(
         matches!(error, PlayError::FramesNotShared(_)),

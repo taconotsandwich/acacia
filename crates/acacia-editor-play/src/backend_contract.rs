@@ -18,8 +18,8 @@ use std::rc::Rc;
 use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery,
+    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery,
 };
 
 pub use transcript::{Recording, Step, Steps, Transcript, difference};
@@ -174,7 +174,7 @@ pub fn entering_twice_reports_already_active<B: PlayModeBackend>(project_root: &
     let world = minimal_world();
     enter(backend, &world, project_root);
 
-    match backend.enter(&world, project_root) {
+    match backend.enter(PlaySessionStart::new(&world, project_root)) {
         Err(PlayError::AlreadyActive) => {}
         Err(error) => panic!("a second enter must report PlayError::AlreadyActive, got {error}"),
         Ok(result) => panic!(
@@ -392,7 +392,7 @@ fn diff_names(diff: &PlayWorldDiff) -> Vec<String> {
 
 fn enter<B: PlayModeBackend>(backend: &mut B, world: &NodeFile, project_root: &Path) -> PlayStepResult {
     backend
-        .enter(world, project_root)
+        .enter(PlaySessionStart::new(world, project_root))
         .unwrap_or_else(|error| panic!("entering the minimal contract world must succeed, got {error}"))
 }
 

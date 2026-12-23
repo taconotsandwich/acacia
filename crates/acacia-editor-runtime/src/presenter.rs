@@ -114,18 +114,19 @@ pub(super) fn install_device(
         .install_device(app, project_root, adapter)
 }
 
-/// Build an app on the player's plugin assembly for the project at
+/// Build `app` on the player's plugin assembly for the project at
 /// `project_root`, with a device from `presenter` on `adapter` only with
 /// rendering enabled. The composition still owes the app the project's camera
 /// renderers, which merge once the authored settings are in, as they do in the
 /// player.
 pub(super) fn build_player_app(
+    app: &mut App,
     presenter: &dyn PlayPresenter,
     project_root: &Path,
     managed: bool,
     screen: OffscreenScreen,
     adapter: PlayAdapter,
-) -> Result<(App, PlayerComposition), PlayError> {
+) -> Result<PlayerComposition, PlayError> {
     let packages = project_config::engine_packages(project_root)?;
     let renderers = presenter.renderers(project_root, &packages)?;
     let graphics = if packages.iter().any(|package| package == "acacia-rendering") {
@@ -134,15 +135,14 @@ pub(super) fn build_player_app(
         PlayerGraphics::Open
     };
     let composition = PlayerComposition::new(packages, renderers, PlayerOutput::Offscreen(screen));
-    let mut app = App::new();
     app.add_plugins(acacia_app::DefaultPlugins);
     composition
-        .add_plugins(&mut app, graphics)
+        .add_plugins(app, graphics)
         .map_err(|error| PlayError::backend(format!("failed to assemble the player's plugins: {error}")))?;
     if managed {
-        app_stack::install_scripting(&mut app);
+        app_stack::install_scripting(app);
     }
-    Ok((app, composition))
+    Ok(composition)
 }
 
 impl RuntimePlayBackend {

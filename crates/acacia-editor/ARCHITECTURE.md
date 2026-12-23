@@ -69,26 +69,26 @@ Package: `acacia-editor`. Zone: tooling.
    its api, its argument shape and that `EditorHost::serves` it.
 3. Readers take the snapshot by `Arc`, never a deep clone, and every
    publish raises the version, even one equal to the last.
-4. A fresh `EditorTransactionId` is generated per undoable command;
-   labels never correlate history. Selection history stores the ordered
-   set of selected nodes, including changes that keep the active node.
-   When Play ends its running nodes leave every stored selection, and a
-   selection that lost its active node makes the first one left active.
-5. A journaled file rewrite refuses to replay unless the file still
-   holds the bytes the operation left, so an edit made outside the editor
-   is never overwritten.
+4. A fresh `EditorTransactionId` is generated per undoable command; labels never correlate history.
+   Selection history stores the ordered set of selected nodes, including changes that keep the active
+   node. When Play ends its running nodes leave every stored selection, and a selection that lost its
+   active node makes the first one left active.
+5. A journaled file rewrite refuses to replay unless the file still holds the bytes the operation
+   left, so an edit made outside the editor is never overwritten.
 6. Package seams and package routes are editor registry entries; core
    code names no package, and lookups keep package order.
 7. Previews have owners, and the session tears them down when a document
    closes, an asset is replaced, the project switches or Play starts or
    stops. Preview ids are never reused.
-8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play as
-   a whole, each `PlayInstance` one game and its backend. Every game pauses,
-   steps, reloads and stops; input and edits go to the focused one. Play ends
-   with an essential game or the last. Play builds run outside IPC deadlines
-   and include feature-specific images for projects without Rust scripts. Loads
-   a game or editor code (`EditorState::report_failed_load`) reports as failed
-   reach the host's import service through `take_failed_loads`.
+8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play as a whole, each
+   `PlayInstance` one game and its backend, started from a `GameStart`. Every game pauses, steps,
+   reloads and stops; input and edits go to the focused one. A headless game hears nothing of the Game
+   View. Play ends with an essential game or the last. A `ConsoleEntry` of a game names its instance.
+   `play_published_values` holds the newest launch values a game published until Play ends; they can be
+   secrets, so nothing logs or shows them. Play builds run outside IPC deadlines and include
+   feature-specific images for projects without Rust scripts. Loads a game or editor code
+   (`EditorState::report_failed_load`) reports as failed reach the host's import service through
+   `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or
    packed local NuGet source) with the source generator and weaver of
    `acacia_paths::ManagedToolSource`, which only a checkout builds, against the

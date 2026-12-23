@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::write_test_manifest;
 use acacia_node::{NodeComponentRegistry, NodeFile, create_node};
@@ -71,7 +71,7 @@ fn enter_round_trips_render3d_components_in_headless_play() {
     let node_id = world.nodes[0].id;
 
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
-    let result = backend.enter(&world, project.path()).unwrap();
+    let result = backend.enter(PlaySessionStart::new(&world, project.path())).unwrap();
 
     assert!(
         !result.logs.iter().any(|log| log.message.contains("Skipped component")),
@@ -136,6 +136,6 @@ fn a_new_default_template_project_enters_headless_play() {
     let world = acacia_node::parse_node_file(&source).unwrap();
 
     RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"])
-        .enter(&world, &project)
+        .enter(PlaySessionStart::new(&world, &project))
         .unwrap();
 }

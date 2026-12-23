@@ -7,8 +7,8 @@ use std::io::Cursor;
 use acacia_editor_play::backend_contract::{ROOT_NODE_NAME, minimal_node, minimal_world};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    FrameDescriptor, LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode,
-    PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLaunchValue, PlayLogLevel, PlayModeBackend,
+    PlayRunMode, PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget,
 };
 use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
 use acacia_scripting_core::ScriptReloadMode;
@@ -88,6 +88,7 @@ fn every_method() -> Vec<Request> {
         Request::Enter {
             world: minimal_world(),
             project_root: PROJECT_ROOT.into(),
+            launch_values: vec![PlayLaunchValue::new("net.connect", "127.0.0.1:7777")],
         },
         Request::Step { frames: 3 },
         Request::Exit,
@@ -224,6 +225,11 @@ fn every_method_answers_on_the_wire_with_its_result() {
             assert_eq!(result.frame, 0);
             assert_eq!(result.logs.len(), 1);
             assert_eq!(result.logs[0].message, "entered");
+            assert_eq!(
+                result.published_values,
+                [PlayLaunchValue::new("net.connect", "127.0.0.1:7777")],
+                "the values the game was given must arrive, and those it publishes come back"
+            );
         }
         other => panic!("expected the enter result, got {other:?}"),
     }
@@ -513,6 +519,7 @@ fn a_refused_one_way_input_is_reported_by_the_next_answer_with_logs() {
             Request::Enter {
                 world: minimal_world(),
                 project_root: PROJECT_ROOT.into(),
+                launch_values: Vec::new(),
             },
         ),
         RequestEnvelope::call(3, Request::Step { frames: 1 }),

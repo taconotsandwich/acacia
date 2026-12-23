@@ -1,0 +1,61 @@
+use std::fmt;
+use std::path::Path;
+
+use acacia_node::NodeFile;
+use acacia_project::play_plan::InstanceView;
+use serde::{Deserialize, Serialize};
+
+/// Everything a game is started with.
+#[derive(Clone, Copy, Debug)]
+pub struct PlaySessionStart<'a> {
+    pub world: &'a NodeFile,
+    /// Where the game's assets and scripts are resolved.
+    pub project_root: &'a Path,
+    /// The launch values this game is given. Each wins over the value of the
+    /// same key in the environment and in the project's `[launch]` defaults.
+    pub launch_values: &'a [PlayLaunchValue],
+    /// Whether the game shows its frames. A headless one hears nothing of what
+    /// the host set for the Game View.
+    pub view: InstanceView,
+}
+
+impl<'a> PlaySessionStart<'a> {
+    /// A game with a window that is given no launch value of its own.
+    pub fn new(world: &'a NodeFile, project_root: &'a Path) -> Self {
+        Self {
+            world,
+            project_root,
+            launch_values: &[],
+            view: InstanceView::Window,
+        }
+    }
+}
+
+/// A launch value on its way into a game, or one the game published on its way
+/// out.
+#[derive(Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PlayLaunchValue {
+    /// The key as text, which the game checks when it takes the value.
+    pub key: String,
+    pub value: String,
+}
+
+impl PlayLaunchValue {
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            value: value.into(),
+        }
+    }
+}
+
+/// Names the key alone: the value can be a secret, and what is formatted for a
+/// failure message ends up in a log.
+impl fmt::Debug for PlayLaunchValue {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PlayLaunchValue")
+            .field("key", &self.key)
+            .finish_non_exhaustive()
+    }
+}

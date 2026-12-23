@@ -13,7 +13,7 @@ use acacia_loader::{AssetError, AssetEvent};
 
 use crate::RuntimePlayBackend;
 use crate::failed_loads::{FailedLoads, ServedImports, collect_each_frame, served_decode_failures, take};
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 
 use super::{no_package_project, node_world_at};
 
@@ -138,7 +138,9 @@ fn a_noted_object_is_handed_over_once() {
 fn a_step_hands_over_what_its_frames_failed_to_decode_once() {
     let project = no_package_project();
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(&node_world_at(10.0), project.path()).unwrap();
+    backend
+        .enter(PlaySessionStart::new(&node_world_at(10.0), project.path()))
+        .unwrap();
     let (id, object) = served_text(project.path());
     let session = backend.session.as_mut().unwrap();
     let world = &mut session.app.world;

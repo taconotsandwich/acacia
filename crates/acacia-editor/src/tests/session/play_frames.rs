@@ -15,8 +15,8 @@ use crate::host::EditorHost;
 use crate::play::frame_handles::SharedTextureMemory;
 use crate::play::frame_ring::{FrameRing, FrameStorage, ring_directory};
 use crate::play::{
-    FrameDescriptor, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget, RenderedFrame,
-    ScriptReloadResult, SharedFrameSlots,
+    FrameDescriptor, PlayError, PlayLog, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport,
+    PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use crate::session::FrameSlotExporter;
 use acacia_scripting_core::ScriptReloadMode;
@@ -53,6 +53,8 @@ struct PresentingBackend {
     /// Fail entering a ring on the GPU as unable to draw into its textures,
     /// as a session on another adapter does.
     refuse_gpu_enter: bool,
+    /// What the process of the last enter wrote to its stderr.
+    stderr: Vec<PlayLog>,
 }
 
 impl PlayModeBackend for PresentingBackend {
@@ -84,13 +86,16 @@ impl PlayModeBackend for PresentingBackend {
         Ok(())
     }
 
-    fn enter(&mut self, world: &NodeFile, _root: &Path) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        let PlaySessionStart { world, .. } = start;
+        self.stderr.clear();
         let storage = self.ring.as_ref().map(FrameRing::storage);
         if storage.is_none() {
             return Err(PlayError::backend("entered without a ring to present into"));
         }
         if self.refuse_gpu_enter && storage == Some(FrameStorage::Gpu) {
             self.ring = None;
+            self.stderr.push(PlayLog::info("no such adapter"));
             return Err(PlayError::FramesNotShared(
                 "the textures are on another adapter".to_owned(),
             ));
@@ -109,8 +114,7 @@ impl PlayModeBackend for PresentingBackend {
         }
         Ok(PlayStepResult {
             frame: u64::from(frames),
-            logs: Vec::new(),
-            failed_loads: Vec::new(),
+            ..PlayStepResult::default()
         })
     }
 
@@ -118,6 +122,10 @@ impl PlayModeBackend for PresentingBackend {
         self.world = None;
         self.ring = None;
         Ok(())
+    }
+
+    fn take_stderr_logs(&mut self) -> Vec<PlayLog> {
+        std::mem::take(&mut self.stderr)
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
@@ -477,6 +485,14 @@ fn a_session_that_cannot_draw_into_the_textures_enters_through_memory() {
     assert_eq!(storage(&session), Some(FrameStorage::Memory));
     assert_eq!(shown(&session), Some(in_memory.descriptor.generation()));
     assert_eq!(memory_reports(&session), 1);
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "no such adapter"),
+        "the console did not say why the session refused"
+    );
 }
 
 #[test]
