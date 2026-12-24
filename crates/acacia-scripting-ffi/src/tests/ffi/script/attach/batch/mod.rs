@@ -1,3 +1,5 @@
+use std::cell::{Cell, RefCell};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -6,6 +8,7 @@ use acacia_scripting_core::script_packet::{
     DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE,
     PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
+use acacia_scripting_core::script_teardown::register_detach_hook;
 use acacia_scripting_core::{
     CallbackMask, FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, ScriptDispatcher, ScriptTypeId,
     ScriptTypeMap, StatusCode,
@@ -18,6 +21,19 @@ use super::{AttachPanicCleanup, attach_script_requests};
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 static FAIL_AWAKE: AtomicBool = AtomicBool::new(false);
 static CONTROLS: Mutex<Vec<ScriptDispatchControl>> = Mutex::new(Vec::new());
+
+/// A detach hook's call: the entity, the script type, and the handle of the
+/// attachment it was given.
+type Detached = (acacia_core::Entity, u64, u64);
+
+thread_local! {
+    static DETACHED: RefCell<Vec<Detached>> = const { RefCell::new(Vec::new()) };
+    /// The controls the host had when the first hook ran.
+    static CONTROLS_BEFORE_HOOKS: RefCell<Vec<ScriptDispatchControl>> = const { RefCell::new(Vec::new()) };
+    static HOOK_FAILS: Cell<bool> = const { Cell::new(false) };
+    /// Whether what an `OnAwake` queues fails once the callback is over.
+    static AWAKE_QUEUES_FAILURE: Cell<bool> = const { Cell::new(false) };
+}
 
 const TYPE_A: u64 = 0xa1;
 const TYPE_B: u64 = 0xb2;
@@ -38,6 +54,9 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     let mut fail = false;
     for control in controls {
         CONTROLS.lock().unwrap().push(control.control);
+        if control.control == ScriptDispatchControl::Awake && AWAKE_QUEUES_FAILURE.take() {
+            acacia_scripting_core::script_commands::push_world_command(|_| panic!("a queued command fails"));
+        }
         if control.control == ScriptDispatchControl::Awake && FAIL_AWAKE.swap(false, Ordering::AcqRel) {
             let entry = request
                 .records::<DispatchLifecycleEntry>(
@@ -296,4 +315,78 @@ fn one_off_fatal_cleans_native_ownership_without_a_second_managed_crossing() {
         scope.with_mut(|world| assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 2));
     })
     .expect("no world is bound");
+}
+
+/// A world whose host takes `OnAwake`, and a detach hook that records its calls.
+fn hooked_world() -> acacia_ecs::World {
+    struct Package;
+    register_detach_hook::<Package>(|world, entity, script_type, attachment_identity| {
+        let handle = {
+            let store = world.resource::<ManagedScriptStore>();
+            let entry = store.get(entity, script_type).expect("the storage is still there");
+            assert_eq!(entry.attachment_identity(), attachment_identity);
+            entry.slot().gc_handle
+        };
+        DETACHED.with_borrow_mut(|detached| {
+            if detached.is_empty() {
+                CONTROLS_BEFORE_HOOKS.replace(CONTROLS.lock().unwrap().clone());
+            }
+            detached.push((entity, script_type.value(), handle));
+        });
+        assert!(!HOOK_FAILS.replace(false), "the hook fails");
+    });
+    DETACHED.take();
+    test_world(CallbackMask(CallbackMask::CB_AWAKE))
+}
+
+#[test]
+fn a_failed_attach_runs_the_detach_hook_once_for_each_script_after_the_callbacks() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut world = hooked_world();
+    let entity = world.spawn();
+    AWAKE_QUEUES_FAILURE.set(true);
+    HOOK_FAILS.set(true);
+
+    let failed = catch_unwind(AssertUnwindSafe(|| {
+        attach_script_requests(
+            &mut world,
+            &[request(entity, TYPE_A, 501), request(entity, TYPE_B, 502)],
+            AttachPanicCleanup::ReleaseManaged,
+        )
+    }))
+    .expect_err("what the callbacks queued fails");
+
+    assert_eq!(failed.downcast_ref::<&str>(), Some(&"a queued command fails"));
+    assert_eq!(DETACHED.take(), [(entity, TYPE_B, 502), (entity, TYPE_A, 501)]);
+    assert_eq!(
+        CONTROLS_BEFORE_HOOKS.take().last(),
+        Some(&ScriptDispatchControl::Destroy)
+    );
+    assert_eq!(world.resource::<ManagedScriptStore>().len(), 0);
+}
+
+#[test]
+fn an_attach_that_poisons_the_host_runs_the_detach_hook_without_a_call_to_it() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut world = hooked_world();
+    let entity = world.spawn();
+    FAIL_AWAKE.store(true, Ordering::Release);
+
+    acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |scope| {
+        catch_unwind(AssertUnwindSafe(|| {
+            scope.with_mut(|world| {
+                attach_script_requests(
+                    world,
+                    &[request(entity, TYPE_A, 501)],
+                    AttachPanicCleanup::ReleaseManaged,
+                )
+            })
+        }))
+        .expect_err("the host fails");
+    })
+    .expect("no world is bound");
+
+    assert_eq!(DETACHED.take(), [(entity, TYPE_A, 501)]);
+    assert_eq!(CONTROLS_BEFORE_HOOKS.take(), *CONTROLS.lock().unwrap());
+    assert_eq!(world.resource::<ManagedScriptStore>().len(), 0);
 }

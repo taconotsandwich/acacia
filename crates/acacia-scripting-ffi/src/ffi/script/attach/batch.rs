@@ -4,6 +4,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::managed_dispatch::DispatchControlBatch;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{DispatchAttachmentEntry, DispatchLifecycleEntry, ScriptDispatchControl};
+use acacia_scripting_core::script_teardown::run_detach_hooks;
 use acacia_scripting_core::{FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, StatusCode};
 
 use crate::lifecycle_graph::{
@@ -219,6 +220,16 @@ fn lifecycle_entry(dispatch: &AttachDispatch) -> DispatchLifecycleEntry {
 
 fn rollback_attached_storage(world: &mut acacia_ecs::World, staged: &[AttachDispatch]) {
     for dispatch in staged.iter().rev() {
+        let hooks = catch_unwind(AssertUnwindSafe(|| {
+            run_detach_hooks(world, dispatch.entity, dispatch.type_id);
+        }));
+        if hooks.is_err() {
+            tracing::error!(
+                "a detach hook panicked during the attach rollback of entity {:#x} type {:#x}",
+                dispatch.bits,
+                dispatch.script_type_id
+            );
+        }
         let native_result = catch_unwind(AssertUnwindSafe(|| {
             let Some(revisions_before) = world
                 .get_resource::<ManagedScriptStore>()
