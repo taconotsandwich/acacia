@@ -269,7 +269,7 @@ fn an_administrative_reset_keeps_the_set_store() {
     let dir = tempfile::tempdir().unwrap();
     let _set = setting_store(Some(SaveSystem::filesystem(dir.path(), 3)));
 
-    reset_administrative_state().unwrap();
+    reset_administrative_state();
 
     on_a_thread_with_no_world(|| {
         assert_eq!(out_value(|out| exists("slot_0", out)), (StatusCode::Ok, 0));

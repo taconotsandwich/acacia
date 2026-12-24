@@ -1,7 +1,6 @@
 use acacia_core::{PersistenceError, SaveDocument, SaveSlotInfo, SaveTask};
-use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice};
+use acacia_ffi_abi::{ArgError, Out, SyncHandleTable, copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::handle_tables::AsyncOpTable;
 use acacia_scripting_core::{StatusCode, report};
 
 use super::{WriteArgs, encode_slots, map_error_ref, read_slot, save_system};
@@ -34,15 +33,20 @@ impl SaveAsyncOp {
     }
 }
 
-static SAVE_ASYNC_OPS: AsyncOpTable<SaveAsyncOp> = AsyncOpTable::new();
+static SAVE_ASYNC_OPS: SyncHandleTable<SaveAsyncOp> = SyncHandleTable::new();
 
-pub(super) fn discard_all_save_async_ops() -> Result<(), String> {
-    SAVE_ASYNC_OPS.try_clear("save async operation table")
+pub(super) fn discard_all_save_async_ops() {
+    SAVE_ASYNC_OPS.with_table_mut(|ops| ops.retain(|_| false));
+}
+
+/// Put `op` behind a new handle, or return 0 when none is left.
+fn keep(op: SaveAsyncOp) -> u64 {
+    SAVE_ASYNC_OPS.insert_or_error(op, "every save operation handle is in use")
 }
 
 /// Keep a running operation behind a new handle until C# takes its result.
 fn track<T: Send + 'static>(task: SaveTask<T>, value: fn(T) -> SaveAsyncValue) -> u64 {
-    SAVE_ASYNC_OPS.insert(SaveAsyncOp {
+    keep(SaveAsyncOp {
         task: Some(task.map(move |output| Ok(value(output)))),
         result: None,
     })
@@ -57,7 +61,7 @@ fn start_save_async_op<T: Send + 'static>(
 ) -> u64 {
     match started {
         Ok(task) => track(task, value),
-        Err(error) => SAVE_ASYNC_OPS.insert(SaveAsyncOp {
+        Err(error) => keep(SaveAsyncOp {
             task: None,
             result: Some(Err(error)),
         }),

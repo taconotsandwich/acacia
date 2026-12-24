@@ -4187,7 +4187,6 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-storage",
  "tempfile",
- "thiserror 2.0.21",
 ]
 
 [[package]]
