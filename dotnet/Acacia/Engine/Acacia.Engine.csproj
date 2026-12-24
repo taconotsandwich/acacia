@@ -72,12 +72,16 @@
        not reference Acacia.Engine, so there is no reference cycle. The weaver runs on
        the host, so the engine's publish-time AOT and trimming properties must not
        reach it: they would turn off reflection-based JSON serialization in the
-       weaver's runtime configuration, which its manifest passes rely on. -->
+       weaver's runtime configuration, which its manifest passes rely on.
+       AcaciaNativeAot does reach it. Restore gives a referenced project every
+       global property, also a removed one, and Directory.Build.props leaves
+       the naming analyzers out under AcaciaNativeAot: a weaver built without
+       the property would reference analyzers that were never restored. -->
   <ItemGroup>
     <ProjectReference Include="../Weaver/Acacia.Weaver.csproj"
                       ReferenceOutputAssembly="false"
                       OutputItemType="AcaciaWeaverTool"
-                      GlobalPropertiesToRemove="PublishAot;PublishTrimmed;AcaciaNativeAot"
+                      GlobalPropertiesToRemove="PublishAot;PublishTrimmed"
                       Private="false" />
   </ItemGroup>
   <!-- The engine assembly is an AcaciaScript-family assembly like any game
