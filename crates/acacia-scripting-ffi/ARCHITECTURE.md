@@ -10,13 +10,11 @@ Package: `acacia-core`. Zone: runtime.
 - Schedules managed Start, Update, FixedUpdate and LateUpdate callbacks as
   frame graph nodes, one per script type and stage, plus enable and
   disable transitions and application signals.
-- Exports the core C ABI: script registration, attach, fields and packet
-  exchange; nodes, node assets, assets, data assets, zones, curves
-  (`ffi::curve::scalar_curve_from_ffi` lends domain `-ffi` crates the C#
-  `Curve<float>` wire decode), splines (stateless over managed points, plus
-  a node's spline component copied out; `ffi::spline` lends domain `-ffi`
-  crates its 2D point wire codec and `read_spline2d`), layers, launch
-  values, debug logging and profiler scopes.
+- Exports the core C ABI: script registration, attach, fields and packet exchange; nodes, node assets, assets, data
+  assets, zones, curves (`ffi::curve::scalar_curve_from_ffi` lends domain `-ffi` crates the C# `Curve<float>` wire
+  decode), splines (stateless over managed points, plus a node's spline component copied out; `ffi::spline` lends
+  domain `-ffi` crates its 2D point wire codec and `read_spline2d`), layers, launch values, debug logging and profiler
+  scopes.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.
