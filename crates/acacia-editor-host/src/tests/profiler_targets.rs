@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use acacia_app::{App, ProfilerPlugin, ProfilerStateRes};
 use acacia_editor::dock::controller::DockState;
@@ -176,7 +176,10 @@ fn viewport_with_profiler(frame_number: u64) -> TestWorldView {
         frame_number,
         total_us: 1_250.0,
         dropped_spans: 0,
-        phases: PhaseTimings::default(),
+        phases: PhaseTimings {
+            update: Duration::from_micros(1_250),
+            ..Default::default()
+        },
         systems: vec![],
         spans: vec![],
         counters: vec![],
@@ -275,13 +278,18 @@ fn render_tick_switches_profiler_sources_across_viewport_play_and_remote() {
 
 /// The services of `session`, whose Scene view has profiled frame 42.
 fn services_of(session: EditorSession) -> EditorServices {
+    services_with(session, viewport_with_profiler(42))
+}
+
+/// The services of `session`, whose Scene view is `viewport`.
+fn services_with(session: EditorSession, viewport: TestWorldView) -> EditorServices {
     let (_, logs) = acacia_console::LogCollector::channel();
     EditorServices::new(EditorServiceInputs {
         session: Rc::new(RefCell::new(session)),
         managed_editor: Default::default(),
         dock: DockState::new(),
         world_views: Some(WorldViews {
-            viewport: Box::new(viewport_with_profiler(42)),
+            viewport: Box::new(viewport),
             asset_preview: Box::new(TestWorldView::new(1, 1)),
             game_view: Box::new(TestWorldView::new(1, 1)),
             thumbnails: Box::new(TestWorldView::new(1, 1)),
@@ -289,6 +297,84 @@ fn services_of(session: EditorSession) -> EditorServices {
         logs,
     })
     .unwrap()
+}
+
+/// What the Console shows of exports that failed.
+fn export_errors(services: &EditorServices) -> Vec<String> {
+    let snapshot = services.session().borrow().snapshot();
+    snapshot
+        .console_entries
+        .iter()
+        .filter(|entry| entry.message.contains("Failed to export the profile"))
+        .map(|entry| entry.message.clone())
+        .collect()
+}
+
+#[test]
+fn a_profile_is_written_to_its_file_or_the_console_says_why_not() {
+    crate::initialize_editor_registry();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let services = services_of(EditorSession::from_state(state));
+    let directory = tempfile::tempdir().unwrap();
+    services.export_trace(
+        services.prepare_trace_export().unwrap(),
+        &directory.path().join("missing/profile.json"),
+    );
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Failed to write trace"))
+    );
+    let path = directory.path().join("profile.json");
+    services.export_trace(services.prepare_trace_export().unwrap(), &path);
+    let trace: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let phases: Vec<_> = trace
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|event| (event["name"].as_str(), event["dur"].as_f64()))
+        .collect();
+    assert_eq!(phases, [(Some("Update"), Some(1_250.0))], "the frame's one timed phase");
+    assert_eq!(export_errors(&services), [""; 0]);
+    services.shutdown();
+}
+
+#[test]
+fn a_profile_without_frames_is_not_exported_and_the_console_says_so() {
+    crate::initialize_editor_registry();
+    let play_world = Arc::new(Mutex::new(InspectedTarget::new(77)));
+    play_world
+        .lock()
+        .unwrap()
+        .app
+        .world
+        .resource_mut::<ProfilerStateRes>()
+        .0
+        .clear();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let services = services_with(EditorSession::from_state(state), TestWorldView::new(1, 1));
+    {
+        let mut session = services.session().borrow_mut();
+        session.install_play_backend(PlayBackend(play_world)).unwrap();
+        session.enter_play_mode().unwrap();
+    }
+    let refused = "Failed to export the profile: the profiler has recorded no frames";
+
+    assert!(
+        services.prepare_trace_export().is_none(),
+        "the Scene view profiled nothing"
+    );
+    assert_eq!(export_errors(&services), [refused]);
+    services.set_profiler_target(ProfilerTarget::PlayMode);
+    assert!(services.prepare_trace_export().is_none(), "the game profiled nothing");
+    assert_eq!(export_errors(&services), [refused, refused]);
+    services.shutdown();
 }
 
 #[test]
@@ -304,26 +390,17 @@ fn a_profile_play_cannot_give_is_not_exported_and_the_console_says_why() {
         session.enter_play_mode().unwrap();
     }
     services.set_profiler_target(ProfilerTarget::PlayMode);
-    let errors = |services: &EditorServices| -> Vec<String> {
-        let snapshot = services.session().borrow().snapshot();
-        snapshot
-            .console_entries
-            .iter()
-            .filter(|entry| entry.message.contains("Failed to export the profile"))
-            .map(|entry| entry.message.clone())
-            .collect()
-    };
     assert!(
         services.prepare_trace_export().is_some(),
         "a running game has a profile"
     );
-    assert_eq!(errors(&services), [""; 0]);
+    assert_eq!(export_errors(&services), [""; 0]);
 
     services.session().borrow_mut().exit_play_mode().unwrap();
     services.set_profiler_target(ProfilerTarget::PlayMode);
 
     assert!(services.prepare_trace_export().is_none(), "no game runs");
-    let errors = errors(&services);
+    let errors = export_errors(&services);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("no play session is running"), "{errors:?}");
     services.shutdown();

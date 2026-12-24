@@ -463,7 +463,7 @@ impl RenderCoordinator {
         })
     }
 
-    pub fn trace_snapshot(&self) -> String {
+    fn trace_snapshot(&self) -> String {
         self.views(|views| views.viewport.export_trace())
     }
 
