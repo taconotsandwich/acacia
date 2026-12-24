@@ -104,7 +104,10 @@ fn a_held_event_wakes_the_waker_when_its_quiet_period_ends() {
 #[test]
 fn activity_that_arrives_unsignalled_puts_the_wake_off() {
     let fixture = fixture();
-    let seen = Instant::now();
+    // The event is stamped a second ahead, so the activity is in the channel
+    // well before its quiet period ends, also on a machine that holds this
+    // thread up between the raise and the send.
+    let seen = Instant::now() + Duration::from_secs(1);
     fixture
         .sender
         .send(Message::Batch(Ok(vec![created("asset", seen)])))
