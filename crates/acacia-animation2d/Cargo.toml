@@ -41,6 +41,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
+glam.workspace = true
 serde.workspace = true
 uuid.workspace = true
 
@@ -55,7 +56,6 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "assets"] }
 # The declared-access tests declare their scripts with `#[script]`.
 acacia-script-rs = { path = "../acacia-script-rs" }
-glam.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 
 [[test]]

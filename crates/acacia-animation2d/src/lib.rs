@@ -29,6 +29,7 @@ pub mod loader;
 pub mod node_descriptors;
 #[cfg(feature = "render")]
 pub mod plugin;
+pub mod skeleton;
 
 #[cfg(feature = "render")]
 pub use animator::{
