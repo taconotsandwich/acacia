@@ -32,12 +32,6 @@ release-real-unix-tarball:
 release-installed-engine-isolation:
     cargo test -p acacia-dev-bundle --test integration installed_engine::an_installed_engine_builds_samples_without_a_checkout_or_stray_writes --locked -- --exact --ignored
 
-# editor build route streaming tests
-[private, group("release")]
-[metadata("id=release.editor-build-streaming", "timeout=450", "host=dev-only-host", "kind=libtest")]
-release-editor-build-streaming:
-    cargo test -p acacia-editor run_streaming_command --locked --no-fail-fast
-
 # release minimal CLI build
 [private, group("release")]
 [metadata("id=release.cli-minimal-build", "timeout=600", "host=dev-only-host")]

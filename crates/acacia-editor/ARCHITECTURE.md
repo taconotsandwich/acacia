@@ -139,8 +139,8 @@ Package: `acacia-editor`. Zone: tooling.
 - `tests/integration/`: authored renderer document compilation, control parity,
   headless panel consumers and Game View custom sizes, scale and persistence.
 - Steps: `fast.editor-tests`, `isolation.editor-default-check`,
-  `isolation.editor-only-lint`, `release.editor-build-streaming`,
-  `replay.protocol-unit`, `animation.preview.play-exit.every-preview`,
+  `isolation.editor-only-lint`, `replay.protocol-unit`,
+  `animation.preview.play-exit.every-preview`,
   `animation.preview.play-exit.dead-run`.
 
 ## Entry points
