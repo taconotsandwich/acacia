@@ -1,5 +1,7 @@
-//! A project whose C# editor plugin registers one window, loaded with the
-//! window open in the editor.
+//! A project whose editor plugin registers one window, loaded for the
+//! backend a test names with the window open in the editor, so the same
+//! assertions can hold a CoreClr window and a linked package editor window to
+//! the same behavior.
 
 use super::*;
 use acacia_core::Entity;
@@ -9,7 +11,15 @@ use acacia_editor_host::managed_editor::{
 };
 use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
 
-/// One window's document and its plugin source.
+#[derive(Clone, Copy)]
+pub(super) enum Backend {
+    CoreClr,
+    /// `acacia-package-editor-fixture`, which this binary links.
+    Linked,
+}
+
+/// One window's document and its C# plugin source. The linked backend runs
+/// the window the fixture package editor declares under the same id.
 pub(super) struct WindowPlugin<'a> {
     pub window: &'static str,
     pub document_path: &'a str,
@@ -23,11 +33,15 @@ pub(super) struct WindowEditor {
     pub app: App,
     pub thread: SessionThread,
     pub canvas: acacia_core::Entity,
-    _project: tempfile::TempDir,
+    project: tempfile::TempDir,
     _build: tempfile::TempDir,
 }
 
 impl WindowEditor {
+    pub fn project(&self) -> &std::path::Path {
+        self.project.path()
+    }
+
     /// Read the window's document back.
     pub fn read<R>(&self, read: impl FnOnce(&acacia_ecs::World, &acacia_ui_mount::MountedUIInstance) -> R) -> R {
         let store = self.app.world.resource::<UIDocumentStore>();
@@ -62,9 +76,9 @@ impl WindowEditor {
     }
 }
 
-/// Build the plugin, load it, and open its window. `landmark` is an element
-/// only that window's document has.
-pub(super) fn open_plugin_window(plugin: &WindowPlugin<'_>, landmark: &str) -> WindowEditor {
+/// Load the plugin for `backend`, building the C# one, and open its window.
+/// `landmark` is an element only that window's document has.
+pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, landmark: &str) -> WindowEditor {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -89,23 +103,33 @@ pub(super) fn open_plugin_window(plugin: &WindowPlugin<'_>, landmark: &str) -> W
     imports.import_all().unwrap();
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let assembly = build_fixture_assembly(
-        &managed_editor_dir(),
-        build.path(),
-        &[("FixtureWindow.cs", plugin.managed_source)],
-    );
     let (_, session) = acacia_editor_host::project_init::open_project(project.path()).unwrap();
-    let (mut app, thread, entity) = service_fixture_with(session);
-    thread
-        .handle()
-        .with_services(move |services| {
-            services
-                .reload_extensions(Some(&assembly))
-                .map(|_| ())
-                .map_err(|error| error.to_string())
-        })
-        .unwrap()
-        .unwrap();
+    let (mut app, thread, entity) = match backend {
+        Backend::CoreClr => {
+            let assembly = build_fixture_assembly(
+                &managed_editor_dir(),
+                build.path(),
+                &[("FixtureWindow.cs", plugin.managed_source)],
+            );
+            let (app, thread, entity) = service_fixture_with(session);
+            thread
+                .handle()
+                .with_services(move |services| {
+                    services
+                        .reload_extensions(Some(&assembly))
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
+                })
+                .unwrap()
+                .unwrap();
+            (app, thread, entity)
+        }
+        Backend::Linked => {
+            let (app, thread, entity) = linked_service_fixture_with(session);
+            install_fixture_editor(&thread, project.path());
+            (app, thread, entity)
+        }
+    };
     run_until_idle(&mut app);
     open_window(&mut app, &thread, plugin.window);
     let view = app
@@ -131,7 +155,7 @@ pub(super) fn open_plugin_window(plugin: &WindowPlugin<'_>, landmark: &str) -> W
         app,
         thread,
         canvas,
-        _project: project,
+        project,
         _build: build,
     }
 }

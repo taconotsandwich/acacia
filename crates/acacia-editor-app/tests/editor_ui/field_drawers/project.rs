@@ -1,7 +1,9 @@
 use super::*;
 use std::path::Path;
 
-pub(super) fn build() -> [tempfile::TempDir; 2] {
+/// The project's attribute and game crates, its turret document, and unless
+/// `linked` runs the fixture package editor's drawer, the C# drawer's build.
+pub(super) fn build(linked: bool) -> [tempfile::TempDir; 2] {
     let project = tempfile::tempdir().unwrap();
     let build = tempfile::tempdir().unwrap();
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(1).unwrap();
@@ -17,14 +19,16 @@ pub(super) fn build() -> [tempfile::TempDir; 2] {
     acacia_project::cargo_workspace::write_default(project.path(), &["attributes", "game"]).unwrap();
     fixture::build_rust_project_metadata(project.path()).unwrap();
     fixture::refresh_native_script_manifest(project.path()).unwrap();
-    let csproj = fixture::fixture_project(&fixture::managed_editor_dir())
-        .lines()
-        .filter(|line| !line.contains("<Analyzer "))
-        .collect::<Vec<_>>()
-        .join("\n");
-    std::fs::write(build.path().join("fixture.csproj"), csproj).unwrap();
-    std::fs::write(build.path().join("Drawers.cs"), include_str!("drawer.cs")).unwrap();
-    fixture::dotnet_build(&build.path().join("fixture.csproj"), build.path(), &[]);
+    if !linked {
+        let csproj = fixture::fixture_project(&fixture::managed_editor_dir())
+            .lines()
+            .filter(|line| !line.contains("<Analyzer "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        std::fs::write(build.path().join("fixture.csproj"), csproj).unwrap();
+        std::fs::write(build.path().join("Drawers.cs"), include_str!("drawer.cs")).unwrap();
+        fixture::dotnet_build(&build.path().join("fixture.csproj"), build.path(), &[]);
+    }
     std::fs::create_dir_all(project.path().join("assets/editor")).unwrap();
     std::fs::write(
         project.path().join("assets/editor/Turret.html"),

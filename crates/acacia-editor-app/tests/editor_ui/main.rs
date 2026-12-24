@@ -1,5 +1,7 @@
 extern crate acacia_editor_app;
 extern crate acacia_editor_ui;
+// The package editor whose extensions the tests of linked editor code run.
+extern crate acacia_package_editor_fixture;
 
 mod driver;
 mod framework;
@@ -51,6 +53,22 @@ fn painted_edge(app: &App, x: f32) -> f32 {
         .unwrap()
         .scale_factor as f32;
     (x * scale + 0.5).floor() / scale
+}
+
+/// The plugin of `acacia-package-editor-fixture`.
+const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
+
+/// Load the editor extensions of `project` on `thread`, whose services come
+/// from `linked_service_fixture_with`, with the fixture package editor
+/// running.
+fn install_fixture_editor(thread: &SessionThread, project: &std::path::Path) {
+    let project = project.to_owned();
+    thread
+        .handle()
+        .with_services(move |services| {
+            acacia_editor_host::editor_services::fixture::install_linked_editors(services, &project, &[FIXTURE_PLUGIN])
+        })
+        .unwrap();
 }
 
 /// Give the window focus or take it away, as the platform reports either.
@@ -161,6 +179,7 @@ fn finish_field(
 
 mod activity;
 mod component_guis;
+mod curve_controls;
 mod dock;
 mod dock_gestures;
 mod dock_view;

@@ -31,9 +31,27 @@ const SWATCH_DOCUMENT: &str = "assets/editor/Swatch.html";
 const SWATCH_MARKUP: &str = include_str!("managed_windows/Swatch.html");
 const OTHER_ASSET: &str = "assets/editor/Other.acaciadata";
 
+#[derive(Clone, Copy)]
+enum Backend {
+    CoreClr,
+    /// The palette `acacia-package-editor-fixture` declares.
+    Linked,
+}
+
+impl Backend {
+    /// The windows the backend's plugin declares besides the palette: the C#
+    /// plugin declares the palette alone, the fixture package editor five more.
+    fn other_windows(self) -> usize {
+        match self {
+            Self::CoreClr => 0,
+            Self::Linked => 5,
+        }
+    }
+}
+
 /// An editor on a project whose editor plugin registers the palette
 /// window, with the plugin's extensions loaded.
-fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
+fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -64,22 +82,33 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
     }
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let assembly = build_fixture_assembly(
-        &managed_editor_dir(),
-        build.path(),
-        &[("PaletteWindow.cs", PALETTE_WINDOW)],
-    );
-    let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
-    thread
-        .handle()
-        .with_services(move |services| {
-            services
-                .reload_extensions(Some(&assembly))
-                .map(|_| ())
-                .map_err(|error| error.to_string())
-        })
-        .unwrap()
-        .unwrap();
+    let session = EditorSession::from_state(editor);
+    let (mut app, thread, entity) = match backend {
+        Backend::CoreClr => {
+            let assembly = build_fixture_assembly(
+                &managed_editor_dir(),
+                build.path(),
+                &[("PaletteWindow.cs", PALETTE_WINDOW)],
+            );
+            let (app, thread, entity) = service_fixture_with(session);
+            thread
+                .handle()
+                .with_services(move |services| {
+                    services
+                        .reload_extensions(Some(&assembly))
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
+                })
+                .unwrap()
+                .unwrap();
+            (app, thread, entity)
+        }
+        Backend::Linked => {
+            let (app, thread, entity) = linked_service_fixture_with(session);
+            install_fixture_editor(&thread, project.path());
+            (app, thread, entity)
+        }
+    };
     run_until_idle(&mut app);
     ([project, build], app, thread, entity)
 }
@@ -134,8 +163,17 @@ fn show_palette(app: &mut App, thread: &SessionThread) -> [f32; 4] {
 /// that raised it: what the handler presents shows in that same frame.
 #[test]
 fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_same_frame() {
+    window_document_in_the_same_frame(Backend::CoreClr);
+}
+
+#[test]
+fn linked_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_same_frame() {
+    window_document_in_the_same_frame(Backend::Linked);
+}
+
+fn window_document_in_the_same_frame(backend: Backend) {
     let _turn = managed_session_turn();
-    let (dirs, mut app, thread, entity) = palette_editor();
+    let (dirs, mut app, thread, entity) = palette_editor(backend);
     let panel = open_palette(&mut app, &thread);
     let view = app
         .world
@@ -237,10 +275,20 @@ fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_s
     );
 
     let assembly = dirs[1].path().join("bin/Debug/net10.0/acacia_editor_host_fixture.dll");
+    let project = dirs[0].path().to_owned();
     let declarations = thread
         .handle()
         .with_services(move |services| {
-            services.reload_extensions(Some(assembly.as_path())).unwrap();
+            match backend {
+                Backend::CoreClr => {
+                    services.reload_extensions(Some(assembly.as_path())).unwrap();
+                }
+                Backend::Linked => acacia_editor_host::editor_services::fixture::install_linked_editors(
+                    services,
+                    &project,
+                    &[FIXTURE_PLUGIN],
+                ),
+            }
             services.sync_extension_windows();
             EditorDeclarationSnapshot::from_services(services)
         })
@@ -269,24 +317,48 @@ fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_s
     )
     .unwrap();
     let center = [new.x + new.width.get() / 2.0, new.y + new.height.get() / 2.0];
+    let reloaded_canvas = *reloaded_canvas;
+    let reloaded_status = reloaded.element_handle(&app.world, "palette-status").unwrap();
+    let apply = acacia_ui_mount::presentation_element_rect(
+        &app.world,
+        reloaded,
+        reloaded.element_handle(&app.world, "palette-apply").unwrap(),
+    )
+    .unwrap();
+    let apply_center = [apply.x + apply.width.get() / 2.0, apply.y + apply.height.get() / 2.0];
     drop(store);
+    if matches!(backend, Backend::Linked) {
+        pointer_frame(&mut app, apply_center, true);
+        pointer_frame(&mut app, apply_center, false);
+        assert_eq!(
+            acacia_ui_mount::presentation_text(
+                &app.world,
+                app.world.resource::<UIDocumentStore>().get(reloaded_canvas).unwrap(),
+                reloaded_status
+            )
+            .as_deref(),
+            Ok("applied:2"),
+            "reload restores fields and dispatches only the new action subscription"
+        );
+    }
     pointer_frame(&mut app, center, true);
     pointer_frame(&mut app, center, false);
     let declarations = thread
         .handle()
         .with_services(|services| EditorDeclarationSnapshot::from_services(services))
         .unwrap();
+    let palettes = declarations
+        .windows
+        .iter()
+        .filter(|view| view.declaration_id == PALETTE)
+        .count();
+    assert_eq!(palettes, 2, "a window opened by an action reaches its dock panel");
     assert_eq!(
-        declarations.windows.len(),
-        2,
-        "a window opened by an action reaches its dock panel"
+        declarations.windows.len() - palettes,
+        backend.other_windows(),
+        "the action opens no window but the palette"
     );
-    assert!(
-        declarations
-            .windows
-            .iter()
-            .all(|view| view.declaration_id == PALETTE && view.error.is_none())
-    );
+    assert!(declarations.windows.iter().all(|view| view.error.is_none()));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -314,8 +386,17 @@ fn open_from_asset_menu(app: &mut App, entity: acacia_core::Entity, asset: &str)
 /// still opens in the operating system.
 #[test]
 fn managed_window_opens_the_asset_it_declares() {
+    window_opens_the_asset_it_declares(Backend::CoreClr);
+}
+
+#[test]
+fn linked_window_opens_the_asset_it_declares() {
+    window_opens_the_asset_it_declares(Backend::Linked);
+}
+
+fn window_opens_the_asset_it_declares(backend: Backend) {
     let _turn = managed_session_turn();
-    let (_dirs, mut app, thread, entity) = palette_editor();
+    let (_dirs, mut app, thread, entity) = palette_editor(backend);
     app.world.resource_mut::<WindowMenus>().set_native(true);
     run_until_idle(&mut app);
     let snapshot = thread.handle().read().snapshot;

@@ -12,6 +12,9 @@ use acacia_editor_host::managed_editor::{
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_ui_mount::UICanvasMount;
 
+#[path = "settings/failure.rs"]
+mod failure;
+
 /// The settings target's section titles, in the order the Inspector lists them.
 fn section_titles(thread: &SessionThread) -> Vec<String> {
     fields::panel(thread)
@@ -253,7 +256,8 @@ const PAGES: &str = include_str!("settings/pages.cs");
 /// The Acme page's document: one cyan fill with an Apply button and the size.
 const ACME_MARKUP: &str = include_str!("settings/Acme.html");
 
-/// An editor on a project whose C# editor plugin declares two settings pages.
+/// An editor on a project whose C# editor plugin declares two settings pages,
+/// or that runs the fixture package editor, whose pages are their twins.
 struct PagesEditor {
     _dirs: [tempfile::TempDir; 2],
     project: std::path::PathBuf,
@@ -262,12 +266,13 @@ struct PagesEditor {
     entity: acacia_core::Entity,
     /// The file the pages log their callbacks to.
     marker: std::path::PathBuf,
-    assembly: std::path::PathBuf,
+    /// The C# plugin's assembly; `None` runs the fixture package editor.
+    assembly: Option<std::path::PathBuf>,
 }
 
 /// The pages' editor with the plugin loaded, the grid size saved as 24 and
 /// the Inspector on Project Settings.
-fn pages_editor() -> PagesEditor {
+fn pages_editor(linked: bool) -> PagesEditor {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -291,16 +296,25 @@ fn pages_editor() -> PagesEditor {
     imports.import_all().unwrap();
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let marker = build.path().join("pages.log");
-    let source = PAGES.replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
-    let assembly = build_fixture_assembly(&managed_editor_dir(), build.path(), &[("Pages.cs", &source)]);
+    let (marker, assembly) = if linked {
+        (project.path().join("pages.log"), None)
+    } else {
+        let marker = build.path().join("pages.log");
+        let source = PAGES.replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
+        let assembly = build_fixture_assembly(&managed_editor_dir(), build.path(), &[("Pages.cs", &source)]);
+        (marker, Some(assembly))
+    };
     let mut editor = EditorState::default();
     editor.set_project("Pages", project.path().display().to_string(), "Loaded");
     let mut session = EditorSession::from_state(editor);
     session.set_settings_categories(vec![grid_category()]);
     assert!(session.set_project_setting("grid/size", "24").is_success());
-    let (mut app, thread, entity) = service_fixture_with(session);
-    reload(&thread, &assembly);
+    let (mut app, thread, entity) = if linked {
+        linked_service_fixture_with(session)
+    } else {
+        service_fixture_with(session)
+    };
+    reload(&thread, project.path(), assembly.as_deref());
     thread
         .handle()
         .with_session(|session| assert!(session.select_project_settings().is_success()))
@@ -317,8 +331,13 @@ fn pages_editor() -> PagesEditor {
     }
 }
 
-fn reload(thread: &SessionThread, assembly: &std::path::Path) {
-    let assembly = assembly.to_path_buf();
+/// Load the C# plugin's `assembly`, or without one the fixture package
+/// editor, on `thread`.
+fn reload(thread: &SessionThread, project: &std::path::Path, assembly: Option<&std::path::Path>) {
+    let Some(assembly) = assembly.map(std::path::Path::to_path_buf) else {
+        install_fixture_editor(thread, project);
+        return;
+    };
     thread
         .handle()
         .with_services(move |services| {
@@ -399,6 +418,15 @@ fn grid_size(thread: &SessionThread) -> String {
 /// each deactivate the page first.
 #[test]
 fn settings_page_gui_builds_when_selected_and_deactivates_when_left() {
+    settings_gui(false);
+}
+
+#[test]
+fn linked_settings_page_gui_builds_when_selected_and_deactivates_when_left() {
+    settings_gui(true);
+}
+
+fn settings_gui(linked: bool) {
     let _turn = managed_session_turn();
     let PagesEditor {
         _dirs,
@@ -408,7 +436,7 @@ fn settings_page_gui_builds_when_selected_and_deactivates_when_left() {
         entity,
         marker,
         assembly,
-    } = pages_editor();
+    } = pages_editor(linked);
     let titles = section_titles(&thread);
     assert_eq!(titles[titles.len() - 2..], ["Preferences/Other", "Project/Acme"]);
     assert_eq!(drain(&marker), "", "listing the pages runs none of their code");
@@ -527,7 +555,7 @@ fn settings_page_gui_builds_when_selected_and_deactivates_when_left() {
     assert_eq!(drain(&marker), "other:create\n", "coming back shows it again");
     assert!(page_area(&app, entity).0);
 
-    reload(&thread, &assembly);
+    reload(&thread, &project, assembly.as_deref());
     assert_eq!(
         drain(&marker),
         "other:deactivate\nunloading\nother:create\n",

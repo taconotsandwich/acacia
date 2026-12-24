@@ -19,10 +19,17 @@ const TURRET_EDITOR: &str = include_str!("component_guis/turret_editor.cs");
 /// The turret document, 96 pixels tall.
 const TURRET_MARKUP: &str = include_str!("component_guis/Turret.html");
 
-/// An editor on a project whose C# code declares the turret script and its
-/// editor, with the code's extensions loaded and the Inspector showing the
-/// one node that carries the script.
-fn turret_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
+/// The script the turret GUI is for. `acacia-package-editor-fixture` gives
+/// `Game.Turret` a component editor and the range slider attribute a field
+/// drawer, so its drawer is shown on a script with no editor of its own.
+fn turret_script(drawer: bool) -> &'static str {
+    if drawer { "Game.Cannon" } else { "Game.Turret" }
+}
+
+/// An editor on a project whose C# code, or the linked fixture package
+/// editor, declares the turret script's editor, with the code's extensions
+/// loaded and the Inspector showing the one node that carries the script.
+fn turret_editor(linked: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -46,34 +53,53 @@ fn turret_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::
     imports.import_all().unwrap();
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let assembly = build_fixture_assembly(
-        &managed_editor_dir(),
-        build.path(),
-        &[("TurretEditor.cs", TURRET_EDITOR)],
-    );
+    let assembly = (!linked).then(|| {
+        build_fixture_assembly(
+            &managed_editor_dir(),
+            build.path(),
+            &[("TurretEditor.cs", TURRET_EDITOR)],
+        )
+    });
+    let script = turret_script(drawer);
     let mut editor = EditorState::default();
     editor.set_project("Turret", project.path().display().to_string(), "Loaded");
-    let mut behavior = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, NodeDimension::General).unwrap();
+    let mut behavior = ScriptBehaviorEntry::managed(script, "Turret", 1, 0, NodeDimension::General).unwrap();
     let mut count = acacia_api_desc::FieldDescriptor::new("Count", acacia_api_desc::FieldType::I32);
     count.default_value = Some(acacia_api_desc::DescriptorValue(0.into()));
+    if drawer {
+        count.attributes.push(acacia_api_desc::FieldAttribute {
+            name: "script://GameAssembly/Game.RangeSliderAttribute".into(),
+            arguments: serde_json::json!({"min": 1}),
+        });
+    }
     behavior.descriptor.fields.push(count);
     editor.set_script_behavior_manifest(vec![behavior], None);
     editor.set_nodes(vec![Node::new("turret", "Turret")]);
     editor.select_node("turret");
     let mut session = EditorSession::from_state(editor);
-    let attached = session.attach_script_to_node("turret", "Game.Turret");
+    let attached = session.attach_script_to_node("turret", script);
     assert!(attached.is_success(), "{attached:?}");
-    let (mut app, thread, entity) = service_fixture_with(session);
-    thread
-        .handle()
-        .with_services(move |services| {
-            services
-                .reload_extensions(Some(&assembly))
-                .map(|_| ())
-                .map_err(|error| error.to_string())
-        })
-        .unwrap()
-        .unwrap();
+    let (mut app, thread, entity) = match assembly {
+        Some(assembly) => {
+            let (app, thread, entity) = service_fixture_with(session);
+            thread
+                .handle()
+                .with_services(move |services| {
+                    services
+                        .reload_extensions(Some(&assembly))
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
+                })
+                .unwrap()
+                .unwrap();
+            (app, thread, entity)
+        }
+        None => {
+            let (app, thread, entity) = linked_service_fixture_with(session);
+            install_fixture_editor(&thread, project.path());
+            (app, thread, entity)
+        }
+    };
     // The session thread's tick has the editors build the GUIs of the
     // sections the Inspector shows; this driver runs no ticks, so it asks
     // for them the way the tick does.
@@ -91,13 +117,33 @@ fn turret_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::
 /// click on its Fire button runs the editor's handler, whose change shows.
 #[test]
 fn component_editor_document_shows_in_its_section_and_click_reaches_handler() {
+    component_gui(false, false);
+}
+
+#[test]
+fn linked_component_editor_document_shows_in_its_section_and_click_reaches_handler() {
+    component_gui(true, false);
+}
+
+#[test]
+fn linked_field_drawer_uses_attribute_arguments_and_undoable_field_handles() {
+    component_gui(true, true);
+}
+
+fn component_gui(linked: bool, drawer: bool) {
     let _turn = managed_session_turn();
-    let (_dirs, mut app, thread, entity) = turret_editor();
+    let (_dirs, mut app, thread, entity) = turret_editor(linked, drawer);
+    let script = turret_script(drawer);
     let section = ComponentEditorSection {
         node_id: "turret".into(),
         node_ids: vec!["turret".into()],
-        component_type: "script://GameAssembly/Game.Turret".into(),
-        field: None,
+        component_type: format!("script://GameAssembly/{script}"),
+        field: drawer.then(|| acacia_editor::session::DrawnField {
+            path: "Count".into(),
+            label: "Count".into(),
+            attribute: "script://GameAssembly/Game.RangeSliderAttribute".into(),
+            arguments: serde_json::json!({"min": 1}),
+        }),
     };
     let rows = fields::panel(&thread).rows;
     let gui = rows
@@ -115,6 +161,30 @@ fn component_editor_document_shows_in_its_section_and_click_reaches_handler() {
     );
 
     click_document(&mut app, entity, &gui);
+    if linked {
+        thread
+            .handle()
+            .with_services(move |services| {
+                let mut session = services.session().borrow_mut();
+                let count = |session: &EditorSession| {
+                    session
+                        .snapshot()
+                        .nodes
+                        .iter()
+                        .find(|node| node.id == "turret")
+                        .unwrap()
+                        .scripts[script]
+                        .get("Count")
+                        .unwrap()
+                        .as_integer()
+                        .unwrap()
+                };
+                assert_eq!(count(&session), 1);
+                assert!(session.undo().is_success());
+                assert_eq!(count(&session), 0);
+            })
+            .unwrap();
+    }
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

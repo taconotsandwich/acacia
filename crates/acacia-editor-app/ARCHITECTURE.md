@@ -129,7 +129,9 @@ Package: `acacia-editor`. Zone: tooling.
 - `tests/integration/`: play overlay, photometric exposure and texture sources.
 - `tests/editor_ui/`: the `acacia-editor-ui` shell driven panel by panel in this editor, with
   `examples/ui_spikes/`; a binary apart from `integration`, as each builds the once-a-process editor
-  registry from its own registrars. `tests/macos_menu_bar.rs` routes Cmd+K as the macOS menu bar does
+  registry from its own registrars. Its extension tests hold a C# plugin and its linked twin in
+  `acacia-package-editor-fixture` to the same behavior, the twin's session thread from the driver's
+  `linked_service_fixture_with`. `tests/macos_menu_bar.rs` routes Cmd+K as the macOS menu bar does
   and checks the palette's open state; only `ui-mac.editor-menu-bar` runs it. `examples/editor_perf/`
   is the editor-perf harness; its checks in `examples/editor_perf/tests.rs` run as the `editor_perf`
   test, where Orbit starts and releases a viewport drag while the settled UI counters stay at zero.
@@ -143,7 +145,6 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Entry points
 
-- The `acacia-editor-app` executable of the bundle, which takes one project path and `--serve` or
-  `--serve=<path>`.
+- The bundle's `acacia-editor-app` executable, which takes one project path and `--serve` or `--serve=<path>`.
 - `register`, which tests and examples call to build the editor's registry entries.
 - The `editor-perf`, `ui-spikes` and `tearoff_latency` examples.
