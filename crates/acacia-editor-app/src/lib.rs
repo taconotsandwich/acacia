@@ -8,6 +8,7 @@ mod package_editors;
 use std::time::Duration;
 
 use acacia_app::{App, FrameDemand};
+use acacia_ecs::Phase;
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_protocol::editor_lock::EditorLockError;
 use acacia_editor_protocol::startup::StartupStep;
@@ -27,7 +28,6 @@ mod presentation;
 mod services;
 mod startup;
 mod surfaces;
-mod window_sizes;
 
 use opening::{Opening, OpeningError};
 
@@ -137,7 +137,7 @@ fn install_editor(app: &mut App, opening: Opening, startup: startup::EditorStart
     app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());
     acacia_editor_ui::game_text::install(app);
     native_windows::install(app);
-    window_sizes::install(app);
+    app.add_exclusive_system(Phase::LateUpdate, acacia_window::engine::keep_logical_sizes);
     native_dialogs::install(app);
     surfaces::install(app, sources);
     asset_images::install(app);

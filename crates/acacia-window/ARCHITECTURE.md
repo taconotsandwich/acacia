@@ -34,13 +34,13 @@ Package: `acacia-window`. Zone: runtime.
 | `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus (`WindowContextMenuError`) and the actions they activate |
 | `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`, `WindowFileDialogError`) |
 | `close`, `preparation` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows |
-| `coordinates` | `WindowState::point_to`, a point from one window into another |
+| `coordinates`, `logical_sizes` | `WindowState::point_to`, a point from one window into another; `LogicalSizes`, the minimum and opening size a tool names in logical pixels, which `keep_logical_sizes` holds each tracked window to at its own scale factor; the opening size is owed until the window has it or is resized, since a window manager that maximizes late ignores a size asked for before |
 | `player` | The window a project's `PlayerSettings` describe: `player_window_descriptor`; `apply_player_settings`, which every host calls once the settings are loaded, so a game reads the same window whether or not one opens for it; `reset_player_cursor`; `record_primary_pointer` |
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
 | `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and the `*_values` checks they start with, which need no window; `write_window` and `create_window`, which run them on a `World` |
-| `engine`, `script` | `engine`: what other engine crates need: the `writes` functions, `validate_window_descriptor_pointer` and the `player` functions; `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: what other engine crates need: the `writes` functions, `validate_window_descriptor_pointer`, and the `player` and `logical_sizes` items; `script`: opt-in script API re-exports |
 
 ## Key types
 
@@ -75,8 +75,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 ## Invariants and decisions
 
 1. Positions, sizes and minimum sizes are physical pixels, as the
-   platform reports them; conversion to logical units belongs to the
-   consumer that knows the target window's scale.
+   platform reports them; a consumer that knows the window's scale
+   converts them, and `logical_sizes` does so for a tool's own sizes.
 2. An event folds only into its own window's frame. Resize, minimize
    and close carry no input fact and never create a frame; a clipboard
    answer or pointer leave only updates a frame that exists.
@@ -146,5 +146,5 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 ## Entry points
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
-- `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`) and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`).
+- `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`); `keep_logical_sizes` and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`).
 - `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, and `WindowTheme`.

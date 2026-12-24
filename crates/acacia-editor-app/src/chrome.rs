@@ -1,10 +1,8 @@
-use acacia_app::PlayerSettings;
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_window::engine::{LogicalSizes, track_logical_sizes};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowState, WindowTheme, Windows};
-
-use crate::window_sizes::{self, LogicalSizes};
 
 #[derive(Default)]
 struct DocumentChrome {
@@ -14,8 +12,7 @@ impl Resource for DocumentChrome {}
 
 pub fn install(app: &mut acacia_app::App) {
     app.add_resource(DocumentChrome::default());
-    let sizes = main_window_sizes(&app.world);
-    window_sizes::track(&mut app.world, PRIMARY_WINDOW_ID, sizes);
+    track_main_window(&mut app.world);
     let (title, _) = document_chrome(&app.world);
     if let Some(mut window) = app.world.get_resource_mut::<WindowState>() {
         window.title = title.clone();
@@ -38,17 +35,12 @@ const DEFAULT_UNTITLED_WORLD_PATH: &str = "assets/worlds/untitled.acacia";
 /// The smallest the editor's main window can be made, in logical pixels.
 const MIN_LOGICAL_SIZE: [u32; 2] = [1100, 720];
 
-/// The main window's sizes in logical pixels: its minimum, and for its
-/// opening size the default size of the editor's own project. The window is
-/// created at that size in physical pixels, so it is asked for again at the
-/// window's scale.
-fn main_window_sizes(world: &World) -> LogicalSizes {
-    LogicalSizes {
-        min: MIN_LOGICAL_SIZE,
-        opening: world
-            .get_resource::<PlayerSettings>()
-            .map(|player| [player.default_width, player.default_height]),
-    }
+/// Hold the main window to the editor's sizes: no smaller than
+/// [`MIN_LOGICAL_SIZE`], and opening at the default size of the editor's own
+/// project.
+fn track_main_window(world: &mut World) {
+    let sizes = LogicalSizes::of_primary(world, MIN_LOGICAL_SIZE);
+    track_logical_sizes(world, PRIMARY_WINDOW_ID, sizes);
 }
 
 fn window_title(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> String {

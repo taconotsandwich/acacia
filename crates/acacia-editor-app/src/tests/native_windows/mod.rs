@@ -12,6 +12,7 @@ use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::dock::EditorDock;
 use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_window::engine::keep_logical_sizes;
 use acacia_window::{WindowCommand, WindowCommands, WindowDescriptor, WindowState, Windows};
 
 use super::{DockWindows, open_floating_window, sync};
@@ -118,11 +119,11 @@ fn a_floating_panels_minimum_size_follows_the_scale_of_its_own_window() {
     world.resource_mut::<WindowCommands>().queue.clear();
     let min_size = |size| WindowCommand::SetMinSize { id, size: Some(size) };
 
-    crate::window_sizes::keep(&mut world);
+    keep_logical_sizes(&mut world);
     // The panel is dragged to a monitor with another scale than the main
     // window's.
     world.resource_mut::<Windows>().get_mut(id).unwrap().scale_factor = 1.0;
-    crate::window_sizes::keep(&mut world);
+    keep_logical_sizes(&mut world);
 
     // 320 by 240 logical pixels.
     assert_eq!(

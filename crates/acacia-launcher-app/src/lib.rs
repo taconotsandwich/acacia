@@ -2,7 +2,7 @@
 
 extern crate acacia_launcher_ui;
 
-use acacia_app::{App, AppExit, FrameDemand, PlayerSettings, WindowMode};
+use acacia_app::{App, AppExit, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_launcher::LauncherError;
 use acacia_launcher::instance::{LauncherInstance, LauncherInstancePaths, StartLauncherOutcome};
@@ -15,6 +15,7 @@ use acacia_runtime::{
     AppBootInfo, NativeScriptHost,
     application::{APPLICATION_PLUGINS, ApplicationPlugin},
 };
+use acacia_window::engine::{LogicalSizes, keep_logical_sizes, track_logical_sizes};
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, WindowCommands, WindowInputFrames, WindowMenus, WindowState, WindowTheme,
     Windows,
@@ -114,8 +115,7 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), Box<dyn std::error::
         primary.theme = WindowTheme::Dark;
     }
     open_window(&mut app.world.resource_mut::<WindowCommands>());
-    app.add_resource(WindowSizes::default());
-    app.add_exclusive_system(Phase::LateUpdate, keep_window_sizes);
+    keep_window_sizes(app);
     native_dialogs::install(app);
     expose_launcher_resources(app)?;
     Ok(())
@@ -142,58 +142,13 @@ fn open_window(window: &mut WindowCommands) {
 /// project list beside the inspector.
 const MIN_LOGICAL_SIZE: [u32; 2] = [960, 600];
 
-/// What [`keep_window_sizes`] has done for the main window.
-#[derive(Default)]
-struct WindowSizes {
-    /// The window's scale factor when its minimum size was last set.
-    min_scale: Option<f64>,
-    /// Whether the window has been restored, and so has its opening size.
-    opened: bool,
-}
-impl Resource for WindowSizes {}
-
-/// Keep the sizes the launcher gives in logical pixels at the scale factor
-/// of its window, whose own sizes are in physical pixels: no smaller than
-/// [`MIN_LOGICAL_SIZE`], set again whenever the scale factor changes, and at
-/// the default size of the launcher's own project the first time the window
-/// is neither maximized, fullscreen nor minimized. The window is created at
-/// that size in physical pixels, before its scale factor is known, and
-/// maximized. A size that goes past the opening size on either side is the
-/// platform's choice, such as half the screen, and stays.
-fn keep_window_sizes(world: &mut World) {
-    let window = world.get_resource::<WindowState>().map(|window| {
-        let restored = !window.maximized && !window.minimized && matches!(window.fullscreen, WindowMode::Windowed);
-        (window.scale_factor, restored, [window.width, window.height])
-    });
-    let Some((scale, restored, size)) = window else {
-        return;
-    };
-    let (rescaled, opens) = {
-        let kept = world.resource::<WindowSizes>();
-        (kept.min_scale != Some(scale), restored && !kept.opened)
-    };
-    if !rescaled && !opens {
-        return;
-    }
-    let physical = |logical: [u32; 2]| logical.map(|side| (f64::from(side) * scale).round() as u32);
-    let opening = world
-        .get_resource::<PlayerSettings>()
-        .map(|player| physical([player.default_width, player.default_height]));
-    let mut kept = world.resource_mut::<WindowSizes>();
-    kept.min_scale = Some(scale);
-    kept.opened |= restored;
-    let mut commands = world.resource_mut::<WindowCommands>();
-    if rescaled {
-        commands.set_min_size_for(PRIMARY_WINDOW_ID, Some(physical(MIN_LOGICAL_SIZE)));
-    }
-    if opens
-        && let Some([width, height]) = opening
-        && size[0] <= width
-        && size[1] <= height
-        && size != [width, height]
-    {
-        commands.set_size_for(PRIMARY_WINDOW_ID, width, height);
-    }
+/// Hold the main window to the launcher's sizes at the window's own scale: no
+/// smaller than [`MIN_LOGICAL_SIZE`], and opening at the default size of the
+/// launcher's own project.
+fn keep_window_sizes(app: &mut App) {
+    let sizes = LogicalSizes::of_primary(&app.world, MIN_LOGICAL_SIZE);
+    track_logical_sizes(&mut app.world, PRIMARY_WINDOW_ID, sizes);
+    app.add_exclusive_system(Phase::LateUpdate, keep_logical_sizes);
 }
 
 #[cfg(test)]

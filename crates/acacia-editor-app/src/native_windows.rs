@@ -8,6 +8,7 @@ use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHand
 use acacia_editor_ui::dock::{DockAction, DockFrame, EditorDock};
 use acacia_script_fields::PendingScriptFields;
 use acacia_ui_mount::{UICanvas, UIDocumentStore};
+use acacia_window::engine::{LogicalSizes, physical_size, track_logical_sizes};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows};
 
 mod actions;
@@ -259,7 +260,7 @@ const FLOATING_OFFSET: f64 = 72.0;
 fn open_floating_window(world: &mut World, title: &str) -> WindowId {
     let mut windows = world.resource_mut::<Windows>();
     let scale = windows.primary().map_or(1.0, |main| main.scale_factor);
-    let [width, height] = crate::window_sizes::physical(FLOATING_SIZE, scale);
+    let [width, height] = physical_size(FLOATING_SIZE, scale);
     let descriptor = WindowDescriptor {
         title: title.to_string(),
         width,
@@ -279,11 +280,11 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
         state.scale_factor = scale;
     }
     world.resource_mut::<WindowCommands>().create_for(id, descriptor);
-    let sizes = crate::window_sizes::LogicalSizes {
+    let sizes = LogicalSizes {
         min: FLOATING_MIN_SIZE,
         opening: None,
     };
-    crate::window_sizes::track(world, id, sizes);
+    track_logical_sizes(world, id, sizes);
     id
 }
 
