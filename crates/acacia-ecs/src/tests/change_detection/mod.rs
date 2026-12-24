@@ -92,3 +92,57 @@ fn chunk_summary_is_conservative_past_read_through() {
     assert!(trackers.added_chunk_may_match(0, read));
     assert!(trackers.changed_chunk_may_match(0, read));
 }
+
+#[test]
+fn column_summaries_follow_additions_and_writes_in_any_chunk() {
+    let mut trackers = ComponentChangeTrackers::new();
+    let added_at = |cursor| RowChange {
+        added: ChangeCursor(cursor),
+        changed: ChangeCursor::START,
+    };
+    for _ in 0..(CHANGE_CHUNK_ROWS + 1) {
+        trackers.push(added_at(1));
+    }
+    let after = |cursor| ChangeRead::new(ChangeCursor(cursor), ChangeCursor(9));
+    assert!(trackers.added_may_match(after(0)));
+    assert!(!trackers.added_may_match(after(1)));
+    assert!(!trackers.changed_may_match(after(0)));
+
+    trackers.mark_changed(CHANGE_CHUNK_ROWS, ChangeCursor(5));
+    assert!(trackers.changed_may_match(after(4)));
+    assert!(!trackers.changed_may_match(after(5)));
+    trackers.mark_changed(0, ChangeCursor(3));
+    assert!(
+        trackers.changed_may_match(after(4)),
+        "an older write leaves the latest one"
+    );
+
+    // A row moved from another table brings its own stamps.
+    trackers.push(RowChange {
+        added: ChangeCursor(6),
+        changed: ChangeCursor(7),
+    });
+    assert!(trackers.added_may_match(after(5)));
+    assert!(trackers.changed_may_match(after(6)));
+
+    let copy = trackers.clone_deep();
+    assert!(copy.added_may_match(after(5)) && !copy.added_may_match(after(6)));
+    assert!(copy.changed_may_match(after(6)) && !copy.changed_may_match(after(7)));
+}
+
+#[test]
+fn a_column_nothing_wrote_has_no_candidate_chunk() {
+    let mut trackers = ComponentChangeTrackers::new();
+    for _ in 0..(CHANGE_CHUNK_ROWS * 2) {
+        trackers.push(RowChange {
+            added: ChangeCursor(2),
+            changed: ChangeCursor(4),
+        });
+    }
+    let chunks = |after| {
+        trackers
+            .candidate_chunks(ChangeRead::new(ChangeCursor(after), ChangeCursor(9)))
+            .count()
+    };
+    assert_eq!([chunks(1), chunks(3), chunks(4)], [2, 2, 0]);
+}

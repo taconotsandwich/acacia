@@ -47,6 +47,10 @@ impl World {
             .active_ids()
             .iter()
             .map(|id| self.archetypes.get(*id))
+            .filter(move |table| {
+                let activity = table.activity();
+                activity.activated_may_match(read) || activity.deactivated_may_match(read)
+            })
             .flat_map(move |table| {
                 let activity = table.activity();
                 (0..table.len().div_ceil(CHANGE_CHUNK_ROWS))

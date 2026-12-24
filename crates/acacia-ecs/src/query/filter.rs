@@ -38,6 +38,12 @@ pub trait QueryFilter<P: QueryPolicy> {
         false
     }
 
+    /// Whether any row of the table can pass. Returning false skips the
+    /// table. The default keeps it eligible.
+    fn matches_any_row(_fetch: &Self::Fetch<'_>, _read: ChangeRead) -> bool {
+        true
+    }
+
     /// Coarse per-chunk eligibility check. Returning false skips every row in
     /// the tracker-aligned chunk. The default keeps the chunk eligible.
     fn matches_chunk(_fetch: &Self::Fetch<'_>, _chunk: usize, _read: ChangeRead) -> bool {
@@ -139,6 +145,11 @@ macro_rules! impl_query_filter_tuple {
                 ($($name::init_fetch(table),)+)
             }
 
+            fn matches_any_row(fetch: &Self::Fetch<'_>, read: ChangeRead) -> bool {
+                let ($($name,)+) = fetch;
+                $($name::matches_any_row($name, read))&&+
+            }
+
             fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
                 let ($($name,)+) = fetch;
                 $($name::matches_chunk($name, chunk, read))&&+
@@ -196,6 +207,10 @@ impl<'w> ChangeFilterFetch<'w> {
         }
     }
 
+    fn activated_may_match<P: QueryPolicy>(&self, read: ChangeRead) -> bool {
+        P::KIND == ActivityPolicy::Active && self.trackers.activity().activated_may_match(read)
+    }
+
     fn activated_chunk_may_match<P: QueryPolicy>(&self, chunk: usize, read: ChangeRead) -> bool {
         P::KIND == ActivityPolicy::Active && self.trackers.activity().activated_chunk_may_match(chunk, read)
     }
@@ -227,6 +242,10 @@ impl<P: QueryPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
         ChangeFilterFetch::new(table, ComponentTypeId::of::<T>())
+    }
+
+    fn matches_any_row(fetch: &Self::Fetch<'_>, read: ChangeRead) -> bool {
+        fetch.trackers.changed_may_match(read) || fetch.activated_may_match::<P>(read)
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
@@ -271,6 +290,10 @@ impl<P: QueryPolicy, T: Component + 'static> QueryFilter<P> for Added<T> {
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
         ChangeFilterFetch::new(table, ComponentTypeId::of::<T>())
+    }
+
+    fn matches_any_row(fetch: &Self::Fetch<'_>, read: ChangeRead) -> bool {
+        fetch.trackers.added_may_match(read) || fetch.activated_may_match::<P>(read)
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
@@ -319,6 +342,10 @@ impl<T: Component + 'static> QueryFilter<IncludeInactive> for Deactivated<T> {
             .change_trackers(ComponentTypeId::of::<T>())
             .expect("deactivation filter matched an archetype without change state")
             .activity()
+    }
+
+    fn matches_any_row(fetch: &Self::Fetch<'_>, read: ChangeRead) -> bool {
+        fetch.deactivated_may_match(read)
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {

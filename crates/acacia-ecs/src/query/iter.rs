@@ -133,6 +133,9 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P>> Iterator 
             }
 
             let table = self.tables.next()?;
+            if !F::matches_any_row(&table.filter, self.read) {
+                continue;
+            }
             self.current = Some(TableRows {
                 fetch: Q::fetch_shared(&table.guard),
                 gate: &table.gate,
@@ -177,6 +180,9 @@ impl<'q, 'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> Iterator for Quer
                 filter,
                 len,
             } = table;
+            if !F::matches_any_row(filter, self.read) {
+                continue;
+            }
             self.current = Some(TableRows {
                 fetch: Q::fetch_mut(guard),
                 gate,

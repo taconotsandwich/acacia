@@ -32,6 +32,8 @@ pub struct ActivityBits {
     inactive: Vec<u64>,
     activation: Vec<RowActivation>,
     chunk_max: Vec<RowActivation>,
+    /// No chunk's maximum is past this one.
+    max: RowActivation,
 }
 
 impl ActivityBits {
@@ -136,6 +138,16 @@ impl ActivityBits {
             .is_some_and(|max| max.deactivated > read.after())
     }
 
+    /// Whether any row can have become active inside `read`.
+    pub(crate) fn activated_may_match(&self, read: ChangeRead) -> bool {
+        self.max.activated > read.after()
+    }
+
+    /// Whether any row can have become inactive inside `read`.
+    pub(crate) fn deactivated_may_match(&self, read: ChangeRead) -> bool {
+        self.max.deactivated > read.after()
+    }
+
     fn set_bit(&mut self, row: usize, value: bool) {
         let word = &mut self.inactive[row / WORD_BITS];
         let bit = 1 << (row % WORD_BITS);
@@ -147,9 +159,10 @@ impl ActivityBits {
     }
 
     fn raise_chunk_max(&mut self, row: usize, activation: RowActivation) {
-        let max = &mut self.chunk_max[row / WORD_BITS];
-        max.activated = max.activated.max(activation.activated);
-        max.deactivated = max.deactivated.max(activation.deactivated);
+        for max in [&mut self.chunk_max[row / WORD_BITS], &mut self.max] {
+            max.activated = max.activated.max(activation.activated);
+            max.deactivated = max.deactivated.max(activation.deactivated);
+        }
     }
 }
 

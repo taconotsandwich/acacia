@@ -54,7 +54,7 @@ impl<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> Query<'w, Q, P, F> {
         f: &(impl Fn(P::Item<Q::Item<'_>>) + Send + Sync),
     ) {
         const MIN_BATCH_SIZE: usize = 64;
-        if len == 0 {
+        if len == 0 || !F::matches_any_row(filter, read) {
             return;
         }
         let batch_size = MIN_BATCH_SIZE.max(len / rayon::current_num_threads());
@@ -114,6 +114,9 @@ impl<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> Query<'w, Q, P, F> {
         read: ChangeRead,
         f: &(impl Fn(P::Item<Q::Item<'_>>) + Send + Sync),
     ) {
+        if !F::matches_any_row(filter, read) {
+            return;
+        }
         let mut row = 0;
         while row < len {
             let chunk = row / CHANGE_CHUNK_ROWS;

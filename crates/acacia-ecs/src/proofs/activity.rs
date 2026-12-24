@@ -6,6 +6,7 @@ impl ActivityBits {
             inactive: alloc::vec![bits],
             activation: Vec::from([RowActivation::default(); 64]),
             chunk_max: alloc::vec![RowActivation::default()],
+            max: RowActivation::default(),
         }
     }
 }
@@ -102,6 +103,8 @@ fn activation_stamps() {
     assert_eq!(after.activated, if active { cursor } else { before.activated });
     assert_eq!(after.deactivated, if active { before.deactivated } else { cursor });
     let read = ChangeRead::new(kani::any(), cursor);
+    assert_eq!(track.activated_may_match(read), after.activated > read.after());
+    assert_eq!(track.deactivated_may_match(read), after.deactivated > read.after());
     assert_eq!(track.activated_chunk_may_match(0, read), after.activated > read.after());
     assert_eq!(
         track.deactivated_chunk_may_match(0, read),

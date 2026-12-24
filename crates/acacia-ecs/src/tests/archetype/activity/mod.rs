@@ -100,3 +100,22 @@ fn chunk_has_an_inactive_row_until_the_last_one_is_cleared() {
     activity.swap_remove(73);
     assert!(!activity.chunk_any_inactive(1));
 }
+
+#[test]
+fn the_track_summary_follows_the_latest_flip_of_each_kind() {
+    let [first, second, third] = cursors(3)[..] else {
+        unreachable!()
+    };
+    let mut activity = filled(65, |_| false);
+    let after = |cursor| ChangeRead::new(cursor, third);
+    assert!(!activity.activated_may_match(after(ChangeCursor::START)));
+    assert!(!activity.deactivated_may_match(after(ChangeCursor::START)));
+
+    activity.stamp(64, true, first);
+    activity.stamp(2, false, second);
+
+    assert!(activity.activated_may_match(after(ChangeCursor::START)));
+    assert!(!activity.activated_may_match(after(first)));
+    assert!(activity.deactivated_may_match(after(first)));
+    assert!(!activity.deactivated_may_match(after(second)));
+}
