@@ -50,14 +50,14 @@ impl EditorCommand {
     /// Whether undoing or redoing this step would put back what `refresh`
     /// replaced. An asset step restores every row and replays its file
     /// operations from the import generation it left, so a replaced row or a
-    /// stranded replay makes it stale. A tag rename restores the node asset
-    /// sources it read, so it goes once one of those sources changed. A group
-    /// goes whole, since it undoes as one step. Every other step restores
-    /// state an asset refresh does not touch.
+    /// stranded replay makes it stale. A world edit with its node asset
+    /// sources restores the sources it read, so it goes once one of those
+    /// sources changed. A group goes whole, since it undoes as one step.
+    /// Every other step restores state an asset refresh does not touch.
     fn restores_replaced(&self, refresh: &AssetRefresh) -> bool {
         match self {
             Self::Assets { .. } => refresh.replays_stranded || !refresh.changed_paths.is_empty(),
-            Self::TagRename {
+            Self::WorldAndSources {
                 sources_before,
                 sources_after,
                 ..
@@ -66,7 +66,7 @@ impl EditorCommand {
                 .chain(sources_after.keys())
                 .any(|path| refresh.changed_paths.contains(path)),
             Self::Group { commands, .. } => commands.iter().any(|command| command.restores_replaced(refresh)),
-            Self::Selection { .. } | Self::Tool { .. } | Self::World { .. } | Self::Settings { .. } => false,
+            Self::Selection { .. } | Self::Tool { .. } | Self::World { .. } | Self::Journaled { .. } => false,
         }
     }
 }
@@ -114,7 +114,7 @@ impl EditorState {
                 EditorCommand::Group { commands, .. } => commands
                     .iter()
                     .all(|command| compatible(command, changes, current, paths)),
-                EditorCommand::TagRename {
+                EditorCommand::WorldAndSources {
                     sources_before,
                     sources_after,
                     ..

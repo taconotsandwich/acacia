@@ -208,6 +208,13 @@ impl EditorServices {
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
+        let custom_operations = loaded
+            .invocations
+            .uses_coreclr()
+            .then(|| Box::new(crate::managed_editor::ManagedCustomOperations) as _);
+        self.session
+            .borrow_mut()
+            .replace_custom_operation_commands(custom_operations);
         let rust = self.installed_rust_editors(rust_image.as_ref(), &loaded.linked_plugins);
         let result = apply_startup_component_editors(&mut self.session.borrow_mut(), &loaded, &rust);
         if !result.is_success() {
@@ -421,6 +428,7 @@ impl EditorServices {
         self.rust_window_reload.borrow_mut().clear();
         // The managed session deactivates its shown page as it stops.
         self.settings_pages.borrow_mut().reset_session();
+        self.session.borrow_mut().replace_custom_operation_commands(None);
         if self.extensions_active.replace(false) && self.extension_invocations.borrow().uses_coreclr() {
             self.shutdown_managed_session();
         }

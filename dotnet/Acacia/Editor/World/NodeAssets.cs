@@ -16,4 +16,16 @@ public static class NodeAssets
             EditorApi.Arg("nodeAssetPath", nodeAssetPath),
             EditorApi.Arg("parent", parent)
         );
+
+    /// <summary>
+    /// Save the subtree rooted at <paramref name="node"/> as a reusable node
+    /// asset named <paramref name="name"/> under <c>assets/node-assets/</c>, as
+    /// one undoable operation, and return the new asset's project-relative path.
+    /// </summary>
+    public static string CreateNodeAsset(NodeRef node, string name) =>
+        EditorApi.Invoke<string>(
+            RouteIds.EDITOR_SESSION_NODE_ASSETS_CREATE_NODE_ASSET,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("name", name)
+        );
 }

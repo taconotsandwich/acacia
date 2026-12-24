@@ -114,6 +114,7 @@ impl ProjectImportService {
         if reporter.is_cancelled() {
             return Ok((ImportBatchCompletion::Cancelled, None));
         }
+        let base_generation_sha256 = transaction.base_generation_sha256().cloned();
         let (generation_sha256, outcomes, compiled_diagnostics, report) =
             match transaction.commit_batch(outcomes, cancellation) {
                 Ok(committed) => committed,
@@ -131,6 +132,7 @@ impl ProjectImportService {
             ImportBatchCompletion::Published {
                 outcomes,
                 generation_sha256,
+                base_generation_sha256,
                 compiled_diagnostics,
             },
             Some(report),

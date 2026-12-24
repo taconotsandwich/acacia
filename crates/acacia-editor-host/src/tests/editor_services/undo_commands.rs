@@ -91,7 +91,7 @@ fn execute_uses_the_actual_before_state_and_failed_edits_leave_history_alone() {
 }
 
 #[test]
-fn execute_refuses_operations_without_an_undo_path_before_touching_history() {
+fn execute_refuses_incomplete_or_unknown_operations_before_touching_history() {
     crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     for kind in [
@@ -107,7 +107,7 @@ fn execute_refuses_operations_without_an_undo_path_before_touching_history() {
             operation(
                 api::EDITOR_SESSION_UNDO_EXECUTE,
                 serde_json::json!({
-                    "kind": kind, "label": "Unsupported"
+                    "kind": kind, "label": "Incomplete"
                 }),
             ),
         );
@@ -185,7 +185,7 @@ fn record_requires_an_applied_edit_and_invalidates_redo_only_on_success() {
 }
 
 #[test]
-fn record_refuses_descriptors_without_a_complete_inverse() {
+fn record_refuses_operations_it_cannot_rebuild_before_touching_history() {
     let services = applied_rename_services();
     for kind in [
         "CreateNode",
@@ -202,7 +202,7 @@ fn record_refuses_descriptors_without_a_complete_inverse() {
             operation(
                 api::EDITOR_SESSION_UNDO_RECORD,
                 serde_json::json!({
-                    "kind": kind, "label": "Incomplete inverse"
+                    "kind": kind, "label": "Incomplete"
                 }),
             ),
         );

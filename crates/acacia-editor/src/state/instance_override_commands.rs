@@ -219,8 +219,9 @@ impl EditorState {
         Ok((path, node_asset))
     }
 
-    /// Complete a successful Apply by clearing the instance's overrides and
-    /// refreshing the node_asset cache. Apply is intentionally not undoable.
+    /// Complete a successful Apply as one undo step: clear the instance's
+    /// overrides and hold `node_asset` as the node asset `path` every
+    /// instance of it reads. Undo puts back both.
     pub fn finish_apply_node_asset_overrides(
         &mut self,
         entity: &str,
@@ -238,17 +239,28 @@ impl EditorState {
         if let Some(existing) = self.nodes[index].overrides.as_ref() {
             let _ = read_override_delta(Some(existing), &root_id)?;
         }
-        self.nodes[index].overrides = None;
-        self.nodes[index].refresh_inspector_fields();
-        self.node_asset_sources.insert(path.clone(), node_asset);
-        self.rebuild_expanded();
-        self.viewport_status = format!("Applied overrides to {path}.");
+        let mut after = self.current_world_state();
+        after.nodes[index].overrides = None;
+        after.nodes[index].refresh_inspector_fields();
+        after.viewport_status = format!("Applied overrides to {path}.");
+        let sources_before = self.node_asset_sources.clone();
+        let mut sources_after = sources_before.clone();
+        sources_after.insert(path.clone(), node_asset);
+        self.execute_command(EditorCommand::WorldAndSources {
+            transaction_id: crate::EditorTransactionId::new(),
+            label: format!("Apply overrides to {path}"),
+            before: self.current_world_state(),
+            after,
+            sources_before,
+            sources_after,
+        });
         Ok(())
     }
 
     /// Replace one node instance with its currently expanded nodes and clear
-    /// node_asset linkage. Single-level only: nested node_asset links inside the source
-    /// asset remain authored as regular nested instance nodes. Not undoable.
+    /// node_asset linkage, as one undo step. Single-level only: nested
+    /// node_asset links inside the source asset remain authored as regular
+    /// nested instance nodes.
     pub fn unpack_node_instance(&mut self, entity: &str) -> Result<(), EditorStateError> {
         let root_id = self
             .expansion
@@ -288,9 +300,17 @@ impl EditorState {
             node.overrides = None;
             node.refresh_inspector_fields();
         }
-        self.nodes.splice(root_index..=root_index, replacement);
-        self.rebuild_expanded();
-        self.apply_selection_state(&SelectionState::node(entity.to_string()), "Unpacked node instance.");
+        let label_name = self.nodes[root_index].label_for_status();
+        let mut after = self.current_world_state();
+        after.nodes.splice(root_index..=root_index, replacement);
+        after.selection = SelectionState::node(entity.to_string());
+        after.viewport_status = "Unpacked node instance.".to_string();
+        self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
+            label: format!("Unpack {label_name}"),
+            before: self.current_world_state(),
+            after,
+        });
         Ok(())
     }
 

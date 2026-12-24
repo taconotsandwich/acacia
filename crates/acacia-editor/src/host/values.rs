@@ -13,8 +13,7 @@ mod snapshot;
 
 pub use assets::{AssetImportRequest, asset_import_report, asset_import_request};
 pub(crate) use assets::{
-    asset_by_id, asset_by_path, asset_folder_path, asset_folder_path_allow_root, asset_preview_dimensions,
-    read_editor_import_manifest,
+    asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_preview_dimensions, read_editor_import_manifest,
 };
 pub use commands::command_response;
 pub use navigation::{NavBakeRequest, nav_bake_message, nav_bake_report_value, nav_bake_request};

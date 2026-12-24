@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 mod bootstrap;
 mod component_editor_hooks;
 mod component_editors;
+mod custom_operations;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
 mod gizmos;
 pub use component_editors::ManagedComponentEditors;
 pub(crate) use component_editors::show_component_editor_sections;
 pub(crate) use component_editors::{section_guis, section_request_json};
+pub use custom_operations::ManagedCustomOperations;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 mod invocations;

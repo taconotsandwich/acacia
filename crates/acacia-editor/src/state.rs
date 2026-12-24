@@ -142,6 +142,8 @@ mod tool;
 mod value_format;
 #[path = "state/views.rs"]
 mod views;
+#[path = "state/world_pose.rs"]
+mod world_pose;
 pub use asset_model::{AssetEntry, AssetLifecycleState};
 use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocumentMetadata};
 #[cfg(test)]
@@ -182,6 +184,7 @@ pub use inspector::{DropPosition, InspectorField, InspectorSection, SectionKind,
 #[cfg(test)]
 use inspector_rows::editor_kind_for_script_value;
 pub(crate) use multi_inspector::MIXED_FIELD_VALUE;
+pub(crate) use node_hierarchy_commands::ReparentPlacement;
 use node_instances::ExpansionMeta;
 pub use node_model::Node;
 pub use node_placement::NewNodeParent;

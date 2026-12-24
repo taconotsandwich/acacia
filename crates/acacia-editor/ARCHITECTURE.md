@@ -1,9 +1,8 @@
 # acacia-editor
 
-The editor core: the authoring session that owns an open project, its
-worlds, assets, selection, undo history, jobs, previews and play state;
-the host that serves the routes that need only that session; and the
-panel snapshot every editor surface reads.
+The editor core: the authoring session that owns an open project, its worlds, assets, selection,
+undo history, jobs, previews and play state; the host that serves the routes that need only that
+session; and the panel snapshot every editor surface reads.
 
 Package: `acacia-editor`. Zone: tooling.
 
@@ -12,20 +11,21 @@ Package: `acacia-editor`. Zone: tooling.
 - Owns one authoring session (`EditorSession`): project open and replacement,
   world and node edits, asset create, import, rename and delete, settings,
   scripts, builds, jobs, previews, play and remote inspection.
-- Reports Project, Import (each asset as an item) and World steps while
-  opening a project (`project::open_project_into_state_with_progress`);
-  `EditorSession::from_project` wraps the opened state. Opening takes the
-  import worker, or `None` for the installed one, and keeps it for every
-  import service (including package refreshes and replacements).
+- Reports Project, Import (each asset as an item) and World steps while opening a project
+  (`project::open_project_into_state_with_progress`); `EditorSession::from_project` wraps the
+  opened state. Opening takes the import worker, or `None` for the installed one, and keeps it for
+  every import service (including package refreshes and replacements).
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
   its `RouteSpec`, dispatches it to the session and publishes the result.
   A bare session has no route for builds, script reloads and built-in tools.
-- Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle`
-  other threads read; the Tasks panel shows its `run_jobs` (`RunJobSnapshot`).
+- Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle` other threads read;
+  the Tasks panel shows its `run_jobs` (`RunJobSnapshot`).
 - Records undoable commands with an `EditorTransactionId` and journals file moves and rewrites so
-  undo and redo restore exact bytes; a replay that fails part way puts every file back.
-- Holds editor view state apart from widgets (`EditorPresentation`) and
-  the dock layout tree, solver and persistence (`dock`).
+  undo and redo restore exact bytes; a step that fails part way puts every file of the step back.
+  Folders and imports are steps through the editor trash, a batch's imports one at its outermost
+  stop, a background import one while the history replays from its base (`apply_requested_import`);
+  a custom step runs loaded extension code's `CustomOperationCommands`; a barrier drops it on unload.
+- Holds editor view state apart from widgets (`EditorPresentation`) and the dock (`dock`).
 - Defines the seams package editor crates register into (`package`) and serves
   their routes (`PackageRouteHandler`). `acacia-editor-ffi` exports the C ABI.
 
@@ -145,6 +145,6 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Entry points
 
-- `EditorSession::default` and `EditorHost::new` with `dispatch` or
-  `dispatch_json`, from every composition root.
+- `EditorSession::default` and `EditorHost::new` with `dispatch` or `dispatch_json`, from every
+  composition root.
 - `install_play_backend` and `send_play_key_text` for the Game View.

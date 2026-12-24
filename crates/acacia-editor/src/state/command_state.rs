@@ -175,7 +175,10 @@ pub(super) enum EditorCommand {
         before: WorldState,
         after: WorldState,
     },
-    TagRename {
+    /// A world edit that also changes the node asset sources the world
+    /// expands from: a tag rename rewrites the tags they hold, and an Apply
+    /// writes an instance's overrides into one.
+    WorldAndSources {
         transaction_id: EditorTransactionId,
         label: String,
         before: WorldState,
@@ -189,12 +192,15 @@ pub(super) enum EditorCommand {
         before: AssetState,
         after: AssetState,
     },
-    /// A project-settings file edit. The undo/redo of the *file bytes* lives in
-    /// the service's settings journal (keyed off this command's transaction id); the
-    /// command itself carries no in-memory state because the settings inspector
-    /// re-reads the file on every refresh. It exists to keep that transaction in
-    /// the engine command history so undo/redo reach the file journal in order.
-    Settings {
+    /// An edit whose undo and redo live in a session journal keyed off this
+    /// command's transaction id: a project-settings file rewrite, whose bytes
+    /// the settings journal restores, or a custom step, whose commands the
+    /// editor extension code runs. The command carries no in-memory state,
+    /// since the settings inspector re-reads the file on every refresh and a
+    /// custom step changes only the extension's own state. It keeps the
+    /// transaction in the command history so undo and redo reach the journal
+    /// in order.
+    Journaled {
         transaction_id: EditorTransactionId,
         label: String,
     },
@@ -213,9 +219,9 @@ impl EditorCommand {
             Self::Selection { transaction_id, .. }
             | Self::Tool { transaction_id, .. }
             | Self::World { transaction_id, .. }
-            | Self::TagRename { transaction_id, .. }
+            | Self::WorldAndSources { transaction_id, .. }
             | Self::Assets { transaction_id, .. }
-            | Self::Settings { transaction_id, .. }
+            | Self::Journaled { transaction_id, .. }
             | Self::Group { transaction_id, .. } => *transaction_id,
         }
     }
@@ -234,9 +240,9 @@ impl EditorCommand {
             Self::Selection { label, .. }
             | Self::Tool { label, .. }
             | Self::World { label, .. }
-            | Self::TagRename { label, .. }
+            | Self::WorldAndSources { label, .. }
             | Self::Assets { label, .. }
-            | Self::Settings { label, .. }
+            | Self::Journaled { label, .. }
             | Self::Group { label, .. } => label,
         }
     }
@@ -245,14 +251,14 @@ impl EditorCommand {
     pub(super) fn selections_mut(&mut self) -> Vec<&mut SelectionState> {
         match self {
             Self::Selection { before, after, .. } => vec![before, after],
-            Self::World { before, after, .. } | Self::TagRename { before, after, .. } => {
+            Self::World { before, after, .. } | Self::WorldAndSources { before, after, .. } => {
                 vec![&mut before.selection, &mut after.selection]
             }
             Self::Assets { before, after, .. } => {
                 vec![&mut before.selection, &mut after.selection]
             }
             Self::Group { commands, .. } => commands.iter_mut().flat_map(Self::selections_mut).collect(),
-            Self::Tool { .. } | Self::Settings { .. } => Vec::new(),
+            Self::Tool { .. } | Self::Journaled { .. } => Vec::new(),
         }
     }
 
@@ -267,7 +273,7 @@ impl EditorCommand {
             Self::World { before, .. } => {
                 state.apply_world_state(before);
             }
-            Self::TagRename {
+            Self::WorldAndSources {
                 before, sources_before, ..
             } => {
                 state.node_asset_sources = sources_before.clone();
@@ -276,9 +282,9 @@ impl EditorCommand {
             Self::Assets { before, .. } => {
                 state.apply_asset_state(before);
             }
-            // The file restore is the settings journal's job; the inspector
-            // re-reads the file, so there is no in-memory state to roll back.
-            Self::Settings { .. } => {}
+            // The restore is the session journal's job; there is no
+            // in-memory state to roll back.
+            Self::Journaled { .. } => {}
             Self::Group { commands, .. } => {
                 for command in commands.iter().rev() {
                     command.undo(state);
@@ -298,7 +304,7 @@ impl EditorCommand {
             Self::World { after, .. } => {
                 state.apply_world_state(after);
             }
-            Self::TagRename {
+            Self::WorldAndSources {
                 after, sources_after, ..
             } => {
                 state.node_asset_sources = sources_after.clone();
@@ -307,7 +313,7 @@ impl EditorCommand {
             Self::Assets { after, .. } => {
                 state.apply_asset_state(after);
             }
-            Self::Settings { .. } => {}
+            Self::Journaled { .. } => {}
             Self::Group { commands, .. } => {
                 for command in commands {
                     command.redo(state);

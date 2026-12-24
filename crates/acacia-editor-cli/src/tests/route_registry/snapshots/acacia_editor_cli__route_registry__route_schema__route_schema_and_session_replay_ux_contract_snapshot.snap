@@ -2257,16 +2257,19 @@ expression: value
       "kind": "command",
       "refresh": [],
       "requirements": [],
-      "result": "no-op command result",
+      "result": "command result",
       "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.StopAssetEditing",
       "arguments": [],
       "kind": "command",
-      "refresh": [],
+      "refresh": [
+        "assets",
+        "history"
+      ],
       "requirements": [],
-      "result": "no-op command result",
+      "result": "command result",
       "scope": "session"
     },
     {
@@ -2591,6 +2594,11 @@ expression: value
           "name": "node",
           "required": true,
           "type": "string NodeId"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "object { keepChildren: bool }"
         }
       ],
       "kind": "command",
@@ -2616,6 +2624,11 @@ expression: value
           "name": "newParent",
           "required": false,
           "type": "string NodeId | omitted"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "object { mode: \"KeepWorldTransform\" | \"KeepLocalTransform\", siblingIndex?: int }"
         }
       ],
       "kind": "command",

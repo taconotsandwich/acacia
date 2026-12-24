@@ -176,6 +176,9 @@ fn answer_host(
         Route::Assets(AssetsRoute::AssetsEditorAssetsImport) => {
             return services.import_assets_route(host, spec, request);
         }
+        Route::Assets(AssetsRoute::AssetsEditorAssetsStopAssetEditing) => {
+            command_response(services.stop_asset_editing(), None)
+        }
         Route::Package(route) => match package_routes::dispatch_live(services, route, request) {
             Some(response) if spec.kind == RouteKind::Job => return package_work(response),
             Some(response) => response,

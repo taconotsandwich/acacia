@@ -5,11 +5,13 @@ use acacia_asset::{FailedLoad, ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_editor::play::{PlayError, PlayFailedLoad, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
 use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus};
+use acacia_editor::state::ConsoleLevel;
 use acacia_loader::{ArtifactReader, AssetError, AssetEvent};
 use acacia_node::NodeFile;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 impl Fixture {
     fn request_import(&self, source: &str) -> EditorJobId {
@@ -38,7 +40,7 @@ impl Fixture {
     }
 
     fn finished(&self, id: EditorJobId) -> EditorJobSnapshot {
-        self.until(|| !matches!(self.job(id).status, EditorJobStatus::Queued | EditorJobStatus::Running));
+        self.until(|| !running(&self.job(id)));
         self.job(id)
     }
 
@@ -80,6 +82,16 @@ impl Fixture {
         (id, stale)
     }
 
+    /// Wait for every job to end, any auto-import the requested sources'
+    /// writes started among them, so no worker writes the store after.
+    fn settled(&self) {
+        self.until(|| self.session.borrow().jobs().iter().all(|job| !running(job)));
+    }
+
+    fn undo_label(&self) -> String {
+        self.session.borrow().snapshot().undo_label
+    }
+
     fn published_digest(&self, id: AssetId) -> Sha256Digest {
         ProjectImportStore::open(self.temp.path())
             .unwrap()
@@ -89,6 +101,10 @@ impl Fixture {
             .object_sha256
             .clone()
     }
+}
+
+fn running(job: &EditorJobSnapshot) -> bool {
+    matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running)
 }
 
 #[test]
@@ -144,6 +160,128 @@ fn only_a_forced_request_runs_the_importer_over_a_current_import() {
     assert_eq!(forced.status, EditorJobStatus::Succeeded, "{}", forced.message);
     assert_ne!(fixture.published_digest(id), stale, "the source was imported again");
     fixture.background.shutdown();
+}
+
+#[test]
+fn a_requested_import_is_one_undo_step_that_takes_back_the_sources_it_added() {
+    let fixture = Fixture::new();
+    let job = fixture.finished(fixture.request_imports(&["assets/hero.txt", "assets/guest.txt"], false));
+    assert_eq!(job.status, EditorJobStatus::Succeeded, "{}", job.message);
+    fixture.settled();
+    assert_eq!(fixture.undo_label(), "Import 2 assets");
+
+    let hero = fixture.temp.path().join("assets/hero.txt");
+    let guest = fixture.temp.path().join("assets/guest.txt");
+    let undone = fixture.session.borrow_mut().undo();
+    assert!(undone.is_success(), "{undone:?}");
+    assert!(!hero.exists() && !guest.exists(), "one undo takes back both sources");
+    assert!(!fixture.session.borrow().snapshot().can_undo, "the import was one step");
+    let redone = fixture.session.borrow_mut().redo();
+    assert!(redone.is_success(), "{redone:?}");
+    assert!(hero.exists() && guest.exists());
+    fixture.background.shutdown();
+}
+
+/// Another program published while the asset history replays from the
+/// generation before it: an import that began on the other publish has no
+/// step that could replay, so it applies and records none.
+#[test]
+fn an_import_built_on_a_publish_the_history_does_not_know_records_no_step() {
+    let fixture = Fixture::new();
+    let first = fixture.finished(fixture.request_import("assets/hero.txt"));
+    assert_eq!(first.status, EditorJobStatus::Succeeded, "{}", first.message);
+    fixture.settled();
+    fixture.make_output_stale("assets/hero.txt", b"written by another program");
+
+    let later = fixture.finished(fixture.request_import("assets/guest.txt"));
+    assert_eq!(later.status, EditorJobStatus::Succeeded, "{}", later.message);
+    fixture.asset_at("assets/guest.txt");
+    assert_ne!(
+        fixture.undo_label(),
+        "Import assets/guest.txt",
+        "the later import left no step"
+    );
+    let warned = fixture
+        .session
+        .borrow()
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .any(|entry| entry.level == ConsoleLevel::Warn && entry.message.contains("The import left no undo step"));
+    assert!(warned, "the console says the import left no undo step");
+    fixture.background.shutdown();
+}
+
+/// Start, two imports and Stop through the editor's routes: Stop answers
+/// at once with one job on the worker, which leaves one undo step.
+#[test]
+fn an_asset_editing_batch_imports_in_one_background_job_that_is_one_undo_step() {
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
+
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::create_dir(temp.path().join("assets")).unwrap();
+    std::fs::write(
+        temp.path().join("acacia.toml"),
+        "[project]\nname = \"asset-editing\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let (session, _) = acacia_editor::session::EditorSession::open_project(temp.path(), None).unwrap();
+    let services = crate::editor_services::fixture::services_for_session(session);
+    let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+    let dispatch = |request: EditorHostRequest| {
+        let response = services.dispatch(&acacia_editor::host::EditorHost, metrics, &request);
+        assert!(response.is_success(), "{}: {response:?}", request.api);
+        response.message
+    };
+    let import = |path: &str| {
+        std::fs::write(temp.path().join(path), path).unwrap();
+        EditorHostRequest::new(api::PROJECT_IMPORT).with_argument("paths", EditorHostValue::List(vec![path.into()]))
+    };
+    let thumbnails = crate::thumbnails::ThumbnailCache::new(|image: image::RgbaImage| image);
+    let until = |ready: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while !ready() {
+            assert!(Instant::now() < deadline, "background work did not settle");
+            let mut session = services.session().borrow_mut();
+            services
+                .background()
+                .tick(&mut session, services.render(), &thumbnails, Instant::now());
+            drop(session);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    let jobs = || services.session().borrow().jobs();
+
+    dispatch(EditorHostRequest::new(api::EDITOR_SESSION_ASSETS_START_ASSET_EDITING));
+    dispatch(import("assets/hero.txt"));
+    dispatch(import("assets/guest.txt"));
+    assert!(jobs().is_empty(), "imports wait for the stop");
+    let stopped = dispatch(EditorHostRequest::new(api::EDITOR_SESSION_ASSETS_STOP_ASSET_EDITING));
+    assert_eq!(stopped, "Importing 2 assets.");
+    let [job] = jobs()
+        .try_into()
+        .unwrap_or_else(|jobs| panic!("one job imports the batch: {jobs:?}"));
+    assert!(running(&job), "the stop answers while the import runs: {job:?}");
+    assert!(!services.session().borrow().snapshot().can_undo);
+
+    until(&|| !running(&services.session().borrow().job(job.id).unwrap()));
+    let job = services.session().borrow().job(job.id).unwrap();
+    assert_eq!(job.status, EditorJobStatus::Succeeded, "{}", job.message);
+    until(&|| jobs().iter().all(|job| !running(job)));
+    assert_eq!(services.session().borrow().snapshot().undo_label, "Import 2 assets");
+    let undone = services.session().borrow_mut().undo();
+    assert!(undone.is_success(), "{undone:?}");
+    for path in ["assets/hero.txt", "assets/guest.txt"] {
+        assert!(!temp.path().join(path).exists(), "one undo takes back {path}");
+    }
+    assert!(!services.session().borrow().snapshot().can_undo);
+    services.shutdown();
 }
 
 #[test]

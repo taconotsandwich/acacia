@@ -207,6 +207,10 @@ pub struct WorldTransform2DProvider {
     /// Compose `chain`, the local transforms root first and the node last;
     /// never empty.
     pub compose: fn(&[TransformData2D]) -> TransformData2D,
+    /// The local transform that gives a node the world transform `world`
+    /// under `parent`, the local transforms its new parent composes, root
+    /// first; empty for none.
+    pub localize: fn(parent: &[TransformData2D], world: &TransformData2D) -> TransformData2D,
 }
 
 /// The world transform of a 3D node, from its local transform and those of
@@ -216,6 +220,10 @@ pub struct WorldTransform3DProvider {
     /// Compose `chain`, the local transforms root first and the node last;
     /// never empty.
     pub compose: fn(&[TransformData3D]) -> TransformData3D,
+    /// The local transform that gives a node the world transform `world`
+    /// under `parent`, the local transforms its new parent composes, root
+    /// first; empty for none.
+    pub localize: fn(parent: &[TransformData3D], world: &TransformData3D) -> TransformData3D,
 }
 
 /// An engine data type a package owns that no project code declares, with

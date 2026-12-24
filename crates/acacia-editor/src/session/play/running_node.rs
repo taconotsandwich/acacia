@@ -1,13 +1,17 @@
 //! Edits to a node only the running game holds: one the game created, which
 //! the authored world lacks. The Inspector edits it with the setters it edits
 //! an authored node with, on a state that holds that node alone, and sends
-//! the game each part of the node the edit changed. Nothing is recorded, and
-//! the authored world does not change.
+//! the game each part of the node the edit changed; a script field edit runs
+//! the script's component editor as on an authored node. Nothing is
+//! recorded, and the authored world does not change.
 
 use std::sync::Arc;
 
+use acacia_node::NodeData;
+
 use super::live_edits::live_edits;
 use crate::play::LiveNodeEdit;
+use crate::session::component_editors::refused_by_component_editor;
 use crate::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::state::{EditorState, EditorStateError, Node};
 
@@ -32,7 +36,38 @@ impl EditorSession {
         named: Option<LiveNodeEdit>,
         write: impl FnOnce(&mut EditorState) -> Result<(), EditorStateError>,
     ) -> EditorCommandResult {
-        match self.write_running_node(id, named, write) {
+        let edited = self.running_node_state(id).and_then(|(mut state, before)| {
+            write(&mut state).map_err(|error| error.to_string())?;
+            self.send_running_node_edit(id, named, &before, &state)
+        });
+        self.running_node_edited(edited)
+    }
+
+    /// Edit field `changed` of a script on `id`, a node only the running
+    /// game holds, with `write` as [`Self::edit_running_node`] does, through
+    /// the script's component editor as an authored edit goes: `Validate`
+    /// may refuse it and `OnChanged` follows it up, and the game gets the
+    /// node's scripts as they leave it.
+    pub(crate) fn edit_running_node_script(
+        &mut self,
+        id: &str,
+        changed: &str,
+        write: impl FnOnce(&mut EditorState) -> Result<(), EditorStateError>,
+    ) -> EditorCommandResult {
+        let (mut state, before) = match self.running_node_state(id) {
+            Ok(running) => running,
+            Err(error) => return self.running_node_edited(Err(error)),
+        };
+        let edited = match self.write_through_component_editors(&mut state, changed, write) {
+            Ok(Some(refusal)) => return refused_by_component_editor(refusal),
+            Ok(None) => self.send_running_node_edit(id, Some(LiveNodeEdit::Scripts), &before, &state),
+            Err(error) => Err(error.to_string()),
+        };
+        self.running_node_edited(edited)
+    }
+
+    fn running_node_edited(&mut self, edited: Result<(), String>) -> EditorCommandResult {
+        match edited {
             Ok(()) => {
                 EditorCommandResult::succeeded("Edited the running node.", "play", vec![EditorRefreshHint::Inspector])
             }
@@ -49,21 +84,29 @@ impl EditorSession {
         }
     }
 
-    fn write_running_node(
-        &mut self,
-        id: &str,
-        named: Option<LiveNodeEdit>,
-        write: impl FnOnce(&mut EditorState) -> Result<(), EditorStateError>,
-    ) -> Result<(), String> {
+    /// A state that holds `id`, a node only the running game holds, alone,
+    /// and the node as the game holds it.
+    fn running_node_state(&mut self, id: &str) -> Result<(EditorState, NodeData), String> {
         if !self.play.focused().has_active_backend() {
             return Err("no play session is active".to_string());
         }
         let node = self.play.focused_mut().node_for_edit(id)?;
-        let mut state = self.workspace.state.for_running_node(node);
+        let state = self.workspace.state.for_running_node(node);
         let before = state.node_data_for_live_edit(id).map_err(|error| error.to_string())?;
-        write(&mut state).map_err(|error| error.to_string())?;
+        Ok((state, before))
+    }
+
+    /// Send the game `named`, then each other part of `id` that `state`
+    /// changed from `before`.
+    fn send_running_node_edit(
+        &mut self,
+        id: &str,
+        named: Option<LiveNodeEdit>,
+        before: &NodeData,
+        state: &EditorState,
+    ) -> Result<(), String> {
         let after = state.node_data_for_live_edit(id).map_err(|error| error.to_string())?;
-        for edit in live_edits(named, &before, &after) {
+        for edit in live_edits(named, before, &after) {
             self.play
                 .focused_mut()
                 .apply_node(&after, &edit)

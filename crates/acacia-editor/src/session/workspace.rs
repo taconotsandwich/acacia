@@ -49,6 +49,9 @@ impl OperationHistory {
             })
     }
 
+    /// Undo the asset and settings operations of `transaction_id`, as a
+    /// whole: when the settings rewrite fails, the asset operation it undid
+    /// is redone. Empty when no operation of the step is the next to undo.
     pub(super) fn undo_if_matches(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
@@ -57,45 +60,20 @@ impl OperationHistory {
         let Some(transaction_id) = transaction_id else {
             return Ok(Vec::new());
         };
-        let mut replays = Vec::new();
-        if self
-            .asset_undo
-            .last()
-            .is_some_and(|operation| operation.transaction_id == transaction_id)
-        {
-            let operation = self
-                .asset_undo
-                .last()
-                .expect("matching asset operation checked above")
-                .clone();
-            let import_service = import_service.ok_or(EditorProjectError::NoOpenProject)?;
-            replays.push(operation.undo(import_service)?);
-            self.asset_redo.push(
-                self.asset_undo
-                    .pop_if(|operation| operation.transaction_id == transaction_id)
-                    .expect("matching asset operation checked above"),
-            );
+        let asset = self.replay_asset(transaction_id, import_service, true)?;
+        match self.replay_settings(transaction_id, true) {
+            Ok(settings) => Ok(asset.into_iter().chain(settings).collect()),
+            Err(error) => {
+                if asset.is_some() {
+                    let _ = self.replay_asset(transaction_id, import_service, false);
+                }
+                Err(error)
+            }
         }
-        if self
-            .settings_undo
-            .last()
-            .is_some_and(|operation| operation.transaction_id == transaction_id)
-        {
-            let operation = self
-                .settings_undo
-                .last()
-                .expect("matching settings operation checked above")
-                .clone();
-            replays.push(operation.undo()?);
-            self.settings_redo.push(
-                self.settings_undo
-                    .pop_if(|operation| operation.transaction_id == transaction_id)
-                    .expect("matching settings operation checked above"),
-            );
-        }
-        Ok(replays)
     }
 
+    /// Redo the operations of `transaction_id` as [`Self::undo_if_matches`]
+    /// undoes them.
     pub(super) fn redo_if_matches(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
@@ -104,41 +82,106 @@ impl OperationHistory {
         let Some(transaction_id) = transaction_id else {
             return Ok(Vec::new());
         };
-        let mut replays = Vec::new();
-        if self
-            .asset_redo
-            .last()
-            .is_some_and(|operation| operation.transaction_id == transaction_id)
-        {
-            let operation = self
-                .asset_redo
-                .last()
-                .expect("matching asset operation checked above")
-                .clone();
-            let import_service = import_service.ok_or(EditorProjectError::NoOpenProject)?;
-            replays.push(operation.redo(import_service)?);
-            self.asset_undo.push(
-                self.asset_redo
-                    .pop_if(|operation| operation.transaction_id == transaction_id)
-                    .expect("matching asset operation checked above"),
-            );
+        let asset = self.replay_asset(transaction_id, import_service, false)?;
+        match self.replay_settings(transaction_id, false) {
+            Ok(settings) => Ok(asset.into_iter().chain(settings).collect()),
+            Err(error) => {
+                if asset.is_some() {
+                    let _ = self.replay_asset(transaction_id, import_service, true);
+                }
+                Err(error)
+            }
         }
-        if self
-            .settings_redo
+    }
+
+    /// Undo, or redo, the asset operation of `transaction_id` when it is the
+    /// next one that way, and move it to the other stack.
+    fn replay_asset(
+        &mut self,
+        transaction_id: EditorTransactionId,
+        import_service: Option<&ProjectImportService>,
+        undo: bool,
+    ) -> Result<Option<EditorHistoryReplay>, EditorProjectError> {
+        let (from, to) = if undo {
+            (&mut self.asset_undo, &mut self.asset_redo)
+        } else {
+            (&mut self.asset_redo, &mut self.asset_undo)
+        };
+        let Some(operation) = from
             .last()
-            .is_some_and(|operation| operation.transaction_id == transaction_id)
-        {
-            let operation = self
-                .settings_redo
-                .last()
-                .expect("matching settings operation checked above")
-                .clone();
-            replays.push(operation.redo()?);
-            self.settings_undo.push(
-                self.settings_redo
-                    .pop_if(|operation| operation.transaction_id == transaction_id)
-                    .expect("matching settings operation checked above"),
-            );
+            .filter(|operation| operation.transaction_id == transaction_id)
+        else {
+            return Ok(None);
+        };
+        let import_service = import_service.ok_or(EditorProjectError::NoOpenProject)?;
+        let replay = if undo {
+            operation.undo(import_service)?
+        } else {
+            operation.redo(import_service)?
+        };
+        to.extend(from.pop());
+        Ok(Some(replay))
+    }
+
+    /// Undo, or redo, the settings rewrite of `transaction_id` when it is the
+    /// next one that way, and move it to the other stack.
+    fn replay_settings(
+        &mut self,
+        transaction_id: EditorTransactionId,
+        undo: bool,
+    ) -> Result<Option<EditorHistoryReplay>, EditorProjectError> {
+        let (from, to) = if undo {
+            (&mut self.settings_undo, &mut self.settings_redo)
+        } else {
+            (&mut self.settings_redo, &mut self.settings_undo)
+        };
+        let Some(operation) = from
+            .last()
+            .filter(|operation| operation.transaction_id == transaction_id)
+        else {
+            return Ok(None);
+        };
+        let replay = if undo { operation.undo()? } else { operation.redo()? };
+        to.extend(from.pop());
+        Ok(Some(replay))
+    }
+
+    /// Undo, or redo, the operations of `transaction_ids` in that order, as a
+    /// whole: when one fails, those already replayed go back the other way,
+    /// so the project's files stay as they were and the step can replay
+    /// again once the cause is gone.
+    fn replay_all(
+        &mut self,
+        transaction_ids: &[EditorTransactionId],
+        import_service: Option<&ProjectImportService>,
+        undo: bool,
+    ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
+        let mut replays = Vec::new();
+        let mut replayed = Vec::new();
+        for &id in transaction_ids {
+            let outcome = if undo {
+                self.undo_if_matches(Some(id), import_service)
+            } else {
+                self.redo_if_matches(Some(id), import_service)
+            };
+            match outcome {
+                Ok(step) => {
+                    if !step.is_empty() {
+                        replayed.push(id);
+                    }
+                    replays.extend(step);
+                }
+                Err(error) => {
+                    for &id in replayed.iter().rev() {
+                        let _ = if undo {
+                            self.redo_if_matches(Some(id), import_service)
+                        } else {
+                            self.undo_if_matches(Some(id), import_service)
+                        };
+                    }
+                    return Err(error);
+                }
+            }
         }
         Ok(replays)
     }
@@ -324,30 +367,28 @@ impl WorkspaceDomain {
         Ok(())
     }
 
-    /// Undo the filesystem operations of `transaction_ids`, in that order.
+    /// Undo the filesystem operations of `transaction_ids`, in that order,
+    /// all of them or none.
     pub(super) fn undo_operation(
         &mut self,
         transaction_ids: &[EditorTransactionId],
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        let import_service = self.import_service.as_ref();
-        let replays = transaction_ids.iter().try_fold(Vec::new(), |mut replays, &id| {
-            replays.extend(self.history.undo_if_matches(Some(id), import_service)?);
-            Ok(replays)
-        });
+        let replays = self
+            .history
+            .replay_all(transaction_ids, self.import_service.as_ref(), true);
         self.reread_player_settings();
         replays
     }
 
-    /// Redo the filesystem operations of `transaction_ids`, in that order.
+    /// Redo the filesystem operations of `transaction_ids`, in that order,
+    /// all of them or none.
     pub(super) fn redo_operation(
         &mut self,
         transaction_ids: &[EditorTransactionId],
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        let import_service = self.import_service.as_ref();
-        let replays = transaction_ids.iter().try_fold(Vec::new(), |mut replays, &id| {
-            replays.extend(self.history.redo_if_matches(Some(id), import_service)?);
-            Ok(replays)
-        });
+        let replays = self
+            .history
+            .replay_all(transaction_ids, self.import_service.as_ref(), false);
         self.reread_player_settings();
         replays
     }

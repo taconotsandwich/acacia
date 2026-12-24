@@ -2,6 +2,9 @@ use std::collections::HashSet;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::console::ConsoleEntry;
+use super::node_hierarchy_commands::place_among_siblings;
+use super::node_placement::DimensionEdgeFraming;
+use super::node_validation::validate_node_graph;
 use super::{EditorState, EditorStateError, Node};
 
 impl EditorState {
@@ -124,6 +127,72 @@ impl EditorState {
         });
         Ok(())
     }
+}
+
+impl EditorState {
+    /// Delete `id` alone in one undoable command: its children take its
+    /// place among its parent's children, in their order, each keeping its
+    /// world transform. A lone root with no children stays, as in
+    /// [`Self::delete_nodes`].
+    pub(crate) fn delete_node_keeping_children(&mut self, id: &str) -> Result<(), EditorStateError> {
+        let Some(node) = self.nodes.iter().find(|node| node.id == id).cloned() else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{id}' no longer exists."),
+                "world nodes",
+            ));
+            return Err(EditorStateError::InvalidNodeId(id.to_string()));
+        };
+        let mut children: Vec<&Node> = self
+            .nodes
+            .iter()
+            .filter(|child| child.parent_id.as_deref() == Some(id))
+            .collect();
+        children.sort_by_key(|child| child.order);
+        let children: Vec<String> = children.into_iter().map(|child| child.id.clone()).collect();
+        let parent = node.parent_id.as_deref();
+        if parent.is_none() && children.is_empty() && self.root_node_ids().len() == 1 {
+            self.console_entries
+                .push(ConsoleEntry::warn("Cannot delete every root node.", "world nodes"));
+            return Ok(());
+        }
+        let mut after = self.current_world_state();
+        for child in &children {
+            let dimension = self.node_dimension_for_id(child);
+            self.check_dimension_edge(DimensionEdgeFraming::Reparent { child_id: child }, dimension, parent)?;
+            self.keep_world_transform(&mut after.nodes, child, parent)?;
+            if let Some(lifted) = after.nodes.iter_mut().find(|candidate| candidate.id == *child) {
+                lifted.parent_id = node.parent_id.clone();
+            }
+        }
+        let slot = sibling_slot(&self.nodes, &node);
+        after.nodes.retain(|candidate| candidate.id != id);
+        for (offset, child) in children.iter().enumerate() {
+            place_among_siblings(&mut after.nodes, child, parent, slot + offset);
+        }
+        validate_node_graph(&after.nodes)?;
+        let deleted = HashSet::from([id.to_string()]);
+        let fallback = children
+            .first()
+            .cloned()
+            .or_else(|| fallback_selection_after_delete(&self.nodes, &deleted, &node));
+        after.selection = fallback.map(SelectionState::node).unwrap_or_else(SelectionState::empty);
+        after.viewport_status = format!("Deleted node: {}", node.name);
+        self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
+            label: format!("Delete node {}", node.name),
+            before: self.current_world_state(),
+            after,
+        });
+        Ok(())
+    }
+}
+
+/// The index of `node` among its siblings, by order.
+fn sibling_slot(nodes: &[Node], node: &Node) -> usize {
+    nodes
+        .iter()
+        .filter(|sibling| sibling.parent_id == node.parent_id && sibling.order < node.order)
+        .count()
 }
 
 /// Choose what should become selected after deleting `target` (and its

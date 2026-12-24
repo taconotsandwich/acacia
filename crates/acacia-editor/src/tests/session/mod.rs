@@ -41,6 +41,8 @@ mod input_assets;
 mod jobs_assets;
 #[path = "jobs_build.rs"]
 mod jobs_build;
+#[path = "node_asset_history.rs"]
+mod node_asset_history;
 #[path = "play.rs"]
 mod play;
 #[path = "play_frames.rs"]

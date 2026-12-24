@@ -19,17 +19,23 @@ mod asset_imports;
 #[path = "session/assets.rs"]
 mod assets;
 pub use asset_browser::AssetCreation;
+pub use asset_editing::HeldAssetImports;
 pub use component_editor_guis::{ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField};
 pub use component_editors::{
     ComponentEditorHook, ComponentEditorHookError, ComponentEditorHooks, ComponentEditorOutcome,
     ComponentEditorRefusal, ComponentEditorTarget, ComponentFieldEdit,
 };
+pub use custom_operations::{CustomOperation, CustomOperationCommands, CustomOperationError};
+#[path = "session/asset_editing.rs"]
+mod asset_editing;
 #[path = "session/build.rs"]
 mod build;
 #[path = "session/component_editor_guis.rs"]
 mod component_editor_guis;
 #[path = "session/component_editors.rs"]
 mod component_editors;
+#[path = "session/custom_operations.rs"]
+mod custom_operations;
 mod domains;
 pub mod edit_context;
 #[path = "session/extensions.rs"]
@@ -229,6 +235,7 @@ pub struct EditorSession {
     headless_profiler_config: acacia_profiler::ProfilerConfig,
     remote_inspection: RemoteInspectionSession,
     previews: PreviewDomain,
+    asset_editing: asset_editing::AssetEditing,
     /// The packages' own state.
     domains: SessionDomains,
     pending_package_refresh_recovery: Option<project::PendingPackageRefreshRecovery>,
@@ -268,6 +275,7 @@ impl Default for EditorSession {
             headless_profiler_config: acacia_profiler::ProfilerConfig::default(),
             remote_inspection: RemoteInspectionSession::default(),
             previews: PreviewDomain::default(),
+            asset_editing: asset_editing::AssetEditing::default(),
             domains: SessionDomains::default(),
             pending_package_refresh_recovery: None,
             package_refresh_recovery_error: None,

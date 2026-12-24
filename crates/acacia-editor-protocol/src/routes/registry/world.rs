@@ -147,6 +147,9 @@ route_group! {
         description: "Delete a world node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
+            ("options", "object { keepChildren: bool }", false, "With keepChildren, delete the node alone: its \
+                children take its place under its parent, in their order, keeping their world transforms. Defaults \
+                to deleting the subtree."),
         ],
         result: "command result",
         requirements: [crate::routes::RouteRequirement::ActiveWorld],
@@ -162,6 +165,9 @@ route_group! {
         arguments: [
             ("node", "string NodeId", true, "Child node id."),
             ("newParent", "string NodeId | omitted", false, "New parent node id. Omit to move to root."),
+            ("options", "object { mode: \"KeepWorldTransform\" | \"KeepLocalTransform\", siblingIndex?: int }",
+                false, "Which transform the node keeps, and its index among the new parent's children; past the \
+                last child, or omitted, puts it last. Defaults to keeping the local transform."),
         ],
         result: "command result",
         requirements: [crate::routes::RouteRequirement::ActiveWorld],

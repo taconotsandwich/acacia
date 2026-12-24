@@ -486,7 +486,7 @@ impl EditorState {
         transaction_id: crate::EditorTransactionId,
         label: impl Into<String>,
     ) {
-        self.execute_command(EditorCommand::Settings {
+        self.execute_command(EditorCommand::Journaled {
             transaction_id,
             label: label.into(),
         });

@@ -1,6 +1,6 @@
 use crate::{
     session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession},
-    state::{DropPosition, NewNodeParent, NodeDimension},
+    state::{DropPosition, NewNodeParent, NodeDimension, ReparentPlacement},
 };
 
 impl EditorSession {
@@ -280,6 +280,45 @@ impl EditorSession {
         self.delete_nodes(&[id.as_str()])
     }
 
+    /// Delete `id` alone as one undo step: its children take its place under
+    /// its parent, keeping their world transforms.
+    pub(crate) fn delete_node_keeping_children(&mut self, id: &str) -> EditorCommandResult {
+        if self.play_session_state().is_active() {
+            return EditorCommandResult::failed(
+                "Play deletes whole subtrees; stop Play to keep a node's children.",
+                "world nodes",
+                EditorCommandErrorKind::State,
+                vec![EditorRefreshHint::Console],
+            );
+        }
+        let before_nodes = self.snapshot().nodes;
+        match self.workspace.state.delete_node_keeping_children(id) {
+            Ok(()) if self.snapshot().nodes == before_nodes => {
+                EditorCommandResult::no_op("No nodes deleted.", "world nodes", vec![EditorRefreshHint::Console])
+            }
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Deleted node {id} and kept its children."),
+                "world nodes",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Delete failed: {err}");
+                self.workspace.state.report_error(&message, "world nodes");
+                EditorCommandResult::failed(
+                    message,
+                    "world nodes",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console],
+                )
+            }
+        }
+    }
+
     /// Delete a set of nodes (and their subtrees) in one undoable command. Used
     /// by the hierarchy panel's multi-selection delete. Reports a no-op when the
     /// request changed nothing (e.g. only-root protection refused it).
@@ -407,8 +446,23 @@ impl EditorSession {
     }
 
     pub fn reparent_node(&mut self, child_id: &str, new_parent_id: Option<&str>) -> EditorCommandResult {
+        self.reparent_node_placed(child_id, new_parent_id, ReparentPlacement::default())
+    }
+
+    /// Reparent `child_id` under `new_parent_id` as one undo step, at
+    /// `placement`'s sibling index, keeping the transform it names.
+    pub(crate) fn reparent_node_placed(
+        &mut self,
+        child_id: &str,
+        new_parent_id: Option<&str>,
+        placement: ReparentPlacement,
+    ) -> EditorCommandResult {
         let before_nodes = self.snapshot().nodes;
-        match self.workspace.state.reparent_node(child_id, new_parent_id) {
+        match self
+            .workspace
+            .state
+            .reparent_node_placed(child_id, new_parent_id, placement)
+        {
             Ok(()) => {
                 if self.snapshot().nodes == before_nodes {
                     return EditorCommandResult::no_op(

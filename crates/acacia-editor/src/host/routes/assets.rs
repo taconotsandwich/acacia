@@ -8,10 +8,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::Asse
 
 use acacia_editor_protocol::EditorHostErrorKind;
 
-use crate::{
-    host::{queries::assets as snapshot_queries, values::command_response},
-    session::EditorCommandResult,
-};
+use crate::host::{queries::assets as snapshot_queries, values::command_response};
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
@@ -67,12 +64,8 @@ pub(in crate::host) fn dispatch(
         }
         AssetsRoute::AssetsEditorAssetsEditFields => host.edit_asset_fields_route(request),
         AssetsRoute::AssetsNodeAssetsSetNodeField => host.set_node_asset_node_field_route(request),
-        AssetsRoute::AssetsEditorAssetsStartAssetEditing | AssetsRoute::AssetsEditorAssetsStopAssetEditing => {
-            command_response(
-                EditorCommandResult::no_op("Asset editing batch boundary recorded.", "assets", Vec::new()),
-                None,
-            )
-        }
+        AssetsRoute::AssetsEditorAssetsStartAssetEditing => command_response(host.start_asset_editing(), None),
+        AssetsRoute::AssetsEditorAssetsStopAssetEditing => command_response(host.stop_asset_editing(), None),
     }
 }
 

@@ -175,3 +175,37 @@ fn undo_and_redo_are_refused_while_a_scope_is_open() {
     assert!(host.dispatch(EditorHostRequest::new(REDO)).is_success());
     assert_eq!(std::fs::read(&cells).unwrap(), b"second");
 }
+
+/// A step whose files cannot all go back replays none of them: one file of
+/// the scope changed on disk, so its undo is refused with every other file
+/// of the step as the step left it, and the step undoes whole once the file
+/// is back.
+#[test]
+fn a_step_that_cannot_undo_one_file_leaves_all_its_files_alone() {
+    let (_temp, project_dir, mut host) = open_project();
+    let cells = project_dir.join("assets/levels/cells.txt");
+    let extra = project_dir.join("assets/levels/extra.txt");
+    write_bytes(&mut host, "assets/levels/cells.txt", b"first", "Paint tiles");
+    let scope = begin(&mut host, "Add tile map");
+    write_bytes(&mut host, "assets/levels/cells.txt", b"second", "Erase tiles");
+    write_bytes(&mut host, "assets/levels/extra.txt", b"extra", "Add tiles");
+    assert!(end(&mut host, scope).is_success());
+    std::fs::write(&cells, b"changed elsewhere").unwrap();
+
+    host.dispatch(EditorHostRequest::new(UNDO));
+    assert_eq!(std::fs::read(&extra).unwrap(), b"extra");
+    assert_eq!(std::fs::read(&cells).unwrap(), b"changed elsewhere");
+    assert_eq!(next_undo_label(&mut host).as_deref(), Some("Add tile map"));
+
+    std::fs::write(&cells, b"second").unwrap();
+    let undone = host.dispatch(EditorHostRequest::new(UNDO));
+    assert!(undone.is_success(), "undo failed: {undone:?}");
+    assert_eq!(std::fs::read(&cells).unwrap(), b"first");
+    assert!(!extra.exists());
+    assert_eq!(next_undo_label(&mut host).as_deref(), Some("Paint tiles"));
+
+    let redone = host.dispatch(EditorHostRequest::new(REDO));
+    assert!(redone.is_success(), "redo failed: {redone:?}");
+    assert_eq!(std::fs::read(&cells).unwrap(), b"second");
+    assert_eq!(std::fs::read(&extra).unwrap(), b"extra");
+}

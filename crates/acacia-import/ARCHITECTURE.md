@@ -58,7 +58,7 @@ dependents; the batch plans again with those sources imported from source. Befor
 and `MaterialInstance` via `acacia-rendering-shader-aot` (skipping on a
 matching stamp), or marks them `BuildOnly` for server targets and projects
 without `acacia-rendering`, and emits root `CompiledAssetDiagnostic`s.
-Commit writes one generation and morph bindings.
+Commit writes one generation and morph bindings; the batch reports it and its base.
 
 ## Invariants and decisions
 

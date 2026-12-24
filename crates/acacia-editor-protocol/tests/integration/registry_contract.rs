@@ -219,6 +219,7 @@ fn atomic_batches_admit_session_queries_and_undoable_routes_only() {
         api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,
         api::EDITOR_SESSION_INSPECTOR_SET_VALUE,
         api::EDITOR_SESSION_ASSETS_WRITE_BYTES,
+        api::EDITOR_SESSION_NODE_ASSETS_CREATE_NODE_ASSET,
         api::EDITOR_SESSION_WORLD_NODES_GET_NODE,
         api::EDITOR_SESSION_STATUS,
     ] {
