@@ -2,17 +2,23 @@ use super::*;
 
 #[test]
 fn gpu_presenter_present_propagates_missing_frame_target_error() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let temp = tempfile::tempdir().unwrap();
-    let ring = FrameRing::create(
-        &temp.path().join("present.ring"),
-        acacia_editor_play::FrameDescriptor::new(1, 16, 16).unwrap(),
-        FrameStorage::Memory,
-    )
-    .unwrap();
+    let ring = Arc::new(
+        FrameRing::create(
+            &temp.path().join("present.ring"),
+            acacia_editor_play::FrameDescriptor::new(1, 16, 16).unwrap(),
+            FrameStorage::Memory,
+        )
+        .unwrap(),
+    );
+    let slots = FrameSlots::Memory(MemorySlots::new(&gpu, &ring).unwrap());
     let mut world = World::new();
     world.insert_resource(Presenter {
-        ring: Arc::new(ring),
-        slots: None,
+        ring,
+        slots,
         drawn: false,
     });
     let error = GPU_PRESENTER.present(&mut world).unwrap_err();
@@ -76,7 +82,7 @@ fn open_reuses_frame_target_when_ring_size_matches_and_recreates_on_resize() {
     let resized_path = temp.path().join("resized.ring");
     let same_descriptor = acacia_editor_play::FrameDescriptor::new(1, 16, 16).unwrap();
     let resized_descriptor = acacia_editor_play::FrameDescriptor::new(1, 32, 32).unwrap();
-    let ring = FrameRing::create(&same_path, same_descriptor, FrameStorage::Memory).unwrap();
+    let ring = Arc::new(FrameRing::create(&same_path, same_descriptor, FrameStorage::Memory).unwrap());
     let _resized_ring = FrameRing::create(&resized_path, resized_descriptor, FrameStorage::Memory).unwrap();
 
     let mut world = World::new();
@@ -85,12 +91,13 @@ fn open_reuses_frame_target_when_ring_size_matches_and_recreates_on_resize() {
         .with_debug_readback()
         .create(&gpu, &mut textures);
     let initial_texture = initial.texture;
+    let initial_slots = FrameSlots::Memory(MemorySlots::new(&gpu, &ring).unwrap());
     world.insert_resource(gpu);
     world.insert_resource(textures);
     world.insert_resource(initial);
     world.insert_resource(Presenter {
-        ring: Arc::new(ring),
-        slots: None,
+        ring,
+        slots: initial_slots,
         drawn: true,
     });
 
@@ -124,6 +131,84 @@ fn open_reuses_frame_target_when_ring_size_matches_and_recreates_on_resize() {
     let target = world.resource::<FrameTarget>();
     assert_eq!((target.width, target.height), (32, 32));
     assert!(!world.resource::<Presenter>().drawn);
+}
+
+#[test]
+fn memory_slots_publish_pixels_asynchronously_and_drop_when_all_slots_busy() {
+    use acacia_gpu::api::TexelCopyTextureInfo;
+    use acacia_rhi::{
+        BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
+        TextureUsages,
+    };
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let ring_path = temp.path().join("memory-async.ring");
+    let descriptor = acacia_editor_play::FrameDescriptor::new(1, 8, 4).unwrap();
+    let reader = FrameRing::create(&ring_path, descriptor, FrameStorage::Memory).unwrap();
+    let writer = Arc::new(FrameRing::open(&ring_path, descriptor).unwrap());
+    let slots = MemorySlots::new(&gpu, &writer).unwrap();
+
+    let mut textures = TextureStore::default();
+    let source_id = textures.create(
+        &gpu,
+        &TextureDescriptor::new(
+            Extent3d {
+                width: 8,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8UnormSrgb,
+            TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+        )
+        .with_label("memory_slots_test_source"),
+    );
+    let texture = textures.texture(source_id).unwrap();
+    let pattern_row: Vec<u8> = (0..8u8).flat_map(|x| [x.wrapping_mul(17), 0x42, 0x9a, 0xff]).collect();
+    let mut upload = vec![0u8; (descriptor.row_stride() * 4) as usize];
+    for row in 0..4usize {
+        let start = row * descriptor.row_stride() as usize;
+        upload[start..start + pattern_row.len()].copy_from_slice(&pattern_row);
+    }
+    gpu.write_texture(
+        TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        &upload,
+        BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(descriptor.row_stride()),
+            rows_per_image: Some(4),
+        },
+        Extent3d {
+            width: 8,
+            height: 4,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+
+    slots.set_all_busy_for_test(true);
+    slots.copy(&gpu, &writer, texture).unwrap();
+    slots.flush();
+    assert_eq!(
+        reader.newest_sequence(),
+        0,
+        "busy readback slots must drop non-blockingly"
+    );
+
+    slots.set_all_busy_for_test(false);
+    slots.copy(&gpu, &writer, texture).unwrap();
+    slots.flush();
+    let frame = reader.begin_read(0).expect("flushed memory frame must be Ready");
+    assert_eq!(frame.sequence(), 1);
+    assert_eq!(&frame.bytes()[..pattern_row.len()], pattern_row.as_slice());
 }
 
 #[cfg(all(feature = "rendering3d-test-support", feature = "import-worker-fixtures"))]

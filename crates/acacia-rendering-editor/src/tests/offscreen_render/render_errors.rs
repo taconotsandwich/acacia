@@ -197,6 +197,7 @@ fn a_failed_frame_is_not_published_or_saved_and_the_next_frame_can_recover() {
         app.update();
         let previous = ring.newest_sequence();
         let result = present::present_frame(&mut app.world);
+        present::flush_presented(&app.world);
         let output = temp.path().join(format!("frame-{index}.png"));
         let saved = save_frame_target(&app.world, &output);
         if invalid || orphan {

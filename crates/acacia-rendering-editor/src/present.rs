@@ -11,7 +11,7 @@ use acacia_app::App;
 use acacia_ecs::{Resource, World};
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::{PlayError, PresentTarget, RenderedFrame, SharedFrameSlots};
-use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8_into};
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::RendererManifest;
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_runtime::PlayerGraphics;
@@ -21,14 +21,14 @@ use acacia_editor_runtime::presenter::{PlayAdapter, PlayPresenter};
 
 mod slots;
 
-use slots::GpuSlots;
+use slots::{FrameSlots, GpuSlots, MemorySlots};
 
 /// The ring a presenting session writes its frames into. It lives in the
 /// session's world beside the frame target it reads, and goes with it.
 struct Presenter {
     ring: Arc<FrameRing>,
-    /// The slots' textures, for a ring that keeps its frames on the GPU.
-    slots: Option<GpuSlots>,
+    /// The slot pool and background publisher for `ring`.
+    slots: FrameSlots,
     /// Whether the target holds a frame the game drew at the ring's size.
     drawn: bool,
 }
@@ -55,8 +55,8 @@ pub(crate) fn open(
     })?;
     let ring = Arc::new(ring);
     let slots = match ring.storage() {
-        FrameStorage::Memory => None,
-        FrameStorage::Gpu => Some(GpuSlots::import(&gpu, &ring, shared.take())?),
+        FrameStorage::Memory => FrameSlots::Memory(MemorySlots::new(&gpu, &ring)?),
+        FrameStorage::Gpu => FrameSlots::Gpu(GpuSlots::import(&gpu, &ring, shared.take())?),
     };
     let previous = world
         .get_resource::<FrameTarget>()
@@ -111,23 +111,7 @@ pub(crate) fn present_frame(world: &mut World) -> Result<(), PlayError> {
     let texture = textures
         .texture(target.texture)
         .map_err(|error| PlayError::backend(error.to_string()))?;
-    if let Some(slots) = &presenter.slots {
-        return slots.copy(&gpu, &presenter.ring, texture);
-    }
-    let Some(mut slot) = presenter.ring.begin_write() else {
-        return Ok(());
-    };
-    pollster::block_on(read_texture_rgba8_into(
-        &gpu,
-        texture,
-        target.width,
-        target.height,
-        slot.bytes_mut(),
-        presenter.ring.row_stride() as usize,
-    ))
-    .map_err(|error| PlayError::backend(format!("failed to read the presented frame back: {error}")))?;
-    slot.commit();
-    Ok(())
+    presenter.slots.copy(&gpu, &presenter.ring, texture)
 }
 
 /// Write the frame a presenting session last drew to `output`, which is the
@@ -164,14 +148,12 @@ fn save_presented_frame(
     offscreen_render::save_frame_target(world, output).map(Some)
 }
 
-/// Wait until the frames handed to a ring on the GPU are Ready in it.
-fn flush_presented(world: &World) {
+/// Wait until every frame handed to the ring's publisher is Ready in it.
+pub(crate) fn flush_presented(world: &World) {
     let Some(presenter) = world.get_resource::<Presenter>() else {
         return;
     };
-    if let Some(slots) = &presenter.slots {
-        slots.flush();
-    }
+    presenter.slots.flush();
 }
 
 /// Play drawn on the GPU.
