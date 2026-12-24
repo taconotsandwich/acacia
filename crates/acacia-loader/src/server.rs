@@ -69,6 +69,14 @@ struct DependencyStarter {
     retry: fn(&AssetServer, AssetId),
 }
 
+/// What a world does with a stand-in loader for one catalog type.
+enum StandIn {
+    /// It loads the type, as this Rust type.
+    Serves(TypeId),
+    /// The type has a loader of its own, or the world requires one.
+    Refused,
+}
+
 struct FailedGroupAsset;
 impl Resource for FailedGroupAsset {}
 impl Asset for FailedGroupAsset {
@@ -190,6 +198,9 @@ pub struct AssetServer {
     reload_rx: QueueReceiver<crate::hot_reload::HotReloadRequest>,
     /// Catalog type name -> monomorphized load function for auto-loading dependencies.
     dep_starters: HashMap<String, DependencyStarter>,
+    /// Catalog type name -> whether a stand-in loader may serve it. A type
+    /// without an entry has no loader at all.
+    stand_ins: HashMap<&'static str, StandIn>,
     /// Channel for provider-backed loads to send assets with unresolved dependencies.
     pending_tx: AssetWorkSender<PendingLoad>,
     pending_rx: QueueReceiver<PendingLoad>,

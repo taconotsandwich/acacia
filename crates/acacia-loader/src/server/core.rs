@@ -1,5 +1,6 @@
 use alloc::sync::Arc;
 use core::any::TypeId;
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{Asset, AssetId};
@@ -13,7 +14,7 @@ use crate::provider::AssetProvider;
 use crate::registry::AssetMap;
 
 use super::{
-    AssetFrameDemand, AssetServer, AssetWorkSender, DependencyStarter, LoaderRegistration, LoaderWrapper,
+    AssetFrameDemand, AssetServer, AssetWorkSender, DependencyStarter, LoaderRegistration, LoaderWrapper, StandIn,
     normalize_asset_ids,
 };
 
@@ -54,6 +55,7 @@ impl AssetServer {
             #[cfg(feature = "hot-reload")]
             reload_rx,
             dep_starters: HashMap::new(),
+            stand_ins: HashMap::new(),
             pending_tx,
             pending_rx,
             pending_completions: std::sync::Mutex::new(Vec::new()),
@@ -79,8 +81,30 @@ impl AssetServer {
         }
     }
 
-    /// Register a typed asset loader.
+    /// Register a typed asset loader. It takes the place of a stand-in for
+    /// the same catalog type.
     pub fn register_loader<L: AssetLoader>(&mut self, loader: L) {
+        self.refuse_stand_in(L::Asset::TYPE_NAME);
+        self.add_loader(loader);
+    }
+
+    pub(crate) fn register_stand_in_loader<L: AssetLoader>(&mut self, loader: L) {
+        if let Entry::Vacant(entry) = self.stand_ins.entry(L::Asset::TYPE_NAME) {
+            entry.insert(StandIn::Serves(TypeId::of::<L::Asset>()));
+            self.add_loader(loader);
+        }
+    }
+
+    /// Every loader of the Rust type a stand-in serves is that stand-in: a
+    /// loader of the type's own would have refused it.
+    pub(crate) fn refuse_stand_in(&mut self, type_name: &'static str) {
+        if let Some(StandIn::Serves(type_id)) = self.stand_ins.insert(type_name, StandIn::Refused) {
+            self.dep_starters.remove(type_name);
+            self.loaders.remove(&type_id);
+        }
+    }
+
+    fn add_loader<L: AssetLoader>(&mut self, loader: L) {
         let type_id = TypeId::of::<L::Asset>();
         let type_name = L::Asset::TYPE_NAME;
         let extensions: Vec<String> = loader.extensions().iter().map(|ext| (*ext).to_string()).collect();
