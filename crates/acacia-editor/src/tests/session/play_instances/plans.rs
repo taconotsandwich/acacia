@@ -612,30 +612,34 @@ fn a_world_of_the_projects_servers_that_does_not_exist_is_refused() {
 }
 
 #[test]
-fn play_needs_the_builds_of_the_roles_the_chosen_plan_starts() {
+fn play_needs_the_builds_of_the_roles_its_plan_starts() {
     use RuntimeRole::{Client, Server};
     let project = Project::new(&format!("{DUEL_AND_SOLO}{SERVED}"));
     let mut play = project.open();
-    assert_eq!(play.session.chosen_play_roles().unwrap(), [Client]);
+    assert_eq!(play.session.play_roles(None).unwrap(), [Client]);
 
     for (plan, roles) in [
         ("duel", vec![Client, Client]),
         ("served", vec![Server, Client]),
         ("match", vec![Client, Client]),
     ] {
+        assert_eq!(play.session.play_roles(Some(plan)).unwrap(), roles, "{plan}");
         play.session.choose_play_plan(plan, KEPT).unwrap();
-        assert_eq!(play.session.chosen_play_roles().unwrap(), roles, "{plan}");
+        assert_eq!(play.session.play_roles(None).unwrap(), roles, "{plan}");
     }
+    assert_eq!(play.session.play_roles(Some("duel")).unwrap(), [Client, Client]);
+    let refusal = play.session.play_roles(Some("nowhere")).unwrap_err();
+    assert!(refusal.to_string().contains("'nowhere'"), "{refusal}");
 
     play.session.choose_play_plan("served", KEPT).unwrap();
     project.write_plans("");
-    assert_eq!(play.session.chosen_play_roles().unwrap(), [Client], "the plan is gone");
+    assert_eq!(play.session.play_roles(None).unwrap(), [Client], "the plan is gone");
 
     project.write_plans("[[plans.served.instance]]\nname = \"page\"\ntarget = \"web\"\n");
-    let refusal = play.session.chosen_play_roles().unwrap_err();
+    let refusal = play.session.play_roles(None).unwrap_err();
     assert!(matches!(refusal, SessionPlanError::WebInstance { .. }), "{refusal:?}");
     std::fs::write(project.root().join("acacia.toml"), "[").unwrap();
-    let refusal = play.session.chosen_play_roles().unwrap_err();
+    let refusal = play.session.play_roles(None).unwrap_err();
     assert!(matches!(refusal, SessionPlanError::Manifest(_)), "{refusal:?}");
 }
 

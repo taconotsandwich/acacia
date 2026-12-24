@@ -6,6 +6,7 @@ use crate::play_presentation::{PlayBuildProgress, RebuildDecision};
 use acacia_asset::RuntimeRole;
 use acacia_editor::package::PresetCounts;
 use acacia_editor::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
+use acacia_editor_protocol::routes::PlayAction;
 use acacia_node::NodeFile;
 use acacia_project::native_plugins::TARGET_TRIPLE;
 
@@ -132,19 +133,40 @@ fn a_rebuild_compiles_the_scripts_of_each_role_the_plan_starts() {
     }
 }
 
-/// Refuses every game, because the build of this role is missing.
+/// Refuses every game, because the build of this role is missing: that of its
+/// scripts, or else that of its program.
 #[derive(Clone, Copy, Debug)]
-struct Unbuilt(RuntimeRole);
+struct Unbuilt {
+    role: RuntimeRole,
+    scripts: bool,
+}
+
+impl Unbuilt {
+    fn program(role: RuntimeRole) -> Self {
+        Self { role, scripts: false }
+    }
+
+    fn scripts(role: RuntimeRole) -> Self {
+        Self { role, scripts: true }
+    }
+}
 
 impl PlayModeBackend for Unbuilt {
     fn set_viewport(&mut self, _: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
     fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
-        Err(PlayError::NativeScriptsNotBuilt {
-            project_root: start.project_root.to_owned(),
-            role: self.0,
-            reason: "the program was never built".to_owned(),
+        Err(if self.scripts {
+            PlayError::ScriptsNotBuilt {
+                role: self.role,
+                scripts_dir: start.project_root.join("builds"),
+            }
+        } else {
+            PlayError::NativeScriptsNotBuilt {
+                project_root: start.project_root.to_owned(),
+                role: self.role,
+                reason: "the program was never built".to_owned(),
+            }
         })
     }
     fn step(&mut self, _: u32) -> Result<PlayStepResult, PlayError> {
@@ -174,13 +196,11 @@ fn a_game_refused_over_its_missing_build_has_that_role_built() {
         (RuntimeRole::Server, "Build Plugins failed: the server build failed: "),
     ] {
         let mut f = planned(LOST_PLUGIN);
-        f.session.borrow_mut().install_play_backend(Unbuilt(role)).unwrap();
+        let backend = Unbuilt::program(role);
+        f.session.borrow_mut().install_play_backend(backend).unwrap();
 
-        let start = f
-            .play
-            .enter_or_build_native_plugins(&f.background, None)
-            .unwrap()
-            .expect("the missing build starts");
+        let entry = f.play.enter_or_build(&f.background, None, None).unwrap();
+        let start = entry.into_build().expect("the missing build starts");
 
         assert!(start.worker_started, "{}", start.result.message);
         f.finish();
@@ -199,13 +219,16 @@ fn a_game_refused_over_its_missing_build_has_that_role_built() {
     }
 }
 
-/// Have Play ask about the builds of the plan "served", let `meanwhile` happen,
-/// then play anyway and be refused over the server's. This is the job that
-/// follows.
+/// Have Play ask about the builds of the plan "served", whose scripts are
+/// built, let `meanwhile` happen, then play anyway. Every game is refused over
+/// the server's program. This is the job that follows.
 fn recovered(meanwhile: impl FnOnce(&Fixture)) -> acacia_editor::session::EditorJobSnapshot {
     let mut f = planned(&lost_library());
-    let backend = Unbuilt(RuntimeRole::Server);
+    let backend = Unbuilt::program(RuntimeRole::Server);
     f.session.borrow_mut().install_play_backend(backend).unwrap();
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        super::play_wait::mark_fresh(&f, role);
+    }
     choose(&f, "served");
     assert!(f.play.begin_build_check().unwrap());
     f.play.wait_for_build_check();
@@ -245,15 +268,164 @@ fn a_build_that_is_there_by_the_time_of_the_refusal_is_not_made_again() {
 }
 
 #[test]
-fn a_refused_start_recovers_the_roles_of_the_plan_chosen_by_then() {
+fn the_missing_builds_are_those_of_the_named_plan_or_of_the_one_chosen_by_then() {
     let f = planned(&lost_library());
-    for (plan, refused, missing) in [
-        ("served", RuntimeRole::Server, BuildRoles::BOTH),
-        ("served", RuntimeRole::Client, BuildRoles::BOTH),
-        ("servers", RuntimeRole::Server, BuildRoles::SERVER),
-        ("Client", RuntimeRole::Client, BuildRoles::CLIENT),
-    ] {
+    let plans = [
+        ("served", BuildRoles::BOTH),
+        ("servers", BuildRoles::SERVER),
+        ("Client", BuildRoles::CLIENT),
+        ("browser", NONE),
+    ];
+    for (plan, roles) in plans {
+        let missing = PendingPlayBuilds {
+            scripts: roles,
+            native_plugins: roles,
+        };
+        choose(&f, "Client");
+        assert_eq!(f.play.missing_builds(Some(plan)), missing, "{plan}");
         choose(&f, plan);
-        assert_eq!(f.play.roles_to_recover(refused), missing, "{plan}");
+        assert_eq!(f.play.missing_builds(None), missing, "{plan}");
     }
+}
+
+/// Enter Play as a route does, with `plan` or the chosen one.
+fn enter_by_route(f: &Fixture, plan: Option<&str>) -> crate::live_routes::RequestOutcome {
+    use acacia_editor_protocol::{
+        EditorHostRequest,
+        routes::{ApplicationRoute, api},
+    };
+    let mut request = EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE);
+    if let Some(plan) = plan {
+        request = request.with_argument("plan", plan.into());
+    }
+    crate::live_routes::dispatch_play_application_route(
+        &f.play,
+        &f.background,
+        None,
+        ApplicationRoute::EditorApplicationEnterPlayMode,
+        &request,
+    )
+    .unwrap()
+}
+
+/// The session job `outcome` says its work goes on as.
+fn job_of(outcome: &crate::live_routes::RequestOutcome) -> acacia_editor::session::EditorJobId {
+    assert!(outcome.response.is_success(), "{:?}", outcome.response);
+    let Some(crate::live_routes::RouteWork::Running(job)) = outcome.work else {
+        panic!("the route started no build: {:?}", outcome.work);
+    };
+    job
+}
+
+/// A project whose plans have scripts to build and no program, played by
+/// games that run nothing.
+fn scripted() -> Fixture {
+    let f = planned(LOST_PLUGIN);
+    let backend = crate::test_support::games::Games::default();
+    f.session.borrow_mut().install_play_backend(backend).unwrap();
+    f
+}
+
+fn games(f: &Fixture) -> Vec<String> {
+    let games = f.session.borrow().play_instances();
+    games.into_iter().map(|game| game.name).collect()
+}
+
+#[test]
+fn the_route_that_enters_play_builds_what_its_plan_lacks_and_then_plays_that_plan() {
+    let mut f = scripted();
+
+    let started = enter_by_route(&f, Some("served"));
+
+    let job = job_of(&started);
+    assert_eq!(f.session.borrow().jobs()[0].id, job);
+    assert!(!f.play.status().backend_active);
+    f.release.send(()).unwrap();
+    f.finish();
+    let built = f.builder.roles.lock().unwrap().clone();
+    assert_eq!(built, [RuntimeRole::Client, RuntimeRole::Server]);
+    assert!(f.play.status().backend_active);
+    assert_eq!(games(&f), ["server", "player"]);
+    assert_eq!(f.builds(), 1);
+    assert_eq!(super::play_wait::errors(&f), [""; 0]);
+
+    let again = enter_by_route(&f, Some("served"));
+    assert_eq!(again.work, None, "a plan that plays has nothing built for it");
+    assert!(!again.response.is_success());
+    f.play.exit().unwrap();
+}
+
+#[test]
+fn the_game_view_route_builds_what_the_chosen_plan_lacks() {
+    let mut f = scripted();
+    choose(&f, "served");
+    let enter = |f: &Fixture| crate::live_routes::game_view_play(&f.play, &f.background, None, PlayAction::Enter);
+
+    job_of(&enter(&f));
+
+    f.release.send(()).unwrap();
+    f.finish();
+    assert_eq!(games(&f), ["server", "player"]);
+    f.play.exit().unwrap();
+
+    choose(&f, "Client");
+    let entered = enter(&f);
+    assert_eq!(entered.work, None);
+    let state = serde_json::to_value(entered.response.value).unwrap();
+    assert_eq!(state["state"], "Playing");
+    f.play.exit().unwrap();
+}
+
+#[test]
+fn a_plan_entered_by_a_route_waits_for_the_build_that_runs_and_the_one_after_it() {
+    let mut f = scripted();
+    f.save_script();
+    f.tick(QUIET);
+    let running = f.session.borrow().jobs()[0].id;
+
+    let waits = enter_by_route(&f, Some("served"));
+
+    assert_eq!(job_of(&waits), running);
+    f.finish();
+    assert!(!f.play.status().backend_active, "the server's scripts come next");
+    f.finish();
+    let built = f.builder.roles.lock().unwrap().clone();
+    assert_eq!(built, [RuntimeRole::Client, RuntimeRole::Server]);
+    assert_eq!(games(&f), ["server", "player"]);
+    f.play.exit().unwrap();
+}
+
+#[test]
+fn a_game_refused_over_its_scripts_has_them_built_once() {
+    for (plan, role) in [("Client", RuntimeRole::Client), ("servers", RuntimeRole::Server)] {
+        let mut f = planned(LOST_PLUGIN);
+        let backend = Unbuilt::scripts(role);
+        f.session.borrow_mut().install_play_backend(backend).unwrap();
+
+        job_of(&enter_by_route(&f, Some(plan)));
+        f.finish();
+
+        assert_eq!(*f.builder.roles.lock().unwrap(), [role], "{plan}");
+        assert!(!f.background.is_building(), "{plan}");
+        assert!(!f.play.status().backend_active, "{plan}");
+        let errors = super::play_wait::errors(&f);
+        let [error] = errors.as_slice() else {
+            panic!("the refusal after the build is said once, not {errors:?}");
+        };
+        assert!(error.contains("compiled scripts are not available"), "{error}");
+    }
+}
+
+#[test]
+fn a_build_that_failed_leaves_the_plan_a_route_named_unplayed() {
+    let mut f = scripted();
+    *f.builder.failure.lock().unwrap() = Some(EditorProjectError::DotnetBuildFailed("no compiler".into()));
+
+    job_of(&enter_by_route(&f, Some("served")));
+    f.finish();
+    assert!(!f.play.status().backend_active);
+
+    f.play.enter(None).unwrap();
+    assert_eq!(games(&f), ["client"]);
+    f.play.exit().unwrap();
 }

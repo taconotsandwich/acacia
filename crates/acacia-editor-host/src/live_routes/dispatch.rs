@@ -196,13 +196,19 @@ fn answer_host(
         }
         Route::Diagnostics(route) => super::profiler::dispatch_live(services, route, request)
             .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
-        Route::Application(route) => dispatch_play_application_route(
-            services.play_presentation(),
-            play_surface(services, metrics),
-            route,
-            request,
-        )
-        .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
+        Route::Application(route) => {
+            return dispatch_play_application_route(
+                services.play_presentation(),
+                services.background(),
+                play_surface(services, metrics),
+                route,
+                request,
+            )
+            .unwrap_or_else(|| {
+                host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)
+                    .into()
+            });
+        }
         _ => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
     };
     response.into()
@@ -236,7 +242,12 @@ fn dispatch_live(
             capture(services, metrics, LiveSurface::GameView, width, height)
         }
         LiveArguments::GameViewPlay(action) => {
-            game_view_play(services.play_presentation(), play_surface(services, metrics), action)
+            return game_view_play(
+                services.play_presentation(),
+                services.background(),
+                play_surface(services, metrics),
+                action,
+            );
         }
         LiveArguments::GameViewSendText(text) => game_view_send_text(&mut services.session().borrow_mut(), &text),
         LiveArguments::GameViewSendInput(keys) => game_view_send_input(&mut services.session().borrow_mut(), &keys),

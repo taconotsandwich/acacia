@@ -1,7 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use acacia_asset::RuntimeRole;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::play::{PlayError, PlayViewport};
 use acacia_editor::session::{
@@ -13,12 +12,12 @@ use crate::background_work::BackgroundWorkCoordinator;
 use crate::builds::{BuildFollowUp, BuildRoles, ScriptBuildStart};
 use crate::editor_events::{EditorEvents, PlayModeHook};
 use crate::game_view_metrics::RenderBufferMetrics;
-use crate::play_builds::{PendingPlayBuilds, missing_native_plugins};
+use crate::play_builds::{PendingPlayBuilds, check_play_builds};
 use crate::play_runtime::{PlayActionError, enter_play, exit_play};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
 mod workflow;
-pub use workflow::{PlayBuildProgress, RebuildDecision};
+pub use workflow::{PlayBuildProgress, PlayEntry, RebuildDecision};
 
 /// Which stop hooks this presentation still owes, independently of whether a
 /// backend has already died. Clones share the same delivery state.
@@ -29,11 +28,14 @@ enum PlayHooks {
     Exiting,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Default)]
 enum BuildEntry {
     #[default]
     Idle,
-    Waiting,
+    /// Play starts this plan, or the chosen one, once its builds are done.
+    Waiting {
+        plan: Option<String>,
+    },
     Cancelled,
 }
 
@@ -53,7 +55,7 @@ enum CheckedBuild {
 #[derive(Clone)]
 pub struct PlayPresentation {
     build_gate: Rc<RefCell<crate::play_builds::PlayBuildGate>>,
-    build_entry: Rc<Cell<BuildEntry>>,
+    build_entry: Rc<RefCell<BuildEntry>>,
     checked_build: Rc<Cell<CheckedBuild>>,
     session: Rc<RefCell<EditorSession>>,
     render: RenderCoordinator,
@@ -90,13 +92,13 @@ impl PlayPresentation {
     }
 
     pub fn begin_build_check(&self) -> Result<bool, crate::play_builds::PlayBuildGateError> {
-        if self.build_entry.get() == BuildEntry::Waiting {
+        if self.waits_for_build() {
             self.cancel_build_check();
             return Ok(false);
         }
         let started = self.build_gate.borrow_mut().begin(
             std::path::Path::new(self.session.borrow().project_path()),
-            self.play_roles(),
+            self.play_roles(None),
         )?;
         if started {
             let job = self.session.borrow().jobs().into_iter().rev().find(|job| {
@@ -114,15 +116,19 @@ impl PlayPresentation {
         Ok(started)
     }
 
-    /// The roles of the games the chosen plan starts. There are none when Play
-    /// cannot start the plan: nothing is built for it, and entering Play says
-    /// why it is refused.
-    fn play_roles(&self) -> BuildRoles {
+    /// The roles of the games that `plan`, or the chosen one, starts. There are
+    /// none when Play cannot start the plan: nothing is built for it, and
+    /// entering Play says why it is refused.
+    fn play_roles(&self, plan: Option<&str>) -> BuildRoles {
         self.session
             .borrow()
-            .chosen_play_roles()
+            .play_roles(plan)
             .map(BuildRoles::from_iter)
             .unwrap_or_default()
+    }
+
+    fn waits_for_build(&self) -> bool {
+        matches!(*self.build_entry.borrow(), BuildEntry::Waiting { .. })
     }
 
     pub fn poll_build_check(&self) -> crate::play_builds::PlayBuildPoll {
@@ -145,19 +151,21 @@ impl PlayPresentation {
     pub fn cancel_build_check(&self) {
         self.build_gate.borrow_mut().cancel();
         self.checked_build.set(CheckedBuild::Idle);
-        if self.build_entry.get() == BuildEntry::Waiting {
-            self.build_entry.set(BuildEntry::Cancelled);
+        if self.waits_for_build() {
+            *self.build_entry.borrow_mut() = BuildEntry::Cancelled;
         }
     }
 
+    /// Make the `pending` builds, then enter with `plan` or the chosen one.
     pub fn build_then_play(
         &self,
         background: &BackgroundWorkCoordinator,
         pending: PendingPlayBuilds,
         surface: Option<RenderBufferMetrics>,
-    ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
-        if let Some(start) = self.wait_for_running_build(background, pending, true) {
-            return Ok(Some(start));
+        plan: Option<&str>,
+    ) -> Result<PlayEntry, PlayActionError> {
+        if let Some(start) = self.wait_for_running_build(background, pending, true, plan) {
+            return Ok(PlayEntry::Building(start));
         }
         let mut start = {
             let mut session = self.session.borrow_mut();
@@ -171,76 +179,86 @@ impl PlayPresentation {
                 background.start_script_build(&mut session, pending.scripts, true)
             } else {
                 drop(session);
-                self.apply(surface, PlayAction::Enter)?;
-                return Ok(None);
+                return self.enter_plan(surface, plan).map(PlayEntry::Entered);
             }
         };
-        if start.worker_started {
-            self.build_entry.set(BuildEntry::Waiting);
-        }
         if !start.worker_started && start.result.is_success() {
             // Packages can change while the rebuild prompt is open. A successful
             // empty build still completes the user's request to enter Play.
-            self.apply(surface, PlayAction::Enter)?;
-        } else {
+            return self.enter_plan(surface, plan).map(PlayEntry::Entered);
+        }
+        let entry = if start.worker_started {
+            *self.build_entry.borrow_mut() = BuildEntry::Waiting {
+                plan: plan.map(str::to_owned),
+            };
             let label = match (pending.native_plugins.any(), pending.scripts.any()) {
                 (true, true) => "Build Plugins and Build Scripts",
                 (true, false) => "Build Plugins",
                 _ => "Build Scripts",
             };
-            let entry = if start.worker_started {
-                acacia_editor::state::ConsoleEntry::info(
-                    format!("Play needs an up-to-date build; running {label} first."),
-                    "play",
-                )
-            } else {
-                acacia_editor::state::ConsoleEntry::error(
-                    format!("Play needs an up-to-date build. {}", start.result.message),
-                    "play",
-                )
-            };
-            self.session.borrow_mut().push_console_entry(entry);
-            start
-                .result
-                .extend_refresh([acacia_editor::session::EditorRefreshHint::Console]);
-        }
-        Ok(Some(start))
+            acacia_editor::state::ConsoleEntry::info(
+                format!("Play needs an up-to-date build; running {label} first."),
+                "play",
+            )
+        } else {
+            acacia_editor::state::ConsoleEntry::error(
+                format!("Play needs an up-to-date build. {}", start.result.message),
+                "play",
+            )
+        };
+        self.session.borrow_mut().push_console_entry(entry);
+        start
+            .result
+            .extend_refresh([acacia_editor::session::EditorRefreshHint::Console]);
+        Ok(PlayEntry::Building(start))
     }
 
-    /// The roles to build after Play refused a game over the missing native
-    /// build of `refused`: that one, and each other the chosen plan starts
-    /// whose native build is missing. This looks at the builds as they are,
+    /// The builds that a game of `plan`, or of the chosen one, cannot start
+    /// without and the project lacks. This looks at the builds as they are,
     /// since a build or another plan can follow the check before a start.
-    pub(crate) fn roles_to_recover(&self, refused: RuntimeRole) -> BuildRoles {
-        let refused = BuildRoles::from(refused);
-        let others = self.play_roles().without(refused);
-        let session = self.session.borrow();
-        refused.with(missing_native_plugins(
-            std::path::Path::new(session.project_path()),
-            others,
-        ))
+    pub(crate) fn missing_builds(&self, plan: Option<&str>) -> PendingPlayBuilds {
+        let roles = self.play_roles(plan);
+        check_play_builds(std::path::Path::new(self.session.borrow().project_path()), roles).missing()
     }
 
-    /// Recover an unbuilt native plugin or program through one build job of
-    /// every role that lacks its own. Managed script rebuilds remain an
-    /// explicit choice in the rebuild prompt.
-    pub fn enter_or_build_native_plugins(
+    /// Enter with `plan` or the chosen one, once whatever its games lack is
+    /// built. A build that is only older than its sources plays as it is.
+    ///
+    /// A plan of both roles is looked at before it starts, because a game of it
+    /// can wait for what another one publishes, and one refused that late ends
+    /// Play instead of starting a build.
+    pub fn enter_or_build(
         &self,
         background: &BackgroundWorkCoordinator,
         surface: Option<RenderBufferMetrics>,
-    ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
-        let error = match self.apply(surface, PlayAction::Enter) {
-            Ok(_) => return Ok(None),
+        plan: Option<&str>,
+    ) -> Result<PlayEntry, PlayActionError> {
+        let can_enter = self.session.borrow().play_session_state().can_enter();
+        if can_enter && self.play_roles(plan) == BuildRoles::BOTH {
+            let missing = self.missing_builds(plan);
+            if missing.any() {
+                return self.build_then_play(background, missing, surface, plan);
+            }
+        }
+        self.enter_or_recover(background, surface, plan)
+    }
+
+    /// Enter with `plan` or the chosen one, and answer a refusal over a missing
+    /// build by making every build the games of the plan lack.
+    fn enter_or_recover(
+        &self,
+        background: &BackgroundWorkCoordinator,
+        surface: Option<RenderBufferMetrics>,
+        plan: Option<&str>,
+    ) -> Result<PlayEntry, PlayActionError> {
+        let error = match self.enter_plan(surface, plan) {
+            Ok(result) => return Ok(PlayEntry::Entered(result)),
             Err(error) => error,
         };
-        let Some(role) = crate::play_runtime::missing_build_role(error.play_error()) else {
+        let Some(refused) = crate::play_runtime::missing_build(error.play_error()) else {
             return Err(error);
         };
-        let pending = PendingPlayBuilds {
-            native_plugins: self.roles_to_recover(role),
-            scripts: BuildRoles::default(),
-        };
-        self.build_then_play(background, pending, surface)
+        self.build_then_play(background, refused.with(self.missing_builds(plan)), surface, plan)
     }
 
     pub fn game_view_size(&self) -> acacia_editor::presentation::GameViewSize {
@@ -275,9 +293,8 @@ impl PlayPresentation {
     }
 
     /// Apply one play action, reporting a failure as the play error behind it.
-    /// Enter is the reason the error is not a message: the play flow answers a
-    /// refusal over an unbuilt native plugin by building it, and it recognizes
-    /// that refusal by its variant.
+    /// Enter builds nothing here, as [`enter_or_build`](Self::enter_or_build)
+    /// does.
     pub fn apply(
         &self,
         surface: Option<RenderBufferMetrics>,

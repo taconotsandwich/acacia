@@ -333,7 +333,6 @@ crates/acacia-editor-host/src/tests/managed_editor/declaration_differential/wind
 crates/acacia-editor-host/src/tests/managed_editor/declaration_differential/windows.rs	-	2
 crates/acacia-editor-host/src/tests/managed_editor/window_state_store.rs	-	2
 crates/acacia-editor-host/src/tests/play_builds.rs	-	2
-crates/acacia-editor-host/src/tests/play_runtime.rs	-	1
 crates/acacia-editor-host/src/tests/startup.rs	-	2
 crates/acacia-editor-host/src/tests/viewport_input/tool_fixture.cs	-	1
 crates/acacia-editor-host/src/tests/viewport_world/canonicalize/mod.rs	-	1
@@ -371,7 +370,6 @@ crates/acacia-editor-rs/src/tests/processors.rs	-	2
 crates/acacia-editor-rs/src/tests/tools.rs	-	1
 crates/acacia-editor-rs/src/window/lifecycle.rs	-	1
 crates/acacia-editor-rs/src/window/transport.rs	-	2
-crates/acacia-editor-runtime/src/enter.rs	-	1
 crates/acacia-editor-runtime/src/script_reload.rs	-	1
 crates/acacia-editor-runtime/src/testing/adapter.rs	-	1
 crates/acacia-editor-runtime/src/tests/enter_hydration.rs	-	1

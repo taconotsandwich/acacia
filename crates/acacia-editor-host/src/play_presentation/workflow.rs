@@ -8,6 +8,25 @@ pub enum PlayBuildProgress {
     Started(Option<ScriptBuildStart>),
 }
 
+/// How a request to enter Play went on.
+pub enum PlayEntry {
+    /// Play runs.
+    Entered(EditorCommandResult),
+    /// Play starts once this build is done. A build that could not start has
+    /// failed, and then Play does not.
+    Building(ScriptBuildStart),
+}
+
+impl PlayEntry {
+    /// The build that comes first, or `None` where Play runs.
+    pub fn into_build(self) -> Option<ScriptBuildStart> {
+        match self {
+            Self::Entered(_) => None,
+            Self::Building(start) => Some(start),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum RebuildDecision {
     Build,
@@ -29,14 +48,14 @@ impl PlayPresentation {
                 if let Some(progress) = self.settle_checked_build(check.pending())? {
                     return Ok(progress);
                 }
-                if let Some(start) = self.wait_for_running_build(background, check.pending(), false) {
+                if let Some(start) = self.wait_for_running_build(background, check.pending(), false, None) {
                     return Ok(PlayBuildProgress::Started(Some(start)));
                 }
                 if let Some(prompt) = check.prompt() {
                     return Ok(PlayBuildProgress::Prompt(prompt));
                 }
-                self.enter_or_build_native_plugins(background, surface)
-                    .map(PlayBuildProgress::Started)
+                self.enter_or_recover(background, surface, None)
+                    .map(|entry| PlayBuildProgress::Started(entry.into_build()))
             }
         }
     }
@@ -54,25 +73,28 @@ impl PlayPresentation {
         let Some(pending) = self.take_pending_builds() else {
             return Ok(None);
         };
-        match decision {
-            RebuildDecision::Build => self.build_then_play(background, pending, surface),
-            RebuildDecision::PlayAnyway => self.enter_or_build_native_plugins(background, surface),
+        let entry = match decision {
+            RebuildDecision::Build => self.build_then_play(background, pending, surface, None),
+            RebuildDecision::PlayAnyway => self.enter_or_build(background, surface, None),
             RebuildDecision::Cancel => unreachable!(),
-        }
+        };
+        entry.map(PlayEntry::into_build)
     }
 
     pub fn complete_build_update(&self, update: &mut crate::builds::BuildUpdate, surface: Option<RenderBufferMetrics>) {
         if std::mem::take(&mut update.play_build_failed) {
             self.cancel_build_check();
-            self.build_entry.set(BuildEntry::Idle);
+            self.build_entry.take();
         }
         if !std::mem::take(&mut update.enter_play) {
             return;
         }
-        if self.build_entry.replace(BuildEntry::Idle) == BuildEntry::Cancelled {
-            return;
-        }
-        if let Err(error) = self.enter(surface) {
+        let plan = match self.build_entry.take() {
+            BuildEntry::Cancelled => return,
+            BuildEntry::Waiting { plan } => plan,
+            BuildEntry::Idle => None,
+        };
+        if let Err(error) = self.enter_plan(surface, plan.as_deref()) {
             self.report_error(&error.to_string());
             if !update
                 .refresh_hints
@@ -90,11 +112,14 @@ impl PlayPresentation {
         background: &BackgroundWorkCoordinator,
         pending: PendingPlayBuilds,
         decided: bool,
+        plan: Option<&str>,
     ) -> Option<ScriptBuildStart> {
         let mut start = background.reuse_play_build(&self.session.borrow(), pending, decided)?;
         self.build_gate.borrow_mut().cancel();
         self.checked_build.set(CheckedBuild::Idle);
-        self.build_entry.set(BuildEntry::Waiting);
+        *self.build_entry.borrow_mut() = BuildEntry::Waiting {
+            plan: plan.map(str::to_owned),
+        };
         self.session
             .borrow_mut()
             .push_console_entry(acacia_editor::state::ConsoleEntry::info(&start.result.message, "play"));

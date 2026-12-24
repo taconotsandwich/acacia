@@ -247,10 +247,13 @@ impl EditorSession {
         self.enter_games(games.map_err(refused)?)
     }
 
-    /// The role of each game the chosen plan starts, whose builds Play needs.
-    /// It fails when Play cannot start the plan.
-    pub fn chosen_play_roles(&self) -> Result<Vec<RuntimeRole>, SessionPlanError> {
-        let (plan, _) = self.chosen_plan()?;
+    /// The role of each game that `plan`, or the chosen one, starts, whose
+    /// builds Play needs. It fails when Play cannot start the plan.
+    pub fn play_roles(&self, plan: Option<&str>) -> Result<Vec<RuntimeRole>, SessionPlanError> {
+        let plan = match plan {
+            Some(plan) => self.plan_named(plan)?,
+            None => self.chosen_plan()?.0,
+        };
         let resolved = self.resolve_plan(&plan)?;
         Ok(resolved.instances().iter().map(ResolvedInstance::role).collect())
     }

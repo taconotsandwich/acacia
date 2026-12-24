@@ -221,8 +221,8 @@ fn a_play_that_still_waits_does_not_hold_back_the_servers_half() {
         scripts: BuildRoles::BOTH,
         ..Default::default()
     };
-    let waits = f.play.build_then_play(&f.background, pending, None).unwrap();
-    assert!(!waits.unwrap().worker_started);
+    let waits = f.play.build_then_play(&f.background, pending, None, None).unwrap();
+    assert!(!waits.into_build().unwrap().worker_started);
     f.play.enter(None).unwrap();
     f.finish();
     assert_eq!(

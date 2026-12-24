@@ -14,12 +14,17 @@ fn compiling() -> Fixture {
     f
 }
 
-fn mark_fresh(f: &Fixture) {
-    let output = f.temp.path().join("builds/editor/debug/scripts-native");
+/// Leave what a build of the scripts for `role` leaves.
+pub(super) fn mark_fresh(f: &Fixture, role: acacia_asset::RuntimeRole) {
+    let output = if role.is_server() {
+        acacia_paths::editor_server_scripts_native_dir(f.temp.path())
+    } else {
+        acacia_paths::editor_scripts_native_dir(f.temp.path())
+    };
     std::fs::create_dir_all(&output).unwrap();
     std::fs::write(output.join("behavior_manifest.json"), "{}").unwrap();
     assert_eq!(
-        acacia_editor::project::script_build_state(f.temp.path(), acacia_asset::RuntimeRole::Client),
+        acacia_editor::project::script_build_state(f.temp.path(), role),
         acacia_editor::project::ScriptBuildState::Fresh,
     );
 }
@@ -178,6 +183,7 @@ fn rebuild_refusal_joins_complete_sentences_naturally() {
                 native_plugins: BuildRoles::default(),
             },
             None,
+            None,
         )
         .unwrap();
     assert_eq!(
@@ -234,7 +240,8 @@ fn play_waits_for_a_player_build_then_builds_what_it_needs() {
             scripts: BuildRoles::CLIENT,
             native_plugins: BuildRoles::default(),
         };
-        let waited = f.play.build_then_play(&f.background, pending, None).unwrap().unwrap();
+        let waited = f.play.build_then_play(&f.background, pending, None, None).unwrap();
+        let waited = waited.into_build().unwrap();
         assert!(waited.result.is_success(), "{}", waited.result.message);
         assert_eq!(waited.job_id, Some(player));
         assert_eq!(f.builds(), 0);
@@ -310,7 +317,7 @@ fn a_build_that_settles_before_the_play_check_returns_is_not_rebuilt() {
         }
         f.finish();
         if outcome == "success" {
-            mark_fresh(&f);
+            mark_fresh(&f, acacia_asset::RuntimeRole::Client);
         }
         let progress = advance(&f);
         if outcome == "success" {
@@ -340,7 +347,7 @@ fn play_again_during_the_build_check_cancels_the_pending_request() {
         f.play.wait_for_build_check();
         if refreshing {
             f.finish();
-            mark_fresh(&f);
+            mark_fresh(&f, acacia_asset::RuntimeRole::Client);
             assert!(matches!(
                 f.play.advance_build_check(&f.background, None).unwrap(),
                 PlayBuildProgress::Waiting

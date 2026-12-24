@@ -396,6 +396,19 @@ pub enum PlayError {
         role: RuntimeRole,
         reason: String,
     },
+    /// The world holds C# scripts, and no build of them for the game's role is
+    /// there. A host recovers by building the scripts of that role.
+    #[error(
+        "world contains authored scripts but compiled scripts are not available for the {} at {}; \
+         run Build Scripts before entering play",
+        .role.as_str(),
+        .scripts_dir.display()
+    )]
+    ScriptsNotBuilt {
+        role: RuntimeRole,
+        /// Where a build of them would be.
+        scripts_dir: PathBuf,
+    },
     /// The program that answered `enter` plays the other role.
     #[error("the game to start is a {}, and the Play program is a {}'s", .game.as_str(), .program.as_str())]
     WrongRole { game: RuntimeRole, program: RuntimeRole },

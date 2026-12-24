@@ -42,6 +42,7 @@ route_group! {
         notes: [
             "Starts each game of the plan in the world it names, or else in the current world document.",
             "A game that refers to what another one publishes starts once it is published.",
+            "A build that a game cannot start without is made first, as a job; Play starts after it.",
         ],
     }
     EDITOR_SESSION_APPLICATION_PAUSE_PLAY_MODE => EditorApplicationPausePlayMode {

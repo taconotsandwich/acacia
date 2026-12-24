@@ -230,15 +230,16 @@ enabled = []
         native_plugins: BuildRoles::default(),
         scripts: BuildRoles::CLIENT,
     };
-    let start = play.build_then_play(&background, pending, None).unwrap().unwrap();
-    assert!(start.result.is_success());
-    assert!(!start.worker_started);
+    let entry = play.build_then_play(&background, pending, None, None).unwrap();
+    assert!(matches!(entry, PlayEntry::Entered(result) if result.is_success()));
     assert!(play.status().backend_active);
     assert!(play.dock().borrow().is_game_view_visible());
     play.exit().unwrap();
     background.shutdown();
-    let start = play.build_then_play(&background, pending, None).unwrap().unwrap();
+    let entry = play.build_then_play(&background, pending, None, None).unwrap();
+    let start = entry.into_build().expect("Play did not start");
     assert!(!start.result.is_success());
+    assert!(!start.worker_started);
     assert!(!play.status().backend_active);
     assert!(
         start
@@ -326,14 +327,24 @@ fn the_route_that_enters_play_starts_the_plan_it_names() {
         ..
     } = ArenaProject::playing_through(Backend::default());
     let play = controller_of(session, &Rc::default());
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let background = BackgroundWorkCoordinator::new(
+        logs,
+        Some(Box::new(TestWorldView::new(1, 1))),
+        &play.session.borrow(),
+        Rc::new(crate::project_window::ProjectWindowCoordinator::from_installed_cli()),
+    );
     let enter = |request: EditorHostRequest| {
-        crate::live_routes::dispatch_play_application_route(
+        let outcome = crate::live_routes::dispatch_play_application_route(
             &play,
+            &background,
             None,
             ApplicationRoute::EditorApplicationEnterPlayMode,
             &request,
         )
-        .unwrap()
+        .unwrap();
+        assert_eq!(outcome.work, None, "there is nothing to build");
+        outcome.response
     };
     let request = || EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE);
 

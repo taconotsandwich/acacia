@@ -204,7 +204,10 @@ pub static ROUTES: &[RouteSpec] = &[
         }],
         result: "object visible play state",
         refresh: &[RefreshTarget::GameView, RefreshTarget::PlayState],
-        notes: &["This route controls the same runtime instance shown by the shell."],
+        notes: &[
+            "This route controls the same runtime instance shown by the shell.",
+            "With enter, a build that a game cannot start without is made first, as a job; Play starts after it.",
+        ],
         route: Route::Live(LiveRoute::GameViewPlay),
     },
     RouteSpec {
