@@ -10,6 +10,9 @@ Package: `acacia-window`. Zone: runtime.
 - Exports window creation, listing, getters, setters and close requests.
   Each runs the `acacia_window::engine` read or write that a Rust
   script's `Window` runs; nothing here touches a native window.
+- Exports clipboard reads and writes as operations behind handles: each
+  keeps the `acacia_core::Task` the engine returns until C# takes its
+  result.
 
 ## Layout
 
@@ -18,6 +21,8 @@ Package: `acacia-window`. Zone: runtime.
 | `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `write_window_command` and `with_window_state_by_id` over the engine's `write_window` and `read_window_state`, `window_error_status`, `ensure_window_resources`, `u8` encodings |
 | `lifecycle` | `acacia_window_create`, `acacia_window_exists`, `acacia_window_primary_id`, `acacia_window_count`, `acacia_window_get_ids` |
 | `properties` | Per-window getters and setters: size, minimum size, position, maximize, dropped files, title, mode, scale, focus, present mode, theme, cursor, attention, close |
+| `clipboard` | `acacia_window_read_clipboard_text_async_by_id` and `acacia_window_write_clipboard_text_async_by_id`, which begin an exchange, and `acacia_window_clipboard_async_is_complete`, `_take` and `_dispose` over the handle table |
+| `test_fixtures` | With `test-fixtures`: `acacia_test_window_backend_install` and `acacia_test_window_backend_serve_clipboard`, a stand-in backend that answers the queued clipboard commands from a clipboard of its own |
 | `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`), written by `acacia-bindgen` from `crates/acacia-bindgen/api/window.toml` |
 
 ## Key types
@@ -45,6 +50,18 @@ Package: `acacia-window`. Zone: runtime.
 7. A title or size is judged with the engine's `*_values` checks before
    the world is read, so a bad one returns `InvalidArgument` even with no
    world bound.
+8. A clipboard exchange begins only in a world a window backend serves:
+   unlike a write, it gives the world no resources, because a request in
+   a world without `WindowInputFrames` would never be answered. One that
+   cannot begin returns handle 0 with the last error set.
+9. Clipboard handles live in a `SyncHandleTable`. An id carries its
+   slot's generation and is unique in that table only, so a stale or
+   twice released handle returns `InvalidHandle`, even after a new
+   exchange has taken its slot. A take releases the handle once the text
+   fits the buffer or the exchange failed; C# disposes a handle it stops
+   waiting on. A failed exchange returns `NotReady`, or `InvalidHandle`
+   for a closed window; a take of a pending one returns `InvalidArgument`
+   and keeps it.
 
 ## Dependencies
 
@@ -52,13 +69,23 @@ Package: `acacia-window`. Zone: runtime.
   `acacia-ecs`, `acacia-app`, `acacia-core`. Dependents:
   `acacia-runtime`, and `acacia-input-ffi` with its `window` feature.
 
+## Features
+
+- `test-fixtures`: the `acacia_test_window_*` exports the managed test
+  suite calls. Off in shipped builds; turned on by `test-fixtures` of
+  `acacia-runtime`.
+
 ## Testing
 
 - `src/tests/window/`, calling the exports against a test world. Steps:
   `breadth.acacia-window-ffi`, `fast.bindgen-consistency`.
+- `dotnet/Acacia/Engine/Tests/WindowClipboardNativeTests.cs` awaits the
+  clipboard exchanges against the fixture backend, in
+  `fast.dotnet-engine-tests`.
 
 ## Entry points
 
-- The C exports, called from `dotnet/Acacia/Engine/Window/Window.cs` and kept
+- The C exports, called from `dotnet/Acacia/Engine/Window/Window.cs` and
+  `Window.Clipboard.cs` and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`;
   `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

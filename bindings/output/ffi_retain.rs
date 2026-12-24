@@ -4091,6 +4091,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-water")]
         fn acacia_water_surface_set();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_clipboard_async_dispose();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_clipboard_async_is_complete();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_clipboard_async_take();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_count();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_create();
@@ -4141,6 +4147,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_primary_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_read_clipboard_text_async_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_request_attention_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_request_close_by_id();
@@ -4166,6 +4174,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_set_theme_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_title_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_write_clipboard_text_async_by_id();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_get();
         #[cfg(feature = "dimension-2d")]
@@ -8369,6 +8379,12 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-water")]
     black_box(acacia_water_surface_set as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_clipboard_async_dispose as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_clipboard_async_is_complete as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_clipboard_async_take as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_count as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_create as *const () as usize);
@@ -8419,6 +8435,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_primary_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_read_clipboard_text_async_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_request_attention_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_request_close_by_id as *const () as usize);
@@ -8444,6 +8462,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_set_theme_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_title_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_write_clipboard_text_async_by_id as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_get as *const () as usize);
     #[cfg(feature = "dimension-2d")]
