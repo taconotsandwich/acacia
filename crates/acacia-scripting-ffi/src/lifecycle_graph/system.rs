@@ -70,9 +70,10 @@ impl System for ManagedDeclaredSystem {
         if entries.is_empty() {
             return;
         }
+        let time = frame.time();
         let dispatch = catch_unwind(AssertUnwindSafe(|| {
             world_ptr::with_world_access_blocked(|| {
-                with_script_time_snapshot(frame.time(), || {
+                with_script_time_snapshot(time, || {
                     self.packet.dispatch(
                         callback,
                         frame.storage_epoch(),
@@ -85,8 +86,8 @@ impl System for ManagedDeclaredSystem {
             .expect("declared lifecycle phase could not block direct world access")
         }));
         match dispatch {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => {
+            Ok((Ok(()), left)) => frame.record_clock_sets(time, left),
+            Ok((Err(error), _)) => {
                 frame.cancel();
                 panic!("{error}");
             }

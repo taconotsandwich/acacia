@@ -136,9 +136,13 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
             frame_count: 80,
             fixed_tick_count: 40,
             fixed_elapsed: 10.0,
+            scale: 0.5,
+            paused: true,
         };
         acacia_script_time::time::with_script_time_snapshot(snapshot, || {
             crate::ffi::world_ptr::with_world_access_blocked(|| {
+                assert_eq!(acacia_time_get_scale(), 0.5);
+                assert!(acacia_time_get_paused());
                 assert_eq!(acacia_time_get_frame_count(), 80);
                 assert_eq!(acacia_time_get_fixed_tick_count(), 40);
                 assert_eq!(acacia_time_get_fixed_elapsed(), 10.0);
@@ -159,6 +163,40 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
         });
         assert_eq!(acacia_time_get_frame_count(), 0);
         assert_eq!(acacia_time_get_fixed_tick_count(), 0);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_declared_callback_sets_the_scale_and_pause_of_its_snapshot_and_reads_them_back() {
+    let mut world = World::new();
+    world.insert_resource(acacia_app::Time::default());
+    enter_world(&mut world, |_| {
+        let given = TimeSnapshot {
+            frame_count: 9,
+            ..Default::default()
+        };
+        let ((), left) = acacia_script_time::time::with_script_time_snapshot(given, || {
+            crate::ffi::world_ptr::with_world_access_blocked(|| {
+                assert_eq!(acacia_time_set_scale(0.5), StatusCode::Ok);
+                assert_eq!(acacia_time_set_paused(FfiBool::TRUE), StatusCode::Ok);
+                assert_eq!(acacia_time_get_scale(), 0.5);
+                assert!(acacia_time_get_paused());
+                assert_eq!(acacia_time_set_scale(-1.0), StatusCode::InvalidArgument);
+                assert_eq!(acacia_time_get_scale(), 0.5, "a refused scale changes nothing");
+            })
+            .unwrap();
+        });
+        assert_eq!(
+            left,
+            TimeSnapshot {
+                scale: 0.5,
+                paused: true,
+                ..given
+            }
+        );
+        assert_eq!(acacia_time_get_scale(), 1.0, "the set waits for its phase to apply it");
+        assert!(!acacia_time_get_paused());
     })
     .expect("no world is bound");
 }

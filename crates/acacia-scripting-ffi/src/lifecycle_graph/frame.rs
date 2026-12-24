@@ -1,6 +1,6 @@
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_app::Time;
 use acacia_ecs::{Phase, Resource, World};
@@ -59,12 +59,21 @@ impl ManagedLifecycleStage {
     }
 }
 
+/// The `"game"` clock scale and pause a phase's declared callbacks set, which
+/// the phase applies to `Time` when it finishes.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct ClockSets {
+    pub(crate) scale: Option<f32>,
+    pub(crate) paused: Option<bool>,
+}
+
 #[derive(Default)]
 pub(crate) struct ManagedLifecycleFrame {
     callback: Option<ManagedScriptDispatchPacketFn>,
     storage_epoch: AtomicU64,
     delta_seconds: f32,
     time: TimeSnapshot,
+    clock_sets: Mutex<ClockSets>,
     entries: HashMap<(ManagedLifecycleStage, ScriptTypeId), Arc<[DispatchPhaseEntry]>>,
     started: Vec<DispatchAttachmentKey>,
     cancelled: AtomicBool,
@@ -83,8 +92,39 @@ impl ManagedLifecycleFrame {
         self.storage_epoch.store(storage_epoch, Ordering::Release);
     }
 
+    /// The phase's snapshot, with the scale and pause its callbacks set so far.
     pub(crate) fn time(&self) -> TimeSnapshot {
-        self.time
+        let sets = *self.clock_sets.lock().unwrap_or_else(PoisonError::into_inner);
+        TimeSnapshot {
+            scale: sets.scale.unwrap_or(self.time.scale),
+            paused: sets.paused.unwrap_or(self.time.paused),
+            ..self.time
+        }
+    }
+
+    /// Records the scale and pause a callback changed from `given` to `left`.
+    /// Of two callbacks that set the same one, the later wins.
+    pub(crate) fn record_clock_sets(&self, given: TimeSnapshot, left: TimeSnapshot) {
+        let scale = (left.scale.to_bits() != given.scale.to_bits()).then_some(left.scale);
+        let paused = (left.paused != given.paused).then_some(left.paused);
+        if scale.is_none() && paused.is_none() {
+            return;
+        }
+        let mut sets = self.clock_sets.lock().unwrap_or_else(PoisonError::into_inner);
+        sets.scale = scale.or(sets.scale);
+        sets.paused = paused.or(sets.paused);
+    }
+
+    /// Puts `Time`'s scale and pause into the phase's snapshot, once a
+    /// world-exclusive callback with no sets left pending may have changed them.
+    pub(crate) fn set_clock(&mut self, scale: f32, paused: bool) {
+        self.time.scale = scale;
+        self.time.paused = paused;
+    }
+
+    /// Takes the sets recorded since the phase began or was last applied.
+    pub(crate) fn take_clock_sets(&self) -> ClockSets {
+        core::mem::take(&mut *self.clock_sets.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     pub(crate) fn delta_seconds(&self) -> f32 {
@@ -123,6 +163,7 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
     frame.entries.clear();
     frame.started.clear();
     frame.cancelled.store(false, Ordering::Release);
+    frame.take_clock_sets();
     frame.time = TimeSnapshot::from_time(&world.resource::<Time>());
     frame.delta_seconds = match phase {
         Phase::Update | Phase::LateUpdate => frame.time.delta_time,
