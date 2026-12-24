@@ -337,9 +337,7 @@ impl StreamSet {
         self.advance_cost_window(window);
         let io = IOMeasure::start();
         let stopwatch = start();
-        let had_work = !self.pending_open_cost.is_zero()
-            || self.pending_open_io.calls != 0
-            || self.slots.iter().any(Option::is_some);
+        let had_work = !self.pending_open_cost.is_zero() || self.pending_open_io.calls != 0 || self.has_open_stream();
         let initial_budget = budget_frames;
         for offset in 0..self.slots.len() {
             let index = (self.next + offset) % self.slots.len();
@@ -392,9 +390,15 @@ impl StreamSet {
         self.publish_buffer_status();
     }
 
+    /// Whether a slot still holds a stream, one whose reader is gone among
+    /// them until the next round frees it.
+    pub(crate) fn has_open_stream(&self) -> bool {
+        self.slots.iter().any(Option::is_some)
+    }
+
     #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
     pub fn is_empty(&self) -> bool {
-        self.slots.iter().all(Option::is_none)
+        !self.has_open_stream()
     }
 }
 

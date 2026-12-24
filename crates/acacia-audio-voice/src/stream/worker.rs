@@ -227,10 +227,6 @@ impl StreamDriver {
             producer,
             permit,
         })?;
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(thread) = self.thread.lock().expect("audio stream worker").as_ref() {
-            thread.thread().unpark();
-        }
         Ok((consumer, release_consumer))
     }
 
@@ -252,18 +248,29 @@ impl StreamDriver {
     }
     pub fn enqueue(&self, request: StreamRequest) -> Result<(), AudioError> {
         let mut request = request.prepare()?;
-        // The receiver is shared with manual rendering and outlives worker
-        // shutdown. Admission must serialize with the final queue drain.
-        let state = self.shared.state.lock().expect("audio stream admission");
-        if self.shared.stopped.load(Ordering::Acquire) {
-            return Err(AudioError::CommandQueueFull);
+        {
+            // The receiver is shared with manual rendering and outlives worker
+            // shutdown. Admission must serialize with the final queue drain.
+            let state = self.shared.state.lock().expect("audio stream admission");
+            if self.shared.stopped.load(Ordering::Acquire) {
+                return Err(AudioError::CommandQueueFull);
+            }
+            // Preparation can race a global policy change. Apply the latest policy
+            // before enqueueing; these consumers have not been handed to playback.
+            if let Some(buffers) = state.buffers {
+                request.configure(buffers)?;
+            }
+            self.sender
+                .try_send(request)
+                .map_err(|_| AudioError::CommandQueueFull)?;
         }
-        // Preparation can race a global policy change. Apply the latest policy
-        // before enqueueing; these consumers have not been handed to playback.
-        if let Some(buffers) = state.buffers {
-            request.configure(buffers)?;
+        // The worker may be in its idle wait, so each admitted request wakes
+        // it, after the admission lock it will take is released.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(thread) = self.thread.lock().expect("audio stream worker").as_ref() {
+            thread.thread().unpark();
         }
-        self.sender.try_send(request).map_err(|_| AudioError::CommandQueueFull)
+        Ok(())
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -294,12 +301,22 @@ impl Drop for StreamDriver {
     }
 }
 
+/// How long the worker leaves its open streams before it looks at them again.
+/// A reader drains a ring without telling the worker.
+#[cfg(not(target_arch = "wasm32"))]
+const REFILL_WAIT: std::time::Duration = std::time::Duration::from_millis(2);
+
+/// How long the worker sleeps with no stream open. A request wakes it at
+/// once; the wait bounds how long a reclaimed object lies in the queue while
+/// no renderer drains it.
+#[cfg(not(target_arch = "wasm32"))]
+const IDLE_WAIT: std::time::Duration = std::time::Duration::from_millis(100);
+
 #[cfg(not(target_arch = "wasm32"))]
 fn run(shared: Arc<SharedDriver>) {
-    use std::time::Duration;
     while !shared.stopped.load(Ordering::Acquire) {
         if shared.pump(false) == 0 {
-            std::thread::park_timeout(Duration::from_millis(2));
+            std::thread::park_timeout(shared.wait_after_empty_round());
         }
     }
     shared.clear();
@@ -315,6 +332,16 @@ impl SharedDriver {
         state.set.pump_round(manual)
     }
 
+    /// How long the worker waits after a round that decoded nothing.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn wait_after_empty_round(&self) -> std::time::Duration {
+        if self.state.lock().expect("audio decoder owner").set.has_open_stream() {
+            REFILL_WAIT
+        } else {
+            IDLE_WAIT
+        }
+    }
+
     fn clear(&self) {
         let mut state = self.state.lock().expect("audio decoder shutdown");
         while state.receiver.try_recv().is_ok() {}
@@ -322,3 +349,7 @@ impl SharedDriver {
         state.reclaim_rx.drain();
     }
 }
+
+#[cfg(all(test, feature = "wav", not(target_arch = "wasm32")))]
+#[path = "../tests/stream/worker.rs"]
+mod tests;
