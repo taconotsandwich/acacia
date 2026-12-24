@@ -31,7 +31,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `sprite_asset`, `loader`, `atlas_loader`, `units`, `serde_helpers` | Asset types and loaders; the data surface |
+| `sprite_asset`, `loader`, `atlas_loader`, `units`, `serde_helpers` | Asset types and loaders; the data surface, with a stand-in that loads an atlas's texture without pixels in a world without presentation |
 | `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D`, screen and world conversions, `ExclusiveCamera2D`, `Render2DView` |
 | `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `parallax`, `visibility` | `SpriteRenderer`, sort markers and `sprite_sort_key`, parallax, `VisibilityBitset2D` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
