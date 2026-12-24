@@ -806,3 +806,103 @@ fn physics_constraint_covers_rotate_scale_x_shear_x_limit_global_flags_and_mix()
     // mix_global = true uses authored data.mix (0.8 * 0.05 = 0.04) instead of override mix (0.2).
     assert!((pose_gm.bone_world_affine(1).unwrap().translation.x - 0.04).abs() < 1e-4);
 }
+
+#[test]
+fn path_constraint_40_bone_chain_evaluates_each_bone_a_fixed_number_of_times() {
+    let mut bones = Vec::with_capacity(41);
+    bones.push(BoneData2D {
+        name: "root".to_owned(),
+        parent: None,
+        length: 0.0,
+        setup: BonePose2D::IDENTITY,
+        inherit: BoneInheritMode::Normal,
+        skin_required: false,
+    });
+    for i in 1..=40u16 {
+        bones.push(BoneData2D {
+            name: format!("b{i}"),
+            parent: Some(i - 1),
+            length: 2.5,
+            setup: BonePose2D::new(NodePose2D::new(Vec2::new(2.5, 0.0), 0.0, Vec2::ONE), Vec2::ZERO),
+            inherit: BoneInheritMode::Normal,
+            skin_required: false,
+        });
+    }
+
+    let skel = Skeleton2D::from_stored(StoredSkeleton2D {
+        version: SKELETON2D_FORMAT_VERSION,
+        name: "tail_40".to_owned(),
+        bones,
+        slots: vec![SlotData2D {
+            name: "path_slot".to_owned(),
+            bone: 0,
+            color: Color::WHITE,
+            dark_color: None,
+            attachment: Some("guide".to_owned()),
+            blend_mode: SlotBlendMode::Normal,
+        }],
+        default_skin: StoredSkin2D {
+            version: SKELETON2D_FORMAT_VERSION,
+            name: "default".to_owned(),
+            skeleton: asset_id(60),
+            bones: vec![],
+            ik_constraints: vec![],
+            transform_constraints: vec![],
+            path_constraints: vec![],
+            physics_constraints: vec![],
+            entries: vec![StoredSkinEntry2D {
+                slot: 0,
+                name: "guide".to_owned(),
+                attachment: Attachment2D::Path(PathAttachment2D {
+                    closed: false,
+                    constant_speed: true,
+                    lengths: vec![100.0],
+                    vertices: VertexVertices2D::Local(vec![
+                        Vec2::new(-10.0, 0.0),
+                        Vec2::new(0.0, 0.0),
+                        Vec2::new(33.0, 0.0),
+                        Vec2::new(66.0, 0.0),
+                        Vec2::new(100.0, 0.0),
+                        Vec2::new(110.0, 0.0),
+                    ]),
+                }),
+            }],
+        },
+        ik_constraints: vec![],
+        transform_constraints: vec![],
+        path_constraints: vec![PathConstraintData2D {
+            name: "tail_follow".to_owned(),
+            order: 0,
+            skin_required: false,
+            bones: (1..=40u16).collect(),
+            target_slot: 0,
+            position_mode: PathPositionMode::Fixed,
+            spacing_mode: PathSpacingMode::Length,
+            rotate_mode: PathRotateMode::Tangent,
+            offset_rotation: 0.0,
+            position: 0.0,
+            spacing: 0.0,
+            mix_rotate: 1.0,
+            mix_x: 1.0,
+            mix_y: 1.0,
+        }],
+        physics_constraints: vec![],
+        named_skins: vec![],
+        named_clips: vec![],
+    })
+    .unwrap();
+
+    let mut pose = SkeletonPose2D::new(&skel);
+    let mut state = SkeletonConstraintState2D::new(&skel);
+    pose.reset_bone_eval_counts();
+    evaluate_pose_with_constraints(&skel, &mut pose, &mut state, &SkeletonConstraintContext2D::default());
+
+    let counts = pose.bone_eval_counts();
+    assert_eq!(counts[0], 1);
+    assert_eq!(counts[1], 2);
+    for (b, &count) in counts.iter().enumerate().take(41).skip(2) {
+        assert_eq!(count, 4, "bone {b} should evaluate 4 times, got {count}");
+    }
+    let last_w = pose.bone_world_affine(40).unwrap();
+    assert_vec2_close(last_w.translation, Vec2::new(97.5, 0.0), 1e-2);
+}

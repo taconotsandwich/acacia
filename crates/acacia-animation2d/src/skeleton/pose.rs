@@ -128,6 +128,8 @@ pub struct SkeletonPose2D {
     draw_order: Vec<u16>,
     flip_x: bool,
     flip_y: bool,
+    #[cfg(test)]
+    eval_counts: Vec<u32>,
 }
 
 impl SkeletonPose2D {
@@ -164,6 +166,8 @@ impl SkeletonPose2D {
             draw_order,
             flip_x: false,
             flip_y: false,
+            #[cfg(test)]
+            eval_counts: vec![0; bone_count],
         };
         instance.evaluate_bone_range(skeleton, 0, bone_count as u16);
         instance.refresh_skin_activity(skeleton, None, None);
@@ -386,6 +390,10 @@ impl SkeletonPose2D {
         if idx >= self.local_poses.len() || idx >= skeleton.bones().len() || !self.bone_active[idx] {
             return;
         }
+        #[cfg(test)]
+        {
+            self.eval_counts[idx] += 1;
+        }
         let parent_affine = skeleton.bones()[idx]
             .parent
             .and_then(|p| self.world_affines.get(usize::from(p)).copied());
@@ -396,6 +404,16 @@ impl SkeletonPose2D {
             self.flip_x,
             self.flip_y,
         );
+    }
+
+    #[cfg(test)]
+    pub(crate) fn reset_bone_eval_counts(&mut self) {
+        self.eval_counts.fill(0);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bone_eval_counts(&self) -> &[u32] {
+        &self.eval_counts
     }
 
     pub fn evaluate_bone_range(&mut self, skeleton: &Skeleton2D, start: u16, end: u16) {
