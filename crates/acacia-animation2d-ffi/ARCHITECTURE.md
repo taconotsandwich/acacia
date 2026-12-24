@@ -16,7 +16,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `playback`, `queries` | Direct playback writes (via `checked_write` and `push_world_command` with read-through overlay) and reads; `play` loads the clip through the world's `AssetServer` and inserts an `Animator2D` if the entity has none |
+| `playback`, `queries` | Direct playback writes (via `checked_write` and `push_world_command` with read-through overlay) and reads; `play` resolves the clip with `acacia_animation2d::engine::clip_handle` over the world's `AssetServer` and inserts an `Animator2D` if the entity has none |
 | `owned` | `acacia_animator2d_play_owned`, `stop_playback`, `query_playback`, `release_playback`, `release_playback_owner` |
 | `commands` | `Animation2dCommand`, the deferred form of owned playback writes, applied in `src/commands/apply.rs` |
 | `registration` | `register`: the command handler, the `Animator2D` component probe and the export table |

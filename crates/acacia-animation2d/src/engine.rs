@@ -4,7 +4,8 @@
 //! primitives used by loaders, editors, FFI bindings, and integration tests
 //! without exposing non-script types on [`crate::script`].
 
-use acacia_loader::Handle;
+use acacia_core::AssetId;
+use acacia_loader::{AssetServer, Handle};
 use acacia_render2d::sprite_asset::Sprite;
 
 use crate::clip::{ClipTiming, PlaybackDirection, SpriteAnimationClip};
@@ -61,6 +62,16 @@ pub fn clip_frame_at(clip: &SpriteAnimationClip, time: f32) -> usize {
 
 pub fn clip_timing(clip: &SpriteAnimationClip) -> ClipTiming {
     clip.timing()
+}
+
+/// The handle an animator plays clip `id` through. It is loaded through
+/// `server`, so the asset graph tracks it like every other load, or is a bare
+/// handle when the world has no server.
+pub fn clip_handle(server: Option<&AssetServer>, id: AssetId) -> Handle<SpriteAnimationClip> {
+    match server {
+        Some(server) => server.load::<SpriteAnimationClip>(id),
+        None => Handle::new(id),
+    }
 }
 
 #[cfg(feature = "render")]
@@ -194,3 +205,7 @@ pub fn apply_pause(animator: &mut Animator2D) {
 pub fn apply_resume(animator: &mut Animator2D) {
     animator.resume();
 }
+
+#[cfg(test)]
+#[path = "tests/engine.rs"]
+mod tests;

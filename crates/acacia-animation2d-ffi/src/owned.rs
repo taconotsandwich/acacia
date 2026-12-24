@@ -4,6 +4,7 @@ use acacia_core::playback::PlaybackHandle;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, IdIn, Out, required};
+use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     dispatch_component_command, no_world_status, query_owned_playback, read_world, write_world as with_world_mut,
@@ -11,7 +12,6 @@ use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, StatusCode, report};
 
-use super::playback::clip_handle;
 use crate::commands::Animation2dCommand;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
@@ -39,7 +39,7 @@ pub(crate) fn write_play_owned(
     animation: AssetId,
     options: SpritePlayOptions,
 ) {
-    let clip = clip_handle(world, animation);
+    let clip = engine::clip_handle(world.get_resource::<AssetServer>().as_deref(), animation);
     if let Some(animator) = world.get_component_mut::<Animator2D>(entity) {
         engine::animator_play_owned_as(animator, handle, clip, options);
     }
