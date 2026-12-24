@@ -57,7 +57,8 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
             acacia_sprite_renderer_set_visible(entity, FfiBool::FALSE),
             StatusCode::Ok
         );
-        assert_eq!(acacia_sprite_renderer_set_sorting_order(entity, 42), StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer_set_sort_layer(entity, 4), StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer_set_sort_order(entity, 42), StatusCode::Ok);
         let color = Color {
             r: 1.0,
             g: 0.0,
@@ -66,10 +67,12 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
         };
         assert_eq!(acacia_sprite_renderer_set_color(entity, Some(&color)), StatusCode::Ok);
         assert_eq!(acacia_sprite_renderer_get_flip_y(entity), FfiBool::TRUE);
-        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), 42);
+        assert_eq!(sort_layer_of(entity), Ok(4));
+        assert_eq!(sort_order_of(entity), Ok(42));
         assert_eq!(acacia_sprite_renderer_remove(entity), StatusCode::Ok);
         assert_eq!(acacia_sprite_renderer_get_visible(entity), FFI_ERROR_BOOL);
-        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), FFI_ERROR_I32);
+        assert_eq!(sort_layer_of(entity), Err(StatusCode::ComponentNotFound));
+        assert_eq!(sort_order_of(entity), Err(StatusCode::ComponentNotFound));
         assert_eq!(
             acacia_sprite_renderer_set_flip_x(entity, FfiBool::FALSE),
             StatusCode::ComponentNotFound
@@ -85,7 +88,8 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
         assert_eq!(acacia_sprite_renderer_get_flip_x(entity), FfiBool::FALSE);
         assert_eq!(acacia_sprite_renderer_get_flip_y(entity), FfiBool::FALSE);
         assert_eq!(acacia_sprite_renderer_get_visible(entity), FfiBool::TRUE);
-        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), 0);
+        assert_eq!(sort_layer_of(entity), Ok(0));
+        assert_eq!(sort_order_of(entity), Ok(0));
         let out = color_of(entity).expect("the re-added renderer has a colour");
         assert_eq!([out.r, out.g, out.b, out.a], [1.0; 4]);
         assert_eq!(acacia_sprite_renderer_set_color(entity, Some(&color)), StatusCode::Ok);
@@ -99,7 +103,8 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
             assert!(!renderer.flip_x());
             assert!(!renderer.flip_y());
             assert!(renderer.is_visible());
-            assert_eq!(renderer.order_in_layer(), 0);
+            assert_eq!(renderer.sort_layer(), SortLayer::new(0));
+            assert_eq!(renderer.sort_order(), SortOrder::new(0));
         });
     })
     .expect("no world is bound");

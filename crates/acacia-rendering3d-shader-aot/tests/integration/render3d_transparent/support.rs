@@ -113,7 +113,7 @@ impl TestScene {
         material: MaterialId,
         pos: Vec3,
         scale: f32,
-        sort: (u8, u16),
+        sort: (u8, i16),
         layers: u32,
     ) -> Entity {
         let entity = self.app.world.spawn();
@@ -126,8 +126,8 @@ impl TestScene {
             entity,
             MeshRenderer::default()
                 .with_material(material)
-                .with_sort_layer(sort.0)
-                .with_sort_order(sort.1)
+                .with_sort_layer(acacia_app::SortLayer::new(sort.0))
+                .with_sort_order(acacia_app::SortOrder::new(sort.1))
                 .with_casts_shadows(false),
         );
         self.app.world.add_component(entity, RenderLayers(layers));
@@ -139,7 +139,7 @@ impl TestScene {
         material: MaterialId,
         pos: Vec3,
         size: f32,
-        sort: (u8, u16),
+        sort: (u8, i16),
         layers: u32,
     ) -> Entity {
         let entity = self.app.world.spawn();
@@ -152,14 +152,14 @@ impl TestScene {
             BillboardRenderer::default()
                 .with_material(material)
                 .with_size(Vec2::splat(size))
-                .with_sort_layer(sort.0)
-                .with_sort_order(sort.1),
+                .with_sort_layer(acacia_app::SortLayer::new(sort.0))
+                .with_sort_order(acacia_app::SortOrder::new(sort.1)),
         );
         self.app.world.add_component(entity, RenderLayers(layers));
         entity
     }
 
-    pub(super) fn spawn_cube(&mut self, pos: Vec3, color: Color, sort: (u8, u16), layers: u32) -> (Entity, MaterialId) {
+    pub(super) fn spawn_cube(&mut self, pos: Vec3, color: Color, sort: (u8, i16), layers: u32) -> (Entity, MaterialId) {
         let material = self.insert_blend_material(color);
         let mesh = acacia_shader_test_support::loaded(cube_mesh());
         let entity = self.spawn_mesh_with_material(mesh, material, pos, 2.0, sort, layers);
@@ -286,7 +286,7 @@ pub(super) struct FixtureItem {
     pub entity: Entity,
     pub pos: Vec3,
     pub sort_layer: u8,
-    pub sort_order: u16,
+    pub sort_order: i16,
     pub layer_mask: u32,
     pub expected_index_count: u32,
 }

@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{Asset, Color, Rect};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, RenderLayers};
@@ -72,16 +73,35 @@ fn make_sprite(atlas_id: AssetId, tex: Option<GpuTextureId>, alpha: SpriteAlphaE
 
 #[test]
 fn encode_sort_meta_packs_every_field() {
-    let meta = encode_sort_meta(7, -3, true, SORT_MODE_ISO, true, true, true);
+    let meta = encode_sort_meta(
+        SortLayer::new(7),
+        SortOrder::new(-3),
+        true,
+        SORT_MODE_ISO,
+        true,
+        true,
+        true,
+    );
     assert_eq!(meta & 0xFF, 7);
-    assert_eq!((meta >> 8) & 0xFFFF, u32::from(acacia_render::sort_key::bias_order(-3)));
+    assert_eq!(
+        (meta >> 8) & 0xFFFF,
+        u32::from(acacia_render::sort_key::bias_order(SortOrder::new(-3)))
+    );
     assert_eq!((meta >> 24) & 1, 1);
     assert_eq!((meta >> SORT_MODE_SHIFT) & 3, SORT_MODE_ISO);
     assert_eq!((meta >> ALPHA_STRAIGHT_BIT) & 1, 1);
     assert_ne!(meta & FLAG_VISIBLE, 0);
     assert_ne!(meta & FLAG_ATLAS_READY, 0);
 
-    let clear = encode_sort_meta(0, 0, false, SORT_MODE_NONE, false, false, false);
+    let clear = encode_sort_meta(
+        SortLayer::new(0),
+        SortOrder::new(0),
+        false,
+        SORT_MODE_NONE,
+        false,
+        false,
+        false,
+    );
     assert_eq!(clear & 0xFF, 0);
     assert_eq!((clear >> 24) & 1, 0);
     assert_eq!((clear >> SORT_MODE_SHIFT) & 3, SORT_MODE_NONE);
@@ -100,7 +120,7 @@ fn sort_mode_for_matches_ysort_priority_over_iso() {
 
 #[test]
 fn encode_slice_boundary_key_unpacks_exact_u128_fields() {
-    let key = acacia_render::sort_key::encode(5, true, -12, -42.5, 0x12_3456, 0x7FFF);
+    let key = acacia_render::sort_key::encode(SortLayer::new(5), true, SortOrder::new(-12), -42.5, 0x12_3456, 0x7FFF);
     let b = encode_slice_boundary_key(key);
     assert_eq!(b[0], ((key >> 64) & 0xFFFF_FFFF) as u32);
     assert_eq!(b[1], ((key >> 32) & 0xFFFF_FFFF) as u32);
@@ -136,8 +156,8 @@ fn build_gpu_sprite_record_populates_affine_uv_flags_and_previous() {
     let atlas_ref = sprite_ref.atlas.get().unwrap();
     let entity = Entity::new(42, 3);
     let mut renderer = SpriteRenderer::new(sprite.clone())
-        .with_sort_layer(2)
-        .with_order(5)
+        .with_sort_layer(SortLayer::new(2))
+        .with_sort_order(SortOrder::new(5))
         .with_color(Color::new(1.0, 0.5, 0.25, 0.5));
     renderer.flags.set(crate::renderer::FLAG_FLIP_X, true);
     renderer.flags.set(crate::renderer::FLAG_FLIP_Y, false);

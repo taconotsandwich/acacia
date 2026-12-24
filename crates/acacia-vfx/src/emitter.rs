@@ -12,8 +12,8 @@
 //!
 //! The components derive `serde` so they can appear in node files. The authored
 //! fields (`effect`, `seed`, `seed_mode`, `max_particles`,
-//! `auto_play`, `simulation_speed`, `sorting_order`, `finished_action` and the
-//! parameter overrides) round-trip to disk; the runtime state (particles,
+//! `auto_play`, `simulation_speed`, `sort_layer`, `sort_order`,
+//! `finished_action` and the parameter overrides) round-trip to disk; the runtime state (particles,
 //! timeline, events) is skipped and rebuilt at runtime.
 //!
 //! ## Lifecycle

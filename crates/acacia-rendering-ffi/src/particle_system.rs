@@ -1,5 +1,6 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetRef, Color, Entity};
 use acacia_ffi_abi::{ArgError, IdIn, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -134,7 +135,8 @@ fn decode_authored(data: &FfiParticleSystem) -> Result<ParticleSystemAuthored, S
         effect: AssetRef::new(acacia_core::engine::asset_id_from_bytes(data.effect)),
         seed: data.seed,
         max_particles: data.max_particles,
-        sorting_order: data.sorting_order,
+        sort_layer: SortLayer::new(data.sort_layer),
+        sort_order: SortOrder::new(data.sort_order),
         simulation_speed: data.simulation_speed,
         seed_mode,
         auto_play,
@@ -147,7 +149,8 @@ fn encode_authored(fields: ParticleSystemAuthored) -> FfiParticleSystem {
         effect: *acacia_core::engine::asset_id_as_bytes(&fields.effect.id()),
         seed: fields.seed,
         max_particles: fields.max_particles,
-        sorting_order: fields.sorting_order,
+        sort_order: fields.sort_order.value(),
+        sort_layer: fields.sort_layer.index(),
         simulation_speed: fields.simulation_speed,
         seed_mode: seed_mode_code(fields.seed_mode),
         auto_play: u8::from(fields.auto_play),

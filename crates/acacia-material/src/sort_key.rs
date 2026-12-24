@@ -8,7 +8,9 @@
 ///
 /// Natural `u64` ordering produces the desired sort: higher sort_layer values
 /// sort after lower ones, then by sort_order, then a pass-specific value, and
-/// finally entity_index as a stable tiebreaker. Transparent draws carry
+/// finally entity_index as a stable tiebreaker. `sort_layer` is the
+/// renderer's `SortLayer` index and `sort_order` its `SortOrder` biased by
+/// `0x8000`, so a negative order sorts first. Transparent draws carry
 /// `sort_layer` and `sort_order` here and sort back to front by camera
 /// distance on the GPU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

@@ -1,4 +1,5 @@
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_ui_style::LengthPercentageAuto;
 
 // -----------------------------------------------------------------------
@@ -104,8 +105,8 @@ pub fn scaled_overlay_state(reference_resolution: [f32; 2]) -> (World, MountedUI
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             reference_resolution,

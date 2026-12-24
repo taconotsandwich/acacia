@@ -1,4 +1,5 @@
 use crate::test_support::events::TestEvents;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
@@ -74,7 +75,8 @@ macro_rules! planar_fixture {
             pub(crate) effect: AssetRef<ParticleEffect>,
             pub(crate) seed: u64,
             pub(crate) max_particles: u32,
-            pub(crate) sorting_order: i32,
+            pub(crate) sort_layer: SortLayer,
+            pub(crate) sort_order: SortOrder,
             clock: acacia_core::ClockId,
             parameter_overrides: ParticleParameterOverrides,
             core: EmitterCore<glam::Vec2, TestEvents>,
@@ -86,7 +88,8 @@ macro_rules! planar_fixture {
                     effect: AssetRef::nil(),
                     seed: 0,
                     max_particles: 0,
-                    sorting_order: 0,
+                    sort_layer: SortLayer::new(0),
+                    sort_order: SortOrder::new(0),
                     clock: acacia_core::ClockId::GAME,
                     parameter_overrides: ParticleParameterOverrides::default(),
                     core: EmitterCore::default(),
@@ -120,8 +123,11 @@ macro_rules! planar_fixture {
             fn set_clock(&mut self, clock: acacia_core::ClockId) {
                 self.clock = clock;
             }
-            fn sorting_order(&self) -> i32 {
-                self.sorting_order
+            fn sort_layer(&self) -> SortLayer {
+                self.sort_layer
+            }
+            fn sort_order(&self) -> SortOrder {
+                self.sort_order
             }
             fn finished_action(&self) -> ParticleFinishedAction {
                 ParticleFinishedAction::None

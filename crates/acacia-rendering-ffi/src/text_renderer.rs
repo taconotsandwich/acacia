@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color, Entity};
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -89,8 +90,8 @@ impl FfiTextRenderer {
             AssetId::from_uuid(uuid::Uuid::from_bytes(self.font_id)),
             self.font_size,
             self.color,
-            self.sort_layer,
-            self.sort_order,
+            SortLayer::new(self.sort_layer),
+            SortOrder::new(self.sort_order),
             self.visible != 0,
             self.pixels_per_unit,
             self.max_width,
@@ -122,8 +123,8 @@ pub extern "C" fn acacia_text_renderer_get(entity: FfiEntity, out_data: Out<'_, 
             font_id: *renderer.font().value().as_bytes(),
             font_size: renderer.font_size(),
             color: renderer.color(),
-            sort_layer: renderer.sort_layer(),
-            sort_order: renderer.sort_order(),
+            sort_layer: renderer.sort_layer().index(),
+            sort_order: renderer.sort_order().value(),
             visible: u8::from(renderer.visible()),
             pixels_per_unit: renderer.pixels_per_unit(),
             max_width: renderer.max_width(),

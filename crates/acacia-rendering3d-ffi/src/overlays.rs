@@ -50,7 +50,7 @@ pub struct PendingCamera3D {
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct PendingMeshRenderer {
     pub material: Option<[u8; 16]>,
-    pub sort_order: Option<u16>,
+    pub sort_order: Option<i16>,
     pub sort_layer: Option<u8>,
     pub casts_shadows: Option<u8>,
     pub global_illumination: Option<u8>,
@@ -71,7 +71,7 @@ pub struct PendingBillboardRenderer {
     pub material: [u8; 16],
     pub size_x: f32,
     pub size_y: f32,
-    pub sort_order: u16,
+    pub sort_order: i16,
     pub sort_layer: u8,
 }
 
@@ -118,7 +118,7 @@ pub fn overlay_get_mesh_filter(entity: Entity) -> Option<[u8; 16]> {
 pub fn overlay_record_mesh_renderer(
     entity: Entity,
     material: [u8; 16],
-    sort_order: u16,
+    sort_order: i16,
     sort_layer: u8,
     casts_shadows: u8,
     global_illumination: u8,

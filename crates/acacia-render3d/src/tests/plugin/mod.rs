@@ -1,5 +1,5 @@
 use super::*;
-use acacia_app::SettingsProvider;
+use acacia_app::{SettingsProvider, SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_ecs::Active;
 use acacia_ecs::transform3d::Transform3D;
@@ -100,8 +100,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         entity,
         MeshRenderer {
             material: MaterialId(material),
-            sort_layer: 2,
-            sort_order: 7,
+            sort_layer: SortLayer::new(2),
+            sort_order: SortOrder::new(7),
             casts_shadows: false,
             global_illumination: crate::GlobalIllumination::ProbeVolumes,
             lightmap_scale: 1.0,
@@ -112,8 +112,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         BillboardRenderer {
             material: MaterialId(material),
             size: Vec2::new(2.0, 3.0),
-            sort_layer: 1,
-            sort_order: 5,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(5),
         },
     );
     app.world.add_component(
@@ -187,8 +187,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             .query_one::<&PointLight3D, Active, ()>(loaded)
             .is_none()
     );
-    assert_eq!(loaded_renderer.sort_layer, 2);
-    assert_eq!(loaded_renderer.sort_order, 7);
+    assert_eq!(loaded_renderer.sort_layer, SortLayer::new(2));
+    assert_eq!(loaded_renderer.sort_order, SortOrder::new(7));
     assert!(!loaded_renderer.casts_shadows);
     assert!(loaded_app.world.get_component::<BillboardRenderer>(loaded).is_some());
     assert!(loaded_app.world.get_component::<DirectionalLight3D>(loaded).is_some());

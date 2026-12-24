@@ -212,7 +212,8 @@ pub(super) fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratc
             texture: (!render.texture.is_nil()).then(|| render.texture.id()),
             uniform: VfxDrawUniform::for_render(render),
             rank: DrawRank {
-                sorting_order: item.sorting_order,
+                sort_layer: item.sort_layer,
+                sort_order: item.sort_order,
                 depth: emitter_sort_depth(render.sort, item.position, camera),
             },
         });

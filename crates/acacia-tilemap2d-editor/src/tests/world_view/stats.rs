@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Rect, RectInt};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
@@ -16,8 +17,8 @@ fn tilemap(cells: &[IVec2]) -> Tilemap2D {
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::splat(4)),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         tiles,
     )
     .unwrap()

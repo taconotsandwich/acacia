@@ -1,5 +1,7 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_mesh::Mesh;
+use acacia_render::sort_key::bias_order;
 
 pub(super) struct CollectionResources<'a> {
     pub gpu: &'a GpuDevice,
@@ -105,18 +107,31 @@ pub(super) struct IncomingLod {
 pub(super) struct DrawMeta {
     pub material_id: MaterialId,
     pub casts_shadows: bool,
+    /// The renderer's sort layer index, the key's layer bits.
     pub sort_layer: u8,
+    /// The renderer's sort order biased to `u16`, the key's order bits.
     pub sort_order: u16,
+}
+
+impl DrawMeta {
+    fn new(material_id: MaterialId, casts_shadows: bool, sort_layer: SortLayer, sort_order: SortOrder) -> Self {
+        Self {
+            material_id,
+            casts_shadows,
+            sort_layer: sort_layer.index(),
+            sort_order: bias_order(sort_order),
+        }
+    }
 }
 
 impl From<&MeshRenderer> for DrawMeta {
     fn from(renderer: &MeshRenderer) -> Self {
-        Self {
-            material_id: renderer.material(),
-            casts_shadows: renderer.casts_shadows(),
-            sort_layer: renderer.sort_layer(),
-            sort_order: renderer.sort_order(),
-        }
+        Self::new(
+            renderer.material(),
+            renderer.casts_shadows(),
+            renderer.sort_layer(),
+            renderer.sort_order(),
+        )
     }
 }
 
@@ -510,12 +525,7 @@ pub(super) fn collect_billboard_entity(
 
     emit_prepared_draw(PreparedDrawEmit {
         entity_index: entity.index(),
-        meta: DrawMeta {
-            material_id: renderer.material(),
-            casts_shadows: false,
-            sort_layer: renderer.sort_layer(),
-            sort_order: renderer.sort_order(),
-        },
+        meta: DrawMeta::new(renderer.material(), false, renderer.sort_layer(), renderer.sort_order()),
         prepared,
         gpu_mesh,
         vertex_buffer_override: None,

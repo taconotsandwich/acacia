@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Particles;
@@ -137,13 +138,24 @@ internal abstract class ParticleSystemNative
         }
     }
 
-    internal int SortingOrder
+    internal SortLayer SortLayer
     {
-        get => Read().SortingOrder;
+        get => new(Read().SortLayer);
         set
         {
             FfiParticleSystem data = Read();
-            data.SortingOrder = value;
+            data.SortLayer = value.Index;
+            Write(data);
+        }
+    }
+
+    internal SortOrder SortOrder
+    {
+        get => new(Read().SortOrder);
+        set
+        {
+            FfiParticleSystem data = Read();
+            data.SortOrder = value.Value;
             Write(data);
         }
     }

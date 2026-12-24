@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_app::{App, FrameExecution, MinimalPlugins};
+use acacia_app::{App, FrameExecution, MinimalPlugins, SortLayer, SortOrder};
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Name, Phase, RenderLayers};
@@ -38,8 +38,8 @@ fn overlay_canvas(document: acacia_loader::Handle<NodeAsset>) -> UICanvas {
         .with_mode(RenderMode::ScreenSpaceOverlay)
         .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
         .with_target_window(PRIMARY_WINDOW_ID)
-        .with_sort_layer(1)
-        .with_sort_order(0)
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(0))
         .with_reference_resolution([SIZE as f32, SIZE as f32])
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)

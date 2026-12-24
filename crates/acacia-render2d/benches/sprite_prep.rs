@@ -5,6 +5,7 @@ use std::hint::black_box;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_parameterized_cases_with_setup};
 use acacia_core::{Asset, AssetId, Color, Rect};
 use acacia_ecs::World;
@@ -194,8 +195,8 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         };
         let sprite = sprites[(i % params.atlases) as usize].clone();
         let renderer = SpriteRenderer::new(sprite)
-            .with_sort_layer((i % 2) as u8)
-            .with_order(((i % 4) as i16) - 1)
+            .with_sort_layer(SortLayer::new((i % 2) as u8))
+            .with_sort_order(SortOrder::new(((i % 4) as i16) - 1))
             .with_color(Color::new(1.0, 1.0, 1.0, if i % 5 == 0 { 0.7 } else { 1.0 }));
         let entity = world.spawn();
         world.add_component(entity, renderer);

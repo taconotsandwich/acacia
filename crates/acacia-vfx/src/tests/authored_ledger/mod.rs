@@ -90,7 +90,8 @@ const EMITTER_CLAIMS: &[Entry] = &[
     ("seed", Claim::Consumed("random::fold_seed keys every particle's counter-based seed on the CPU; the GPU spawn step carries it into SimParams")),
     ("seed_mode", Claim::Consumed("emitter::components::active_seed picks the authored or the drawn seed for each play")),
     ("simulation_speed", Claim::Consumed("emitter::components::scaled_dt scales the frame time of the CPU step, the GPU spawn step and the sub-emitters")),
-    ("sorting_order", Claim::Consumed("render::resources::compare_draws orders emitters by it before camera distance")),
+    ("sort_layer", Claim::Consumed("render::draw_order::compare_draws orders emitters by it first")),
+    ("sort_order", Claim::Consumed("render::draw_order::compare_draws orders emitters by it within a sort layer")),
 ];
 
 /// Claims for the sections of the `ParticleEffect` asset. Each section's

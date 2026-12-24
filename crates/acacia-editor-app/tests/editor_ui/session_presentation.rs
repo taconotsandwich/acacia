@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_editor_host::presentation::{self, EditorDomForwarder, EditorDomOp};
 
 #[test]
@@ -19,8 +20,8 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(1)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(1))
             .with_reference_resolution([1280.0, 720.0])
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

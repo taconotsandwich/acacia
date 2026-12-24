@@ -60,7 +60,8 @@ impl CpuParticleSystem2D {
     pub fn set_seed(&mut self, seed: u64) {}
     pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
     pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
-    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
+    pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {}
+    pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -70,7 +71,8 @@ impl CpuParticleSystem2D {
         rotation: f32,
     ) {}
     pub fn simulation_speed(&self) -> f32 {}
-    pub fn sorting_order(&self) -> i32 {}
+    pub fn sort_layer(&self) -> acacia_app::SortLayer {}
+    pub fn sort_order(&self) -> acacia_app::SortOrder {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
@@ -89,7 +91,8 @@ impl CpuParticleSystem2D {
     pub fn with_seed(mut self, seed: u64) -> Self {}
     pub fn with_seed_mode(mut self, seed_mode: ParticleSeedMode) -> Self {}
     pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {}
-    pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {}
+    pub fn with_sort_layer(mut self, sort_layer: acacia_app::SortLayer) -> Self {}
+    pub fn with_sort_order(mut self, sort_order: acacia_app::SortOrder) -> Self {}
 }
 impl<'de> serde::Deserialize<'de> for CpuParticleSystem2D {}
 impl Default for CpuParticleSystem2D {}
@@ -140,7 +143,8 @@ impl GpuParticleSystem2D {
     pub fn set_seed(&mut self, seed: u64) {}
     pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
     pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
-    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
+    pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {}
+    pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -150,7 +154,8 @@ impl GpuParticleSystem2D {
         rotation: f32,
     ) {}
     pub fn simulation_speed(&self) -> f32 {}
-    pub fn sorting_order(&self) -> i32 {}
+    pub fn sort_layer(&self) -> acacia_app::SortLayer {}
+    pub fn sort_order(&self) -> acacia_app::SortOrder {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
@@ -169,7 +174,8 @@ impl GpuParticleSystem2D {
     pub fn with_seed(mut self, seed: u64) -> Self {}
     pub fn with_seed_mode(mut self, seed_mode: ParticleSeedMode) -> Self {}
     pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {}
-    pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {}
+    pub fn with_sort_layer(mut self, sort_layer: acacia_app::SortLayer) -> Self {}
+    pub fn with_sort_order(mut self, sort_order: acacia_app::SortOrder) -> Self {}
 }
 impl<'de> serde::Deserialize<'de> for GpuParticleSystem2D {}
 impl Default for GpuParticleSystem2D {}
@@ -275,7 +281,8 @@ impl ParticleSystem2D<'_> {
     pub fn set_seed(&mut self, seed: u64) {}
     pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
     pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
-    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
+    pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {}
+    pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -285,7 +292,8 @@ impl ParticleSystem2D<'_> {
         rotation: f32,
     ) {}
     pub fn simulation_speed(&self) -> f32 {}
-    pub fn sorting_order(&self) -> i32 {}
+    pub fn sort_layer(&self) -> acacia_app::SortLayer {}
+    pub fn sort_order(&self) -> acacia_app::SortOrder {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
@@ -367,7 +375,8 @@ impl CpuParticleSystem3D {
     pub fn set_seed(&mut self, seed: u64) {}
     pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
     pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
-    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
+    pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {}
+    pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -377,7 +386,8 @@ impl CpuParticleSystem3D {
         rotation: Quat,
     ) {}
     pub fn simulation_speed(&self) -> f32 {}
-    pub fn sorting_order(&self) -> i32 {}
+    pub fn sort_layer(&self) -> acacia_app::SortLayer {}
+    pub fn sort_order(&self) -> acacia_app::SortOrder {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
@@ -396,7 +406,8 @@ impl CpuParticleSystem3D {
     pub fn with_seed(mut self, seed: u64) -> Self {}
     pub fn with_seed_mode(mut self, seed_mode: ParticleSeedMode) -> Self {}
     pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {}
-    pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {}
+    pub fn with_sort_layer(mut self, sort_layer: acacia_app::SortLayer) -> Self {}
+    pub fn with_sort_order(mut self, sort_order: acacia_app::SortOrder) -> Self {}
 }
 impl<'de> serde::Deserialize<'de> for CpuParticleSystem3D {}
 impl Default for CpuParticleSystem3D {}
@@ -451,7 +462,8 @@ impl GpuParticleSystem3D {
     pub fn set_seed(&mut self, seed: u64) {}
     pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
     pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
-    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
+    pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {}
+    pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -461,7 +473,8 @@ impl GpuParticleSystem3D {
         rotation: Quat,
     ) {}
     pub fn simulation_speed(&self) -> f32 {}
-    pub fn sorting_order(&self) -> i32 {}
+    pub fn sort_layer(&self) -> acacia_app::SortLayer {}
+    pub fn sort_order(&self) -> acacia_app::SortOrder {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
@@ -480,7 +493,8 @@ impl GpuParticleSystem3D {
     pub fn with_seed(mut self, seed: u64) -> Self {}
     pub fn with_seed_mode(mut self, seed_mode: ParticleSeedMode) -> Self {}
     pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {}
-    pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {}
+    pub fn with_sort_layer(mut self, sort_layer: acacia_app::SortLayer) -> Self {}
+    pub fn with_sort_order(mut self, sort_order: acacia_app::SortOrder) -> Self {}
 }
 impl<'de> serde::Deserialize<'de> for GpuParticleSystem3D {}
 impl Default for GpuParticleSystem3D {}
@@ -590,7 +604,8 @@ impl ParticleSystem3D<'_> {
     pub fn set_seed(&mut self, seed: u64) {}
     pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
     pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
-    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
+    pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {}
+    pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -600,7 +615,8 @@ impl ParticleSystem3D<'_> {
         rotation: Quat,
     ) {}
     pub fn simulation_speed(&self) -> f32 {}
-    pub fn sorting_order(&self) -> i32 {}
+    pub fn sort_layer(&self) -> acacia_app::SortLayer {}
+    pub fn sort_order(&self) -> acacia_app::SortOrder {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}

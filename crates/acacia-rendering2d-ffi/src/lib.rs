@@ -18,11 +18,11 @@ use sprite::{
 };
 use sprite_renderer::{
     acacia_sprite_renderer_add, acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_fill,
-    acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_sorting_order,
-    acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_get_visible, acacia_sprite_renderer_remove,
-    acacia_sprite_renderer_set_color, acacia_sprite_renderer_set_fill, acacia_sprite_renderer_set_flip_x,
-    acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_sorting_order, acacia_sprite_renderer_set_sprite,
-    acacia_sprite_renderer_set_visible,
+    acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_sort_layer,
+    acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_get_visible,
+    acacia_sprite_renderer_remove, acacia_sprite_renderer_set_color, acacia_sprite_renderer_set_fill,
+    acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_sort_layer,
+    acacia_sprite_renderer_set_sort_order, acacia_sprite_renderer_set_sprite, acacia_sprite_renderer_set_visible,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -46,14 +46,16 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_sprite_renderer_get_fill,
         acacia_sprite_renderer_get_flip_x,
         acacia_sprite_renderer_get_flip_y,
-        acacia_sprite_renderer_get_sorting_order,
+        acacia_sprite_renderer_get_sort_layer,
+        acacia_sprite_renderer_get_sort_order,
         acacia_sprite_renderer_get_sprite,
         acacia_sprite_renderer_get_visible,
         acacia_sprite_renderer_set_flip_x,
         acacia_sprite_renderer_set_color,
         acacia_sprite_renderer_set_fill,
         acacia_sprite_renderer_set_flip_y,
-        acacia_sprite_renderer_set_sorting_order,
+        acacia_sprite_renderer_set_sort_layer,
+        acacia_sprite_renderer_set_sort_order,
         acacia_sprite_renderer_set_sprite,
         acacia_sprite_renderer_set_visible,
     ],

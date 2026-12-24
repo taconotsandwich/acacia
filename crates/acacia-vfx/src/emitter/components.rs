@@ -71,7 +71,8 @@ macro_rules! define_particle_system {
                 Ok(Self {
                     seed_mode: authored.seed_mode,
                     simulation_speed: authored.simulation_speed,
-                    sorting_order: authored.sorting_order,
+                    sort_layer: authored.sort_layer,
+                    sort_order: authored.sort_order,
                     finished_action: authored.finished_action,
                     parameter_overrides: authored.parameters,
                     clock: authored.clock,
@@ -117,11 +118,16 @@ macro_rules! define_particle_system {
             /// non-finite value counts as `0`.
             #[serde(default = "default_speed")]
             simulation_speed: f32,
-            /// Where this emitter draws among the others: lower draws first,
-            /// so a higher order shows on top. Camera-distance sorting only
-            /// applies between emitters of the same order.
+            /// The sort layer this emitter draws in among the others: a
+            /// lower layer draws first.
             #[serde(default)]
-            sorting_order: i32,
+            sort_layer: acacia_app::SortLayer,
+            /// Where this emitter draws within its sort layer: a lower order
+            /// draws first, so a higher order shows on top. Camera-distance
+            /// sorting only applies between emitters of the same layer and
+            /// order.
+            #[serde(default)]
+            sort_order: acacia_app::SortOrder,
             /// What happens to the emitter's node when the emitter finishes.
             #[serde(default)]
             finished_action: ParticleFinishedAction,
@@ -184,8 +190,12 @@ macro_rules! define_particle_system {
                 self.clock = clock;
             }
 
-            fn sorting_order(&self) -> i32 {
-                self.sorting_order
+            fn sort_layer(&self) -> acacia_app::SortLayer {
+                self.sort_layer
+            }
+
+            fn sort_order(&self) -> acacia_app::SortOrder {
+                self.sort_order
             }
 
             fn finished_action(&self) -> ParticleFinishedAction {
@@ -200,7 +210,8 @@ macro_rules! define_particle_system {
                 self.effect = fields.effect;
                 self.seed = fields.seed;
                 self.max_particles = fields.max_particles;
-                self.sorting_order = fields.sorting_order;
+                self.sort_layer = fields.sort_layer;
+                self.sort_order = fields.sort_order;
                 self.simulation_speed = fields.simulation_speed;
                 self.seed_mode = fields.seed_mode;
                 self.auto_play = fields.auto_play;
@@ -249,7 +260,8 @@ macro_rules! define_particle_system {
                     max_particles,
                     auto_play,
                     simulation_speed: 1.0,
-                    sorting_order: 0,
+                    sort_layer: acacia_app::SortLayer::new(0),
+                    sort_order: acacia_app::SortOrder::new(0),
                     finished_action: ParticleFinishedAction::None,
                     parameter_overrides: ParticleParameterOverrides::new(),
                     clock: $crate::engine::component_kit::ClockId::GAME,
@@ -352,16 +364,29 @@ macro_rules! define_particle_system {
                 self
             }
 
-            pub fn sorting_order(&self) -> i32 {
-                self.sorting_order
+            pub fn sort_layer(&self) -> acacia_app::SortLayer {
+                self.sort_layer
             }
 
-            pub fn set_sorting_order(&mut self, sorting_order: i32) {
-                self.sorting_order = sorting_order;
+            pub fn set_sort_layer(&mut self, sort_layer: acacia_app::SortLayer) {
+                self.sort_layer = sort_layer;
             }
 
-            pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {
-                self.sorting_order = sorting_order;
+            pub fn with_sort_layer(mut self, sort_layer: acacia_app::SortLayer) -> Self {
+                self.sort_layer = sort_layer;
+                self
+            }
+
+            pub fn sort_order(&self) -> acacia_app::SortOrder {
+                self.sort_order
+            }
+
+            pub fn set_sort_order(&mut self, sort_order: acacia_app::SortOrder) {
+                self.sort_order = sort_order;
+            }
+
+            pub fn with_sort_order(mut self, sort_order: acacia_app::SortOrder) -> Self {
+                self.sort_order = sort_order;
                 self
             }
 

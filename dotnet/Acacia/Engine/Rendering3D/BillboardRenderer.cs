@@ -56,26 +56,26 @@ public sealed partial class BillboardRenderer : Renderer3D
         }
     }
 
-    /// <summary>Coarse draw ordering layer. Higher layers render after lower layers.</summary>
-    public byte SortingLayer
+    /// <summary>The sort layer the renderer draws in: a lower layer draws first.</summary>
+    public SortLayer SortLayer
     {
-        get => ReadData().SortLayer;
+        get => new(ReadData().SortLayer);
         set
         {
             FfiBillboardRenderer data = ReadData();
-            data.SortLayer = value;
+            data.SortLayer = value.Index;
             WriteData(data);
         }
     }
 
-    /// <summary>Draw ordering value within <see cref="SortingLayer"/>.</summary>
-    public ushort SortingOrder
+    /// <summary>Where the renderer draws within its <see cref="SortLayer"/>: a lower order draws first.</summary>
+    public SortOrder SortOrder
     {
-        get => ReadData().SortOrder;
+        get => new(ReadData().SortOrder);
         set
         {
             FfiBillboardRenderer data = ReadData();
-            data.SortOrder = value;
+            data.SortOrder = value.Value;
             WriteData(data);
         }
     }

@@ -113,15 +113,22 @@ public abstract partial class ParticleSystem3D : Component3D
         set => Native.SimulationSpeed = value;
     }
 
-    /// <summary>
-    /// Where the system draws among the others: lower draws first, so a higher
-    /// order shows on top. Camera-distance sorting only applies between systems
-    /// of the same order.
-    /// </summary>
-    public int SortingOrder
+    /// <summary>The sort layer the system draws in among the others: a lower layer draws first.</summary>
+    public SortLayer SortLayer
     {
-        get => Native.SortingOrder;
-        set => Native.SortingOrder = value;
+        get => Native.SortLayer;
+        set => Native.SortLayer = value;
+    }
+
+    /// <summary>
+    /// Where the system draws within its <see cref="SortLayer"/>: lower draws
+    /// first, so a higher order shows on top. Camera-distance sorting only
+    /// applies between systems of the same layer and order.
+    /// </summary>
+    public SortOrder SortOrder
+    {
+        get => Native.SortOrder;
+        set => Native.SortOrder = value;
     }
 
     /// <summary>The name of the clock that drives the system (<c>"game"</c> by default).</summary>

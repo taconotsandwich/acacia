@@ -47,7 +47,7 @@ None.
 
 ## Dependencies
 
-- Unconditional (`acacia-core` and workspace): `acacia-asset`,
+- Unconditional (`acacia-core` and workspace): `acacia-app`, `acacia-asset`,
   `acacia-binary`, `acacia-core`, `acacia-ecs`, `acacia-editor-protocol`, `acacia-image`, `acacia-loader`,
   `acacia-node`, `glam`, `tempfile`, `toml`, `uuid`.
 - Optional domain and editor crates enabled by feature:

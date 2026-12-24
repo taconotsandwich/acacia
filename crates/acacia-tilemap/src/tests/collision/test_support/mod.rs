@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
@@ -100,7 +101,15 @@ pub(super) fn tilemap_at_origin(size: UVec2, tiles: Vec<TileCell2D>, tileset: Ha
 }
 
 pub(super) fn tilemap_in(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
-    Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), bounds, 0, 0, tiles).expect("one cell per bounds cell")
+    Tilemap2D::with_tiles(
+        tileset,
+        Handle::new(AssetId::new()),
+        bounds,
+        SortLayer::new(0),
+        SortOrder::new(0),
+        tiles,
+    )
+    .expect("one cell per bounds cell")
 }
 
 pub(super) fn spawn_tilemap_in(world: &mut World, tilemap: Tilemap2D) -> Entity {

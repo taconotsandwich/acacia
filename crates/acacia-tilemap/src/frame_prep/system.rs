@@ -1,4 +1,4 @@
-use acacia_app::Time;
+use acacia_app::{SortLayer, SortOrder, Time};
 use acacia_core::RectInt;
 
 use super::animation::TileAnimations;
@@ -108,8 +108,8 @@ pub(super) struct TilemapPreparedCacheKey {
     cell_bounds: RectInt,
     projection_kind: u32,
     world_origin: [u32; 2],
-    sort_layer: u8,
-    sort_order: i16,
+    sort_layer: SortLayer,
+    sort_order: SortOrder,
     atlas_index: u32,
     atlas_asset: AssetId,
     atlas_texture: Option<GpuTextureId>,

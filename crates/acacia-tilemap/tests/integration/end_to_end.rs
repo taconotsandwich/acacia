@@ -6,7 +6,7 @@
 //! Pure-CPU path; no `GpuDevice` required. GPU rasterisation is covered
 //! separately by `tests/pixel_snapshot.rs`.
 
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
@@ -71,7 +71,13 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let (tileset, tileset_id) = loaded_tileset_handle(atlas_id, UVec2::new(16, 16));
     let cells: Vec<TileCell2D> = (0..4).map(TileCell2D::new).collect();
     let tile_data = loaded_tile_data_handle(cells.clone());
-    let tilemap = Tilemap2D::empty(tileset, tile_data, RectInt::default(), 1, 5);
+    let tilemap = Tilemap2D::empty(
+        tileset,
+        tile_data,
+        RectInt::default(),
+        SortLayer::new(1),
+        SortOrder::new(5),
+    );
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -98,7 +104,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let prepared = &frame.tilemaps[0];
 
     // Sort key encoding: layer=1, opaque, order=5, atlas_index=0.
-    let expected_sort = acacia_render::sort_key::encode(1, false, 5, 0.0, 0, 0);
+    let expected_sort = acacia_render::sort_key::encode(SortLayer::new(1), false, SortOrder::new(5), 0.0, 0, 0);
     assert_eq!(prepared.sort_key, expected_sort);
 
     // The draw covers the full 2x2 grid (camera covers it all) and reads
@@ -143,7 +149,13 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     // tilemap origin at (100, 100) is unambiguously outside.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let tile_data = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
-    let tilemap = Tilemap2D::empty(tileset, tile_data, RectInt::default(), 0, 0);
+    let tilemap = Tilemap2D::empty(
+        tileset,
+        tile_data,
+        RectInt::default(),
+        SortLayer::new(0),
+        SortOrder::new(0),
+    );
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -208,7 +220,13 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     // frame and not panic.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let tile_data = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
-    let tilemap = Tilemap2D::empty(tileset, tile_data, RectInt::default(), 0, 0);
+    let tilemap = Tilemap2D::empty(
+        tileset,
+        tile_data,
+        RectInt::default(),
+        SortLayer::new(0),
+        SortOrder::new(0),
+    );
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -247,7 +265,7 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     // would preserve insertion order with foreground before background.
     let (ts_fg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let td_fg = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
-    let fg_tilemap = Tilemap2D::empty(ts_fg, td_fg, RectInt::default(), 5, 0);
+    let fg_tilemap = Tilemap2D::empty(ts_fg, td_fg, RectInt::default(), SortLayer::new(5), SortOrder::new(0));
     let fg_entity = app.world.spawn();
     app.world.add_component(fg_entity, fg_tilemap);
     app.world.add_component(fg_entity, Transform2D::default());
@@ -255,7 +273,7 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
 
     let (ts_bg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let td_bg = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
-    let bg_tilemap = Tilemap2D::empty(ts_bg, td_bg, RectInt::default(), 1, 0);
+    let bg_tilemap = Tilemap2D::empty(ts_bg, td_bg, RectInt::default(), SortLayer::new(1), SortOrder::new(0));
     let bg_entity = app.world.spawn();
     app.world.add_component(bg_entity, bg_tilemap);
     app.world.add_component(bg_entity, Transform2D::default());
@@ -276,6 +294,12 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     );
     // The background tilemap (sort_layer=1) must end up at index 0 even
     // though the foreground (sort_layer=5) was spawned first.
-    assert_eq!(acacia_render::sort_key::decode_layer(frame.tilemaps[0].sort_key), 1);
-    assert_eq!(acacia_render::sort_key::decode_layer(frame.tilemaps[1].sort_key), 5);
+    assert_eq!(
+        acacia_render::sort_key::decode_layer(frame.tilemaps[0].sort_key),
+        SortLayer::new(1)
+    );
+    assert_eq!(
+        acacia_render::sort_key::decode_layer(frame.tilemaps[1].sort_key),
+        SortLayer::new(5)
+    );
 }

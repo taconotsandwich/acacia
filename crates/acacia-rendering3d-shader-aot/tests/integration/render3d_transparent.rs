@@ -39,7 +39,7 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
     let mat = uniform_scene.insert_blend_material(Color::new(0.4, 0.8, 1.0, 0.5));
 
     let uniform_specs = [
-        (Vec3::new(0.0, 0.0, 4.0), 0u8, 0u16, 1u32),
+        (Vec3::new(0.0, 0.0, 4.0), 0u8, 0i16, 1u32),
         (Vec3::new(2.0, 0.0, 0.0), 0, 0, 1),
         (Vec3::new(-2.0, 0.0, 0.0), 0, 0, 1),
         (Vec3::new(0.0, 0.0, -4.0), 0, 0, 1),
@@ -205,7 +205,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
             Some(cube.clone()),
             mat_a,
             [0.0, 0.0, -3.0],
-            (0u8, 0u16),
+            (0u8, 0i16),
             1u32,
             cube_indices,
         ),

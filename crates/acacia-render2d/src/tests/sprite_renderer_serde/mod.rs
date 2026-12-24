@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_ecs::World;
 
 #[test]
@@ -13,8 +14,8 @@ fn descriptor_round_trips() {
     let r = SpriteRenderer::new(Handle::<Sprite>::new(sprite_id))
         .with_color(acacia_core::Color::new(0.25, 0.5, 0.75, 0.8))
         .with_flip(true, false)
-        .with_sort_layer(2)
-        .with_order(-3)
+        .with_sort_layer(SortLayer::new(2))
+        .with_sort_order(SortOrder::new(-3))
         .with_pivot(crate::renderer::PivotMode::Override(Vec2::new(0.1, 0.9)));
     world.add_component(e, r);
 
@@ -29,8 +30,8 @@ fn descriptor_round_trips() {
     assert_eq!(r2.color, acacia_core::Color::new(0.25, 0.5, 0.75, 0.8));
     assert!(r2.flip_x());
     assert!(!r2.flip_y());
-    assert_eq!(r2.sort_layer, 2);
-    assert_eq!(r2.order_in_layer, -3);
+    assert_eq!(r2.sort_layer, SortLayer::new(2));
+    assert_eq!(r2.sort_order, SortOrder::new(-3));
     assert!(!r2.flags.get(FLAG_USE_ASSET_PIVOT));
     assert!((r2.pivot.x - 0.1).abs() < 1e-5);
     assert!((r2.pivot.y - 0.9).abs() < 1e-5);

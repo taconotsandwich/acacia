@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::PublishedSurface;
 use acacia_gpu::{MAX_TEXTURE_EXCHANGE_SLOTS, TextureExchangeDescriptor, texture_exchange};
@@ -50,8 +51,8 @@ fn replace_preview(generation: u64) {
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([16.0, 16.0])
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

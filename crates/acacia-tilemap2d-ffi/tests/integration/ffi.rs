@@ -6,6 +6,7 @@
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::path::Path;
@@ -135,8 +136,15 @@ fn spawn_tilemap(tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>
 
 fn spawn_tilemap_in(tileset: Handle<Tileset2D>, bounds: RectInt, tiles: Vec<TileCell2D>) -> FfiEntity {
     let entity = acacia_entity_create();
-    let tilemap = Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), bounds, 0, 0, tiles)
-        .expect("one cell per bounds cell");
+    let tilemap = Tilemap2D::with_tiles(
+        tileset,
+        Handle::new(AssetId::new()),
+        bounds,
+        SortLayer::new(0),
+        SortOrder::new(0),
+        tiles,
+    )
+    .expect("one cell per bounds cell");
     with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), tilemap));
     entity
 }

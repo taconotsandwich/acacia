@@ -8,6 +8,7 @@ use super::input::{
     ON_COVER, ON_FIELD, ON_PADDING, ON_TARGET, PAST_PANEL, input_world, mount_controls, pointer, settle,
 };
 use super::*;
+use acacia_app::SortOrder;
 use acacia_ui_mount::systems::controls::is_within_disabled_control;
 use acacia_ui_mount::systems::window_hit::{UICanvasTarget, hit_test_window};
 
@@ -64,7 +65,10 @@ fn modal_menu_over_mount(world: &mut World, host: acacia_core::Entity) {
 /// nothing of a point its mount takes, the canvas under it sees every point.
 fn over_a_back_canvas(world: &mut World, host: acacia_core::Entity) {
     let back = world.spawn();
-    world.add_component(back, overlay(loaded(BACK_DOC), PRIMARY_WINDOW_ID).with_sort_order(-1));
+    world.add_component(
+        back,
+        overlay(loaded(BACK_DOC), PRIMARY_WINDOW_ID).with_sort_order(SortOrder::new(-1)),
+    );
     let panel = element(world, host, "panel");
     let child = mount_controls(world, host, panel);
     let field = element(world, child, "field");

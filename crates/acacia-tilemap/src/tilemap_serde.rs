@@ -20,6 +20,7 @@ use acacia_core::RectInt;
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
@@ -54,8 +55,14 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
             "TileData".into(),
             acacia_binary::Value::String(m.tile_data().id().to_string()),
         );
-        t.insert("SortLayer".into(), acacia_binary::Value::Integer(m.sort_layer() as i64));
-        t.insert("SortOrder".into(), acacia_binary::Value::Integer(m.sort_order() as i64));
+        t.insert(
+            "SortLayer".into(),
+            acacia_binary::Value::Integer(m.sort_layer().index() as i64),
+        );
+        t.insert(
+            "SortOrder".into(),
+            acacia_binary::Value::Integer(m.sort_order().value() as i64),
+        );
         t.insert(
             "Projection".into(),
             acacia_binary::Value::String(projection_to_str(m.projection()).into()),
@@ -77,8 +84,9 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
 
         let tileset_id = parse_asset_id_field(SCHEMA_NAME, t, "Tileset", AssetId::NIL)?;
         let tile_data_id = parse_asset_id_field(SCHEMA_NAME, t, "TileData", AssetId::NIL)?;
-        let sort_layer = int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8;
-        let sort_order = int_field(SCHEMA_NAME, t, "SortOrder", 0, i16::MIN as i64, i16::MAX as i64)? as i16;
+        let sort_layer = SortLayer::new(int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8);
+        let sort_order =
+            SortOrder::new(int_field(SCHEMA_NAME, t, "SortOrder", 0, i16::MIN as i64, i16::MAX as i64)? as i16);
         let projection = parse_projection_field(t)?;
 
         // Resolve handles through the `AssetServer` when present so the

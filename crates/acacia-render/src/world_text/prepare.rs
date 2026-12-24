@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::AssetServer;
@@ -25,8 +26,8 @@ pub struct WorldTextGpuInstance {
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorldTextDrawEntry {
     pub entity: Entity,
-    pub sort_layer: u8,
-    pub sort_order: i16,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
     pub pixels_per_unit: f32,
     pub layout_size: [f32; 2],
     pub world_size: [f32; 2],
@@ -71,8 +72,8 @@ impl Resource for WorldTextDrawList {}
 
 struct PreparedWorldText {
     entity: Entity,
-    sort_layer: u8,
-    sort_order: i16,
+    sort_layer: SortLayer,
+    sort_order: SortOrder,
     pixels_per_unit: f32,
     layout_size: [f32; 2],
     world_size: [f32; 2],

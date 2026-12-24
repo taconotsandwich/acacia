@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 #[cfg(any(feature = "authoring", test))]
 use acacia_app::{AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
-use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
+use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider, SortLayer};
 use acacia_binary::Table;
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::Value;
@@ -15,8 +15,8 @@ use serde::Serialize;
 
 const MAX_SORT_LAYERS: usize = u8::MAX as usize + 1;
 
-/// Project-wide ordered list of sort layer names. Index 0 maps to the first
-/// name; renderers store a `sort_layer: u8` that indexes this table.
+/// Project-wide ordered list of sort layer names: the [`SortLayer`] at
+/// index `i` is named by entry `i`.
 ///
 /// Default: `["Default", "UI"]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,33 +28,37 @@ impl SortLayers {
         Self(vec!["Default".to_string(), "UI".to_string()])
     }
 
-    /// Look up the layer name for a given index. Returns `None` if the index
-    /// is out of range.
-    pub fn name(&self, index: u8) -> Option<&str> {
-        self.0.get(index as usize).map(String::as_str)
+    /// The name of `layer`, or `None` past the configured layers.
+    pub fn name(&self, layer: SortLayer) -> Option<&str> {
+        self.0.get(usize::from(layer.index())).map(String::as_str)
     }
 
-    /// Primary name -> index lookup. Returns `None` if `name` is not configured.
-    pub fn index_of(&self, name: &str) -> Option<u8> {
-        self.0.iter().position(|n| n == name).and_then(|i| u8::try_from(i).ok())
+    /// The layer named `name`, or `None` if no layer has that name.
+    pub fn index_of(&self, name: &str) -> Option<SortLayer> {
+        self.0
+            .iter()
+            .position(|n| n == name)
+            .and_then(|i| u8::try_from(i).ok())
+            .map(SortLayer::new)
     }
 
-    /// Name -> index lookup that returns an explicit error on miss.
-    pub fn try_index_of(&self, name: &str) -> Result<u8, UnknownSortLayer> {
+    /// The layer named `name`, or an error naming it when no layer does.
+    pub fn try_index_of(&self, name: &str) -> Result<SortLayer, UnknownSortLayer> {
         self.index_of(name)
             .ok_or_else(|| UnknownSortLayer { name: name.to_string() })
     }
 
-    /// Name -> index lookup with miss warning fallback to layer 0 (`Default`).
-    pub fn lookup_or_warn(&self, name: &str) -> u8 {
+    /// The layer named `name`, or layer 0 (`Default`) with an error logged
+    /// when no layer has that name.
+    pub fn lookup_or_warn(&self, name: &str) -> SortLayer {
         match self.index_of(name) {
-            Some(i) => i,
+            Some(layer) => layer,
             None => {
                 tracing::error!(
                     layer = name,
                     "SortLayers::lookup_or_warn: unknown layer name; falling back to layer 0"
                 );
-                0
+                SortLayer::default()
             }
         }
     }

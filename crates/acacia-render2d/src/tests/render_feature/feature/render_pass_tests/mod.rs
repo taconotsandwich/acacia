@@ -1,10 +1,11 @@
 use super::super::sprite_batch::{cull_and_sort_table_records, fallback_entry_matches_batch};
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 
 #[test]
 fn slice_schedule_splits_sprite_draws_at_contributor_sort_boundaries() {
-    let k0 = acacia_render::sort_key::encode(0, false, 0, 0.0, 0, 0);
-    let k1 = acacia_render::sort_key::encode(1, false, 0, 0.0, 0, 0);
+    let k0 = acacia_render::sort_key::encode(SortLayer::new(0), false, SortOrder::new(0), 0.0, 0, 0);
+    let k1 = acacia_render::sort_key::encode(SortLayer::new(1), false, SortOrder::new(0), 0.0, 0, 0);
     let schedule = build_slice_schedule(&[k0, k1]);
 
     assert_eq!(schedule.slice_count(), 3);
@@ -140,7 +141,7 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
             0,
             0.0,
             0.0,
-            encode_sort_meta(0, 0, false, 0, false, true, true),
+            encode_sort_meta(SortLayer::new(0), SortOrder::new(0), false, 0, false, true, true),
             0,
             0,
             0b10,
@@ -151,7 +152,7 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
             0,
             0.0,
             0.0,
-            encode_sort_meta(0, 0, false, 0, false, false, true),
+            encode_sort_meta(SortLayer::new(0), SortOrder::new(0), false, 0, false, false, true),
             0,
             0,
             0b01,
@@ -162,7 +163,7 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
             0,
             500.0,
             0.0,
-            encode_sort_meta(0, 0, false, 0, false, true, true),
+            encode_sort_meta(SortLayer::new(0), SortOrder::new(0), false, 0, false, true, true),
             0,
             0,
             0b01,
@@ -173,7 +174,15 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
             0,
             0.0,
             10.0,
-            encode_sort_meta(0, 0, false, SORT_MODE_YSORT, false, true, true),
+            encode_sort_meta(
+                SortLayer::new(0),
+                SortOrder::new(0),
+                false,
+                SORT_MODE_YSORT,
+                false,
+                true,
+                true,
+            ),
             1,
             2,
             0b01,
@@ -183,7 +192,15 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
             0,
             0.0,
             2.0,
-            encode_sort_meta(0, 0, false, SORT_MODE_YSORT, false, true, true),
+            encode_sort_meta(
+                SortLayer::new(0),
+                SortOrder::new(0),
+                false,
+                SORT_MODE_YSORT,
+                false,
+                true,
+                true,
+            ),
             1,
             3,
             0b01,
@@ -194,7 +211,15 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
             0x9000,
             4.0,
             2.0,
-            encode_sort_meta(1, 0, false, SORT_MODE_ISO, false, true, true),
+            encode_sort_meta(
+                SortLayer::new(1),
+                SortOrder::new(0),
+                false,
+                SORT_MODE_ISO,
+                false,
+                true,
+                true,
+            ),
             0,
             0,
             0b01,
@@ -204,7 +229,15 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
             0x8000,
             4.0,
             2.0,
-            encode_sort_meta(1, 0, false, SORT_MODE_ISO, false, true, true),
+            encode_sort_meta(
+                SortLayer::new(1),
+                SortOrder::new(0),
+                false,
+                SORT_MODE_ISO,
+                false,
+                true,
+                true,
+            ),
             0,
             0,
             0b01,
@@ -297,7 +330,15 @@ fn non_world3d_sprites_ignore_existing_depth_resource() {
 fn cull_and_sort_table_records_iso_projects_y_by_axis() {
     use crate::gpu_table::{SORT_MODE_ISO, encode_sort_meta};
 
-    let meta = encode_sort_meta(0, 0, false, SORT_MODE_ISO, false, true, true);
+    let meta = encode_sort_meta(
+        SortLayer::new(0),
+        SortOrder::new(0),
+        false,
+        SORT_MODE_ISO,
+        false,
+        true,
+        true,
+    );
     let records = vec![
         make_test_sprite_record(1, 0, 0.0, 2.0, meta, 0, 0, 0b01),
         make_test_sprite_record(2, 0, 2.0, 0.0, meta, 0, 0, 0b01),

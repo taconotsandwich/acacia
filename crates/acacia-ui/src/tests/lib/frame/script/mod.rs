@@ -7,6 +7,7 @@
 // shaping, popups, and semantics settle in the same frame.
 // -----------------------------------------------------------------------
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_text::{FontSystem, GlyphAtlas};
@@ -98,8 +99,8 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(sort_order),
             target_camera: None,
             world_placement: None,
             reference_resolution: [200.0, 200.0],
@@ -130,8 +131,8 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(sort_order),
             target_camera: None,
             world_placement: None,
             reference_resolution: [200.0, 200.0],

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_app::{App, Time};
+use acacia_app::{App, SortLayer, SortOrder, Time};
 use acacia_core::{AssetId, ClockId, Entity};
 use acacia_loader::Handle;
 use acacia_tween::TweenPlugin;
@@ -39,8 +39,8 @@ impl ImageMotionHarness {
                 .with_mode(RenderMode::ScreenSpaceOverlay)
                 .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
                 .with_target_window(PRIMARY_WINDOW_ID)
-                .with_sort_layer(1)
-                .with_sort_order(0)
+                .with_sort_layer(SortLayer::new(1))
+                .with_sort_order(SortOrder::new(0))
                 .with_reference_resolution([800.0, 600.0])
                 .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
                 .with_match_width_or_height(0.5)
@@ -58,8 +58,8 @@ impl ImageMotionHarness {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
-                sort_layer: 1,
-                sort_order: 0,
+                sort_layer: SortLayer::new(1),
+                sort_order: SortOrder::new(0),
                 target_camera: None,
                 world_placement: None,
                 reference_resolution: [800.0, 600.0],

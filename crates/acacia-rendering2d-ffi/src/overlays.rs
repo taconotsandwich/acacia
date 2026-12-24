@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color, Entity};
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value, overlay_update_value};
 
@@ -30,7 +31,8 @@ pub struct PendingSpriteRenderer {
     pub flip_x: Option<bool>,
     pub flip_y: Option<bool>,
     pub visible: Option<bool>,
-    pub order_in_layer: Option<i16>,
+    pub sort_layer: Option<SortLayer>,
+    pub sort_order: Option<SortOrder>,
 }
 
 pub fn overlay_record_camera_2d(entity: Entity, value: PendingCamera2D) {
@@ -53,7 +55,8 @@ pub fn overlay_record_sprite_renderer_add(entity: Entity, sprite: AssetId) {
             flip_x: Some(false),
             flip_y: Some(false),
             visible: Some(true),
-            order_in_layer: Some(0),
+            sort_layer: Some(SortLayer::new(0)),
+            sort_order: Some(SortOrder::new(0)),
         },
     );
 }
@@ -105,9 +108,15 @@ pub fn overlay_record_sprite_renderer_visible(entity: Entity, value: bool) {
     });
 }
 
-pub fn overlay_record_sprite_renderer_order(entity: Entity, value: i16) {
+pub fn overlay_record_sprite_renderer_sort_layer(entity: Entity, value: SortLayer) {
     overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
-        pending.order_in_layer = Some(value);
+        pending.sort_layer = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_sort_order(entity: Entity, value: SortOrder) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.sort_order = Some(value);
     });
 }
 

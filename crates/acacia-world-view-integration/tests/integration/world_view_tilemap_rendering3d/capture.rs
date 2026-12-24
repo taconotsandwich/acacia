@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_core::RectInt;
 use acacia_ecs::WorldTransform2D;
@@ -43,8 +44,8 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
             tileset.clone(),
             Handle::<TileData2D>::new(AssetId::new()),
             RectInt::default(),
-            0,
-            0,
+            SortLayer::new(0),
+            SortOrder::new(0),
         );
         tilemap.set_tile(glam::IVec2::new(0, 0), TileCell2D::new(0)).unwrap();
         let entity = renderer.app.world.spawn();

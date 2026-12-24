@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_audio::{AudioClock, AudioCommand, AudioMixerSettings, AudioPlaybackState, engine::AudioState};
 use acacia_core::Asset;
 use acacia_core::PackCompression;
@@ -482,8 +482,8 @@ fn build_canvas(
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             reference_resolution: [960.0, 540.0],

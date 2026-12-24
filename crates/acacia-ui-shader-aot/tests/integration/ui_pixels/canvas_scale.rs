@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetEvent, Handle};
@@ -214,8 +215,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPhysicalSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([SIZE as f32; 2])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

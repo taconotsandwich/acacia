@@ -8,6 +8,7 @@ use crate::render_gpu::registry::{
     GpuExecutorRegistry, is_gpu_particle_system_registered, register_gpu_particle_system,
 };
 use crate::render_gpu::state::{CpuRenderState, GpuDrawShape};
+use acacia_app::{SortLayer, SortOrder};
 
 use crate::effect::{ParticleEffect, RenderMode, SortMode, SubEmitterDesc};
 use crate::test_support::components::TestCpuSystem;
@@ -100,7 +101,8 @@ fn cpu_staging_tracks_draws_and_clears() {
     let empty_job = render_cpu::CpuEmitterJob {
         id: emitter_id(1),
         emitter_position: Vec3::ZERO,
-        sorting_order: 0,
+        sort_layer: SortLayer::new(0),
+        sort_order: SortOrder::new(0),
         main: None,
         children: Vec::new(),
     };
@@ -111,7 +113,8 @@ fn cpu_staging_tracks_draws_and_clears() {
     staging.jobs.push(render_cpu::CpuEmitterJob {
         id: emitter_id(2),
         emitter_position: Vec3::ZERO,
-        sorting_order: 0,
+        sort_layer: SortLayer::new(0),
+        sort_order: SortOrder::new(0),
         main: None,
         children: vec![(0, child_spec)],
     });

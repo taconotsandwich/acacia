@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color, Rect};
 use acacia_curve::engine::spline_segment_at;
 use acacia_curve::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
@@ -32,9 +33,9 @@ pub struct Terrain2D {
     #[node_component(rename = "Color", group = super::descriptor::ColorKeys)]
     pub(crate) color: Color,
     #[node_component(rename = "SortLayer")]
-    pub(crate) sort_layer: u8,
+    pub(crate) sort_layer: SortLayer,
     #[node_component(rename = "SortOrder")]
-    pub(crate) sort_order: i16,
+    pub(crate) sort_order: SortOrder,
     #[node_component(rename = "UpdateCollider", default = true)]
     pub(crate) update_collider: bool,
     #[node_component(rename = "ColliderDetail", default = 8)]
@@ -59,8 +60,8 @@ impl Default for Terrain2D {
             world_space_uv: false,
             stretch_uv: false,
             color: Color::WHITE,
-            sort_layer: 0,
-            sort_order: 0,
+            sort_layer: SortLayer::new(0),
+            sort_order: SortOrder::new(0),
             update_collider: true,
             collider_detail: 8,
             collider_offset: 0.0,
@@ -202,28 +203,28 @@ impl Terrain2D {
         Ok(self)
     }
 
-    pub fn sort_layer(&self) -> u8 {
+    pub fn sort_layer(&self) -> SortLayer {
         self.sort_layer
     }
 
-    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+    pub fn set_sort_layer(&mut self, sort_layer: SortLayer) {
         self.sort_layer = sort_layer;
     }
 
-    pub fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+    pub fn with_sort_layer(mut self, sort_layer: SortLayer) -> Self {
         self.sort_layer = sort_layer;
         self
     }
 
-    pub fn sort_order(&self) -> i16 {
+    pub fn sort_order(&self) -> SortOrder {
         self.sort_order
     }
 
-    pub fn set_sort_order(&mut self, sort_order: i16) {
+    pub fn set_sort_order(&mut self, sort_order: SortOrder) {
         self.sort_order = sort_order;
     }
 
-    pub fn with_sort_order(mut self, sort_order: i16) -> Self {
+    pub fn with_sort_order(mut self, sort_order: SortOrder) -> Self {
         self.sort_order = sort_order;
         self
     }

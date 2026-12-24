@@ -26,8 +26,8 @@ pub fn spawn_tilemap_node(
         loaded_tileset_2d(glam::UVec2::splat(16)),
         Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()),
         acacia_core::RectInt::new(glam::IVec2::ZERO, size.as_ivec2()),
-        sort_layer,
-        sort_order,
+        acacia_app::SortLayer::new(sort_layer),
+        acacia_app::SortOrder::new(sort_order),
     )
     .with_projection(projection);
     r.app.world.add_component(entity, tilemap);

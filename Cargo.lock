@@ -2632,6 +2632,7 @@ dependencies = [
 name = "acacia-editor-test-support"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
@@ -5991,6 +5992,7 @@ dependencies = [
 name = "acacia-tilemap2d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -6394,6 +6396,7 @@ dependencies = [
 name = "acacia-ui-draw"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-events",
@@ -6592,6 +6595,7 @@ dependencies = [
 name = "acacia-ui-paint"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -7128,6 +7132,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
  "acacia-animation3d-editor",
+ "acacia-app",
  "acacia-asset",
  "acacia-binary",
  "acacia-core",

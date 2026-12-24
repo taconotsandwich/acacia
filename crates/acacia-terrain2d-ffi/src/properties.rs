@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color};
 use acacia_ffi_abi::{IdIn, IdOut, In, Out, required};
 use acacia_loader::Handle;
@@ -93,7 +94,7 @@ pub extern "C" fn acacia_terrain2d_set_stretch_uv(entity: FfiEntity, value: u8) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_sort_layer(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
-    acacia_ffi_abi::guard(|| get_property(entity, out_value, |terrain| terrain.sort_layer()))
+    acacia_ffi_abi::guard(|| get_property(entity, out_value, |terrain| terrain.sort_layer().index()))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -101,7 +102,7 @@ pub extern "C" fn acacia_terrain2d_get_sort_layer(entity: FfiEntity, out_value: 
 pub extern "C" fn acacia_terrain2d_set_sort_layer(entity: FfiEntity, value: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         mutate(entity, move |terrain| {
-            terrain.set_sort_layer(value);
+            terrain.set_sort_layer(SortLayer::new(value));
             Ok(())
         })
     })
@@ -109,19 +110,16 @@ pub extern "C" fn acacia_terrain2d_set_sort_layer(entity: FfiEntity, value: u8) 
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_sort_order(entity: FfiEntity, out_value: Out<'_, i32>) -> StatusCode {
-    acacia_ffi_abi::guard(|| get_property(entity, out_value, |terrain| i32::from(terrain.sort_order())))
+pub extern "C" fn acacia_terrain2d_get_sort_order(entity: FfiEntity, out_value: Out<'_, i16>) -> StatusCode {
+    acacia_ffi_abi::guard(|| get_property(entity, out_value, |terrain| terrain.sort_order().value()))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_set_sort_order(entity: FfiEntity, value: i32) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_set_sort_order(entity: FfiEntity, value: i16) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Ok(value) = i16::try_from(value) else {
-            return invalid("shape sort order must fit a signed 16-bit value");
-        };
         mutate(entity, move |terrain| {
-            terrain.set_sort_order(value);
+            terrain.set_sort_order(SortOrder::new(value));
             Ok(())
         })
     })

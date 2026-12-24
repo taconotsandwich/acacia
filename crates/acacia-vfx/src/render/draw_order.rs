@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_gpu::GpuDevice;
 
 use super::resources::{EmitterKey, VfxRenderResources};
@@ -40,15 +41,17 @@ impl VfxRenderResources {
 /// Where an emitter draws among the others this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct DrawRank {
-    /// The emitter's `sorting_order`: lower draws first, so higher shows on
-    /// top.
-    pub(super) sorting_order: i32,
+    /// The emitter's sort layer: a lower layer draws first.
+    pub(super) sort_layer: SortLayer,
+    /// The emitter's order within its layer: lower draws first, so higher
+    /// shows on top.
+    pub(super) sort_order: SortOrder,
     /// Squared camera distance, or `None` when its effect sorts nothing.
     pub(super) depth: Option<f32>,
 }
 
-/// The order of this frame's draws. `sorting_order` decides first, lowest
-/// first. Within one sorting order, emitters that sort nothing
+/// The order of this frame's draws. The sort layer decides first, then the
+/// sort order, lowest first. Within one layer and order, emitters that sort nothing
 /// (`SortMode::None`, `depth == None`) draw first, in a stable key order;
 /// emitters that sort (every other [`SortMode`]) follow back to front by their
 /// squared distance to the camera, ties broken by key. Pure, so the order the
@@ -57,8 +60,8 @@ pub(super) fn compare_draws(
     (a_key, a): (EmitterKey, DrawRank),
     (b_key, b): (EmitterKey, DrawRank),
 ) -> std::cmp::Ordering {
-    a.sorting_order
-        .cmp(&b.sorting_order)
+    (a.sort_layer, a.sort_order)
+        .cmp(&(b.sort_layer, b.sort_order))
         .then_with(|| match (a.depth, b.depth) {
             (None, None) => a_key.cmp(&b_key),
             (None, Some(_)) => std::cmp::Ordering::Less,

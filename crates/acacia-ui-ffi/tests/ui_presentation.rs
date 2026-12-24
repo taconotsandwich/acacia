@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_events::EngineEventQueue;
 use acacia_input::InputPlugin;
@@ -70,8 +70,8 @@ fn mount(app: &mut App, document: Handle<NodeAsset>, window: WindowId) -> Entity
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(window)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([320.0, 240.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

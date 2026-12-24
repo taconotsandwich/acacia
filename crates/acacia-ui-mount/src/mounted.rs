@@ -39,6 +39,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_DOCUMENT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, ClockId, Entity, Rect};
 use acacia_ecs::{Resource, World};
 use acacia_loader::Handle;
@@ -196,8 +197,8 @@ pub struct MountedUIInstance {
     /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas draws on.
     pub physical_size_scale: f32,
     pub target_window: acacia_window::WindowId,
-    pub sort_layer: u8,
-    pub sort_order: i16,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
     /// Camera entity for `ScreenSpaceCamera` mode.
     pub target_camera: Option<Entity>,
     /// Placement entity for `WorldSpace` mode.
@@ -375,8 +376,8 @@ impl MountedUIInstance {
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             physical_size_scale: 1.0,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             reference_resolution: [800.0, 600.0],

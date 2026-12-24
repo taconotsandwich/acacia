@@ -7,6 +7,7 @@
 //! a frame: a surface nothing reads fails to compile, a surface with no extent
 //! fails to allocate, and passes that wait on each other fail to order.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_ecs::World;
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
@@ -35,8 +36,8 @@ fn canvas(batch_count: usize) -> UICanvasDrawEntry {
     UICanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
         target_window: acacia_window::PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
+        sort_layer: SortLayer::new(1),
+        sort_order: SortOrder::new(0),
         target_camera: None,
         world_placement: None,
         view_index: 0,

@@ -1,6 +1,7 @@
 use super::render::full_render_target_scissor;
 use super::scissor::{clamp_scissor_to_render_target, scale_scissor_to_target_rect};
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-2d")]
@@ -12,8 +13,8 @@ fn entry(target_window: acacia_window::WindowId) -> UICanvasDrawEntry {
     UICanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
         target_window,
-        sort_layer: 1,
-        sort_order: 0,
+        sort_layer: SortLayer::new(1),
+        sort_order: SortOrder::new(0),
         target_camera: None,
         world_placement: None,
         view_index: 0,

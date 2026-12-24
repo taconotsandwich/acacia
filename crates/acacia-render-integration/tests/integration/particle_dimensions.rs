@@ -20,7 +20,7 @@ fn install_gpu(app: &mut App, gpu: &acacia_gpu::GpuDevice) {
     app.add_resource(acacia_shader::ShaderVariantCache::new(std::sync::Arc::new(library)));
 }
 
-use acacia_app::{App, FrameExecution, Time};
+use acacia_app::{App, FrameExecution, SortOrder, Time};
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::{IntoSystem, Phase, System, WorldTransform2D, WorldTransform3D};
 use acacia_particles2d::{
@@ -210,7 +210,7 @@ fn each_dimension_publishes_its_own_event_type() {
 }
 
 #[test]
-fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order() {
+fn both_components_on_one_node_draw_in_the_existing_dimension_and_sort_order() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -272,11 +272,11 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
         app.world
             .get_component_mut::<CpuParticleSystem3D>(entity)
             .unwrap()
-            .set_sorting_order(order3);
+            .set_sort_order(SortOrder::new(order3));
         app.world
             .get_component_mut::<CpuParticleSystem2D>(entity)
             .unwrap()
-            .set_sorting_order(order2);
+            .set_sort_order(SortOrder::new(order2));
         app.run_frame(FrameExecution::UpdateAndRender);
         assert!(target.render_result().is_ok(), "{:?}", target.render_result());
         let textures = app.world.resource::<acacia_gpu::TextureStore>();

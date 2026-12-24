@@ -25,11 +25,12 @@
 //! features. This keeps each path's table small and avoids coupling sprite
 //! collect to the tilemap prep system.
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_render::sort_key;
 
 /// Encode a tilemap layer's sort key. Opaque, no tag.
 #[inline]
-pub fn encode_tilemap_sort_key(sort_layer: u8, sort_order: i16, atlas_index: u32) -> u128 {
+pub fn encode_tilemap_sort_key(sort_layer: SortLayer, sort_order: SortOrder, atlas_index: u32) -> u128 {
     sort_key::encode(sort_layer, false, sort_order, 0.0, atlas_index, 0)
 }
 

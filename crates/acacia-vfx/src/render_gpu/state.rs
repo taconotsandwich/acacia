@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
@@ -86,7 +87,8 @@ pub(crate) struct GpuDrawItem {
     pub shape: GpuDrawShape,
     /// The emitter's world position (emitter draw order).
     pub position: Vec3,
-    pub sorting_order: i32,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
 }
 
 /// The GPU pools the particle render pass draws this frame, written by

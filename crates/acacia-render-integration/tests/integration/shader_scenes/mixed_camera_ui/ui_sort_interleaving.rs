@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_app::{App, FrameExecution};
+use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
 use acacia_core::{AssetId, ClockId, Rect, RectInt};
 use acacia_ecs::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
@@ -28,7 +28,7 @@ fn spawn_sorted_sprite(
     gpu: &GpuDevice,
     color: [u8; 4],
     world_size: f32,
-    sort_layer: u8,
+    sort_layer: SortLayer,
     order: i16,
 ) -> Entity {
     let tex_atlas = atlas(app, gpu, color);
@@ -43,7 +43,7 @@ fn spawn_sorted_sprite(
         entity,
         SpriteRenderer::new(sprite)
             .with_sort_layer(sort_layer)
-            .with_order(order),
+            .with_sort_order(SortOrder::new(order)),
     );
     app.world.add_component(
         entity,
@@ -56,7 +56,13 @@ fn spawn_sorted_sprite(
     entity
 }
 
-fn spawn_sorted_tilemap(app: &mut App, gpu: &GpuDevice, color: [u8; 4], sort_layer: u8, sort_order: i16) -> Entity {
+fn spawn_sorted_tilemap(
+    app: &mut App,
+    gpu: &GpuDevice,
+    color: [u8; 4],
+    sort_layer: SortLayer,
+    sort_order: i16,
+) -> Entity {
     let tileset_atlas = atlas(app, gpu, color);
     let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
         tileset_atlas,
@@ -71,7 +77,7 @@ fn spawn_sorted_tilemap(app: &mut App, gpu: &GpuDevice, color: [u8; 4], sort_lay
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::default(),
         sort_layer,
-        sort_order,
+        SortOrder::new(sort_order),
     );
     tilemap.set_tile(glam::IVec2::ZERO, TileCell2D::new(0)).unwrap();
     let entity = app.world.spawn();
@@ -144,7 +150,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     let bg = sort_layers.lookup_or_warn("Background");
     let mid = sort_layers.lookup_or_warn("Gameplay");
     let fg = sort_layers.lookup_or_warn("Overlay");
-    assert_eq!((bg, mid, fg), (0, 1, 2));
+    assert_eq!((bg, mid, fg), (SortLayer::new(0), SortLayer::new(1), SortLayer::new(2)));
 
     let camera = app.world.spawn();
     app.world.add_component(
@@ -190,7 +196,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
             .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(mid)
-            .with_sort_order(0)
+            .with_sort_order(SortOrder::new(0))
             .with_world_placement(Some(ui_placement))
             .with_reference_resolution([32.0, 32.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
@@ -212,7 +218,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
             .with_font_size(16.0)
             .with_pixels_per_unit(1.0)
             .with_sort_layer(fg)
-            .with_sort_order(-5)
+            .with_sort_order(SortOrder::new(-5))
             .with_color(acacia_core::Color::WHITE),
     );
 
@@ -284,7 +290,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     {
         let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
         canvas.set_sort_layer(fg);
-        canvas.set_sort_order(5);
+        canvas.set_sort_order(SortOrder::new(5));
     }
     let frame2 = render_and_read(&mut app);
     assert!(close(pixel(&frame2, 12, 12), [0, 0, 255, 255]));
@@ -303,10 +309,10 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     {
         let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
         canvas.set_sort_layer(mid);
-        canvas.set_sort_order(0);
+        canvas.set_sort_order(SortOrder::new(0));
         let text = app.world.get_component_mut::<TextRenderer>(text_entity).unwrap();
         text.set_sort_layer(mid);
-        text.set_sort_order(5);
+        text.set_sort_order(SortOrder::new(5));
     }
     let frame3 = render_and_read(&mut app);
     let all_yellow_in_core = (26..38).all(|y| (26..38).all(|x| close(pixel(&frame3, x, y), [255, 255, 0, 255])));

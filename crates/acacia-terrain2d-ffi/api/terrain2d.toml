@@ -127,7 +127,7 @@ package = "acacia-terrain2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_value", type = "*mut i32" },
+    { name = "out_value", type = "*mut i16" },
 ]
 
 [[functions]]
@@ -136,7 +136,7 @@ package = "acacia-terrain2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "value", type = "i32" },
+    { name = "value", type = "i16" },
 ]
 
 [[functions]]

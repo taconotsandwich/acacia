@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_core::RectInt;
 use acacia_loader::Handle;
@@ -18,8 +19,8 @@ fn registered_probe_exposes_the_2d_tilemap() {
             Handle::new(AssetId::new()),
             Handle::new(AssetId::new()),
             RectInt::default(),
-            0,
-            0,
+            SortLayer::new(0),
+            SortOrder::new(0),
         ),
     );
     let bare = world.spawn();

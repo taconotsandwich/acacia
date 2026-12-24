@@ -14,6 +14,7 @@ server = []
 shader-authoring = ["acacia-shader/authoring"]
 
 [dependencies]
+acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }

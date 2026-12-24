@@ -18,7 +18,7 @@
 //!
 //! Both CPU-simulated and GPU-simulated emitters publish into [`GpuDrawList`]
 //! in `PreRender`, stage per-camera [`GpuStaged`] entries, sort emitters by
-//! `sorting_order` then unsorted/back-to-front camera distance, and draw through
+//! sort layer, then sort order, then unsorted/back-to-front camera distance, and draw through
 //! `draw_gpu.wgsl` (`vs_billboard`, `vs_mesh`, `vs_trail`).
 
 mod draw_order;

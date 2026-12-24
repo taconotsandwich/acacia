@@ -22,15 +22,18 @@ public sealed partial class TextRenderer : Component
             ? renderer!
             : throw new InvalidOperationException("Entity does not have a TextRenderer component.");
 
-    /// <summary>Create world text at runtime. An empty font uses the shared default font.</summary>
+    /// <summary>
+    /// Create world text at runtime. An empty font uses the shared default font, and a null
+    /// <paramref name="sortLayer"/> draws on sort layer 1, the "UI" layer of the default settings.
+    /// </summary>
     public static unsafe TextRenderer Add(
         Entity entity,
         string text = "",
         AssetRef<FontAsset> font = default,
         float fontSize = 24f,
         float pixelsPerUnit = 100f,
-        byte sortLayer = 1,
-        short sortOrder = 0
+        SortLayer? sortLayer = null,
+        SortOrder sortOrder = default
     )
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -42,8 +45,8 @@ public sealed partial class TextRenderer : Component
             FontSize = fontSize,
             PixelsPerUnit = pixelsPerUnit,
             Color = Color.White,
-            SortLayer = sortLayer,
-            SortOrder = sortOrder,
+            SortLayer = (sortLayer ?? new SortLayer(1)).Index,
+            SortOrder = sortOrder.Value,
             Visible = 1,
         };
         UuidConvert.ToBigEndian(font.Id.Value, new Span<byte>(data.FontId, 16));
@@ -135,26 +138,26 @@ public sealed partial class TextRenderer : Component
         }
     }
 
-    /// <summary>Engine-wide sort layer index shared with 2D renderers and world UI canvases.</summary>
-    public byte SortLayer
+    /// <summary>The sort layer the text draws in, shared with 2D renderers and world UI canvases.</summary>
+    public SortLayer SortLayer
     {
-        get => ReadData().SortLayer;
+        get => new(ReadData().SortLayer);
         set
         {
             var data = ReadData();
-            data.SortLayer = value;
+            data.SortLayer = value.Index;
             WriteData(data);
         }
     }
 
-    /// <summary>Draw ordering value within <see cref="SortLayer"/>.</summary>
-    public short SortOrder
+    /// <summary>Where the text draws within its <see cref="SortLayer"/>: a lower order draws first.</summary>
+    public SortOrder SortOrder
     {
-        get => ReadData().SortOrder;
+        get => new(ReadData().SortOrder);
         set
         {
             var data = ReadData();
-            data.SortOrder = value;
+            data.SortOrder = value.Value;
             WriteData(data);
         }
     }

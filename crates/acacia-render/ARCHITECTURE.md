@@ -39,7 +39,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
 | `depth_resolve`, `filters`, `keyed_sort`, `immediate`, `world_text` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `AcaciaImmediateDepthFeature`, `AcaciaImmediateOverlayFeature`, `AcaciaSelectionOutlineFeature` (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`); `TextRenderer` (`acacia.render.TextRenderer`), `FontAssets`, `WorldTextDrawList`, `WorldTextGpu`, `AcaciaWorldTextFeature` (`shaders/render/world_text.wgsl`) |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `MaterialPassTag` (an untagged pass is opaque), and with `authoring` `material_pass_tag_diagnostics`, checking built-in tags plus renderer/feature/registry `drawn_pass_tags`; `RenderTextureAsset`; mip-chain and RGBA8 texture uploads |
-| `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
+| `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, `SortLayers` (names to `acacia_app::SortLayer`); the `u128` sprite sort key, packing a `SortLayer` and a biased `SortOrder`; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 | `script_feature` | `AcaciaRenderCamera`, `RegisteredScriptFeatures`, `ScriptFeatureCallback`, `ScriptFeatureHost`, `install_script_feature_host`, `register_render_feature`, `register_host_render_feature` |
 | `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports (`RenderGraph`, handles, builders, descriptors); engine-only `RhiRenderGraph`, execution hooks, viewport, authoring, sampler and validated `TextRenderer` write helpers |
@@ -109,7 +109,7 @@ Package: `acacia-rendering`. Zone: runtime.
     engine-internal, grow by variant; the C ABI has one error-code table, C# adds codes.
 13. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
     only the first kind's are main; without one, the default output leads.
-14. Public culling masks are `acacia_app::RenderLayerMask`; `CurrentRenderCamera` and GPU data keep the raw `u32`.
+14. Public culling masks are `acacia_app::RenderLayerMask` and public sort fields `acacia_app::SortLayer` and `SortOrder`; `CurrentRenderCamera`, sort keys and GPU data keep the raw bits.
 
 ## Dependencies
 

@@ -1,4 +1,4 @@
-use acacia_app::App;
+use acacia_app::{App, SortLayer, SortOrder};
 use acacia_core::Color;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Entity, RenderLayers, WorldTransform3D};
@@ -82,8 +82,8 @@ fn show(app: &mut App, canvas: Canvas, layout_size: [f32; 2], position: [f32; 2]
     let mut entry = UICanvasDrawEntry {
         entity: acacia_core::Entity::new(500, 1),
         target_window: acacia_window::PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
+        sort_layer: SortLayer::new(1),
+        sort_order: SortOrder::new(0),
         target_camera: None,
         world_placement: None,
         view_index: 0,

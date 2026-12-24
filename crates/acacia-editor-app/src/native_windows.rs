@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_app::{App, FrameDemand};
+use acacia_app::{App, FrameDemand, SortLayer, SortOrder};
 use acacia_core::{Entity, Resource};
 use acacia_ecs::{Phase, World};
 use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
@@ -295,8 +295,8 @@ pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(Wi
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(id)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution(FLOATING_SIZE.map(|side| side as f32))
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

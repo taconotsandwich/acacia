@@ -55,26 +55,26 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         }
     }
 
-    /// <summary>Coarse draw ordering layer. Higher layers render after lower layers.</summary>
-    public byte SortingLayer
+    /// <summary>The sort layer the renderer draws in: a lower layer draws first.</summary>
+    public SortLayer SortLayer
     {
-        get => ReadRendererData().SortLayer;
+        get => new(ReadRendererData().SortLayer);
         set
         {
             FfiMeshRenderer data = ReadRendererData();
-            data.SortLayer = value;
+            data.SortLayer = value.Index;
             WriteRendererData(data);
         }
     }
 
-    /// <summary>Draw ordering value within <see cref="SortingLayer"/>.</summary>
-    public ushort SortingOrder
+    /// <summary>Where the renderer draws within its <see cref="SortLayer"/>: a lower order draws first.</summary>
+    public SortOrder SortOrder
     {
-        get => ReadRendererData().SortOrder;
+        get => new(ReadRendererData().SortOrder);
         set
         {
             FfiMeshRenderer data = ReadRendererData();
-            data.SortOrder = value;
+            data.SortOrder = value.Value;
             WriteRendererData(data);
         }
     }

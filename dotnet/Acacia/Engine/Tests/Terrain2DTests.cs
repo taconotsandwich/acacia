@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Terrain2D;
 using Xunit;
 using TerrainComponent = Acacia.Engine.Terrain2D.Terrain2D;
@@ -59,8 +60,8 @@ public class Terrain2DTests
                 Assert.True(terrain.WorldSpaceUV);
                 Assert.True(terrain.StretchUV);
                 Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 0.875f), terrain.Color);
-                Assert.Equal((byte)3, terrain.SortLayer);
-                Assert.Equal((short)-12, terrain.SortOrder);
+                Assert.Equal(new SortLayer(3), terrain.SortLayer);
+                Assert.Equal(new SortOrder(-12), terrain.SortOrder);
                 Assert.False(terrain.UpdateCollider);
                 Assert.Equal(12, terrain.ColliderDetail);
                 Assert.Equal(-0.25f, terrain.ColliderOffset);

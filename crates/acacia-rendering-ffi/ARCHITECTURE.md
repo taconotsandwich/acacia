@@ -89,7 +89,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-image`,
   `acacia-vfx`, `acacia-zone`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `glam`.
+  `acacia-scripting-ffi`, `acacia-app`, `acacia-ecs`, `glam`.
 - Dependents: `acacia-runtime`, the rendering 2D and 3D, particles 2D
   and 3D and compute `-ffi` crates and `acacia-ui`.
 

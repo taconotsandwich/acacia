@@ -1,4 +1,4 @@
-use acacia_app::{App, MinimalPlugins, Time};
+use acacia_app::{App, MinimalPlugins, SortLayer, SortOrder, Time};
 use acacia_audio::{Audio, AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Transform3D, WorldTransform3D};
@@ -39,8 +39,8 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
         entity,
         MeshRenderer::default()
             .with_material(MaterialId(material_id))
-            .with_sort_layer(1)
-            .with_sort_order(2)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(2))
             .with_casts_shadows(true)
             .with_global_illumination(acacia_render3d::GlobalIllumination::ProbeVolumes)
             .with_lightmap_scale(1.0),
@@ -154,8 +154,8 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         .get_component::<MeshRenderer>(loaded)
         .expect("mesh renderer should load");
     assert_eq!(loaded_renderer.material().0, material_id);
-    assert_eq!(loaded_renderer.sort_layer(), 1);
-    assert_eq!(loaded_renderer.sort_order(), 2);
+    assert_eq!(loaded_renderer.sort_layer(), SortLayer::new(1));
+    assert_eq!(loaded_renderer.sort_order(), SortOrder::new(2));
     assert_eq!(
         loaded_app.world.get_component::<Collider3D>(loaded).as_deref(),
         Some(&vertical_collider())

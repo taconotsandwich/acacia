@@ -10,7 +10,7 @@ public sealed class SpriteRenderer : Renderer2D
     internal SpriteRenderer(Entity entity)
         : base(entity) { }
 
-    /// <summary>Add a sprite renderer with white tint, visible, and sorting order zero.</summary>
+    /// <summary>Add a sprite renderer with white tint, visible, on sort layer and order zero.</summary>
     public static unsafe SpriteRenderer Add(Entity entity, AssetRef<SpriteAsset> sprite)
     {
         RuntimeReferenceGuards.RequireAssetId(sprite.Id, nameof(sprite));
@@ -102,28 +102,28 @@ public sealed class SpriteRenderer : Renderer2D
         set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_visible(Entity, (byte)(value ? 1 : 0)));
     }
 
-    /// <summary>Sorting order within the same layer.</summary>
-    public int SortingOrder
+    /// <summary>The sort layer the sprite draws in: a lower layer draws first.</summary>
+    public unsafe SortLayer SortLayer
     {
         get
         {
-            int value = NativeMethods.acacia_sprite_renderer_get_sorting_order(Entity);
-            if (value == int.MinValue)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Native SpriteRenderer sorting order read failed", StatusCode.InternalError)
-                );
-            return value;
+            byte index;
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_sort_layer(Entity, (nint)(&index)));
+            return new SortLayer(index);
         }
-        set
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sort_layer(Entity, value.Index));
+    }
+
+    /// <summary>Where the sprite draws within its <see cref="SortLayer"/>: a lower order draws first.</summary>
+    public unsafe SortOrder SortOrder
+    {
+        get
         {
-            if (value < short.MinValue || value > short.MaxValue)
-                throw new ArgumentOutOfRangeException(
-                    nameof(value),
-                    value,
-                    "SortingOrder must fit in a signed 16-bit integer."
-                );
-            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sorting_order(Entity, value));
+            short order;
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_sort_order(Entity, (nint)(&order)));
+            return new SortOrder(order);
         }
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sort_order(Entity, value.Value));
     }
 
     /// <summary>The displayed <see cref="SpriteAsset"/> asset.</summary>

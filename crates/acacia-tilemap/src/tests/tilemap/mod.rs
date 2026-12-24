@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 
 fn tile_data_handle() -> Handle<TileData2D> {
@@ -14,7 +15,13 @@ fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
 }
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
-    Tilemap2D::empty(tileset_handle(), tile_data_handle(), bounds, 0, 0)
+    Tilemap2D::empty(
+        tileset_handle(),
+        tile_data_handle(),
+        bounds,
+        SortLayer::new(0),
+        SortOrder::new(0),
+    )
 }
 
 #[test]
@@ -58,8 +65,8 @@ fn with_tiles_rejects_length_mismatch() {
         tileset_handle(),
         tile_data_handle(),
         rect(0, 0, 4, 4),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::EMPTY; 10],
     )
     .expect_err("length mismatch must fail");
@@ -262,8 +269,8 @@ fn selecting_an_animation_frame_replaces_the_handle_and_clears_the_cells() {
         tileset_handle(),
         first,
         rect(0, 0, 2, 2),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(4); 4],
     )
     .unwrap();

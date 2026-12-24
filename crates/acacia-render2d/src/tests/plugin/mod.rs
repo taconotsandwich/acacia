@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::SortLayer;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 
@@ -20,7 +21,7 @@ fn a_node_with_the_sprite_components_can_be_cloned() {
     world.add_component(source, ParallaxOffset::default());
     let sprite_id = AssetId::new();
     let sprite = Handle::<Sprite>::new(sprite_id);
-    world.add_component(source, SpriteRenderer::new(sprite).with_sort_layer(3));
+    world.add_component(source, SpriteRenderer::new(sprite).with_sort_layer(SortLayer::new(3)));
 
     assert_eq!(world.recursive_clone_blocker(source), None);
     let cloned = world
@@ -31,5 +32,5 @@ fn a_node_with_the_sprite_components_can_be_cloned() {
         .get_component::<SpriteRenderer>(cloned)
         .expect("clone keeps the renderer");
     assert_eq!(renderer.sprite.id(), sprite_id);
-    assert_eq!(renderer.sort_layer, 3);
+    assert_eq!(renderer.sort_layer, SortLayer::new(3));
 }

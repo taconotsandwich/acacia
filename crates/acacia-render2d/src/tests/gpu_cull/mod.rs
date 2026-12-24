@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 
 #[test]
 fn bindless_capacities_respect_features_and_limits() {
@@ -70,9 +71,16 @@ fn build_slice_schedule_coalesces_equal_boundaries_and_preserves_order() {
     assert!(empty.boundary_keys.is_empty());
     assert!(empty.non_sprite_groups.is_empty());
 
-    let k0 = acacia_render::sort_key::encode(0, false, 0, 0.0, 0, 0);
-    let k1 = acacia_render::sort_key::encode(0, true, 0, 0.0, acacia_render::sort_key::MAX_ATLAS_INDEX, 0x7FFF);
-    let k2 = acacia_render::sort_key::encode(1, false, 0, 0.0, 0, 0);
+    let k0 = acacia_render::sort_key::encode(SortLayer::new(0), false, SortOrder::new(0), 0.0, 0, 0);
+    let k1 = acacia_render::sort_key::encode(
+        SortLayer::new(0),
+        true,
+        SortOrder::new(0),
+        0.0,
+        acacia_render::sort_key::MAX_ATLAS_INDEX,
+        0x7FFF,
+    );
+    let k2 = acacia_render::sort_key::encode(SortLayer::new(1), false, SortOrder::new(0), 0.0, 0, 0);
     let schedule = build_slice_schedule(&[k0, k0, k1, k2, k2, k2]);
     assert_eq!(schedule.slice_count(), 4);
     assert_eq!(schedule.boundary_keys.len(), 3);

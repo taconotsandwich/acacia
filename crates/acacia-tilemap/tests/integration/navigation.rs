@@ -1,4 +1,4 @@
-use acacia_app::{App, Time};
+use acacia_app::{App, SortLayer, SortOrder, Time};
 use acacia_core::AssetId;
 use acacia_core::Rect;
 use acacia_core::RectInt;
@@ -58,8 +58,8 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::splat(32)),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(0); 1024],
     )
     .unwrap();

@@ -1,6 +1,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, AssetState, ClockId, Entity};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
@@ -50,8 +51,8 @@ pub struct UICanvasBuildConfig {
     pub mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: WindowId,
-    pub sort_layer: u8,
-    pub sort_order: i16,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
     pub target_camera: Option<Entity>,
     pub world_placement: Option<Entity>,
     pub reference_resolution: [f32; 2],

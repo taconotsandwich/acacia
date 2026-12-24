@@ -1,3 +1,5 @@
+use acacia_app::{SortLayer, SortOrder};
+
 use super::*;
 // ---------------------------------------------------------------------------
 // UICanvas CRUD
@@ -21,8 +23,8 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
                 render_mode: render_mode_to_u8(canvas.mode()),
                 scale_mode: scale_mode_to_u8(canvas.scale_mode()),
                 target_window: canvas.target_window().0,
-                sort_layer: canvas.sort_layer(),
-                sort_order: canvas.sort_order(),
+                sort_layer: canvas.sort_layer().index(),
+                sort_order: canvas.sort_order().value(),
                 target_camera: optional_entity_to_bits(canvas.target_camera()),
                 world_placement: optional_entity_to_bits(canvas.world_placement()),
                 reference_resolution_x: reference_resolution[0],
@@ -106,8 +108,8 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
                     canvas.set_mode(mode);
                     canvas.set_scale_mode(scale_mode);
                     canvas.set_target_window(target_window);
-                    canvas.set_sort_layer(ffi.sort_layer);
-                    canvas.set_sort_order(ffi.sort_order);
+                    canvas.set_sort_layer(SortLayer::new(ffi.sort_layer));
+                    canvas.set_sort_order(SortOrder::new(ffi.sort_order));
                     canvas.set_target_camera(target_camera);
                     canvas.set_world_placement(world_placement);
                     canvas.set_reference_resolution([ffi.reference_resolution_x, ffi.reference_resolution_y]);
@@ -202,8 +204,8 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUICanv
                 .with_mode(mode)
                 .with_scale_mode(scale_mode)
                 .with_target_window(target_window)
-                .with_sort_layer(ffi.sort_layer)
-                .with_sort_order(ffi.sort_order)
+                .with_sort_layer(SortLayer::new(ffi.sort_layer))
+                .with_sort_order(SortOrder::new(ffi.sort_order))
                 .with_target_camera(target_camera)
                 .with_world_placement(world_placement)
                 .with_reference_resolution([ffi.reference_resolution_x, ffi.reference_resolution_y])

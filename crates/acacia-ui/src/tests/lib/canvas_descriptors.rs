@@ -214,8 +214,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             .with_mode(RenderMode::WorldSpace)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(12)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(12))
             .with_world_placement(Some(placement))
             .with_reference_resolution([960.0, 448.0])
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
@@ -270,7 +270,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(canvas.mode(), RenderMode::WorldSpace);
     assert_eq!(canvas.scale_mode(), CanvasScaleMode::ScaleWithScreenSize);
     assert_eq!(canvas.target_window(), acacia_window::PRIMARY_WINDOW_ID);
-    assert_eq!(canvas.sort_order(), 12);
+    assert_eq!(canvas.sort_order(), SortOrder::new(12));
     assert_eq!(canvas.target_camera(), None);
     let placement = canvas
         .world_placement()

@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt};
 use acacia_loader::Handle;
 use glam::IVec2;
@@ -114,8 +115,8 @@ fn prepare_collected_tilemap(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, grid_size),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(0); cell_count],
     )
     .unwrap();
@@ -303,8 +304,8 @@ fn tilemap(bounds: RectInt) -> Tilemap2D {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::<TileData2D>::new(AssetId::new()),
         bounds,
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
     )
 }
 
@@ -505,8 +506,8 @@ fn cell_grid_uploads_a_grid_larger_than_one_write_chunk() {
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
         rect(0, 0, width as i32, height as i32),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         cells,
     )
     .unwrap();

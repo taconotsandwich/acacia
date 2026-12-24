@@ -54,7 +54,7 @@ Package: `acacia-tilemap`. Zone: runtime.
   `crates/acacia-engine-packages` asserts), `acacia-render2d` (for
   `PixelsPerUnit`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-loader`,
-  `acacia-binary`, `glam`.
+  `acacia-binary`, `glam`; `acacia-app` in tests only.
 - Dependent: `acacia-runtime`.
 
 ## Testing

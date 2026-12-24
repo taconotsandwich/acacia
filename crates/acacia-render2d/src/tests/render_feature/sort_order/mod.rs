@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 
 /// The position of each collected sprite, in draw order.
 fn drawn(world: &World) -> Vec<Vec2> {
@@ -20,8 +21,8 @@ fn spawn_sorted<M: acacia_ecs::Component>(
     world.add_component(
         entity,
         SpriteRenderer::new(sprite.clone())
-            .with_sort_layer(layer)
-            .with_order(order),
+            .with_sort_layer(SortLayer::new(layer))
+            .with_sort_order(SortOrder::new(order)),
     );
     world.add_component(entity, make_global(position));
     world.add_component(entity, marker);

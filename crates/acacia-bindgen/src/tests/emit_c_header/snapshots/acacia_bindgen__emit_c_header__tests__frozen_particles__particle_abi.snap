@@ -97,7 +97,8 @@ struct ParticleSystem (size 40, align 8) {
     @  0 effect: AssetRef<ParticleEffect>
     @ 16 seed: u64
     @ 24 max_particles: u32
-    @ 28 sorting_order: i32
+    @ 28 sort_order: i16
+    @ 30 sort_layer: u8
     @ 32 simulation_speed: f32
     @ 36 seed_mode: u8
     @ 37 auto_play: u8

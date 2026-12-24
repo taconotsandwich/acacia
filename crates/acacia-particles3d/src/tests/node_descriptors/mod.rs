@@ -47,7 +47,8 @@ fn descriptor_exposes_every_authored_field() {
                 "max_particles",
                 "auto_play",
                 "simulation_speed",
-                "sorting_order",
+                "sort_layer",
+                "sort_order",
                 "finished_action",
                 "parameters",
                 "clock"

@@ -1,4 +1,4 @@
-use acacia_app::RenderLayerMask;
+use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
 use acacia_core::Rect;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{RenderLayers, WorldTransform2D};
@@ -52,8 +52,8 @@ fn world_with_tilemap() -> (World, Entity) {
         tileset,
         Handle::new(AssetId::new()),
         acacia_core::RectInt::new(IVec2::ZERO, IVec2::ONE),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(0)],
     )
     .unwrap();

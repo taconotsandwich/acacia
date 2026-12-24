@@ -5,6 +5,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::world::World;
@@ -127,7 +128,8 @@ pub(crate) struct CpuBufferSpec {
 pub(crate) struct CpuEmitterJob {
     pub id: GpuEmitterId,
     pub emitter_position: Vec3,
-    pub sorting_order: i32,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
     pub main: Option<CpuBufferSpec>,
     pub children: Vec<(usize, CpuBufferSpec)>,
 }
@@ -261,7 +263,8 @@ pub(super) fn collect_cpu_dimension<C: ParticleSystemComponent>(
         let mut job = CpuEmitterJob {
             id,
             emitter_position: position,
-            sorting_order: emitter.sorting_order(),
+            sort_layer: emitter.sort_layer(),
+            sort_order: emitter.sort_order(),
             main: None,
             children: Vec::new(),
         };
@@ -363,7 +366,8 @@ pub(crate) struct CpuPoolTarget {
     pub id: GpuEmitterId,
     pub sub: Option<usize>,
     pub emitter_position: Vec3,
-    pub sorting_order: i32,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
 }
 
 pub(crate) struct CpuFrameOutputs<'a> {
@@ -481,7 +485,8 @@ pub(crate) fn prepare_cpu_pool(
         effect: Arc::clone(&spec.effect),
         shape,
         position: target.emitter_position,
-        sorting_order: target.sorting_order,
+        sort_layer: target.sort_layer,
+        sort_order: target.sort_order,
     });
     Ok(())
 }
@@ -523,7 +528,8 @@ pub(crate) fn prepare_cpu_frames(
                 id: job.id,
                 sub: None,
                 emitter_position: job.emitter_position,
-                sorting_order: job.sorting_order,
+                sort_layer: job.sort_layer,
+                sort_order: job.sort_order,
             };
             if let Err(error) = prepare_cpu_pool(&ctx, state, &mut slot.main, spec, target, &mut out) {
                 tracing::warn!(%error, entity = ?job.id.entity, "failed to prepare CPU particle draw");
@@ -540,7 +546,8 @@ pub(crate) fn prepare_cpu_frames(
                     id: job.id,
                     sub: Some(*index),
                     emitter_position: job.emitter_position,
-                    sorting_order: job.sorting_order,
+                    sort_layer: job.sort_layer,
+                    sort_order: job.sort_order,
                 };
                 if let Err(error) = prepare_cpu_pool(&ctx, state, &mut slot.children[*index], spec, target, &mut out) {
                     tracing::warn!(%error, entity = ?job.id.entity, "failed to prepare CPU sub-emitter draw");

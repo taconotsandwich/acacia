@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_style::Transform;
@@ -100,7 +101,7 @@ pub fn routing_order(world: &World) -> Vec<(WindowId, Vec<Entity>)> {
 
 /// [`routing_order`] of the canvases in `store`.
 pub(crate) fn store_routing_order(store: &UIDocumentStore) -> Vec<(WindowId, Vec<Entity>)> {
-    let mut windows: BTreeMap<WindowId, Vec<(u8, i16, Entity)>> = BTreeMap::new();
+    let mut windows: BTreeMap<WindowId, Vec<(SortLayer, SortOrder, Entity)>> = BTreeMap::new();
     let mut mounted: BTreeMap<Entity, Vec<Entity>> = BTreeMap::new();
     for (&entity, state) in store.iter() {
         match state.mount {

@@ -41,8 +41,8 @@ public sealed partial class UICanvas : Component
         CanvasScreenMatchMode screenMatchMode,
         float matchWidthOrHeight,
         WindowId? targetWindow = null,
-        byte sortLayer = 1,
-        short sortOrder = 0,
+        SortLayer? sortLayer = null,
+        SortOrder sortOrder = default,
         CameraRef? targetCamera = null,
         UIWorldPlacement? worldPlacement = null
     )
@@ -67,8 +67,8 @@ public sealed partial class UICanvas : Component
             data.RenderMode = (byte)mode;
             data.ScaleMode = (byte)scaleMode;
             data.TargetWindow = (targetWindow ?? WindowId.Primary).Value;
-            data.SortLayer = sortLayer;
-            data.SortOrder = sortOrder;
+            data.SortLayer = (sortLayer ?? new SortLayer(1)).Index;
+            data.SortOrder = sortOrder.Value;
             data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Bits : 0;
             data.WorldPlacement = worldPlacement.HasValue ? worldPlacement.Value.Inner.Bits : 0;
             data.ReferenceResolutionX = referenceResolution.X;
@@ -164,14 +164,14 @@ public sealed partial class UICanvas : Component
         }
     }
 
-    /// <summary>Engine-wide sort layer index. Higher layers render after lower layers.</summary>
-    public byte SortLayer
+    /// <summary>The sort layer the canvas draws in. Higher layers render after lower layers.</summary>
+    public SortLayer SortLayer
     {
-        get => ReadData().SortLayer;
+        get => new(ReadData().SortLayer);
         set
         {
             var data = ReadData();
-            data.SortLayer = value;
+            data.SortLayer = value.Index;
             WriteData(data);
         }
     }
@@ -179,13 +179,13 @@ public sealed partial class UICanvas : Component
     /// <summary>
     /// Get or set the sort order within <see cref="SortLayer"/>. Higher values render on top of lower values.
     /// </summary>
-    public short SortOrder
+    public SortOrder SortOrder
     {
-        get => ReadData().SortOrder;
+        get => new(ReadData().SortOrder);
         set
         {
             var data = ReadData();
-            data.SortOrder = value;
+            data.SortOrder = value.Value;
             WriteData(data);
         }
     }

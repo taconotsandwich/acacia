@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
@@ -37,7 +38,7 @@ pub(crate) fn write_mesh_filter(world: &mut acacia_ecs::World, entity: acacia_co
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMeshRenderer {
     pub material: [u8; 16],
-    pub sort_order: u16,
+    pub sort_order: i16,
     pub sort_layer: u8,
     pub casts_shadows: u8,
     pub lightmap_scale: f32,
@@ -48,8 +49,8 @@ impl From<MeshRenderer> for FfiMeshRenderer {
     fn from(mr: MeshRenderer) -> Self {
         FfiMeshRenderer {
             material: *mr.material().0.value().as_bytes(),
-            sort_order: mr.sort_order(),
-            sort_layer: mr.sort_layer(),
+            sort_order: mr.sort_order().value(),
+            sort_layer: mr.sort_layer().index(),
             casts_shadows: if mr.casts_shadows() { 1 } else { 0 },
             global_illumination: mr.global_illumination() as u8,
             lightmap_scale: mr.lightmap_scale(),
@@ -63,8 +64,8 @@ impl TryFrom<FfiMeshRenderer> for MeshRenderer {
         validate_mesh_renderer(&ffi)?;
         Ok(MeshRenderer::default()
             .with_material(MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))))
-            .with_sort_order(ffi.sort_order)
-            .with_sort_layer(ffi.sort_layer)
+            .with_sort_order(SortOrder::new(ffi.sort_order))
+            .with_sort_layer(SortLayer::new(ffi.sort_layer))
             .with_casts_shadows(ffi.casts_shadows != 0)
             .with_global_illumination(if ffi.global_illumination == 1 {
                 acacia_render3d::GlobalIllumination::Lightmap

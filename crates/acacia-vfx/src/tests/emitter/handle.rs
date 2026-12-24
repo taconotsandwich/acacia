@@ -3,6 +3,7 @@
 use super::*;
 use crate::emitter::control::{ParticleFinishedAction, ParticleSeedMode};
 use crate::test_support::components::TestSystem;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, ClockId};
 use acacia_value::Value;
 
@@ -18,7 +19,8 @@ struct Settings {
     max_particles: u32,
     auto_play: bool,
     simulation_speed: f32,
-    sorting_order: i32,
+    sort_layer: SortLayer,
+    sort_order: SortOrder,
     clock: ClockId,
     finished_action: ParticleFinishedAction,
 }
@@ -32,7 +34,8 @@ impl Settings {
             max_particles: 42,
             auto_play: false,
             simulation_speed: 0.5,
-            sorting_order: 3,
+            sort_layer: SortLayer::new(2),
+            sort_order: SortOrder::new(-3),
             clock: ClockId::REAL,
             finished_action: ParticleFinishedAction::Destroy,
         }
@@ -45,7 +48,8 @@ impl Settings {
         system.set_max_particles(self.max_particles);
         system.set_auto_play(self.auto_play);
         system.set_simulation_speed(self.simulation_speed);
-        system.set_sorting_order(self.sorting_order);
+        system.set_sort_layer(self.sort_layer);
+        system.set_sort_order(self.sort_order);
         system.set_clock(self.clock);
         system.set_finished_action(self.finished_action);
     }
@@ -58,7 +62,8 @@ impl Settings {
             max_particles: system.max_particles(),
             auto_play: system.auto_play(),
             simulation_speed: system.simulation_speed(),
-            sorting_order: system.sorting_order(),
+            sort_layer: system.sort_layer(),
+            sort_order: system.sort_order(),
             clock: system.clock(),
             finished_action: system.finished_action(),
         }
@@ -74,7 +79,8 @@ macro_rules! component_settings {
             max_particles: $system.max_particles(),
             auto_play: $system.auto_play(),
             simulation_speed: $system.simulation_speed(),
-            sorting_order: $system.sorting_order(),
+            sort_layer: $system.sort_layer(),
+            sort_order: $system.sort_order(),
             clock: $system.clock(),
             finished_action: $system.finished_action(),
         }

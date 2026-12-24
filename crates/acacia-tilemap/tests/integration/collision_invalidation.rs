@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -64,8 +65,8 @@ fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: UVec2, til
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
         grid(size),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         tiles,
     )
     .unwrap();

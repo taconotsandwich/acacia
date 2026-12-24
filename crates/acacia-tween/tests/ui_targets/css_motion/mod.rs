@@ -5,7 +5,7 @@ mod transitions;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_app::{App, FrameDemand, FrameExecution, FrameRenderMode, FrameUpdateMode, Time};
+use acacia_app::{App, FrameDemand, FrameExecution, FrameRenderMode, FrameUpdateMode, SortLayer, SortOrder, Time};
 use acacia_core::{AssetId, ClockId, Color, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
@@ -57,8 +57,8 @@ impl UIAppHarness {
                 .with_mode(RenderMode::ScreenSpaceOverlay)
                 .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
                 .with_target_window(PRIMARY_WINDOW_ID)
-                .with_sort_layer(1)
-                .with_sort_order(0)
+                .with_sort_layer(SortLayer::new(1))
+                .with_sort_order(SortOrder::new(0))
                 .with_reference_resolution([800.0, 600.0])
                 .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
                 .with_match_width_or_height(0.5)
@@ -76,8 +76,8 @@ impl UIAppHarness {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
-                sort_layer: 1,
-                sort_order: 0,
+                sort_layer: SortLayer::new(1),
+                sort_order: SortOrder::new(0),
                 target_camera: None,
                 world_placement: None,
                 reference_resolution: [800.0, 600.0],

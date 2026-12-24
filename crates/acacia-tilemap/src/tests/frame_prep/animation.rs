@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Rect, RectInt};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
@@ -37,8 +38,8 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::ONE),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(0)],
     )
     .unwrap();
@@ -93,8 +94,8 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::ONE),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         vec![TileCell2D::new(0)],
     )
     .unwrap();

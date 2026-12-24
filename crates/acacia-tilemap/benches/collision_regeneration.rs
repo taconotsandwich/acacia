@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::hint::black_box;
@@ -77,8 +78,15 @@ fn fixture(side: u32) -> Fixture {
     for tile in initial.iter_mut().skip(sample_offset % 251).step_by(251) {
         *tile = TileCell2D::new(1);
     }
-    let tilemap = Tilemap2D::with_tiles(loaded_tileset(), Handle::new(AssetId::new()), bounds, 0, 0, initial)
-        .expect("benchmark tile count matches its dimensions");
+    let tilemap = Tilemap2D::with_tiles(
+        loaded_tileset(),
+        Handle::new(AssetId::new()),
+        bounds,
+        SortLayer::new(0),
+        SortOrder::new(0),
+        initial,
+    )
+    .expect("benchmark tile count matches its dimensions");
     let entity = world.spawn();
     world.add_component(entity, tilemap);
     world.add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));

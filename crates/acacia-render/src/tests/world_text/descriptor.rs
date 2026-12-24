@@ -1,5 +1,5 @@
 use super::*;
-use acacia_app::{App, Plugin};
+use acacia_app::{App, Plugin, SortLayer, SortOrder};
 use acacia_core::AssetId;
 
 use crate::RenderCorePlugin;
@@ -62,8 +62,8 @@ fn standalone_text_wraps_and_sorts_in_the_world_text_layer() {
         TextRenderer {
             text: "one two three".into(),
             max_width: 0.5,
-            sort_layer: 1,
-            sort_order: 10,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(10),
             ..Default::default()
         },
     );
@@ -71,8 +71,8 @@ fn standalone_text_wraps_and_sorts_in_the_world_text_layer() {
         back,
         TextRenderer {
             text: "back".into(),
-            sort_layer: 1,
-            sort_order: -10,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(-10),
             ..Default::default()
         },
     );
@@ -310,8 +310,8 @@ fn text_renderer_descriptor_contract_and_validation_preserve_existing_component(
         font: AssetId::new(),
         font_size: 32.0,
         color: acacia_core::Color::new(0.25, 0.5, 0.75, 1.0),
-        sort_layer: 1,
-        sort_order: 5,
+        sort_layer: SortLayer::new(1),
+        sort_order: SortOrder::new(5),
         visible: true,
         pixels_per_unit: 80.0,
         max_width: 4.0,

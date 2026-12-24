@@ -1,5 +1,6 @@
 use std::sync::{Arc, OnceLock};
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::ShaderBackend;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
@@ -139,8 +140,8 @@ fn configured_world(
         UICanvasDrawEntry {
             entity: acacia_core::Entity::new(0, 1),
             target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
+            sort_layer: SortLayer::new(1),
+            sort_order: SortOrder::new(0),
             target_camera: None,
             world_placement: None,
             view_index: 0,

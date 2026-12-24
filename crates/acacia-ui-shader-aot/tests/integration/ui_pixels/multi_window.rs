@@ -1,3 +1,4 @@
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_render::engine::RhiRenderGraph;
@@ -25,8 +26,8 @@ fn base_entry(
     UICanvasDrawEntry {
         entity: Entity::new(id, 1),
         target_window: window,
-        sort_layer: 1,
-        sort_order: 0,
+        sort_layer: SortLayer::new(1),
+        sort_order: SortOrder::new(0),
         target_camera: None,
         world_placement: None,
         view_index,

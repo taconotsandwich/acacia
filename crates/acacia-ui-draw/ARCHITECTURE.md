@@ -119,8 +119,8 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-ui-style`, `acacia-text`, `acacia-ui-core`,
   `acacia-ui-api`, `acacia-loader`, `acacia-window`, `acacia-ecs`,
   `acacia-core`, `taffy`, `svgtypes`, `lyon_tessellation`.
-- `acacia-events` in tests only, for the event queue a test publishes
-  UI actions into.
+- In tests only: `acacia-events`, for the event queue a test publishes
+  UI actions into, and `acacia-app` for canvas sort layers and orders.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or
   `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in
   `dependency_contract`).

@@ -57,8 +57,8 @@
 //!   [`Stopped`](ParticleSystemState::Stopped)).
 //! - `simulation_speed` (`1`): how fast the system's time runs relative to the
 //!   frame's. A negative or non-finite value counts as `0`.
-//! - `sorting_order` (`0`): draw order among systems (see
-//!   [drawing](#drawing)).
+//! - `sort_layer` (`0`) and `sort_order` (`0`): draw order among systems
+//!   (see [drawing](#drawing)).
 //! - `finished_action` ([`None`](ParticleFinishedAction::None)): what happens to the
 //!   node when the system finishes.
 //! - `parameter_overrides` (empty, serialized as `parameters`): per-instance
@@ -285,8 +285,8 @@
 //! # Drawing
 //!
 //! A system draws for the cameras that see its node's render layers. Systems
-//! draw in `sorting_order` (lower first, so higher shows on top); systems of
-//! the same order sort by camera distance. Within a system, `render.sort`
+//! draw by `sort_layer`, then `sort_order` (lower first, so higher shows on
+//! top); systems of the same layer and order sort by camera distance. Within a system, `render.sort`
 //! ([`SortMode`]) orders the particles and `render.blend` ([`BlendMode`])
 //! says how they blend. `render.mode` ([`RenderMode`]) is `Billboard` (a
 //! camera-facing quad), `StretchedBillboard` (stretched along the velocity by

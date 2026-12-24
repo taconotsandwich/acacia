@@ -130,6 +130,7 @@ acacia-tilemap3d = [
 ]
 
 [dependencies]
+acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }

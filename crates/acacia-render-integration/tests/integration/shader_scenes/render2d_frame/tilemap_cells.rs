@@ -10,7 +10,7 @@
 //! exactly; its colour may differ by 2 levels per channel, the most an sRGB
 //! decode and encode round trip moves it.
 
-use acacia_app::{App, FrameExecution, Time};
+use acacia_app::{App, FrameExecution, SortLayer, SortOrder, Time};
 use acacia_core::{AssetId, Rect, RectInt};
 use acacia_ecs::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
@@ -153,8 +153,8 @@ fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, projection: Tilemap
         tileset.clone(),
         Handle::new(AssetId::new()),
         bounds,
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
         patterned(bounds),
     )
     .unwrap()

@@ -3,6 +3,7 @@
 
 use std::sync::OnceLock;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{Entity, Rect};
 use acacia_ecs::World;
 use acacia_ui_core::PseudoState;
@@ -166,8 +167,8 @@ pub struct UICanvasInspection {
     pub generation: u32,
     pub render_mode: UICanvasRenderMode,
     pub scale_mode: UICanvasScaleMode,
-    pub sort_layer: u8,
-    pub sort_order: i16,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
     pub target_window: u64,
     pub document_asset: Option<Uuid>,
     pub document_path: Option<String>,
@@ -184,8 +185,8 @@ pub struct UICanvasInspection {
 /// Component metadata passed alongside a [`MountedUIInstance`] when snapshotting a canvas.
 #[derive(Clone, Debug, Default)]
 pub struct UICanvasSnapshotContext {
-    pub sort_layer: u8,
-    pub sort_order: i16,
+    pub sort_layer: SortLayer,
+    pub sort_order: SortOrder,
     pub document_asset: Option<Uuid>,
     pub document_path: Option<String>,
     pub pressed_node: Option<Entity>,

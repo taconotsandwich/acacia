@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use acacia_app::FrameDemand;
+use acacia_app::{FrameDemand, SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_editor::dock::controller::DockState;
@@ -64,8 +64,8 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
             .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([200.0, 200.0])
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

@@ -364,14 +364,14 @@ fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeId>) {
     let (mut world, aliases) = fixture_markup(1.0, chrome);
     let chrome = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     let content = UIDocumentStore::with_instance_mut(&mut world, chrome, |world, state| {
-        state.sort_order = 11;
+        state.sort_order = acacia_app::SortOrder::new(11);
         state.element_handle(world, "browser-content").unwrap()
     })
     .unwrap();
     let entity = mount_canvas_in(&mut world, PAGE);
     let node = NodeId::new(world.assign_id(entity));
     UIDocumentStore::with_instance_mut(&mut world, entity, |world, page| {
-        page.sort_order = 10;
+        page.sort_order = acacia_app::SortOrder::new(10);
         page.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
             acacia_ui_mount::UICanvasMount::new(chrome, content),
         ));

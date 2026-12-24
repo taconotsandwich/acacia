@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_input::mapping::{Binding, BindingSource};
 use acacia_input::provider::{InputDeviceDescription, MockProvider};
@@ -155,8 +156,8 @@ fn spawn_canvas(app: &mut acacia_app::App, markup: &str) -> Entity {
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(acacia_ui_mount::canvas::CanvasScaleMode::ConstantPixelSize)
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
-            .with_sort_layer(1)
-            .with_sort_order(0)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
             .with_reference_resolution([400.0, 300.0])
             .with_screen_match_mode(acacia_ui_mount::canvas::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

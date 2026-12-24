@@ -1,4 +1,5 @@
 use super::*;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_core::RectInt;
 use glam::UVec2;
@@ -116,8 +117,8 @@ fn empty_tilemap_yields_no_collected_draw() {
         Handle::<Tileset2D>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         RectInt::default(),
-        0,
-        0,
+        SortLayer::new(0),
+        SortOrder::new(0),
     );
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
@@ -204,7 +205,7 @@ fn sort_key_carries_layer_order_atlas() {
     let atlas = make_atlas(256, 256);
     let viewport = Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0));
     let result = prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 9, Vec2::ZERO, 100.0, viewport).unwrap();
-    let expected = acacia_render::sort_key::encode(4, false, -2, 0.0, 9, 0);
+    let expected = acacia_render::sort_key::encode(SortLayer::new(4), false, SortOrder::new(-2), 0.0, 9, 0);
     assert_eq!(result.sort_key, expected);
     assert_eq!(result.atlas_index, 9);
 }
