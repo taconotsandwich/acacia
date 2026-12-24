@@ -45,21 +45,13 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
         );
     }
     for despawn in despawns {
-        if world.get_resource::<ScriptTeardownObserverInstalled>().is_none() {
-            with_script_entity_retiring(world, despawn.entity, |world| {
-                fire_entity_script_teardown(world, despawn.entity);
-                world.resource_mut::<ManagedScriptStore>().remove_entity(despawn.entity);
-                fire_entity_reference_teardown(world, despawn.entity)
-                    .expect("reference teardown failed after cleanup preflight");
-                dispatch_controls(
-                    world,
-                    &[DispatchControlBatch::EntityDestroyed {
-                        entity_bits: entity_bits(despawn.entity),
-                    }],
-                );
-            });
+        for node in despawn.local_nodes {
+            // The end of another node can have taken it along.
+            if world.is_alive(node) {
+                retire(world, node);
+            }
         }
-        if !world.despawn(despawn.entity) {
+        if !retire(world, despawn.entity) {
             panic!("despawn target died during teardown");
         }
         let released = world
@@ -121,6 +113,25 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
     for entity_plan in entities {
         commit_entity_plan(world, entity_plan, &spawned_entities);
     }
+}
+
+/// Ends the scripts of `entity` and despawns it. Returns whether it was alive
+/// until then.
+fn retire(world: &mut World, entity: Entity) -> bool {
+    if world.get_resource::<ScriptTeardownObserverInstalled>().is_none() {
+        with_script_entity_retiring(world, entity, |world| {
+            fire_entity_script_teardown(world, entity);
+            world.resource_mut::<ManagedScriptStore>().remove_entity(entity);
+            fire_entity_reference_teardown(world, entity).expect("reference teardown failed after cleanup preflight");
+            dispatch_controls(
+                world,
+                &[DispatchControlBatch::EntityDestroyed {
+                    entity_bits: entity_bits(entity),
+                }],
+            );
+        });
+    }
+    world.despawn(entity)
 }
 
 fn commit_entity_plan(

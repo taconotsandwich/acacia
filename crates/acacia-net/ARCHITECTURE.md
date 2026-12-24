@@ -81,10 +81,9 @@ Package: `acacia-networking`. Zone: runtime.
 3. The driver is inert until a start builds an endpoint; `NetPlugin` opens
    no socket, no launch key starts a session, and an unconfigured transport
    fails closed. `same_thread` pumps the driver inside `net_drain`.
-4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed
-   inbox, `ENGINE_EVENT_QUEUE_CAPACITY` events, 64 MiB of simulated-link messages
-   per direction and the `MAX_REPLICATION_BRIDGE_BATCHES` family. A payload is at
-   most `MAX_APPLICATION_PAYLOAD_BYTES`.
+4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed inbox,
+   `ENGINE_EVENT_QUEUE_CAPACITY` events, 64 MiB of simulated-link messages per direction, the
+   `MAX_REPLICATION_BRIDGE_BATCHES` family; a payload by `MAX_APPLICATION_PAYLOAD_BYTES`.
 5. Message type ids hash names (xxh64), never `TypeId`: C# and peers built apart agree.
 6. Each `NetInbox<T>` has one consumer.
 7. Interest and authority drop per-connection state on `NetEvent::Disconnected`;
@@ -101,13 +100,14 @@ Package: `acacia-networking`. Zone: runtime.
     since the client's last one, or all of them after a full resync. The client
     refuses fewer for a script it lacks or beside an input acknowledgement, and
     writes them into one it has: a script attached again is removed a batch before.
-13. An emit does not walk the scripts when none was attached or removed: it keeps
-    the replicated entities, scripts, owners and node instances (`KeptScripts`)
-    and updates them from the change stamps of the ECS and the revisions of
-    `ManagedScriptStore`. It reads the world anew after an error, a full resync, a
-    new catalog, or another writer of `NetworkEntityRegistry`.
+13. An emit does not walk the scripts when none was attached or removed: `KeptScripts` has
+    the replicated entities, scripts, owners and node instances, updated from the change
+    stamps of the ECS and the revisions of `ManagedScriptStore`. It reads the world anew
+    after an error, a full resync, a new catalog, or another writer of `NetworkEntityRegistry`.
 14. A client makes a node instance whole, from its asset. A node is sent on its own if it
     joins one the client has, copies a node of it, is below another one or lost its root.
+15. A node that only one role has now gets no network id (`server/roles.rs`). A client makes
+    the client-only ones of an asset as local nodes, which go with the replica above them.
 
 ## Dependencies
 

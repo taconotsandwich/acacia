@@ -135,19 +135,23 @@ pub(super) fn prepare_storage_publication<'a>(
                 script: *script,
             }));
         }
-        for despawn in &plan.despawns {
-            let scripts = active_script_storage_on_entity(world, despawn.entity)?;
+        let going = plan
+            .despawns
+            .iter()
+            .flat_map(|despawn| despawn.entities().map(|entity| (despawn.network_id, entity)));
+        for (network_id, entity) in going {
+            let scripts = active_script_storage_on_entity(world, entity)?;
             changed |= world.get_resource::<ScriptTeardownObserverInstalled>().is_some()
                 || !scripts.is_empty()
                 || world
                     .get_resource::<ManagedScriptStore>()
-                    .is_some_and(|store| store.scripts_for_entity(despawn.entity).next().is_some())
-                || world.get_component::<PendingScriptFields>(despawn.entity).is_some()
-                || world.get_component::<ScriptReferenceTable>(despawn.entity).is_some();
+                    .is_some_and(|store| store.scripts_for_entity(entity).next().is_some())
+                || world.get_component::<PendingScriptFields>(entity).is_some()
+                || world.get_component::<ScriptReferenceTable>(entity).is_some();
             owner_resyncs.extend(scripts.into_iter().map(|script| ScriptOwnerResyncPlan {
                 peer,
-                network_id: despawn.network_id,
-                entity: Some(despawn.entity),
+                network_id,
+                entity: Some(entity),
                 script,
             }));
         }

@@ -285,3 +285,61 @@ fn clear_peer_missing_retirement_dispatcher_is_explicit_and_atomic() {
             .is_some()
     );
 }
+
+#[test]
+fn a_node_of_only_the_client_with_a_handle_needs_the_retirement_dispatcher() {
+    use acacia_ecs::hierarchy::{Children, Parent};
+    use acacia_node::NodeInstanceSource;
+
+    let mut fixture = ReferenceFixture::new();
+    let initial = fixture.batch(1, &[REFERENCE_SCRIPT_A], true);
+    fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
+        .unwrap();
+    let replica = fixture
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve(fixture.peer, fixture.network_id)
+        .unwrap();
+    let local = fixture.world.spawn();
+    NodeInstanceSource::register(&mut fixture.world);
+    fixture.world.register_component::<Parent>("Parent");
+    fixture.world.register_component::<Children>("Children");
+    for node in [replica, local] {
+        let source = NodeInstanceSource {
+            asset_id: Some(acacia_core::AssetId::new()),
+            source_path: String::new(),
+            source_node: uuid::Uuid::new_v4(),
+            instance_root: replica,
+        };
+        fixture.world.add_component(node, source);
+    }
+    fixture.world.set_parent(local, replica);
+    let mut table = ScriptReferenceTable::new(Arc::clone(&fixture.reference_schema));
+    table.bind_entity(local).unwrap();
+    let reference = table.create(REFERENCE_TYPE_ID).unwrap();
+    table.try_install_gc_handle(reference, GCHandle(0xbeef)).unwrap();
+    fixture.world.add_component(local, table);
+
+    let despawn = SnapshotBatch::new(
+        NonZeroU64::new(2).unwrap(),
+        Default::default(),
+        Vec::new(),
+        vec![fixture.network_id],
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    assert!(matches!(
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &despawn),
+        Err(ClientApplyError::MissingRetirementDispatcher)
+    ));
+    assert!(matches!(
+        fixture.client.clear_peer(&mut fixture.world, fixture.peer),
+        Err(ClientApplyError::MissingRetirementDispatcher)
+    ));
+    assert_eq!(fixture.world.alive_count(), 2);
+}

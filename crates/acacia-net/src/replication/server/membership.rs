@@ -19,6 +19,8 @@ pub(super) struct ServerEmitWork {
     pub(super) managed_scripts_compared: usize,
     /// Kept holders of a component that were looked up one by one.
     pub(super) column_holders_walked: usize,
+    /// Nodes whose role was looked up in the nodes above them.
+    pub(super) node_roles_walked: usize,
     pub(super) membership_changes: usize,
     pub(super) fast_path_peers: usize,
     pub(super) peer_membership_keys_walked: usize,

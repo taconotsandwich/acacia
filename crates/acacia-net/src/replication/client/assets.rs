@@ -4,7 +4,7 @@ use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, Handle};
-use acacia_node::{NodeAsset, NodeComponentRegistry, NodeFile, NodeInstantiationOptions};
+use acacia_node::{NodeAsset, NodeComponentRegistry, NodeError, NodeFile, NodeInstantiationOptions, NodeLoadPolicy};
 use uuid::Uuid;
 
 use super::super::entity::{NetworkEntityId, NetworkEntityMappings};
@@ -20,8 +20,83 @@ pub(super) struct AssetLoads {
 pub(super) struct LoadedInstance {
     root: NetworkEntityId,
     asset: AssetId,
+    /// The nodes that the client makes. One without a network id is a node that
+    /// only clients have.
     file: NodeFile,
     network_ids: HashMap<Uuid, NetworkEntityId>,
+}
+
+/// An asset without the nodes that the load policy of the world leaves out.
+struct ClientAsset {
+    file: NodeFile,
+    parents: HashMap<Uuid, Option<Uuid>>,
+    /// The nodes that a server does not have, so it names none of them.
+    client_only: HashSet<Uuid>,
+}
+
+impl ClientAsset {
+    fn new(world: &World, mut file: NodeFile) -> Result<Self, ClientApplyError> {
+        let refused = |error: NodeError| ClientApplyError::NodeAsset(error.to_string());
+        let registry = world
+            .get_resource::<NodeComponentRegistry>()
+            .ok_or_else(missing_registry)?;
+        if let Some(policy) = world.get_resource::<NodeLoadPolicy>() {
+            policy.apply(&mut file, &registry).map_err(refused)?;
+        }
+        acacia_node::node_file_root_dimension(&file).map_err(refused)?;
+        let client_only = NodeLoadPolicy::for_server([])
+            .apply(&mut file.clone(), &registry)
+            .map_err(refused)?;
+        Ok(Self {
+            parents: file.nodes.iter().map(|node| (node.id, node.parent)).collect(),
+            client_only: client_only.into_iter().collect(),
+            file,
+        })
+    }
+
+    /// The part of the asset that makes the instance of `root`: the nodes that
+    /// the server named, and the ones that only clients have below them.
+    ///
+    /// Late join and AOI reentry describe the surviving instance. Do not
+    /// recreate children the authority has already removed, or what only a
+    /// client has below one of them.
+    fn instance(
+        &self,
+        root: NetworkEntityId,
+        network_ids: &HashMap<Uuid, NetworkEntityId>,
+    ) -> Result<NodeFile, ClientApplyError> {
+        let is_named = |node: &Uuid| network_ids.contains_key(node);
+        let is_made = |node: Uuid| {
+            std::iter::successors(Some(node), |node| self.parents[node])
+                .find(|node| is_named(node) || !self.client_only.contains(node))
+                .is_some_and(|node| is_named(&node))
+        };
+        let mut file = self.file.clone();
+        file.nodes.retain(|node| is_made(node.id));
+        let made: HashSet<_> = file.nodes.iter().map(|node| node.id).collect();
+        for node in &mut file.nodes {
+            while let Some(parent) = node.parent.filter(|parent| !made.contains(parent)) {
+                node.parent = self.parents[&parent];
+            }
+        }
+        let known = network_ids.keys().all(|node| made.contains(node));
+        // A node that joined a running instance comes as the root of its own,
+        // wherever the asset has it.
+        let mut roots = file.nodes.iter().filter(|node| node.parent.is_none());
+        let rooted = roots
+            .next()
+            .is_some_and(|node| network_ids.get(&node.id) == Some(&root));
+        if !known || !rooted || roots.next().is_some() {
+            return Err(ClientApplyError::NodeAsset(
+                "asset layout does not match the authoritative instance".into(),
+            ));
+        }
+        Ok(file)
+    }
+}
+
+fn missing_registry() -> ClientApplyError {
+    ClientApplyError::NodeAsset("NodeComponentRegistry is unavailable".into())
 }
 
 impl AssetLoads {
@@ -78,38 +153,13 @@ impl AssetLoads {
         if let Some(asset) = waiting {
             return Err(ClientApplyError::NodeAssetNotReady(asset));
         }
+        let assets = files
+            .into_iter()
+            .map(|(asset, file)| Ok((asset, ClientAsset::new(world, file)?)))
+            .collect::<Result<HashMap<_, _>, ClientApplyError>>()?;
         let mut instances = Vec::with_capacity(groups.len());
         for (root, (asset, network_ids)) in groups {
-            let mut file = files[&asset].clone();
-            acacia_node::node_file_root_dimension(&file)
-                .map_err(|error| ClientApplyError::NodeAsset(error.to_string()))?;
-            let source_ids: HashSet<_> = file.nodes.iter().map(|node| node.id).collect();
-            let known = network_ids.keys().all(|id| source_ids.contains(id));
-            // Late join and AOI reentry describe the surviving instance. Do not
-            // recreate children the authority has already removed.
-            if source_ids.len() != network_ids.len() {
-                let parents: HashMap<_, _> = file.nodes.iter().map(|node| (node.id, node.parent)).collect();
-                file.nodes.retain(|node| network_ids.contains_key(&node.id));
-                for node in &mut file.nodes {
-                    while let Some(parent) = node.parent {
-                        if network_ids.contains_key(&parent) {
-                            break;
-                        }
-                        node.parent = parents[&parent];
-                    }
-                }
-            }
-            // A node that joined a running instance comes as the root of its own,
-            // wherever the asset has it.
-            let mut roots = file.nodes.iter().filter(|node| node.parent.is_none());
-            let rooted = roots
-                .next()
-                .is_some_and(|node| network_ids.get(&node.id) == Some(&root));
-            if !known || !rooted || roots.next().is_some() {
-                return Err(ClientApplyError::NodeAsset(
-                    "asset layout does not match the authoritative instance".into(),
-                ));
-            }
+            let file = assets[&asset].instance(root, &network_ids)?;
             instances.push(LoadedInstance {
                 root,
                 asset,
@@ -117,7 +167,7 @@ impl AssetLoads {
                 network_ids,
             });
         }
-        for asset in files.keys() {
+        for asset in assets.keys() {
             self.pending.remove(&(peer, *asset));
         }
         Ok(instances)
@@ -177,12 +227,14 @@ impl<'w> StagedNodes<'w> {
                 let entity = staged.world.reserve_entity();
                 staged.reserved.push(entity);
                 targets.insert(node.id, entity);
-                staged.entities.insert(instance.network_ids[&node.id], entity);
+                if let Some(id) = instance.network_ids.get(&node.id) {
+                    staged.entities.insert(*id, entity);
+                }
             }
             let registry = staged
                 .world
                 .remove_resource::<NodeComponentRegistry>()
-                .ok_or_else(|| ClientApplyError::NodeAsset("NodeComponentRegistry is unavailable".into()))?;
+                .ok_or_else(missing_registry)?;
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 acacia_node::instantiate_node_file_with_sources(
                     staged.world,

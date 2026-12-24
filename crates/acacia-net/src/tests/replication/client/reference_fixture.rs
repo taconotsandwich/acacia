@@ -8,7 +8,7 @@ pub(super) struct ReferenceFixture {
     pub(super) network_id: NetworkEntityId,
     pub(super) source: ScriptReferenceTable,
     pub(super) source_id: ReferenceId,
-    reference_schema: Arc<ReferenceSchema>,
+    pub(super) reference_schema: Arc<ReferenceSchema>,
 }
 
 impl ReferenceFixture {

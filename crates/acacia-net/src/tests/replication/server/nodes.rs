@@ -1,7 +1,11 @@
 use super::*;
 use acacia_core::AssetId;
-use acacia_ecs::hierarchy::Parent;
-use acacia_node::{NodeDimension, NodeInstanceSource};
+use acacia_ecs::hierarchy::{Children, Parent};
+use acacia_node::{NodeDimension, NodeInstanceSource, NodeRole};
+
+use crate::replication::NetworkEntityOwner;
+use crate::replication::wire::{ReplicatedNode, ReplicatedNodeSource, encode_replication_message};
+use crate::test_node_assets::role;
 
 fn asset_fixture() -> (Fixture, Entity, AssetId) {
     let mut fixture = fixture();
@@ -253,6 +257,17 @@ impl Instance {
         node
     }
 
+    /// Puts `node` and the nodes below it in one role.
+    fn limit(&mut self, node: Entity, name: &str) {
+        self.fixture.world.add_component(node, role(name));
+    }
+
+    /// Which of `nodes` have a network id.
+    fn named<const N: usize>(&self, nodes: [Entity; N]) -> [bool; N] {
+        let ids = self.fixture.world.resource::<NetworkEntityRegistry>();
+        nodes.map(|node| ids.id_for(node).is_some())
+    }
+
     fn emit(&mut self, ready: &[ConnectionId]) -> ServerEmission {
         let Fixture { world, catalog, .. } = &mut self.fixture;
         self.server
@@ -489,6 +504,148 @@ fn the_nodes_that_outlive_their_root_stay_and_are_each_an_instance_of_their_own(
         .collect::<HashMap<_, _>>();
     for peer in [EARLY, LATE] {
         assert_eq!(despawned.remove(&peer).unwrap(), left_ids);
+    }
+}
+
+#[test]
+fn the_nodes_of_one_role_are_not_sent_with_their_instance() {
+    for role in ["server", "client"] {
+        let mut instance = Instance::new();
+        let Instance { root, child, .. } = instance;
+        let limited = instance.join(root);
+        let below = instance.join(limited);
+        let beside = instance.join(child);
+        attach_health(&mut instance.fixture, below);
+        instance.limit(limited, role);
+        let whole = sorted(vec![
+            instance.sent_root(),
+            instance.below_root(child, root),
+            instance.node(beside, root, Some(child)),
+        ]);
+        for (ready, joined) in [(&[EARLY][..], EARLY), (&[EARLY, LATE][..], LATE)] {
+            let emission = instance.emit(ready);
+            assert!(emission.terminal_failures().is_empty());
+            let mut sent = instance.sent();
+            assert_eq!(sorted(sent.remove(&joined).unwrap()), whole);
+            assert!(sent.is_empty());
+        }
+        let named = instance.named([root, child, beside, limited, below]);
+        assert_eq!(named, [true, true, true, false, false]);
+    }
+}
+
+#[test]
+fn a_script_on_a_node_of_one_role_does_not_replicate_its_instance() {
+    let mut instance = Instance::new();
+    let Instance { root, child, .. } = instance;
+    let below = instance.join(child);
+    attach_health(&mut instance.fixture, below);
+    instance.limit(child, "server");
+    instance.emit(&[EARLY]);
+    assert!(instance.sent().is_empty());
+    assert_eq!(instance.named([root, child, below]), [false; 3]);
+
+    attach_health(&mut instance.fixture, root);
+    instance.emit(&[EARLY]);
+    assert_eq!(instance.sent().remove(&EARLY).unwrap(), [instance.sent_root()]);
+    assert_eq!(instance.named([root, child, below]), [true, false, false]);
+}
+
+#[test]
+fn an_instance_with_a_root_of_one_role_has_only_the_nodes_that_left_the_root() {
+    let mut instance = Instance::new();
+    let Instance { root, child, .. } = instance;
+    let kept = instance.join(root);
+    instance.limit(root, "server");
+    instance.emit(&[EARLY]);
+    assert!(instance.sent().is_empty());
+
+    instance.fixture.world.remove_parent(child);
+    let emission = instance.emit(&[EARLY]);
+    assert!(emission.terminal_failures().is_empty());
+    assert_eq!(
+        instance.sent().remove(&EARLY).unwrap(),
+        [instance.node(child, child, None)]
+    );
+    assert_eq!(instance.named([root, child, kept]), [false, true, false]);
+}
+
+/// `World::set_parent` refuses a cycle, but the components can be written.
+#[test]
+fn the_nodes_of_a_cycle_have_the_roles_on_it() {
+    let mut instance = Instance::new();
+    let Instance { root, child, .. } = instance;
+    let below = instance.join(child);
+    let apart = instance.spawn(None);
+    attach_health(&mut instance.fixture, apart);
+    let world = &mut instance.fixture.world;
+    world.add_component(root, Parent(below));
+    world.add_component(below, Children([root].into_iter().collect()));
+    instance.limit(below, "server");
+    instance.emit(&[EARLY]);
+    assert_eq!(
+        instance.sent().remove(&EARLY).unwrap(),
+        [instance.node(apart, apart, None)]
+    );
+
+    instance.fixture.world.remove_component::<NodeRole>(below);
+    instance.emit(&[]);
+    assert_eq!(instance.named([root, child, below]), [true; 3]);
+}
+
+/// The message is built from the hierarchy, so it is not one that the server
+/// could have changed.
+#[test]
+fn an_instance_for_both_roles_is_sent_whole_in_one_message() {
+    for role in [None, Some("any")] {
+        let mut instance = Instance::new();
+        let Instance { root, child, asset, .. } = instance;
+        if let Some(role) = role {
+            instance.limit(root, role);
+            instance.limit(child, role);
+        }
+        instance.emit(&[EARLY]);
+        let mut bytes = vec![0; instance.bridge.next_outbound_len().unwrap().unwrap()];
+        let lease = instance.bridge.lease_outbound_into(&mut bytes).unwrap().unwrap();
+        instance.bridge.complete_outbound(lease.id, true).unwrap();
+        assert_eq!(instance.bridge.next_outbound_len().unwrap(), None);
+
+        let ids = instance.fixture.world.resource::<NetworkEntityRegistry>();
+        let [root_id, child_id] = [root, child].map(|node| ids.id_for(node).unwrap());
+        let mut nodes = [(root, root_id, None), (child, child_id, Some(root_id))].map(|(node, id, parent)| {
+            let mut sent = ReplicatedNode::new(id, NodeDimension::General);
+            sent.parent = parent;
+            sent.source = Some(ReplicatedNodeSource {
+                asset,
+                source_node: instance.place(node),
+                instance_root: root_id,
+            });
+            sent
+        });
+        nodes.sort_by_key(|node| node.entity);
+        let Ok(ReplicationMessage::Snapshot(sent)) = decode_replication_message(&bytes) else {
+            panic!("the server sends a snapshot");
+        };
+        assert_eq!(
+            snapshot_keys(&instance.fixture.catalog, &sent),
+            [NetworkScriptKey::new(child_id, SCRIPT_TYPE_ID).unwrap()]
+        );
+        let entities = nodes.map(|node| node.entity);
+        let expected = SnapshotBatch::new(
+            NonZeroU64::MIN,
+            sent.time(),
+            entities.to_vec(),
+            Vec::new(),
+            Vec::new(),
+            sent.scripts().to_vec(),
+        )
+        .unwrap()
+        .with_nodes(nodes.to_vec())
+        .unwrap()
+        .with_owners(entities.map(|id| NetworkEntityOwner::new(id, None).unwrap()).to_vec())
+        .unwrap();
+        let expected = encode_replication_message(&ReplicationMessage::Snapshot(expected)).unwrap();
+        assert_eq!(bytes, expected);
     }
 }
 

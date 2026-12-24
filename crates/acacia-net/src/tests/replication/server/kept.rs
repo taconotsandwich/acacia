@@ -8,10 +8,13 @@ use acacia_core::AssetId;
 #[cfg(feature = "native-script-replication")]
 use acacia_core::ComponentTypeId;
 use acacia_ecs::hierarchy::Parent;
-use acacia_node::{NodeDimension, NodeInstanceSource};
+use acacia_node::{NodeDimension, NodeInstanceSource, NodeRole};
+
+use crate::test_node_assets::role;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod proptest_tests;
+mod roles;
 
 const HEALTH: ScriptTypeId = ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID);
 /// A script type that requires [`HEALTH`].
@@ -228,6 +231,27 @@ impl Scene {
         self.world.remove_component::<NodeInstanceSource>(entity);
     }
 
+    /// Puts `entity` and the nodes below it in the role `name`, or takes its
+    /// own role away.
+    fn limit(&mut self, entity: Entity, name: Option<&str>) {
+        match name {
+            Some(name) => self.world.add_component(entity, role(name)),
+            None => {
+                self.world.remove_component::<NodeRole>(entity);
+            }
+        }
+    }
+
+    /// Whether only the games of one role have `entity`: it or a node above it
+    /// says so.
+    fn is_limited(&self, entity: Entity) -> bool {
+        let parent = |node: &Entity| self.world.get_component::<Parent>(*node).map(|parent| parent.0);
+        std::iter::successors(Some(entity), parent).any(|node| {
+            let own = self.world.get_component::<NodeRole>(node);
+            own.is_some_and(|own| *own != NodeRole::default())
+        })
+    }
+
     fn root_of(&self, entity: Entity) -> Option<Entity> {
         self.world
             .get_component::<NodeInstanceSource>(entity)
@@ -355,7 +379,8 @@ impl Scene {
         assert_eq!(kept.current.node_groups, rebuilt.current.node_groups);
         assert_eq!(self.world.resource::<NetworkEntityRegistry>().state(), registered);
 
-        let nodes = self.world.entities().collect::<Vec<_>>();
+        let mut nodes = self.world.entities().collect::<Vec<_>>();
+        nodes.retain(|entity| !self.is_limited(*entity));
         let scripted = |entity: &Entity| SCRIPTS.iter().any(|script| self.has(*entity, *script));
         let roots = nodes
             .iter()

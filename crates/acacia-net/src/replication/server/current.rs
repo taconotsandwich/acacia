@@ -40,8 +40,8 @@ pub(super) struct CurrentEntity {
 pub(super) struct CurrentScripts {
     pub(super) entities: BTreeMap<NetworkEntityId, CurrentEntity>,
     pub(super) scripts: BTreeMap<NetworkScriptKey, RuntimeScriptStorage>,
-    /// The members of each replicated node instance by its root, which is one
-    /// of them while it is alive.
+    /// The members of each replicated node instance by its root. The root is one
+    /// of them while it is alive, unless only one role has it.
     pub(super) node_groups: BTreeMap<Entity, BTreeSet<NetworkEntityId>>,
     /// The replicated types that each script type requires.
     pub(super) dependencies: BTreeMap<u64, Vec<u64>>,
