@@ -1,3 +1,8 @@
+use std::{
+    collections::{HashMap, HashSet},
+    hash::Hash,
+};
+
 use acacia_rhi::{
     AccessPlan, BufferAccess, CommandPosition, CommandSite, CommandValidationError, FrameOperation, ObjectKind,
     OrderedSubmission, RhiError, RhiResult, TextureAccess, TextureAspect,
@@ -24,8 +29,14 @@ pub(crate) fn validate_render_pass_hazards(submission: &OrderedSubmission, plan:
 }
 
 fn validate_buffer_hazards(render_operations: &[bool], accesses: &[BufferAccess]) -> RhiResult<()> {
-    for (current_index, current) in accesses.iter().enumerate() {
-        for previous in &accesses[..current_index] {
+    let contested = contested_accesses(
+        render_operations,
+        accesses,
+        |access| (access.position, access.buffer),
+        |first, access| buffer_mapping(first.usage).conflicts_with(buffer_mapping(access.usage)),
+    );
+    for (current_index, current) in contested.iter().enumerate() {
+        for previous in &contested[..current_index] {
             let Some((previous_command, current_command)) =
                 render_command_pair(render_operations, previous.position, current.position)
             else {
@@ -50,8 +61,14 @@ fn validate_buffer_hazards(render_operations: &[bool], accesses: &[BufferAccess]
 }
 
 fn validate_texture_hazards(render_operations: &[bool], accesses: &[TextureAccess]) -> RhiResult<()> {
-    for (current_index, current) in accesses.iter().enumerate() {
-        for previous in &accesses[..current_index] {
+    let contested = contested_accesses(
+        render_operations,
+        accesses,
+        |access| (access.position, access.texture),
+        texture_mappings_conflict,
+    );
+    for (current_index, current) in contested.iter().enumerate() {
+        for previous in &contested[..current_index] {
             let Some((previous_command, current_command)) =
                 render_command_pair(render_operations, previous.position, current.position)
             else {
@@ -73,6 +90,43 @@ fn validate_texture_hazards(render_operations: &[bool], accesses: &[TextureAcces
         }
     }
     Ok(())
+}
+
+/// The accesses that can be half of a hazard, in their order: those that the
+/// commands of a render pass make to a resource which one of them writes or
+/// which they use in different layouts.
+///
+/// Nearly every draw of a pass reads the same few resources again, so a frame
+/// has thousands of accesses and hardly ever one of these. Only these are worth
+/// comparing pair by pair.
+///
+/// Comparing with the first access to a resource finds every such resource: if
+/// none conflicts with it, all of them read it in one layout.
+fn contested_accesses<'a, A, R: Copy + Eq + Hash>(
+    render_operations: &[bool],
+    accesses: &'a [A],
+    place: impl Fn(&A) -> (CommandPosition, R),
+    conflict: impl Fn(&A, &A) -> bool,
+) -> Vec<&'a A> {
+    let used_by_command = |access: &A| {
+        let (position, resource) = place(access);
+        (render_operations[position.operation] && matches!(position.site, CommandSite::Command(_)))
+            .then_some((position.operation, resource))
+    };
+    let mut first_uses = HashMap::new();
+    let mut contested = HashSet::new();
+    for access in accesses {
+        if let Some(used) = used_by_command(access) {
+            let first = *first_uses.entry(used).or_insert(access);
+            if conflict(first, access) {
+                contested.insert(used);
+            }
+        }
+    }
+    accesses
+        .iter()
+        .filter(|access| used_by_command(access).is_some_and(|used| contested.contains(&used)))
+        .collect()
 }
 
 fn render_command_pair(
