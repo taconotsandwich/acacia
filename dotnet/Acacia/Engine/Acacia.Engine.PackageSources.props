@@ -1372,6 +1372,7 @@
     <Compile Include="Input/InputCompositePart.cs" />
     <Compile Include="Input/InputBindingOverrides.cs" />
     <Compile Include="Input/InputOverrideIssue.cs" />
+    <Compile Include="Input/InputProcessorOverrides.cs" />
     <Compile Include="Input/InputUserBindings.cs" />
     <Compile Include="Input/InputConflictPolicy.cs" />
     <Compile Include="Input/InputRebind.cs" />

@@ -1,11 +1,16 @@
+use crate::ActionId;
 use crate::hash::HashMap;
 use crate::mapping::ActionMapSet;
 use crate::rebind::parts;
+use crate::rebind::processor_overrides::InputProcessorOverrides;
 use crate::rebind::slots::{BindingSlotKey, find_binding_mut};
 
+/// One user's binding paths and processor overrides, as the user holds them
+/// and as a saved document carries them.
 #[derive(Debug, Clone, Default)]
 pub struct InputBindingOverrides {
     entries: HashMap<BindingSlotKey, BindingOverride>,
+    processors: HashMap<ActionId, ProcessorOverride>,
     issues: Vec<super::codec::InputOverrideIssue>,
 }
 
@@ -15,16 +20,43 @@ pub(crate) struct BindingOverride {
     pub(crate) action_key: String,
 }
 
+/// The processor overrides of one action, with the key the action had when
+/// they were set: an action reloaded under another key drops them.
+#[derive(Debug, Clone)]
+pub(crate) struct ProcessorOverride {
+    pub(crate) overrides: InputProcessorOverrides,
+    pub(crate) action_key: String,
+}
+
 impl InputBindingOverrides {
+    /// How many binding paths and actions' processor overrides it holds.
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.entries.len() + self.processors.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.entries.is_empty() && self.processors.is_empty()
     }
 
     pub(crate) fn apply(&self, maps: &mut ActionMapSet) {
+        self.apply_paths(maps);
+        for (action, entry) in &self.processors {
+            for map in maps.maps.values_mut() {
+                let Some(definition) = map
+                    .actions
+                    .values()
+                    .find(|definition| definition.action_id == *action && definition.key == entry.action_key)
+                else {
+                    continue;
+                };
+                for binding in map.bindings.get_mut(action).into_iter().flatten() {
+                    entry.overrides.apply(&definition.value_type, binding);
+                }
+            }
+        }
+    }
+
+    fn apply_paths(&self, maps: &mut ActionMapSet) {
         for (key, value) in &self.entries {
             if !maps
                 .maps
@@ -54,6 +86,23 @@ impl InputBindingOverrides {
 
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
+    }
+
+    pub(crate) fn processors(&self, action: ActionId) -> Option<&ProcessorOverride> {
+        self.processors.get(&action)
+    }
+
+    pub(crate) fn set_processors(&mut self, action: ActionId, action_key: String, overrides: InputProcessorOverrides) {
+        if overrides == InputProcessorOverrides::default() {
+            self.processors.remove(&action);
+        } else {
+            self.processors
+                .insert(action, ProcessorOverride { overrides, action_key });
+        }
+    }
+
+    pub(crate) fn processor_entries(&self) -> impl Iterator<Item = (ActionId, &ProcessorOverride)> {
+        self.processors.iter().map(|(action, entry)| (*action, entry))
     }
 
     pub(crate) fn effective(&self, maps: &ActionMapSet) -> Option<ActionMapSet> {
@@ -86,7 +135,12 @@ impl InputBindingOverrides {
 
     pub fn to_toml(&self) -> String {
         let (entries, _) = self.serializable_entries();
-        super::codec::encode(&entries)
+        let processors: std::collections::BTreeMap<_, _> = self
+            .processors
+            .values()
+            .map(|entry| (entry.action_key.clone(), entry.overrides))
+            .collect();
+        super::codec::encode(&entries, &processors)
     }
 
     pub(crate) fn saved_snapshot(&self) -> Self {

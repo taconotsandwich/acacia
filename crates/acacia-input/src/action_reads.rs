@@ -7,7 +7,7 @@ use crate::controls::{InputAction, InputActionValue};
 use crate::intent_log::{InputIntent, IntentLog};
 use crate::mapping::ControlScheme;
 use crate::types::ActionPhase;
-use crate::{BindingError, Input, InputBindingSlot, InputCompositePart, InputValue};
+use crate::{BindingError, Input, InputBindingSlot, InputCompositePart, InputProcessorOverrides, InputValue};
 
 impl<T: InputActionValue> InputAction<T> {
     /// Whether the handle names an action and its user exists.
@@ -110,6 +110,23 @@ impl<T: InputActionValue> InputAction<T> {
         input
             .state
             .binding_slot(self.user(), self.id(), &scheme.name, index, part)
+    }
+
+    /// The user's processor overrides for the action: its sensitivity,
+    /// invert and dead zone settings, the defaults until set.
+    pub fn processor_overrides(self, input: &Input) -> Result<InputProcessorOverrides, BindingError> {
+        input.state.processor_overrides(self.user(), self.id())
+    }
+
+    /// Sets the user's processor overrides for the action, applied over its
+    /// authored processors from the next input frame. They save and load
+    /// with the user's binding overrides.
+    pub fn set_processor_overrides(
+        self,
+        input: &mut Input,
+        overrides: InputProcessorOverrides,
+    ) -> Result<(), BindingError> {
+        input.state.set_processor_overrides(self.user(), self.id(), overrides)
     }
 
     fn log(self, input: &Input) -> Option<&IntentLog> {

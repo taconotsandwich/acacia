@@ -5072,6 +5072,10 @@ acacia-input	Acacia.Engine	field	InputIntent	timestamp		script
 acacia-input	Acacia.Engine	field	InputIntent	value		script
 acacia-input	Acacia.Engine	field	InputOverrideIssue	key		script
 acacia-input	Acacia.Engine	field	InputOverrideIssue	reason		script
+acacia-input	Acacia.Engine	field	InputProcessorOverrides	deadzone		script
+acacia-input	Acacia.Engine	field	InputProcessorOverrides	invert_x		script
+acacia-input	Acacia.Engine	field	InputProcessorOverrides	invert_y		script
+acacia-input	Acacia.Engine	field	InputProcessorOverrides	scale		script
 acacia-input	Acacia.Engine	field	InputRebindOptions	cancel_with		script
 acacia-input	Acacia.Engine	field	InputRebindOptions	conflicts		script
 acacia-input	Acacia.Engine	field	InputRebindOptions	timeout		script
@@ -5192,10 +5196,12 @@ acacia-input	Acacia.Engine	method	InputAction	path	self	script
 acacia-input	Acacia.Engine	method	InputAction	phase	self	script
 acacia-input	Acacia.Engine	method	InputAction	phase_duration	self	script
 acacia-input	Acacia.Engine	method	InputAction	press_count	self	script
+acacia-input	Acacia.Engine	method	InputAction	processor_overrides	self|fallible	script
 acacia-input	Acacia.Engine	method	InputAction	raw_value	self	script
 acacia-input	Acacia.Engine	method	InputAction	read	self|fallible	script
 acacia-input	Acacia.Engine	method	InputAction	read_history	self	script
 acacia-input	Acacia.Engine	method	InputAction	read_value_or_default	self	script
+acacia-input	Acacia.Engine	method	InputAction	set_processor_overrides	self|fallible	script
 acacia-input	Acacia.Engine	method	InputAction	untyped	self	script
 acacia-input	Acacia.Engine	method	InputAction	user	self	script
 acacia-input	Acacia.Engine	method	InputAction	value	self	script
@@ -5354,6 +5360,7 @@ acacia-input	Acacia.Engine	struct	InputFixedStepReader			script
 acacia-input	Acacia.Engine	struct	InputIntent		pub_fields=action_id,phase,value,timestamp,frame,device_id,sequence	script
 acacia-input	Acacia.Engine	struct	InputLayouts			script
 acacia-input	Acacia.Engine	struct	InputOverrideIssue		pub_fields=key,reason	script
+acacia-input	Acacia.Engine	struct	InputProcessorOverrides		pub_fields=scale,invert_x,invert_y,deadzone	script
 acacia-input	Acacia.Engine	struct	InputRebind			script
 acacia-input	Acacia.Engine	struct	InputRebindOptions		pub_fields=cancel_with,timeout,conflicts	script
 acacia-input	Acacia.Engine	struct	InputSettings			script
@@ -5383,8 +5390,10 @@ acacia-input	Acacia.Engine	variant	ActionPhase	Waiting	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	Conflict	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	EmptyPath	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	InvalidPart	unit	script
+acacia-input	Acacia.Engine	variant	BindingError	InvalidProcessorOverrides	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	InvalidSlot	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	ReservedForTextEditing	data	script
+acacia-input	Acacia.Engine	variant	BindingError	UnknownAction	unit	script
 acacia-input	Acacia.Engine	variant	BindingError	User	data	script
 acacia-input	Acacia.Engine	variant	FixedFrameError	HandlesExhausted	unit	script
 acacia-input	Acacia.Engine	variant	FixedFrameError	InvalidMap	unit	script

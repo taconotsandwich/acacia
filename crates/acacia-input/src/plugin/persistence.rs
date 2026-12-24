@@ -34,11 +34,11 @@ impl InputState {
     }
 
     pub fn parse_binding_overrides(&self, source: &str) -> InputBindingOverrides {
-        let (entries, issues) = codec::decode(source);
+        let decoded = codec::decode(source);
         let mut overrides = InputBindingOverrides::default();
-        overrides.set_issues(issues);
+        overrides.set_issues(decoded.issues);
         let slots = self.binding_slots(self.primary_user()).unwrap_or_default();
-        for (key, path) in entries {
+        for (key, path) in decoded.paths {
             let matches = slots
                 .iter()
                 .filter(|slot| {
@@ -69,7 +69,26 @@ impl InputState {
                 });
             }
         }
+        for (key, processors) in decoded.processors {
+            match self.action_by_key(&key) {
+                Some(action) => overrides.set_processors(action, key, processors),
+                None => overrides.push_issue(InputOverrideIssue {
+                    key,
+                    reason: "unknown action key".into(),
+                }),
+            }
+        }
         overrides
+    }
+
+    /// The loaded action whose key is `key`.
+    fn action_by_key(&self, key: &str) -> Option<crate::ActionId> {
+        self.action_maps
+            .maps
+            .values()
+            .flat_map(|map| map.actions.values())
+            .find(|action| action.key == key)
+            .map(|action| action.action_id)
     }
 
     pub fn load_binding_overrides(
@@ -89,6 +108,16 @@ impl InputState {
                 continue;
             }
             self.override_binding(&slot, &entry.path)?;
+        }
+        for (action, entry) in overrides.processor_entries() {
+            if self.action_key(action) != Some(entry.action_key.as_str()) {
+                issues.push(InputOverrideIssue {
+                    key: entry.action_key.clone(),
+                    reason: "action is no longer available".into(),
+                });
+                continue;
+            }
+            self.set_processor_overrides(user, action, entry.overrides)?;
         }
         Ok(issues)
     }

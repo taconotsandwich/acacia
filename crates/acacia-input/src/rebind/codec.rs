@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
+use glam::Vec2;
+
 use crate::rebind::parts;
+use crate::rebind::processor_overrides::InputProcessorOverrides;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InputOverrideIssue {
@@ -8,60 +11,157 @@ pub struct InputOverrideIssue {
     pub reason: String,
 }
 
-pub(crate) fn decode(source: &str) -> (Vec<(String, String)>, Vec<InputOverrideIssue>) {
+/// What an override document holds: binding paths by slot key, sorted, and
+/// processor overrides by action key, and what was wrong with it.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Decoded {
+    pub(crate) paths: Vec<(String, String)>,
+    pub(crate) processors: BTreeMap<String, InputProcessorOverrides>,
+    pub(crate) issues: Vec<InputOverrideIssue>,
+}
+
+pub(crate) fn decode(source: &str) -> Decoded {
+    let mut decoded = Decoded::default();
     let parsed = match toml::from_str::<toml::Value>(source) {
         Ok(parsed) => parsed,
-        Err(error) => return (Vec::new(), vec![issue("", error.to_string())]),
+        Err(error) => {
+            decoded.issues.push(issue("", error.to_string()));
+            return decoded;
+        }
     };
     let toml::Value::Table(mut root) = parsed else {
-        return (Vec::new(), vec![issue("", "override document must be a table")]);
+        decoded.issues.push(issue("", "override document must be a table"));
+        return decoded;
     };
 
     let overrides = root.remove("overrides");
-    let mut issues: Vec<_> = root
+    let processors = root.remove("processors");
+    decoded.issues = root
         .keys()
-        .map(|key| issue(key, "unexpected root entry; expected [overrides]"))
+        .map(|key| issue(key, "unexpected root entry; expected [overrides] or [processors]"))
         .collect();
     let table = match overrides {
         Some(toml::Value::Table(table)) => table,
         Some(_) => {
-            issues.push(issue("overrides", "overrides must be a table"));
-            return (Vec::new(), issues);
+            decoded.issues.push(issue("overrides", "overrides must be a table"));
+            return decoded;
         }
         None => {
-            issues.push(issue("overrides", "missing [overrides] table"));
-            return (Vec::new(), issues);
+            decoded.issues.push(issue("overrides", "missing [overrides] table"));
+            return decoded;
         }
     };
 
-    let mut entries = Vec::new();
     for (key, value) in table {
         if let Err(reason) = validate_key(&key) {
-            issues.push(issue(&key, reason));
+            decoded.issues.push(issue(&key, reason));
             continue;
         }
         let toml::Value::String(path) = value else {
-            issues.push(issue(&key, "override path must be a string"));
+            decoded.issues.push(issue(&key, "override path must be a string"));
             continue;
         };
         if !valid_path(&path) {
-            issues.push(issue(&key, "override path must contain nonempty layout/control parts"));
+            decoded
+                .issues
+                .push(issue(&key, "override path must contain nonempty layout/control parts"));
             continue;
         }
-        entries.push((key, path));
+        decoded.paths.push((key, path));
     }
-    entries.sort();
-    issues.sort_by(|left, right| left.key.cmp(&right.key).then(left.reason.cmp(&right.reason)));
-    (entries, issues)
+    match processors {
+        None => {}
+        Some(toml::Value::Table(table)) => {
+            for (action, value) in table {
+                match decode_processors(&action, value) {
+                    Ok(overrides) => {
+                        decoded.processors.insert(action, overrides);
+                    }
+                    Err(reason) => decoded.issues.push(issue(&action, reason)),
+                }
+            }
+        }
+        Some(_) => decoded.issues.push(issue("processors", "processors must be a table")),
+    }
+    decoded.paths.sort();
+    decoded
+        .issues
+        .sort_by(|left, right| left.key.cmp(&right.key).then(left.reason.cmp(&right.reason)));
+    decoded
 }
 
-pub(crate) fn encode(entries: &BTreeMap<String, String>) -> String {
+/// One action's processor overrides: any of `scale` as two numbers,
+/// `invert_x` and `invert_y` as booleans and `deadzone` as a number, the
+/// rest at their defaults.
+fn decode_processors(action: &str, value: toml::Value) -> Result<InputProcessorOverrides, &'static str> {
+    if action.trim().is_empty() {
+        return Err("processor override action key must not be empty");
+    }
+    let toml::Value::Table(table) = value else {
+        return Err("processor overrides must be a table");
+    };
+    let mut overrides = InputProcessorOverrides::default();
+    for (field, value) in table {
+        match (field.as_str(), value) {
+            ("scale", toml::Value::Array(scale)) => {
+                let [x, y] = scale.as_slice() else {
+                    return Err("processor override scale must be two numbers");
+                };
+                overrides.scale = Vec2::new(
+                    number(x).ok_or("processor override scale must be two numbers")?,
+                    number(y).ok_or("processor override scale must be two numbers")?,
+                );
+            }
+            ("invert_x", toml::Value::Boolean(invert)) => overrides.invert_x = invert,
+            ("invert_y", toml::Value::Boolean(invert)) => overrides.invert_y = invert,
+            ("deadzone", value) => {
+                overrides.deadzone = Some(number(&value).ok_or("processor override deadzone must be a number")?);
+            }
+            ("scale", _) => return Err("processor override scale must be two numbers"),
+            ("invert_x" | "invert_y", _) => return Err("processor override inverts must be booleans"),
+            _ => return Err("unknown processor override field"),
+        }
+    }
+    if !overrides.fits() {
+        return Err("processor override scales must be above zero and a deadzone within 0..1");
+    }
+    Ok(overrides)
+}
+
+fn number(value: &toml::Value) -> Option<f32> {
+    match value {
+        toml::Value::Float(value) => Some(*value as f32),
+        toml::Value::Integer(value) => Some(*value as f32),
+        _ => None,
+    }
+}
+
+pub(crate) fn encode(
+    paths: &BTreeMap<String, String>,
+    processors: &BTreeMap<String, InputProcessorOverrides>,
+) -> String {
     let mut encoded = String::from("[overrides]\n");
-    for (key, path) in entries {
+    for (key, path) in paths {
         quoted(key, &mut encoded);
         encoded.push_str(" = ");
         quoted(path, &mut encoded);
         encoded.push('\n');
+    }
+    for (action, overrides) in processors {
+        encoded.push_str("\n[processors.");
+        quoted(action, &mut encoded);
+        encoded.push_str("]\n");
+        let InputProcessorOverrides {
+            scale,
+            invert_x,
+            invert_y,
+            deadzone,
+        } = *overrides;
+        encoded.push_str(&format!("scale = [{:?}, {:?}]\n", scale.x, scale.y));
+        encoded.push_str(&format!("invert_x = {invert_x}\ninvert_y = {invert_y}\n"));
+        if let Some(deadzone) = deadzone {
+            encoded.push_str(&format!("deadzone = {deadzone:?}\n"));
+        }
     }
     encoded
 }

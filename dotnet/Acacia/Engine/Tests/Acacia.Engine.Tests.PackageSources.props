@@ -540,6 +540,7 @@
     <Compile Include="InputKeyHashTests.cs" />
     <Compile Include="InputPenAndMotionTests.cs" />
     <Compile Include="InputLocalUserTests.cs" />
+    <Compile Include="InputProcessorOverrideTests.cs" />
     <Compile Include="InputRumbleTests.cs" />
     <Compile Include="InputSchemeBatchTests.cs" />
     <Compile Include="InputTouchTests.cs" />

@@ -75,6 +75,10 @@ pub enum BindingError {
     Conflict,
     #[error("control `{path}` stays non-rebindable while a text-input claim is active")]
     ReservedForTextEditing { path: String },
+    #[error("the action is not in the loaded action maps")]
+    UnknownAction,
+    #[error("processor override scales must be finite and above zero, and a deadzone at least zero and below one")]
+    InvalidProcessorOverrides,
 }
 
 impl BindingSlotKey {

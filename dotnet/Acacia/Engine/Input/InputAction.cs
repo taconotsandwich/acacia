@@ -192,4 +192,38 @@ public readonly partial struct InputAction<T>
         }
         return new(key);
     }
+
+    /// <summary>
+    /// The user's processor overrides for the action: its sensitivity, invert and dead zone
+    /// settings, the defaults until <see cref="SetProcessorOverrides"/> sets them.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The action or the user is no longer valid.</exception>
+    public unsafe InputProcessorOverrides ProcessorOverrides
+    {
+        get
+        {
+            FfiInputProcessorOverrides native = default;
+            InputBindingNative.Require(
+                NativeMethods.acacia_input_processor_overrides_get(_user.Index, RequireId(), (IntPtr)(&native))
+            );
+            return InputProcessorOverrides.FromNative(native);
+        }
+    }
+
+    /// <summary>
+    /// Sets the user's processor overrides for the action, applied over its authored processors
+    /// from the next input frame. They save and load with the user's binding overrides, and the
+    /// defaults remove them.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A scale is not finite and above zero, or a deadzone is not from zero up to one.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The action or the user is no longer valid.</exception>
+    public void SetProcessorOverrides(InputProcessorOverrides overrides)
+    {
+        FfiInputProcessorOverrides native = overrides.ToNative();
+        InputBindingNative.Require(
+            NativeMethods.acacia_input_processor_overrides_set(_user.Index, RequireId(), native)
+        );
+    }
 }

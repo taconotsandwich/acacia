@@ -171,6 +171,7 @@ typedef struct acacia_input_binding_state acacia_input_binding_state;
 typedef struct acacia_input_override_summary acacia_input_override_summary;
 typedef struct acacia_input_binding_override_issue acacia_input_binding_override_issue;
 typedef struct acacia_input_rebind_state acacia_input_rebind_state;
+typedef struct acacia_input_processor_overrides acacia_input_processor_overrides;
 typedef struct acacia_input_trigger_effect acacia_input_trigger_effect;
 typedef struct acacia_input_provider_rumble acacia_input_provider_rumble;
 typedef struct acacia_fixed_action_sample acacia_fixed_action_sample;
@@ -625,6 +626,15 @@ typedef uint8_t (ACACIA_CALL *acacia_audio_spatializer_direction)(uint8_t* insta
 typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_effect)(acacia_audio_effect_descriptor* descriptor);
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_spatializer)(acacia_audio_spatializer_descriptor* descriptor);
+
+struct acacia_input_processor_overrides {
+    float scale_x;
+    float scale_y;
+    float deadzone;
+    uint8_t invert_x;
+    uint8_t invert_y;
+    uint8_t has_deadzone;
+};
 
 struct acacia_input_trigger_effect {
     uint8_t kind;
@@ -4264,6 +4274,8 @@ acacia_status_code acacia_input_binding_override(const acacia_input_binding_key*
 acacia_status_code acacia_input_binding_reset(const acacia_input_binding_key* key);
 acacia_status_code acacia_input_bindings_reset(int32_t user_index);
 acacia_status_code acacia_input_binding_conflict(const acacia_input_binding_key* key, uint32_t path, acacia_input_binding_key* out_key);
+acacia_status_code acacia_input_processor_overrides_get(int32_t user_index, uint64_t action_id, acacia_input_processor_overrides* out_overrides);
+acacia_status_code acacia_input_processor_overrides_set(int32_t user_index, uint64_t action_id, acacia_input_processor_overrides overrides);
 acacia_status_code acacia_input_binding_overrides_save(int32_t user_index, acacia_input_override_summary* out_summary, acacia_input_binding_override_issue* out_issues, int32_t capacity);
 acacia_status_code acacia_input_binding_overrides_parse(const uint8_t* text_ptr, int32_t text_len, acacia_input_override_summary* out_summary, acacia_input_binding_override_issue* out_issues, int32_t capacity);
 acacia_status_code acacia_input_binding_overrides_load(int32_t user_index, const uint8_t* text_ptr, int32_t text_len);

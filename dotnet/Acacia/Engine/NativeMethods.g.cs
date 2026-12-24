@@ -25527,6 +25527,48 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_processor_overrides_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_processor_overrides_get_native(int user_index, ulong action_id, IntPtr out_overrides);
+
+    internal static StatusCode acacia_input_processor_overrides_get(int user_index, ulong action_id, IntPtr out_overrides)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_processor_overrides_get_native(user_index, action_id, out_overrides);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_processor_overrides_get_native(user_index, action_id, out_overrides);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_processor_overrides_get", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_processor_overrides_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_processor_overrides_set_native(int user_index, ulong action_id, FfiInputProcessorOverrides overrides);
+
+    internal static StatusCode acacia_input_processor_overrides_set(int user_index, ulong action_id, FfiInputProcessorOverrides overrides)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_processor_overrides_set_native(user_index, action_id, overrides);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_processor_overrides_set_native(user_index, action_id, overrides);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_processor_overrides_set", __ffiStart);
+        }
+    }
+
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_binding_overrides_save")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_input_binding_overrides_save_native(int user_index, IntPtr out_summary, IntPtr out_issues, int capacity);

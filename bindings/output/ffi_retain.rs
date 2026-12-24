@@ -2192,6 +2192,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_press_count();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_processor_overrides_get();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_processor_overrides_set();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_provider_add_device();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_provider_close();
@@ -6439,6 +6443,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_pop_session_contexts as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_press_count as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_processor_overrides_get as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_processor_overrides_set as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_provider_add_device as *const () as usize);
     #[cfg(feature = "acacia-input")]

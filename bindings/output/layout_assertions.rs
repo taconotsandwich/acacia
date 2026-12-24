@@ -997,6 +997,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiInputRebindState, status) == 0);
     assert!(std::mem::offset_of!(FfiInputRebindState, candidate) == 4);
     assert!(std::mem::offset_of!(FfiInputRebindState, swapped) == 8);
+    assert!(std::mem::size_of::<FfiInputProcessorOverrides>() == 16);
+    assert!(std::mem::offset_of!(FfiInputProcessorOverrides, scale_x) == 0);
+    assert!(std::mem::offset_of!(FfiInputProcessorOverrides, scale_y) == 4);
+    assert!(std::mem::offset_of!(FfiInputProcessorOverrides, deadzone) == 8);
+    assert!(std::mem::offset_of!(FfiInputProcessorOverrides, invert_x) == 12);
+    assert!(std::mem::offset_of!(FfiInputProcessorOverrides, invert_y) == 13);
+    assert!(std::mem::offset_of!(FfiInputProcessorOverrides, has_deadzone) == 14);
     assert!(std::mem::size_of::<FfiInputTriggerEffect>() == 24);
     assert!(std::mem::offset_of!(FfiInputTriggerEffect, kind) == 0);
     assert!(std::mem::offset_of!(FfiInputTriggerEffect, start) == 4);

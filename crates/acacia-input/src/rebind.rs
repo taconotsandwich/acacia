@@ -157,9 +157,11 @@ pub use operations::{InputRebind, InputRebindFinished, InputRebindOptions};
 
 pub(crate) mod overrides;
 pub(crate) mod parts;
+pub(crate) mod processor_overrides;
 pub(crate) mod slots;
 pub use overrides::InputBindingOverrides;
 pub use parts::InputCompositePart;
+pub use processor_overrides::InputProcessorOverrides;
 pub use slots::{BindingError, InputBindingSlot};
 
 #[cfg(test)]

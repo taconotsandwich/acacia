@@ -169,7 +169,7 @@ mod bindings;
 pub use bindings::{
     acacia_input_binding_conflict, acacia_input_binding_count, acacia_input_binding_get_state,
     acacia_input_binding_override, acacia_input_binding_reset, acacia_input_binding_resolve,
-    acacia_input_bindings_reset,
+    acacia_input_bindings_reset, acacia_input_processor_overrides_get, acacia_input_processor_overrides_set,
 };
 
 mod binding_overrides;
@@ -261,6 +261,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_binding_reset,
         acacia_input_bindings_reset,
         acacia_input_binding_conflict,
+        acacia_input_processor_overrides_get,
+        acacia_input_processor_overrides_set,
         acacia_input_push_context,
         acacia_input_pop_context,
         acacia_input_context_is_active,
