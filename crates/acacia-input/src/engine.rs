@@ -4,6 +4,7 @@
 use acacia_input_core::cursor::CursorRequest;
 
 pub use crate::plugin::InputState;
+pub use crate::script_cursor::{CheckedCursorIcon, apply_set_cursor_icon, check_set_cursor_icon};
 pub use crate::script_session::RUST_SCRIPT_SESSION;
 
 #[cfg(feature = "action-maps")]

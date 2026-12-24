@@ -138,7 +138,8 @@ impl InputState {
         self.known_cursor_windows.insert(window);
     }
 
-    /// Sets or clears a script-owned cursor request (`Cursor.SetCursor`) for `window`.
+    /// Sets or clears the script's cursor request for `window`: the picture of
+    /// `Cursor.SetCursor` or the shape of `Cursor.SetIcon`, each replacing the other.
     pub fn set_script_cursor_request(&mut self, window: u64, request: Option<CursorRequest>) {
         self.known_cursor_windows.insert(window);
         #[cfg(feature = "action-maps")]
