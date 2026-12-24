@@ -177,6 +177,54 @@ impl PreviousPoseReader2D {
     pub fn poll_changes(&self, world: &World, watch: &mut PreviousPoseWatch2D) -> bool {
         (self.poll_changes)(world, watch)
     }
+
+    /// Visit every active entity carrying an interpolated previous pose from
+    /// `self`, along with its active 2D-transform-connected [`crate::Children`]
+    /// descendants up to the visual-pose ancestor depth bound.
+    pub fn for_each_interpolated_entity(&self, world: &World, mut visit: impl FnMut(Entity)) {
+        let driver = self.driver_component;
+        let previous = self.previous_component;
+        let mut stack: smallvec::SmallVec<[(Entity, usize); 16]> = smallvec::SmallVec::new();
+        for table in world.archetypes().tables() {
+            if table.is_empty() || !table.has_component(driver) || !table.has_component(previous) {
+                continue;
+            }
+            for (_, root) in table.rows() {
+                if !world.is_active_in_hierarchy(root) || (self.read_previous)(world, root).is_none() {
+                    continue;
+                }
+                visit(root);
+                if world.get_component::<WorldTransform2D>(root).is_none() {
+                    continue;
+                }
+                stack.clear();
+                stack.push((root, 0));
+                while let Some((parent, depth)) = stack.pop() {
+                    let Some(children) = world.get_component::<crate::Children>(parent) else {
+                        continue;
+                    };
+                    let next_depth = depth + 1;
+                    for &child in &children.0 {
+                        if !world.is_active_in_hierarchy(child) || world.get_component::<Transform2D>(child).is_none() {
+                            continue;
+                        }
+                        if world.has_component_by_id(child, driver)
+                            && world.has_component_by_id(child, previous)
+                            && (self.read_previous)(world, child).is_some()
+                        {
+                            continue;
+                        }
+                        visit(child);
+                        if next_depth < MAX_VISUAL_POSE_ANCESTOR_DEPTH
+                            && world.get_component::<WorldTransform2D>(child).is_some()
+                        {
+                            stack.push((child, next_depth));
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[cfg(feature = "dimension-2d")]
@@ -201,30 +249,40 @@ pub fn has_any_previous_pose_2d(world: &World) -> bool {
 /// interpolated previous pose from [`PreviousPoseReader2D`].
 #[cfg(feature = "dimension-2d")]
 pub fn has_interpolated_pose_2d_in_ancestry(world: &World, entity: Entity) -> bool {
-    if !world.is_active_in_hierarchy(entity) {
-        return false;
-    }
     let Some(reader) = world.get_resource::<PreviousPoseReader2D>().map(|r| *r) else {
         return false;
     };
-    if (reader.read_previous)(world, entity).is_some() {
+    if world.has_component_by_id(entity, reader.previous_component)
+        && world.has_component_by_id(entity, reader.driver_component)
+        && world.is_active_in_hierarchy(entity)
+        && (reader.read_previous)(world, entity).is_some()
+    {
         return true;
     }
-    let mut cur = entity;
-    for _ in 0..MAX_VISUAL_POSE_ANCESTOR_DEPTH {
-        if world.get_component::<Transform2D>(cur).is_none() {
-            return false;
-        }
-        let Some(parent) = world.get_component::<crate::Parent>(cur).map(|p| p.0) else {
-            return false;
-        };
+    let Some(first_parent) = world.get_component::<crate::Parent>(entity).map(|p| p.0) else {
+        return false;
+    };
+    if !world.is_active_in_hierarchy(entity) || world.get_component::<Transform2D>(entity).is_none() {
+        return false;
+    }
+    let mut parent = first_parent;
+    for step in 0..MAX_VISUAL_POSE_ANCESTOR_DEPTH {
         if !world.is_active_in_hierarchy(parent) || world.get_component::<WorldTransform2D>(parent).is_none() {
             return false;
         }
-        if (reader.read_previous)(world, parent).is_some() {
+        if world.has_component_by_id(parent, reader.previous_component)
+            && world.has_component_by_id(parent, reader.driver_component)
+            && (reader.read_previous)(world, parent).is_some()
+        {
             return true;
         }
-        cur = parent;
+        if step + 1 >= MAX_VISUAL_POSE_ANCESTOR_DEPTH || world.get_component::<Transform2D>(parent).is_none() {
+            return false;
+        }
+        let Some(next_parent) = world.get_component::<crate::Parent>(parent).map(|p| p.0) else {
+            return false;
+        };
+        parent = next_parent;
     }
     false
 }
@@ -249,33 +307,52 @@ pub fn visual_world_transform_2d(
     let Some(reader) = world.get_resource::<PreviousPoseReader2D>().map(|r| *r) else {
         return *current;
     };
-    if let Some(prev) = (reader.read_previous)(world, entity) {
+    if world.has_component_by_id(entity, reader.previous_component)
+        && world.has_component_by_id(entity, reader.driver_component)
+        && let Some(prev) = (reader.read_previous)(world, entity)
+    {
         return blend_2d(&prev, current, alpha);
     }
+    let Some(first_parent) = world.get_component::<crate::Parent>(entity).map(|p| p.0) else {
+        return *current;
+    };
+    if !world.is_active_in_hierarchy(entity) {
+        return *current;
+    }
+    let Some(first_local) = world.get_component::<Transform2D>(entity).map(|t| *t) else {
+        return *current;
+    };
     let mut chain: smallvec::SmallVec<[Transform2D; 8]> = smallvec::SmallVec::new();
-    let mut cur = entity;
-    for _ in 0..MAX_VISUAL_POSE_ANCESTOR_DEPTH {
-        let Some(local) = world.get_component::<Transform2D>(cur).map(|t| *t) else {
-            return *current;
-        };
-        let Some(parent) = world.get_component::<crate::Parent>(cur).map(|p| p.0) else {
-            return *current;
-        };
+    chain.push(first_local);
+    let mut parent = first_parent;
+    for step in 0..MAX_VISUAL_POSE_ANCESTOR_DEPTH {
         if !world.is_active_in_hierarchy(parent) {
             return *current;
         }
         let Some(parent_gt) = world.get_component::<WorldTransform2D>(parent).map(|t| *t) else {
             return *current;
         };
-        chain.push(local);
-        if let Some(parent_prev) = (reader.read_previous)(world, parent) {
+        if world.has_component_by_id(parent, reader.previous_component)
+            && world.has_component_by_id(parent, reader.driver_component)
+            && let Some(parent_prev) = (reader.read_previous)(world, parent)
+        {
             let mut pose = blend_2d(&parent_prev, &parent_gt, alpha);
             for child_local in chain.iter().rev() {
                 pose = pose.combined_with_local(child_local);
             }
             return pose;
         }
-        cur = parent;
+        if step + 1 >= MAX_VISUAL_POSE_ANCESTOR_DEPTH {
+            return *current;
+        }
+        let Some(local) = world.get_component::<Transform2D>(parent).map(|t| *t) else {
+            return *current;
+        };
+        let Some(next_parent) = world.get_component::<crate::Parent>(parent).map(|p| p.0) else {
+            return *current;
+        };
+        chain.push(local);
+        parent = next_parent;
     }
     *current
 }

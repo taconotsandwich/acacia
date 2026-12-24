@@ -26,8 +26,8 @@ use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 
 use super::{
-    ALPHA_STRAIGHT_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, SpriteGpuTable, build_gpu_sprite_record,
-    coalesce_dirty_ranges, next_table_capacity, sort_mode_for,
+    ALPHA_STRAIGHT_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, NOT_INTERPOLATED_POS, SpriteGpuTable,
+    build_gpu_sprite_record, coalesce_dirty_ranges, next_table_capacity, sort_mode_for,
 };
 
 impl SpriteGpuTable {
@@ -109,7 +109,7 @@ impl SpriteGpuTable {
         // 3b. Fixed-step visual pose interpolation: asks has_any_previous_pose_2d
         // once per frame so scenes without interpolated bodies do zero extra work.
         let any_previous = has_any_previous_pose_2d(world);
-        let visual_alpha = if any_previous || self.interpolated_slot_count > 0 {
+        let visual_alpha = if any_previous || !self.interpolated_slots.is_empty() {
             world_interpolation_alpha(world)
         } else {
             1.0
@@ -366,32 +366,57 @@ impl SpriteGpuTable {
     }
 
     fn collect_visual_pose_changes(&mut self, world: &World, any_previous: bool, visual_alpha: f32) {
-        if !any_previous && self.interpolated_slot_count == 0 {
+        if !any_previous && self.interpolated_slots.is_empty() {
             return;
         }
-        let pose_mutated = world
-            .get_resource::<PreviousPoseReader2D>()
-            .is_some_and(|reader| reader.poll_changes(world, &mut self.previous_pose_watch));
+        let reader = world.get_resource::<PreviousPoseReader2D>().map(|r| *r);
+        let pose_mutated = reader.is_some_and(|r| r.poll_changes(world, &mut self.previous_pose_watch));
         let alpha_changed = visual_alpha.to_bits() != self.last_visual_alpha.to_bits();
-        if !any_previous {
-            for slot in 0..self.slot_to_entity.len() {
-                if self.slot_was_interpolated[slot]
-                    && let Some(entity) = self.slot_to_entity[slot]
-                {
-                    self.queue_dirty_entity(entity);
+
+        self.interpolated_now_scratch.clear();
+        if any_previous && let Some(reader) = reader {
+            reader.for_each_interpolated_entity(world, |entity| {
+                if let Some(slot) = self.entity_to_slot.get(&entity).copied() {
+                    let idx = slot as usize;
+                    if !self.slot_seen_interpolated[idx] {
+                        self.slot_seen_interpolated[idx] = true;
+                        self.interpolated_now_scratch.push(slot);
+                    }
+                    if pose_mutated || alpha_changed || self.slot_interpolated_pos[idx] == NOT_INTERPOLATED_POS {
+                        self.queue_dirty_entity(entity);
+                    }
                 }
-            }
-            return;
+            });
         }
-        if !pose_mutated && !alpha_changed && self.interpolated_slot_count == 0 {
-            return;
-        }
-        for slot in 0..self.slot_to_entity.len() {
-            let Some(entity) = self.slot_to_entity[slot] else {
-                continue;
-            };
-            if self.slot_was_interpolated[slot] || has_interpolated_pose_2d_in_ancestry(world, entity) {
+
+        for i in 0..self.interpolated_slots.len() {
+            let idx = self.interpolated_slots[i] as usize;
+            if !self.slot_seen_interpolated[idx]
+                && let Some(entity) = self.slot_to_entity.get(idx).copied().flatten()
+            {
                 self.queue_dirty_entity(entity);
+            }
+        }
+
+        for &slot in &self.interpolated_now_scratch {
+            self.slot_seen_interpolated[slot as usize] = false;
+        }
+    }
+
+    fn set_slot_interpolated(&mut self, slot: u32, interpolated: bool) {
+        let idx = slot as usize;
+        let pos = self.slot_interpolated_pos[idx];
+        if interpolated {
+            if pos == NOT_INTERPOLATED_POS {
+                self.slot_interpolated_pos[idx] = self.interpolated_slots.len() as u32;
+                self.interpolated_slots.push(slot);
+            }
+        } else if pos != NOT_INTERPOLATED_POS {
+            self.slot_interpolated_pos[idx] = NOT_INTERPOLATED_POS;
+            let removed_pos = pos as usize;
+            self.interpolated_slots.swap_remove(removed_pos);
+            if let Some(&moved_slot) = self.interpolated_slots.get(removed_pos) {
+                self.slot_interpolated_pos[moved_slot as usize] = pos;
             }
         }
     }
@@ -468,10 +493,7 @@ impl SpriteGpuTable {
             return;
         };
         let idx = slot as usize;
-        if self.slot_was_interpolated[idx] {
-            self.slot_was_interpolated[idx] = false;
-            self.interpolated_slot_count = self.interpolated_slot_count.saturating_sub(1);
-        }
+        self.set_slot_interpolated(slot, false);
         self.record_slot_stats(idx, false, 0, None);
         self.records[idx] = GpuSpriteRecord::default();
         self.slot_to_entity[idx] = None;
@@ -499,7 +521,8 @@ impl SpriteGpuTable {
         self.slot_effective_sprite.push(None);
         self.slot_was_visible.push(false);
         self.slot_was_drawable.push(false);
-        self.slot_was_interpolated.push(false);
+        self.slot_interpolated_pos.push(NOT_INTERPOLATED_POS);
+        self.slot_seen_interpolated.push(false);
         self.slot_layer_mask.push(0);
         self.entity_to_slot.insert(entity, slot);
         slot
@@ -608,14 +631,7 @@ impl SpriteGpuTable {
             self.prev_moved_slots.push(slot);
         }
 
-        if self.slot_was_interpolated[idx] != is_interpolated {
-            self.slot_was_interpolated[idx] = is_interpolated;
-            if is_interpolated {
-                self.interpolated_slot_count += 1;
-            } else {
-                self.interpolated_slot_count = self.interpolated_slot_count.saturating_sub(1);
-            }
-        }
+        self.set_slot_interpolated(slot, is_interpolated);
         self.record_slot_stats(idx, now_visible, layer_mask, Some(atlas_id));
         self.records[idx] = new_record;
         self.slot_normal_asset[idx] = normal_asset;

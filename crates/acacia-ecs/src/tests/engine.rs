@@ -146,4 +146,40 @@ fn visual_pose_2d_interpolates_shortest_arc_and_composes_hierarchy_children() {
     let expected_child = root_vis.combined_with_local(&child_local);
     assert!((child_vis.position() - expected_child.position()).length() < 1e-5);
     assert!((child_vis.rotation() - expected_child.rotation()).abs() < 1e-5);
+
+    let grandchild = world.spawn();
+    world.add_component(grandchild, Transform2D::identity());
+    world.add_component(grandchild, child_curr);
+    world.set_parent(grandchild, child);
+
+    let nested_root = world.spawn();
+    world.add_component(nested_root, Transform2D::identity());
+    world.add_component(nested_root, curr);
+    world.add_component(nested_root, Driver(true));
+    world.add_component(nested_root, PrevPose(prev));
+    world.set_parent(nested_root, root);
+
+    let nested_child = world.spawn();
+    world.add_component(nested_child, Transform2D::identity());
+    world.add_component(nested_child, curr);
+    world.set_parent(nested_child, nested_root);
+
+    let inactive_child = world.spawn();
+    world.add_component(inactive_child, Transform2D::identity());
+    world.add_component(inactive_child, curr);
+    world.set_parent(inactive_child, root);
+    world.set_active(inactive_child, false);
+
+    let bare_child = world.spawn();
+    world.set_parent(bare_child, root);
+
+    let mut visited = alloc::vec::Vec::new();
+    reader.for_each_interpolated_entity(&world, |entity| visited.push(entity));
+    assert_eq!(visited.len(), 5);
+    for expected in [root, child, grandchild, nested_root, nested_child] {
+        assert_eq!(visited.iter().filter(|&&e| e == expected).count(), 1);
+    }
+    assert!(!visited.contains(&uninterpolated));
+    assert!(!visited.contains(&inactive_child));
+    assert!(!visited.contains(&bare_child));
 }
