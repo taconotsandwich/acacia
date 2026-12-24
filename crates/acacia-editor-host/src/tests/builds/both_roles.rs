@@ -1,6 +1,7 @@
 //! Builds of the client's half, the server's half and both in one job.
 
 use super::*;
+use crate::play_builds::PendingPlayBuilds;
 use acacia_editor::state::ConsoleLevel;
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -214,7 +215,7 @@ fn worker_messages(roles: BuildRoles) -> (Vec<String>, BuildScriptsCompletion, V
 #[test]
 fn a_stage_names_its_role_only_beside_the_other_roles() {
     let client = (RuntimeRole::Client, true);
-    let server = (RuntimeRole::Server, false);
+    let server = (RuntimeRole::Server, true);
     for (roles, stages, requests) in [
         (BuildRoles::CLIENT, vec!["Compiling scripts."], vec![client]),
         (BuildRoles::SERVER, vec!["Compiling scripts."], vec![server]),
@@ -226,7 +227,7 @@ fn a_stage_names_its_role_only_beside_the_other_roles() {
     ] {
         let (shown, done, asked) = worker_messages(roles);
         assert_eq!(shown, stages);
-        assert_eq!(asked, requests, "only the client's half builds the edited Rust scripts");
+        assert_eq!(asked, requests, "each half builds the edited Rust scripts");
         assert!(done.failure.is_none());
         assert_eq!(
             done.built,
@@ -240,39 +241,45 @@ fn a_stage_names_its_role_only_beside_the_other_roles() {
 
 #[test]
 fn both_roles_are_one_job_whose_client_half_the_editor_takes_over() {
-    let mut f = Fixture::new(RoleBuilder::default());
-    f.start(BuildRoles::BOTH, false);
-    assert_eq!(f.reload_state(), ScriptReloadState::Building);
-    let update = f.finish();
-    assert_eq!(
-        f.requests(),
-        [(RuntimeRole::Client, false), (RuntimeRole::Server, false)]
-    );
-    let message = "C# scripts built. The server's C# scripts built.";
-    assert_eq!(f.job(), (EditorJobStatus::Succeeded, message.into()));
-    assert_eq!(f.reload_state(), ScriptReloadState::Idle);
-    let reload = update
-        .extension_reload
-        .expect("the editor reloads the client's scripts");
-    assert_eq!(reload.assembly, outcome(RuntimeRole::Client).script_assembly_path);
-    let report = f.session.borrow().jobs()[0].result.clone().unwrap();
-    assert_eq!(report["message"], "Built the client's scripts.");
-    assert!(update.enter_play);
-    assert!(!update.play_build_failed);
-    assert!(f.errors().is_empty());
+    for (native, message) in [
+        (false, "C# scripts built. The server's C# scripts built."),
+        (true, "Scripts built. The server's scripts built."),
+    ] {
+        let mut f = Fixture::new(RoleBuilder::default());
+        f.start(BuildRoles::BOTH, native);
+        assert_eq!(f.reload_state(), ScriptReloadState::Building);
+        let update = f.finish();
+        assert_eq!(
+            f.requests(),
+            [(RuntimeRole::Client, native), (RuntimeRole::Server, native)]
+        );
+        assert_eq!(f.job(), (EditorJobStatus::Succeeded, message.into()));
+        assert_eq!(f.reload_state(), ScriptReloadState::Idle);
+        let reload = update
+            .extension_reload
+            .expect("the editor reloads the client's scripts");
+        assert_eq!(reload.assembly, outcome(RuntimeRole::Client).script_assembly_path);
+        let report = f.session.borrow().jobs()[0].result.clone().unwrap();
+        assert_eq!(report["message"], "Built the client's scripts.");
+        assert!(update.enter_play);
+        assert!(!update.play_build_failed);
+        assert!(!update.native_scripts_failed);
+        assert!(f.errors().is_empty());
+    }
 }
 
 #[test]
 fn a_server_half_that_fails_leaves_the_editor_the_clients() {
-    for (server, reason) in [
-        (ServerHalf::Fails, "CS0103"),
-        (ServerHalf::Panics, "the script build thread panicked"),
+    for (server, native, reason) in [
+        (ServerHalf::Fails, false, "CS0103"),
+        (ServerHalf::Fails, true, "CS0103"),
+        (ServerHalf::Panics, true, "the script build thread panicked"),
     ] {
         let mut f = Fixture::new(RoleBuilder {
             server,
             ..RoleBuilder::default()
         });
-        f.start(BuildRoles::BOTH, true);
+        f.start(BuildRoles::BOTH, native);
         let update = f.finish();
         let (status, message) = f.job();
         assert_eq!(status, EditorJobStatus::Failed);
@@ -281,7 +288,10 @@ fn a_server_half_that_fails_leaves_the_editor_the_clients() {
         assert_eq!(f.errors().len(), 1, "{:?}", f.errors());
         assert!(update.extension_reload.is_some());
         assert_eq!(f.reload_state(), ScriptReloadState::Idle);
-        assert!(!update.native_scripts_failed, "the client's Rust scripts were built");
+        assert_eq!(
+            update.native_scripts_failed, native,
+            "the server's Rust scripts are still to build"
+        );
         assert!(update.play_build_failed);
         assert!(!update.enter_play);
     }
@@ -348,6 +358,64 @@ fn a_server_half_that_ends_cancelled_ends_the_wait_for_play() {
 }
 
 #[test]
+fn play_waits_for_a_script_build_then_for_the_plugins_it_leaves_out() {
+    let mut f = Fixture::new(RoleBuilder::default());
+    let scripts = f
+        .service
+        .start_scripts(&mut f.session.borrow_mut(), BuildRoles::CLIENT, false, false);
+    let pending = PendingPlayBuilds {
+        scripts: BuildRoles::BOTH,
+        native_plugins: BuildRoles::CLIENT,
+    };
+    let waited = f.service.reuse_for_play(&f.session.borrow(), pending, true);
+    assert_eq!(waited.unwrap().job_id, scripts.job_id);
+
+    f.service.join_script_worker();
+    let mut update = f.service.poll(&mut f.session.borrow_mut());
+    update.complete_script_builds(&f.session, || panic!("no Play session is active"));
+    f.service
+        .continue_pending_builds(&mut f.session.borrow_mut(), &mut update);
+    assert!(!update.enter_play);
+    let active = f.service.active.as_ref().expect("the plugins are built next");
+    assert!(f.service.owns(active.job_id, BuildKind::NativePlugins));
+    assert_eq!(active.roles, BuildRoles::CLIENT);
+    assert_eq!(f.requests(), [(RuntimeRole::Client, false)]);
+
+    f.service.join_script_worker();
+    let mut update = f.service.poll(&mut f.session.borrow_mut());
+    f.service
+        .continue_pending_builds(&mut f.session.borrow_mut(), &mut update);
+    assert!(!update.enter_play);
+
+    let update = f.finish();
+    assert!(update.enter_play);
+    assert_eq!(f.requests(), [(RuntimeRole::Server, false)]);
+    let labels: Vec<_> = f.session.borrow().jobs().into_iter().map(|job| job.label).collect();
+    assert_eq!(labels, ["Build Scripts", "Build Plugins", "Build Scripts"]);
+}
+
+#[test]
+fn cancelling_the_build_play_waits_for_ends_the_wait() {
+    let mut f = Fixture::opened(RoleBuilder::default());
+    let scripts = f
+        .service
+        .start_scripts(&mut f.session.borrow_mut(), BuildRoles::CLIENT, false, false);
+    let pending = PendingPlayBuilds {
+        scripts: BuildRoles::CLIENT,
+        native_plugins: BuildRoles::CLIENT,
+    };
+    assert!(f.service.reuse_for_play(&f.session.borrow(), pending, true).is_some());
+    assert!(
+        f.service
+            .cancel_job(&mut f.session.borrow_mut(), scripts.job_id.unwrap())
+    );
+    let update = f.finish();
+    assert!(update.play_build_failed);
+    assert!(!update.enter_play);
+    assert_eq!(f.errors(), ["Play did not start because Build Scripts was cancelled."]);
+}
+
+#[test]
 fn a_build_of_the_server_alone_leaves_the_editors_scripts_as_they_are() {
     let (running_tx, running) = channel();
     for (server, cancel, status) in [
@@ -393,13 +461,14 @@ fn a_build_of_the_server_alone_leaves_the_editors_scripts_as_they_are() {
 fn a_role_with_no_scripts_is_left_out_of_the_build() {
     let editor_plugin = "[editor_plugins]\ntools = { path = \"tools\" }\n";
     let both = [(RuntimeRole::Client, false), (RuntimeRole::Server, false)];
-    let edited = [(RuntimeRole::Client, true)];
+    let edited = [(RuntimeRole::Client, true), (RuntimeRole::Server, true)];
     for (packages, tables, roles, native_changed, built) in [
         (CLIENT_AND_SERVER, "", BuildRoles::BOTH, false, &both[..]),
         (&[], editor_plugin, BuildRoles::BOTH, false, &both[..1]),
         (&[], editor_plugin, BuildRoles::SERVER, false, &[]),
         (&["acacia-script-rs"], "", BuildRoles::BOTH, true, &edited[..]),
-        (&["acacia-script-rs"], "", BuildRoles::SERVER, true, &[]),
+        (&["acacia-script-rs"], "", BuildRoles::CLIENT, true, &edited[..1]),
+        (&["acacia-script-rs"], "", BuildRoles::SERVER, true, &edited[1..]),
         (&[], "", BuildRoles::BOTH, false, &[]),
     ] {
         let mut f = Fixture::with_manifest(RoleBuilder::default(), packages, tables);

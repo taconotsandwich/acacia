@@ -93,8 +93,7 @@ pub(super) fn spawn_build_scripts_thread(
     })
 }
 
-/// Build the scripts of one role. The Rust scripts the editor watches are the
-/// client's, so only its half builds them.
+/// Build the scripts of one role.
 fn build_role(
     builder: &dyn ScriptBuilder,
     params: &BuildScriptsParams,
@@ -102,17 +101,21 @@ fn build_role(
     native_changed: bool,
     on_stage: &mut dyn FnMut(&str),
 ) -> Result<BuildOutcome, EditorProjectError> {
-    let native_changed = native_changed && params.role == RuntimeRole::Client;
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         builder.run(params, cancel, native_changed, on_stage)
     }))
     .unwrap_or_else(|_| {
         let error = EditorProjectError::DotnetBuildFailed("the script build thread panicked".to_string());
-        Err(match params.role {
-            RuntimeRole::Client => error,
-            RuntimeRole::Server => EditorProjectError::ServerBuildFailed(Box::new(error)),
-        })
+        Err(failure_of(params.role, error))
     })
+}
+
+/// `error` as what failed the build of `role`: a server's names the server.
+pub(super) fn failure_of(role: RuntimeRole, error: EditorProjectError) -> EditorProjectError {
+    match role {
+        RuntimeRole::Client => error,
+        RuntimeRole::Server => EditorProjectError::ServerBuildFailed(Box::new(error)),
+    }
 }
 
 /// Compile the project's native plugin crates off the UI thread, for each of

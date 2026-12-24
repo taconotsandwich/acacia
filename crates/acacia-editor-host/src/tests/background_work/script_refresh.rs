@@ -210,6 +210,8 @@ mod play_roles;
 mod play_wait;
 #[path = "script_refresh/preferences.rs"]
 mod preferences;
+#[path = "script_refresh/running_roles.rs"]
+mod running_roles;
 
 impl Drop for Fixture {
     fn drop(&mut self) {

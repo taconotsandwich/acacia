@@ -86,6 +86,10 @@ enum BuildEvent {
     NativePluginsBuilt {
         job_id: EditorJobId,
     },
+    /// A Project route is over, however it ended.
+    RouteEnded {
+        job_id: EditorJobId,
+    },
     Finished {
         job_id: EditorJobId,
     },
@@ -94,9 +98,10 @@ enum BuildEvent {
 impl BuildEvent {
     pub fn job_id(&self) -> EditorJobId {
         match self {
-            Self::ScriptsBuilt { job_id, .. } | Self::NativePluginsBuilt { job_id } | Self::Finished { job_id } => {
-                *job_id
-            }
+            Self::ScriptsBuilt { job_id, .. }
+            | Self::NativePluginsBuilt { job_id }
+            | Self::RouteEnded { job_id }
+            | Self::Finished { job_id } => *job_id,
         }
     }
 }
@@ -165,7 +170,7 @@ impl BuildService {
     }
 
     /// Build the C# scripts of each of `roles` that has any, in one job.
-    /// `native_changed` builds the client's Rust scripts first.
+    /// `native_changed` builds the Rust scripts of each role first.
     pub fn start_scripts(
         &mut self,
         session: &mut EditorSession,
@@ -176,11 +181,7 @@ impl BuildService {
         if self.active.is_some() {
             return busy();
         }
-        let project = Path::new(session.project_path());
-        let roles = BuildRoles {
-            client: roles.client && (native_changed || project::project_builds_scripts(project).unwrap_or(true)),
-            server: roles.server && project::project_builds_server_scripts(project).unwrap_or(true),
-        };
+        let roles = roles_with_scripts(session, roles, native_changed);
         if !roles.any() {
             return ScriptBuildStart {
                 result: EditorCommandResult::succeeded(project::NO_SCRIPT_BUILD_MESSAGE, "scripting", Vec::new()),
@@ -432,7 +433,8 @@ impl BuildService {
         let Some((kind, roles)) = self.request_cancel(job_id) else {
             return false;
         };
-        if self.take_follow_up(job_id).includes_play() {
+        // A route makes nothing Play needs, so Play goes on without it.
+        if kind != BuildKind::Route && self.take_follow_up(job_id).includes_play() {
             self.play_build_failed = true;
             play_wait::report_play_build_cancelled(session, job_id);
         }
@@ -468,12 +470,12 @@ impl BuildService {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn set_script_builder(&mut self, builder: std::sync::Arc<dyn ScriptBuilder>) {
         self.script_builder = builder;
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn join_script_worker(&mut self) {
         if let Some(worker) = self.active.as_mut().and_then(|active| active.worker.take()) {
             worker.join().unwrap();
@@ -526,6 +528,16 @@ impl BuildService {
 impl Drop for BuildService {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+/// Those of `roles` for which the open project has scripts to build. An edit of
+/// its Rust scripts is an edit of each role's program.
+fn roles_with_scripts(session: &EditorSession, roles: BuildRoles, native_changed: bool) -> BuildRoles {
+    let project = Path::new(session.project_path());
+    BuildRoles {
+        client: roles.client && (native_changed || project::project_builds_scripts(project).unwrap_or(true)),
+        server: roles.server && (native_changed || project::project_builds_server_scripts(project).unwrap_or(true)),
     }
 }
 

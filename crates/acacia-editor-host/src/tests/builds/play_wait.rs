@@ -8,13 +8,37 @@ const CLIENT: BuildRoles = BuildRoles::CLIENT;
 const SERVER: BuildRoles = BuildRoles::SERVER;
 const BOTH: BuildRoles = BuildRoles::BOTH;
 
-/// What Play waits for when it asks for `scripts` and `native_plugins` while a
-/// build of `kind` runs for `roles`. A build it cannot use, or one already
-/// cancelled, is not waited for.
+type Running = (BuildKind, BuildRoles, bool);
+
+fn builds(scripts: BuildRoles, native_plugins: BuildRoles) -> PendingPlayBuilds {
+    PendingPlayBuilds {
+        scripts,
+        native_plugins,
+    }
+}
+
+fn scripts(roles: BuildRoles) -> Running {
+    (BuildKind::Scripts, roles, false)
+}
+
+/// A script build that builds the Rust scripts too.
+fn native_scripts(roles: BuildRoles) -> Running {
+    (BuildKind::Scripts, roles, true)
+}
+
+fn plugins(roles: BuildRoles) -> Running {
+    (BuildKind::NativePlugins, roles, false)
+}
+
+const ROUTE: Running = (BuildKind::Route, NONE, false);
+
+/// What follows the build of `kind` that runs for `roles` once Play, which
+/// needs `pending`, waits for it. `None` when Play does not wait. One already
+/// cancelled is never waited for.
 fn follow_up(
-    (kind, roles, native_scripts): (BuildKind, BuildRoles, bool),
-    scripts: BuildRoles,
-    native_plugins: BuildRoles,
+    (kind, roles, native_scripts): Running,
+    pending: PendingPlayBuilds,
+    decided: bool,
 ) -> Option<BuildFollowUp> {
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Existing build");
@@ -29,11 +53,7 @@ fn follow_up(
         route: None,
     });
     service.native_script_build = native_scripts;
-    let pending = PendingPlayBuilds {
-        scripts,
-        native_plugins,
-    };
-    let reused = service.reuse_for_play(&session, pending);
+    let reused = service.reuse_for_play(&session, pending, decided);
     let follow_up = service.follow_up;
     assert_eq!(reused.is_some(), follow_up.is_some(), "{kind:?}");
     if let Some(reused) = reused {
@@ -43,7 +63,7 @@ fn follow_up(
     }
     assert_eq!(session.jobs().len(), 1);
     service.request_cancel(job_id);
-    assert!(service.reuse_for_play(&session, pending).is_none());
+    assert!(service.reuse_for_play(&session, pending, decided).is_none());
     follow_up.map(|(id, next)| {
         assert_eq!(id, job_id);
         next
@@ -51,80 +71,94 @@ fn follow_up(
 }
 
 #[test]
-fn reuse_requires_a_build_that_covers_the_pending_play_work() {
+fn play_waits_for_the_running_build_and_then_builds_what_it_leaves_out() {
+    use BuildFollowUp::{Play, ScriptsThenPlay};
     crate::initialize_editor_registry();
-    let scripts = (BuildKind::Scripts, CLIENT, false);
-    let native_scripts = (BuildKind::Scripts, CLIENT, true);
-    let plugins = (BuildKind::NativePlugins, CLIENT, false);
-    for (running, pending_scripts, pending_plugins, expected) in [
-        (scripts, CLIENT, NONE, Some(BuildFollowUp::Play)),
-        (native_scripts, CLIENT, CLIENT, Some(BuildFollowUp::Play)),
-        (scripts, NONE, NONE, Some(BuildFollowUp::Play)),
-        (scripts, CLIENT, CLIENT, None),
-        ((BuildKind::Route, NONE, false), CLIENT, NONE, None),
-        (plugins, CLIENT, NONE, None),
-        (plugins, CLIENT, CLIENT, Some(BuildFollowUp::ScriptsThenPlay(CLIENT))),
-        (plugins, NONE, CLIENT, Some(BuildFollowUp::Play)),
-    ] {
-        assert_eq!(
-            follow_up(running, pending_scripts, pending_plugins),
-            expected,
-            "{running:?}"
-        );
-    }
-}
-
-#[test]
-fn reuse_builds_the_roles_the_running_build_leaves_out() {
-    crate::initialize_editor_registry();
-    let scripts = |roles| (BuildKind::Scripts, roles, false);
-    let native_scripts = |roles| (BuildKind::Scripts, roles, true);
-    let plugins = |roles| (BuildKind::NativePlugins, roles, false);
-    for (running, pending_scripts, pending_plugins, expected) in [
-        (scripts(BOTH), BOTH, NONE, Some(BuildFollowUp::Play)),
-        (scripts(BOTH), SERVER, NONE, Some(BuildFollowUp::Play)),
+    let plugins_then_play = |scripts, plugins| BuildFollowUp::PluginsThenPlay(builds(scripts, plugins));
+    for (running, pending, expected) in [
+        (scripts(CLIENT), builds(NONE, NONE), Play),
+        (scripts(CLIENT), builds(CLIENT, NONE), Play),
+        (scripts(CLIENT), builds(BOTH, NONE), ScriptsThenPlay(SERVER)),
+        (scripts(CLIENT), builds(CLIENT, CLIENT), plugins_then_play(NONE, CLIENT)),
         (
             scripts(CLIENT),
-            BOTH,
-            NONE,
-            Some(BuildFollowUp::ScriptsThenPlay(SERVER)),
+            builds(SERVER, CLIENT),
+            plugins_then_play(SERVER, CLIENT),
         ),
+        (scripts(SERVER), builds(CLIENT, NONE), ScriptsThenPlay(CLIENT)),
+        (scripts(SERVER), builds(BOTH, NONE), ScriptsThenPlay(CLIENT)),
+        (scripts(BOTH), builds(SERVER, NONE), Play),
+        (scripts(BOTH), builds(BOTH, NONE), Play),
+        (native_scripts(CLIENT), builds(CLIENT, CLIENT), Play),
         (
-            scripts(SERVER),
-            BOTH,
-            NONE,
-            Some(BuildFollowUp::ScriptsThenPlay(CLIENT)),
+            native_scripts(CLIENT),
+            builds(NONE, SERVER),
+            plugins_then_play(NONE, SERVER),
         ),
-        (
-            scripts(SERVER),
-            CLIENT,
-            NONE,
-            Some(BuildFollowUp::ScriptsThenPlay(CLIENT)),
-        ),
-        (native_scripts(BOTH), BOTH, CLIENT, Some(BuildFollowUp::Play)),
-        (native_scripts(BOTH), BOTH, BOTH, None),
-        (native_scripts(BOTH), NONE, SERVER, None),
-        (plugins(CLIENT), NONE, BOTH, None),
-        (plugins(SERVER), NONE, CLIENT, None),
-        (plugins(BOTH), NONE, SERVER, Some(BuildFollowUp::Play)),
-        (plugins(BOTH), BOTH, BOTH, Some(BuildFollowUp::ScriptsThenPlay(BOTH))),
-        (
-            plugins(BOTH),
-            SERVER,
-            BOTH,
-            Some(BuildFollowUp::ScriptsThenPlay(SERVER)),
-        ),
+        (native_scripts(BOTH), builds(BOTH, BOTH), Play),
+        (native_scripts(BOTH), builds(NONE, SERVER), Play),
+        (plugins(CLIENT), builds(NONE, CLIENT), Play),
+        (plugins(CLIENT), builds(CLIENT, NONE), ScriptsThenPlay(CLIENT)),
+        (plugins(CLIENT), builds(CLIENT, CLIENT), ScriptsThenPlay(CLIENT)),
+        (plugins(CLIENT), builds(NONE, BOTH), plugins_then_play(NONE, SERVER)),
+        (plugins(SERVER), builds(NONE, CLIENT), plugins_then_play(NONE, CLIENT)),
+        (plugins(BOTH), builds(NONE, SERVER), Play),
+        (plugins(BOTH), builds(BOTH, BOTH), ScriptsThenPlay(BOTH)),
+        (plugins(BOTH), builds(SERVER, BOTH), ScriptsThenPlay(SERVER)),
+        (ROUTE, builds(CLIENT, NONE), ScriptsThenPlay(CLIENT)),
+        (ROUTE, builds(BOTH, SERVER), plugins_then_play(BOTH, SERVER)),
     ] {
         assert_eq!(
-            follow_up(running, pending_scripts, pending_plugins),
-            expected,
-            "{running:?} for {pending_scripts:?} and {pending_plugins:?}"
+            follow_up(running, pending, true),
+            Some(expected),
+            "{running:?} for {pending:?}"
         );
     }
 }
 
 #[test]
-fn reusing_a_plugin_build_preserves_its_script_follow_up() {
+fn play_that_needs_no_build_starts_beside_one_that_leaves_the_scripts_alone() {
+    crate::initialize_editor_registry();
+    for decided in [false, true] {
+        for running in [plugins(BOTH), ROUTE] {
+            assert_eq!(follow_up(running, builds(NONE, NONE), decided), None, "{running:?}");
+        }
+        for running in [scripts(CLIENT), scripts(SERVER), native_scripts(BOTH)] {
+            let expected = Some(BuildFollowUp::Play);
+            assert_eq!(follow_up(running, builds(NONE, NONE), decided), expected, "{running:?}");
+        }
+    }
+}
+
+#[test]
+fn a_build_that_makes_nothing_play_lacks_is_waited_for_only_once_that_is_decided() {
+    crate::initialize_editor_registry();
+    for (running, pending, waits) in [
+        (scripts(CLIENT), builds(SERVER, NONE), false),
+        (scripts(CLIENT), builds(SERVER, CLIENT), false),
+        (scripts(CLIENT), builds(BOTH, NONE), true),
+        (scripts(CLIENT), builds(CLIENT, CLIENT), true),
+        (native_scripts(CLIENT), builds(NONE, CLIENT), true),
+        (native_scripts(CLIENT), builds(SERVER, SERVER), false),
+        (plugins(CLIENT), builds(CLIENT, NONE), false),
+        (plugins(CLIENT), builds(NONE, SERVER), false),
+        (plugins(CLIENT), builds(CLIENT, CLIENT), true),
+        (ROUTE, builds(CLIENT, NONE), false),
+        (ROUTE, builds(BOTH, BOTH), false),
+    ] {
+        let decided = follow_up(running, pending, true);
+        assert!(decided.is_some(), "{running:?} for {pending:?}");
+        assert_eq!(
+            follow_up(running, pending, false),
+            decided.filter(|_| waits),
+            "{running:?} for {pending:?}"
+        );
+    }
+}
+
+#[test]
+fn waiting_for_a_build_keeps_the_builds_already_planned_after_it() {
+    use BuildFollowUp::{PluginsThenPlay, Scripts, ScriptsThenPlay};
     crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job(EditorJobKind::BuildNativePlugins, "Build Plugins");
@@ -138,21 +172,24 @@ fn reusing_a_plugin_build_preserves_its_script_follow_up() {
         worker: None,
         route: None,
     });
-    for (planned, scripts, expected) in [
-        (BuildFollowUp::Scripts(CLIENT), NONE, CLIENT),
-        (BuildFollowUp::Scripts(CLIENT), SERVER, BOTH),
-        (BuildFollowUp::ScriptsThenPlay(SERVER), NONE, SERVER),
+    for (planned, pending, expected) in [
+        (Scripts(CLIENT), builds(NONE, CLIENT), ScriptsThenPlay(CLIENT)),
+        (Scripts(CLIENT), builds(SERVER, CLIENT), ScriptsThenPlay(BOTH)),
+        (ScriptsThenPlay(SERVER), builds(NONE, CLIENT), ScriptsThenPlay(SERVER)),
+        (
+            Scripts(CLIENT),
+            builds(NONE, SERVER),
+            PluginsThenPlay(builds(CLIENT, SERVER)),
+        ),
+        (
+            PluginsThenPlay(builds(CLIENT, SERVER)),
+            builds(SERVER, CLIENT),
+            PluginsThenPlay(builds(BOTH, SERVER)),
+        ),
     ] {
         service.follow_up = Some((job_id, planned));
-        let pending = PendingPlayBuilds {
-            scripts,
-            native_plugins: CLIENT,
-        };
-        assert!(service.reuse_for_play(&session, pending).is_some());
-        assert_eq!(
-            service.follow_up,
-            Some((job_id, BuildFollowUp::ScriptsThenPlay(expected)))
-        );
+        assert!(service.reuse_for_play(&session, pending, true).is_some());
+        assert_eq!(service.follow_up, Some((job_id, expected)), "{planned:?}");
     }
 }
 
@@ -171,15 +208,7 @@ fn a_reused_plugin_build_failure_names_the_build_in_one_error() {
         worker: None,
         route: None,
     });
-    service
-        .reuse_for_play(
-            &session,
-            PendingPlayBuilds {
-                scripts: NONE,
-                native_plugins: CLIENT,
-            },
-        )
-        .unwrap();
+    service.reuse_for_play(&session, builds(NONE, CLIENT), true).unwrap();
     service
         .native_plugin_tx
         .send(NativePluginBuildCompletion {

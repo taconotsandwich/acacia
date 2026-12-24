@@ -297,3 +297,16 @@ fn a_check_measures_each_role_play_starts() {
     );
     assert_eq!(pending(BuildRoles::BOTH), waits(BuildRoles::BOTH, BuildRoles::SERVER));
 }
+
+#[test]
+fn only_a_missing_native_build_is_one_play_refuses_a_game_for() {
+    for (plugins, refuses) in [
+        (NativePluginBuildState::NoPlugins, false),
+        (NativePluginBuildState::Fresh, false),
+        (stale_plugin(), false),
+        (missing("ai"), true),
+        (refused("ai"), true),
+    ] {
+        assert_eq!(is_missing(&plugins), refuses, "{plugins:?}");
+    }
+}

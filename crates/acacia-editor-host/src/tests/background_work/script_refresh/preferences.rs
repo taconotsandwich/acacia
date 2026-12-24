@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::SettingsScope;
 
-fn user_preferences(f: &Fixture, enabled: bool) -> acacia_paths::AcaciaPaths {
+pub(super) fn user_preferences(f: &Fixture, enabled: bool) -> acacia_paths::AcaciaPaths {
     let paths = acacia_paths::AcaciaPaths::from_root(f.temp.path().join("user"));
     let file = paths.project_settings_dir(f.temp.path()).join("editor.acaciadata");
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
