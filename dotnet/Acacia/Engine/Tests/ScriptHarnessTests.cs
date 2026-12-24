@@ -7,10 +7,12 @@ namespace Acacia.Engine.Tests;
 
 public sealed class ScriptHarnessTests
 {
+    private const ushort AwakeBit = 1 << 0;
     private const ushort StartBit = 1 << 1;
     private const ushort UpdateBit = 1 << 2;
     private const ushort FixedUpdateBit = 1 << 3;
     private const ushort LateUpdateBit = 1 << 4;
+    private const ushort OnEnableBit = 1 << 5;
     private const ushort EveryLifecycleCallback = 0x3FFF;
     private const ulong LayoutFingerprint = 0x5C21_7A0E_4A11_0001UL;
     private const ulong ManagedScriptStateDomain = 0x4143_4143_4941_4D53UL;
@@ -172,6 +174,41 @@ public sealed class ScriptHarnessTests
         Assert.Equal(fixedElapsed + 0.125, Time.FixedElapsedTime);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Awake_And_OnEnable_Read_And_Set_The_Clock_As_The_Test_Does(bool declared)
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        const ushort callbacks = AwakeBit | OnEnableBit;
+        Register<ScriptHarnessClockScript>(callbacks, declaredBits: declared ? callbacks : (ushort)0);
+        harness.SetDeltaTime(0.5f);
+        harness.SetUnscaledDeltaTime(0.25f);
+        harness.Update();
+        harness.Update();
+        ulong frames = Time.FrameCount;
+        double elapsed = Time.ElapsedTime;
+        float unscaledDelta = Time.UnscaledDeltaTime;
+        Assert.Equal(2ul, frames);
+        Assert.Equal(1.0, elapsed);
+        Assert.Equal(0.25f, unscaledDelta);
+        Assert.Equal(1f, Time.TimeScale);
+        var script = new ScriptHarnessClockScript();
+
+        harness.Attach(harness.Spawn(), script);
+
+        Assert.Equal(frames, script.AwakeFrameCount);
+        Assert.Equal(elapsed, script.AwakeElapsedTime);
+        Assert.Equal(unscaledDelta, script.AwakeUnscaledDeltaTime);
+        Assert.Equal(frames, script.OnEnableFrameCount);
+        Assert.Equal(elapsed, script.OnEnableElapsedTime);
+        Assert.Equal(1f, script.OnEnableScaleBeforeSet);
+        Assert.Equal(ScriptHarnessClockScript.ScaleSetInOnEnable, script.OnEnableScaleAfterSet);
+        Assert.Equal(ScriptHarnessClockScript.ScaleSetInOnEnable, Time.TimeScale);
+    }
+
     [Fact]
     public void Time_Steps_Must_Be_Finite_And_Not_Negative_And_The_Fixed_One_Positive()
     {
@@ -316,7 +353,7 @@ public sealed class ScriptHarnessTests
             );
         }
         ulong* writes = stackalloc ulong[] { ManagedScriptStateDomain, typeId };
-        foreach (ushort bit in new[] { StartBit, UpdateBit, FixedUpdateBit, LateUpdateBit })
+        foreach (ushort bit in new[] { AwakeBit, StartBit, UpdateBit, FixedUpdateBit, LateUpdateBit, OnEnableBit })
         {
             if ((declaredBits & bit) == 0)
                 continue;

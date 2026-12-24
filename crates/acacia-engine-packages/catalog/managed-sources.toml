@@ -3068,6 +3068,7 @@ files = [
   "DispatchPacketThrowingDestroyScript.cs",
   "DispatchPacketUpdateStressScript.cs",
   "ScriptDispatchPacketTests.cs",
+  "ScriptHarnessClockScript.cs",
   "ScriptHarnessLifecycleScript.cs",
   "ScriptHarnessNodeCreatingScript.cs",
   "ScriptHarnessTests.cs",

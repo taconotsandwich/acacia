@@ -144,6 +144,7 @@
     <Compile Include="DispatchPacketThrowingDestroyScript.cs" />
     <Compile Include="DispatchPacketUpdateStressScript.cs" />
     <Compile Include="ScriptDispatchPacketTests.cs" />
+    <Compile Include="ScriptHarnessClockScript.cs" />
     <Compile Include="ScriptHarnessLifecycleScript.cs" />
     <Compile Include="ScriptHarnessNodeCreatingScript.cs" />
     <Compile Include="ScriptHarnessTests.cs" />
