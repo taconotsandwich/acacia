@@ -11,7 +11,9 @@ use acacia_scripting_core::script_commands::{self, CommandStatusScope};
 use acacia_scripting_core::script_fatal::{EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
-use acacia_scripting_core::script_teardown::{is_script_attachment_retiring, with_script_attachment_retiring};
+use acacia_scripting_core::script_teardown::{
+    is_script_attachment_retiring, run_detach_hooks, with_script_attachment_retiring,
+};
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, ManagedScriptStore, StatusCode};
 
 use crate::lifecycle_graph::dispatch_lifecycle_teardown;
@@ -257,9 +259,7 @@ fn detach_controls(plan: &DetachPlan) -> Vec<DispatchControlBatch> {
 }
 
 fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode {
-    for hook in crate::package_hooks::detach_hooks() {
-        hook(world, plan.entity, plan.script_type_id, plan.attachment_identity);
-    }
+    run_detach_hooks(world, plan.entity, plan.script_type_id);
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     if plan.remove_native_fields {
         world

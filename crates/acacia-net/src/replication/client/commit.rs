@@ -7,7 +7,7 @@ use acacia_scripting_core::managed_dispatch::{
 };
 use acacia_scripting_core::script_teardown::{
     ScriptTeardownObserverInstalled, fire_entity_reference_teardown, fire_entity_script_teardown, fire_script_teardown,
-    with_script_entity_retiring,
+    run_detach_hooks, run_entity_detach_hooks, with_script_entity_retiring,
 };
 use {
     acacia_script_fields::{GCHandle, PendingScriptFields, ScriptReferenceTable},
@@ -121,6 +121,7 @@ fn retire(world: &mut World, entity: Entity) -> bool {
     if world.get_resource::<ScriptTeardownObserverInstalled>().is_none() {
         with_script_entity_retiring(world, entity, |world| {
             fire_entity_script_teardown(world, entity);
+            run_entity_detach_hooks(world, entity);
             world.resource_mut::<ManagedScriptStore>().remove_entity(entity);
             fire_entity_reference_teardown(world, entity).expect("reference teardown failed after cleanup preflight");
             dispatch_controls(
@@ -165,16 +166,14 @@ fn commit_entity_plan(
             .expect("native script removal failed after commit preflight");
             continue;
         }
+        let script_type_id = ScriptTypeId::from_raw_unchecked(removal.script_type_id);
         fire_script_teardown(world, entity, removal.script_type_id);
+        run_detach_hooks(world, entity, script_type_id);
         world
             .resource_mut::<ManagedScriptStore>()
-            .remove(entity, ScriptTypeId::from_raw_unchecked(removal.script_type_id))
+            .remove(entity, script_type_id)
             .expect("removed script storage disappeared after commit preflight");
-        acacia_scripting_core::managed_component::remove(
-            world,
-            entity,
-            ScriptTypeId::from_raw_unchecked(removal.script_type_id),
-        );
+        acacia_scripting_core::managed_component::remove(world, entity, script_type_id);
     }
     for storage in entity_plan.storage_writes {
         let (fixed_fields, callback_mask) = match storage.value {

@@ -19,8 +19,8 @@ pub const MATERIAL_REQUEST_TYPE_NAME: &str = "Material";
 
 type MaterialRequestMatcher = fn(&str) -> bool;
 
-static MATERIAL_REQUEST_MATCHERS: crate::package_hooks::Registry<MaterialRequestMatcher> =
-    crate::package_hooks::Registry::new();
+static MATERIAL_REQUEST_MATCHERS: acacia_scripting_core::hook_registry::Registry<MaterialRequestMatcher> =
+    acacia_scripting_core::hook_registry::Registry::new();
 
 /// Register the concrete catalog types a package exposes as materials.
 pub fn register_material_request_matcher<Owner: 'static>(matcher: MaterialRequestMatcher) {

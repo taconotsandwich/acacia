@@ -208,11 +208,16 @@ impl ReferenceFixture {
             .unwrap()
             .try_install_gc_handle(local_id, GCHandle(0xbeef))
             .unwrap();
+        self.install_managed_handle(entity, REFERENCE_SCRIPT_A);
+        entity
+    }
+
+    /// Gives a script that a snapshot attached its managed object.
+    pub(super) fn install_managed_handle(&mut self, entity: Entity, script_type_id: u64) {
         let slot = ScriptSlot::new(GCHandle(0xcafe), super::entity_bits(entity), CallbackMask::NONE);
         self.world
             .resource_mut::<ManagedScriptStore>()
-            .adopt_neutralized(entity, ScriptTypeId::from_raw_unchecked(REFERENCE_SCRIPT_A), slot, 8)
+            .adopt_neutralized(entity, ScriptTypeId::from_raw_unchecked(script_type_id), slot, 8)
             .unwrap();
-        entity
     }
 }

@@ -22,6 +22,8 @@ use {
     acacia_script_fields::reference_table::GCHandle,
 };
 
+mod detach_hooks;
+
 thread_local! {
     static LIFECYCLE: RefCell<Vec<(ScriptDispatchControl, u64, u64)>> = const {
         RefCell::new(Vec::new())

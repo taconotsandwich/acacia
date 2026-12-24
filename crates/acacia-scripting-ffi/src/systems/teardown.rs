@@ -6,12 +6,12 @@
 //! despawn path -- immediate entity/node destroys, recursive subtree destroys,
 //! command-buffer flushes, and (crucially) timer-delayed destroys driven by the
 //! ECS schedule's `tick_delayed_destroys` -- routes through it. The actual
-//! callback firing lives in `acacia_scripting_core::script_teardown`.
+//! callback firing lives in `acacia_scripting_core::script_teardown`. The detach
+//! hooks run after the callbacks, as they do in `acacia_script_detach`.
 //!
 //! [`ScriptingPlugin`]: crate::ScriptingPlugin
 
-use std::any::Any;
-use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::panic::resume_unwind;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -19,8 +19,8 @@ use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_controls};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::{
-    ScriptTeardownObserverInstalled, collect_entity_script_teardown, fire_entity_reference_teardown,
-    is_script_entity_retiring, with_script_entity_retiring,
+    PanicPayload, ScriptTeardownObserverInstalled, collect_entity_script_teardown, fire_entity_reference_teardown,
+    is_script_entity_retiring, preserve_first_panic, run_entity_detach_hooks, with_script_entity_retiring,
 };
 
 use super::guards::DeferredDispatchGuard;
@@ -133,6 +133,7 @@ fn run_entity_teardown_payload(
             }
         }
     });
+    preserve_first_panic(failure, || run_entity_detach_hooks(world, entity));
     preserve_first_panic(failure, || {
         if let Some(mut store) = world.get_resource_mut::<acacia_scripting_core::ManagedScriptStore>() {
             store.remove_entity(entity);
@@ -157,16 +158,6 @@ fn run_entity_teardown_payload(
             panic!("managed entity-destroyed notification dispatch was rejected");
         }
     });
-}
-
-type PanicPayload = Box<dyn Any + Send + 'static>;
-
-fn preserve_first_panic(failure: &mut Option<PanicPayload>, action: impl FnOnce()) {
-    if let Err(payload) = catch_unwind(AssertUnwindSafe(action))
-        && failure.is_none()
-    {
-        *failure = Some(payload);
-    }
 }
 
 #[cfg(test)]

@@ -22,7 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_error_get_last` |
-| `handle_ids`, `handle_tables` | One id space for asset, group, node-load and save handles; `AsyncOpTable` for in-flight async operations |
+| `handle_ids`, `handle_tables`, `hook_registry` | One id space for asset, group, node-load and save handles; `AsyncOpTable` for in-flight async operations; `Registry`, the owner-keyed callbacks packages register |
 | `script_commands` | `CoreCommand` (with the hierarchy verbs `SetParent`, `RemoveParent` and `ReparentKeepingWorldPose`, and `TeleportTransform`), `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
 | `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time (in a managed phase the scale and pause sets change the phase's `TimeSnapshot` and read back at once; the phase applies them to `Time`), events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_transform_{2d,3d}`, the one world pose read of scripts and domain exports, which shows applied and pending moves before propagation stores them; `world_ptr` frames; `Ffi*` types and layout assertions; `conversions::texture_ref`, the checked decoder of a script's `FfiTextureRef` |
 | `domain_ffi`, `scripted_component`, `checked_write`, `host_marker` | `domain_ffi_exports!` and export retention; whole-component and `check`/`apply` deferred reads and writes for domain exports; `acacia_ffi_main_program_marker` |
@@ -31,7 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 | `script_type_map`, `script_quarantine`, `script_rpc`, `managed_lifecycle` | Registration sets of script types (`NetworkContractError`, `ScriptRpcRegistrationError`), refused types, RPC methods, lifecycle descriptors |
 | `native_script_claims`, `native_script_methods` | Rust script ids and methods published for the managed side |
 | `managed_script_store`, `script_slot`, `managed_component`, `script_mutation` | Managed script instances per entity, their GC handles and fixed blobs, the mutation journal |
-| `script_teardown`, `script_fatal`, `bootstrap_error`, `play_load_error`, `report_slot` | Despawn teardown, engine-access fatals, process-wide failure messages |
+| `script_teardown`, `script_fatal`, `bootstrap_error`, `play_load_error`, `report_slot` | Despawn teardown and the detach hooks (`register_detach_hook`, `run_detach_hooks`, `run_entity_detach_hooks`), engine-access fatals, process-wide failure messages |
 | `assets`, `requested_assets`, `data_store`, `data_dispatch`, `spawn`, `zone_schema_records` | Asset operations over an explicit world (`store_loader_handle` writes a table handle's loader handle into a caller's typed slot), package-registered asset request ids, data assets, deferred node spawns, `NATIVE_ZONE_SCHEMAS` (`ZoneSchemaError`) |
 
 ## Key types

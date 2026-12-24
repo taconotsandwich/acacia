@@ -158,7 +158,8 @@ mod tests;
 pub type ComponentProbe =
     fn(&acacia_ecs::World, acacia_core::Entity, u32) -> Option<(acacia_core::ComponentTypeId, bool)>;
 
-static PROBES: crate::package_hooks::Registry<ComponentProbe> = crate::package_hooks::Registry::new();
+static PROBES: acacia_scripting_core::hook_registry::Registry<ComponentProbe> =
+    acacia_scripting_core::hook_registry::Registry::new();
 
 pub fn register_component_probe<Owner: 'static>(probe: ComponentProbe) {
     PROBES.register::<Owner>(probe);

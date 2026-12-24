@@ -30,6 +30,7 @@ use crate::replication::script_reference::{NetworkReferenceId, detach_script_ref
 
 mod assets;
 mod cleanup;
+mod detach_hooks;
 mod dispatch;
 mod fixtures;
 mod input;

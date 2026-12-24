@@ -45,6 +45,8 @@ pub mod handle_ids;
 #[cfg(feature = "std")]
 pub mod handle_tables;
 #[cfg(feature = "managed")]
+pub mod hook_registry;
+#[cfg(feature = "managed")]
 pub mod host_marker;
 #[cfg(feature = "managed")]
 pub mod managed_component;
