@@ -72,6 +72,7 @@ fn web_bridge_layout(size: u32, align: u32) -> Option<std::alloc::Layout> {
     std::alloc::Layout::from_size_align(size as usize, align.max(1) as usize).ok()
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn build_web_app(
     config: RuntimeConfig,
     catalog: acacia_loader::BinaryCatalog,

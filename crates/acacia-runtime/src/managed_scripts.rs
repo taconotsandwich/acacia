@@ -34,14 +34,16 @@ mod retry;
 #[cfg(all(test, feature = "scripting"))]
 #[path = "tests/managed_scripts/test_support/mod.rs"]
 pub(crate) mod test_support;
+#[cfg(all(feature = "scripting", any(not(target_arch = "wasm32"), feature = "project-tests")))]
+pub use play::ManagedPlayOwnerError;
+#[cfg(feature = "scripting")]
+pub use play::teardown_managed_play;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use play::{
     ManagedPlayError, ManagedPlayReloadError, ManagedPlayScriptReloadReport, ManagedPlayShutdownError,
     ManagedScriptDetachError, abort_managed_play, attach_managed_play, load_managed_play, managed_play_is_loaded,
     reload_managed_play,
 };
-#[cfg(feature = "scripting")]
-pub use play::{ManagedPlayOwnerError, teardown_managed_play};
 
 #[cfg(feature = "scripting")]
 pub(crate) fn run_registered_script_dispatch_scope(

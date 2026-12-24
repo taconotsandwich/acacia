@@ -103,12 +103,15 @@ pub(crate) fn install_video_backends_once(
     });
 }
 
-#[cfg(not(all(
-    feature = "acacia-video",
-    feature = "acacia-rendering",
-    not(feature = "server"),
-    any(target_os = "linux", target_os = "windows", target_os = "macos")
-)))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(all(
+        feature = "acacia-video",
+        feature = "acacia-rendering",
+        not(feature = "server"),
+        any(target_os = "linux", target_os = "windows", target_os = "macos")
+    ))
+))]
 pub(crate) fn install_video_backends(_app: &App, _config: &RuntimeConfig) {}
 
 #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
