@@ -480,6 +480,32 @@ fn runtime_state_is_published_as_it_changes() {
     services.shutdown_with_host();
 }
 
+#[test]
+fn a_selection_is_told_once_the_next_route_ends() {
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    state.create_node();
+    let services = fixture_with(state);
+    let last_told = |services: &Rc<EditorServices>| -> Value {
+        let page = invoke(services, "observe", json!({"topic":"selection.changed"}));
+        let events = serde_json::to_value(page.value).unwrap()["events"].clone();
+        events.as_array().unwrap().last().unwrap()["data"]["nodes"].clone()
+    };
+    let node = services.session().borrow().snapshot().nodes.last().unwrap().id.clone();
+
+    services.session().borrow_mut().select_nodes(&[]);
+    invoke(&services, "list", json!({"limit":1}));
+    assert_eq!(last_told(&services), json!([]));
+
+    services
+        .session()
+        .borrow_mut()
+        .select_nodes(std::slice::from_ref(&node));
+    invoke(&services, "list", json!({"limit":1}));
+    assert_eq!(last_told(&services), json!([node]));
+    services.shutdown_with_host();
+}
+
 /// Holds the session thread for 150 ms of the clock the test drives.
 #[route("Fixture.Editor.Session.Slow", scope = "session")]
 fn slow() {

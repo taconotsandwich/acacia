@@ -7,7 +7,7 @@ use crate::managed_editor::{
 use crate::session_thread::state::SessionState;
 use crate::test_support::world_view::TestWorldView;
 
-fn window_state() -> SessionState {
+pub(super) fn window_state() -> SessionState {
     crate::initialize_editor_registry();
     let (_, logs) = acacia_console::LogCollector::channel();
     let renderer = || TestWorldView::new(1, 1);

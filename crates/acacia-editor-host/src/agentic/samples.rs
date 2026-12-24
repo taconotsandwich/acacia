@@ -8,6 +8,8 @@ use std::collections::BTreeMap;
 /// The session as its events last told it, which the next look is compared to.
 #[derive(Debug, Default)]
 pub(super) struct Samples {
+    /// The publish the events were last told from; none before the first look.
+    pub(super) version: u64,
     nodes: Vec<Node>,
     pub(super) world_revision: u64,
     assets: Vec<AssetEntry>,

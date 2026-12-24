@@ -12,6 +12,24 @@ impl RenderCoordinator {
     /// Apply command effects before publishing the frontend's next projection.
     /// UI and live API commands both enter here after releasing their session borrow.
     pub fn refresh_editor(&self, session: &mut EditorSession, hints: &[EditorRefreshHint]) -> EditorRefresh {
+        let snapshot = session.snapshot();
+        let reflected = hints.contains(&EditorRefreshHint::World);
+        let hints = self.refresh_from(session, &snapshot, hints);
+        EditorRefresh {
+            // Only reflecting the world writes to the session.
+            snapshot: if reflected { session.snapshot() } else { snapshot },
+            hints,
+        }
+    }
+
+    /// [`Self::refresh_editor`] for a caller that holds `snapshot`, which shows
+    /// the session as it is. Answers the hints, with what the refresh added.
+    pub(crate) fn refresh_from(
+        &self,
+        session: &mut EditorSession,
+        snapshot: &EditorPanelSnapshot,
+        hints: &[EditorRefreshHint],
+    ) -> Vec<EditorRefreshHint> {
         if hints.iter().any(|hint| {
             matches!(
                 hint,
@@ -20,9 +38,8 @@ impl RenderCoordinator {
         }) {
             self.end_frame_preview();
         }
-        let snapshot = session.snapshot();
         self.set_viewport_tool(&snapshot.active_tool);
-        self.set_viewport_selection(&crate::world_view::view_selection(&snapshot));
+        self.set_viewport_selection(&crate::world_view::view_selection(snapshot));
         let world_changed = hints.contains(&EditorRefreshHint::World);
         if world_changed || hints.contains(&EditorRefreshHint::Inspector) || hints.contains(&EditorRefreshHint::Assets)
         {
@@ -46,10 +63,7 @@ impl RenderCoordinator {
                 hints.push(EditorRefreshHint::Console);
             }
         }
-        EditorRefresh {
-            snapshot: session.snapshot(),
-            hints,
-        }
+        hints
     }
 }
 

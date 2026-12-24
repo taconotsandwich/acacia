@@ -66,6 +66,8 @@ pub struct EditorServices {
     pub(crate) agentic_atomic: Cell<bool>,
     pub(crate) offscreen_renderers: std::cell::OnceCell<Result<(), String>>,
     session: Rc<RefCell<EditorSession>>,
+    /// What the session publishes, read without building a snapshot.
+    snapshots: acacia_editor::state::SnapshotHandle,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     project_windows: Rc<ProjectWindowCoordinator>,
     dock: Rc<RefCell<DockState>>,
@@ -194,6 +196,7 @@ impl EditorServices {
         let dock = Rc::new(RefCell::new(inputs.dock));
         let editor_events = Rc::new(EditorEvents::default());
         let play_presentation = PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
+        let snapshots = inputs.session.borrow().snapshot_handle();
         let services = Self {
             agentic_board: Default::default(),
             #[cfg(test)]
@@ -204,6 +207,7 @@ impl EditorServices {
             agentic_atomic: Cell::new(false),
             offscreen_renderers: std::cell::OnceCell::new(),
             session: inputs.session,
+            snapshots,
             managed_editor: inputs.managed_editor,
             project_windows,
             dock,
@@ -266,7 +270,12 @@ impl EditorServices {
             self.refresh_settings_page();
         }
         self.sync_settings_page();
-        self.agentic_board.sample(&self.session.borrow().snapshot());
+        self.agentic_board.sample(&self.published());
+    }
+
+    /// The snapshot the session last published, with its version.
+    pub(crate) fn published(&self) -> acacia_editor::state::PublishedSnapshot {
+        self.snapshots.read()
     }
 
     /// Deliver where no `Rc` is at hand to refresh the managed windows
@@ -349,6 +358,7 @@ impl EditorServices {
         .entered();
         self.route_dispatches.set(self.route_dispatches.get() + 1);
         self.background.drain_logs(&mut self.session.borrow_mut());
+        let version = self.snapshots.version();
         let dispatch = || crate::live_routes::dispatch_request(host, self, metrics, request, caller);
         // An invocation's steps are timed and named by the invocation.
         let mut outcome = if self.agentic_pumping.get() {
@@ -356,16 +366,37 @@ impl EditorServices {
         } else {
             self.agentic_board.timed(None, &request.api, dispatch)
         };
-        self.background.drain_logs(&mut self.session.borrow_mut());
+        let drained = self.background.drain_logs(&mut self.session.borrow_mut());
         let hints = acacia_editor::protocol::refresh_hints(&outcome.response);
-        let refresh = self.render.refresh_editor(&mut self.session.borrow_mut(), &hints);
-        outcome.response.refresh_hints = refresh.hints.iter().map(|hint| format!("{hint:?}")).collect();
+        // A query writes nothing and is answered from a snapshot the session
+        // publishes for it. With no log drained since, that snapshot shows the
+        // session as it is.
+        let answered = (drained == 0 && self.snapshots.version() != version && is_query(&request.api))
+            .then(|| self.snapshots.read().snapshot);
+        let hints = match &answered {
+            Some(snapshot) => self
+                .render
+                .refresh_from(&mut self.session.borrow_mut(), snapshot, &hints),
+            None => self.render.refresh_editor(&mut self.session.borrow_mut(), &hints).hints,
+        };
+        outcome.response.refresh_hints = hints.iter().map(|hint| format!("{hint:?}")).collect();
         // A run's own steps end first, so that a job one starts is followed by
         // that run and not adopted.
-        if !self.agentic_pumping.get() {
-            crate::agentic::jobs::adopt_session_jobs(self);
+        let adopted = !self.agentic_pumping.get() && crate::agentic::jobs::adopt_session_jobs(self);
+        let shown = answered.is_some() && !adopted && hints.is_empty();
+        // A query that wrote to the session would leave the panels stale until
+        // something else publishes.
+        #[cfg(any(test, feature = "test-support"))]
+        if shown {
+            assert!(
+                self.session.borrow().snapshot_from_published_files() == *self.snapshots.read().snapshot,
+                "the query {} changed the snapshot",
+                request.api
+            );
         }
-        self.session.borrow_mut().publish_snapshot();
+        if !shown {
+            self.session.borrow_mut().publish_snapshot();
+        }
         outcome
     }
 
@@ -534,6 +565,12 @@ impl EditorServices {
 
 pub struct ImportObserver {
     pub changed: fn(&EditorServices, &[acacia_core::AssetId], &[acacia_core::AssetId]),
+}
+
+/// Whether `api` names a route that reads the session and writes nothing.
+fn is_query(api: &str) -> bool {
+    acacia_editor_protocol::routes::route_spec(api)
+        .is_some_and(|spec| spec.kind == acacia_editor_protocol::routes::RouteKind::Query)
 }
 
 impl Drop for EditorServices {
