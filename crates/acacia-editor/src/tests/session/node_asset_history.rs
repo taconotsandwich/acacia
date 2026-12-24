@@ -40,7 +40,12 @@ fn position(session: &EditorSession, id: &str) -> [f32; 3] {
 }
 
 fn is_instance(session: &mut EditorSession, id: &str) -> bool {
-    session.workspace.state.applied_node_asset_file_for_instance(id).is_ok()
+    session
+        .snapshot()
+        .nodes
+        .iter()
+        .find(|node| node.id == id)
+        .is_some_and(|node| node.instance.is_some())
 }
 
 /// Creating a node asset is one undo step: undo takes its file to the
