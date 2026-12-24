@@ -43,6 +43,19 @@ pub(super) const FRAME_DEADLINE_REASON: &[u8] = b"frame body deadline missed";
 /// slots from each retaining a maximum-size payload.
 pub const OUTBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES;
 
+/// Bytes a peer of a server may send on one stream before a reader has taken
+/// them. A stream whose frame waits for its reservation is not read, and the
+/// QUIC library holds what the peer sends on it meanwhile, outside the
+/// budgets above, also on streams opened before the peer's credential is
+/// checked. The library's own default lets a peer park five times as much on
+/// every stream it may have open. A reader gives the window back as it
+/// reads, so a stream carries this much in a round trip: only a frame larger
+/// than it arrives slower, and only on a slow link. The limit is one for each
+/// stream and not one for the connection, which a peer's waiting frames
+/// could fill, stalling the frame it is still sending until that misses its
+/// deadline.
+pub(super) const STREAM_RECEIVE_WINDOW: u32 = 256 * 1024;
+
 /// Versioned TLS application protocol negotiated by every Acacia-built QUIC
 /// endpoint. A version change here is a wire-compatibility boundary: peers
 /// with no common ALPN fail during the TLS handshake before game traffic is

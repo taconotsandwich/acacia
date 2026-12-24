@@ -94,6 +94,7 @@ pub(super) fn make_server_config(identity: &NetworkServerIdentity) -> Result<Ser
     // Uni streams carry the ReliableUnordered channel: a limit of 0 would drop it.
     transport.max_concurrent_uni_streams(64u32.into());
     transport.max_concurrent_bidi_streams(64u32.into());
+    transport.stream_receive_window(STREAM_RECEIVE_WINDOW.into());
     server_cfg.transport_config(Arc::new(transport));
     Ok(server_cfg)
 }
