@@ -161,7 +161,7 @@ impl Fixture {
     }
 
     fn advance_overstep(&mut self) {
-        if let Some(mut fixed) = self.world.get_resource_mut::<FixedTimestep>() {
+        if let Some(fixed) = self.world.get_resource_mut::<FixedTimestep>() {
             let step = ((self.frame % 4) + 1) as f32 * 0.2;
             fixed.accumulator = fixed.fixed_delta_secs * step;
         }
