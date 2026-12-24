@@ -10,31 +10,26 @@ public class AudioVoiceMonitorTests
     public void MonitorStatusPreservesClockWidthAndTerminalReason()
     {
         ulong sample = (1UL << 40) + 7;
-        var status = AudioVoiceStatus.FromNative(
-            new FfiAudioVoiceStatus
-            {
-                DspSample = sample,
-                PositionSeconds = 0.25,
-                PlayedSeconds = 12.5,
-                DroppedMarkers = 123,
-                State = (byte)AudioRenderState.Evicted,
-                Sustaining = 1,
-            }
-        );
-        Assert.Equal(AudioRenderState.Evicted, status.State);
+        var native = new FfiAudioVoiceStatus
+        {
+            DspSample = sample,
+            PositionSeconds = 0.25,
+            PlayedSeconds = 12.5,
+            DroppedMarkers = 123,
+            State = (byte)AudioRenderState.Evicted,
+            Sustaining = 1,
+        };
+        var status = AudioVoiceStatus.FromNative(native);
+        Assert.Equal(new AudioVoiceStatus(AudioRenderState.Evicted, sample), status);
         Assert.True(status.IsTerminal);
-        Assert.Equal(sample, status.DspSample);
-        Assert.Equal(0.25, status.PositionSeconds);
-        Assert.Equal(12.5, status.PlayedSeconds);
-        Assert.Equal(123UL, status.DroppedMarkers);
-        Assert.True(status.Sustaining);
+        Assert.Equal(0.25, AudioVoiceMonitor.PositionOf(native));
+        Assert.Equal(12.5, AudioVoiceMonitor.PlayedOf(native));
+        Assert.True(AudioVoiceMonitor.SustainingOf(native));
+        Assert.False(AudioVoiceMonitor.SustainingOf(native with { Sustaining = 0 }));
         Assert.False((status with { State = AudioRenderState.Scheduled }).IsTerminal);
-        var virtualized = AudioVoiceStatus.FromNative(
-            new FfiAudioVoiceStatus { State = (byte)AudioRenderState.Virtualized, PositionSeconds = 0.5 }
-        );
+        var virtualized = AudioVoiceStatus.FromNative(native with { State = (byte)AudioRenderState.Virtualized });
         Assert.False(virtualized.IsTerminal);
         Assert.Equal(AudioRenderState.Virtualized, virtualized.State);
-        Assert.Equal(0.5, virtualized.PositionSeconds);
         Assert.Equal(40, Marshal.SizeOf<FfiAudioVoiceStatus>());
         Assert.Equal(16, Marshal.SizeOf<FfiAudioVoiceMarker>());
     }
@@ -48,7 +43,13 @@ public class AudioVoiceMonitorTests
             AudioVoiceStatus.FromNative(new FfiAudioVoiceStatus { State = 255 })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AudioVoiceStatus.FromNative(new FfiAudioVoiceStatus { PositionSeconds = double.NaN })
+            AudioVoiceMonitor.PositionOf(new FfiAudioVoiceStatus { PositionSeconds = double.NaN })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioVoiceMonitor.PlayedOf(new FfiAudioVoiceStatus { PlayedSeconds = -1 })
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioVoiceMonitor.SustainingOf(new FfiAudioVoiceStatus { Sustaining = 2 })
         );
     }
 }

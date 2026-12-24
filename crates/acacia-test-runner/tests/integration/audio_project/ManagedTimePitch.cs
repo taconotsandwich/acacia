@@ -75,11 +75,11 @@ internal static class ManagedTimePitch
     private static void Measure(AudioVoice voice, double tempo, double frequency)
     {
         using AudioVoiceMonitor monitor = voice.GetMonitor();
-        double before = monitor.Read().PlayedSeconds;
+        double before = monitor.PlayedSeconds;
         double start = Audio.DspTime;
         float[] samples = Audio.Render(Frames);
         Expect.Near(start + (double)Frames / Rate, Audio.DspTime, 1e-12);
-        double delta = (monitor.Read().PlayedSeconds - before + 2) % 2;
+        double delta = (monitor.PlayedSeconds - before + 2) % 2;
         Expect.Near(Frames * tempo, delta * Rate, 1);
         double real = 0, imaginary = 0;
         for (int frame = 0; frame < Frames; frame++) {

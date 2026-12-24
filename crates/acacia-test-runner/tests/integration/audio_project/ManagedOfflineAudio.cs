@@ -107,7 +107,7 @@ public sealed class ManagedOfflineAudio
         Signal(Audio.Render(31));
         frames += 31;
         Expect.Near(start + frames / 48_000.0, Audio.DspTime, 1e-12);
-        double drift = monitor!.Read().PlayedSeconds * 48_000 - frames;
+        double drift = monitor!.PlayedSeconds * 48_000 - frames;
         Expect.Near(0, drift, 1e-6);
         AudioDiagnostics diagnostics = Audio.Diagnostics;
         test.Observe("diagnostics", diagnostics, AudioEvidenceJson.Default.AudioDiagnostics);

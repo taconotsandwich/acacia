@@ -75,13 +75,13 @@ internal static class ManagedPresets
             using var monitor = voice.Value.GetMonitor();
             Expect.Equal(AudioEffectLoadState.Loading, voice.Value.PresetLoadState);
             Expect.SequenceEqual(new float[128], Audio.Render(64));
-            Expect.Equal(0.0, monitor.Read().PositionSeconds);
-            Expect.Equal(0.0, monitor.Read().PlayedSeconds);
+            Expect.Equal(0.0, monitor.PositionSeconds);
+            Expect.Equal(0.0, monitor.PlayedSeconds);
             await FinishLoading(test, voice.Value);
             Expect.Equal(AudioEffectLoadState.Ready, voice.Value.PresetLoadState);
             Audio.Render(4096);
             Signal(Audio.Render(64), 0.25);
-            Expect.IsTrue(monitor.Read().PlayedSeconds > 0);
+            Expect.IsTrue(monitor.PlayedSeconds > 0);
         }
         finally {
             voice?.Stop();

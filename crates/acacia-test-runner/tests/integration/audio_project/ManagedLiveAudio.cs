@@ -69,7 +69,7 @@ public sealed class ManagedLiveAudio
         Expect.Equal(recorded.Status.Frames * 8, take.Asset.SampleBytes);
         test.Observe("recording", recorded.Status, LiveEvidenceJson.Default.AudioRecordingStatus);
 
-        double dspBefore = Audio.DspTime, voiceBefore = monitor!.Read().PlayedSeconds;
+        double dspBefore = Audio.DspTime, voiceBefore = monitor!.PlayedSeconds;
         Audio.SetOutputMode(AudioOutputMode.Manual);
         await Until(test, "manual", () => Audio.OutputMode == AudioOutputMode.Manual && !Audio.OutputModePending);
         Expect.IsTrue(capture.IsSuspended);
@@ -101,7 +101,7 @@ public sealed class ManagedLiveAudio
                         && Math.Abs(rendered[frame * 2 + 1] + 0.25f) < 0.001f;
                     takeMatchingFrames = matches ? takeMatchingFrames + 1 : 0;
                 }
-                return takeMatchingFrames >= 512 && takeMonitor.Read().PlayedSeconds >= 512.0 / 48_000;
+                return takeMatchingFrames >= 512 && takeMonitor.PlayedSeconds >= 512.0 / 48_000;
             });
         }
         recordedVoice.Value.Stop();
@@ -125,7 +125,7 @@ public sealed class ManagedLiveAudio
         take = null;
 
         dspBefore = Audio.DspTime;
-        voiceBefore = monitor.Read().PlayedSeconds;
+        voiceBefore = monitor.PlayedSeconds;
         int beforeChanges = changes, beforeFailures = failures;
         if (fixture.Backend == AudioBackend.Jack) {
             fixture.Control("restart", 44_100);
@@ -178,7 +178,7 @@ public sealed class ManagedLiveAudio
     private void Preserved(double dspBefore, double voiceBefore)
     {
         Expect.IsTrue(Audio.DspTime >= dspBefore);
-        Expect.IsTrue(monitor!.Read().PlayedSeconds >= voiceBefore);
+        Expect.IsTrue(monitor!.PlayedSeconds >= voiceBefore);
         Expect.Equal(AudioRenderState.Playing, monitor.Read().State);
     }
 
