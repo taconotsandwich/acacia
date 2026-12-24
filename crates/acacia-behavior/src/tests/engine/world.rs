@@ -73,6 +73,17 @@ fn deferred_writes_reach_the_sink_in_order_and_land_when_applied() {
 }
 
 #[test]
+fn a_task_tells_a_live_entity_from_one_that_is_gone() {
+    let (mut world, entity) = logged_world();
+    let gone = world.spawn();
+    world.despawn(gone);
+    let tasks = TaskWorld::immediate(WorldAccess::from_shared(&world));
+
+    assert!(tasks.is_alive(entity));
+    assert!(!tasks.is_alive(gone));
+}
+
+#[test]
 fn a_deferred_write_to_an_entity_without_the_component_does_nothing() {
     let (mut world, _) = logged_world();
     let bare = world.spawn();

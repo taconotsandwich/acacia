@@ -33,6 +33,12 @@ impl<'w> TaskWorld<'w> {
         }
     }
 
+    /// Whether `entity` is alive, so a task can tell an entity that is gone
+    /// from one that lacks a component.
+    pub fn is_alive(&self, entity: Entity) -> bool {
+        self.access.is_alive(entity)
+    }
+
     /// `entity`'s `T`, or `None` when the entity is dead or has none.
     pub fn component<T: Component>(&self, entity: Entity) -> Option<Borrow<'w, T>> {
         self.access.get_component::<T>(entity)
