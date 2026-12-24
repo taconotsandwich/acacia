@@ -102,9 +102,9 @@ Package: `acacia-editor`. Zone: tooling.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`) intersects shared components and
     scripts by descriptor identity, collapses differing field values to `"-"`, and commits
     multi-target field edits, node actions (including Add Component) and `SetValue` on `nodes` as one
-    undo step that preserves the multi-selection. Custom component editors and field drawers that
-    support multi-edit get a section listing every selected node; the others get none, and their rows
-    stay read-only under multi-selection.
+    undo step that preserves the multi-selection; `SetValue` and `ArrayEdit` never select. Custom
+    component editors and field drawers that support multi-edit get a section listing every selected
+    node; the others get none, and their rows stay read-only under multi-selection.
 11. Play starts a plan: the editor's, the project's or the `PlayPreset` of a package the project
     enables; the first to use a name has it. A plan is refused before any of its games starts;
     `chosen_play_roles` names the roles whose builds it needs. A game starts in the world its plan

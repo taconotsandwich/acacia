@@ -48,6 +48,18 @@ public sealed class DragTool : EditorTool
     protected override void OnWillBeDeactivated() => ToolFixture.Log("drag:deactivated");
 }
 
+[EditorTool("fixture.tool.escape", Name = "Escape", Icon = "assets/icons/escape.png")]
+public sealed class EscapeTool : EditorTool
+{
+    protected override ToolResponse OnKey(in ToolKeyEvent e)
+    {
+        ToolFixture.Log("escape:key:" + e.Key);
+        return e.Key == Key.Escape ? ToolResponse.Handled : ToolResponse.Ignored;
+    }
+
+    protected override void OnWillBeDeactivated() => ToolFixture.Log("escape:deactivated");
+}
+
 [EditorTool("fixture.tool.ignore", Name = "Ignore", Icon = "assets/icons/ignore.png")]
 public sealed class IgnoreTool : EditorTool
 {

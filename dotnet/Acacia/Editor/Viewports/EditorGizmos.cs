@@ -244,14 +244,19 @@ public static class EditorGizmos
                 GizmoShape.Of(color ?? DefaultColor),
                 Position: GizmoShape.Of(position),
                 SizePx: sizePx,
-                Shape: shape
+                Shape: shape ?? throw new ArgumentNullException(nameof(shape))
             )
         );
 
     /// <summary>A world-anchored text label at <paramref name="position"/>.</summary>
     public static void DrawLabel(Vector3 position, string text, Color? color = null) =>
         GizmoDrawers.Add(
-            new GizmoShape("label", GizmoShape.Of(color ?? DefaultColor), Position: GizmoShape.Of(position), Text: text)
+            new GizmoShape(
+                "label",
+                GizmoShape.Of(color ?? DefaultColor),
+                Position: GizmoShape.Of(position),
+                Text: text ?? throw new ArgumentNullException(nameof(text))
+            )
         );
 
     private static Vector3 NonZero(Vector3 vector, string name) =>

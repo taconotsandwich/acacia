@@ -22,10 +22,21 @@ internal static class GizmoDrawers
     [ThreadStatic]
     private static List<GizmoShape>? _drawing;
 
-    internal static void Add(GizmoShape shape) =>
+    /// <summary>
+    /// Add <paramref name="shape"/> to the drawer call that is running. A shape with a number
+    /// that is not finite throws here, so it fails only the call that drew it.
+    /// </summary>
+    internal static void Add(GizmoShape shape)
+    {
+        if (!shape.IsFinite())
+        {
+            throw new ArgumentException("Gizmo geometry and colors must be finite.");
+        }
+
         (_drawing ?? throw new InvalidOperationException("EditorGizmos draws only inside a [DrawGizmo] method.")).Add(
             shape
         );
+    }
 
     /// <summary>
     /// Run <paramref name="request"/>'s batch with <paramref name="drawers"/> and return the result as camelCase JSON.

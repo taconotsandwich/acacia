@@ -126,7 +126,8 @@ impl EditorSession {
         response
     }
 
-    /// SetValue on node `entity` alone.
+    /// SetValue on node `entity` alone. Every kind of value writes the node
+    /// the request names and leaves the selection as it is.
     fn inspector_set_value(
         &mut self,
         entity: &str,
@@ -197,8 +198,8 @@ impl EditorSession {
             });
             return command_response(result, None);
         }
-        // Arrays and tables are written as values. Like ArrayEdit, the edit
-        // targets the request's `node` and leaves the selection alone.
+        // Arrays and tables are written as values; scalars through their text
+        // form.
         if is_structured_property_value(requested_value) {
             if running {
                 let result = self.edit_running_node(entity, named, |state| {
@@ -227,9 +228,8 @@ impl EditorSession {
             });
             return command_response(result, None);
         }
-        self.select_node(entity);
         let result = self.acting_on_game(entity, named, |session| {
-            session.set_selected_node_component_field(&descriptor_name, path, &edit_value)
+            session.set_node_component_field(entity, &descriptor_name, path, &edit_value)
         });
         command_response(result, None)
     }

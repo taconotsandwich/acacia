@@ -218,7 +218,7 @@ mod deck_edges {
 
         let source = Rc::new(RefCell::new((STEP, "r1")));
         let editor = editor(&source);
-        let handle = retired_gui.window().clone();
+        let handle = retired_gui.window().unwrap().clone();
         editor.inside(move || {
             let mut deck = DocumentDeck {
                 session: Some(DocumentSession::open_asset(ID, PATH).unwrap()),

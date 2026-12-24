@@ -32,17 +32,14 @@ Package: `acacia-editor`. Zone: tooling.
 | `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator` (its scan also finds an `acacia.toml` another program wrote), `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter`; `SessionFrame::close_requested` hands a request to close to the frontend of an editor with a window |
 | `live_routes`, `live_response` | `live_routes` serves a route by its scope, on the session, in the services, from the board, in loaded C# editor code or, for a Project route whose work or arguments no crate linked here handles, in an `acacia` worker (`ControlRoute`); a headless editor refuses the Window scope |
-| `builds`, `script_build`, `play_builds` | `BuildService` and its workers, the `BuildRoles` a build or a check of the builds is about, `RouteRunner` (`builds::route_runner`) running a Project route in an `acacia` process among them; the play build gate |
-| `play_runtime`, `play_presentation`, `play_input` | Play actions, Game View presentation, device forwarding |
+| `builds`, `script_build`, `play_builds`, `play_runtime`, `play_presentation`, `play_input` | `BuildService` and its workers, the `BuildRoles` a build or a check of the builds is about, `RouteRunner` (`builds::route_runner`) running a Project route in an `acacia` process among them; the play build gate; Play actions, Game View presentation, device forwarding |
 | `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces (`take_render_pipeline_diagnostics` drained to `"rendering"` console warnings on tick) and their imports (`WorldViewImportStore`, keeping failed decodes, node instances via `canonicalize_project_node_file`), 2D/3D scene mode |
-| `viewport_contract`, `viewport_input`, `viewport_preview`, `viewport_startup` | Viewport surface contract, input, previews and startup |
-| `thumbnails`, `model_thumbnails`, `model_meshes`, `model_assets` | Asset previews and model data for tools |
+| `viewport_contract`, `viewport_input`, `viewport_preview`, `viewport_startup`, `thumbnails`, `model_thumbnails`, `model_meshes`, `model_assets` | Viewport surface contract, input, previews and startup; asset previews and model data for tools |
 | `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import (propagating Stage 2 downstream material changes and syncing root `CompiledAssetDiagnostic`s), failed-load retry from source (`EditorServices::request_failed_load_retry`, `EditorSession::take_failed_loads`, `RenderCoordinator::take_failed_loads`, once per object a session), and bakes, as background jobs; `EditorServices::start_asset_import` and `start_stale_asset_import` import on the watcher's worker, at once only without one |
 | `managed_editor`, `editor_events`, `extension_hooks` | Editor code loading, declarations, gizmos, tools, graph extensions, hooks and events |
 | `agentic` | The run jobs and their board: `run` submissions, and one run for each session job the editor UI, C# or the editor itself started (`agentic::jobs::adopt`), with that job's label, progress, message and end, and a `job.progress` event each time progress or message changes while it runs; a `run` step follows the work its route starts (`live_routes::RouteWork`) and ends with its result, while other code that calls the route (`RouteCaller::Code`) gets the run job's id at once; the session shows every one in the Tasks panel (`EditorSession::run_jobs`) under the id `observe` takes; the board, the bounds of results and the job records are `acacia-editor-protocol`'s `jobs`, which `agentic::board` feeds from the session; an `acacia` worker writes the record of the run whose id it is handed; `agentic::builtin` answers the built-in tools (cancel, artifact, status and close) from the board; `acacia-editor-protocol`'s `Access` says what the caller of a `run` reaches |
 | `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows (each an editor started through `Acacia.Launcher.Editor.Start`, run by `acacia` as a child process; a project any editor has open is refused), document save decisions, `PresentationProvider`, editor DOM proxy/forwarder (`EditorDomProxy`, `EditorDomForward`, `EditorDomForwarder`, `apply_editor_dom_ops`): the session thread holds each presented canvas's mount, authored ids, declared bindings and collections, and element placements (box, scroll offset), sent again only when one of them changes; it refuses a write that is certain to fail (`presentation/check.rs`), and the replay logs one that fails there |
-| `profiler_projection`, `profiler_metrics_projection`, `frame_diagnostics`, `game_view_metrics` | Profiler rows and frame metrics |
-| `route_samples` | One sample request per host route (`route-samples`) |
+| `profiler_projection`, `profiler_metrics_projection`, `frame_diagnostics`, `game_view_metrics`, `route_samples` | Profiler rows and frame metrics; one sample request per host route (`route-samples`) |
 
 ## Key types
 
@@ -94,15 +91,18 @@ Package: `acacia-editor`. Zone: tooling.
 10. `WorldView::set_selection` mirrors the host's node selection in its order,
     active node last (`world_view::view_selection`); 3D guides and extensions
     (`WorldViewContext::selection`) see the same selection.
-11. Left press order: orientation widget, selected light handles
+11. Left press order (`EditorServices::world_pointer`): the active declared
+    tool (none with Alt or mid-drag; a capture holds every pointer event to
+    that button's Up), orientation widget, selected light handles
     (`world_view::light_handles`), placed move gizmo (`gizmo_anchor`,
     `DragMode::Anchor`), extensions (`WorldView::extension_pointer`), gizmo,
-    picking. Widget press (`WorldView::orientation_at`) orbits; release within
-    `CLICK_SLOP` of an axis disc calls `WorldView::align_view`.
+    picking. Widget press (`WorldView::orientation_at`) orbits; release
+    within `CLICK_SLOP` of an axis disc calls `WorldView::align_view`.
 12. Light drags preview and commit once via `set_node_component_field`.
     Extension (`DragMode::Extension`) and gizmo (`gizmo_moved`) drags go to
     their `ViewportGestureProvider` (`WorldViewGesture`). Escape reverts a
-    light or gizmo; other buttons do nothing meanwhile.
+    light or gizmo; other buttons do nothing meanwhile. A declared tool that
+    takes Escape stays active; one that ignores it leaves for Select.
 13. Left press on empty space or with Select picks on release; past
     `CLICK_SLOP` it marquees `WorldView::nodes_in_rect` via `select_nodes`
     (Shift adds, Command/Control removes; Escape drops the marquee).

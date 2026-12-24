@@ -42,4 +42,33 @@ internal sealed record GizmoShape(
     internal static float[] Of(Color color) => new[] { color.R, color.G, color.B, color.A };
 
     internal static IReadOnlyList<float[]> Of(IReadOnlyList<Vector3> points) => points.Select(Of).ToArray();
+
+    /// <summary>
+    /// Whether every number in the shape is finite. JSON has no NaN or infinity, so the batch
+    /// result can carry only a finite shape.
+    /// </summary>
+    internal bool IsFinite() =>
+        Finite(Color)
+        && Finite(From)
+        && Finite(To)
+        && Finite(Center)
+        && Finite(Size)
+        && Finite(Radius)
+        && Finite(Normal)
+        && Finite(Rotation)
+        && Finite(Position)
+        && Finite(HeadSize)
+        && Finite(FromDir)
+        && Finite(Angle)
+        && Finite(Height)
+        && (Points is null || Points.All(Finite))
+        && Finite(Origin)
+        && Finite(Length)
+        && Finite(SizePx)
+        && Finite(Direction)
+        && Finite(Tip);
+
+    private static bool Finite(float[]? values) => values is null || values.All(float.IsFinite);
+
+    private static bool Finite(float? value) => value is not { } number || float.IsFinite(number);
 }

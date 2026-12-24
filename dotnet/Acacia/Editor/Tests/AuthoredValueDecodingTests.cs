@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
@@ -173,6 +174,18 @@ public sealed class AuthoredValueDecodingTests
             "unsupported property value shape 'bogus'",
             DecodeError<PropertyValue>("""{"kind":"Value","value":{"bogus":1}}""")
         );
+    }
+
+    [Fact]
+    public void NativeEditorHost_DecodesANodeValueWithItsComponentType()
+    {
+        var decoded = Decode<PropertyValue>("""{"kind":"Node","nodeValue":"node-7","typeName":"acacia.test.Owner"}""");
+        Assert.Equal(PropertyValueKind.Node, decoded.Kind);
+        Assert.Equal(new NodeRef("node-7"), decoded.NodeValue);
+        Assert.Equal("acacia.test.Owner", decoded.TypeName);
+
+        var untyped = Decode<PropertyValue>("""{"kind":"Node","nodeValue":"node-7"}""");
+        Assert.Null(untyped.TypeName);
     }
 
     [Fact]

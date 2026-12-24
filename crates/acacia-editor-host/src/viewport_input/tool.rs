@@ -177,15 +177,19 @@ impl EditorServices {
         }
     }
 
-    /// Escape in the world viewport: cancel the drag in progress and leave a
-    /// declared tool for Select.
+    /// Escape in the world viewport: offer it to the active declared tool,
+    /// then cancel the viewport's own drag in progress. A tool that takes
+    /// Escape stays active; one that ignores it leaves for Select, as does a
+    /// tool whose `OnKey` fails.
     pub fn escape_world_view(self: &Rc<Self>) -> Option<EditorCommandResult> {
-        self.extension_tool_key("Escape", true, ToolModifiers::default());
+        let taken = self.extension_tool_key("Escape", true, ToolModifiers::default());
         let result = self
             .viewport_input()
             .borrow_mut()
             .cancel_interaction(&mut self.session().borrow_mut(), self.render());
-        self.give_up_tool();
+        if !taken {
+            self.give_up_tool();
+        }
         result
     }
 }

@@ -3657,7 +3657,7 @@ acacia-editor-rs	Acacia.Editor	method	EditorGui	document	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorGui	load	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorGui	on_action	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorGui	request_repaint	self|fallible	script
-acacia-editor-rs	Acacia.Editor	method	EditorGui	window	self	script
+acacia-editor-rs	Acacia.Editor	method	EditorGui	window	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorHandles	button	self	script
 acacia-editor-rs	Acacia.Editor	method	EditorHandles	new	assoc	script
 acacia-editor-rs	Acacia.Editor	method	EditorHandles	position_handle	self	script
@@ -4212,6 +4212,7 @@ acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	WorldChanged	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	EditorContext	data	script
 acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	EmptyActionElementId	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	InvalidDocumentPath	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	NoWindow	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	SurfaceRetired	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	TooManyRepaintRequests	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	WindowRetired	unit	script
