@@ -49,6 +49,8 @@ keep the two languages, and the C ABI under them, saying the same thing.
 7. Each language keeps its own idiom for these, and they count as twins:
    - a C# interface `IThing` and a Rust trait `Thing`;
    - C# `TryX(out value)` and a Rust `x()` that returns `Option` or `Result`;
+   - a Rust `From<X> for T` and the C# static `T.From(X)` with its
+     `implicit operator T(X)`;
    - a C# data constructor and a Rust struct literal: the Rust struct has no
      `new`, and its public fields are the constructor's parameters;
    - C# `XException` and Rust `XError` for the same subject;
@@ -152,7 +154,8 @@ keep the two languages, and the C ABI under them, saying the same thing.
 Every type a script item mentions (in signatures, public fields, `Deref`
 targets, trait bounds, and associated types of trait impls) must itself be a
 script item or come from `std`, `core`, `alloc`, `glam`, or `uuid`. The one
-exception is a seal supertrait in `<crate>::engine`.
+exception is a seal trait in `<crate>::engine`, as a supertrait or as a
+bound (`T: engine::TextureAssetType`).
 
 ### Writes: `check_*` and `apply_*`
 
