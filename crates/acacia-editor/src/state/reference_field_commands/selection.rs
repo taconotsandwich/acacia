@@ -170,7 +170,7 @@ impl EditorState {
             let behavior = self
                 .find_script_behavior(script)
                 .expect("the reference type resolved its script");
-            materialize_script_path(next_table, &behavior.descriptor.fields, &segments)
+            materialize_field_path(next_table, &behavior.descriptor.fields, &segments)
                 .map_err(|message| owner.invalid(field, &selected_value, message))?;
         }
         apply_replaced_role_to_table(

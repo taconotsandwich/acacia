@@ -8,7 +8,7 @@ use super::field_path::{ComponentArrayOp, array_at_path, resolve_leaf_type, set_
 use super::field_values::{invalid_script_field, parse_component_field_value, parse_script_field_value};
 use super::reference_field_commands::ReferenceFieldOwner;
 use super::script_field_defaults::{
-    canonicalize_script_path, canonicalize_script_segments, find_script_field, materialize_script_path,
+    canonicalize_script_path, canonicalize_script_segments, find_script_field, materialize_field_path,
     normalize_script_table,
 };
 use super::{EditorState, EditorStateError, Node};
@@ -130,7 +130,7 @@ impl EditorState {
             if let Some(behavior) = self.find_script_behavior(script) {
                 canonicalize_script_path(table, &behavior.descriptor.fields, &mut segments);
                 if segments.len() > 1 {
-                    materialize_script_path(table, &behavior.descriptor.fields, &segments)
+                    materialize_field_path(table, &behavior.descriptor.fields, &segments)
                         .map_err(|message| invalid_script_field(script, field, value, message))?;
                 }
             }
@@ -362,7 +362,7 @@ impl EditorState {
                 .find_script_behavior(script)
                 .expect("the array type resolved its script");
             canonicalize_script_path(table, &behavior.descriptor.fields, &mut segments);
-            materialize_script_path(table, &behavior.descriptor.fields, &segments)
+            materialize_field_path(table, &behavior.descriptor.fields, &segments)
                 .map_err(|message| invalid_script_field(script, path, "", message))?;
             let array =
                 array_at_path(table, &segments).map_err(|message| invalid_script_field(script, path, "", message))?;

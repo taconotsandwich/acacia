@@ -23,7 +23,7 @@ use super::node_instance_overrides::{
     set_override_owner_field, set_override_owner_removed, set_override_owner_table, set_override_refs,
 };
 use super::node_instances::ExpansionMeta;
-use super::script_field_defaults::{canonical_script_field_path, materialize_script_path, rename_former_script_keys};
+use super::script_field_defaults::{canonical_script_field_path, materialize_field_path, rename_former_script_keys};
 use super::{DISABLED_COMPONENT_KEY, EditorState, EditorStateError};
 use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
