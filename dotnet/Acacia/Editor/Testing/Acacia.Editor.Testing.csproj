@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The editor's authoring a script harness test sets its nodes up with. Authoring
+       lives only in the editor, so it stays out of Acacia.Testing, which game tests
+       reference, and no install ships it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Engine/Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
+    <ProjectReference Include="../../Testing/Acacia.Testing.csproj" AdditionalProperties="AcaciaEditor=true" />
+  </ItemGroup>
+</Project>

@@ -686,3 +686,69 @@ fn insert_resource_refuses_an_unknown_key_bad_fields_and_a_stale_handle() {
     );
     assert_eq!(tag_names(), before, "a refused insert leaves the settings as they were");
 }
+
+#[cfg(feature = "authoring")]
+#[test]
+fn add_component_refuses_an_unknown_kind_an_unregistered_one_a_dead_node_and_a_stale_handle() {
+    let harness = Harness::install();
+    let node = acacia_node_create_with_dimension(0);
+    assert_ne!(node.0, 0, "{}", peek_last_error());
+
+    assert_eq!(
+        add_script_harness_component(harness.handle, node, u32::MAX),
+        StatusCode::InvalidArgument
+    );
+    assert!(
+        peek_last_error().contains("is not one this library knows"),
+        "{}",
+        peek_last_error()
+    );
+    // Zones register their node components when a world installs them, and
+    // this harness world installs none.
+    #[cfg(feature = "dimension-2d")]
+    {
+        const ZONE_2D: u32 = 72;
+        assert_eq!(
+            add_script_harness_component(harness.handle, node, ZONE_2D),
+            StatusCode::InvalidArgument
+        );
+        assert!(
+            peek_last_error().contains("has no node registration"),
+            "{}",
+            peek_last_error()
+        );
+    }
+    assert_eq!(
+        add_script_harness_component(harness.handle + 1, node, u32::MAX),
+        StatusCode::InvalidHandle
+    );
+    assert_eq!(acacia_script_harness_destroy(harness.handle, node), StatusCode::Ok);
+    assert_eq!(
+        add_script_harness_component(harness.handle, node, u32::MAX),
+        StatusCode::EntityDead
+    );
+}
+
+#[cfg(all(feature = "authoring", feature = "dimension-2d"))]
+#[test]
+fn add_component_adds_the_component_a_kind_names_at_its_defaults() {
+    const ZONE_2D: u32 = 72;
+    let harness = Harness::install();
+    write_world(acacia_zone::engine::install_zones).expect("the harness world is bound");
+    let node = acacia_node_create_with_dimension(1);
+    assert_ne!(node.0, 0, "{}", peek_last_error());
+
+    assert_eq!(
+        add_script_harness_component(harness.handle, node, ZONE_2D),
+        StatusCode::Ok,
+        "{}",
+        peek_last_error()
+    );
+    let defaults = read_world(|world| {
+        world
+            .get_component::<acacia_zone::Zone2D>(entity(node))
+            .map(|zone| (zone.priority(), zone.weight(), zone.layers()))
+    })
+    .expect("the harness world is bound");
+    assert_eq!(defaults, Some((0, 1.0, 1)));
+}

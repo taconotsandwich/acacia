@@ -68,7 +68,7 @@ printf '{"reason":"build-finished","success":true}\n'
             "managed-native-ffi",
             true,
             "acacia-runtime/acacia-core,acacia-runtime/acacia-persistence,acacia-runtime/acacia-graph,\
-             acacia-runtime/acacia-http-server,acacia-runtime/test-fixtures",
+             acacia-runtime/acacia-http-server,acacia-runtime/test-fixtures,acacia-runtime/authoring",
         ),
         (
             vec!["--network"],

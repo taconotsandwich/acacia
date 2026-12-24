@@ -63,6 +63,21 @@ pub unsafe extern "C" fn acacia_script_harness_install(dispatch_packet: Option<M
     })
 }
 
+/// Add to `node` in the script harness `handle` the engine component managed
+/// component `kind` names, at its defaults, as the editor's Add Component
+/// does. Editor-only: a build has it only with `authoring`, so the test
+/// library an install ships has no such export.
+#[cfg(feature = "authoring")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_script_harness_add_component(
+    handle: u64,
+    node: acacia_scripting_core::FfiEntity,
+    kind: u32,
+) -> acacia_scripting_core::StatusCode {
+    acacia_ffi_abi::guard(|| acacia_script_cs::ffi::script::add_script_harness_component(handle, node, kind))
+}
+
 /// Allocate a fresh `World`, install every enabled package into it, install
 /// it on the script thread-local world pointer, and return an opaque handle.
 /// Returns zero if a world is already pinned on this thread.

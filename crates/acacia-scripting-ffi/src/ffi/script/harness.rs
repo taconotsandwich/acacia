@@ -241,6 +241,54 @@ pub extern "C" fn acacia_script_harness_destroy(handle: u64, node: FfiEntity) ->
     })
 }
 
+/// Add to `node` the engine component managed component `kind` names, every
+/// field at its default, through the node component registry, as the editor
+/// adds a component it authors. Returns `EntityDead` for a node that is not
+/// alive, and `InvalidArgument` with the last error set for a kind this
+/// library does not know, a component the world's packages give no node
+/// registration, or one that does not build from its defaults.
+///
+/// The runtime's `acacia_script_harness_add_component` export calls this. A
+/// test-fixtures build turns this crate's `authoring` on for zone schemas, so
+/// the export lives in the runtime, behind its own editor-only `authoring`:
+/// the test library an install ships builds without it.
+#[cfg(feature = "authoring")]
+pub fn add_script_harness_component(handle: u64, node: FfiEntity, kind: u32) -> StatusCode {
+    with_harness(handle, |harness| {
+        let world = harness.world();
+        let node = acacia_core::Entity::from(node);
+        if !world.is_alive(node) {
+            set_last_error("the node to add a component to is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(type_id) = crate::ffi::component_probe::managed_component_type(world, node, kind) else {
+            set_last_error(&format!("managed component kind {kind} is not one this library knows"));
+            return StatusCode::InvalidArgument;
+        };
+        let key = world
+            .get_resource::<acacia_node::NodeComponentRegistry>()
+            .and_then(|registry| {
+                let name = registry.get_name_by_type_id(type_id)?;
+                registry
+                    .get_by_name(name)
+                    .map(|descriptor| descriptor.descriptor.key.clone())
+            });
+        let Some(key) = key else {
+            set_last_error(&format!(
+                "managed component kind {kind} has no node registration in this world"
+            ));
+            return StatusCode::InvalidArgument;
+        };
+        match acacia_node::add_default_component(world, node, key.as_str()) {
+            Ok(_) => StatusCode::Ok,
+            Err(error) => {
+                set_last_error(&format!("'{}' cannot be added at its defaults: {error}", key.as_str()));
+                StatusCode::InvalidArgument
+            }
+        }
+    })
+}
+
 fn with_time(handle: u64, seconds: f32, set: fn(&mut ScriptHarness, f32)) -> StatusCode {
     if !seconds.is_finite() || seconds < 0.0 {
         set_last_error(&format!(

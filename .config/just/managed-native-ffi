@@ -37,7 +37,7 @@ full_runtime_features() {
         exit 1
     fi
     local IFS=,
-    for feature in $planned acacia-http-server test-fixtures; do
+    for feature in $planned acacia-http-server test-fixtures authoring; do
         case ",$features," in
         *",acacia-runtime/$feature,"*) continue ;;
         esac

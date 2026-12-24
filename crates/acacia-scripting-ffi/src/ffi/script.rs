@@ -30,6 +30,8 @@ pub use fixed_arena::{
     FIXED_FIELD_PUBLISH_RECORD_WORDS, acacia_script_fixed_arena_page_address, acacia_script_fixed_arena_slot_lookup,
     acacia_script_fixed_fields_publish,
 };
+#[cfg(all(any(test, feature = "test-fixtures"), feature = "authoring"))]
+pub use harness::add_script_harness_component;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use harness::{
     acacia_script_harness_application_signal, acacia_script_harness_destroy, acacia_script_harness_fixed_update,

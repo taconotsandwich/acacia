@@ -464,6 +464,21 @@ fn script_harness_exports_require_the_test_fixtures_feature() {
 }
 
 #[test]
+fn the_harness_component_export_also_requires_authoring() {
+    let model = ApiModel::load_str(
+        "[[types]]\nname = \"StatusCode\"\nkind = \"primitive\"\n\n\
+         [[functions]]\nname = \"acacia_script_harness_add_component\"\nreturns = \"StatusCode\"\n",
+    )
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    assert!(output.contains(concat!(
+        "#[cfg(all(feature = \"test-fixtures\", feature = \"authoring\"))]\n",
+        "        fn acacia_script_harness_add_component();"
+    )));
+}
+
+#[test]
 fn three_dimensional_render_exports_infer_render3d_package() {
     for name in [
         "acacia_material_get_color",

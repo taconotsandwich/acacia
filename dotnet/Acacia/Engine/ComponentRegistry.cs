@@ -9,6 +9,10 @@ internal static partial class ComponentRegistry
             ? kind
             : throw new InvalidOperationException($"Component {component.GetType().Name} has no native kind.");
 
+    /// <summary>The native kind of engine component type <paramref name="type"/>, when it has one.</summary>
+    internal static bool TryGetKind(Type type, out ManagedComponentKind kind) =>
+        NativeKinds.TryGetValue(type, out kind);
+
     internal static bool TryGet<T>(Entity entity, out T? component)
         where T : Component
     {

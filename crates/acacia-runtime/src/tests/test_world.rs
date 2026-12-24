@@ -114,6 +114,31 @@ fn script_harness_world_installs_the_packages_zone_overrides() {
     assert_eq!(registered, Some(true));
 }
 
+/// The component export reaches the world the install built: a zone, which
+/// a 2D world's packages register, lands on a 2D node, and a kind that names
+/// no component is refused.
+#[cfg(all(feature = "authoring", feature = "dimension-2d"))]
+#[test]
+fn script_harness_adds_a_component_to_a_node_as_the_editor_does() {
+    const ZONE_2D: u32 = 72;
+    // SAFETY: as in `script_harness_world_is_built_as_a_game_world`.
+    let handle = unsafe { acacia_script_harness_install(Some(dispatch_nothing)) };
+    assert_ne!(handle, 0, "{}", peek_last_error());
+    let node = acacia_script_cs::ffi::node::acacia_node_create_with_dimension(1);
+    let unknown = crate::test_world::acacia_script_harness_add_component(handle, node, u32::MAX);
+    let added = crate::test_world::acacia_script_harness_add_component(handle, node, ZONE_2D);
+    let error = peek_last_error();
+    let zoned = read_world(|world| {
+        world
+            .get_component::<acacia_zone::Zone2D>(acacia_core::Entity::from(node))
+            .is_some()
+    });
+    assert_eq!(acacia_script_harness_uninstall(handle), StatusCode::Ok);
+    assert_eq!(unknown, StatusCode::InvalidArgument);
+    assert_eq!(added, StatusCode::Ok, "{error}");
+    assert_eq!(zoned, Some(true));
+}
+
 #[cfg(feature = "acacia-tweening")]
 #[test]
 fn script_harness_world_installs_the_tween_package_as_a_game_does() {

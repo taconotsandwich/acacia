@@ -41003,6 +41003,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_BROWSER
+    /// <summary>Add the engine component a managed component kind names to a node of a script harness, every field at its default, as the editor adds a component it authors. Only a library built for tests with authoring carries it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_add_component")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_add_component_native(ulong handle, Entity node, uint kind);
+
+    internal static StatusCode acacia_script_harness_add_component(ulong handle, Entity node, uint kind)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_add_component_native(handle, node, kind);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_add_component_native(handle, node, kind);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_script_harness_add_component", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Check that 2D spline points are finite, carry known tangent modes and are few enough.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_validate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
