@@ -89,9 +89,8 @@ fn capture_transitions_from_rendering_to_copy_then_presentation() {
 
 #[test]
 fn untouched_frame_can_transition_for_present_or_discard() {
-    let mut lowering = BarrierStateStore::default()
-        .lower(&AccessPlan::default(), &FakeResources)
-        .unwrap();
+    let store = BarrierStateStore::default();
+    let mut lowering = store.lower(&AccessPlan::default(), &FakeResources).unwrap();
     lowering
         .finish_surface(synchronization(texture(1)), &FakeResources)
         .unwrap();

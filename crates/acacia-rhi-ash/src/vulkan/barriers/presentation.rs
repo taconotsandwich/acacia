@@ -15,7 +15,7 @@ pub(in super::super) struct PresentationBarrier {
     pub image: vk::ImageMemoryBarrier<'static>,
 }
 
-impl BarrierLowering {
+impl BarrierLowering<'_> {
     pub fn finish_surface(
         &mut self,
         synchronization: SurfaceFrameSynchronization,
@@ -27,7 +27,9 @@ impl BarrierLowering {
             mip_level: 0,
             array_layer: 0,
         };
-        let previous = self.next_state.image(subresource);
+        let image_handle = resources.barrier_image(synchronization.texture)?.value;
+        let mut state = super::super::device::lock(&self.store.state);
+        let previous = state.image(subresource);
         let source_stages = previous.map_or(vk::PipelineStageFlags::TOP_OF_PIPE, |previous| previous.access.stages);
         let image = vk::ImageMemoryBarrier::default()
             .src_access_mask(previous.map_or(vk::AccessFlags::empty(), |previous| previous.access.access))
@@ -36,7 +38,7 @@ impl BarrierLowering {
             .new_layout(synchronization.required_final_layout)
             .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
             .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .image(resources.barrier_image(synchronization.texture)?.value)
+            .image(image_handle)
             .subresource_range(vk::ImageSubresourceRange {
                 aspect_mask: vk::ImageAspectFlags::COLOR,
                 base_mip_level: 0,
@@ -49,7 +51,7 @@ impl BarrierLowering {
             source_stages,
             image,
         });
-        self.next_state.set_image(
+        state.set_image(
             subresource,
             ImageState {
                 layout: synchronization.required_final_layout,
@@ -60,6 +62,7 @@ impl BarrierLowering {
                     writes: false,
                 },
             },
+            &mut self.rollback,
         );
         Ok(())
     }

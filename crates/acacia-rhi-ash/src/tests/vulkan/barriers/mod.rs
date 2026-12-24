@@ -555,4 +555,172 @@ fn lower_with_video_primes_shader_read_only_state() {
     );
 }
 
+#[test]
+fn lowering_failure_rolls_back_in_place_buffer_and_image_mutations() {
+    let store = BarrierStateStore::default();
+    let buf = buffer(21);
+    let tex_a = texture(22);
+    let tex_b = texture(23);
+    let seed = AccessPlan {
+        buffers: vec![buffer_access(
+            command(0, 0),
+            buf,
+            0,
+            Some(16),
+            BufferUse::TransferDestination,
+        )],
+        textures: vec![texture_access(
+            command(0, 0),
+            tex_a,
+            texture_range(0, 1, 0, 1),
+            TextureAspect::All,
+            TextureUse::TransferDestination,
+        )],
+    };
+    lower(&store, &seed);
+
+    let failing = AccessPlan {
+        buffers: vec![buffer_access(
+            command(0, 0),
+            buf,
+            0,
+            Some(16),
+            BufferUse::StorageReadWrite,
+        )],
+        textures: vec![
+            texture_access(
+                command(0, 0),
+                tex_a,
+                texture_range(0, 1, 0, 1),
+                TextureAspect::All,
+                TextureUse::SampledRead,
+            ),
+            texture_access(
+                command(1, 0),
+                tex_b,
+                texture_range(0, 1, 0, 1),
+                TextureAspect::All,
+                TextureUse::SampledRead,
+            ),
+            texture_access(
+                command(1, 0),
+                tex_b,
+                texture_range(0, 1, 0, 1),
+                TextureAspect::All,
+                TextureUse::ColorAttachmentWrite,
+            ),
+        ],
+    };
+    assert!(store.lower(&failing, &FakeResources).is_err());
+
+    let probe = AccessPlan {
+        buffers: vec![buffer_access(command(0, 0), buf, 0, Some(16), BufferUse::VertexRead)],
+        textures: vec![
+            texture_access(
+                command(0, 0),
+                tex_a,
+                texture_range(0, 1, 0, 1),
+                TextureAspect::All,
+                TextureUse::SampledRead,
+            ),
+            texture_access(
+                command(0, 0),
+                tex_b,
+                texture_range(0, 1, 0, 1),
+                TextureAspect::All,
+                TextureUse::SampledRead,
+            ),
+        ],
+    };
+    let schedule = lower(&store, &probe);
+    assert_eq!(
+        schedule.batches[0].buffers[0].src_access_mask,
+        vk::AccessFlags::TRANSFER_WRITE
+    );
+    assert_eq!(
+        schedule.batches[0].images[0].old_layout,
+        vk::ImageLayout::TRANSFER_DST_OPTIMAL
+    );
+    assert_eq!(schedule.batches[0].images[1].old_layout, vk::ImageLayout::UNDEFINED);
+}
+
+#[test]
+fn dropping_uncommitted_lowering_restores_prior_state_including_presentation() {
+    let store = BarrierStateStore::default();
+    let buf = buffer(31);
+    let tex = texture(32);
+    let seed = AccessPlan {
+        buffers: vec![buffer_access(
+            command(0, 0),
+            buf,
+            0,
+            Some(16),
+            BufferUse::TransferDestination,
+        )],
+        textures: vec![texture_access(
+            command(0, 0),
+            tex,
+            texture_range(0, 1, 0, 1),
+            TextureAspect::All,
+            TextureUse::ColorAttachmentWrite,
+        )],
+    };
+    lower(&store, &seed);
+
+    {
+        let mut uncommitted = store
+            .lower(
+                &AccessPlan {
+                    buffers: vec![buffer_access(
+                        command(0, 0),
+                        buf,
+                        0,
+                        Some(16),
+                        BufferUse::StorageReadWrite,
+                    )],
+                    textures: vec![texture_access(
+                        command(0, 0),
+                        tex,
+                        texture_range(0, 1, 0, 1),
+                        TextureAspect::All,
+                        TextureUse::TransferSource,
+                    )],
+                },
+                &FakeResources,
+            )
+            .unwrap();
+        uncommitted
+            .finish_surface(
+                crate::vulkan::surface_types::SurfaceFrameSynchronization {
+                    image_available: vk::Semaphore::null(),
+                    rendering_finished: vk::Semaphore::null(),
+                    texture: tex,
+                    required_final_layout: vk::ImageLayout::PRESENT_SRC_KHR,
+                },
+                &FakeResources,
+            )
+            .unwrap();
+    }
+
+    let probe = AccessPlan {
+        buffers: vec![buffer_access(command(0, 0), buf, 0, Some(16), BufferUse::VertexRead)],
+        textures: vec![texture_access(
+            command(0, 0),
+            tex,
+            texture_range(0, 1, 0, 1),
+            TextureAspect::All,
+            TextureUse::SampledRead,
+        )],
+    };
+    let schedule = lower(&store, &probe);
+    assert_eq!(
+        schedule.batches[0].buffers[0].src_access_mask,
+        vk::AccessFlags::TRANSFER_WRITE
+    );
+    assert_eq!(
+        schedule.batches[0].images[0].old_layout,
+        vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL
+    );
+}
+
 mod presentation;

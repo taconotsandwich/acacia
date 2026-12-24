@@ -20,7 +20,7 @@ use ash::vk;
 
 use self::{
     mapping::{AccessMapping, TextureMapping, buffer_mapping, texture_mapping},
-    state::{BarrierState, ImageAspect, ImageState, ImageSubresource},
+    state::{BarrierRollback, BarrierState, ImageAspect, ImageState, ImageSubresource},
 };
 use super::{
     device::{VulkanDevice, lock},
@@ -50,17 +50,28 @@ pub(super) struct BarrierStateStore {
     state: Mutex<BarrierState>,
 }
 
-pub(super) struct BarrierLowering {
+pub(super) struct BarrierLowering<'a> {
+    store: &'a BarrierStateStore,
     pub schedule: BarrierSchedule,
-    next_state: BarrierState,
+    rollback: BarrierRollback,
+    committed: bool,
+}
+
+impl Drop for BarrierLowering<'_> {
+    fn drop(&mut self) {
+        if !self.committed {
+            let mut state = lock(&self.store.state);
+            std::mem::take(&mut self.rollback).restore(&mut state);
+        }
+    }
 }
 
 impl BarrierStateStore {
     // The submission recorder calls this while holding VulkanDevice::api_gate and keeps that gate
-    // through queue submission. The returned state is committed only after vkQueueSubmit succeeds,
-    // so api_gate makes the state-update order the same total order observed by the single queue.
+    // through queue submission. State is mutated in place and rolled back on failure or drop
+    // before commit, so api_gate keeps state transitions in the single queue's total order.
     #[cfg(test)]
-    pub fn lower(&self, plan: &AccessPlan, resources: &dyn BarrierResourceCatalog) -> RhiResult<BarrierLowering> {
+    pub fn lower(&self, plan: &AccessPlan, resources: &dyn BarrierResourceCatalog) -> RhiResult<BarrierLowering<'_>> {
         self.lower_with_video(plan, resources, &[])
     }
 
@@ -69,10 +80,11 @@ impl BarrierStateStore {
         plan: &AccessPlan,
         resources: &dyn BarrierResourceCatalog,
         video_ready: &[TextureHandle],
-    ) -> RhiResult<BarrierLowering> {
-        let mut next_state = lock(&self.state).clone();
+    ) -> RhiResult<BarrierLowering<'_>> {
+        let mut rollback = BarrierRollback::default();
+        let mut state = lock(&self.state);
         for &texture in video_ready {
-            next_state.set_image(
+            state.set_image(
                 ImageSubresource {
                     texture,
                     aspect: ImageAspect::Color,
@@ -80,15 +92,28 @@ impl BarrierStateStore {
                     array_layer: 0,
                 },
                 video_ready_image_state(),
+                &mut rollback,
             );
         }
-        let schedule = lower_access_plan(plan, resources, &mut next_state)?;
-        Ok(BarrierLowering { schedule, next_state })
+        let schedule = match lower_access_plan(plan, resources, &mut state, &mut rollback) {
+            Ok(schedule) => schedule,
+            Err(error) => {
+                rollback.restore(&mut state);
+                return Err(error);
+            }
+        };
+        drop(state);
+        Ok(BarrierLowering {
+            store: self,
+            schedule,
+            rollback,
+            committed: false,
+        })
     }
 
-    pub fn commit(&self, lowering: BarrierLowering) -> BarrierSchedule {
-        *lock(&self.state) = lowering.next_state;
-        lowering.schedule
+    pub fn commit(&self, mut lowering: BarrierLowering<'_>) -> BarrierSchedule {
+        lowering.committed = true;
+        std::mem::take(&mut lowering.schedule)
     }
 
     pub fn remove_buffer(&self, buffer: BufferHandle) {
@@ -151,6 +176,7 @@ fn lower_access_plan(
     plan: &AccessPlan,
     resources: &dyn BarrierResourceCatalog,
     state: &mut BarrierState,
+    rollback: &mut BarrierRollback,
 ) -> RhiResult<BarrierSchedule> {
     let mut schedule = BarrierSchedule::default();
     let mut shared_uses = Vec::new();
@@ -166,6 +192,7 @@ fn lower_access_plan(
             &plan.textures[texture_index..texture_end],
             resources,
             state,
+            rollback,
             &mut shared_uses,
         )? {
             schedule.batches.push(batch);
@@ -173,7 +200,7 @@ fn lower_access_plan(
         buffer_index = buffer_end;
         texture_index = texture_end;
     }
-    schedule.shared = sharing::release_all(&shared_uses, state);
+    schedule.shared = sharing::release_all(&shared_uses, state, rollback);
     Ok(schedule)
 }
 
@@ -211,6 +238,7 @@ fn lower_position(
     textures: &[TextureAccess],
     resources: &dyn BarrierResourceCatalog,
     state: &mut BarrierState,
+    rollback: &mut BarrierRollback,
     shared_uses: &mut Vec<sharing::SharedUse>,
 ) -> RhiResult<Option<BarrierBatch>> {
     let buffer_requests = collect_buffer_requests(buffers, resources)?;
@@ -227,11 +255,11 @@ fn lower_position(
     }
     for (request, synchronized) in buffer_requests.iter().zip(synchronized_buffers) {
         if synchronized {
-            state.clear_buffer_range(request.handle, request.range);
+            state.clear_buffer_range(request.handle, request.range, rollback);
         }
     }
     for request in &buffer_requests {
-        state.overlay_buffer_access(request.handle, request.range, request.access);
+        state.overlay_buffer_access(request.handle, request.range, request.access, rollback);
     }
 
     for request in &image_requests {
@@ -244,6 +272,7 @@ fn lower_position(
                 &mut batch.acquires,
                 shared_uses,
                 state,
+                rollback,
             ));
         }
         let needs_barrier = previous.is_none_or(|previous| {
@@ -263,6 +292,7 @@ fn lower_position(
                 access: request.mapping.access,
                 layout: request.mapping.layout,
             },
+            rollback,
         );
     }
 

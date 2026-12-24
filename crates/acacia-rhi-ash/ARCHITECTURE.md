@@ -32,7 +32,7 @@ Package: none. Zone: runtime.
 | `vulkan::shaders`, `shader_reflection`, `shader_interfaces` | Module creation and the checks before it; the reflection baked into the ABI (`bake_ash_shader_reflection` with `authoring`) |
 | `vulkan::bindings`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Shared per-frame descriptor pools, pipeline layouts, compute and graphics pipelines and reflection validation |
 | `vulkan::pipeline_cache`, `pipeline_feedback` | The on-disk Vulkan pipeline cache; creation-feedback rows for `ACACIA_PIPELINE_PROFILE` |
-| `vulkan::barriers` | Lowers an `AccessPlan` to barrier batches over tracked buffer ranges and image subresource layouts; presentation and shared-image ownership transfers |
+| `vulkan::barriers` | Lowers an `AccessPlan` in place with rollback over tracked buffer ranges and image layouts; present and shared ownership |
 | `vulkan::recording`, `render`, `render_attachments`, `pass_state`, `queries`, `resolver` | Records one submission's transfer, compute and dynamic-rendering commands; query pools; the `ValidationResolver` over the device tables |
 | `vulkan::submission`, `submission_lifetime` | Submit, poll and wait; fences, pooled resettable command pools and in-flight retained resources |
 | `vulkan::surface`, `surface_config`, `surface_mappings`, `surface_platform`, `surface_submission`, `surface_types` | Platform surfaces, swapchains, acquisition, two-back present pacing, deferred swapchain retirement |
