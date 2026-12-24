@@ -1,6 +1,6 @@
-use crate::TaskExit;
-
 use super::{BehaviorInstance, BehaviorOwner};
+use crate::TaskExit;
+use crate::engine::TaskWorld;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct BehaviorInstanceId(u64);
@@ -38,7 +38,7 @@ pub struct ReleasedOwner {
 
 /// The behaviour instances running on an entity. A clone leaves them off the
 /// copy, which starts its own.
-#[derive(Clone, Debug, Default, acacia_ecs::Component)]
+#[derive(Debug, Default, acacia_ecs::Component)]
 #[component(clone = skip)]
 pub struct BehaviorRuntimeSet {
     slots: Vec<Slot>,
@@ -46,7 +46,7 @@ pub struct BehaviorRuntimeSet {
     len: usize,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct Slot {
     generation: u32,
     value: Option<BehaviorInstance>,
@@ -103,7 +103,9 @@ impl BehaviorRuntimeSet {
         Some(removed)
     }
 
-    pub fn remove_owner(&mut self, owner: BehaviorOwner) -> ReleasedOwner {
+    /// Removes every instance `owner` holds, ending each execution and its
+    /// native tasks without running managed code.
+    pub fn remove_owner(&mut self, owner: BehaviorOwner, world: &TaskWorld<'_>) -> ReleasedOwner {
         let ids = self
             .slots
             .iter()
@@ -119,7 +121,7 @@ impl BehaviorRuntimeSet {
         for id in ids {
             if let Some(mut instance) = self.remove(id) {
                 released.instances += 1;
-                released.exits.extend(instance.vm_mut().release_owner());
+                released.exits.extend(instance.release(world));
             }
         }
         released

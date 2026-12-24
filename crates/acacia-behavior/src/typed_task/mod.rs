@@ -21,6 +21,7 @@ pub(crate) type AssetTypeLookup<'a> = &'a dyn Fn(AssetId) -> Result<String, Stri
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum BehaviorBindingProblemKind {
     /// A condition, task or action the graph names is not bound by the brain.
+    #[cfg(feature = "native-scripts")]
     MissingLeaf,
     /// A typed task node names a task type the host did not register.
     MissingTaskType,
@@ -164,6 +165,10 @@ impl<T: ?Sized> TaskActivations<T> {
     /// Takes the latest live activation, to end what no exit from the VM will report.
     pub(crate) fn pop(&mut self) -> Option<(ExecutionId, Box<T>)> {
         self.active.pop()
+    }
+
+    pub(crate) fn executions(&self) -> impl Iterator<Item = ExecutionId> + '_ {
+        self.active.iter().map(|(execution, _)| *execution)
     }
 
     fn index_of(&self, execution: ExecutionId) -> Option<usize> {

@@ -1,5 +1,6 @@
+use acacia_behavior::engine::TaskWorld;
 use acacia_behavior::{BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, ReleasedOwner};
-use acacia_ecs::World;
+use acacia_ecs::{ComponentTypeId, World, WorldAccess};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_host::ScriptTypeId;
@@ -107,11 +108,18 @@ pub(super) fn with_instance_mut<T>(
 }
 
 pub(crate) fn remove_owner_instances(world: &mut World, owner: BehaviorOwner) -> ReleasedOwner {
-    let Some(set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) else {
-        return ReleasedOwner::default();
+    let (removed, remove_component) = {
+        let access = WorldAccess::from_shared(world);
+        let set_type = ComponentTypeId::of::<BehaviorRuntimeSet>();
+        let Some(mut row) = access.component_row_mut_by_id_unasserted(owner.entity, set_type) else {
+            return ReleasedOwner::default();
+        };
+        let Some(set) = row.typed_mut::<BehaviorRuntimeSet>() else {
+            return ReleasedOwner::default();
+        };
+        let removed = set.remove_owner(owner, &TaskWorld::immediate(access));
+        (removed, set.is_empty())
     };
-    let removed = set.remove_owner(owner);
-    let remove_component = set.is_empty();
     if remove_component {
         world.remove_component::<BehaviorRuntimeSet>(owner.entity);
     }

@@ -2,7 +2,10 @@ use acacia_app::{App, Plugin};
 use acacia_core::Entity;
 use acacia_scripting_core::ffi::{access, world_ptr};
 
+use acacia_ecs::WorldAccess;
+
 use super::{BehaviorInstance, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet};
+use crate::engine::TaskWorld;
 use crate::{BehaviorGraph, BehaviorVm, ExitCause, LayerStatus, LeafResult, VmYield};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, acacia_ecs::Component)]
@@ -109,7 +112,9 @@ fn owner_teardown_removes_only_matching_instances() {
     let second = runtimes.insert(BehaviorInstance::new(first_owner, condition_vm()));
     let survivor = runtimes.insert(BehaviorInstance::new(second_owner, condition_vm()));
 
-    assert_eq!(runtimes.remove_owner(first_owner).instances, 2);
+    let world = acacia_ecs::World::new();
+    let tasks = TaskWorld::immediate(WorldAccess::from_shared(&world));
+    assert_eq!(runtimes.remove_owner(first_owner, &tasks).instances, 2);
     assert!(runtimes.get(first).is_none());
     assert!(runtimes.get(second).is_none());
     assert!(runtimes.get(survivor).is_some());
@@ -140,7 +145,8 @@ fn owner_teardown_releases_active_tasks_without_managed_code() {
     runtimes.insert(BehaviorInstance::new(owner, suspended));
     runtimes.insert(BehaviorInstance::new(owner, leaf_vm(crate::BtNodeKind::Task)));
 
-    let released = runtimes.remove_owner(owner);
+    let world = acacia_ecs::World::new();
+    let released = runtimes.remove_owner(owner, &TaskWorld::immediate(WorldAccess::from_shared(&world)));
 
     assert_eq!(released.instances, 3);
     assert_eq!(

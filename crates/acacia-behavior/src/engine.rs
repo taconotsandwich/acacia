@@ -1,4 +1,15 @@
-//! Cross-crate engine helpers for `acacia-behavior` types.
+//! Cross-crate engine helpers for `acacia-behavior` types, and the host that
+//! runs the engine's native tasks inside the behavior runtime.
+
+mod runtime;
+mod set;
+mod task;
+mod world;
+
+pub(crate) use runtime::NativeTaskRuntime;
+pub use set::{NativeTaskBindError, NativeTaskBindings, NativeTaskSet};
+pub use task::{NativeTask, NativeTaskContext, NativeTaskType};
+pub use world::{TaskCommand, TaskWorld};
 
 use crate::{BehaviorGraph, GraphError, GraphSource, LeafRequirement, Region, RegionId};
 
@@ -31,3 +42,7 @@ pub fn behavior_graph_region_id(graph: &BehaviorGraph, name: &str) -> Option<Reg
 pub fn behavior_graph_required_leaves(graph: &BehaviorGraph) -> &[LeafRequirement] {
     graph.required_leaves()
 }
+
+#[cfg(test)]
+#[path = "tests/engine/mod.rs"]
+mod tests;

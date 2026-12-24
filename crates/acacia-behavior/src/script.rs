@@ -17,7 +17,6 @@ pub use crate::RegionKind;
 pub use crate::RootCompletion;
 #[cfg(feature = "native-scripts")]
 pub use crate::VmError;
-#[cfg(feature = "native-scripts")]
 pub use crate::blackboard::{Blackboard, BlackboardKey};
 #[cfg(feature = "native-scripts")]
 pub use crate::brain::{
@@ -25,5 +24,4 @@ pub use crate::brain::{
     BehaviorTaskType, FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, LeafProvider, LeafTable,
     StateChangedEventArgs, TaskExitEventArgs,
 };
-#[cfg(feature = "native-scripts")]
 pub use crate::typed_task::{BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError};
