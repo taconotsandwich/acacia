@@ -182,6 +182,15 @@ fn playstation_pad_names_south_cross() {
 }
 
 #[test]
+fn a_provider_without_haptics_runs_no_force_feedback_worker() {
+    let mut provider = GilrsProvider::without_haptics().expect("gilrs initializes without connected gamepads");
+
+    let effect = gilrs::ff::EffectBuilder::new().finish(provider.gilrs.get_mut().unwrap());
+
+    assert!(effect.is_err(), "a provider that moves no motor took an effect");
+}
+
+#[test]
 fn polling_removes_orphaned_effects_and_keeps_registered_pads_effects() {
     let mut provider = GilrsProvider::new().expect("gilrs initializes without connected gamepads");
     let orphan = InputDeviceId(u32::MAX);

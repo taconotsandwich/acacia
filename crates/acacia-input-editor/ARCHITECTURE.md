@@ -29,6 +29,8 @@ Package: `acacia-input`. Zone: tooling.
 
 - `PlayGamepads`: a provider polled in the editor process; held buttons
   and axes are tracked per pad so a disconnect releases them in the game.
+  It reads through `GilrsProvider::without_haptics`: Play sends no rumble
+  back, so no gilrs force feedback thread runs for it.
 - `PendingInput`: the session's held keys, buttons, axes and events,
   applied to the `InputQueue` provider before each frame.
 

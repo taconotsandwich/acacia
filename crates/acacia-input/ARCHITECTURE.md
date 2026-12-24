@@ -32,7 +32,7 @@ Package: `acacia-input`. Zone: runtime.
 | `rebind`, `fixed`, `controls`, `action_reads` | Interactive rebinding and overrides; fixed-step frame history and readers, a Rust script's being an `InputFixedStepReader`; the handle types `#[controls]` emits, each naming one user (the primary one when generated) and its declared `InputValueType`, and what a script reads from them: value, phase, history and bindings |
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
 | `gesture`, `multi_tap`, `ui_bridge`, `ui_actions`, `text_edit_keys`, `text_session` | Tap, pan and pinch recognition (a cancelled contact ends without a tap) and per-window gameplay pan/pinch queues; click counts within the platform's double-click limits; UI context claims, cursor resolution, keyboard arbitration, intent polling and prompt lookup; the default "UI" map; keys a text claim keeps; the text input sessions both script languages open, which claim text, block gameplay keys and give the window claim (`text_input_claim`) |
-| `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |
+| `provider_gilrs`, `provider_conformance` | `GilrsProvider`, and `GilrsProvider::without_haptics` for a reader that moves no motor, for which gilrs starts no force feedback thread; descriptor checks any provider can run |
 | `src/engine.rs`, `src/script.rs` | Cross-crate engine plumbing (`InputState`, context/scheme/rebind/override helpers); explicit opt-in script API re-exports |
 
 ## Key types
