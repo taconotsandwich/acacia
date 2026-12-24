@@ -253,6 +253,8 @@ _lint-runtime *args:
         -p acacia-shader-aot \
         -p acacia-shader-groups \
         -p acacia-shader-test-support \
+        -p acacia-spline \
+        -p acacia-spline-ffi \
         -p acacia-storage \
         -p acacia-target-device-runner \
         -p acacia-terrain \

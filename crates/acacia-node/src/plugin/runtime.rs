@@ -33,13 +33,11 @@ pub fn register_node_runtime_components(world: &mut World) {
     {
         world.register_component::<Transform3D>("Transform3D");
         world.register_component::<WorldTransform3D>("WorldTransform3D");
-        world.register_component::<acacia_curve::Spline3D>("Spline3D");
     }
     #[cfg(feature = "dimension-2d")]
     {
         world.register_component::<Transform2D>("Transform2D");
         world.register_component::<WorldTransform2D>("WorldTransform2D");
-        world.register_component::<acacia_curve::Spline2D>("Spline2D");
     }
     world.register_component::<RenderLayers>("RenderLayers");
     world.register_component::<super::role::NodeRole>("NodeRole");
@@ -147,10 +145,6 @@ pub fn ensure_node_runtime(world: &mut World) {
     register_render_layers_node_descriptor(&mut registry);
     super::tags::register_tags_descriptor(&mut registry);
     super::role::register_node_role_descriptor(&mut registry);
-    #[cfg(feature = "dimension-2d")]
-    super::splines::register_spline2d_node_descriptor(&mut registry);
-    #[cfg(feature = "dimension-3d")]
-    super::splines::register_spline3d_node_descriptor(&mut registry);
     world.insert_resource(registry);
 
     ensure_node_asset_server(world);

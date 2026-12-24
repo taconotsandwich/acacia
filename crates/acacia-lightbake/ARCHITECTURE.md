@@ -94,7 +94,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 - `acacia-core`, `glam` and `thiserror`. `scene` adds `acacia-light3d`
   (`authoring`), `acacia-render3d` (`authoring`), `acacia-material`,
   `acacia-mesh`, `acacia-world-hydrate`, `acacia-loader`, `acacia-asset`,
-  `acacia-node`, `acacia-app`, `acacia-ecs`, `toml` and `uuid`.
+  `acacia-node`, `acacia-spline`, `acacia-app`, `acacia-ecs`, `toml` and `uuid`.
 - Dependents: `acacia-cli` (`lighting`) and `acacia-rendering3d-editor`,
   both with `scene`.
 

@@ -27,6 +27,7 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     }
     app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
+    acacia_spline::engine::install_splines(&mut app.world);
     app.add_plugin(acacia_gizmos::GizmosPlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);

@@ -1,9 +1,9 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::{Asset, Rect};
-use acacia_curve::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 use acacia_loader::Handle;
 use acacia_render2d::Sprite;
+use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 
 use crate::terrain2d::{ShapeAngleRange, ShapeFill, ShapePointStyle, TerrainError, TerrainPlugin2D};

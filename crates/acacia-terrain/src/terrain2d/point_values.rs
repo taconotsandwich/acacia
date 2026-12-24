@@ -4,10 +4,10 @@
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_curve::{Spline2D, SplineData};
 use acacia_node::node_component::{field_error, group_key};
-use acacia_node::plugin::splines::{decode_spline_point2d, encode_spline_point2d, spline_point2d_fields};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
+use acacia_spline::engine::{decode_spline_point2d, encode_spline_point2d, spline_point2d_fields};
+use acacia_spline::{Spline2D, SplineData};
 
 use super::ShapePointStyle;
 use super::point_style::ShapeSpline;

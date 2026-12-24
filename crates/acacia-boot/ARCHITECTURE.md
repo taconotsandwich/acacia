@@ -50,13 +50,13 @@ Package: none. Zone: runtime.
 
 `Host::boot` takes `BOOT_LOCK`, sets the fresh id seed
 (`acacia_core::set_fresh_id_seed`), decodes the image and reports the
-engine identity, warning when the content came from another engine
-build. It builds an `App` with `DefaultPlugins` and `NodePlugin`, loads
-the scoped settings tables, runs `wire_scripts`, loads the startup node,
-attaches the scripts its entities name (`route_pending_scripts`) and
-installs the frame-end pass that attaches scripts spawned later. Each
-`tick` advances `Time`, runs `App::run_once`, drains `AttachFailures`
-and reads `AppExit`.
+engine identity, warning when the content came from another engine build.
+It builds an `App` with `DefaultPlugins` and `NodePlugin`, installs the
+splines (`acacia_spline::engine::install_splines`), loads the scoped
+settings tables, runs `wire_scripts`, loads the startup node, attaches the
+scripts its entities name (`route_pending_scripts`) and installs the
+frame-end pass that attaches scripts spawned later. Each `tick` advances
+`Time`, runs `App::run_once`, drains `AttachFailures` and reads `AppExit`.
 
 `wire_scripts` reads the records of this binary's own link
 (`register_linked_native`), resolves script access against a fixed list
@@ -97,9 +97,9 @@ and reads `AppExit`.
 
 - `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node`,
   `acacia-loader` (content image), `acacia-binary`, `acacia-events`,
-  `acacia-engine-identity`, `acacia-ffi-abi`; `acacia-script-host`
-  (`plugin`), `acacia-scripting-core`, `acacia-script-fields`,
-  `acacia-script-time` for scripts; `acacia-audio` with its feature.
+  `acacia-engine-identity`, `acacia-ffi-abi`, `acacia-spline`; for scripts
+  `acacia-script-host` (`plugin`), `acacia-scripting-core`,
+  `acacia-script-fields`, `acacia-script-time`; `acacia-audio` with its feature.
   External: `talc`, `spin`, `thiserror`, `tracing`; `libc` with `desktop`.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or
   `acacia-editor-app` (`dependency_contract`).

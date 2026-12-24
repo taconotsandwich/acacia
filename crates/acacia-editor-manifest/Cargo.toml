@@ -224,6 +224,7 @@ acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
+acacia-spline = { path = "../acacia-spline", features = ["authoring"] }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }

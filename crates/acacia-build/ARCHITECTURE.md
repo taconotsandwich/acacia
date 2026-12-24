@@ -116,7 +116,7 @@ optionally measure the bundle. The import service shuts down after node packing.
   `acacia-engine-packages` (also a build-dependency), `acacia-fs`,
   `acacia-file-lock`, `acacia-process-supervisor`, `acacia-engine-identity`.
 - Content: `acacia-import`, `acacia-asset`, `acacia-loader`, `acacia-node`,
-  `acacia-binary`, `acacia-zone`; package crates behind their package
+  `acacia-binary`, `acacia-spline`, `acacia-zone`; package crates behind their package
   features, for descriptor schemas, render feature descriptors and validation; `-shader-aot` crates.
 - Scripting: `acacia-scripting-build`, `acacia-script-manifest`,
   `acacia-script-fields`, `acacia-script-host`, `acacia-bindgen`;

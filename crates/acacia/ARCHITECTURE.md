@@ -39,7 +39,7 @@ Package: none. Zone: runtime.
   game's `cargo test` drives its scripts in, with `test-harness`.
 - Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s
   `export_plugin!`, `PluginHost` and, with `editor-assets`, `#[asset_importer]` over the native importer ABI). The curve
-  types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as in C# `Acacia.Engine.Curves`.
+  types (`Curve`, `Ease`, ...) and splines (`Spline2D`, ...) are in `curves` alone, as in C# `Acacia.Engine.Curves`.
 - `mathematics`: the `Acacia.Engine.Mathematics` items of `acacia-core`'s script module, `Uuid`, and the `glam`
   types with a C# counterpart or in a script signature, and `EulerRot` for `Quat`'s Euler conversions. `zones`:
   `acacia-zone`'s script module, on with `std`, which the crate needs; C# gates Zones on the core.
@@ -97,7 +97,7 @@ Package: none. Zone: runtime.
 ## Dependencies
 
 - Core tier: `acacia-app`, `acacia-asset`, `acacia-core`, `acacia-curve`, `acacia-dylib`, `acacia-ecs`,
-  `acacia-loader`, `acacia-node`, `acacia-tree` (all with default features off), `glam`, `uuid`.
+  `acacia-loader`, `acacia-node`, `acacia-spline`, `acacia-tree` (all with default features off), `glam`, `uuid`.
 - Optional tier: one crate per `dep:` a package's facade entries turn on; `acacia-script-rs` (`plugin`) under
   `script`; `acacia-editor-rs` under `editor`; `acacia-zone` under `std`.
 - `edge-feature-purity` checks `acacia` as one of the two `GAME_LINKABLE_ROOTS`, with `acacia-runtime`.
@@ -109,9 +109,9 @@ Package: none. Zone: runtime.
 - `std`: the core tier's standard-library features and `acacia-zone` for `zones`, and nothing else: a dimension on in
   a game's plugin and off in the host would give the two images different transform types.
 - `script`: `acacia-script-rs` and the `script` module, the script API a crate needs to declare scripts, and the
-  `native-scripts` of every optional crate with Rust script calls (the animation, behavior, particles, physics
-  and terrain crates) when its package is on. A plugin that turns it on links the script API: Play and player
-  builds link it statically, and a player build needs the Rust Scripting package.
+  `native-scripts` of `acacia-spline` and of every optional crate with Rust script calls (the animation, behavior,
+  particles, physics and terrain crates) when its package is on. A plugin that turns it on links the script API:
+  Play and player builds link it statically, and a player build needs the Rust Scripting package.
 - `test-harness`: `std`, `script` and `acacia-test` with `native` for `testing`; a game turns it on in its
   `[dev-dependencies]` and its `acacia-tests` feature alone, so no player build carries it.
 - `editor-assets`: `std`, `acacia-asset`'s `authoring` for the importer API in `editor::assets`, and `acacia-dylib`'s

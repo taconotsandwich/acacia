@@ -36,6 +36,7 @@ pub(crate) struct LoadedScene {
 pub(crate) fn bake_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
+    acacia_spline::engine::install_splines(&mut app.world);
     app.add_plugin(LightPlugin3D);
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");

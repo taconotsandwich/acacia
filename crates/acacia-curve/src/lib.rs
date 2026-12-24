@@ -12,8 +12,7 @@
 //! back/elastic, cubic-bezier (including CSS named presets), and stepped curves.
 //! [`Curve<T>`] provides keyed interpolation (`Step`, `Linear`, `CubicSpline`, `CubicHermite`, and
 //! per-key `Ease`), extrapolation before and after its keys, dynamic [`ValueCurve`] (`Curve<Value>`)
-//! and optional custom/compressed curve storage backends. [`Spline2D`] and [`Spline3D`] are
-//! paths through points, sampled by fraction or distance.
+//! and optional custom/compressed curve storage backends.
 
 extern crate alloc;
 
@@ -25,17 +24,13 @@ pub mod ease;
 pub mod engine;
 pub mod error;
 mod segment;
-pub mod spline;
 
 pub use curve::{
     Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveKeyIter, CurveValue, MAX_CURVE_KEYS,
     ValueCurve, find_segment_by, sample_linear_pairs, step_index_by,
 };
 pub use ease::{Ease, EaseDirection, EaseWire, StepPosition};
-pub use error::{CurveError, SplineError};
-pub use spline::{
-    Spline2D, Spline3D, SplineData, SplineNearest2D, SplineNearest3D, SplinePoint2D, SplinePoint3D, SplineTangentMode,
-};
+pub use error::CurveError;
 
 pub mod script;
 

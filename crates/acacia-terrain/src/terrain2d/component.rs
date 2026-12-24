@@ -1,8 +1,8 @@
 use acacia_core::{AssetId, Color, Rect};
-use acacia_curve::engine::spline_segment_at;
-use acacia_curve::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
+use acacia_spline::engine::spline_segment_at;
+use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 
 use super::point_style::ShapeSpline;

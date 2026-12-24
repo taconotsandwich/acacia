@@ -4,20 +4,18 @@ use alloc::vec::Vec;
 
 use glam::{Mat3, Quat, Vec3};
 
-use super::MAX_SPLINE_POINTS;
-use super::path::{Path, direction, locate};
-use super::point::SplinePoint3D;
-use super::spline2d::check_points;
 use crate::error::SplineError;
+use crate::path::{MAX_SPLINE_POINTS, Path, direction, locate};
+use crate::point::SplinePoint3D;
+use crate::spline2d::check_points;
 
 /// A 3D spline: cubic Bezier segments through its points, open or closed, with a roll at
 /// each point that turns its up direction about the curve.
 ///
 /// It is also the component a node carries to hold a path that other components follow;
 /// its points are in the node's local space. Sampling by fraction and by distance is
-/// described in the [module documentation](crate::spline).
-#[derive(Debug, Clone, PartialEq, Default)]
-#[cfg_attr(feature = "ecs", derive(acacia_ecs::Component))]
+/// described in the [crate documentation](crate).
+#[derive(Debug, Clone, PartialEq, Default, acacia_ecs::Component)]
 pub struct Spline3D {
     points: Vec<SplinePoint3D>,
     closed: bool,
@@ -35,7 +33,7 @@ pub struct SplineNearest3D {
 
 impl Spline3D {
     /// This spline through `points`, refused when a value is not finite or there are more
-    /// than [`MAX_SPLINE_POINTS`].
+    /// than [`MAX_SPLINE_POINTS`](crate::engine::MAX_SPLINE_POINTS).
     pub fn with_points(mut self, points: Vec<SplinePoint3D>) -> Result<Self, SplineError> {
         check_points(&points)?;
         self.points = points;
@@ -111,7 +109,8 @@ impl Spline3D {
     }
 
     /// This spline with a point inserted at `fraction` that leaves the curve's shape as it
-    /// was, or `None` without a segment or when the spline holds [`MAX_SPLINE_POINTS`].
+    /// was, or `None` without a segment or when the spline holds
+    /// [`MAX_SPLINE_POINTS`](crate::engine::MAX_SPLINE_POINTS).
     ///
     /// The new point follows the point its segment starts at and takes the roll blended
     /// between them. A straight segment between two linear points takes a linear point;
@@ -150,6 +149,18 @@ impl Spline3D {
         let (start, end) = (&self.points[segment], &self.points[path.end_of(segment)]);
         let roll = start.roll + (end.roll - start.roll) * u;
         orientation(direction(&path.segment(segment), u), roll)
+    }
+}
+
+#[cfg(feature = "native-scripts")]
+impl Spline3D {
+    /// A copy of the `Spline3D` component `entity` carries, or `None` when the node is dead or
+    /// carries none. The twin of C# `Spline3D.Of`, which copies the component too: editing the
+    /// copy leaves the node's spline as it was.
+    ///
+    /// A declared script reads the component, so it declares `read` for [`Spline3D`].
+    pub fn of(ctx: &acacia_script_host::ctx::ScriptCtx<'_>, entity: acacia_ecs::Entity) -> Option<Self> {
+        ctx.get_on::<Self>(entity).map(|spline| Self::clone(&spline))
     }
 }
 

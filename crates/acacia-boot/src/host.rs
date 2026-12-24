@@ -32,6 +32,8 @@ impl Host {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);
         app.add_plugin(NodePlugin);
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+        acacia_spline::engine::install_splines(&mut app.world);
 
         let settings = acacia_app::load_scoped_settings_tables(&mut app.world, content.settings);
         if !settings.is_success() {

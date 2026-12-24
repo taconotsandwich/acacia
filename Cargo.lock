@@ -63,6 +63,7 @@ dependencies = [
  "acacia-render3d",
  "acacia-script-rs",
  "acacia-shader",
+ "acacia-spline",
  "acacia-terrain",
  "acacia-test",
  "acacia-text",
@@ -1393,6 +1394,7 @@ dependencies = [
  "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-core",
+ "acacia-spline",
  "libc",
  "spin 0.12.3",
  "talc",
@@ -1483,6 +1485,7 @@ dependencies = [
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-shader-groups",
+ "acacia-spline",
  "acacia-storage",
  "acacia-terrain",
  "acacia-terrain2d-shader-aot",
@@ -1713,7 +1716,6 @@ name = "acacia-curve"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "acacia-ecs",
  "acacia-value",
  "glam 0.34.2",
  "libm",
@@ -2288,6 +2290,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-tools",
+ "acacia-spline",
  "acacia-ui-api",
  "acacia-ui-mount",
  "acacia-window",
@@ -2383,6 +2386,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-spline",
  "acacia-storage",
  "acacia-terrain",
  "acacia-terrain2d-editor",
@@ -2454,6 +2458,7 @@ dependencies = [
  "acacia-script-host",
  "acacia-script-manifest",
  "acacia-script-rs",
+ "acacia-spline",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
@@ -2589,6 +2594,7 @@ dependencies = [
  "acacia-script-time",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-spline",
  "acacia-test",
  "acacia-test-host",
  "acacia-window",
@@ -3139,6 +3145,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-shader",
  "acacia-shader-aot",
+ "acacia-spline",
  "acacia-terrain",
  "acacia-terrain3d-import",
  "acacia-tilemap",
@@ -3540,6 +3547,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-render3d",
+ "acacia-spline",
  "acacia-world-hydrate",
  "glam 0.34.2",
  "tempfile",
@@ -4212,7 +4220,6 @@ dependencies = [
  "acacia-app",
  "acacia-audio",
  "acacia-core",
- "acacia-curve",
  "acacia-ecs",
  "acacia-loader",
  "acacia-navigation",
@@ -4224,6 +4231,7 @@ dependencies = [
  "acacia-physics3d",
  "acacia-physics3d-rapier",
  "acacia-render2d",
+ "acacia-spline",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-water",
@@ -4778,6 +4786,7 @@ dependencies = [
  "acacia-script-host",
  "acacia-script-rs",
  "acacia-shader",
+ "acacia-spline",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui-mount",
@@ -5268,6 +5277,8 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
+ "acacia-spline",
+ "acacia-spline-ffi",
  "acacia-storage",
  "acacia-terrain",
  "acacia-terrain2d-ffi",
@@ -5627,6 +5638,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-spline"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-script-host",
+ "acacia-spline",
+ "glam 0.34.2",
+ "libm",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-spline-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-node",
+ "acacia-scripting-core",
+ "acacia-spline",
+ "glam 0.34.2",
+]
+
+[[package]]
 name = "acacia-storage"
 version = "0.1.0"
 dependencies = [
@@ -5683,6 +5726,7 @@ dependencies = [
  "acacia-script-host",
  "acacia-shader",
  "acacia-shader-aot",
+ "acacia-spline",
  "acacia-terrain",
  "acacia-wgsl-minify",
  "bytemuck",
@@ -5707,7 +5751,6 @@ name = "acacia-terrain2d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "acacia-curve",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-build",
@@ -5716,6 +5759,7 @@ dependencies = [
  "acacia-editor-rs",
  "acacia-render",
  "acacia-script-rs",
+ "acacia-spline",
  "acacia-terrain",
  "glam 0.34.2",
  "serde",
@@ -5729,12 +5773,13 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
- "acacia-curve",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-spline",
+ "acacia-spline-ffi",
  "acacia-terrain",
  "glam 0.34.2",
  "uuid",
@@ -5746,7 +5791,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
- "acacia-curve",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
@@ -5761,6 +5805,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-shader-groups",
  "acacia-shader-test-support",
+ "acacia-spline",
  "acacia-terrain",
  "glam 0.34.2",
  "half",
@@ -7132,7 +7177,6 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
- "acacia-curve",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-host",
@@ -7156,6 +7200,7 @@ dependencies = [
  "acacia-rendering-editor",
  "acacia-rendering2d-editor",
  "acacia-rendering3d-editor",
+ "acacia-spline",
  "acacia-terrain",
  "acacia-terrain2d-editor",
  "acacia-tilemap",

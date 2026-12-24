@@ -25,6 +25,7 @@ impl ContributionView {
         let mut app = acacia_app::App::new();
         app.add_plugins(acacia_app::MinimalPlugins);
         app.add_plugin(acacia_node::NodePlugin);
+        acacia_spline::engine::install_splines(&mut app.world);
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
         crate::world_view::stages::apply_world_view_stages(
             &mut app,

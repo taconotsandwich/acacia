@@ -18,7 +18,7 @@ pub(super) fn bare(package: &str) -> Option<&'static [&'static str]> {
         | "acacia-curve"
         | "acacia-value" => Some(&[]),
         "acacia-binary" => Some(&["typed-payload-encoding"]),
-        "acacia-app" | "acacia-ecs" => Some(&["dimension-2d", "dimension-3d"]),
+        "acacia-app" | "acacia-ecs" | "acacia-spline" => Some(&["dimension-2d", "dimension-3d"]),
         "acacia-node" => Some(&["dimension-2d", "dimension-3d", "node-references", "scripting"]),
         "acacia-script-host" | "acacia-script-rs" => Some(&["plugin", "dimension-2d", "dimension-3d"]),
         "acacia-script-fields" | "acacia-scripting-core" => Some(&["dimension-2d", "dimension-3d"]),

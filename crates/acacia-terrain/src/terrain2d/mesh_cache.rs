@@ -2,10 +2,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
-use acacia_curve::{Spline2D, SplineData};
 use acacia_ecs::{Active, Component, World};
 use acacia_loader::AssetServer;
 use acacia_render2d::Sprite;
+use acacia_spline::{Spline2D, SplineData};
 
 use super::{ShapeMesh, ShapeMeshSettings, ShapePointStyle, ShapeProfile, Terrain2D};
 

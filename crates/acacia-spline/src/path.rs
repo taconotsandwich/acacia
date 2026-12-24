@@ -4,8 +4,12 @@
 
 use alloc::vec::Vec;
 
-use super::point::SplineTangentMode;
-use crate::segment::{CubicSegment, SegmentPoint, catmull_rom_handle};
+use acacia_curve::engine::{CubicSegment, SegmentPoint, catmull_rom_handle};
+
+use crate::point::SplineTangentMode;
+
+/// The most points a spline holds.
+pub const MAX_SPLINE_POINTS: usize = 1 << 16;
 
 /// A spline's vector type: `Vec2` or `Vec3`.
 pub(crate) trait Vector: SegmentPoint<Scalar = f32> + Default + PartialEq {

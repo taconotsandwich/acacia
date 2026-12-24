@@ -311,6 +311,7 @@ fn an_entity_spline_copies_out_after_a_count_query() {
 
     let mut world = World::new();
     acacia_node::register_node_runtime_components(&mut world);
+    acacia_spline::engine::install_splines(&mut world);
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let mut count = 0;
@@ -381,4 +382,15 @@ fn an_entity_spline_copies_out_after_a_count_query() {
         let status = unsafe { acacia_spline3d_get(entity, null_mut(), 0, Out::null(), Out::from(&mut closed)) };
         assert_eq!(status, StatusCode::InvalidArgument);
     });
+}
+
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn the_spline_domain_table_registers_every_export() {
+    let source_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let unregistered = acacia_scripting_core::unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+        .expect("the spline C ABI sources are readable");
+    assert!(unregistered.is_empty(), "unregistered spline exports: {unregistered:?}");
+    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "spline");
+    assert_eq!(DOMAIN_FFI_EXPORTS.names().count(), 12);
 }

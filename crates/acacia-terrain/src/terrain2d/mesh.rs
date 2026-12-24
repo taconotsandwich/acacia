@@ -10,10 +10,10 @@
 
 use acacia_core::AssetId;
 use acacia_core::Rect;
-use acacia_curve::engine::spline2d_segment;
-use acacia_curve::{Spline2D, SplineData};
 use acacia_loader::Handle;
 use acacia_render2d::Sprite;
+use acacia_spline::engine::spline2d_segment;
+use acacia_spline::{Spline2D, SplineData};
 use glam::Vec2;
 
 use super::ShapePointStyle;

@@ -45,7 +45,7 @@ acacia-physics3d = [
     "acacia-water?/physics-3d",
 ]
 acacia-terrain2d = [
-    "dep:acacia-curve",
+    "dep:acacia-spline",
     "dep:acacia-terrain",
     "acacia-terrain/terrain2d",
 ]
@@ -73,7 +73,6 @@ glam.workspace = true
 
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
-acacia-curve = { path = "../acacia-curve", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
@@ -82,6 +81,7 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
+acacia-spline = { path = "../acacia-spline", default-features = false, optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-water = { path = "../acacia-water", optional = true }

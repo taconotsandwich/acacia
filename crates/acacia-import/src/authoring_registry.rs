@@ -62,7 +62,7 @@ pub struct OutsideComponent {
 }
 
 /// Every package whose runtime turns on `dimension-2d`: a role running any of
-/// them has the 2D core components (transforms, zones).
+/// them has the 2D core components (transforms, splines, zones).
 const PACKAGES_2D: &[&str] = &[
     "acacia-rendering2d",
     "acacia-physics2d",
@@ -101,16 +101,25 @@ pub fn authoring_components() -> AuthoringComponents {
     let mut owners: HashMap<DescriptorId, &'static [&'static str]> = HashMap::new();
 
     // `ensure_node_runtime` registers the core node descriptors (`Disabled`,
-    // `RenderLayers`, `Tags`, `NodeRole`) and the dimension transform and
-    // spline descriptors.
+    // `RenderLayers`, `Tags`, `NodeRole`) and the dimension transform
+    // descriptors.
     for descriptor in registry.descriptors() {
         let packages: &'static [&'static str] = match descriptor.name {
-            "Transform2D" | "WorldTransform2D" | "Spline2D" => PACKAGES_2D,
-            "Transform3D" | "WorldTransform3D" | "Spline3D" => PACKAGES_3D,
+            "Transform2D" | "WorldTransform2D" => PACKAGES_2D,
+            "Transform3D" | "WorldTransform3D" => PACKAGES_3D,
             _ => &["acacia-core"],
         };
         owners.insert(descriptor.descriptor.id, packages);
     }
+
+    // Splines are core node components, in every game whose runtime has
+    // their dimension, as zones are.
+    register_owned(&mut registry, &mut owners, PACKAGES_2D, |registry| {
+        acacia_spline::engine::register_spline2d_node_descriptor(registry);
+    });
+    register_owned(&mut registry, &mut owners, PACKAGES_3D, |registry| {
+        acacia_spline::engine::register_spline3d_node_descriptor(registry);
+    });
 
     #[cfg(feature = "acacia-rendering")]
     register_owned(&mut registry, &mut owners, &["acacia-rendering"], |registry| {

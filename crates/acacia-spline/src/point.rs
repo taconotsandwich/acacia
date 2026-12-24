@@ -3,7 +3,7 @@
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-use super::path::{Knot, Vector};
+use crate::path::{Knot, Vector};
 
 /// How a spline point's tangents shape the segments on either side of it.
 #[repr(u8)]
@@ -35,7 +35,7 @@ impl SplineTangentMode {
     }
 }
 
-/// One point of a [`Spline2D`](super::Spline2D), in the spline's space.
+/// One point of a [`Spline2D`](crate::Spline2D), in the spline's space.
 ///
 /// The tangents are offsets from the position to the Bezier handles: `in_tangent` toward
 /// the previous point, `out_tangent` toward the next. Only [`SplineTangentMode::Continuous`]
@@ -48,7 +48,7 @@ pub struct SplinePoint2D {
     pub mode: SplineTangentMode,
 }
 
-/// One point of a [`Spline3D`](super::Spline3D), in the spline's space.
+/// One point of a [`Spline3D`](crate::Spline3D), in the spline's space.
 ///
 /// The tangents work as on [`SplinePoint2D`]. `roll` turns the spline's up direction about
 /// its tangent at this point, in radians; between two points it blends linearly.

@@ -1,6 +1,6 @@
 use super::*;
 use crate::routes::api;
-use acacia_curve::SplineTangentMode;
+use acacia_spline::SplineTangentMode;
 
 fn request(api: &str, fields: Value) -> EditorHostRequest {
     let mut request = EditorHostRequest::new(api);

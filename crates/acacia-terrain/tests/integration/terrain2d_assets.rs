@@ -217,18 +217,18 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     let mut terrain = Terrain2D::default().with_profile(Handle::new(profile_id));
     let points = [Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
         .into_iter()
-        .map(|position| acacia_curve::SplinePoint2D {
+        .map(|position| acacia_spline::SplinePoint2D {
             position,
-            ..acacia_curve::SplinePoint2D::default()
+            ..acacia_spline::SplinePoint2D::default()
         })
         .collect();
     terrain
         .set_spline(
-            acacia_curve::Spline2D::default()
+            acacia_spline::Spline2D::default()
                 .with_points(points)
                 .unwrap()
                 .with_closed(true),
-            acacia_curve::SplineData::new(vec![ShapePointStyle::default(); 4]),
+            acacia_spline::SplineData::new(vec![ShapePointStyle::default(); 4]),
         )
         .unwrap();
     let entity = app.world.spawn();

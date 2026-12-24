@@ -74,9 +74,10 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugins(MinimalPlugins);
 
     // NodePlugin first: it creates the NodeComponentRegistry (and registers
-    // RenderLayers / transforms). The render, physics, and audio plugins only add
-    // their descriptors when the registry already exists.
+    // RenderLayers / transforms). The splines, render, physics, and audio plugins
+    // only add their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
+    acacia_spline::engine::install_splines(&mut app.world);
     #[cfg(all(
         feature = "editor-package-acacia-rendering",
         not(feature = "editor-package-acacia-rendering3d")
@@ -289,7 +290,8 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "UICanvas" => "acacia-ui",
         // `RenderLayers`, `Tags`, `Disabled`, `NodeRole`, `Spline2D`,
         // `Spline3D`, `Zone2D`, and `Zone3D` are the authoring components owned
-        // by the always-enabled core package (`NodePlugin` / `acacia-zone`).
+        // by the always-enabled core package (`NodePlugin`, `acacia-spline`,
+        // `acacia-zone`).
         // Naming them explicitly keeps them out of the silent `_` fallback so
         // the drift guard can treat core as a deliberate attribution here and a
         // bug everywhere else.

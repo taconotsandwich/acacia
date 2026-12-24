@@ -12,9 +12,7 @@ Package: `acacia-core`. Zone: runtime.
   disable transitions and application signals.
 - Exports the core C ABI: script registration, attach, fields, packet exchange and the script harness; nodes, node assets, assets, data
   assets, zones, curves (`ffi::curve::scalar_curve_from_ffi` lends domain `-ffi` crates the C# `Curve<float>` wire
-  decode), splines (stateless over managed points, plus a node's spline component copied out; `ffi::spline` lends
-  domain `-ffi` crates its 2D point wire codec and `read_spline2d`), layers, launch values, debug logging and profiler
-  scopes.
+  decode), layers, launch values, debug logging and profiler scopes. The spline exports are `acacia-spline-ffi`'s.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.
@@ -124,8 +122,8 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 
 - `profiler` (default): links `acacia-profiler`; off, its exports no-op.
 - `authoring`: `authoring` in `acacia-zone`, whose registries keep the profile blocks of unregistered types.
-- `dimension-2d`, `dimension-3d`: the zone exports, the spline component
-  reads, spawn placement and 2D or 3D component probes.
+- `dimension-2d`, `dimension-3d`: the zone exports, spawn placement and
+  2D or 3D component probes.
 - `test-support`: the `test_support` module. `test-fixtures`: the `harness` module and its exports.
 
 ## Testing
@@ -133,7 +131,7 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 - `src/tests/` mirrors the modules, on the `acacia-benchmark-support` counting allocator so a zone
   query buffer test can refuse a capacity; `tests/integration/main.rs` runs
   `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the runners.
-- Curve and spline exports compare against `acacia-curve`. Asset tests register the sole global
+- Curve exports compare against `acacia-curve`. Asset tests register the sole global
   `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
 - Steps: `breadth.acacia-scripting-ffi`, `animation.scheduling.feedback.after-managed` (runs
   `animation_runs_after_managed_callbacks_across_reconciliation`),

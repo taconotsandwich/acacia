@@ -1,7 +1,7 @@
 use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
-use acacia_scripting_ffi::ffi::spline::FfiSplinePoint2D;
+use acacia_spline_ffi::FfiSplinePoint2D;
 
 use crate::access::{mutate, read};
 use crate::types::{FfiShapePointStyle, copy_outline, invalid, point_styles, spline};
@@ -239,7 +239,7 @@ fn point_edit(
 ) -> Result<
     (
         usize,
-        acacia_curve::SplinePoint2D,
+        acacia_spline::SplinePoint2D,
         acacia_terrain::terrain2d::ShapePointStyle,
     ),
     StatusCode,

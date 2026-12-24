@@ -18,7 +18,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
   editor hosts that cannot reach the runtime's exports, so the shape tool
   outlines, hit-tests and splits its spline there.
 - Holds no shape math or gestures: outlines and split styles are
-  `acacia-terrain`'s `Terrain2D`, splines are `acacia-curve`'s `Spline2D`,
+  `acacia-terrain`'s `Terrain2D`, splines are `acacia-spline`'s `Spline2D`,
   and the shape tool is the managed editor's, in
   `dotnet/Acacia/Editor/Terrain2D`.
 
@@ -66,7 +66,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor-protocol` always; `acacia-curve` (`plugin`, `host`);
+- `acacia-editor-protocol` always; `acacia-spline` (`plugin`, `host`);
   `acacia-editor-rs`, `acacia-script-rs`, `thiserror` (`plugin`);
   `acacia-editor`, `acacia-core` (`host`); `acacia-editor-host`,
   `acacia-ecs`, `acacia-render`, `acacia-core` (`world-view`); `acacia-terrain` (`terrain2d`, plus

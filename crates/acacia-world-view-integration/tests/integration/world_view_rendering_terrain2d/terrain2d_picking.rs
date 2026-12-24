@@ -1,12 +1,12 @@
 use acacia_core::AssetId;
 use acacia_core::Rect;
-use acacia_curve::{Spline2D, SplineData, SplinePoint2D};
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_render2d::Sprite;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::terrain2d_picking::loaded;
 use acacia_rendering_editor::viewport::test_support::terrain2d_picking::pick_at;
 use acacia_rendering_editor::viewport::test_support::terrain2d_picking::spawn_terrain_node;
+use acacia_spline::{Spline2D, SplineData, SplinePoint2D};
 use acacia_terrain::terrain2d::ShapeAngleRange;
 use acacia_terrain::terrain2d::ShapeFill;
 use acacia_terrain::terrain2d::ShapePointStyle;
