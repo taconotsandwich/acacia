@@ -77,6 +77,8 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
    it with `acacia_script_host::engine::store_loader_handle`, and
    `current_frame` and `progress` borrow the clip through `AssetHandle::asset`.
    Host-side readers use `engine::animator_current_frame` and `animator_progress`.
+   `Animator2D` implements `CallAccess`: its reads read the animator and its
+   writes write it, which `call_read` or `call_write` grants a script.
 7. The loader refuses mismatched frame and duration counts and any
    duration that is not finite and positive.
 8. The plugin is data-only, with no GPU dependency, so headless and
@@ -112,7 +114,8 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 
 - `src/tests/` mirrors the modules; `src/tests/animator/playback.rs`
   holds the playback contract, and `src/tests/animator/lookup.rs` runs
-  the script calls in a `ScriptHarness` over a served clip, with
+  the script calls in a `ScriptHarness` over a served clip, from declared
+  scripts too (`#[script]` of the `acacia-script-rs` dev-dependency), with
   `native-scripts` on in every test build through the self dev-dependency. `tests/integration/main.rs`
   drives `collect_sprites` through the effective-sprite override.
 - Steps: `breadth.acacia-animation2d`; the sprite `animation.playback.*`

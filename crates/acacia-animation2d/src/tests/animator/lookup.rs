@@ -8,6 +8,8 @@ use super::{forward_animation, loaded_handle};
 use crate::clip::{PlaybackDirection, StoredSpriteAnimationClip};
 use crate::{Animator2D, SpriteAnimationClip, SpriteAnimationClipLoader, SpritePlayError, SpriteReplacement};
 
+mod declared;
+
 #[test]
 fn of_finds_the_animator_and_writes_through_to_it() {
     let mut harness = ScriptHarness::new();
