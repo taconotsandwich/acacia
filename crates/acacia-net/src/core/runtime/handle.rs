@@ -219,6 +219,13 @@ impl NetRuntimeHandle {
         (raw != 0).then_some(ConnectionId(raw))
     }
 
+    /// The driver's state while it closes the transport of a link that ended:
+    /// the identity is gone and the session still runs.
+    #[cfg(test)]
+    pub(crate) fn clear_authoritative_client_id_for_test(&self) {
+        self.inner.authoritative_client_id.store(0, Ordering::Release);
+    }
+
     /// Attach a real per-`T` inbox shared queue so the runtime can push
     /// decoded `NetIncoming<T>` into it. Called by the plugin builder.
     pub(crate) fn attach_inbox<T: NetMessage>(&self, queue: Arc<Mutex<std::collections::VecDeque<NetIncoming<T>>>>) {
