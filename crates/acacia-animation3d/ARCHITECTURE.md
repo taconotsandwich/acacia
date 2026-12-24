@@ -37,11 +37,10 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Key types
 
-- `AnimationGraph`: a compiled graph: `GraphNode`s in evaluation order, each
-  writing its own `u8` slot of a `PoseArena`, so a graph holds at most 255
-  nodes, plus the `ParameterLayout`, the per-entity state size and per-node
-  debug metadata. Scripts name its parameters through it (`float`, `bool`,
-  `int`, `trigger`, `vector3`) as typed handles and never build a graph.
+- `AnimationGraph`: a compiled graph: `GraphNode`s in evaluation order, each writing its own `u8` slot of a `PoseArena`,
+  so a graph holds at most 255 nodes, plus the `ParameterLayout`, the per-entity state size and per-node debug metadata.
+  Scripts name its parameters through it (`float`, `bool`, `int`, `trigger`, `vector3`) as typed handles and never
+  build a graph.
 - `Animator3D`: the per-entity controller: a `GraphInstance`, parameters set and read through those handles, active
   and outgoing montages, the `PlaybackTable` of play results, tags, update mode, LOD mode and level.
 - `AnimationSnapshot`: an entity's rollback snapshot around an `AnimatorState`. `AnimationCheckpoints` stores the
