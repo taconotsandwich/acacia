@@ -63,7 +63,11 @@ The device admits a voice into the `VoicePool` and, for a streamed clip,
 asks `StreamDriver::open` for a stream. The driver queues a prepared
 request; the worker thread (or `pump` on wasm32) gives each open stream
 one decode quantum per round, rotating which goes first, and writes PCM
-into its producer. On the render thread the mixer reads the consumer,
+into its producer. After a round that decodes nothing the worker waits
+2 ms while a stream is open and 100 ms while none is; a request wakes
+it at once. Each round also drains the reclaim queue, which frees
+reclaimed objects while no renderer runs. On the render thread the
+mixer reads the consumer,
 runs time stretch, granular or oscillator sources, applies modulators
 and sends, and meters the result into the `VoiceMonitor`.
 
@@ -113,8 +117,9 @@ and sends, and meters the result into the `VoiceMonitor`.
 
 - Unit tests in `src/tests/`, attached with `#[path]`: drift meters and
   options; streams (diagnostics, resize, restart and set memory, bursts,
-  codec profiles, reconfiguration, the worker storage split, manual-clock
-  refill on the reading thread, replay snapshots), and voices (pool,
+  codec profiles, reconfiguration, the worker storage split, the worker's
+  two waits, manual-clock refill on the reading thread, replay
+  snapshots), and voices (pool,
   scoring, groups, granular density, pan and memory, modulation sources,
   validation and blocks, oscillator phase and band-limited tables,
   monitors, timeline slices and dropped markers, delivery batches, time
