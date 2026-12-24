@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_artifacts::Artifacts;
+use acacia_ecs::Component;
 use acacia_image::ImageFormat;
 use acacia_material::PbrMaterial;
 
@@ -9,12 +10,45 @@ fn material_artifact(source: &str) -> Vec<u8> {
 }
 
 fn world_with_material_renderer(material_id: AssetId) -> World {
+    let renderer = MeshRenderer::default().with_material(MaterialId(material_id));
+    world_with("MeshRenderer", renderer, true)
+}
+
+/// A world with a `MaterialStore` and one entity that carries `renderer`.
+fn world_with<R: Component>(name: &'static str, renderer: R, active: bool) -> World {
     let mut world = World::new();
-    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<R>(name);
     world.insert_resource(MaterialStore::new());
     let entity = world.spawn();
-    world.add_component(entity, MeshRenderer::default().with_material(MaterialId(material_id)));
+    world.add_component(entity, renderer);
+    world.set_active(entity, active);
     world
+}
+
+fn billboard(material_id: AssetId) -> BillboardRenderer {
+    BillboardRenderer::default().with_material(MaterialId(material_id))
+}
+
+fn decal(material_id: AssetId) -> Decal {
+    Decal::default().with_material(material_id)
+}
+
+/// `renderer` alone hydrates the PBR material it names, active and inactive.
+fn assert_hydrates_its_material<R: Component>(name: &'static str, renderer: fn(AssetId) -> R) {
+    for active in [true, false] {
+        let material_id = AssetId::new();
+        let texture_id = AssetId::new();
+        let material_bytes = pbr_material_with_albedo(texture_id);
+        let texture_bytes = atex_1x1([10, 20, 30, 255]);
+        let mut world = world_with(name, renderer(material_id), active);
+        let loaded = hydrate_material_assets(
+            &mut world,
+            &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+            &Artifacts::new(|id| (id == texture_id).then(|| texture_bytes.clone())),
+        );
+        assert_eq!(loaded, 1, "{name}, active: {active}");
+        assert!(base_texture_loaded(&world, material_id), "{name}, active: {active}");
+    }
 }
 
 fn pbr_material_with_albedo(texture_id: AssetId) -> Vec<u8> {
@@ -100,6 +134,38 @@ fn hydrates_albedo_texture_from_baked_cache() {
     let image = textures.base.asset.unwrap().get().unwrap();
     assert_eq!((image.width(), image.height()), (1, 1));
     assert_eq!(acacia_image::engine::texture_data(&image), vec![10, 20, 30, 255]);
+}
+
+#[test]
+fn a_billboard_hydrates_its_material() {
+    assert_hydrates_its_material("BillboardRenderer", billboard);
+}
+
+#[test]
+fn a_decal_hydrates_its_material() {
+    assert_hydrates_its_material("Decal", decal);
+}
+
+#[test]
+fn a_decal_hydrates_no_project_material_and_reports_none() {
+    let material_id = AssetId::new();
+    let material_bytes = material_artifact("type = \"acacia.material.materialinstance\"\n");
+    let mut world = world_with("Decal", decal(material_id), true);
+    let materials = Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone()));
+    let textures = Artifacts::new(|_| panic!("a decal draws no project material"));
+    assert_eq!(hydrate_material_assets(&mut world, &materials, &textures), 0);
+    assert!(materials.undecodable().is_empty());
+    let store = world.get_resource::<MaterialStore>().unwrap();
+    assert!(!store.contains(MaterialId(material_id)));
+}
+
+#[test]
+fn a_decal_that_names_no_asset_reports_nothing() {
+    let mut world = world_with("Decal", Decal::default(), true);
+    let materials = Artifacts::new(|_| None);
+    let textures = Artifacts::new(|_| panic!("a decal without a material reads no texture"));
+    assert_eq!(hydrate_material_assets(&mut world, &materials, &textures), 0);
+    assert!(materials.undecodable().is_empty());
 }
 
 #[test]

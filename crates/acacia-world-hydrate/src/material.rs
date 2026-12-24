@@ -10,7 +10,7 @@ use acacia_material::{
     UnlitMaterial,
 };
 use acacia_render::material::MaterialInstance;
-use acacia_render3d::components::{MaterialId, MeshRenderer};
+use acacia_render3d::{BillboardRenderer, Decal, MaterialId, MeshRenderer};
 
 #[derive(Default)]
 struct DirectHydratedMaterialIds {
@@ -27,6 +27,10 @@ impl Resource for DirectHydratedMaterialIds {}
 /// `MaterialStore` and every referenced material is skipped each frame. This
 /// loads compiled material artifacts directly into the store, routing by the
 /// `type = "..."` header so draw-list collection picks the right pass.
+///
+/// It loads what mesh and billboard renderers and decals name, inactive ones
+/// too. A default decal names a random id, which `materials` reads nothing
+/// for, and draws a plain surface.
 ///
 /// `materials` reads the exact imported artifact for a material id. Materials
 /// already present in the store are left untouched.
@@ -49,16 +53,13 @@ pub fn hydrate_material_assets(
     };
 
     let mut pending = Vec::new();
-    world.for_each_instance::<MeshRenderer>(IncludeInactive, |entity, renderer| {
-        let id = renderer.material().0;
-        if id != AssetId::NIL {
-            pending.push((entity, id));
-        }
-    });
+    world.for_each_instance::<MeshRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().0));
+    world.for_each_instance::<BillboardRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().0));
+    world.for_each_instance::<Decal>(IncludeInactive, |_, decal| pending.push(decal.material()));
 
     let mut loaded = 0;
-    for (_entity, asset_id) in pending {
-        if already_loaded(world, asset_id) {
+    for asset_id in pending {
+        if asset_id == AssetId::NIL || already_loaded(world, asset_id) {
             continue;
         }
         let Some(bytes) = materials.read(asset_id) else {
