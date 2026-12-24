@@ -8,6 +8,8 @@ pub(super) mod command_status;
 mod execute;
 #[path = "bench/fixtures.rs"]
 mod fixtures;
+#[path = "bench/functions.rs"]
+mod functions;
 #[path = "bench/metrics.rs"]
 mod metrics;
 #[path = "bench/options.rs"]
@@ -29,9 +31,9 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         print_help();
         return Ok(false);
     }
-    if !["list", "check", "build", "run", "show", "compare"].contains(&action) {
+    if !["list", "check", "build", "run", "show", "functions", "compare"].contains(&action) {
         return Err(format!(
-            "unknown benchmark command '{action}'; expected list, check, build, run, show or compare"
+            "unknown benchmark command '{action}'; expected list, check, build, run, show, functions or compare"
         ));
     }
     let gate_value = match env::var("ACACIA_BENCH_GATE") {
@@ -55,6 +57,13 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
             println!("{set}: {} cases", selection.case_count());
         }
         println!("benchmark registry is valid");
+        return Ok(false);
+    }
+    if action == "functions" {
+        let home = storage::namespace::Namespace::open(&storage::home()?, &root, action)?.directory;
+        for line in functions::lines(&home, &options.set)? {
+            println!("{line}");
+        }
         return Ok(false);
     }
     let selection = registry.select(&options.set).map_err(|error| error.to_string())?;
@@ -121,6 +130,8 @@ fn print_help() {
     println!("  run [SET|TARGET]      Prepare current inputs, measure repeats, save the latest run");
     println!("                       and print each case's median, extremes and repeat count.");
     println!("  show [SET|TARGET]     Print the saved values of this worktree's latest run again.");
+    println!("  functions CASE        Print the functions the instructions of CASE's latest run are in,");
+    println!("                       and those that moved when it ran beside a baseline.");
     println!("  compare [SET|TARGET]  Compare the latest current-source run with a named baseline;");
     println!("                       each verdict shows the baseline and current medians and the change.");
     println!("  help                 Show this help; COMMAND --help shows the same reference.");

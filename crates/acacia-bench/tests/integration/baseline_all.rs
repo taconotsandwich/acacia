@@ -121,6 +121,13 @@ capabilities=["absent-host"]
     let text = String::from_utf8_lossy(&shown.stdout);
     assert!(text.contains("RESULT ") && text.contains(&counted), "{text}");
     assert!(!text.contains("MEASURE"), "{text}");
+    let uncounted = invoke(root, home, &["functions", counter_case]);
+    expected(&uncounted, 1);
+    let text = String::from_utf8_lossy(&uncounted.stderr);
+    assert!(
+        text.contains(&format!("{counter_case} has no Callgrind output")),
+        "{text}"
+    );
     let unmeasured = invoke(root, home, &["show", "smoke"]);
     expected(&unmeasured, 1);
     let text = String::from_utf8_lossy(&unmeasured.stderr);

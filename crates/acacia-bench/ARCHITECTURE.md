@@ -24,12 +24,13 @@ Package: none. Zone: dev.
 | Module | Responsibility |
 |---|---|
 | `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `RegistryError`, `TargetValidationError`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`, `CargoRegistryError`), `Cases` (`CasesError`), `Metric` (`MetricError`) and `MetricTable` |
-| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run`, `show` and `compare` commands and help |
+| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run`, `show`, `functions` and `compare` commands and help |
 | `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/registry/rust_discovery.rs`, `src/bench/registry/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
 | `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/prepare/profile.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; engine-profile scoping; capability probes |
 | `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate |
 | `src/bench/quiet.rs`, `src/bench/metrics.rs`, `src/bench/provenance.rs` | Host quiet qualification; metric parsing; the source digest and tool environment of a run |
 | `src/bench/storage.rs`, `src/bench/storage/` | Namespaces per worktree, latest runs, baselines and their promotion, retained programs, retention |
+| `src/bench/functions.rs` | The instructions each function of a counted case holds, read from the Callgrind output its run keeps |
 | `src/bench/command_status.rs`, `src/bench/options.rs` | The status file a CI caller asks for; command-line options |
 
 ## Key types
@@ -51,6 +52,13 @@ manifests of removed targets; `build` prepares inputs, and `run` also
 measures the requested repeats, saves the latest run and prints a `VALUE`
 line per sample: its median, extremes and repeat count. `show` prints the
 saved latest run of the worktree again without building or measuring.
+`functions` takes a case, finds the newest latest run that measured it and
+sums the Callgrind output of its first repeat per function, each charged
+its own instructions and never its calls; a run made with `--baseline`
+also kept the baseline program's output, and the functions that differ
+most are named first. Cargo benches keep their symbol names
+(`[profile.bench]` in the root manifest); a program without them is
+listed by address.
 `compare` reads the latest current-source run against a named baseline,
 ends each verdict with the reference and current medians and the change
 between them and, with `--set-baseline` and a reason, promotes its
@@ -105,7 +113,7 @@ conclusive samples.
 
 - `src/tests/`: registry, cases and metrics, options, discovery,
   preparation and cache, runner, quiet, storage and baselines, command
-  status.
+  status, Callgrind function costs.
 - `tests/integration/`: command help, `--engine-profile` scoping and
   cross-profile baseline refusal, separate processes sharing inputs
   without pruning an active namespace, and the `all` set against
@@ -118,6 +126,6 @@ conclusive samples.
 ## Entry points
 
 - The `acacia-bench` binary behind `just bench`: `list`, `check`,
-  `build`, `run`, `show`, `compare`.
+  `build`, `run`, `show`, `functions`, `compare`.
 - Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`,
   `registry::BENCHMARK_MANIFEST_SCHEMA`.
