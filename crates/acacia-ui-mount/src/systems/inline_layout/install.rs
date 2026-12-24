@@ -107,7 +107,7 @@ pub(super) fn install_contexts(world: &mut World, state: &mut MountedUIInstance,
     };
     let mut text_states = world.component_view_mut::<UITextState>();
     for (node, shape, key) in shape_writes {
-        if let Some(text_state) = text_states.get_mut(node) {
+        if let Some(mut text_state) = text_states.get_mut(node) {
             text_state.shaped = Some(shape);
             text_state.measure_key = Some(key);
             text_state.atlas_key = None;

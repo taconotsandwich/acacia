@@ -537,7 +537,7 @@ pub(crate) fn build_canvas_state_from_parsed(
     {
         let mut layouts = world.component_view_mut::<UILayoutState>();
         for (entity, taffy_id) in taffy_ids {
-            if let Some(layout) = layouts.get_mut(entity) {
+            if let Some(mut layout) = layouts.get_mut(entity) {
                 layout.taffy_node = Some(taffy_id);
             }
         }

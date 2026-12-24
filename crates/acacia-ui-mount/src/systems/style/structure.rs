@@ -94,7 +94,7 @@ fn mark_children_style_dirty(
         let is_contents = styles
             .get(child)
             .is_some_and(|s| s.computed.display == Display::Contents);
-        if let Some(layout) = layouts.get_mut(child) {
+        if let Some(mut layout) = layouts.get_mut(child) {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }
         if through_contents && is_contents {

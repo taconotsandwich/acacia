@@ -1,5 +1,7 @@
 use super::*;
 use crate::column::{BoxedSource, ComponentSource, TypedSource};
+use crate::query::fetch::RowMark;
+use crate::query::mark_on_write::MutRef;
 
 impl World {
     // ------------------------------------------------------------------
@@ -392,8 +394,8 @@ impl World {
     }
 
     /// Borrow exclusive typed slices for `T` across every archetype, enabling
-    /// `&T` and change-tracked `&mut T` lookups by `Entity` disjointly from
-    /// other component types and resources.
+    /// `&T` lookups and lookups that mark a row changed on its first write, by
+    /// `Entity`, disjointly from other component types and resources.
     pub fn component_view_mut<T: 'static>(&self) -> ComponentViewMut<'_, T> {
         let tables = self
             .archetypes
@@ -442,19 +444,23 @@ impl<'w, T: 'static> ComponentViewMut<'w, T> {
         self.tables.get(archetype_id.0 as usize)?.as_deref()?.get(row)
     }
 
+    /// The entity's `T`, marked changed on its first write.
     #[inline]
-    pub fn get_mut(&mut self, entity: Entity) -> Option<&mut T> {
+    pub fn get_mut(&mut self, entity: Entity) -> Option<MutRef<'_, T>> {
         let (archetype_id, row) = self.world.entity_location(entity)?;
-        let slice = self.tables.get_mut(archetype_id.0 as usize)?.as_deref_mut()?;
-        if row >= slice.len() {
-            return None;
-        }
-        let cursor = self.world.next_change_cursor();
-        self.world
+        let value = self
+            .tables
+            .get_mut(archetype_id.0 as usize)?
+            .as_deref_mut()?
+            .get_mut(row)?;
+        let change_trackers = self
+            .world
             .archetypes
             .get(archetype_id)
-            .mark_changed(self.type_id, row, cursor);
-        slice.get_mut(row)
+            .change_trackers(self.type_id)
+            .expect("component change tracker must exist");
+        let mark = RowMark::new(change_trackers, row, self.world.next_change_cursor());
+        Some(MutRef::new(value, mark))
     }
 
     #[inline]

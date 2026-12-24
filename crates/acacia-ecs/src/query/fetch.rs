@@ -146,7 +146,15 @@ pub(crate) struct RowMark<'q> {
     write_cursor: ChangeCursor,
 }
 
-impl RowMark<'_> {
+impl<'q> RowMark<'q> {
+    pub(crate) fn new(change_trackers: &'q ComponentChangeTrackers, row: usize, write_cursor: ChangeCursor) -> Self {
+        Self {
+            change_trackers,
+            row,
+            write_cursor,
+        }
+    }
+
     pub(super) fn mark(self) {
         self.change_trackers.mark_changed(self.row, self.write_cursor);
     }
@@ -166,12 +174,7 @@ impl<'q, T> WriteFetch<'q, T> {
             .expect("query row is outside its component slice");
         self.values = tail;
         self.next_row = row + 1;
-        let mark = RowMark {
-            change_trackers: self.change_trackers,
-            row,
-            write_cursor: self.write_cursor,
-        };
-        (value, mark)
+        (value, RowMark::new(self.change_trackers, row, self.write_cursor))
     }
 }
 

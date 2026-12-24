@@ -122,7 +122,7 @@ pub fn restore(
         {
             let mut layouts = world.component_view_mut::<UILayoutState>();
             for idx in subtree {
-                if let Some(layout) = layouts.get_mut(idx) {
+                if let Some(mut layout) = layouts.get_mut(idx) {
                     layout.mark(DirtyFlags::PAINT_DIRTY);
                 }
             }
