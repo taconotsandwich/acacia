@@ -9,7 +9,7 @@ use crate::pose::{OBSERVE_TAG, PLAY_MONTAGE, PLAY_STATE, QUEUE_STATE};
 use crate::sprite::{OBSERVE_FRAME, PLAY_SPRITE_CLIP};
 
 fn catalog() -> BehaviorTaskCatalog {
-    BehaviorTaskCatalog::absent().with_native_tasks(&crate::task_types())
+    BehaviorTaskCatalog::absent().with_native_tasks(&crate::task_types(|_| true))
 }
 
 fn task(catalog: &BehaviorTaskCatalog, id: &str) -> TaskCatalogEntry {
@@ -33,7 +33,7 @@ fn every_task_type_is_listed_in_the_animation_category() {
     let catalog = catalog();
 
     assert!(catalog.problems().is_empty(), "{:?}", catalog.problems());
-    assert_eq!(catalog.tasks().len(), crate::task_types().len());
+    assert_eq!(catalog.tasks().len(), crate::task_types(|_| true).len());
     for entry in catalog.tasks() {
         assert_eq!(entry.category.as_deref(), Some("Animation"), "{}", entry.id);
         assert!(entry.tooltip.is_some(), "{}", entry.id);

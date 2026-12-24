@@ -141,7 +141,7 @@ fn native_task_types() -> Vec<NativeTaskType> {
         |reader| reader.identifier("Target"),
         |target| Aim { target: *target },
     );
-    let mut task_types = acacia_behavior_animation::task_types();
+    let mut task_types = acacia_behavior_animation::task_types(|_| true);
     task_types.push(aim.expect("the aim type declares"));
     task_types
 }

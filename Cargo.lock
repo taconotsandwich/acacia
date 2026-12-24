@@ -1310,10 +1310,12 @@ dependencies = [
  "acacia-graph-editor",
  "acacia-inspection",
  "acacia-paths",
+ "acacia-project",
  "acacia-script-rs",
  "base64 0.23.1",
  "linkme",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "uuid",
 ]

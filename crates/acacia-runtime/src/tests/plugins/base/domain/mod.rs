@@ -5,28 +5,74 @@ use acacia_net::ReplicationStatus;
 
 use super::*;
 
-#[cfg(all(feature = "acacia-behavior", feature = "acacia-animation2d"))]
-#[test]
-fn the_behavior_package_registers_the_animation_tasks_of_the_build() {
+/// The animation tasks in the world of a project that enables `packages`.
+#[cfg(all(
+    feature = "acacia-behavior",
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d"
+))]
+fn registered_animation_tasks(packages: &[&str]) -> Vec<String> {
     let mut app = App::new();
     let config = RuntimeConfig {
-        engine_packages: vec!["acacia-behavior".to_string()],
+        engine_packages: packages.iter().map(|package| (*package).to_string()).collect(),
         ..RuntimeConfig::default()
     };
 
     add_domain_plugins(&mut app, &config);
 
-    let task_types = acacia_behavior_animation::task_types();
-    assert!(!task_types.is_empty());
     let set = app
         .world
         .get_resource_mut::<acacia_behavior::engine::NativeTaskSet>()
         .expect("the behavior package inserts the task set");
-    for task_type in task_types {
-        let id = task_type.id().to_string();
-        assert!(set.register(task_type).is_err(), "'{id}' was not registered");
-    }
+    let registered = acacia_behavior_animation::task_types(|_| true)
+        .into_iter()
+        .map(|task_type| (task_type.id().to_string(), set.register(task_type)))
+        .filter(|(_, registration)| registration.is_err())
+        .map(|(id, _)| id)
+        .collect();
     app.shutdown().expect("behavior package shutdown");
+    registered
+}
+
+#[cfg(all(
+    feature = "acacia-behavior",
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d"
+))]
+#[test]
+fn a_world_has_the_animation_tasks_of_the_packages_its_project_enables() {
+    let shared = ["acacia.animation.stop-playback", "acacia.animation.wait-for-playback"];
+    let sprite = [
+        "acacia.animation2d.observe-finished",
+        "acacia.animation2d.observe-frame",
+        "acacia.animation2d.play-sprite-clip",
+    ];
+    let pose = [
+        "acacia.animation3d.observe-montage-slot",
+        "acacia.animation3d.observe-tag",
+        "acacia.animation3d.play-montage",
+        "acacia.animation3d.play-state",
+        "acacia.animation3d.queue-state",
+        "acacia.animation3d.set-bool",
+        "acacia.animation3d.set-int",
+        "acacia.animation3d.set-float",
+        "acacia.animation3d.set-vector3",
+        "acacia.animation3d.fire-trigger",
+    ];
+
+    assert_eq!(registered_animation_tasks(&["acacia-behavior"]), Vec::<String>::new());
+    assert_eq!(
+        registered_animation_tasks(&["acacia-behavior", "acacia-animation2d"]),
+        [&shared[..], &sprite].concat()
+    );
+    assert_eq!(
+        registered_animation_tasks(&["acacia-behavior", "acacia-animation3d"]),
+        [&shared[..], &pose].concat()
+    );
+    assert_eq!(
+        registered_animation_tasks(&["acacia-behavior", "acacia-animation2d", "acacia-animation3d"]),
+        [&shared[..], &sprite, &pose].concat()
+    );
 }
 
 #[cfg(feature = "acacia-networking")]

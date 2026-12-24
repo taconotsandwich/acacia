@@ -13,8 +13,8 @@ Package: `acacia-behavior`. Zone: tooling.
   nothing to the `EditorRegistry`.
 - Links the behavior inspection provider into the editor, and with
   `runtime` links `acacia-editor-runtime`, the play backend that serves it.
-- Lists the engine's animation tasks in the Behavior Graph palette beside
-  the project's own.
+- Lists the animation tasks of the open project's engine packages in the
+  Behavior Graph palette beside the project's own.
 - Holds the `BehaviorGraph` schema provider, `BehaviorInspector` window and
   `GraphLiveAdapter` registration in `GRAPH_LIVE_ADAPTERS` behind the
   `graph` feature, reusing `inspector_lines` and `live` from
@@ -44,9 +44,13 @@ Package: `acacia-behavior`. Zone: tooling.
 2. Inspection only reaches a brain through `InspectionTransport` in an
    active play session; a request naming another session is refused as
    `StaleSession`.
-3. `BehaviorGraph` rereads the project's task catalog on every call and adds
-   the native task types of `acacia-behavior-animation` to it, so the engine
-   tasks are offered with no built project too.
+3. `BehaviorGraph` rereads the project's task catalog and its manifest on
+   every call. `acacia_behavior_animation::task_types` picks the engine
+   tasks from the packages the manifest enables, as it does for the world
+   the game runs, so the palette and the graph check match the game before
+   its scripts are built too. With no project open every engine task is
+   offered. A manifest that cannot be read is reported as
+   `behavior.project_manifest_broken`, and no task is refused for it.
 4. `BehaviorInspection` reads only through editor routes, so the panel, a
    piped session and a test get the same answers; a row read at an older
    revision moves nothing.
@@ -57,10 +61,10 @@ Package: `acacia-behavior`. Zone: tooling.
   features); `runtime` adds `acacia-editor-runtime`; `graph` adds
   `acacia-behavior/graph-authoring`, `acacia-behavior-animation`
   (`graph-authoring`), `acacia-binary` (`typed-payload-encoding`),
-  `acacia-editor-rs` (`graph`), `acacia-graph`,
-  `acacia-graph-editor` (`inspector`), `acacia-inspection`, `acacia-paths`,
-  `acacia-script-rs`, `base64`, `linkme`, `serde_json`, `thiserror`,
-  `uuid`, and `acacia-editor-build` to build.
+  `acacia-editor-rs` (`graph`), `acacia-graph`, `acacia-graph-editor`
+  (`inspector`), `acacia-inspection`, `acacia-paths`, `acacia-project` (the
+  packages of the open project), `acacia-script-rs`, `base64`, `linkme`,
+  `serde_json`, `thiserror`, `uuid`, and `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`editor-package-acacia-behavior`, with
   `graph` enabled by `acacia-graph`).
 
@@ -74,8 +78,9 @@ Package: `acacia-behavior`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/behavior.rs` (needs `graph` and an animation feature): the
-  schema offers the engine tasks with no project open.
+- `src/tests/behavior.rs` (needs `graph`, `animation2d` and
+  `animation3d`): the engine tasks the schema offers and the graph check
+  accepts, by the packages of the open project and with none open.
 - `src/tests/behavior_inspector.rs` and `src/graph_live.rs` (need `graph`):
   the Behavior Inspector model, routes, and live-state adapter mapping.
 - `tests/integration/main.rs` (needs `runtime`): the image links the

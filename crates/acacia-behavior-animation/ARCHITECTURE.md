@@ -15,6 +15,8 @@ Package: `acacia-behavior`. Zone: runtime.
   behavior runtime runs them; no host language implements them.
 - Declares each type's configuration fields, which a graph's saved
   configuration is checked against when it binds.
+- Decides which engine package owns which task type, for the world a game
+  runs and for the editor alike.
 - With `graph-authoring`, gives each type its palette name, category,
   tooltip, choice enum types, choice sources and claims.
 
@@ -22,7 +24,7 @@ Package: `acacia-behavior`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `lib` | `task_types` and `BehaviorAnimationPlugin` |
+| `lib` | `TASK_GROUPS`, `task_types` and `BehaviorAnimationPlugin` |
 | `playback` | Target resolution, failure logging, keyed playbacks, `PlaybackRun` (an owned playback from claim to release), and the `stop-playback` and `wait-for-playback` tasks |
 | `sprite` | `observe-finished`, `observe-frame` and `play-sprite-clip` on `Animator2D` |
 | `pose` | `observe-montage-slot`, `observe-tag`, `play-montage`, `play-state` and `queue-state` on `Animator3D` |
@@ -31,6 +33,8 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Key types
 
+- `TASK_GROUPS`: the task types in groups, each with the engine packages
+  that own it.
 - One `NativeTask` per task id, and its configuration, decoded once per
   graph binding.
 - `TaskFailure`: why a task failed, logged with the task id.
@@ -40,8 +44,8 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Flow
 
-1. `BehaviorAnimationPlugin` registers `task_types()` into the world's
-   `NativeTaskSet`.
+1. `BehaviorAnimationPlugin` registers the task types of the packages the
+   project enables into the world's `NativeTaskSet`.
 2. A graph binds; each typed node of one of these ids gets its decoded
    configuration.
 3. A task's first tick resolves its target: 0 is the brain's owner, any
@@ -69,7 +73,12 @@ Package: `acacia-behavior`. Zone: runtime.
    a live one without the animator is `MissingAnimator`.
 5. Keyed playbacks live in a `BTreeMap` in the brain's native task state,
    so a key outlives a graph swap.
-6. Saved graphs hold the ids, the field names and the choice names, so
+6. A project has the sprite tasks with `acacia-animation2d`, the pose and
+   parameter tasks with `acacia-animation3d`, and the shared tasks with
+   either. The features say what a build can offer, `TASK_GROUPS` what a
+   project gets of it: an editor has every package compiled in, and offers
+   only what the open project's game has.
+7. Saved graphs hold the ids, the field names and the choice names, so
    each of them is part of the saved format. The enum types of choice
    fields are `acacia.animation.<Type>`, `acacia.animation2d.<Type>` and
    `acacia.animation3d.<Type>`.
@@ -96,9 +105,9 @@ Package: `acacia-behavior`. Zone: runtime.
 
 - `src/tests/`: graphs of task nodes, bound against the types the plugin
   registers, run on an app with the animation runtimes, writes deferred
-  and applied as a script host does. `binding` covers ids and refused
-  configurations, `playback`, `sprite`, `pose` and `parameter` each
-  task's behaviour, and `catalog` the palette listing.
+  and applied as a script host does. `binding` covers ids, the packages
+  that own them and refused configurations, `playback`, `sprite`, `pose`
+  and `parameter` each task's behaviour, and `catalog` the palette listing.
 - Steps: `breadth.acacia-behavior-animation`;
   `animation.scheduling.feedback.managed-observes`,
   `animation.identity.stale-completion.managed-key`,
@@ -110,7 +119,7 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Entry points
 
-- `task_types()`: every task type of the build, which the editor's
-  behavior catalog lists.
-- `BehaviorAnimationPlugin`, added after `BehaviorPlugin` by
-  `acacia-runtime`.
+- `task_types(has_package)`: the task types of a project, which the
+  editor's behavior catalog lists.
+- `BehaviorAnimationPlugin::new(has_package)`, added after `BehaviorPlugin`
+  by `acacia-runtime`.

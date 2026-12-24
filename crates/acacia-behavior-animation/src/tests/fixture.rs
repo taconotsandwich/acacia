@@ -133,7 +133,7 @@ impl Scene {
         #[cfg(feature = "animation3d")]
         app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
         app.add_plugin(BehaviorPlugin);
-        app.add_plugin(BehaviorAnimationPlugin);
+        app.add_plugin(BehaviorAnimationPlugin::new(|_| true));
         app.world.register_component::<KeyLog>("KeyLog");
         app.world
             .resource_mut::<NativeTaskSet>()

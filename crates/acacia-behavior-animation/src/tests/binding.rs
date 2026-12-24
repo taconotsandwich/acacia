@@ -16,26 +16,40 @@ use crate::pose::{OBSERVE_MONTAGE_SLOT, OBSERVE_TAG, PLAY_MONTAGE, PLAY_STATE, Q
 #[cfg(feature = "animation2d")]
 use crate::sprite::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP};
 
+const SHARED: [&str; 2] = [STOP_PLAYBACK, WAIT_FOR_PLAYBACK];
+#[cfg(feature = "animation2d")]
+const SPRITE: [&str; 3] = [OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP];
+#[cfg(feature = "animation3d")]
+const POSE: [&str; 10] = [
+    OBSERVE_MONTAGE_SLOT,
+    OBSERVE_TAG,
+    PLAY_MONTAGE,
+    PLAY_STATE,
+    QUEUE_STATE,
+    SET_BOOL,
+    SET_INT,
+    SET_FLOAT,
+    SET_VECTOR3,
+    FIRE_TRIGGER,
+];
+
 /// The ids of every task type this build has, in the order `task_types`
 /// lists them.
 fn ids() -> Vec<&'static str> {
-    let mut ids = vec![STOP_PLAYBACK, WAIT_FOR_PLAYBACK];
+    let ids = SHARED.to_vec();
     #[cfg(feature = "animation2d")]
-    ids.extend([OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP]);
+    let ids = [ids, SPRITE.to_vec()].concat();
     #[cfg(feature = "animation3d")]
-    ids.extend([
-        OBSERVE_MONTAGE_SLOT,
-        OBSERVE_TAG,
-        PLAY_MONTAGE,
-        PLAY_STATE,
-        QUEUE_STATE,
-        SET_BOOL,
-        SET_INT,
-        SET_FLOAT,
-        SET_VECTOR3,
-        FIRE_TRIGGER,
-    ]);
+    let ids = [ids, POSE.to_vec()].concat();
     ids
+}
+
+/// The ids of the task types of a project that enables `packages`.
+fn ids_with(packages: &[&str]) -> Vec<String> {
+    crate::task_types(|package| packages.contains(&package))
+        .iter()
+        .map(|task_type| task_type.id().to_string())
+        .collect()
 }
 
 /// The binding error of a graph that is the one task `task`.
@@ -51,7 +65,7 @@ fn refused(detail: &str) -> String {
 #[test]
 fn the_shared_task_ids_are_stable() {
     assert_eq!(
-        [STOP_PLAYBACK, WAIT_FOR_PLAYBACK],
+        SHARED,
         ["acacia.animation.stop-playback", "acacia.animation.wait-for-playback"]
     );
 }
@@ -60,7 +74,7 @@ fn the_shared_task_ids_are_stable() {
 #[test]
 fn the_sprite_task_ids_are_stable() {
     assert_eq!(
-        [OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP],
+        SPRITE,
         [
             "acacia.animation2d.observe-finished",
             "acacia.animation2d.observe-frame",
@@ -73,18 +87,7 @@ fn the_sprite_task_ids_are_stable() {
 #[test]
 fn the_pose_task_ids_are_stable() {
     assert_eq!(
-        [
-            OBSERVE_MONTAGE_SLOT,
-            OBSERVE_TAG,
-            PLAY_MONTAGE,
-            PLAY_STATE,
-            QUEUE_STATE,
-            SET_BOOL,
-            SET_INT,
-            SET_FLOAT,
-            SET_VECTOR3,
-            FIRE_TRIGGER,
-        ],
+        POSE,
         [
             "acacia.animation3d.observe-montage-slot",
             "acacia.animation3d.observe-tag",
@@ -101,12 +104,25 @@ fn the_pose_task_ids_are_stable() {
 }
 
 #[test]
-fn the_plugin_registers_every_task_type_of_the_build() {
-    let listed: Vec<String> = crate::task_types()
-        .iter()
-        .map(|task_type| task_type.id().to_string())
-        .collect();
-    assert_eq!(listed, ids());
+fn a_project_without_an_animation_package_has_no_task_type() {
+    assert_eq!(ids_with(&["acacia-behavior"]), Vec::<String>::new());
+}
+
+#[cfg(feature = "animation2d")]
+#[test]
+fn the_2d_animation_package_owns_the_shared_and_the_sprite_tasks() {
+    assert_eq!(ids_with(&["acacia-animation2d"]), [&SHARED[..], &SPRITE].concat());
+}
+
+#[cfg(feature = "animation3d")]
+#[test]
+fn the_3d_animation_package_owns_the_shared_and_the_pose_tasks() {
+    assert_eq!(ids_with(&["acacia-animation3d"]), [&SHARED[..], &POSE].concat());
+}
+
+#[test]
+fn the_plugin_registers_every_task_type_of_the_enabled_packages() {
+    assert_eq!(ids_with(&["acacia-animation2d", "acacia-animation3d"]), ids());
 
     let scene = Scene::new();
     for id in ids() {
@@ -120,7 +136,7 @@ fn the_plugin_registers_every_task_type_of_the_build() {
 fn the_plugin_added_before_the_behavior_plugin_registers_nothing() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(BehaviorAnimationPlugin);
+    app.add_plugin(BehaviorAnimationPlugin::new(|_| true));
     app.add_plugin(BehaviorPlugin);
 
     let root: Node = Task::new(STOP_PLAYBACK).with("Playback", Value::Id(1)).into();
