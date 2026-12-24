@@ -65,7 +65,9 @@ Package: `acacia-editor`. Zone: tooling.
   gives the game the launch values and unloaded components it had. It holds a lease on the project's
   Play image while the child runs it, so publishing newer images never
   prunes it. It runs the program of the game's role, which a reload compares
-  and starts again.
+  and starts again. A child that is lost during its game stays to answer how
+  it was lost; what the host sets for the view from then on is for the next
+  child, and a frame or a bake starts a new one.
 
 `PlayInput::KeyText` carries a press and its text together across IPC.
 

@@ -477,6 +477,12 @@ impl LineChannel {
         self.stderr.as_ref().map(StderrReader::take).unwrap_or_default()
     }
 
+    /// Whether a request can still be sent. Once the channel keeps a failure,
+    /// every call answers with that.
+    pub fn takes_requests(&self) -> bool {
+        self.failure.is_none()
+    }
+
     /// Whether the channel is over and its child with it.
     pub fn has_ended(&self) -> bool {
         self.cleanup.is_some()

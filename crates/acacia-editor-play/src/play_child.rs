@@ -74,10 +74,18 @@ impl PlayChild {
         self.child.as_mut().ok_or(PlayError::NotActive)
     }
 
-    /// Whether the child is a server whose game is over. Only a client's
-    /// program draws a picture, and the one a bake uses is a client's too.
-    fn is_spent_server(&self) -> bool {
-        self.role.is_server() && !self.is_active()
+    /// The child, unless it is lost. A lost one stays until its game is ended
+    /// or the next one starts, and answers every call with how it was lost;
+    /// what the host sets for its view meanwhile is for the next child.
+    fn listening_child(&mut self) -> Option<&mut IpcPlayBackend> {
+        self.child.as_mut().filter(|child| child.takes_requests())
+    }
+
+    /// Whether the child can draw no picture and bake nothing for the host: it
+    /// is lost, or it is a server whose game is over. Only a client's program
+    /// draws a picture, and the one a bake uses is a client's too.
+    fn is_spent(&self) -> bool {
+        self.child.as_ref().is_some_and(|child| !child.takes_requests()) || self.role.is_server() && !self.is_active()
     }
 
     /// Start the project's program for `role` in the place of the child there
@@ -157,7 +165,7 @@ impl PlayChild {
 impl PlayModeBackend for PlayChild {
     fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
         self.viewport = Some(viewport);
-        if let Some(child) = &mut self.child {
+        if let Some(child) = self.listening_child() {
             child.set_viewport(viewport)?;
         }
         Ok(())
@@ -260,9 +268,12 @@ impl PlayModeBackend for PlayChild {
         let canonical = project_root
             .canonicalize()
             .map_err(|error| PlayError::backend(error.to_string()))?;
-        if self.project_root.as_ref() != Some(&canonical) || self.is_spent_server() {
-            // The child draws the host's picture, whatever game ran before it.
+        if self.project_root.as_ref() != Some(&canonical) || self.is_spent() {
+            // The child draws the host's picture, whatever game ran before it
+            // and wherever that one showed its frames.
             self.headless = false;
+            self.present = None;
+            self.frame_slots = None;
             self.start_project(project_root, RuntimeRole::Client)?;
         }
         self.proxy_mut()?
@@ -275,7 +286,7 @@ impl PlayModeBackend for PlayChild {
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
-        if self.is_spent_server() {
+        if self.is_spent() {
             self.stop_previous_child();
         }
         if self.child.is_none() {
@@ -324,7 +335,7 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
-        if let Some(child) = &mut self.child {
+        if let Some(child) = self.listening_child() {
             child.set_present(present.clone())?;
         }
         self.present = Some(present);
@@ -332,7 +343,7 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
-        if let Some(child) = &mut self.child {
+        if let Some(child) = self.listening_child() {
             child.share_frame_slots(clone_slots(&slots)?)?;
         }
         self.frame_slots = Some(slots);

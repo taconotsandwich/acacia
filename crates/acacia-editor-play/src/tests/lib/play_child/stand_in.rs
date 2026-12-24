@@ -14,7 +14,7 @@ use acacia_project::{
 };
 use acacia_scripting_core::ScriptReloadMode;
 
-use super::{publish_image, scratch_project};
+use super::{publish_image, rejected_frame_slots, scratch_project};
 use crate::ipc::{self, Request, RequestEnvelope, Response};
 use crate::ipc_backend::CHILD_PATH_VAR;
 use crate::{
@@ -548,6 +548,102 @@ fn a_game_whose_program_plays_the_other_role_does_not_run() {
     assert!(matches!(backend.step(1), Err(PlayError::NotActive)));
 }
 
+/// Where a game shows its frames, in the ring file `name`.
+fn shown_in(name: &str, generation: u64) -> PresentTarget {
+    PresentTarget {
+        ring_path: Path::new("/frames").join(name),
+        descriptor: FrameDescriptor::new(generation, 64, 32).expect("valid frame descriptor"),
+        scale: 1.0,
+    }
+}
+
+/// A backend whose client died under a step, which leaves the dead child and
+/// the ring of its game.
+fn backend_of_a_dead_client(project: &StandIn) -> PlayChild {
+    let client = project.publish("first");
+    client.die_at("Step");
+    let mut backend = PlayChild::new();
+    backend.set_present(shown_in("first.ring", 1)).expect("no child yet");
+    enter(&mut backend, &project.root()).expect("the client's image must enter");
+    backend.step(1).expect_err("a child that dies must fail the step");
+    backend
+}
+
+#[test]
+fn the_start_after_a_game_died_has_the_view_set_since() {
+    let project = StandIn::new();
+    let mut backend = backend_of_a_dead_client(&project);
+    let next = project.publish("next");
+    let size = PlayViewport {
+        width: 640,
+        height: 360,
+        ..PlayViewport::default()
+    };
+
+    backend.set_viewport(size).expect("the size is for the next child");
+    backend
+        .set_present(shown_in("next.ring", 2))
+        .expect("the ring is for the next child");
+    enter(&mut backend, &project.root()).expect("the next image must enter");
+
+    let mut sizes = Vec::new();
+    let mut rings = Vec::new();
+    for request in next.requests() {
+        match request {
+            Request::SetViewport { viewport } => sizes.push(viewport),
+            Request::SetPresent { present } => rings.push(present.ring_path),
+            _ => {}
+        }
+    }
+    assert_eq!(sizes, [size]);
+    assert_eq!(rings, [Path::new("/frames/next.ring")]);
+}
+
+#[test]
+fn frame_slots_shared_after_a_game_died_are_for_the_next_child() {
+    let project = StandIn::new();
+    let mut backend = backend_of_a_dead_client(&project);
+
+    backend
+        .share_frame_slots(rejected_frame_slots(2))
+        .expect("a dead child must not refuse the slots of the next one");
+
+    let error =
+        enter(&mut backend, &project.root()).expect_err("the next child is sent the slots, which are one too many");
+    assert!(matches!(error, PlayError::FramesNotShared(_)), "{error:?}");
+}
+
+#[test]
+fn a_lost_child_says_how_it_was_lost_after_its_view_was_set() {
+    let project = StandIn::new();
+    let mut backend = backend_of_a_dead_client(&project);
+
+    backend
+        .set_viewport(PlayViewport::default())
+        .expect("the size is for the next child");
+
+    let error = backend.poll(None).expect_err("a dead child has no progress");
+    assert!(error.to_string().contains("exited with status 9"), "{error}");
+}
+
+#[test]
+fn a_preview_after_a_client_died_is_drawn_by_a_new_child_without_the_ring() {
+    let project = StandIn::new();
+    let mut backend = backend_of_a_dead_client(&project);
+    let next = project.publish("next");
+    next.answer("RenderFrame", &Response::RenderFrame(Err(PlayError::NotActive)));
+    backend
+        .set_viewport(PlayViewport::default())
+        .expect("the size is for the next child");
+
+    let error = backend
+        .render_frame(&minimal_world(), &project.root(), 64, 32, Path::new("/frames/one.png"))
+        .expect_err("a scripted refusal");
+
+    assert!(matches!(error, PlayError::NotActive), "{error:?}");
+    assert_eq!(next.told_of_the_game_view(), [true, false]);
+}
+
 /// A backend whose server died under a step, which leaves the dead child.
 fn backend_of_a_dead_server(project: &StandIn) -> PlayChild {
     let server = project.publish_as(RuntimeRole::Server, "server");
@@ -575,16 +671,18 @@ fn a_preview_after_a_server_died_is_drawn_by_the_client() {
 }
 
 #[test]
-fn a_bake_after_a_server_died_runs_in_the_prebuilt_child() {
+fn a_bake_after_a_game_died_runs_in_the_prebuilt_child() {
     assert!(
         std::env::var_os(CHILD_PATH_VAR).is_some(),
         "{CHILD_PATH_VAR} must be set to the compiled acacia-play-child binary"
     );
-    let project = StandIn::new();
-    let mut backend = backend_of_a_dead_server(&project);
+    for backend_of_a_dead_game in [backend_of_a_dead_client, backend_of_a_dead_server] {
+        let project = StandIn::new();
+        let mut backend = backend_of_a_dead_game(&project);
 
-    let bake = backend.bake_nav_mesh(&[], &[], &NavBakeParams::default());
+        let bake = backend.bake_nav_mesh(&[], &[], &NavBakeParams::default());
 
-    let answer = format!("{bake:?}");
-    assert!(!answer.contains("exited with status"), "{answer}");
+        let answer = format!("{bake:?}");
+        assert!(!answer.contains("exited with status"), "{answer}");
+    }
 }

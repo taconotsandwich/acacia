@@ -175,6 +175,12 @@ impl IpcPlayBackend {
         self.channel.borrow().child_id()
     }
 
+    /// Whether the child can still be asked something. One that is lost
+    /// answers every call with how it was lost.
+    pub(crate) fn takes_requests(&self) -> bool {
+        self.channel.borrow().takes_requests()
+    }
+
     /// Retire the child and report the status it exited with.
     ///
     /// Dropping the backend does exactly this and discards the status; a caller
