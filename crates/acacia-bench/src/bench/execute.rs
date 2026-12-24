@@ -7,6 +7,14 @@ use acacia_bench::registry::Runner;
 use serde_json::Value;
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
+/// The address space the .NET garbage collector reserves under Valgrind:
+/// 32 GiB, in the hexadecimal form the runtime reads.
+///
+/// By default the collector reserves twice the machine's memory, which
+/// Valgrind cannot always hand out; the runtime then fails to start. A fixed
+/// range starts on every machine and is the same reservation on each.
+const MANAGED_HEAP_RANGE: &str = "0x800000000";
+
 #[derive(Default)]
 pub(super) struct Batch {
     pub samples: Vec<Sample>,
@@ -140,6 +148,7 @@ fn callgrind(target: &BenchmarkTarget, raw: &Path, executable: &Path) -> Command
         // mapping. Valgrind only checks file-backed code for self-modification
         // with --smc-check=all; without it a run can execute stale code.
         command.arg("--smc-check=all");
+        command.env("DOTNET_GCRegionRange", MANAGED_HEAP_RANGE);
     }
     command
         .arg(format!("--callgrind-out-file={}/callgrind.%p", raw.display()))
