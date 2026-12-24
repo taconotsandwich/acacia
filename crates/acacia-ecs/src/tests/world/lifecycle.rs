@@ -152,16 +152,15 @@ fn despawn_no_hooks_for_empty_archetype() {
     );
 }
 
-// -- snapshot resource cloning tests --
+// -- resources and snapshots --
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
 struct GameConfig {
     difficulty: u32,
     name: String,
 }
 impl Resource for GameConfig {}
 
-// Non-Clone resource to verify snapshot skips it.
 struct GpuDevice {
     _handle: u64,
 }
@@ -176,13 +175,12 @@ fn snapshot_skips_all_resources() {
     let mut world = world_with_components();
     world.register_component::<SnapshotLate>("SnapshotLate");
     world.insert_resource(GpuDevice { _handle: 99 });
-    world.insert_resource_cloneable(GameConfig {
+    world.insert_resource(GameConfig {
         difficulty: 3,
         name: "hard".to_string(),
     });
 
     let mut snap = world.snapshot();
-    // Snapshot should not clone any resources, even cloneable ones.
     assert!(snap.get_resource::<GpuDevice>().is_none());
     assert!(snap.get_resource::<GameConfig>().is_none());
 

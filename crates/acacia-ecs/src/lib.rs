@@ -95,7 +95,10 @@ pub use schedule::{
     take_frame_timings,
 };
 pub use system::param::{ActiveQuery, AllQuery, EventReader, EventWriter, Query, Res, ResMut};
-pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
+pub use system::{
+    Condition, FunctionSystem, IntoCondition, IntoSystem, System, SystemParam, component_changed, resource_changed,
+    resource_exists,
+};
 pub mod layers;
 pub use layers::{CollisionFilter, RenderLayers};
 pub use tags::{Name, TagError, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};

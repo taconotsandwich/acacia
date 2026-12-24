@@ -45,8 +45,4 @@ impl<T> BorrowCell<T> {
     pub(crate) fn into_inner(self) -> T {
         self.value.into_inner()
     }
-
-    pub(crate) fn name(&self) -> &'static str {
-        self.name
-    }
 }

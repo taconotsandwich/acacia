@@ -15,9 +15,9 @@ Package: `acacia-core`. Zone: runtime.
 - Owns queries (`Query`, `ActiveQuery`, `AllQuery`, `QueryState`, the
   `With`, `Without`, `Added` and `Changed` filters) and change reading
   (`ChangeReader`, `ChangeCursor`).
-- Owns systems (`System`, `SystemParam`, `FunctionSystem`, `IntoSystem`),
-  commands (`Commands`, `CommandQueue`, `Bundle`) and double-buffered
-  events (`Events`, `EventQueue`).
+- Owns systems (`System`, `SystemParam`, `FunctionSystem`, `IntoSystem`) and their
+  run conditions (`Condition`, `IntoCondition`), commands (`Commands`, `CommandQueue`,
+  `Bundle`) and double-buffered events (`Events`, `EventQueue`).
 - Owns `Schedule`, `Phase`, `SystemSet`, `FixedTimestep`, `ReadyExecutor` (`ReadyRoute`,
   `maximum_frontier_width`) and phase executors, plus per-frame system timings with `profiler`.
 - Owns `Parent` and `Children`, `Disabled`, `Tags` and `TagRegistry`, `Name`, `CollisionFilter` and
@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `archetype` | `ArchetypeTable` and `Archetypes`; row `transfer`, `occupancy`, per-row `activity` bits, `clone` |
 | `column` | Typed and byte columns, `ComponentSlot`, `ComponentSlotMut`, `SplitBorrow` |
 | `query` | `WorldQuery`, `Access`, filters, iteration, `QueryState`, activity policies in `src/query/policy.rs` |
-| `system` | `System`, `FunctionSystem`, the parameters `Query`, `Res`, `ResMut`, `EventReader`, `EventWriter` |
+| `system` | `System`, `FunctionSystem`, the parameters `Query`, `Res`, `ResMut`, `EventReader`, `EventWriter`; `condition` with `resource_changed`, `component_changed`, `resource_exists` |
 | `schedule` | `Schedule`, phases, sets, the dependency graph, `run_frame`, panic cleanup; `ReadyExecutor` (`src/schedule/ready.rs`) and `src/schedule/executor/` with sequential and `parallel` runners |
 | `world_access` | `WorldAccess`, `ComponentRow`, `ComponentRowMut`, split borrows of one entity |
 | `command`, `event`, `resource`, `change_detection`, `dynamic` | Deferred commands, events, resources, change stamps, runtime-typed components |
@@ -57,9 +57,9 @@ Package: `acacia-core`. Zone: runtime.
   when `into_inner` hands out the plain reference.
 - `Res`, `ResMut`: a system's resources. `ResMut`, `resource_scope` and `World::resource_mut` mark a
   resource changed as `MutRef` does a row, on its first write. `is_changed`: since the last run.
-- `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems. Systems run on any worker or,
-  through `add_schedule_thread_system`, on the schedule thread; `add_exclusive_system` takes the
-  whole world.
+- `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems. Systems run on any worker or, through
+  `add_schedule_thread_system`, on the schedule thread; `add_exclusive_system` takes the whole world. A declared
+  system with `run_if` is skipped while a condition does not hold, and then sees the changes since its last run.
 - `ReadyExecutor`: retained DAG scheduler with `ReadyRoute::Caller` and `ReadyRoute::Worker` lanes
   and reused per-run scratch storage.
 - `FixedTimestep`: fixed step (`DEFAULT_FIXED_DELTA_SECS`), iteration cap,

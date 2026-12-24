@@ -1,4 +1,4 @@
-use acacia_ecs::{Event, Phase, Resource, system::param::ResMut};
+use acacia_ecs::{Event, IntoSystemConfig, Phase, Res, Resource, system::param::ResMut};
 
 use super::*;
 use crate::plugin::{Plugin, PluginGroup};
@@ -43,6 +43,25 @@ fn add_system_and_update() {
     app.update();
 
     assert_eq!(app.world.resource::<Counter>().value, 1);
+}
+
+#[test]
+fn a_configured_system_runs_under_its_condition() {
+    fn increment(mut counter: ResMut<Counter>) {
+        counter.value += 1;
+    }
+
+    let mut app = App::new();
+    app.add_resource(Counter { value: 0 });
+    app.add_system_config(
+        Phase::Update,
+        increment.run_if(|counter: Res<Counter>| counter.value < 2),
+    );
+    for _ in 0..4 {
+        app.update();
+    }
+
+    assert_eq!(app.world.resource::<Counter>().value, 2);
 }
 
 #[test]

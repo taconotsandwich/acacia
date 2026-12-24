@@ -3,14 +3,13 @@ use acacia_benchmark_support::allocations_during;
 use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 
-#[derive(Clone)]
 struct Counter(u32);
 impl Resource for Counter {}
 
 #[test]
-fn scoped_resource_preserves_allocation_and_clone_metadata() {
+fn a_scoped_resource_keeps_its_allocation() {
     let mut world = World::new();
-    world.insert_resource_cloneable(Counter(0));
+    world.insert_resource(Counter(0));
     let address = {
         let resource = world.resource::<Counter>();
         core::ptr::from_ref(&*resource)
@@ -28,7 +27,6 @@ fn scoped_resource_preserves_allocation_and_clone_metadata() {
     assert_eq!(allocations, 0);
     assert_eq!(address, (&*world.resource::<Counter>()) as *const Counter);
     assert_eq!(world.resource::<Counter>().0, 100);
-    assert_eq!(world.resources().clone_cloneable().borrow::<Counter>().unwrap().0, 100);
 }
 
 #[test]
@@ -65,7 +63,6 @@ fn absent_resource_does_not_run_the_scope() {
 
 #[test]
 fn a_scope_that_writes_changes_its_resource_only() {
-    #[derive(Clone)]
     struct Other;
     impl Resource for Other {}
 
