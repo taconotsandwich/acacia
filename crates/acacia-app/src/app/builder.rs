@@ -1,6 +1,6 @@
 use super::App;
 
-use acacia_ecs::{Event, IntoSystem, Phase, Resource, Schedule, World};
+use acacia_ecs::{Event, IntoSystem, Phase, Resource, Schedule, SystemConfig, World};
 
 use crate::frame_demand::FrameDemand;
 use crate::plugin::{Plugin, PluginGroup};
@@ -34,6 +34,13 @@ impl App {
 
     pub fn add_system<Params>(&mut self, phase: Phase, system: impl IntoSystem<Params, System: 'static>) -> &mut Self {
         self.schedule.add_system(phase, system);
+        self
+    }
+
+    /// Add a system with its set and its run conditions, as
+    /// `IntoSystemConfig` gives it.
+    pub fn add_system_config(&mut self, phase: Phase, config: SystemConfig) -> &mut Self {
+        self.schedule.add_system_config(phase, config);
         self
     }
 

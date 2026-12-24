@@ -356,10 +356,11 @@ impl Schedule {
         self
     }
 
-    /// Add a pre-configured system (produced by `.in_set()`) to a phase.
+    /// Add a system with its set and its run conditions, as `.in_set()` and
+    /// `.run_if()` give it, to a phase.
     pub fn add_system_config(&mut self, phase: Phase, config: SystemConfig) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
-        executor.add_system_to_set(config.set_label, config.system);
+        executor.add_system_to_set(config.set_label, config.into_boxed_system());
         self.initialized = false;
         self
     }

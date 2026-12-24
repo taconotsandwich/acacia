@@ -232,6 +232,16 @@ impl Access {
         false
     }
 
+    /// Whether nothing is written, entities and tables among it.
+    pub(crate) fn only_reads(&self) -> bool {
+        self.component_writes.is_empty()
+            && self.resource_writes.is_empty()
+            && self.event_writes.is_empty()
+            && self.logical_writes.is_empty()
+            && !self.entity_allocator_write
+            && !self.world_structural_allocation_write
+    }
+
     /// Merge another `Access` into this one, combining all reads and writes.
     pub fn merge(&mut self, other: &Access) {
         self.component_reads.extend(&other.component_reads);
