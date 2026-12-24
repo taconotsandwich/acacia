@@ -172,7 +172,10 @@ pub fn authoring_components() -> AuthoringComponents {
         acacia_ui::register_ui_canvas_descriptor(registry);
     });
 
-    #[cfg(feature = "acacia-audio")]
+    // Every audio component belongs to a dimension: the sources and listeners
+    // to theirs, the rooms to the zones of either. Without a 2D or 3D package,
+    // the audio package registers none.
+    #[cfg(all(feature = "acacia-audio", any(feature = "dimension-2d", feature = "dimension-3d")))]
     register_owned(&mut registry, &mut owners, &["acacia-audio"], |registry| {
         #[cfg(feature = "dimension-3d")]
         {
