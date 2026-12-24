@@ -97,6 +97,15 @@ fn entry_count(world: &World, entity: Entity) -> usize {
         .entries()
         .len()
 }
+/// How many entries `entity` draws over the material it names.
+fn drawn_entry_count(world: &World, entity: Entity) -> usize {
+    let material = engine::world_renderer_material(world, entity).unwrap();
+    let layouts = world.resource::<MaterialBindingLayouts>();
+    let signature = layouts.layout(material).unwrap().signature();
+    MaterialOverridesState::of(&world.get_component::<MaterialOverrides>(entity).unwrap())
+        .drawn_entries(signature)
+        .len()
+}
 fn point_at(world: &mut World, entity: Entity, material: MaterialId) {
     world
         .get_component_mut::<MeshRenderer>(entity)
@@ -452,6 +461,61 @@ fn a_material_change_invalidates_prepared_targets_and_colliding_keys_are_rejecte
         TweenError::InvalidComposition
     );
     assert_eq!(entry_count(&world, malformed), 0);
+}
+
+/// An entity whose set holds `roughness` and one more entry of the material
+/// it drew until this frame, and the roughness of the material it draws.
+fn switched(world: &mut World, authored: bool) -> (Entity, f32) {
+    let (builtin, project) = renderers(world);
+    let (entity, other, material, own) = if authored {
+        (builtin, "metallic", scene::project(), 0.25)
+    } else {
+        (project, "other", scene::builtin(), 0.5)
+    };
+    set_override(world, entity, "roughness", 0.9);
+    set_override(world, entity, other, 0.125);
+    point_at(world, entity, material);
+    (entity, own)
+}
+
+#[test]
+fn a_tween_started_in_the_frame_of_a_material_switch_starts_from_the_new_material() {
+    for authored in [false, true] {
+        let mut world = World::new();
+        let (entity, own) = switched(&mut world, authored);
+        let handle = acacia_tween::engine::clip_play(&scalar(entity, "roughness", 1.), &mut world).unwrap();
+        tick(&mut world, 0.5);
+        assert_eq!(override_float(&world, entity, "roughness"), Some((own + 1.) / 2.));
+        assert_eq!((entry_count(&world, entity), drawn_entry_count(&world, entity)), (1, 1));
+        tick(&mut world, 0.5);
+        assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
+    }
+}
+
+#[test]
+fn a_preview_opened_in_the_frame_of_a_material_switch_restores_the_new_material() {
+    for authored in [false, true] {
+        for seek in [false, true] {
+            let mut world = World::new();
+            let (entity, own) = switched(&mut world, authored);
+            let clip = scalar(entity, "roughness", 1.);
+            {
+                let mut preview = TweenPreview::begin(&mut world, &clip, &TweenBindings::default()).unwrap();
+                if seek {
+                    preview.seek(0.5).unwrap();
+                    assert_eq!(drawn(preview.world(), entity, "roughness"), (own + 1.) / 2.);
+                }
+            }
+            assert_eq!(
+                drawn_entry_count(&world, entity),
+                0,
+                "authored: {authored}, seek: {seek}"
+            );
+            engine::bind_material_overrides(&mut world);
+            assert_eq!(entry_count(&world, entity), 0, "authored: {authored}, seek: {seek}");
+            assert_eq!(drawn(&world, entity, "roughness"), own);
+        }
+    }
 }
 
 #[test]

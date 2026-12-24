@@ -11,9 +11,7 @@ use crate::{TweenError, TweenOutcome, TweenTarget, value_ops};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_render::material::{MaterialLayoutError, MaterialPropertyKind as Kind};
-use acacia_render3d::engine::{
-    self, MaterialBindingLayouts, MaterialOverrideValue, MaterialOverridesState, PropertyCheck,
-};
+use acacia_render3d::engine::{self, MaterialBindingLayouts, MaterialOverrideValue, PropertyCheck};
 use acacia_render3d::{MaterialId, MaterialOverrideError, MaterialOverrides, MaterialPropertyKey};
 use acacia_value::{Value, ValueShape};
 
@@ -118,16 +116,6 @@ impl MaterialTarget {
         Ok((check, material))
     }
 
-    /// Refuse a set that holds an entry of another layout: it belongs to a
-    /// material the renderer drew before.
-    fn require_current(&self, overrides: &MaterialOverrides) -> Result<(), TweenOutcome> {
-        let mut entries = MaterialOverridesState::of(overrides).entries().iter();
-        if entries.any(|entry| entry.signature().is_some_and(|checked| checked != self.signature)) {
-            return Err(TweenOutcome::BindingInvalidated);
-        }
-        Ok(())
-    }
-
     fn value(&self, words: [u32; 4]) -> Result<Value, TweenOutcome> {
         let [x, y, z, w] = words.map(f32::from_bits);
         let value = match self.kind {
@@ -143,7 +131,6 @@ impl MaterialTarget {
         let overrides = world
             .get_component::<MaterialOverrides>(self.entity)
             .ok_or(TweenOutcome::TargetDestroyed)?;
-        self.require_current(&overrides)?;
         let words = match engine::override_value(&overrides, check, self.key, self.kind) {
             Ok(Some(MaterialOverrideValue::Uniform { words, .. })) => words,
             Ok(None) => world
@@ -163,7 +150,6 @@ impl MaterialTarget {
         let overrides = world
             .get_component_mut::<MaterialOverrides>(self.entity)
             .ok_or(TweenOutcome::TargetDestroyed)?;
-        self.require_current(overrides)?;
         if self.restore_override == Some(false) {
             engine::apply_clear(overrides, self.key);
             return Ok(());
