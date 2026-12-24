@@ -318,3 +318,91 @@ fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
         expected
     );
 }
+
+/// A world spawned like `first`, on `first`'s assets, whose body sits where
+/// `first`'s simulation has it, as restoring the rest of the world puts it.
+fn second_world(first: &App, controller: Entity, body: Entity) -> App {
+    let mut second = app(true);
+    assert_eq!(scene(&mut second, BodyType::Dynamic, 1.0), (controller, body));
+    let skeleton = first.world.get::<SkeletonRef>(controller).unwrap().clone();
+    let animator = first.world.get::<Animator3D>(controller).unwrap().clone();
+    second.world.insert(controller, skeleton);
+    second.world.insert(controller, animator);
+    let (translation, rotation) = first.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
+    set_transform(
+        &mut second,
+        body,
+        BoneTransform {
+            translation,
+            rotation,
+            scale: Vec3::splat(2.0),
+        },
+    );
+    second
+}
+
+#[test]
+fn a_snapshot_restored_before_the_first_prepare_brings_the_body_frames_it_was_taken_with() {
+    use acacia_animation3d::systems::AnimationSnapshot;
+    let mut first = app(true);
+    let (controller, body) = scene(&mut first, BodyType::Dynamic, 1.0);
+    tick(&mut first);
+    tick(&mut first);
+    request(&mut first, controller, true, 0.4);
+    tick(&mut first);
+    first
+        .world
+        .resource_mut::<PhysicsWorld3D>()
+        .set_linear_velocity(body, Vec3::X * 5.0);
+    tick(&mut first);
+    first
+        .world
+        .resource_mut::<PhysicsWorld3D>()
+        .set_linear_velocity(body, Vec3::ZERO);
+    let bytes = AnimationSnapshot::capture(&first.world, controller)
+        .unwrap()
+        .to_bytes()
+        .unwrap();
+    let mut second = second_world(&first, controller, body);
+    AnimationSnapshot::from_bytes(&bytes)
+        .unwrap()
+        .restore(&mut second.world)
+        .unwrap();
+    tick(&mut first);
+    tick(&mut second);
+    let (expected, actual) = (bone_world(&first, controller), bone_world(&second, controller));
+    assert!(actual.abs_diff_eq(expected, 1e-4), "bone at {actual}, not {expected}");
+}
+
+#[test]
+fn rolling_back_to_before_the_first_prepare_takes_the_same_placements_again() {
+    use acacia_animation3d::systems::AnimationSnapshot;
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    let mut spawned = AnimationSnapshot::capture(&app.world, controller).unwrap();
+    tick(&mut app);
+    tick(&mut app);
+    request(&mut app, controller, true, 0.0);
+    tick(&mut app);
+    push(&mut app, body);
+    tick(&mut app);
+    // The rest of the world goes back first: the body where it was spawned,
+    // at rest.
+    set_transform(
+        &mut app,
+        body,
+        BoneTransform {
+            translation: Vec3::new(3.0, 3.0, 0.0),
+            rotation: Quat::from_rotation_z(0.4),
+            scale: Vec3::splat(2.0),
+        },
+    );
+    let physics = app.world.resource_mut::<PhysicsWorld3D>();
+    physics.set_linear_velocity(body, Vec3::ZERO);
+    physics.set_angular_velocity(body, Vec3::ZERO);
+    spawned.restore(&mut app.world).unwrap();
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}

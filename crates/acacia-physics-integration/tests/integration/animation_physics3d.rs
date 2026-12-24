@@ -398,6 +398,59 @@ fn a_body_outside_its_controller_follows_its_bone_as_authored_after_the_controll
     assert_on_the_lowered_bone(&app, body);
 }
 
+#[test]
+fn a_dynamic_body_that_moved_while_its_controller_was_inactive_follows_its_bone_as_authored() {
+    let mut app = app(true);
+    // `scene` spawns the body at the root, so it stays active.
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    app.world.set_active(controller, false);
+    let_it_move(&mut app, body);
+    app.world.set_active(controller, true);
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_dynamic_body_that_moved_while_another_row_had_no_transform_follows_its_bone_as_authored() {
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    let late = app.world.spawn();
+    app.world
+        .insert(late, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
+    app.world.insert(
+        controller,
+        RagdollMapping::default().with_recovery_root_bone(1).with_bones(vec![
+            RagdollBoneBinding {
+                bone_index: 1,
+                body,
+                physics_weight: 1.0,
+            },
+            RagdollBoneBinding {
+                bone_index: 0,
+                body: late,
+                physics_weight: 0.0,
+            },
+        ]),
+    );
+    let_it_move(&mut app, body);
+    // On the root bone's rest frame, with its world scale.
+    set_transform(
+        &mut app,
+        late,
+        BoneTransform {
+            translation: Vec3::X * 3.0,
+            scale: Vec3::splat(2.0),
+            ..BoneTransform::IDENTITY
+        },
+    );
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
 mod transitions;
 
 mod activity;

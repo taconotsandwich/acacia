@@ -37,7 +37,7 @@ fn mapping(bones: Vec<RagdollBoneBinding>) -> RagdollMapping {
     let mut mapping = RagdollMapping::default()
         .with_recovery_root_bone(root)
         .with_bones(bones);
-    mapping.set_body_placements(vec![Mat4::IDENTITY; mapping.bones().len()]);
+    mapping.restore_body_placements(vec![Some(Mat4::IDENTITY); mapping.bones().len()]);
     mapping.set_body_offsets(vec![BoneTransform::IDENTITY; mapping.bones().len()]);
     mapping
 }
@@ -101,11 +101,14 @@ fn offsets_worked_out_from_the_rest_pose_round_trip_under_a_transformed_scaled_c
     assert!(!mapping.has_body_placements());
     assert!(!mapping.has_body_offsets());
 
-    let placements = mapping
-        .body_placements(global, |body| (body == bone.body).then_some(placed))
+    mapping
+        .place_bodies(Some(global), |body| (body == bone.body).then_some(placed))
         .unwrap();
-    assert!(placements[0].abs_diff_eq(global.inverse() * placed, 1e-5));
-    mapping.set_body_placements(placements);
+    assert!(
+        mapping.body_placements()[0]
+            .unwrap()
+            .abs_diff_eq(global.inverse() * placed, 1e-5)
+    );
     assert!(mapping.has_body_placements());
     let offsets = mapping.rest_body_offsets(&skeleton).unwrap();
     assert_eq!(offsets.len(), 1);
@@ -134,7 +137,6 @@ fn a_body_needs_its_bones_world_scale_and_a_rigid_placement_for_an_offset() {
     let global = scaled_controller();
     let bone = binding(1, 1.0);
     let rest = global * crate::skinning::compute_model_space_bone(&skeleton, &skeleton.rest_pose, 1);
-    let mut mapping = authored(1, vec![bone]);
     let mut sheared = Mat4::IDENTITY;
     sheared.y_axis.x = 0.5;
     for placed in [
@@ -142,32 +144,60 @@ fn a_body_needs_its_bones_world_scale_and_a_rigid_placement_for_an_offset() {
         rest * Mat4::from_scale(Vec3::new(1.0, 2.0, 1.0)),
         rest * sheared,
     ] {
-        mapping.set_body_placements(mapping.body_placements(global, |_| Some(placed)).unwrap());
+        let mut mapping = authored(1, vec![bone]);
+        mapping.place_bodies(Some(global), |_| Some(placed)).unwrap();
         let derived = mapping.rest_body_offsets(&skeleton);
         assert!(matches!(derived, Err(RagdollError::Offset(1))), "{derived:?}");
     }
-    assert!(matches!(
-        mapping.body_placements(sheared, |_| Some(rest)),
-        Err(RagdollError::Transform(_))
-    ));
+    let mut mapping = authored(1, vec![bone]);
+    for global in [Some(sheared), None] {
+        assert!(matches!(
+            mapping.place_bodies(global, |_| Some(rest)),
+            Err(RagdollError::Transform(_))
+        ));
+        assert_eq!(mapping.body_placements(), [None]);
+    }
 }
 
 #[test]
-fn a_body_without_a_world_transform_places_no_row_of_its_mapping() {
+fn each_row_keeps_the_placement_of_the_first_try_that_finds_its_body() {
     let skeleton = skeleton();
-    let placed = binding(0, 1.0);
-    let unplaced = binding(1, 1.0);
-    let mapping = authored(0, vec![placed, unplaced]);
-    let result = mapping.body_placements(Mat4::IDENTITY, |body| (body == placed.body).then_some(Mat4::IDENTITY));
-    assert!(matches!(result, Err(RagdollError::Body(body)) if body == unplaced.body));
+    let first = binding(0, 1.0);
+    let later = binding(1, 1.0);
+    let mut mapping = authored(0, vec![first, later]);
+    let at = |x: f32| Mat4::from_translation(Vec3::X * x);
+    let result = mapping.place_bodies(Some(Mat4::IDENTITY), |body| (body == first.body).then_some(at(1.0)));
+    assert!(matches!(result, Err(RagdollError::Body(body)) if body == later.body));
+    assert_eq!(mapping.body_placements(), [Some(at(1.0)), None]);
+    assert!(!mapping.has_body_placements());
+    let result = mapping.rest_body_offsets(&skeleton);
+    assert!(matches!(result, Err(RagdollError::Body(body)) if body == later.body));
+
+    mapping.place_bodies(Some(Mat4::IDENTITY), |_| Some(at(2.0))).unwrap();
+    assert_eq!(mapping.body_placements(), [Some(at(1.0)), Some(at(2.0))]);
+    assert!(mapping.has_body_placements());
+
     let mut unassigned = binding(1, 1.0);
     unassigned.body = Entity::PLACEHOLDER;
+    let mut mapping = authored(0, vec![first, unassigned]);
     assert!(matches!(
-        authored(0, vec![placed, unassigned]).body_placements(Mat4::IDENTITY, |_| Some(Mat4::IDENTITY)),
+        mapping.place_bodies(Some(Mat4::IDENTITY), |_| Some(Mat4::IDENTITY)),
         Err(RagdollError::MissingBody(1))
     ));
-    let result = mapping.rest_body_offsets(&skeleton);
-    assert!(matches!(result, Err(RagdollError::Body(body)) if body == placed.body));
+    assert_eq!(mapping.body_placements(), [Some(Mat4::IDENTITY), None]);
+}
+
+#[test]
+fn restored_placements_replace_the_rows_and_drop_the_frames() {
+    let mut mapping = mapping(vec![binding(0, 1.0), binding(1, 1.0)]);
+    assert!(mapping.has_body_offsets());
+    mapping.restore_body_placements(vec![None, Some(Mat4::IDENTITY)]);
+    assert_eq!(mapping.body_placements(), [None, Some(Mat4::IDENTITY)]);
+    assert!(!mapping.has_body_placements());
+    assert!(!mapping.has_body_offsets());
+    mapping.restore_body_placements(Vec::new());
+    assert!(mapping.body_placements().is_empty());
+    assert!(!mapping.has_body_placements());
 }
 
 #[test]

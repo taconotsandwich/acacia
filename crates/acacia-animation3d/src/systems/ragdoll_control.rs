@@ -139,48 +139,44 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     cache.control_reports = reports;
 }
 
-/// Take where the bodies of each mapping not placed yet sit against its
-/// controller, on the first prepare that sees the mapping: before any check
-/// that could hold its plan back, and without its skeleton, so a body
-/// authored Dynamic has not fallen and a moved controller has not left its
-/// bodies behind. A mapping whose controller or any body has no world
-/// transform keeps no placement and is reported; physics builds no body
-/// without one, so the next prepare still finds the body where it was
-/// authored.
+/// Take where the bodies of every mapping, active or not, sit against its
+/// controller, row by row: a row keeps the placement from the first prepare
+/// that finds its body and the controller with a world transform, before
+/// any check that could hold the plan back and without the skeleton, so a
+/// body authored Dynamic has not fallen and a moved controller has not left
+/// its bodies behind. Physics builds no body without a world transform, so
+/// a row still waiting finds its body where it was authored; the plan waits
+/// for every row. An active mapping still waiting is reported, and reads
+/// where the bodies sit now, not where the last propagation left them. An
+/// inactive one is not reported and reads the world transforms as they
+/// stand, so it never makes the prepare propagate.
 fn place_bodies(world: &mut World, reports: &mut HashSet<(Entity, String)>) {
     let mut unplaced = Vec::new();
-    world.query_each::<(Entity, &RagdollMapping), Active, ()>(|(entity, mapping)| {
+    world.query_each::<(Entity, &RagdollMapping), IncludeInactive, ()>(|(activity, (entity, mapping))| {
         if !mapping.has_body_placements() {
-            unplaced.push(entity);
+            unplaced.push((entity, activity));
         }
     });
-    if unplaced.is_empty() {
-        return;
+    if unplaced.iter().any(|(_, activity)| activity.is_active()) {
+        world.propagate_transforms_3d();
     }
-    // Read where the bodies sit now, not where the last propagation left them.
-    world.propagate_transforms_3d();
-    for entity in unplaced {
-        let placements = {
-            let mapping = world.get_component::<RagdollMapping>(entity).unwrap();
+    for (entity, activity) in unplaced {
+        let mut mapping = world.get_component::<RagdollMapping>(entity).unwrap().clone();
+        let placed = mapping.place_bodies(
             world
                 .get_component::<WorldTransform3D>(entity)
-                .ok_or_else(|| RagdollError::Transform("missing controller transform".into()))
-                .and_then(|global| {
-                    mapping.body_placements(global_transform_to_mat4(*global), |body| {
-                        world
-                            .get_component::<WorldTransform3D>(body)
-                            .map(|body| global_transform_to_mat4(*body))
-                    })
-                })
-        };
-        match placements {
-            Ok(placements) => world
-                .get_component_mut::<RagdollMapping>(entity)
-                .unwrap()
-                .set_body_placements(placements),
-            Err(error) => {
-                reports.insert((entity, error.to_string()));
-            }
+                .map(|global| global_transform_to_mat4(*global)),
+            |body| {
+                world
+                    .get_component::<WorldTransform3D>(body)
+                    .map(|body| global_transform_to_mat4(*body))
+            },
+        );
+        *world.get_component_mut::<RagdollMapping>(entity).unwrap() = mapping;
+        if let Err(error) = placed
+            && activity.is_active()
+        {
+            reports.insert((entity, error.to_string()));
         }
     }
 }

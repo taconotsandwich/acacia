@@ -34,10 +34,11 @@ impl acacia_ecs::component::MapEntities for RagdollBoneBinding {
 /// fixed-update Animator3D controller; the engine keeps its runtime state in
 /// the [`RagdollControl`] it adds beside the mapping.
 ///
-/// Each body's frame in its bone's space is not authored: the first prepare
-/// that sees the mapping takes where each body sits against the controller,
-/// and once the skeleton is there that placement against the skeleton's rest
-/// pose gives the frame.
+/// Each body's frame in its bone's space is not authored: row by row, the
+/// first prepare that finds the body and the controller with a world
+/// transform takes where the body sits against the controller, and once
+/// every row has one and the skeleton is there, that placement against the
+/// skeleton's rest pose gives the frame.
 #[derive(Debug, Clone, Default, Component, acacia_node::NodeComponent, serde::Serialize)]
 #[node_component(
     key = "acacia.animation.RagdollMapping",
@@ -52,10 +53,11 @@ pub struct RagdollMapping {
     #[entities]
     bones: Vec<RagdollBoneBinding>,
     /// Row by row, the body's world transform in the controller's space as
-    /// the first prepare found it; empty until then.
+    /// the first prepare that found both found it; empty until a prepare
+    /// tries, `None` in a row still waiting.
     #[node_component(skip, default = Vec::new())]
     #[serde(skip)]
-    controller_from_body: Vec<Mat4>,
+    controller_from_body: Vec<Option<Mat4>>,
     /// Row by row, the body frame in its bone's space; empty until the
     /// skeleton is there.
     #[node_component(skip, default = Vec::new())]
@@ -200,35 +202,48 @@ impl RagdollMapping {
     /// Whether every row has its body's placement against the controller.
     #[cfg(any(feature = "physics", test))]
     pub(crate) fn has_body_placements(&self) -> bool {
-        self.controller_from_body.len() == self.bones.len()
+        self.controller_from_body.len() == self.bones.len() && self.controller_from_body.iter().all(Option::is_some)
     }
 
-    /// Row by row, where `body_world` places each body against the
-    /// controller at `global`; a row whose body has no world transform fails
-    /// the whole set.
+    /// Store, against the controller at `global`, the placement of every row
+    /// not placed yet whose body `body_world` finds, and keep the rows placed
+    /// before. The first row still without a placement is the error.
     #[cfg(any(feature = "physics", test))]
-    pub(crate) fn body_placements(
-        &self,
-        global: Mat4,
+    pub(crate) fn place_bodies(
+        &mut self,
+        global: Option<Mat4>,
         body_world: impl Fn(Entity) -> Option<Mat4>,
-    ) -> Result<Vec<Mat4>, RagdollError> {
+    ) -> Result<(), RagdollError> {
+        self.controller_from_body.resize(self.bones.len(), None);
+        let global = global.ok_or_else(|| RagdollError::Transform("missing controller transform".into()))?;
         decompose(global, "controller")?;
         let controller_from_world = global.inverse();
-        self.bones
-            .iter()
-            .map(|binding| {
-                if binding.body == Entity::PLACEHOLDER {
-                    return Err(RagdollError::MissingBody(binding.bone_index));
-                }
-                let body = body_world(binding.body).ok_or(RagdollError::Body(binding.body))?;
-                Ok(controller_from_world * body)
-            })
-            .collect()
+        let mut unplaced = None;
+        for (binding, placement) in self.bones.iter().zip(&mut self.controller_from_body) {
+            if placement.is_some() {
+                continue;
+            }
+            if binding.body == Entity::PLACEHOLDER {
+                unplaced.get_or_insert(RagdollError::MissingBody(binding.bone_index));
+            } else if let Some(body) = body_world(binding.body) {
+                *placement = Some(controller_from_world * body);
+            } else {
+                unplaced.get_or_insert(RagdollError::Body(binding.body));
+            }
+        }
+        unplaced.map_or(Ok(()), Err)
     }
 
-    #[cfg(any(feature = "physics", test))]
-    pub(crate) fn set_body_placements(&mut self, placements: Vec<Mat4>) {
+    /// Row by row, the placements taken so far, for a rollback snapshot.
+    pub(crate) fn body_placements(&self) -> &[Option<Mat4>] {
+        &self.controller_from_body
+    }
+
+    /// Put back the placements a snapshot holds, rows without one included,
+    /// and drop the frames, which the next prepare works out from them.
+    pub(crate) fn restore_body_placements(&mut self, placements: Vec<Option<Mat4>>) {
         self.controller_from_body = placements;
+        self.body_from_bone.clear();
     }
 
     /// Whether every row has its body frame worked out.
@@ -250,8 +265,10 @@ impl RagdollMapping {
             let placement = self
                 .controller_from_body
                 .get(row)
+                .copied()
+                .flatten()
                 .ok_or(RagdollError::Body(binding.body))?;
-            let offset = decompose(model[binding.bone_index as usize].inverse() * *placement, "body offset")
+            let offset = decompose(model[binding.bone_index as usize].inverse() * placement, "body offset")
                 .ok()
                 .filter(|offset| offset.scale.abs_diff_eq(Vec3::ONE, 1e-3))
                 .ok_or(RagdollError::Offset(binding.bone_index))?;
