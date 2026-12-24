@@ -2190,6 +2190,7 @@
     <Compile Include="UI/UIDrawItem.cs" />
     <Compile Include="UI/UIDrawKind.cs" />
     <Compile Include="UI/UIFocusDirection.cs" />
+    <Compile Include="UI/UIMediaPreferences.cs" />
     <Compile Include="UI/UIScrollAlignment.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
     <Compile Include="UI/UIPropertyId.g.cs" />

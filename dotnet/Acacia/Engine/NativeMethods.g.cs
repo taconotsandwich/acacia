@@ -49411,6 +49411,150 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the text scale UI text is shown at to out_scale.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_media_preferences_get_text_scale")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_media_preferences_get_text_scale_native(IntPtr out_scale);
+
+    internal static StatusCode acacia_ui_media_preferences_get_text_scale(IntPtr out_scale)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_media_preferences_get_text_scale_native(out_scale);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_media_preferences_get_text_scale_native(out_scale);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_media_preferences_get_text_scale", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Show UI text at scale times its initial size until reset; scale must be finite and above zero.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_media_preferences_set_text_scale")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_media_preferences_set_text_scale_native(float scale);
+
+    internal static StatusCode acacia_ui_media_preferences_set_text_scale(float scale)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_media_preferences_set_text_scale_native(scale);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_media_preferences_set_text_scale_native(scale);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_media_preferences_set_text_scale", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Drop the text scale a script set.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_media_preferences_reset_text_scale")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_media_preferences_reset_text_scale_native();
+
+    internal static StatusCode acacia_ui_media_preferences_reset_text_scale()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_media_preferences_reset_text_scale_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_media_preferences_reset_text_scale_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_media_preferences_reset_text_scale", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 to out_reduced while UI motion is reduced, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_media_preferences_get_reduced_motion")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_media_preferences_get_reduced_motion_native(IntPtr out_reduced);
+
+    internal static StatusCode acacia_ui_media_preferences_get_reduced_motion(IntPtr out_reduced)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_media_preferences_get_reduced_motion_native(out_reduced);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_media_preferences_get_reduced_motion_native(out_reduced);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_media_preferences_get_reduced_motion", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Reduce UI motion while reduced is not 0, else not, until reset.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_media_preferences_set_reduced_motion")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_media_preferences_set_reduced_motion_native(byte reduced);
+
+    internal static StatusCode acacia_ui_media_preferences_set_reduced_motion(byte reduced)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_media_preferences_set_reduced_motion_native(reduced);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_media_preferences_set_reduced_motion_native(reduced);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_media_preferences_set_reduced_motion", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Drop the reduced motion a script set.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_media_preferences_reset_reduced_motion")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_media_preferences_reset_reduced_motion_native();
+
+    internal static StatusCode acacia_ui_media_preferences_reset_reduced_motion()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_media_preferences_reset_reduced_motion_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_media_preferences_reset_reduced_motion_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_media_preferences_reset_reduced_motion", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
     /// <summary>Write the token of the surface this UI element presents.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_video_surface_of")]

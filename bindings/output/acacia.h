@@ -5282,6 +5282,12 @@ acacia_status_code acacia_ui_collection_apply_diff(acacia_entity canvas, uint32_
 acacia_status_code acacia_ui_collection_find_item(acacia_entity canvas, acacia_entity view, const uint8_t* key_ptr, int32_t key_len, const uint8_t* local_ptr, int32_t local_len, acacia_entity* out_element);
 acacia_status_code acacia_ui_collection_focus_item(acacia_entity canvas, acacia_entity view, const uint8_t* key_ptr, int32_t key_len, const uint8_t* local_ptr, int32_t local_len, acacia_entity* out_element);
 acacia_status_code acacia_ui_draw_replace(acacia_entity canvas, acacia_entity element, const uint8_t* items_ptr, int32_t items_len, uint8_t* out_changed);
+acacia_status_code acacia_ui_media_preferences_get_text_scale(float* out_scale);
+acacia_status_code acacia_ui_media_preferences_set_text_scale(float scale);
+acacia_status_code acacia_ui_media_preferences_reset_text_scale(void);
+acacia_status_code acacia_ui_media_preferences_get_reduced_motion(uint8_t* out_reduced);
+acacia_status_code acacia_ui_media_preferences_set_reduced_motion(uint8_t reduced);
+acacia_status_code acacia_ui_media_preferences_reset_reduced_motion(void);
 acacia_status_code acacia_video_surface_of(acacia_entity element, uint64_t* out_surface);
 acacia_status_code acacia_video_read_snapshot(uint32_t abi_version, uint64_t surface, acacia_video_snapshot* out_snapshot);
 int32_t acacia_video_snapshot_message(uint8_t* buf, int32_t buf_len);

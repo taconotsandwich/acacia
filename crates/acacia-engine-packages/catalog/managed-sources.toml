@@ -2354,6 +2354,7 @@ files = [
   "UI/UIDrawItem.cs",
   "UI/UIDrawKind.cs",
   "UI/UIFocusDirection.cs",
+  "UI/UIMediaPreferences.cs",
   "UI/UIScrollAlignment.cs",
   "UI/UIWorldPlacement.cs",
   "UI/UIPropertyId.g.cs",

@@ -4028,6 +4028,18 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_element_texture_set();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_toggle_popover();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_media_preferences_get_reduced_motion();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_media_preferences_get_text_scale();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_media_preferences_reset_reduced_motion();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_media_preferences_reset_text_scale();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_media_preferences_set_reduced_motion();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_media_preferences_set_text_scale();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_clear_source();
         #[cfg(feature = "acacia-video")]
@@ -8268,6 +8280,18 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_element_texture_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_toggle_popover as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_media_preferences_get_reduced_motion as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_media_preferences_get_text_scale as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_media_preferences_reset_reduced_motion as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_media_preferences_reset_text_scale as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_media_preferences_set_reduced_motion as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_media_preferences_set_text_scale as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_clear_source as *const () as usize);
     #[cfg(feature = "acacia-video")]

@@ -7,9 +7,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports `UICanvas` (mount and clock), element images, and per-call DOM
-  operations (`Document`, `Element`, classes, inline style, controls,
-  selection, listeners, popups, scroll, bindings, collections, draw lists).
+- Exports `UICanvas` (mount and clock), element images, media
+  preferences, and per-call DOM operations (`Document`, `Element`,
+  classes, inline style, controls, selection, listeners, popups, scroll,
+  bindings, collections, draw lists).
 - Holds no UI logic or cross-thread proxy: each export validates arguments
   and dispatches directly onto the active world's `UIDocumentStore`, or to
   an optional thread-local `UIDomFallback` hook when no world is entered.
@@ -19,6 +20,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `ui/canvas`, `ui/mount`, `ui/render_texture` | `UICanvas`, `UICanvasMount` and element-image exports |
+| `ui/media_preferences` | `acacia_ui_media_preferences_*`: the text scale and reduced motion a script reads, sets and resets on `UIMediaPreferences`, through the script overlay while dispatch is deferred |
 | `ui/document` | `acacia_ui_document_*` queries, root, active element, state resolution, focus navigation |
 | `ui/element`, `ui/element_style` | `acacia_ui_element_*` attributes, text, parent, `classList` and inline `style` |
 | `ui/element_controls`, `ui/element_selection` | Control properties (`hidden`, `enabled`, `value`, `value_as_number`, `checked`, `read_only`, `input_mode`, `expanded`), selection, text ranges, tree expansion and custom states |
