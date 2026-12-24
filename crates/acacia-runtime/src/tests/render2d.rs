@@ -363,6 +363,7 @@ const SCRIPT_HARNESS_EXPORTS: &[&str] = &[
     "acacia_script_harness_late_update",
     "acacia_script_harness_application_signal",
     "acacia_script_harness_destroy",
+    "acacia_script_harness_insert_resource",
 ];
 
 /// A build without `test-fixtures`, as every player is, retains the managed

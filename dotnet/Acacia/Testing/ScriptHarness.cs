@@ -1,5 +1,6 @@
 using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Serialization;
 using Acacia.Shared;
 
 namespace Acacia.Testing;
@@ -49,9 +50,9 @@ public sealed class ScriptHarness : IDisposable
     private ulong _handle;
 
     /// <summary>
-    /// A world wired as a player wires its own, holding no node yet, with the scripts and
-    /// data types of the game this process loaded registered as the engine registers them
-    /// when it loads the game.
+    /// A world built as a game's world is, with every package the engine library enables
+    /// installed and no node yet, and the scripts and data types of the game this process
+    /// loaded registered as the engine registers them when it loads the game.
     /// </summary>
     /// <exception cref="InvalidOperationException">The game's registration failed.</exception>
     public unsafe ScriptHarness()
@@ -81,6 +82,37 @@ public sealed class ScriptHarness : IDisposable
     {
         ThrowIfDisposed();
         return World.CreateNode(NodeDimension.General);
+    }
+
+    /// <summary>
+    /// Replace the settings resource whose settings key is <paramref name="name"/>, such as
+    /// <c>tags</c>, with one read from <paramref name="fields"/>, as a game reads that settings
+    /// file. The resources a test inserts are the settings the world's packages register.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// No package registers <paramref name="name"/>, or its settings refuse <paramref name="fields"/>.
+    /// </exception>
+    public unsafe void InsertResource(string name, IReadOnlyDictionary<string, object> fields)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(fields);
+        ulong handle = Handle;
+        byte[] key = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
+        byte[] table = BinaryValueWriter.EncodeTable(fields);
+        fixed (byte* keyPtr = key)
+        fixed (byte* tablePtr = table)
+        {
+            Finish(
+                NativeMethods.acacia_script_harness_insert_resource(
+                    handle,
+                    (IntPtr)keyPtr,
+                    key.Length,
+                    (IntPtr)tablePtr,
+                    table.Length
+                ),
+                nameof(InsertResource)
+            );
+        }
     }
 
     /// <summary>

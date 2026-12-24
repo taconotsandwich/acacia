@@ -33,6 +33,7 @@ public sealed class ScriptHarnessTests
             "acacia_script_harness_late_update",
             "acacia_script_harness_application_signal",
             "acacia_script_harness_destroy",
+            "acacia_script_harness_insert_resource",
             "acacia_script_register_type",
             "acacia_script_set_lifecycle_descriptor",
             "acacia_script_attach",
@@ -345,6 +346,43 @@ public sealed class ScriptHarnessTests
             AppContext.SetData(setting, null);
             NativeLibraryResolver.UnregisterPluginLibrary("acacia_ffi");
         }
+    }
+
+    [Fact]
+    public void InsertResource_Replaces_The_Settings_Its_Key_Names_As_A_Settings_File_Would()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        Node node = harness.Spawn();
+        Assert.Throws<InvalidOperationException>(() => node.AddTag("Enemy.Boss"));
+
+        harness.InsertResource(
+            "tags",
+            new Dictionary<string, object> { ["tags"] = new object[] { "Enemy", "Enemy.Boss" } }
+        );
+
+        node.AddTag("Enemy.Boss");
+        Assert.True(node.HasTagOrDescendant("Enemy"));
+    }
+
+    [Fact]
+    public void InsertResource_Refuses_A_Key_No_Package_Registers_And_Fields_Its_Settings_Refuse()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+
+        var unknown = Assert.Throws<InvalidOperationException>(() =>
+            harness.InsertResource("no-such-settings", new Dictionary<string, object>())
+        );
+        Assert.Contains("no-such-settings", unknown.Message);
+        var refused = Assert.Throws<InvalidOperationException>(() =>
+            harness.InsertResource("tags", new Dictionary<string, object> { ["tags"] = 3L })
+        );
+        Assert.Contains("InsertResource", refused.Message);
+        harness.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => harness.InsertResource("tags", new Dictionary<string, object>()));
     }
 
     private static void RegisterLifecycleScript(ushort declaredBits) =>

@@ -33,9 +33,9 @@ pub use fixed_arena::{
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use harness::{
     acacia_script_harness_application_signal, acacia_script_harness_destroy, acacia_script_harness_fixed_update,
-    acacia_script_harness_install, acacia_script_harness_late_update, acacia_script_harness_set_delta_time,
+    acacia_script_harness_insert_resource, acacia_script_harness_late_update, acacia_script_harness_set_delta_time,
     acacia_script_harness_set_fixed_delta_time, acacia_script_harness_set_unscaled_delta_time,
-    acacia_script_harness_uninstall, acacia_script_harness_update,
+    acacia_script_harness_uninstall, acacia_script_harness_update, install_script_harness,
 };
 pub use lookup::acacia_script_collect_handles;
 pub use overlay::{acacia_script_overlay_begin, acacia_script_overlay_end};

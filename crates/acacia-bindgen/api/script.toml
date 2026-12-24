@@ -384,3 +384,16 @@ params = [
     { name = "node", type = "Entity" },
 ]
 doc = "Destroy a node of a script harness and its descendants, running OnDisable and OnDestroy on their scripts."
+
+[[functions]]
+name = "acacia_script_harness_insert_resource"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "table", type = "*const u8" },
+    { name = "table_len", type = "i32" },
+]
+doc = "Replace the settings resource a settings key names in a script harness world with one read from a binary value table of its fields."

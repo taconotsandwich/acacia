@@ -1,6 +1,15 @@
+use acacia_script_cs::StatusCode;
+use acacia_script_cs::ffi::script::acacia_script_harness_uninstall;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 
-use crate::test_world::{acacia_test_world_install, acacia_test_world_uninstall};
+use crate::test_world::{acacia_script_harness_install, acacia_test_world_install, acacia_test_world_uninstall};
+
+/// A managed dispatch entry for a harness no script is attached to, which
+/// nothing calls.
+unsafe extern "C" fn dispatch_nothing(_packet: *mut u8, _packet_len: u32) -> u32 {
+    0
+}
 
 #[test]
 fn test_world_uninstall_refuses_handles_other_than_the_pinned_world() {
@@ -65,4 +74,53 @@ fn test_world_leaves_the_tween_capacity_to_the_suite() {
         acacia_scripting_core::ffi::access::write_world(|world| acacia_tween::TweenPlugin::initialize(world, capacity));
     assert!(acacia_test_world_uninstall(handle));
     assert_eq!(initialized, Some(Ok(())));
+}
+
+#[test]
+fn script_harness_world_is_built_as_a_game_world() {
+    // SAFETY: `dispatch_nothing` never unwinds and is callable for the whole process.
+    let handle = unsafe { acacia_script_harness_install(Some(dispatch_nothing)) };
+    assert_ne!(handle, 0, "{}", peek_last_error());
+    let world_plugins = read_world(|world| world.get_resource::<acacia_loader::AssetServer>().is_some());
+    assert_eq!(acacia_script_harness_uninstall(handle), StatusCode::Ok);
+    assert_eq!(world_plugins, Some(true), "the game's world plugins are installed");
+}
+
+#[test]
+fn script_harness_install_refuses_a_missing_dispatcher() {
+    // SAFETY: a null dispatch entry is refused before anything calls it.
+    assert_eq!(unsafe { acacia_script_harness_install(None) }, 0);
+    assert!(
+        peek_last_error().contains("managed dispatch entry"),
+        "{}",
+        peek_last_error()
+    );
+    assert_eq!(read_world(|_| ()), None, "nothing is bound");
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn script_harness_world_installs_the_packages_zone_overrides() {
+    // SAFETY: as in `script_harness_world_is_built_as_a_game_world`.
+    let handle = unsafe { acacia_script_harness_install(Some(dispatch_nothing)) };
+    assert_ne!(handle, 0, "{}", peek_last_error());
+    let registered = read_world(|world| {
+        world
+            .resource::<acacia_zone::ZoneOverrideRegistry>()
+            .register::<acacia_render3d::ExposureOverride>()
+            .is_ok()
+    });
+    assert_eq!(acacia_script_harness_uninstall(handle), StatusCode::Ok);
+    assert_eq!(registered, Some(true));
+}
+
+#[cfg(feature = "acacia-tweening")]
+#[test]
+fn script_harness_world_installs_the_tween_package_as_a_game_does() {
+    // SAFETY: as in `script_harness_world_is_built_as_a_game_world`.
+    let handle = unsafe { acacia_script_harness_install(Some(dispatch_nothing)) };
+    assert_ne!(handle, 0, "{}", peek_last_error());
+    let installed = read_world(|world| world.get_resource::<acacia_tween::Tween>().is_some());
+    assert_eq!(acacia_script_harness_uninstall(handle), StatusCode::Ok);
+    assert_eq!(installed, Some(true));
 }

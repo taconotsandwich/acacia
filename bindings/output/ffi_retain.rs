@@ -3293,6 +3293,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_fixed_update();
         #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
+        fn acacia_script_harness_insert_resource();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_install();
         #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_late_update();
@@ -7582,6 +7584,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_harness_destroy as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_fixed_update as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
+    black_box(acacia_script_harness_insert_resource as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_install as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]

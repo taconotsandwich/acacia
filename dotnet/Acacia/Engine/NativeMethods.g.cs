@@ -40979,6 +40979,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_BROWSER
+    /// <summary>Replace the settings resource a settings key names in a script harness world with one read from a binary value table of its fields.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_harness_insert_resource")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_harness_insert_resource_native(ulong handle, IntPtr name, int name_len, IntPtr table, int table_len);
+
+    internal static StatusCode acacia_script_harness_insert_resource(ulong handle, IntPtr name, int name_len, IntPtr table, int table_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_harness_insert_resource_native(handle, name, name_len, table, table_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_harness_insert_resource_native(handle, name, name_len, table, table_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_harness_insert_resource", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Check that 2D spline points are finite, carry known tangent modes and are few enough.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_spline2d_validate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -1,6 +1,8 @@
 //! The C ABI of the script harness: a managed test installs one harness
 //! world on its thread, attaches scripts to it through
 //! `acacia_script_attach`, and steps their callbacks one pass at a time.
+//! The runtime's install export builds the world, as a game's, and binds it
+//! through [`install_script_harness`].
 //!
 //! Every call names the harness by the handle its install returned, so a
 //! test never steps a world another test installed. A pass that a script
@@ -15,10 +17,14 @@
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
+use acacia_app::App;
+use acacia_app::settings::load_settings_tables;
+use acacia_binary::binary_value::decode_table;
+use acacia_ffi_abi::{slice, utf8};
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use crate::harness::ScriptHarness;
 
@@ -26,38 +32,38 @@ thread_local! {
     static HARNESS: RefCell<Option<(u64, InstalledWorld<ScriptHarness>)>> = const { RefCell::new(None) };
 }
 
-/// Build a harness world whose managed callbacks go to `dispatch_packet`,
-/// bind it as this thread's script world, and return its handle. Returns
-/// zero with the last error set when `dispatch_packet` is null or a world is
-/// already bound on this thread.
+/// Make a harness of `app`, a world with the minimal plugins and
+/// [`ScriptingPlugin`](crate::ScriptingPlugin), whose managed callbacks go to
+/// `dispatch_packet`, bind it as this thread's script world, and return its
+/// handle. Returns zero with the last error set, dropping `app`, when
+/// `dispatch_packet` is null or a world is already bound on this thread.
+///
+/// The runtime's `acacia_script_harness_install` export builds `app` as a
+/// game's world and calls this.
 ///
 /// # Safety
 ///
 /// A non-null `dispatch_packet` must be the managed packet dispatch entry,
 /// callable on this thread until the harness is uninstalled, and must not
 /// unwind.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_script_harness_install(dispatch_packet: Option<ManagedScriptDispatchPacketFn>) -> u64 {
-    acacia_ffi_abi::guard(|| {
-        let Some(dispatch_packet) = dispatch_packet else {
-            set_last_error("the script harness needs the managed dispatch entry");
-            return 0;
-        };
-        let installed = HARNESS.with(|slot| slot.try_borrow().map_or(true, |slot| slot.is_some()));
-        if installed {
-            set_last_error("a script harness is already installed on this thread");
-            return 0;
-        }
-        let harness = Box::new(ScriptHarness::new(dispatch_packet));
-        let handle = std::ptr::from_ref(&*harness) as u64;
-        let Ok(harness) = InstalledWorld::install(harness, ScriptHarness::world) else {
-            set_last_error("script world pointer already set");
-            return 0;
-        };
-        HARNESS.with(|slot| *slot.borrow_mut() = Some((handle, harness)));
-        handle
-    })
+pub unsafe fn install_script_harness(app: App, dispatch_packet: Option<ManagedScriptDispatchPacketFn>) -> u64 {
+    let Some(dispatch_packet) = dispatch_packet else {
+        set_last_error("the script harness needs the managed dispatch entry");
+        return 0;
+    };
+    let installed = HARNESS.with(|slot| slot.try_borrow().map_or(true, |slot| slot.is_some()));
+    if installed {
+        set_last_error("a script harness is already installed on this thread");
+        return 0;
+    }
+    let harness = Box::new(ScriptHarness::new(app, dispatch_packet));
+    let handle = std::ptr::from_ref(&*harness) as u64;
+    let Ok(harness) = InstalledWorld::install(harness, ScriptHarness::world) else {
+        set_last_error("script world pointer already set");
+        return 0;
+    };
+    HARNESS.with(|slot| *slot.borrow_mut() = Some((handle, harness)));
+    handle
 }
 
 /// Unbind and free the harness `handle` names. Returns `InvalidHandle`, and
@@ -162,6 +168,56 @@ pub extern "C" fn acacia_script_harness_application_signal(handle: u64, callback
                 set_last_error(&format!(
                     "callback bit {callback_bit:#06x} names no application callback"
                 ));
+                StatusCode::InvalidArgument
+            }
+        })
+    })
+}
+
+/// Replace the resource the settings key `name` names in the harness world
+/// with one read from `table`, a binary value table of its fields, as a game
+/// reads that settings file: the insertable resources are the settings the
+/// world's packages register. Returns `InvalidArgument` with the last error
+/// set for a key no package registers, a table that does not decode, or
+/// fields its settings refuse.
+///
+/// # Safety
+///
+/// `name` must point to `name_len` readable bytes and `table` to
+/// `table_len`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_script_harness_insert_resource(
+    handle: u64,
+    name: *const u8,
+    name_len: i32,
+    table: *const u8,
+    table_len: i32,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: the caller passes `name` as `name_len` readable bytes.
+        let name = match unsafe { utf8(name, name_len) } {
+            Ok(name) => name.to_owned(),
+            Err(error) => return report("name", error),
+        };
+        // SAFETY: the caller passes `table` as `table_len` readable bytes.
+        let bytes = match unsafe { slice(table, table_len) } {
+            Ok(bytes) => bytes,
+            Err(error) => return report("table", error),
+        };
+        let table = match decode_table(bytes) {
+            Ok(table) => table,
+            Err(error) => {
+                set_last_error(&format!("the fields of '{name}' do not decode: {error}"));
+                return StatusCode::InvalidArgument;
+            }
+        };
+        with_harness(handle, |harness| {
+            let loaded = load_settings_tables(harness.world(), [(name, table)]);
+            if loaded.is_success() {
+                StatusCode::Ok
+            } else {
+                set_last_error(&loaded.summary());
                 StatusCode::InvalidArgument
             }
         })
