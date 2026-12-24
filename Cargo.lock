@@ -3584,6 +3584,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-engine-identity",
  "acacia-inspection",

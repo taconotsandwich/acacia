@@ -2,6 +2,8 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use acacia_core::{Asset, AssetId, Resource};
+#[cfg(feature = "std")]
+use acacia_curve::{CurveKey, FloatCurve};
 
 use crate::error::AssetError;
 
@@ -173,6 +175,39 @@ impl AssetLoader for TextLoader {
 
     fn extensions(&self) -> &[&str] {
         &["txt", "json", "toml", "yaml"]
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Built-in float curve asset
+// ---------------------------------------------------------------------------
+
+/// Loads the baked `.acaciadata` documents whose type is
+/// [`FloatCurve::TYPE_NAME`](acacia_core::Asset::TYPE_NAME) into [`FloatCurve`]s.
+///
+/// The generic `.acaciadata` importer bakes the authored document into the
+/// binary value format unchanged, so the loader reads the authored document
+/// through `acacia_curve::engine`. `AssetLoaderPlugin` registers it, which
+/// needs `std`.
+#[cfg(feature = "std")]
+pub(crate) struct FloatCurveLoader;
+
+#[cfg(feature = "std")]
+impl AssetLoader for FloatCurveLoader {
+    type Asset = FloatCurve;
+
+    fn resident_footprint(&self, asset: &FloatCurve) -> crate::ResidentFootprint {
+        let keys = asset.curve().len() * core::mem::size_of::<CurveKey<f32>>();
+        crate::ResidentFootprint::Measured((core::mem::size_of::<FloatCurve>() + keys) as u64)
+    }
+
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<FloatCurve, AssetError> {
+        let document = acacia_binary::binary_value::decode(bytes).map_err(crate::engine::asset_error_from_binary)?;
+        acacia_curve::engine::read_float_curve(document).map_err(|error| AssetError::Deserialize(error.to_string()))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["acaciadata"]
     }
 }
 

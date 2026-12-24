@@ -843,6 +843,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-engine-identity",
  "acacia-inspection",

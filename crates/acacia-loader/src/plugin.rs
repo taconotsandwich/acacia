@@ -2,7 +2,7 @@ use acacia_app::{FrameDemand, Plugin};
 use acacia_ecs::{Command, Commands, Phase, Res, ResMut, Resource, World};
 
 use crate::eviction::{AssetMemoryConfig, MemoryPressureEvent};
-use crate::loader::{BytesLoader, TextLoader};
+use crate::loader::{BytesLoader, FloatCurveLoader, TextLoader};
 use crate::server::{AssetEvent, AssetServer};
 
 /// Core asset loading plugin. Inserts the `AssetServer` resource and
@@ -49,6 +49,7 @@ impl Plugin for AssetLoaderPlugin {
             server.connect_frame_demand(frame_demand);
             server.register_loader(BytesLoader);
             server.register_loader(TextLoader);
+            server.register_loader(FloatCurveLoader);
         }
         app.add_event::<AssetEvent>();
         app.add_event::<MemoryPressureEvent>();

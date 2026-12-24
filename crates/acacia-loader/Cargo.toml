@@ -13,6 +13,7 @@ std = [
     "acacia-app/std",
     "acacia-asset/std",
     "acacia-binary/std",
+    "acacia-curve/std",
     "serde/std",
     "thiserror/std",
     "uuid/std",
@@ -65,6 +66,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-asset = { path = "../acacia-asset", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-inspection = { path = "../acacia-inspection", optional = true }
 arc-swap = { workspace = true, optional = true }
 dashmap = { workspace = true, optional = true }

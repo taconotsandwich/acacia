@@ -89,3 +89,48 @@ fn asset_loader_is_object_safe_via_associated_type() {
     let loader = TextLoader;
     accepts_loader(&loader);
 }
+
+/// The bytes the `.acaciadata` importer bakes from the authored `text`.
+fn baked(text: &str) -> Vec<u8> {
+    let value: acacia_binary::Value = toml::from_str(text).unwrap();
+    acacia_binary::binary_value::encode(&value).unwrap()
+}
+
+const RAMP: &str = r#"
+type = "acacia.curve.floatcurve"
+schema = 0
+
+[curve]
+post_extrapolation = "Loop"
+keys = [{ time = 0.0, value = 1.0 }, { time = 2.0, value = 5.0 }]
+"#;
+
+#[test]
+fn float_curve_loader_reads_a_baked_document() {
+    let loader = FloatCurveLoader;
+    let asset = loader
+        .load(&baked(RAMP), &mut LoadContext::new(AssetId::new()))
+        .unwrap();
+    assert_eq!(asset.curve().sample(1.0), 3.0);
+    assert_eq!(asset.curve().sample(3.0), 3.0, "the curve repeats past its last key");
+    assert_eq!(loader.extensions(), &["acaciadata"]);
+    let held = core::mem::size_of::<FloatCurve>() + 2 * core::mem::size_of::<CurveKey<f32>>();
+    assert_eq!(
+        loader.resident_footprint(&asset),
+        crate::ResidentFootprint::Measured(held as u64)
+    );
+}
+
+#[test]
+fn float_curve_loader_refuses_what_is_not_a_float_curve() {
+    let loader = FloatCurveLoader;
+    let mut ctx = LoadContext::new(AssetId::new());
+    assert!(matches!(
+        loader.load(b"not a binary value", &mut ctx),
+        Err(AssetError::Deserialize(_))
+    ));
+    match loader.load(&baked(&RAMP.replace("schema = 0", "schema = 1")), &mut ctx) {
+        Err(AssetError::Deserialize(message)) => assert!(message.contains("schema 1"), "{message}"),
+        other => panic!("a later schema loaded: {other:?}"),
+    }
+}
