@@ -92,27 +92,42 @@ fn a_floating_panel_opens_at_its_own_size_below_and_right_of_the_main_window() {
 
     let state = world.resource::<Windows>().get(id).cloned().unwrap();
     assert_eq!(state.title, "Inspector");
-    assert_eq!((state.width, state.height), (520, 620));
+    // 520 by 620 logical pixels, at the main window's scale, which the panel
+    // is taken to have until its own window says otherwise.
+    assert_eq!((state.width, state.height, state.scale_factor), (1040, 1240, 2.0));
     // 72 logical pixels on each axis, at the main window's scale.
     assert_eq!(state.desktop_origin, Some([244, 184]));
     let descriptor = WindowDescriptor {
         title: "Inspector".into(),
-        width: 520,
-        height: 620,
+        width: 1040,
+        height: 1240,
         decorations: true,
         theme: acacia_window::WindowTheme::Dark,
         ..Default::default()
     };
     assert_eq!(
         world.resource::<WindowCommands>().queue,
-        vec![
-            WindowCommand::Create { id, descriptor },
-            // 320 by 240 logical pixels, at the main window's scale.
-            WindowCommand::SetMinSize {
-                id,
-                size: Some([640, 480]),
-            },
-        ]
+        vec![WindowCommand::Create { id, descriptor }]
+    );
+}
+
+#[test]
+fn a_floating_panels_minimum_size_follows_the_scale_of_its_own_window() {
+    let mut world = world_with_main_window(Some([100, 40]));
+    let id = open_floating_window(&mut world, "Inspector");
+    world.resource_mut::<WindowCommands>().queue.clear();
+    let min_size = |size| WindowCommand::SetMinSize { id, size: Some(size) };
+
+    crate::window_sizes::keep(&mut world);
+    // The panel is dragged to a monitor with another scale than the main
+    // window's.
+    world.resource_mut::<Windows>().get_mut(id).unwrap().scale_factor = 1.0;
+    crate::window_sizes::keep(&mut world);
+
+    // 320 by 240 logical pixels.
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [min_size([640, 480]), min_size([320, 240])]
     );
 }
 

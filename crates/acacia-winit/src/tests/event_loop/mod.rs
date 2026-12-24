@@ -35,6 +35,7 @@ mod frame_timing;
 mod monitor;
 mod pointer_conventions;
 mod wheel_and_leave;
+mod window_size;
 
 #[test]
 fn frame_work_maps_to_independent_schedule_execution() {

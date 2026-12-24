@@ -13,7 +13,7 @@ use acacia_window::{
 };
 #[cfg(target_arch = "wasm32")]
 use acacia_window::{WindowEventKind, WindowState};
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg(target_arch = "wasm32")]
 use winit::dpi::LogicalSize;
 #[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
 use winit::dpi::PhysicalPosition;
@@ -81,13 +81,13 @@ impl AcaciaApp {
 
         // On mobile (iOS/Android) the platform sizes the window to the device
         // screen. Requesting an explicit inner size makes winit report the
-        // requested logical size scaled by the device factor (e.g. 1920x1080
-        // -> 5760x3240 at 3x) instead of the real drawable, which would
-        // configure the render surface and camera aspect ratio for the wrong
-        // resolution and diverge from the device-space coordinates that touch
-        // events arrive in. Web only requests the configured size for the
-        // explicit Project policy; Browser and Manual let the page or embed own
-        // canvas CSS size.
+        // requested size instead of the real drawable, which would configure
+        // the render surface and camera aspect ratio for the wrong resolution
+        // and diverge from the device-space coordinates that touch events
+        // arrive in. A desktop window opens at its descriptor's size in
+        // physical pixels. Web only requests the configured size, in CSS
+        // pixels, for the explicit Project policy; Browser and Manual let the
+        // page or embed own canvas CSS size.
         #[cfg_attr(any(target_os = "ios", target_os = "android"), allow(unused_mut))]
         let mut attrs = Window::default_attributes()
             .with_title(descriptor.title.clone())
@@ -112,7 +112,7 @@ impl AcaciaApp {
             attrs = if descriptor.fit_primary_monitor {
                 match event_loop.primary_monitor() {
                     Some(monitor) => attrs.with_position(monitor.position()).with_inner_size(monitor.size()),
-                    _ => attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height)),
+                    _ => attrs.with_inner_size(opening_size(descriptor)),
                 }
             } else {
                 // A window whose state already names a desktop origin opens there.
@@ -121,7 +121,7 @@ impl AcaciaApp {
                     .world
                     .get_resource::<Windows>()
                     .and_then(|windows| windows.get(id)?.desktop_origin);
-                let attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+                let attrs = attrs.with_inner_size(opening_size(descriptor));
                 match origin {
                     Some([x, y]) => attrs.with_position(PhysicalPosition::new(x, y)),
                     None => attrs,
@@ -515,4 +515,24 @@ impl AcaciaApp {
         self.push_window_event(PRIMARY_WINDOW_ID, WindowEventKind::Resized { width, height });
         self.push_window_event(PRIMARY_WINDOW_ID, WindowEventKind::Minimized(false));
     }
+}
+
+/// The size a native window opens at: its descriptor's, in physical pixels
+/// like every other size of a window, whatever the scale of its monitor.
+#[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
+pub(super) fn opening_size(descriptor: &WindowDescriptor) -> winit::dpi::Size {
+    PhysicalSize::new(descriptor.width, descriptor.height).into()
+}
+
+/// The resize a platform does not report for a size request it answered at
+/// once: its answer, unless that is the size the window had `before` and its
+/// state `held`, or it names no extent. Both count: a script's write puts the
+/// size it asks for into the state before the window is asked.
+pub(super) fn unreported_resize(
+    before: PhysicalSize<u32>,
+    held: Option<[u32; 2]>,
+    answer: Option<PhysicalSize<u32>>,
+) -> Option<PhysicalSize<u32>> {
+    let unchanged = |size: &PhysicalSize<u32>| *size == before && held == Some([size.width, size.height]);
+    answer.filter(|size| size.width > 0 && size.height > 0 && !unchanged(size))
 }

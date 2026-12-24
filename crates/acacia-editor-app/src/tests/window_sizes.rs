@@ -1,0 +1,177 @@
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowDescriptor, WindowState};
+
+use super::*;
+
+fn world_with_main_window(state: WindowState) -> World {
+    let mut world = World::new();
+    world.insert_resource(Windows::from_primary(state));
+    world.insert_resource(WindowCommands::default());
+    world
+}
+
+fn min_size(id: WindowId, size: [u32; 2]) -> WindowCommand {
+    WindowCommand::SetMinSize { id, size: Some(size) }
+}
+
+fn only_min(min: [u32; 2]) -> LogicalSizes {
+    LogicalSizes { min, opening: None }
+}
+
+#[test]
+fn a_logical_size_rounds_to_the_nearest_physical_pixel() {
+    assert_eq!(physical([520, 620], 1.0), [520, 620]);
+    assert_eq!(physical([333, 1], 1.5), [500, 2]);
+    assert_eq!(physical([1100, 720], 1.25), [1375, 900]);
+}
+
+#[test]
+fn a_windows_minimum_size_follows_its_own_scale_factor() {
+    let mut world = world_with_main_window(WindowState {
+        scale_factor: 2.0,
+        ..WindowState::default()
+    });
+    let panel = world.resource_mut::<Windows>().create(&WindowDescriptor::default());
+    track(&mut world, PRIMARY_WINDOW_ID, only_min([1100, 720]));
+    track(&mut world, panel, only_min([320, 240]));
+
+    keep(&mut world);
+    keep(&mut world);
+    // The panel is dragged to a monitor with another scale; the main window
+    // stays where it is.
+    world.resource_mut::<Windows>().get_mut(panel).unwrap().scale_factor = 1.5;
+    keep(&mut world);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [
+            min_size(PRIMARY_WINDOW_ID, [2200, 1440]),
+            min_size(panel, [320, 240]),
+            min_size(panel, [480, 360]),
+        ]
+    );
+}
+
+#[test]
+fn an_opening_size_is_asked_for_once_when_the_window_is_first_restored() {
+    let mut world = world_with_main_window(WindowState {
+        width: 1120,
+        height: 720,
+        scale_factor: 2.0,
+        maximized: true,
+        ..WindowState::default()
+    });
+    let sizes = LogicalSizes {
+        min: [960, 600],
+        opening: Some([1120, 720]),
+    };
+    track(&mut world, PRIMARY_WINDOW_ID, sizes);
+    let main = |world: &mut World, change: fn(&mut WindowState)| {
+        change(world.resource_mut::<Windows>().primary_mut().unwrap());
+        keep(world);
+    };
+
+    keep(&mut world);
+    main(&mut world, |window| {
+        window.maximized = false;
+        window.minimized = true;
+    });
+    main(&mut world, |window| {
+        window.minimized = false;
+        window.fullscreen = WindowMode::Borderless;
+    });
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [min_size(PRIMARY_WINDOW_ID, [1920, 1200])]
+    );
+
+    main(&mut world, |window| {
+        window.fullscreen = WindowMode::Windowed;
+        window.scale_factor = 1.5;
+    });
+    main(&mut world, |window| window.scale_factor = 1.0);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue[1..],
+        [
+            min_size(PRIMARY_WINDOW_ID, [1440, 900]),
+            WindowCommand::SetSize {
+                id: PRIMARY_WINDOW_ID,
+                width: 1680,
+                height: 1080,
+            },
+            min_size(PRIMARY_WINDOW_ID, [960, 600]),
+        ]
+    );
+}
+
+#[test]
+fn an_opening_size_is_asked_for_only_by_a_smaller_window() {
+    let asked_by = |[width, height]: [u32; 2]| {
+        let mut world = world_with_main_window(WindowState {
+            width,
+            height,
+            scale_factor: 1.5,
+            ..WindowState::default()
+        });
+        let sizes = LogicalSizes {
+            min: [960, 600],
+            opening: Some([1120, 720]),
+        };
+        track(&mut world, PRIMARY_WINDOW_ID, sizes);
+        keep(&mut world);
+        // What the user makes of the window later is not undone.
+        let window = world.resource_mut::<Windows>().primary_mut().unwrap();
+        [window.width, window.height] = [1440, 900];
+        keep(&mut world);
+        world.resource::<WindowCommands>().queue[1..].to_vec()
+    };
+    let ask = [WindowCommand::SetSize {
+        id: PRIMARY_WINDOW_ID,
+        width: 1680,
+        height: 1080,
+    }];
+    let nothing: [WindowCommand; 0] = [];
+
+    assert_eq!(asked_by([1120, 720]), ask);
+    assert_eq!(asked_by([1680, 900]), ask);
+    assert_eq!(asked_by([1440, 1080]), ask);
+    assert_eq!(asked_by([1680, 1080]), nothing);
+    // Half the screen, on the left and at the top.
+    assert_eq!(asked_by([1440, 1600]), nothing);
+    assert_eq!(asked_by([2880, 900]), nothing);
+}
+
+#[test]
+fn a_window_that_is_gone_is_forgotten() {
+    let mut world = world_with_main_window(WindowState::default());
+    let panel = world.resource_mut::<Windows>().create(&WindowDescriptor::default());
+    track(&mut world, panel, only_min([320, 240]));
+    keep(&mut world);
+
+    world.resource_mut::<Windows>().remove(panel);
+    keep(&mut world);
+    // Another window that takes the id is not held to the sizes of the first.
+    let mut reused = WindowState::from_descriptor_for(panel, &WindowDescriptor::default());
+    reused.scale_factor = 2.0;
+    world.resource_mut::<Windows>().insert(reused);
+    keep(&mut world);
+
+    assert_eq!(world.resource::<WindowCommands>().queue, [min_size(panel, [320, 240])]);
+}
+
+#[test]
+fn tracked_sizes_wait_for_the_window_states() {
+    let mut world = World::new();
+    keep(&mut world);
+    track(&mut world, PRIMARY_WINDOW_ID, only_min([1100, 720]));
+    keep(&mut world);
+
+    world.insert_resource(Windows::from_primary(WindowState::default()));
+    world.insert_resource(WindowCommands::default());
+    keep(&mut world);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [min_size(PRIMARY_WINDOW_ID, [1100, 720])]
+    );
+}

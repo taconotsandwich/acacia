@@ -10,8 +10,10 @@ mod native {
     use acacia_ecs::{Phase, Resource, World};
     use acacia_gpu::GpuPlugin;
     use acacia_render::FrameTarget;
+    use acacia_window::engine::write_window;
     use acacia_window::{
-        PRIMARY_WINDOW_ID, WindowCommands, WindowDescriptor, WindowId, WindowInputFrames, WindowPreparation, Windows,
+        PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowInputFrames,
+        WindowPreparation, Windows,
     };
     use acacia_winit::{WinitPlugin, run_winit};
 
@@ -22,10 +24,14 @@ mod native {
         shutdowns: usize,
         input_frames: usize,
         secondary_presented: bool,
+        /// The primary window's size in its state and of its last frame.
+        size: [u32; 2],
+        frame_size: [u32; 2],
     }
 
     enum Action {
         Resize,
+        ScriptResize,
         CreateSecondary,
         PrepareSecondary,
         CloseSecondary,
@@ -90,6 +96,9 @@ mod native {
         );
         let probe = world.resource::<Probe>().clone();
         let mut state = probe.0.state.lock().unwrap();
+        if let Some(main) = world.resource::<Windows>().primary() {
+            state.counts.size = [main.width, main.height];
+        }
         if let Some(id) = state.secondary {
             state.counts.secondary_presented = !world.resource::<WindowPreparation>().contains(id);
             assert!(
@@ -109,6 +118,14 @@ mod native {
         for action in std::mem::take(&mut state.actions) {
             match action {
                 Action::Resize => world.resource_mut::<WindowCommands>().set_size(720, 400),
+                Action::ScriptResize => {
+                    let command = WindowCommand::SetSize {
+                        id: PRIMARY_WINDOW_ID,
+                        width: 800,
+                        height: 440,
+                    };
+                    write_window(world, command).unwrap();
+                }
                 Action::CreateSecondary => {
                     let descriptor = WindowDescriptor {
                         title: "Acacia lifecycle secondary".into(),
@@ -141,13 +158,32 @@ mod native {
             world.get_resource::<FrameTarget>().is_some(),
             "render needs an acquired target"
         );
+        let target = world.resource::<FrameTarget>();
         let probe = world.resource::<Probe>();
-        probe.0.state.lock().unwrap().counts.renders += 1;
+        let mut state = probe.0.state.lock().unwrap();
+        state.counts.frame_size = [target.width, target.height];
+        state.counts.renders += 1;
         probe.0.changed.notify_all();
+    }
+
+    /// One more update and frame, which must find the primary window and its
+    /// surface at `size`.
+    fn expect_size(probe: &Probe, demand: &FrameDemand, size: [u32; 2]) -> Result<(), String> {
+        let before = probe.settled()?;
+        demand.request_update();
+        demand.request_render();
+        probe.wait(|c| c.updates > before.updates && c.renders > before.renders)?;
+        let after = probe.settled()?;
+        if after.size != size || after.frame_size != size {
+            return Err(format!("the window is not {size:?} in physical pixels: {after:?}"));
+        }
+        Ok(())
     }
 
     fn exercise(probe: &Probe, demand: &FrameDemand) -> Result<(), String> {
         probe.wait(|c| c.updates > 0 && c.renders > 0)?;
+        expect_size(probe, demand, [640, 360])?;
+        println!("PASS the window opens at its descriptor's size in physical pixels");
         let initial = probe.settled()?;
 
         demand.request_render();
@@ -186,7 +222,11 @@ mod native {
         }
         println!("PASS continuous updates with on-demand rendering");
 
-        for action in [Action::Resize, Action::CreateSecondary] {
+        for (action, size) in [
+            (Action::Resize, [720, 400]),
+            (Action::ScriptResize, [800, 440]),
+            (Action::CreateSecondary, [800, 440]),
+        ] {
             let before = probe.counts();
             probe.0.state.lock().unwrap().actions.push(action);
             demand.request_update();
@@ -194,8 +234,9 @@ mod native {
             // Commands queued by Update are flushed on the next host iteration.
             demand.request_render();
             probe.wait(|c| c.renders > before.renders)?;
-            probe.settled()?;
+            expect_size(probe, demand, size)?;
         }
+        println!("PASS a size request, the host's own or a script's, resizes the window and its surface");
 
         let before = probe.settled()?;
         for index in 1..=3 {

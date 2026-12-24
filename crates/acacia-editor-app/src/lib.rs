@@ -27,6 +27,7 @@ mod presentation;
 mod services;
 mod startup;
 mod surfaces;
+mod window_sizes;
 
 use opening::{Opening, OpeningError};
 
@@ -136,6 +137,7 @@ fn install_editor(app: &mut App, opening: Opening, startup: startup::EditorStart
     app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());
     acacia_editor_ui::game_text::install(app);
     native_windows::install(app);
+    window_sizes::install(app);
     native_dialogs::install(app);
     surfaces::install(app, sources);
     asset_images::install(app);

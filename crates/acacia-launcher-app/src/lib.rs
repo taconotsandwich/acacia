@@ -2,7 +2,7 @@
 
 extern crate acacia_launcher_ui;
 
-use acacia_app::{App, AppExit, FrameDemand};
+use acacia_app::{App, AppExit, FrameDemand, PlayerSettings, WindowMode};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_launcher::LauncherError;
 use acacia_launcher::instance::{LauncherInstance, LauncherInstancePaths, StartLauncherOutcome};
@@ -114,8 +114,8 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), Box<dyn std::error::
         primary.theme = WindowTheme::Dark;
     }
     open_window(app.world.resource_mut::<WindowCommands>());
-    app.add_resource(MinSizeScale::default());
-    app.add_exclusive_system(Phase::LateUpdate, keep_min_size);
+    app.add_resource(WindowSizes::default());
+    app.add_exclusive_system(Phase::LateUpdate, keep_window_sizes);
     native_dialogs::install(app);
     expose_launcher_resources(app)?;
     Ok(())
@@ -142,26 +142,58 @@ fn open_window(window: &mut WindowCommands) {
 /// project list beside the inspector.
 const MIN_LOGICAL_SIZE: [u32; 2] = [960, 600];
 
-/// The main window's scale factor when its minimum size was last set.
+/// What [`keep_window_sizes`] has done for the main window.
 #[derive(Default)]
-struct MinSizeScale(Option<f64>);
-impl Resource for MinSizeScale {}
+struct WindowSizes {
+    /// The window's scale factor when its minimum size was last set.
+    min_scale: Option<f64>,
+    /// Whether the window has been restored, and so has its opening size.
+    opened: bool,
+}
+impl Resource for WindowSizes {}
 
-/// Keep the launcher no smaller than [`MIN_LOGICAL_SIZE`]: a window's minimum
-/// size is in physical pixels, so it is set again whenever the window's
-/// scale factor changes.
-fn keep_min_size(world: &mut World) {
-    let Some(scale) = world.get_resource::<WindowState>().map(|state| state.scale_factor) else {
+/// Keep the sizes the launcher gives in logical pixels at the scale factor
+/// of its window, whose own sizes are in physical pixels: no smaller than
+/// [`MIN_LOGICAL_SIZE`], set again whenever the scale factor changes, and at
+/// the default size of the launcher's own project the first time the window
+/// is neither maximized, fullscreen nor minimized. The window is created at
+/// that size in physical pixels, before its scale factor is known, and
+/// maximized. A size that goes past the opening size on either side is the
+/// platform's choice, such as half the screen, and stays.
+fn keep_window_sizes(world: &mut World) {
+    let window = world.get_resource::<WindowState>().map(|window| {
+        let restored = !window.maximized && !window.minimized && matches!(window.fullscreen, WindowMode::Windowed);
+        (window.scale_factor, restored, [window.width, window.height])
+    });
+    let Some((scale, restored, size)) = window else {
         return;
     };
-    if world.resource::<MinSizeScale>().0 == Some(scale) {
+    let (rescaled, opens) = {
+        let kept = world.resource::<WindowSizes>();
+        (kept.min_scale != Some(scale), restored && !kept.opened)
+    };
+    if !rescaled && !opens {
         return;
     }
-    world.resource_mut::<MinSizeScale>().0 = Some(scale);
-    let size = MIN_LOGICAL_SIZE.map(|side| (f64::from(side) * scale).round() as u32);
-    world
-        .resource_mut::<WindowCommands>()
-        .set_min_size_for(PRIMARY_WINDOW_ID, Some(size));
+    let physical = |logical: [u32; 2]| logical.map(|side| (f64::from(side) * scale).round() as u32);
+    let opening = world
+        .get_resource::<PlayerSettings>()
+        .map(|player| physical([player.default_width, player.default_height]));
+    let kept = world.resource_mut::<WindowSizes>();
+    kept.min_scale = Some(scale);
+    kept.opened |= restored;
+    let commands = world.resource_mut::<WindowCommands>();
+    if rescaled {
+        commands.set_min_size_for(PRIMARY_WINDOW_ID, Some(physical(MIN_LOGICAL_SIZE)));
+    }
+    if opens
+        && let Some([width, height]) = opening
+        && size[0] <= width
+        && size[1] <= height
+        && size != [width, height]
+    {
+        commands.set_size_for(PRIMARY_WINDOW_ID, width, height);
+    }
 }
 
 #[cfg(test)]
