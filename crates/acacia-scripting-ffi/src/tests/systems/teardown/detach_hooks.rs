@@ -2,11 +2,14 @@
 //! attachment, after its callbacks, however it ends.
 
 use acacia_benchmark_support::allocations_during;
+use acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned;
 use acacia_scripting_core::script_teardown::register_detach_hook;
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
 
 use super::*;
-use crate::ffi::script::{acacia_script_detach_for_reload_from_world, acacia_script_detach_from_world};
+use crate::ffi::script::{
+    acacia_script_detach_for_reload_from_world, acacia_script_detach_from_world, discard_all_managed_script_storage,
+};
 use crate::systems::sequential::flush_script_commands;
 
 const FIRST: ScriptTypeId = ScriptTypeId::from_raw_unchecked(0x11);
@@ -243,4 +246,34 @@ fn a_hook_may_end_the_scripts_of_other_entities_but_not_of_its_own() {
     assert_eq!(steps_of(&steps, detached), expected_detached);
     assert!(gone.iter().all(|&gone| !world.is_alive(gone)));
     assert!(world.is_alive(detached) && !has_script(&world, detached, FIRST));
+}
+
+#[test]
+fn discarding_the_scripts_of_a_poisoned_host_runs_the_hook_once_for_each_and_no_callback() {
+    let mut world = hooked_world(Behavior::Fatal);
+    let poisons = scripted(&mut world, &[FIRST]);
+    catch_unwind(AssertUnwindSafe(|| world.despawn(poisons))).expect_err("its callback fails");
+    assert!(is_managed_dispatch_poisoned(&world));
+    for _ in 0..2 {
+        scripted(&mut world, &[FIRST, SECOND]);
+    }
+    let expected: Vec<_> = world
+        .resource::<ManagedScriptStore>()
+        .iter()
+        .map(|(entity, script_type, entry)| Step::Detached(entity, script_type, entry.attachment_identity()))
+        .collect();
+    assert_eq!(expected.len(), 4);
+    let crossings = world.resource::<ManagedDispatchState>().crossing_count();
+    STEPS.take();
+    react(|_| panic!("the hook fails"));
+
+    let failed = catch_unwind(AssertUnwindSafe(|| discard_all_managed_script_storage(&mut world)))
+        .expect_err("the panic goes on");
+
+    assert_eq!(panic_message(failed.as_ref()), "the hook fails");
+    assert_eq!(STEPS.take(), expected);
+    assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), crossings);
+    assert_eq!(world.resource::<ManagedScriptStore>().iter().count(), 0);
+    assert_eq!(discard_all_managed_script_storage(&mut world), 0);
+    assert!(STEPS.with_borrow(Vec::is_empty));
 }

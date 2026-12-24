@@ -1,13 +1,19 @@
 //! The native tasks of a managed brain when the script that owns it ends: each
 //! exits once, and what its exit writes lands.
 
+use std::cell::Cell;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType};
 use acacia_behavior::{BtNodeKind, ExitCause, LayerStatus};
 use acacia_ecs::{Entity, World};
+use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_controls, is_managed_dispatch_poisoned};
 use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
+use acacia_scripting_core::script_packet::ScriptDispatchControl;
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, ScriptTypeId, StatusCode};
-use acacia_scripting_ffi::ffi::script::acacia_script_detach_from_world;
+use acacia_scripting_ffi::ffi::script::{acacia_script_detach_from_world, discard_all_managed_script_storage};
 use acacia_scripting_ffi::systems::install_script_teardown_observer;
 
 use super::attach_script;
@@ -137,4 +143,28 @@ fn a_parent_destroyed_with_its_child_ends_the_native_tasks_of_both_once() {
     assert!(!world.is_alive(parent) && !world.is_alive(child));
     assert_eq!(exits(&world, parent_witness), [ExitCause::OwnerLost]);
     assert_eq!(exits(&world, child_witness), [ExitCause::OwnerLost]);
+}
+
+#[test]
+fn discarding_the_scripts_of_a_poisoned_host_ends_a_native_task_without_a_call_to_it() {
+    thread_local! {
+        static CALLS: Cell<u32> = const { Cell::new(0) };
+    }
+    unsafe extern "C" fn answer_nothing(_: *mut u8, _: u32) -> u32 {
+        CALLS.set(CALLS.get() + 1);
+        0
+    }
+    let mut world = world();
+    let (owner, witness) = holding(&mut world);
+    world.resource_mut::<ScriptDispatcher>().dispatch_packet = Some(answer_nothing);
+    let pump = [DispatchControlBatch::Empty(ScriptDispatchControl::PumpEvents)];
+    catch_unwind(AssertUnwindSafe(|| dispatch_controls(&mut world, &pump))).expect_err("the host gives no response");
+    assert!(is_managed_dispatch_poisoned(&world));
+    assert_eq!(CALLS.get(), 1);
+
+    assert_eq!(discard_all_managed_script_storage(&mut world), 1);
+
+    assert!(world.is_alive(owner));
+    assert_eq!(exits(&world, witness), [ExitCause::OwnerLost]);
+    assert_eq!(CALLS.get(), 1);
 }
