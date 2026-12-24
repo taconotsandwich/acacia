@@ -111,6 +111,8 @@ dependencies = [
  "acacia-render2d",
  "acacia-script-host",
  "acacia-script-rs",
+ "acacia-spline",
+ "earcutr",
  "glam 0.34.2",
  "serde",
  "toml",

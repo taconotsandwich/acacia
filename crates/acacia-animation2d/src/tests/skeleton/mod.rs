@@ -4,15 +4,18 @@ use uuid::Uuid;
 
 use crate::skeleton::{
     Attachment2D, BoneData2D, BoneInheritMode, BonePose2D, BoundingBoxAttachment2D, ClippingAttachment2D,
-    CustomSkinData2D, CustomSkinHandle2D, CustomSkinTable2D, IKConstraintData2D, MeshAttachment2D, PathAttachment2D,
-    PathConstraintData2D, PathPositionMode, PathRotateMode, PathSpacingMode, PhysicsConstraintData2D,
-    PointAttachment2D, RegionAttachment2D, ResolvedAttachment2D, SKELETON2D_FORMAT_VERSION, Skeleton2D,
-    SkeletonValidationError, Skin2D, SlotBlendMode, SlotData2D, StoredSkeleton2D, StoredSkin2D, StoredSkinEntry2D,
-    TransformConstraintData2D, UpdateOp2D, VertexVertices2D, decode_skeleton_2d, decode_skin_2d,
+    CustomSkinData2D, CustomSkinHandle2D, CustomSkinTable2D, IKConstraintData2D, MAX_CLIPPING_VERTICES_2D,
+    MAX_SEQUENCE_FRAMES_2D, MeshAttachment2D, PathAttachment2D, PathConstraintData2D, PathPositionMode, PathRotateMode,
+    PathSpacingMode, PhysicsConstraintData2D, PointAttachment2D, RegionAttachment2D, ResolvedAttachment2D,
+    SKELETON2D_FORMAT_VERSION, Skeleton2D, SkeletonValidationError, Skin2D, SlotBlendMode, SlotData2D,
+    StoredSkeleton2D, StoredSkin2D, StoredSkinEntry2D, TransformConstraintData2D, UpdateOp2D, VertexVertices2D,
+    decode_skeleton_2d, decode_skin_2d,
 };
 #[cfg(any(feature = "authoring", feature = "render"))]
 use crate::skeleton::{encode_skeleton_2d, encode_skin_2d};
 
+mod clipping;
+mod constraints;
 mod pose;
 
 fn asset_id(n: u128) -> AssetId {
@@ -285,7 +288,6 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
             gravity: -9.81,
             mix: 1.0,
             limit: 500.0,
-            fps: 60.0,
             x: 1.0,
             y: 1.0,
             rotate: 1.0,
@@ -519,6 +521,155 @@ fn validation_rejects_malformed_versions_hierarchy_indices_and_geometry() {
     assert!(matches!(
         Skeleton2D::from_stored(bad_path).unwrap_err(),
         SkeletonValidationError::InvalidAttachmentGeometry { slot: 3, .. }
+    ));
+}
+
+#[test]
+fn validation_rejects_oversized_or_repeated_constraint_bones_sequence_caps_and_dedups_sprites() {
+    let base = sample_stored_skeleton();
+
+    let mut dup_transform_bones = base.clone();
+    dup_transform_bones.transform_constraints[0].bones = vec![2, 2];
+    assert_eq!(
+        Skeleton2D::from_stored(dup_transform_bones).unwrap_err(),
+        SkeletonValidationError::InvalidConstraintBoneList("follow_torso".to_owned())
+    );
+
+    let mut oversized_transform_bones = base.clone();
+    oversized_transform_bones.transform_constraints[0].bones = vec![0, 1, 2, 3, 4, 5, 0];
+    assert_eq!(
+        Skeleton2D::from_stored(oversized_transform_bones).unwrap_err(),
+        SkeletonValidationError::InvalidConstraintBoneList("follow_torso".to_owned())
+    );
+
+    let mut dup_path_bones = base.clone();
+    dup_path_bones.path_constraints[0].bones = vec![5, 5];
+    assert_eq!(
+        Skeleton2D::from_stored(dup_path_bones).unwrap_err(),
+        SkeletonValidationError::InvalidConstraintBoneList("cape_curve".to_owned())
+    );
+
+    let mut oversized_path_bones = base.clone();
+    oversized_path_bones.path_constraints[0].bones = vec![0, 1, 2, 3, 4, 5, 1];
+    assert_eq!(
+        Skeleton2D::from_stored(oversized_path_bones).unwrap_err(),
+        SkeletonValidationError::InvalidConstraintBoneList("cape_curve".to_owned())
+    );
+
+    let mut oversized_region_seq = base.clone();
+    oversized_region_seq.default_skin.entries[3].attachment = Attachment2D::Region(RegionAttachment2D {
+        sprite: asset_id(102),
+        offset: Vec2::ZERO,
+        rotation: 0.0,
+        scale: Vec2::ONE,
+        size: Vec2::ONE,
+        color: Color::WHITE,
+        sequence_frames: vec![asset_id(103); MAX_SEQUENCE_FRAMES_2D + 1],
+    });
+    assert!(matches!(
+        Skeleton2D::from_stored(oversized_region_seq).unwrap_err(),
+        SkeletonValidationError::InvalidAttachmentGeometry { slot: 2, .. }
+    ));
+
+    let mut oversized_mesh_seq = base.clone();
+    oversized_mesh_seq.default_skin.entries[1].attachment = Attachment2D::Mesh(MeshAttachment2D {
+        sprite: asset_id(101),
+        uvs: vec![Vec2::ZERO; 3],
+        vertices: VertexVertices2D::Local(vec![Vec2::ZERO, Vec2::X, Vec2::Y]),
+        indices: vec![0, 1, 2],
+        hull_vertex_count: 3,
+        color: Color::WHITE,
+        parent_mesh: None,
+        deform_inherit: false,
+        sequence_frames: vec![asset_id(103); MAX_SEQUENCE_FRAMES_2D + 1],
+    });
+    assert!(matches!(
+        Skeleton2D::from_stored(oversized_mesh_seq).unwrap_err(),
+        SkeletonValidationError::InvalidAttachmentGeometry { slot: 1, .. }
+    ));
+
+    let dup_sprites_skin = Skin2D::from_stored(
+        &StoredSkin2D {
+            version: 0,
+            name: "dup_sprites".to_owned(),
+            skeleton: asset_id(1),
+            bones: vec![],
+            ik_constraints: vec![],
+            transform_constraints: vec![],
+            path_constraints: vec![],
+            physics_constraints: vec![],
+            entries: vec![
+                StoredSkinEntry2D {
+                    slot: 0,
+                    name: "a".to_owned(),
+                    attachment: Attachment2D::Region(RegionAttachment2D {
+                        sprite: asset_id(300),
+                        offset: Vec2::ZERO,
+                        rotation: 0.0,
+                        scale: Vec2::ONE,
+                        size: Vec2::ONE,
+                        color: Color::WHITE,
+                        sequence_frames: vec![asset_id(100), asset_id(300), asset_id(200)],
+                    }),
+                },
+                StoredSkinEntry2D {
+                    slot: 1,
+                    name: "b".to_owned(),
+                    attachment: Attachment2D::Region(RegionAttachment2D {
+                        sprite: asset_id(200),
+                        offset: Vec2::ZERO,
+                        rotation: 0.0,
+                        scale: Vec2::ONE,
+                        size: Vec2::ONE,
+                        color: Color::WHITE,
+                        sequence_frames: vec![asset_id(100)],
+                    }),
+                },
+            ],
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        dup_sprites_skin.sprite_dependencies(),
+        &[asset_id(100), asset_id(200), asset_id(300)]
+    );
+
+    // Child before direct parent ([3, 2]) and grandchild before ancestor ([3, 1]) are refused,
+    // while independent sibling branches ([5, 2], both children of 1) are accepted.
+    let mut child_before_parent = base.clone();
+    child_before_parent.transform_constraints[0].bones = vec![3, 2];
+    assert_eq!(
+        Skeleton2D::from_stored(child_before_parent).unwrap_err(),
+        SkeletonValidationError::InvalidConstraintBoneList("follow_torso".to_owned())
+    );
+
+    let mut grandchild_before_ancestor = base.clone();
+    grandchild_before_ancestor.path_constraints[0].bones = vec![3, 1];
+    assert_eq!(
+        Skeleton2D::from_stored(grandchild_before_ancestor).unwrap_err(),
+        SkeletonValidationError::InvalidConstraintBoneList("cape_curve".to_owned())
+    );
+
+    let mut siblings_reverse = base.clone();
+    siblings_reverse.path_constraints[0].bones = vec![5, 2];
+    assert!(Skeleton2D::from_stored(siblings_reverse).is_ok());
+
+    // Clipping polygon exceeding MAX_CLIPPING_VERTICES_2D is refused.
+    let mut oversized_clip = base;
+    let ring: Vec<Vec2> = (0..=MAX_CLIPPING_VERTICES_2D)
+        .map(|i| {
+            let a = (i as f32) * core::f32::consts::TAU / ((MAX_CLIPPING_VERTICES_2D + 1) as f32);
+            Vec2::from_angle(a) * 10.0
+        })
+        .collect();
+    oversized_clip.default_skin.entries[0].attachment = Attachment2D::Clipping(ClippingAttachment2D {
+        end_slot: Some(2),
+        vertices: VertexVertices2D::Local(ring),
+    });
+    assert!(matches!(
+        Skeleton2D::from_stored(oversized_clip).unwrap_err(),
+        SkeletonValidationError::InvalidAttachmentGeometry { slot: 0, .. }
     ));
 }
 

@@ -1,0 +1,480 @@
+//! Deformable `Spline2D` path constraint and caller-stepped spring-pendulum
+//! bone physics constraint solvers.
+
+use acacia_core::acacia_math::delta_angle;
+use acacia_spline::{Spline2D, SplinePoint2D, SplineTangentMode};
+use glam::Vec2;
+
+use super::{
+    DET_EPSILON, EPSILON, PathConstraintOverride2D, PhysicsConstraintOverride2D, affine_x_angle,
+    effective_parent_affine, refresh_bone_and_ancestors, world_angle_to_bone_local, world_point_to_bone_parent_local,
+};
+use crate::skeleton::asset::Skeleton2D;
+use crate::skeleton::attachment::{PathAttachment2D, ResolvedAttachment2D};
+use crate::skeleton::pose::SkeletonPose2D;
+use crate::skeleton::skin::{CustomSkinData2D, Skin2D};
+use crate::skeleton::types::{
+    PathConstraintData2D, PathPositionMode, PathRotateMode, PathSpacingMode, PhysicsConstraintData2D,
+};
+
+/// Optional FFD vertex-offset lookup callback for `(slot_index, attachment_name)`.
+pub type FfdLookup2D<'a> = dyn Fn(u16, &str) -> Option<&'a [Vec2]> + 'a;
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+struct SpringChannel {
+    offset: f32,
+    velocity: f32,
+}
+
+impl SpringChannel {
+    fn reset(&mut self) {
+        self.offset = 0.0;
+        self.velocity = 0.0;
+    }
+
+    fn step(&mut self, impulse: f32, external_accel: f32, strength: f32, damping: f32, limit: f32, dt: f32) {
+        if !self.offset.is_finite() || !self.velocity.is_finite() {
+            self.reset();
+        }
+        let gamma = damping.max(0.0) * 10.0;
+        let decay = (-gamma * dt).exp();
+        let dt_eff = if gamma > 1e-5 { (1.0 - decay) / gamma } else { dt };
+        let impulse_scale = if dt > EPSILON { dt_eff / dt } else { 1.0 };
+
+        let accel = external_accel - strength * self.offset;
+        let next_vel = self.velocity * decay + impulse * impulse_scale + accel * dt_eff;
+        let next_off = self.offset + 0.5 * (self.velocity + next_vel) * dt;
+
+        if !next_off.is_finite() || !next_vel.is_finite() {
+            self.reset();
+            return;
+        }
+
+        self.offset = next_off;
+        self.velocity = next_vel;
+        if limit > 0.0 {
+            if self.offset > limit {
+                self.offset = limit;
+                self.velocity = self.velocity.min(0.0);
+            } else if self.offset < -limit {
+                self.offset = -limit;
+                self.velocity = self.velocity.max(0.0);
+            }
+        }
+    }
+}
+
+/// Per-instance simulation state for one [`PhysicsConstraintData2D`]. Holds no
+/// clock or fixed-step constant; one call with positive `delta_seconds`
+/// advances one step of `delta_seconds`.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct PhysicsConstraintState2D {
+    tx: SpringChannel,
+    ty: SpringChannel,
+    rotate: SpringChannel,
+    scale_x: SpringChannel,
+    shear_x: SpringChannel,
+    prev_world_origin: Option<Vec2>,
+    prev_world_angle: Option<f32>,
+}
+
+impl PhysicsConstraintState2D {
+    pub fn reset(&mut self) {
+        self.tx.reset();
+        self.ty.reset();
+        self.rotate.reset();
+        self.scale_x.reset();
+        self.shear_x.reset();
+        self.prev_world_origin = None;
+        self.prev_world_angle = None;
+    }
+
+    pub fn translation_offset(&self) -> Vec2 {
+        Vec2::new(self.tx.offset, self.ty.offset)
+    }
+
+    pub fn rotation_offset(&self) -> f32 {
+        self.rotate.offset
+    }
+
+    pub fn scale_x_offset(&self) -> f32 {
+        self.scale_x.offset
+    }
+
+    pub fn shear_x_offset(&self) -> f32 {
+        self.shear_x.offset
+    }
+}
+
+/// Solves a deformable [`PathConstraintData2D`] by constructing an
+/// [`acacia_spline::Spline2D`] from the target slot's deformed [`PathAttachment2D`]
+/// knots and sampling arc-length or parametric positions and tangents.
+#[allow(clippy::too_many_arguments)]
+pub fn solve_path_constraint_2d<'a>(
+    skeleton: &Skeleton2D,
+    pose: &mut SkeletonPose2D,
+    data: &PathConstraintData2D,
+    ov: PathConstraintOverride2D,
+    skin: Option<&Skin2D>,
+    custom_skin: Option<&CustomSkinData2D>,
+    ffd_lookup: Option<&'a FfdLookup2D<'a>>,
+    scratch_vertices: &mut Vec<Vec2>,
+) {
+    let mut bone_lengths = Vec::new();
+    let mut chain_scratch = Vec::new();
+    solve_path_constraint_with_scratch(
+        skeleton,
+        pose,
+        data,
+        ov,
+        skin,
+        custom_skin,
+        ffd_lookup,
+        scratch_vertices,
+        &mut bone_lengths,
+        &mut chain_scratch,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn solve_path_constraint_with_scratch<'a>(
+    skeleton: &Skeleton2D,
+    pose: &mut SkeletonPose2D,
+    data: &PathConstraintData2D,
+    ov: PathConstraintOverride2D,
+    skin: Option<&Skin2D>,
+    custom_skin: Option<&CustomSkinData2D>,
+    ffd_lookup: Option<&'a FfdLookup2D<'a>>,
+    scratch_vertices: &mut Vec<Vec2>,
+    bone_lengths_scratch: &mut Vec<f32>,
+    chain_scratch: &mut Vec<u16>,
+) {
+    if ov.mix_x.abs() <= EPSILON && ov.mix_y.abs() <= EPSILON && ov.mix_rotate.abs() <= EPSILON {
+        return;
+    }
+    let Some(slot_data) = skeleton.slots().get(usize::from(data.target_slot)) else {
+        return;
+    };
+    let Some(att_name) = pose.slot(data.target_slot).and_then(|s| s.attachment.as_deref()) else {
+        return;
+    };
+    let Some(ResolvedAttachment2D::Path(path_att)) =
+        pose.resolve_slot_attachment(skeleton, data.target_slot, skin, custom_skin)
+    else {
+        return;
+    };
+
+    let ffd = ffd_lookup.and_then(|f| f(data.target_slot, att_name));
+    if !pose.deform_vertices(slot_data.bone, &path_att.vertices, ffd, scratch_vertices) {
+        return;
+    }
+    let Some(spline) = build_spline_from_path_vertices(path_att, scratch_vertices) else {
+        return;
+    };
+
+    let total_length = spline.length();
+    if total_length <= EPSILON {
+        return;
+    }
+
+    let start_distance = match data.position_mode {
+        PathPositionMode::Fixed => ov.position,
+        PathPositionMode::Percent => ov.position * total_length,
+    };
+
+    bone_lengths_scratch.clear();
+    bone_lengths_scratch.reserve(data.bones.len());
+    for &b in &data.bones {
+        let base = skeleton.bones()[usize::from(b)].length.max(0.0);
+        let sx = pose.bone_local_pose(b).map_or(1.0, |p| p.trs.scale.x.abs());
+        bone_lengths_scratch.push(base * sx);
+    }
+
+    let proportional_scale = if data.spacing_mode == PathSpacingMode::Proportional {
+        let sum: f32 = bone_lengths_scratch.iter().sum();
+        if sum > EPSILON { total_length / sum } else { 1.0 }
+    } else {
+        1.0
+    };
+
+    let sample_at_dist = |dist: f32| -> (Vec2, f32) {
+        if path_att.constant_speed {
+            (spline.position_at_distance(dist), spline.rotation_at_distance(dist))
+        } else {
+            let frac = dist / total_length;
+            (spline.position_at(frac), spline.rotation_at(frac))
+        }
+    };
+
+    let mut cursor_dist = start_distance;
+    for (idx, &bone) in data.bones.iter().enumerate() {
+        let bone_len = bone_lengths_scratch[idx];
+        let step = match data.spacing_mode {
+            PathSpacingMode::Length => bone_len + ov.spacing,
+            PathSpacingMode::Fixed => ov.spacing,
+            PathSpacingMode::Percent => ov.spacing * total_length,
+            PathSpacingMode::Proportional => bone_len * proportional_scale * ov.spacing.max(1.0),
+        };
+
+        if !pose.is_bone_active(bone) {
+            cursor_dist += step;
+            continue;
+        }
+        if idx > 0 {
+            refresh_bone_and_ancestors(skeleton, pose, bone, chain_scratch);
+        }
+        let (Some(mut local), Some(cur_world)) = (pose.bone_local_pose(bone), pose.bone_world_affine(bone)) else {
+            cursor_dist += step;
+            continue;
+        };
+
+        let (pt, tangent_angle) = sample_at_dist(cursor_dist);
+        let next_dist = cursor_dist + step.max(EPSILON);
+        let (next_pt, _) = sample_at_dist(next_dist);
+
+        let target_world_pos = Vec2::new(
+            cur_world.translation.x + (pt.x - cur_world.translation.x) * ov.mix_x,
+            cur_world.translation.y + (pt.y - cur_world.translation.y) * ov.mix_y,
+        );
+        if (ov.mix_x.abs() > EPSILON || ov.mix_y.abs() > EPSILON)
+            && let Some(local_pos) = world_point_to_bone_parent_local(skeleton, pose, bone, target_world_pos)
+        {
+            local.trs.position = local_pos;
+        }
+
+        let chord = next_pt - pt;
+        let raw_angle = match data.rotate_mode {
+            PathRotateMode::Tangent => tangent_angle,
+            PathRotateMode::Chain | PathRotateMode::ChainScale => {
+                if chord.length_squared() > DET_EPSILON {
+                    chord.to_angle()
+                } else {
+                    tangent_angle
+                }
+            }
+        } + data.offset_rotation;
+
+        if ov.mix_rotate.abs() > EPSILON {
+            let cur_rot = affine_x_angle(cur_world);
+            let desired_rot = cur_rot + delta_angle(cur_rot, raw_angle) * ov.mix_rotate;
+            if let Some(new_local_rot) = world_angle_to_bone_local(skeleton, pose, bone, &local, desired_rot) {
+                local.trs.rotation = new_local_rot;
+            }
+        }
+
+        if data.rotate_mode == PathRotateMode::ChainScale && bone_len > EPSILON {
+            let chord_len = chord.length();
+            if chord_len > EPSILON {
+                let parent_sx = effective_parent_affine(skeleton, pose, bone)
+                    .map_or(1.0, |p| p.matrix2.x_axis.length().max(EPSILON));
+                let desired_local_sx =
+                    chord_len / (skeleton.bones()[usize::from(bone)].length.max(EPSILON) * parent_sx);
+                let cur_sx = local.trs.scale.x.abs().max(EPSILON);
+                let factor = 1.0 + (desired_local_sx / cur_sx - 1.0) * ov.mix_rotate.clamp(0.0, 1.0);
+                local.trs.scale.x *= factor;
+            }
+        }
+
+        pose.set_bone_local_pose(bone, local);
+        pose.evaluate_single_bone(skeleton, bone);
+        cursor_dist += step;
+    }
+}
+
+fn build_spline_from_path_vertices(path_att: &PathAttachment2D, vertices: &[Vec2]) -> Option<Spline2D> {
+    if vertices.len() < 6 || !vertices.len().is_multiple_of(3) {
+        return None;
+    }
+    let knot_count = vertices.len() / 3;
+    let mut points = Vec::with_capacity(knot_count);
+    for k in 0..knot_count {
+        let in_handle = vertices[k * 3];
+        let pos = vertices[k * 3 + 1];
+        let out_handle = vertices[k * 3 + 2];
+        points.push(SplinePoint2D {
+            position: pos,
+            in_tangent: in_handle - pos,
+            out_tangent: out_handle - pos,
+            mode: SplineTangentMode::Broken,
+        });
+    }
+    Spline2D::default()
+        .with_points(points)
+        .ok()
+        .map(|s| s.with_closed(path_att.closed))
+}
+
+/// Solves one step of a spring-pendulum [`PhysicsConstraintData2D`] over the
+/// caller's `delta_seconds` (holding no internal clock or fixed-step constant).
+pub fn solve_physics_constraint_2d(
+    skeleton: &Skeleton2D,
+    pose: &mut SkeletonPose2D,
+    data: &PhysicsConstraintData2D,
+    ov: PhysicsConstraintOverride2D,
+    state: &mut PhysicsConstraintState2D,
+    delta_seconds: f32,
+) {
+    let bone = data.bone;
+    if !pose.is_bone_active(bone) {
+        return;
+    }
+    let (Some(orig_local), Some(cur_world)) = (pose.bone_local_pose(bone), pose.bone_world_affine(bone)) else {
+        return;
+    };
+    let mut local = orig_local;
+
+    let world_origin = cur_world.translation;
+    let world_angle = affine_x_angle(cur_world);
+
+    if delta_seconds.is_finite() && delta_seconds > 0.0 {
+        let prev_origin = state.prev_world_origin.unwrap_or(world_origin);
+        let prev_angle = state.prev_world_angle.unwrap_or(world_angle);
+        state.prev_world_origin = Some(world_origin);
+        state.prev_world_angle = Some(world_angle);
+
+        let dt = delta_seconds;
+        let world_delta = world_origin - prev_origin;
+        let angle_delta = delta_angle(prev_angle, world_angle);
+        let mass_inv = data.mass_inverse.max(0.0);
+        let (sin_a, cos_a) = world_angle.sin_cos();
+
+        let wind_x = if data.wind_global && !data.tx_global {
+            ov.wind * cos_a
+        } else {
+            ov.wind
+        };
+        let grav_y = if data.gravity_global && !data.ty_global {
+            ov.gravity * cos_a
+        } else {
+            ov.gravity
+        };
+        let pendulum_torque = (if data.wind_global { -ov.wind * sin_a } else { ov.wind }
+            + if data.gravity_global {
+                ov.gravity * cos_a
+            } else {
+                ov.gravity
+            })
+            * mass_inv;
+
+        if data.x > EPSILON {
+            let dx = if data.tx_global {
+                world_delta.x
+            } else {
+                world_delta.x * cos_a + world_delta.y * sin_a
+            };
+            state.tx.step(
+                -dx * ov.inertia,
+                wind_x * mass_inv,
+                ov.strength,
+                ov.damping,
+                data.limit,
+                dt,
+            );
+        }
+        if data.y > EPSILON {
+            let dy = if data.ty_global {
+                world_delta.y
+            } else {
+                -world_delta.x * sin_a + world_delta.y * cos_a
+            };
+            state.ty.step(
+                -dy * ov.inertia,
+                grav_y * mass_inv,
+                ov.strength,
+                ov.damping,
+                data.limit,
+                dt,
+            );
+        }
+        if data.rotate > EPSILON {
+            let lateral = (-world_delta.x * sin_a + world_delta.y * cos_a) * 0.02;
+            state.rotate.step(
+                -(angle_delta + lateral) * ov.inertia,
+                pendulum_torque * 0.05,
+                ov.strength,
+                ov.damping,
+                data.limit,
+                dt,
+            );
+        }
+        if data.scale_x > EPSILON {
+            let axial = (world_delta.x * cos_a + world_delta.y * sin_a) * 0.02;
+            state
+                .scale_x
+                .step(-axial * ov.inertia, 0.0, ov.strength, ov.damping, data.limit, dt);
+        }
+        if data.shear_x > EPSILON {
+            state.shear_x.step(
+                -angle_delta * ov.inertia,
+                pendulum_torque * 0.02,
+                ov.strength,
+                ov.damping,
+                data.limit,
+                dt,
+            );
+        }
+    } else {
+        state.prev_world_origin.get_or_insert(world_origin);
+        state.prev_world_angle.get_or_insert(world_angle);
+    }
+
+    let raw_mix = if data.mix_global { data.mix } else { ov.mix };
+    let mix = raw_mix.clamp(0.0, 1.0);
+    if mix <= EPSILON {
+        return;
+    }
+
+    if data.x > EPSILON || data.y > EPSILON {
+        let offset = Vec2::new(state.tx.offset * data.x * mix, state.ty.offset * data.y * mix);
+        if data.tx_global || data.ty_global {
+            let desired_world = Vec2::new(
+                world_origin.x + if data.tx_global { offset.x } else { 0.0 },
+                world_origin.y + if data.ty_global { offset.y } else { 0.0 },
+            );
+            if let Some(new_pos) = world_point_to_bone_parent_local(skeleton, pose, bone, desired_world) {
+                local.trs.position = new_pos;
+            }
+            if !data.tx_global {
+                local.trs.position.x += offset.x;
+            }
+            if !data.ty_global {
+                local.trs.position.y += offset.y;
+            }
+        } else {
+            local.trs.position += offset;
+        }
+    }
+
+    if data.rotate > EPSILON {
+        let rot_off = state.rotate.offset * data.rotate * mix;
+        if data.rotate_global {
+            if let Some(new_rot) = world_angle_to_bone_local(skeleton, pose, bone, &local, world_angle + rot_off) {
+                local.trs.rotation = new_rot;
+            }
+        } else {
+            local.trs.rotation += rot_off;
+        }
+    }
+
+    let p_eff = effective_parent_affine(skeleton, pose, bone);
+    if data.scale_x > EPSILON {
+        let parent_sx = if data.scale_x_global {
+            p_eff.map_or(1.0, |p| p.matrix2.x_axis.length().max(0.01))
+        } else {
+            1.0
+        };
+        let stretch = (state.scale_x.offset * data.scale_x * mix) / parent_sx;
+        local.trs.scale.x *= (1.0 + stretch).max(0.01);
+    }
+    if data.shear_x > EPSILON {
+        let reflect_sign = if data.shear_x_global && p_eff.is_some_and(|p| p.matrix2.determinant() < 0.0) {
+            -1.0
+        } else {
+            1.0
+        };
+        local.shear.x += state.shear_x.offset * data.shear_x * mix * reflect_sign;
+    }
+
+    pose.set_bone_local_pose(bone, local);
+    pose.evaluate_single_bone(skeleton, bone);
+}

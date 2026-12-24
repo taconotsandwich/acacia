@@ -14,9 +14,11 @@ pub const MAX_SKINS_2D: usize = 512;
 pub const MAX_SKIN_ENTRIES_2D: usize = 16_384;
 pub const MAX_ATTACHMENT_VERTICES_2D: usize = 16_384;
 pub const MAX_ATTACHMENT_INDICES_2D: usize = 49_152;
+pub const MAX_CLIPPING_VERTICES_2D: usize = 256;
 pub const MAX_BONE_INFLUENCES_PER_VERTEX_2D: usize = 16;
 pub const MAX_CONSTRAINTS_2D: usize = 512;
 pub const MAX_NAMED_SUBASSETS_2D: usize = 4096;
+pub const MAX_SEQUENCE_FRAMES_2D: usize = 4096;
 
 /// How a 2D bone inherits its parent's world transform.
 #[repr(u8)]
@@ -223,7 +225,6 @@ pub struct PhysicsConstraintData2D {
     pub gravity: f32,
     pub mix: f32,
     pub limit: f32,
-    pub fps: f32,
     pub x: f32,
     pub y: f32,
     pub rotate: f32,
@@ -268,6 +269,7 @@ pub enum SkeletonValidationError {
         index: u16,
     },
     InvalidIKChain(String),
+    InvalidConstraintBoneList(String),
     InvalidConstraintParameter(String),
     InvalidSubassetDirectory(usize),
     TooManySkinEntries(usize),
@@ -321,10 +323,16 @@ impl fmt::Display for SkeletonValidationError {
                     "IK constraint '{name}' must constrain 1 or 2 parent-child bones with bend -1 or 1"
                 )
             }
+            Self::InvalidConstraintBoneList(name) => {
+                write!(
+                    f,
+                    "constraint '{name}' has an empty, oversized, repeated, or child-first bone list"
+                )
+            }
             Self::InvalidConstraintParameter(name) => {
                 write!(
                     f,
-                    "constraint '{name}' contains non-finite parameters or non-positive physics fps"
+                    "constraint '{name}' contains non-finite parameters or negative limit/softness"
                 )
             }
             Self::InvalidSubassetDirectory(n) => {

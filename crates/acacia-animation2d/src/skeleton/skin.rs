@@ -107,9 +107,7 @@ impl Skin2D {
 
         let mut sprite_dependencies = Vec::new();
         let mut register_sprite = |id: AssetId| {
-            if !sprite_dependencies.contains(&id) {
-                sprite_dependencies.push(id);
-            }
+            sprite_dependencies.push(id);
             Handle::<Sprite>::new(id)
         };
 
@@ -145,6 +143,9 @@ impl Skin2D {
                 });
             }
         }
+
+        sprite_dependencies.sort_unstable_by_key(AssetId::value);
+        sprite_dependencies.dedup();
 
         Ok(Self {
             name: stored.name.clone(),
