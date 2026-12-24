@@ -59,6 +59,20 @@ fn the_newest_session_places_the_candidates_and_any_blocking_one_blocks() {
 }
 
 #[test]
+fn the_newest_text_session_is_the_last_one_still_open() {
+    let mut state = InputState::new();
+    assert_eq!(state.newest_text_session(), None);
+    let chat = state.begin_text_session(1, TextInputOptions::default()).unwrap();
+    assert_eq!(state.newest_text_session(), Some(chat));
+    let search = state.begin_text_session(2, TextInputOptions::default()).unwrap();
+    assert_eq!(state.newest_text_session(), Some(search));
+    assert!(state.end_text_session(search));
+    assert_eq!(state.newest_text_session(), Some(chat));
+    assert!(state.end_text_session(chat));
+    assert_eq!(state.newest_text_session(), None);
+}
+
+#[test]
 fn a_non_finite_area_is_refused() {
     let mut input = Input::new();
     let bad = Rect { x: f32::NAN, ..CHAT };

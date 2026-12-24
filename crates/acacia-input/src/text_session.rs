@@ -140,6 +140,13 @@ impl InputState {
         self.text_sessions.open.last().map(|session| session.candidate_area)
     }
 
+    /// The handle of the newest open session, or `None` while none is open.
+    /// The on-screen keyboard opens once for each session that becomes the
+    /// newest, so one the player closed it on does not bring it back.
+    pub fn newest_text_session(&self) -> Option<u64> {
+        self.text_sessions.open.last().map(|session| session.handle)
+    }
+
     #[cfg(feature = "action-maps")]
     pub(crate) fn clear_text_sessions(&mut self) {
         self.text_sessions.open.clear();
