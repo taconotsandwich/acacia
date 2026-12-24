@@ -518,6 +518,11 @@ internal static class EngineEventDispatcher
             case EngineEventId.AppLowMemory:
                 Events.Send(new ApplicationLowMemoryEvent());
                 break;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+            case EngineEventId.MonitorsChanged:
+                Events.Send(new Window.MonitorsChangedEvent(evt.U64Aux));
+                break;
+#endif
         }
     }
 

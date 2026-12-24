@@ -11,6 +11,7 @@ internal static class EngineEventId
     internal const ushort AppSuspended = 0x0003;
     internal const ushort AppResumed = 0x0004;
     internal const ushort AppLowMemory = 0x0005;
+    internal const ushort MonitorsChanged = 0x0006;
 
     // Input (0x0100..=0x01FF)
     internal const ushort InputAction = 0x0100;
