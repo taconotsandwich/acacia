@@ -119,7 +119,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
   staged child, headless games (`headless.rs`): one in the shipped
   child, one in a project's child across a script reload, and one whose
   process holds no device on Linux, and a session's plan of a server and
-  a client, each in the program of its role (`server_plan.rs`).
+  a client, each in the program and with the nodes of its role
+  (`server_plan.rs`).
   Each test of a package builds only with that package's `editor-package-<id>` feature, since
   its project enables that package and the staged child is built with the
   same package features: `breadth.acacia-play-child` runs them,

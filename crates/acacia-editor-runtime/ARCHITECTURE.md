@@ -96,9 +96,9 @@ Package: `acacia-editor`. Zone: tooling.
    from source; a `PlayUIProvider` adds the documents it could not decode. An
    instance that does not decode refuses the load with `PlayError::Undecodable`,
    which names it.
-10. The world loads through `load_registered_node_file`, as a built
-    player's startup node does: its nodes carry the file's
-    `LoadedNodeOwner`, and it unloads like any loaded file.
+10. The world loads through `load_registered_node_file`, as a built player's startup node does: its nodes carry
+    the file's `LoadedNodeOwner`. It and every file loaded later follow the start's `NodeLoadPolicy`, there before
+    the first plugin; an unknown or refused component of it refuses the start (`offscreen_render` skips it).
 
 ## Dependencies
 
@@ -130,7 +130,7 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: the backend contract, backend equivalence (with `presentation`), entry hydration and
-  hooks, the role a host plays, headless games, the loaded world's ownership, stepping, world diffs, live
+  hooks, the role a host plays and its nodes, headless games, the loaded world's ownership, stepping, world diffs, live
   authoring, script reloads, native plugins, offscreen render, camera status, inspection, logs, launch values.
 - The test project that hosts the script scheduler carries a published editor-target import
   manifest, including when an authoring case edits a separate copy of its fixture project.

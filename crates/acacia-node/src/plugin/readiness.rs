@@ -70,7 +70,7 @@ pub(crate) struct SceneAssets {
 impl SceneAssets {
     pub(crate) fn new(world: &World, registry: &NodeComponentRegistry, file: &NodeFile) -> Result<Self, NodeError> {
         let mut file = file.clone();
-        crate::policy::apply_node_load_policy(world, &mut file);
+        crate::policy::apply_node_load_policy(world, registry, &mut file)?;
         let requests = super::lifecycle::collect_node_asset_refs(registry, &file)?
             .into_iter()
             .map(|id| id.to_string())
@@ -118,7 +118,10 @@ impl SceneAssets {
                         continue;
                     }
                     let mut file = node.0.clone();
-                    crate::policy::apply_node_load_policy(world, &mut file);
+                    if let Err(error) = crate::policy::apply_node_load_policy(world, registry, &mut file) {
+                        tracing::error!("node asset '{id}' cannot be used: {error}");
+                        continue;
+                    }
                     match super::lifecycle::collect_node_asset_refs(registry, &file) {
                         Ok(ids) => self.requests.extend(ids.into_iter().map(|id| id.to_string())),
                         Err(error) => {

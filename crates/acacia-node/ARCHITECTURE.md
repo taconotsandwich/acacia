@@ -18,7 +18,8 @@ Package: `acacia-core`. Zone: runtime.
   `NodeComponentDescriptor` and `NodeComponentRegistry`, keyed by name,
   `DescriptorId` and descriptor key, with component groups.
 - Owns loading and instancing (`load_node_file`, `instantiate_node_file`),
-  `NodeLoadPolicy`, `NodeDimension` and the dimension edge rule.
+  the rule of what a role holds (`NodeRole`, `nodes_outside_role`,
+  `NodeLoadPolicy`), `NodeDimension` and the dimension edge rule.
 - Owns node instance expansion (`expand_all_instances`, overrides, and the
   script and component node references inside expanded subtrees),
   `NodePlugin`, `LoadedNodeRegistry`, `load_registered_node_file`,
@@ -33,12 +34,12 @@ Package: `acacia-core`. Zone: runtime.
 | `file` | `NodeFile`, `NodeData`, `UI_DOCUMENT_COMPONENT`, `transforms`, `metadata`, `fields`, reference tables (`SerializedReferenceError`), `stable_node_uuid`, `stable_component_payload` and `ComponentPayloadError` |
 | `binary` | Packed format; `read`, `write` (`authoring`), `layout`, `read_layout`, `read_fault`, `entries`, `value_intern`, `references` (`node-references`), `scripts` |
 | `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup` with `OptionalEntityRefField` and `OptionalCurveField` (a scalar `Curve` in its serde table, absent when unset), the derive's registration glue; `with_optional_entity_ref` and `with_entity_ref_list` wrap a registration so one `Entity` field or a list of them saves as node UUIDs and resolves through `World::lookup_by_id`, an id naming no node failing the component |
-| `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
+| `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry` (`get_by_stored_key` finds a component by any identity a file stores it under), `add_default_component` |
 | `load` | `format`, `validation`, `node_name`, `components`, `common`, `tree`, `instantiate`, `remap`, `transforms` |
 | `node_instance` | Instance expansion, override merging, script layer normalization |
-| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, `NodeRole` (the roles a node and its children are in), console, the `Spline2D`/`Spline3D` descriptors and, in `plugin::splines`, the public 2D point table codec (`spline_point2d_fields`, `encode_spline_point2d`, `decode_spline_point2d`) for a component that saves points as a `Spline2D` does |
+| `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, `role` (`NodeRole`, the roles a node and its children are in; `nodes_outside_role`, `remove_nodes` and `empty_node_references`, which builds, Play and the editor filter by), console, the `Spline2D`/`Spline3D` descriptors and, in `plugin::splines`, the public 2D point table codec (`spline_point2d_fields`, `encode_spline_point2d`, `decode_spline_point2d`) for a component that saves points as a `Spline2D` does |
 | `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
-| `policy`, `name`, `error`, `instance` | `NodeLoadPolicy`; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
+| `policy`, `name`, `error`, `instance` | `NodeLoadPolicy` and `UnloadedComponent`, what a game that runs from authored files leaves out or refuses because of its role; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
 | `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing; the three-way merge, which writes the files' own text and marks every disagreement; descriptor-id form; skeleton reads |
 | `reference_persistence` (`managed-scripting`) | Script reference tables |
 | `engine`, `src/script.rs` | Cross-crate `NodeDimension` wire/serialized conversions; opt-in script API re-exports |
@@ -65,8 +66,8 @@ to descriptor ids by `canonicalize_node_components`, and packed with
 `write_binary`. At runtime `NodeAssetLoader` reads the packed bytes.
 `NodePlugin` ticks load operations in `EarlyUpdate`; `allow_activation`
 queues a ready one, and `loaded_node_system` in `PostRender` processes
-unloads and queued loads. A load applies `NodeLoadPolicy`, normalizes
-script layers, validates ids, parents and dimensions, spawns entities,
+unloads and queued loads. A load leaves out what `NodeLoadPolicy` says,
+normalizes script layers, validates ids, parents and dimensions, spawns entities,
 decodes each component through the registry, and runs the
 `ScenePreparers`. `PreRender` propagates 2D and 3D transforms in the
 `PropagateTransforms` set.
@@ -76,8 +77,8 @@ decodes each component through the registry, and runs the
 1. A load validates the whole file before it spawns; a later failure,
    a preparer's included, despawns every entity the load spawned.
 2. A component that matches no registration fails the load with
-   `UnknownComponent` unless `NodeLoadPolicy` ignores its identity. A
-   missing script never fails the load; its fields stay staged.
+   `UnknownComponent` unless `NodeLoadPolicy` leaves it out, and one the
+   policy refuses with `DisabledComponent`. A missing script never fails it.
 3. A parent edge is legal when either side is general or both share a
    dimension. `NodePlugin` installs `NodeGuardHooks` so the scripting
    write paths in `acacia-script-fields` apply the same rule.

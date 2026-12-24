@@ -53,17 +53,21 @@ pub struct NodeInstantiationOptions<'a> {
     pub root_placement: Option<NodeRootPlacement>,
     pub source_path: Option<&'a str>,
     /// A complete source-node map. Every value must be a distinct, live reservation.
-    /// Validation errors leave it unchanged; materialization errors retire the instance.
+    /// The reservation of a node the world's
+    /// [`NodeLoadPolicy`](crate::NodeLoadPolicy) leaves out is released.
+    /// Validation errors leave the map's reservations unchanged; materialization errors retire the instance.
     pub targets: Option<&'a HashMap<Uuid, Entity>>,
 }
 
 pub(super) fn validate_instantiation_targets(
     world: &World,
     nodes: &[NodeData],
+    left_out: &[Uuid],
     targets: &HashMap<Uuid, Entity>,
 ) -> Result<(), NodeError> {
-    if targets.len() != nodes.len()
-        || nodes.iter().any(|node| !targets.contains_key(&node.id))
+    let mut sources = nodes.iter().map(|node| &node.id).chain(left_out);
+    if targets.len() != nodes.len() + left_out.len()
+        || sources.any(|node| !targets.contains_key(node))
         || targets.values().copied().collect::<HashSet<_>>().len() != targets.len()
     {
         return Err(NodeError::InvalidInstantiationTargets);

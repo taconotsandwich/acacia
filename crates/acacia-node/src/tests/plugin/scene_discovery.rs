@@ -317,3 +317,161 @@ fn a_ui_document_a_scene_uses_is_not_read_as_a_scene() {
     assert_eq!(unread.len(), 1, "{messages:?}");
     assert!(unread[0].contains(&prefab.to_string()), "{messages:?}");
 }
+
+fn with_role(mut node: crate::NodeData, role: &str) -> crate::NodeData {
+    let (key, payload) = crate::stable_component_payload(
+        "acacia.core.NodeRole",
+        &[("role", acacia_binary::Value::String(role.into()))],
+    )
+    .unwrap();
+    node.components.insert(key, payload);
+    node
+}
+
+/// Two nodes that each refer to one of `assets`: the client's and the
+/// server's.
+fn scene_of_both_roles(app: &App, assets: [AssetId; 2]) -> NodeFile {
+    let mut file = scene_for_assets(app, &assets);
+    for (node, role) in file.nodes.iter_mut().zip(["client", "server"]) {
+        *node = with_role(node.clone(), role);
+    }
+    file
+}
+
+/// `file` with its second node, the server's, under the client's first.
+fn with_conflict(mut file: NodeFile) -> NodeFile {
+    file.nodes[1].parent = Some(file.nodes[0].id);
+    file
+}
+
+fn play_as(app: &mut App, policy: crate::NodeLoadPolicy) {
+    app.world.insert_resource(policy);
+}
+
+/// The state of `asset`, or `None` when nothing asked for it.
+fn requested(app: &App, asset: AssetId) -> Option<AssetState> {
+    app.world
+        .resource::<AssetServer>()
+        .get_untyped_handle(asset)
+        .map(|handle| handle.state())
+}
+
+fn app_with_two_assets() -> (App, [AssetId; 2]) {
+    let assets = [AssetId::new(), AssetId::new()];
+    let app = app_with_entries(&[
+        (assets[0], "of-client", b"leaf".to_vec(), None),
+        (assets[1], "of-server", b"leaf".to_vec(), None),
+    ]);
+    (app, assets)
+}
+
+#[test]
+fn a_scene_waits_only_for_the_assets_of_the_nodes_its_role_loads() {
+    let (mut app, assets) = app_with_two_assets();
+    play_as(&mut app, crate::NodeLoadPolicy::for_client([]));
+    let file = scene_of_both_roles(&app, assets);
+
+    let loaded = load_node_file_into_world(&mut app.world, &file).unwrap();
+
+    assert_eq!(loaded.all_entities.len(), 1);
+    assert!(app.world.lookup_by_id(file.nodes[0].id).is_some());
+    assert_eq!(requested(&app, assets[0]), Some(AssetState::Loaded));
+    assert_eq!(requested(&app, assets[1]), None);
+}
+
+#[test]
+fn a_scene_with_a_conflict_of_roles_does_not_load() {
+    let (mut app, assets) = app_with_two_assets();
+    play_as(&mut app, crate::NodeLoadPolicy::for_client([]));
+    let file = with_conflict(scene_of_both_roles(&app, assets));
+
+    let error = load_node_file_into_world(&mut app.world, &file).unwrap_err();
+
+    assert!(matches!(error, crate::NodeError::InvalidNodeRole(_)), "{error:?}");
+    assert_eq!(assets.map(|asset| requested(&app, asset)), [None, None]);
+}
+
+#[test]
+fn an_asynchronous_load_follows_the_role() {
+    let (mut app, assets) = app_with_two_assets();
+    play_as(&mut app, crate::NodeLoadPolicy::for_server([]));
+    let file = scene_of_both_roles(&app, assets);
+    let path = SceneFile::write("role-scene", &file);
+
+    let op = load_node_async(&mut app.world, path.path());
+    let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
+    while !op.is_ready() && !op.has_failed() {
+        assert!(std::time::Instant::now() < deadline);
+        app.update();
+    }
+    assert!(op.allow_activation());
+    app.update();
+
+    assert!(op.is_complete());
+    assert!(app.world.lookup_by_id(file.nodes[0].id).is_none());
+    assert!(app.world.lookup_by_id(file.nodes[1].id).is_some());
+    assert_eq!(requested(&app, assets[0]), None);
+    assert_eq!(requested(&app, assets[1]), Some(AssetState::Loaded));
+}
+
+#[test]
+fn an_asynchronous_load_with_a_conflict_of_roles_fails_and_says_why() {
+    let (mut app, assets) = app_with_two_assets();
+    play_as(&mut app, crate::NodeLoadPolicy::for_server([]));
+    let file = with_conflict(scene_of_both_roles(&app, assets));
+    let path = SceneFile::write("role-conflict", &file);
+
+    let messages = capture_messages(|| {
+        assert!(load_node_async(&mut app.world, path.path()).has_failed());
+    });
+
+    let conflict = "node 'Reference1' is only in the server, but node 'Reference0' above it is only in the client";
+    let line = format!("node file '{}' cannot be loaded: {conflict}", path.path());
+    assert!(
+        messages.iter().any(|message| message.starts_with(&line)),
+        "{messages:?}"
+    );
+}
+
+#[test]
+fn a_node_asset_with_a_conflict_of_roles_is_reported_and_adds_no_references() {
+    let [uses_conflict, uses_valid, conflicting, valid, of_conflict, of_valid] =
+        core::array::from_fn(|_| AssetId::new());
+    let mut app = app_with_entries(&[
+        (
+            uses_conflict,
+            "uses-conflict",
+            format!("depends:{conflicting}").into_bytes(),
+            None,
+        ),
+        (uses_valid, "uses-valid", format!("depends:{valid}").into_bytes(), None),
+        (of_conflict, "of-conflict", b"leaf".to_vec(), None),
+        (of_valid, "of-valid", b"leaf".to_vec(), None),
+    ]);
+    let files = [
+        (conflicting, with_conflict(scene_of_both_roles(&app, [of_conflict; 2]))),
+        (valid, scene_for_assets(&app, &[of_valid])),
+    ];
+    let _handles = files.map(|(id, file)| {
+        let bytes = crate::binary::write::write_binary(&file).unwrap();
+        let server = app.world.resource::<AssetServer>();
+        let handle = server.load_from_bytes::<crate::NodeAsset>(id, &bytes);
+        assert_eq!(handle.state(), AssetState::Loaded);
+        handle
+    });
+    play_as(&mut app, crate::NodeLoadPolicy::for_client([]));
+
+    let messages = capture_messages(|| {
+        let file = scene_for_assets(&app, &[uses_conflict, uses_valid]);
+        load_node_file_into_world(&mut app.world, &file).unwrap();
+    });
+
+    let line = format!("node asset '{conflicting}' cannot be used: node 'Reference1' is only in the server");
+    assert_eq!(
+        messages.iter().filter(|message| message.starts_with(&line)).count(),
+        1,
+        "{messages:?}"
+    );
+    assert_eq!(requested(&app, of_conflict), None);
+    assert_eq!(requested(&app, of_valid), Some(AssetState::Loaded));
+}

@@ -1,7 +1,7 @@
 use acacia_app::LaunchValues;
 use acacia_editor_play::{PlayError, PlayLog, PlaySessionStart, PlayStepResult};
 use acacia_inspection::PlaySessionId;
-use acacia_node::{NodeComponentRegistry, load_registered_node_file};
+use acacia_node::{NodeComponentRegistry, NodeLoadPolicy, load_registered_node_file};
 use acacia_paths::AcaciaPaths;
 use acacia_runtime::{PlayerComposition, PlayerOutput};
 use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
@@ -17,8 +17,9 @@ use super::{
 
 impl RuntimePlayBackend {
     /// Build `app` for the session `start` asks for, with its launch values in
-    /// the world before the first plugin is added, as in the player, and say
-    /// whether the session plays headless.
+    /// the world before the first plugin is added, as in the player, and what
+    /// it does not load before anything can load, and say whether the session
+    /// plays headless.
     fn build_session_app(
         &self,
         app: &mut acacia_app::App,
@@ -28,6 +29,8 @@ impl RuntimePlayBackend {
         let values = launch_values::of_session(start, std::env::vars_os())?;
         let headless = self.plays_headless(&values)?;
         app.add_resource(values);
+        let role = self.role;
+        app.add_resource(PlaySessionStart { role, ..*start }.load_policy());
         if headless {
             let player = presenter::build_headless_app(app, start.project_root, managed, self.linked_packages)?;
             return Ok((Some(player), true));
@@ -301,6 +304,7 @@ impl RuntimePlayBackend {
                     .get_resource::<NodeComponentRegistry>()
                     .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
                 let field_map = app.world.get_resource::<FieldMapResource>();
+                let policy = app.world.get_resource::<NodeLoadPolicy>();
                 let script_fields = app
                     .world
                     .get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>()
@@ -313,6 +317,7 @@ impl RuntimePlayBackend {
                     &script_fields,
                     keep_scripts,
                     project_root,
+                    policy.as_deref(),
                 )?
             };
 

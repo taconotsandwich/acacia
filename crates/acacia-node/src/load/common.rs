@@ -53,6 +53,8 @@ type ReferenceTableMap = ();
 
 pub(super) struct PreparedNodeFile {
     pub(super) node_file: NodeFile,
+    /// The nodes of the source file that the world's load policy took out.
+    pub(super) left_out: Vec<Uuid>,
     pub(super) dims: HashMap<Uuid, NodeDimension>,
     #[cfg_attr(not(feature = "managed-scripting"), allow(dead_code))]
     pub(super) reference_tables: ReferenceTableMap,
@@ -68,17 +70,14 @@ pub(super) fn prepare_and_validate_node_file(
     #[cfg(feature = "scripting")]
     crate::node_instance::normalize_loaded_script_layers(world, &mut node_file)?;
 
-    crate::policy::apply_node_load_policy(world, &mut node_file);
+    let left_out = crate::policy::apply_node_load_policy(world, registry, &mut node_file)?;
 
     #[cfg(feature = "managed-scripting")]
     let reference_tables = prepare_reference_tables(world, registry, &mut node_file.nodes)?;
     #[cfg(not(feature = "managed-scripting"))]
     let reference_tables = ();
     #[cfg(not(feature = "managed-scripting"))]
-    {
-        let _ = registry;
-        reject_reference_tables_without_scripting(&node_file.nodes)?;
-    }
+    reject_reference_tables_without_scripting(&node_file.nodes)?;
     validate_script_tables(&node_file.nodes)?;
     validate_unique_node_ids(&node_file.nodes)?;
 
@@ -96,6 +95,7 @@ pub(super) fn prepare_and_validate_node_file(
 
     Ok(PreparedNodeFile {
         node_file,
+        left_out,
         dims,
         reference_tables,
     })

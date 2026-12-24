@@ -84,7 +84,7 @@ impl Start for ProgramProbe {{
     )
 }
 
-/// A world of one node, `name`, with both probes.
+/// A world of the node `name`, with both probes, over one node of each role.
 fn world(name: &str) -> acacia_node::NodeFile {
     acacia_node::parse_node_file(&format!(
         r#"
@@ -98,6 +98,20 @@ name = "{name}"
 dimension = "3d"
 [node.scripts.DoorProbe]
 [node.scripts."program_probe::ProgramProbe"]
+[[node]]
+id = "55000000-0000-0000-0000-000000000002"
+name = "{name}Camera"
+parent = "55000000-0000-0000-0000-000000000001"
+dimension = "3d"
+[node.components.NodeRole]
+role = "client"
+[[node]]
+id = "55000000-0000-0000-0000-000000000003"
+name = "{name}Rules"
+parent = "55000000-0000-0000-0000-000000000001"
+dimension = "3d"
+[node.components.NodeRole]
+role = "server"
 "#,
         node_format = acacia_node::NODE_FILE_FORMAT
     ))
@@ -196,10 +210,13 @@ fn play_both_roles(session: &mut EditorSession, build: &str) -> [String; 2] {
     processes
 }
 
-/// The name of the node in the world the game `index` runs.
-fn node_of_game(session: &mut EditorSession, index: usize) -> String {
+/// The names of the nodes in the world the game `index` runs, sorted.
+fn nodes_of_game(session: &mut EditorSession, index: usize) -> Vec<String> {
     session.focus_play_instance(index).unwrap();
-    session.play_snapshot().unwrap().nodes[0].name.to_string()
+    let nodes = session.play_snapshot().unwrap().nodes;
+    let mut names: Vec<_> = nodes.iter().map(|node| node.name.to_string()).collect();
+    names.sort();
+    names
 }
 
 #[test]
@@ -217,10 +234,8 @@ fn a_plan_plays_a_server_beside_its_client() {
 
     session.enter_play_plan(Some("hosted")).unwrap();
     let first = play_both_roles(&mut session, "first");
-    assert_eq!(
-        [0, 1].map(|index| node_of_game(&mut session, index)),
-        ["Host", "Player"]
-    );
+    let held = [["Host", "HostRules"], ["Player", "PlayerCamera"]];
+    assert_eq!([0, 1].map(|index| nodes_of_game(&mut session, index)), held);
 
     std::fs::write(root.join("program_probe/src/lib.rs"), program_probe("second")).unwrap();
     for role in ROLES {
@@ -230,6 +245,7 @@ fn a_plan_plays_a_server_beside_its_client() {
     assert!(reload.message.contains("Restarted"), "{}", reload.message);
     let second = play_both_roles(&mut session, "second");
     assert!(!first.iter().any(|process| is_running(process)), "{first:?}");
+    assert_eq!([0, 1].map(|index| nodes_of_game(&mut session, index)), held);
 
     session.exit_play_mode().unwrap();
     assert_eq!(session.play_session_state(), PlaySessionState::Stopped);

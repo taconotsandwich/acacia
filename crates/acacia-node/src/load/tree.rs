@@ -29,6 +29,7 @@ pub(super) fn load_parsed(
 ) -> Result<NodeLoadResult, NodeError> {
     let PreparedNodeFile {
         node_file,
+        left_out,
         dims,
         mut reference_tables,
     } = prepare_and_validate_node_file(world, registry, node_file, explicit_3d, true)?;
@@ -87,7 +88,7 @@ pub(super) fn load_parsed(
             NodeInstance::register(world);
             NodeInstanceSource::register(world);
         }
-        for meta in metas {
+        for meta in metas.iter().filter(|meta| !left_out.contains(&meta.instance_root_id)) {
             let root_entity = match spawned_entity(&uuid_to_entity, meta.instance_root_id) {
                 Ok(entity) => entity,
                 Err(err) => {
@@ -101,7 +102,11 @@ pub(super) fn load_parsed(
                     source_path: meta.source_path.clone(),
                 },
             );
-            for member in &meta.members {
+            for member in meta
+                .members
+                .iter()
+                .filter(|member| !left_out.contains(&member.expanded_id))
+            {
                 let entity = match spawned_entity(&uuid_to_entity, member.expanded_id) {
                     Ok(entity) => entity,
                     Err(err) => {

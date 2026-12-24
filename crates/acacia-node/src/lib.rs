@@ -104,16 +104,17 @@ pub use plugin::load_node_async;
 pub use plugin::register_node_console_commands;
 pub use plugin::{
     InvalidDimensionEdgeKinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeAssetReference, NodeDimension,
-    NodeInitializationError, NodeMarker, NodePlugin, NodeRole, collect_node_asset_references,
-    collect_resolvable_node_asset_references, create_node, ensure_node_runtime, initialize_node, is_node_entity,
-    load_node_file_into_world, load_node_file_into_world_with_sources, load_registered_node_file,
-    loaded_node_id_for_root, mark_node_entities, mark_node_entity, mark_node_subtree, node_dimension,
-    register_node_role_descriptor, register_node_runtime_components, register_render_layers_node_descriptor,
-    register_tags_descriptor, unload_node, validate_dimension_edge_kinds, validate_node_initialization,
+    NodeInitializationError, NodeMarker, NodePlugin, NodeRole, NodesOutsideRole, RoleIssue,
+    collect_node_asset_references, collect_resolvable_node_asset_references, create_node, empty_node_references,
+    ensure_node_runtime, initialize_node, is_node_entity, load_node_file_into_world,
+    load_node_file_into_world_with_sources, load_registered_node_file, loaded_node_id_for_root, mark_node_entities,
+    mark_node_entity, mark_node_subtree, node_dimension, nodes_outside_role, register_node_role_descriptor,
+    register_node_runtime_components, register_render_layers_node_descriptor, register_tags_descriptor, remove_nodes,
+    unload_node, validate_dimension_edge_kinds, validate_node_initialization,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use plugin::{load_node_into_world, save_world_node};
-pub use policy::NodeLoadPolicy;
+pub use policy::{NodeLoadPolicy, UnloadedComponent};
 pub use registry::{
     AssetDependencyFn, DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, add_default_component,
     has_component_by_key,

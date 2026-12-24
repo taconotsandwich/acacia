@@ -459,9 +459,9 @@ fn node_dependency_group(
 ) -> Result<(GroupHandle, super::readiness::SceneAssets), NodeError> {
     let bytes = std::fs::read(node_path)?;
     let mut node_file = crate::binary::read::read_binary(&bytes)?;
-    crate::policy::apply_node_load_policy(world, &mut node_file);
     let (asset_refs, assets) = {
         let registry = world.resource::<NodeComponentRegistry>();
+        crate::policy::apply_node_load_policy(world, &registry, &mut node_file)?;
         (
             collect_node_asset_refs(&registry, &node_file)?,
             super::readiness::SceneAssets::new(world, &registry, &node_file)?,
@@ -491,7 +491,10 @@ fn node_dependency_group(
 pub fn load_node_async(world: &mut World, node_path: &str) -> NodeLoadOperation {
     let (group, assets) = match node_dependency_group(world, node_path) {
         Ok((group, assets)) => (group, Some(assets)),
-        Err(_) => (GroupHandle::new(vec![]), None),
+        Err(error) => {
+            tracing::error!("node file '{node_path}' cannot be loaded: {error}");
+            (GroupHandle::new(vec![]), None)
+        }
     };
     let op = NodeLoadOperation::new(group, node_path.to_string());
     match assets {

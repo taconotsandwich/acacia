@@ -82,6 +82,7 @@ fn a_step_answer_carries_what_the_loop_failed_to_decode_before_it() {
             world: acacia_editor_play::backend_contract::minimal_world(),
             project_root: "/projects/demo".into(),
             launch_values: Vec::new(),
+            unloaded_components: Vec::new(),
         },
         &mut backend,
     );
@@ -154,6 +155,7 @@ fn enter(play_loop: &mut PlayLoop, backend: &mut TickingBackend) -> Vec<PlayLaun
         world: acacia_editor_play::backend_contract::minimal_world(),
         project_root: "/projects/demo".into(),
         launch_values: Vec::new(),
+        unloaded_components: Vec::new(),
     };
     match play_loop.handle(request, backend) {
         Response::Entered { result: Ok(result), .. } => result.published_values,
@@ -199,6 +201,7 @@ fn an_entry_is_answered_with_the_role_the_program_plays() {
             world: acacia_editor_play::backend_contract::minimal_world(),
             project_root: "/projects/demo".into(),
             launch_values: Vec::new(),
+            unloaded_components: Vec::new(),
         };
 
         let answer = play_loop.handle(request, &mut TickingBackend::default());

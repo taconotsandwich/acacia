@@ -21,7 +21,7 @@ use std::path::PathBuf;
 
 use acacia_asset::RuntimeRole;
 use acacia_inspection::{InspectionReply, InspectionRequest, PlaySessionId};
-use acacia_node::{NodeData, NodeFile};
+use acacia_node::{NodeData, NodeFile, UnloadedComponent};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -94,6 +94,7 @@ pub enum Request {
         world: NodeFile,
         project_root: PathBuf,
         launch_values: Vec<PlayLaunchValue>,
+        unloaded_components: Vec<UnloadedComponent>,
     },
     Step {
         frames: u32,

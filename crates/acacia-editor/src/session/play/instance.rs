@@ -3,6 +3,7 @@
 //! instance does it to its own game.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use acacia_asset::RuntimeRole;
 use acacia_project::play_plan::InstanceView;
@@ -16,6 +17,7 @@ use crate::play::{
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
 use super::game_window::GameWindow;
 use super::input::{HeldInput, PlayInputView};
+use super::role_content::RoleContent;
 use super::waiting::WaitingGame;
 use super::world::PlayWorld;
 use super::{
@@ -29,6 +31,8 @@ use super::{
 pub(super) struct PlayInstance {
     name: String,
     role: RuntimeRole,
+    /// What the game does not load, which others of its role do not either.
+    pub(super) role_content: Arc<RoleContent>,
     /// Whether Play ends when this game does.
     essential: bool,
     /// Whether the game has no window, so it hears nothing of the Game View.
@@ -79,6 +83,10 @@ impl PlayInstance {
 
     pub(super) fn name(&self) -> &str {
         &self.name
+    }
+
+    pub(super) fn role(&self) -> RuntimeRole {
+        self.role
     }
 
     pub(super) fn is_server(&self) -> bool {
@@ -191,6 +199,7 @@ impl PlayInstance {
     /// stays, and its backend then serves the editor, with the Game View's size.
     pub(super) fn leave_play(&mut self) {
         self.role = RuntimeRole::default();
+        self.role_content = Arc::default();
         self.headless = false;
         self.published_values = Vec::new();
     }
@@ -214,6 +223,7 @@ impl PlayInstance {
             project_root,
             launch_values: game.launch_values(),
             view: game.view(),
+            unloaded_components: self.role_content.unloaded_components(),
         };
         let backend = self
             .backend
@@ -543,13 +553,18 @@ impl PlayInstance {
             .map_err(|error| SessionPlayError::NavMeshBakeFailed(Box::new(error)))
     }
 
-    pub(super) fn apply_node(&mut self, node: &acacia_node::NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+    /// Do `edit` of `node` to the running node, and say whether the game holds
+    /// what it names. One that does not, because of its role, is not asked.
+    pub(super) fn apply_node(&mut self, node: &acacia_node::NodeData, edit: &LiveNodeEdit) -> Result<bool, PlayError> {
+        let Some(node) = self.role_content.node_for_game(node, edit) else {
+            return Ok(false);
+        };
         self.backend
             .as_mut()
             .expect("active backend checked above")
-            .apply_node(node, edit)?;
+            .apply_node(&node, edit)?;
         self.world_may_change();
-        Ok(())
+        Ok(true)
     }
 
     pub(super) fn reload_scripts(

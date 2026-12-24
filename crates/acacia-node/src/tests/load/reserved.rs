@@ -183,3 +183,155 @@ fn packed_asset_identity_survives_recursive_cloning_without_a_source_path() {
     }
     assert_eq!(world.alive_count(), 4);
 }
+
+fn with_role(file: &mut NodeFile, node: usize, role: &str) {
+    let (key, payload) = crate::stable_component_payload(
+        "acacia.core.NodeRole",
+        &[("role", acacia_binary::Value::String(role.into()))],
+    )
+    .unwrap();
+    file.nodes[node].components.insert(key, payload);
+}
+
+/// A world that plays the client, and the instance whose child is the
+/// server's.
+fn client_world_and_instance() -> (World, NodeComponentRegistry, NodeFile) {
+    let mut world = setup_world();
+    world.insert_resource(crate::NodeLoadPolicy::for_client([]));
+    let mut file = fixture();
+    with_role(&mut file, 1, "server");
+    (world, setup_registry(), file)
+}
+
+#[test]
+fn the_reservation_of_a_node_the_policy_leaves_out_is_released() {
+    let (mut world, registry, file) = client_world_and_instance();
+    let targets = reserve(&mut world, &file);
+    let root = targets[&file.nodes[0].id];
+    let child = targets[&file.nodes[1].id];
+
+    let loaded = instantiate_node_file_with_sources(
+        &mut world,
+        &registry,
+        &file,
+        NodeInstantiationOptions {
+            targets: Some(&targets),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    assert_eq!(loaded.load.all_entities, [root]);
+    assert_eq!(loaded.source_entities, [(file.nodes[0].id, root)].into_iter().collect());
+    assert!(!world.is_reserved_entity(child));
+    assert!(!world.is_alive(child));
+    assert_eq!(world.alive_count(), 1);
+}
+
+#[test]
+fn targets_still_name_every_node_of_the_source_file() {
+    let (mut world, registry, file) = client_world_and_instance();
+    let targets = reserve(&mut world, &file);
+    let spare = world.reserve_entity();
+    let root = (file.nodes[0].id, targets[&file.nodes[0].id]);
+    let child = (file.nodes[1].id, targets[&file.nodes[1].id]);
+    for wrong in [
+        vec![root],
+        vec![root, (Uuid::from_u128(99), child.1)],
+        vec![root, child, (Uuid::from_u128(99), spare)],
+    ] {
+        let wrong: HashMap<Uuid, Entity> = wrong.into_iter().collect();
+        assert!(matches!(
+            instantiate_node_file_with_sources(
+                &mut world,
+                &registry,
+                &file,
+                NodeInstantiationOptions {
+                    targets: Some(&wrong),
+                    ..Default::default()
+                }
+            ),
+            Err(NodeError::InvalidInstantiationTargets)
+        ));
+        for entity in [root.1, child.1, spare] {
+            assert!(world.is_reserved_entity(entity));
+        }
+    }
+}
+
+/// The members of an instance are recorded before the policy takes nodes out,
+/// here a member of the first instance and the whole second one.
+#[cfg(any(feature = "managed-scripting", feature = "dimension-3d"))]
+#[test]
+fn the_nodes_the_policy_keeps_know_the_instance_they_came_from() {
+    let (mut world, registry, source) = client_world_and_instance();
+    let player = Uuid::from_u128(0x20);
+    let hidden = Uuid::from_u128(0x21);
+    let mut file = fixture();
+    with_role(&mut file, 1, "server");
+    for (id, parent) in [(player, file.nodes[0].id), (hidden, file.nodes[1].id)] {
+        let mut placed = crate::NodeData::general(id, "Player");
+        placed.parent = Some(parent);
+        placed.instance = Some("actors/player.acacia".into());
+        file.nodes.push(placed);
+    }
+    let text = crate::save::to_toml_string(&file).unwrap();
+
+    let loaded = load_node_with_resolver(&mut world, &registry, &text, &mut StaticResolver(source.clone())).unwrap();
+
+    let root = world.lookup_by_id(file.nodes[0].id).unwrap();
+    let player = world.lookup_by_id(player).unwrap();
+    assert_eq!(loaded.all_entities, [root, player]);
+    assert!(world.lookup_by_id(hidden).is_none());
+    let instance = world.get_component::<NodeInstance>(player).unwrap();
+    assert_eq!(instance.source_path, "actors/player.acacia");
+    let member = world.get_component::<NodeInstanceSource>(player).unwrap();
+    assert_eq!(member.source_node, source.nodes[0].id);
+    assert_eq!(member.instance_root, player);
+}
+
+#[test]
+fn an_instance_the_policy_leaves_without_a_root_is_refused() {
+    let (mut world, registry, mut file) = client_world_and_instance();
+    file.nodes[1].components.clear();
+    with_role(&mut file, 0, "server");
+    let targets = reserve(&mut world, &file);
+    assert!(matches!(
+        instantiate_node_file_with_sources(
+            &mut world,
+            &registry,
+            &file,
+            NodeInstantiationOptions {
+                targets: Some(&targets),
+                ..Default::default()
+            }
+        ),
+        Err(NodeError::InvalidRootCount(0))
+    ));
+    assert!(targets.values().all(|entity| world.is_reserved_entity(*entity)));
+}
+
+#[test]
+fn an_instance_with_a_conflict_of_roles_is_refused_with_its_message() {
+    let (mut world, registry, mut file) = client_world_and_instance();
+    with_role(&mut file, 0, "client");
+    let targets = reserve(&mut world, &file);
+    let error = instantiate_node_file_with_sources(
+        &mut world,
+        &registry,
+        &file,
+        NodeInstantiationOptions {
+            targets: Some(&targets),
+            ..Default::default()
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(error, NodeError::InvalidNodeRole(_)), "{error:?}");
+    assert!(
+        error
+            .to_string()
+            .starts_with("node 'Child' is only in the server, but node 'Root' above it is only in the client"),
+        "{error}"
+    );
+    assert!(targets.values().all(|entity| world.is_reserved_entity(*entity)));
+}

@@ -71,7 +71,7 @@ pub use acacia_import_protocol::{
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
 pub use action_cache::ActionCacheStats;
-pub use authoring_registry::{AuthoringComponents, OutsideComponent, OutsideRole, RoleIssue, authoring_components};
+pub use authoring_registry::{AuthoringComponents, OutsideComponent, OutsideRole, authoring_components};
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, CompiledAssetDiagnostic, ImportActionTiming, ImportBatchAction,

@@ -20,6 +20,7 @@ mod instances;
 mod live_edits;
 mod plan_choice;
 mod plans;
+mod role_content;
 mod running_node;
 mod waiting;
 mod world;

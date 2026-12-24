@@ -1,6 +1,5 @@
 use acacia_binary::Value;
-use acacia_import::RoleIssue;
-use acacia_node::{NODE_FILE_FORMAT, NodeHeader, NodeSettings};
+use acacia_node::{NODE_FILE_FORMAT, NodeHeader, NodeSettings, RoleIssue};
 
 use super::*;
 use crate::state::Node;

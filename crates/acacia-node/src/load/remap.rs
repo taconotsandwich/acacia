@@ -8,7 +8,7 @@ use std::fs;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use std::path::Path;
 
-use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
+use acacia_api_desc::{ComponentDescriptor, DescriptorId, FieldDescriptor, FieldId, FieldType};
 use acacia_core::__private::collections::{HashMap, HashSet};
 #[cfg(feature = "scripting")]
 use acacia_ecs::World;
@@ -16,7 +16,8 @@ use uuid::Uuid;
 
 #[cfg(any(feature = "scripting", feature = "authoring", all(test, feature = "std")))]
 use crate::error::NodeError;
-use crate::file::NodeData;
+use crate::file::{COMPONENT_FIELDS_FIELD, NodeData};
+use crate::registry::NodeComponentRegistry;
 
 /// Rewrite node/component-ref UUIDs in a single script's field table so refs
 /// that target nodes within this instantiated asset resolve to the freshly
@@ -69,28 +70,75 @@ pub(super) fn remap_authoring_uuid(stored: &str, authoring_to_new: &HashMap<Uuid
     authoring_to_new.get(&authoring_id).map(|new_id| new_id.to_string())
 }
 
-/// Rewrite the node references in one component's `fields`, each stored under
-/// the key `field_key` gives it: the id string of a node reference field, and
-/// every id string of a node reference list. A reference that `remap` has no id
-/// for names a node outside the remapped set and stays as authored.
-pub(crate) fn remap_component_node_refs(
+/// Rewrite the node references in one component's decoded `fields` as
+/// [`remap_node_refs`] does.
+pub(super) fn remap_component_node_refs(
+    descriptor: &ComponentDescriptor,
+    fields: &mut acacia_binary::Table,
+    remap: impl Fn(&str) -> Option<String>,
+) {
+    for_each_node_ref_field(
+        descriptor,
+        fields,
+        |field| field.name.clone(),
+        |_, stored| remap_node_refs(stored, &remap),
+    );
+}
+
+/// Visit the value of each field of a stored component that holds node
+/// references, with the field's type. The component may have either stored
+/// form: fields by name under its name or descriptor key, or fields by id
+/// under its descriptor id. Nothing is visited in one `registry` does not know.
+pub(crate) fn for_each_stored_node_ref(
+    registry: &NodeComponentRegistry,
+    component: &str,
+    stored: &mut acacia_binary::Value,
+    visit: impl FnMut(&FieldType, &mut acacia_binary::Value),
+) {
+    let Some(registration) = registry.get_by_stored_key(component) else {
+        return;
+    };
+    let descriptor = &registration.component_descriptor;
+    let Some(table) = stored.as_table_mut() else {
+        return;
+    };
+    if component.parse::<DescriptorId>().is_err() {
+        for_each_node_ref_field(descriptor, table, |field| field.name.clone(), visit);
+    } else if let Some(acacia_binary::Value::Table(fields)) = table.get_mut(COMPONENT_FIELDS_FIELD) {
+        let field_id = |field: &FieldDescriptor| FieldId::from_component_field(&descriptor.key, &field.name);
+        for_each_node_ref_field(descriptor, fields, |field| field_id(field).to_string(), visit);
+    }
+}
+
+/// Visit the value in `fields` of each field that holds node references, each
+/// stored under the key `field_key` gives it, with the field's type.
+fn for_each_node_ref_field(
     descriptor: &ComponentDescriptor,
     fields: &mut acacia_binary::Table,
     field_key: impl Fn(&FieldDescriptor) -> String,
-    remap: impl Fn(&str) -> Option<String>,
+    mut visit: impl FnMut(&FieldType, &mut acacia_binary::Value),
 ) {
     for field in descriptor.fields.iter().filter(|field| holds_node_refs(&field.ty)) {
-        match fields.get_mut(&field_key(field)) {
-            Some(acacia_binary::Value::String(stored)) => remap_stored_id(stored, &remap),
-            Some(acacia_binary::Value::Array(items)) => {
-                for item in items {
-                    if let acacia_binary::Value::String(stored) = item {
-                        remap_stored_id(stored, &remap);
-                    }
+        if let Some(stored) = fields.get_mut(&field_key(field)) {
+            visit(&field.ty, stored);
+        }
+    }
+}
+
+/// Rewrite the value of a field that holds node references: its id string, or
+/// every id string of its list. A reference that `remap` has no id for names a
+/// node outside the remapped set and stays as authored.
+pub(crate) fn remap_node_refs(stored: &mut acacia_binary::Value, remap: impl Fn(&str) -> Option<String>) {
+    match stored {
+        acacia_binary::Value::String(stored) => remap_stored_id(stored, &remap),
+        acacia_binary::Value::Array(items) => {
+            for item in items {
+                if let acacia_binary::Value::String(stored) = item {
+                    remap_stored_id(stored, &remap);
                 }
             }
-            _ => {}
         }
+        _ => {}
     }
 }
 

@@ -67,6 +67,27 @@ fn get_by_name_and_type_id() {
 }
 
 #[test]
+fn a_stored_component_is_found_by_its_name_its_key_and_its_id() {
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_runtime::<TestHealth>("TestHealth");
+    registry.register_runtime::<TestHealth>("TestArmor");
+    let armor = default_descriptor_ref_for_component("TestArmor");
+
+    for stored in ["TestArmor", armor.key.as_str(), &armor.id.to_string()] {
+        assert_eq!(
+            registry.get_by_stored_key(stored).unwrap().name,
+            "TestArmor",
+            "{stored}"
+        );
+    }
+
+    let unknown = default_descriptor_ref_for_component("Nonexistent");
+    for stored in ["Nonexistent", unknown.key.as_str(), &unknown.id.to_string(), ""] {
+        assert!(registry.get_by_stored_key(stored).is_none(), "{stored}");
+    }
+}
+
+#[test]
 fn descriptors_follow_declaration_order_and_replacement_keeps_its_slot() {
     const ORDER: [&str; 10] = [
         "Zulu", "Alpha", "Kilo", "Beta", "Tango", "Delta", "Sierra", "Echo", "Romeo", "Foxtrot",

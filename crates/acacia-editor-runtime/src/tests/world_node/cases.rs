@@ -86,7 +86,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
 
     let registry = NodeComponentRegistry::new();
     let script_fields = acacia_script_fields::ScriptReferenceFieldRegistry::default();
-    let (out, _logs) = canonicalize_file(&world, &registry, None, &script_fields, false, project.path())
+    let (out, _logs) = canonicalize_file(&world, &registry, None, &script_fields, false, project.path(), None)
         .expect("imported-model fragment instance must expand in play");
     assert!(
         out.nodes
@@ -130,7 +130,7 @@ fn canonicalize_file_points_a_placed_script_at_its_own_nodes() {
         )
         .unwrap();
     let registry = NodeComponentRegistry::new();
-    let (out, _logs) = canonicalize_file(&world, &registry, None, &script_fields, true, project.path()).unwrap();
+    let (out, _logs) = canonicalize_file(&world, &registry, None, &script_fields, true, project.path(), None).unwrap();
 
     let root = out.nodes.iter().find(|node| node.id == placed).unwrap();
     let stored = |script: &str| {
@@ -143,6 +143,28 @@ fn canonicalize_file_points_a_placed_script_at_its_own_nodes() {
     assert!(out.nodes.iter().any(|node| node.id == placed_target));
     assert_eq!(stored("Owned"), placed_target.to_string());
     assert_eq!(stored("Unowned"), target.to_string());
+}
+
+/// A picture of a world is no game: it shows what it can of a world whose
+/// packages are not all linked.
+#[test]
+fn canonicalize_file_without_a_policy_skips_a_component_it_does_not_know() {
+    let project = tempfile::tempdir().unwrap();
+    let mut world = single_root_node_file("Ground");
+    world.nodes[0]
+        .components
+        .insert("Unknown".to_string(), Value::Table(Table::new()));
+    let registry = NodeComponentRegistry::new();
+    let script_fields = acacia_script_fields::ScriptReferenceFieldRegistry::default();
+
+    let (out, logs) = canonicalize_file(&world, &registry, None, &script_fields, false, project.path(), None).unwrap();
+
+    assert!(out.nodes[0].components.is_empty());
+    let messages: Vec<&str> = logs.iter().map(|log| log.message.as_str()).collect();
+    assert_eq!(
+        messages,
+        ["Skipped component 'Unknown' on 'Ground': no runtime descriptor registered."]
+    );
 }
 
 /// A component whose edit fails mid-way is put back, and the edit touches no

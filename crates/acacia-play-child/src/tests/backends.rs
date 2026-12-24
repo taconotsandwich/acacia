@@ -54,13 +54,15 @@ impl PlayModeBackend for RecordingBackend {
             world,
             project_root,
             launch_values,
+            unloaded_components,
             ..
         } = start;
         self.record(format!(
-            "enter({}, {} node(s), {})",
+            "enter({}, {} node(s), {}, without {} component(s))",
             world.header.name,
             world.nodes.len(),
-            project_root.display()
+            project_root.display(),
+            unloaded_components.len()
         ));
         Ok(PlayStepResult {
             frame: 0,
