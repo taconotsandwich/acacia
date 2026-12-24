@@ -23,9 +23,10 @@ Package: `acacia-navigation`. Zone: runtime.
 ## Key types
 
 - `DOMAIN_FFI_EXPORTS`: the `acacia-navigation-ffi` export table.
-- `AsyncPathTable<V, H>`: non-zero `u64` handles over pending path
-  requests; the first successful take promotes the entry to `Ready`, so
-  a retry with a larger buffer reads the same path.
+- `AsyncPathTable<V, H>`: an `acacia_ffi_abi::SyncHandleTable` of path
+  requests, so a destroyed handle never names a later path; the first
+  successful take promotes the entry to `Ready`, so a retry with a
+  larger buffer reads the same path.
 
 ## Invariants and decisions
 

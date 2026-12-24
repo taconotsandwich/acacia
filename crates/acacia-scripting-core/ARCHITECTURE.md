@@ -22,7 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_error_get_last` |
-| `handle_ids`, `handle_tables` | One id space for asset, asset group, zone, MIDI device and async path handles; `AsyncOpTable`, which holds the async paths |
+| `handle_ids` | One id space for asset, asset group, zone and MIDI device handles |
 | `script_commands` | `CoreCommand` (with the hierarchy verbs `SetParent`, `RemoveParent` and `ReparentKeepingWorldPose`, and `TeleportTransform`), `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
 | `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time (in a managed phase the scale and pause sets change the phase's `TimeSnapshot` and read back at once; the phase applies them to `Time`), events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_transform_{2d,3d}`, the one world pose read of scripts and domain exports, which shows applied and pending moves before propagation stores them; `world_ptr` frames; `Ffi*` types and layout assertions; `conversions::texture_ref`, the checked decoder of a script's `FfiTextureRef` |
 | `domain_ffi`, `scripted_component`, `checked_write`, `host_marker` | `domain_ffi_exports!` and export retention; whole-component and `check`/`apply` deferred reads and writes for domain exports; `acacia_ffi_main_program_marker` |
@@ -118,8 +118,7 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Features
 
-- `std` (default): delegates the last-error buffer to `acacia-ffi-abi` and
-  enables `handle_tables`.
+- `std` (default): delegates the last-error buffer to `acacia-ffi-abi`.
 - `managed-data`: `script_packet` and `script_type_map`, without a host;
   the `replication` feature of `acacia-script-host` turns it on.
 - `assets`: the `assets` module without `managed`, for games that script
