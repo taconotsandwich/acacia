@@ -207,6 +207,56 @@ fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
     thread.stop().unwrap();
 }
 
+/// The window's own bar shows a menu only through a title and a popup its
+/// document holds, so the document has both for every menu of the bar and a
+/// popup for every submenu.
+#[test]
+fn every_menu_of_the_bar_has_its_title_and_popup() {
+    fn submenus(menu: &WindowMenu) -> Vec<String> {
+        let children = menu.entries.iter().filter_map(|entry| match entry {
+            WindowMenuEntry::Menu(child) => Some(child),
+            _ => None,
+        });
+        children
+            .flat_map(|child| std::iter::once(child.id.clone()).chain(submenus(child)))
+            .collect()
+    }
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    let menus = app.world.resource::<WindowMenus>().get(PRIMARY_WINDOW_ID).to_vec();
+    assert!(!menus.is_empty(), "the bar has menus");
+    let (mut missing, mut titles) = (Vec::new(), Vec::new());
+    {
+        let store = app.world.resource::<UIDocumentStore>();
+        let document = store.get(entity).unwrap();
+        for menu in &menus {
+            let title = format!("{}-open", menu.id);
+            match document.element_handle(&app.world, &title) {
+                Some(element) => {
+                    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
+                    assert!(rect.width.get() > 0.0, "{} shows its title", menu.label);
+                    titles.push((rect.x, menu.label.clone()));
+                }
+                None => missing.push(title),
+            }
+            missing.extend(
+                std::iter::once(menu.id.clone())
+                    .chain(submenus(menu))
+                    .filter(|popup| document.element_handle(&app.world, popup).is_none()),
+            );
+        }
+    }
+    assert_eq!(missing, Vec::<String>::new(), "the document lacks these elements");
+    titles.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert_eq!(
+        titles.into_iter().map(|(_, label)| label).collect::<Vec<_>>(),
+        menus.into_iter().map(|menu| menu.label).collect::<Vec<_>>(),
+        "the titles stand in the menus' order"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// Menu shortcuts name keys by their W3C code (`Keyboard/KeyS`), and the
 /// row shows the short label a user reads ("S").
 #[test]

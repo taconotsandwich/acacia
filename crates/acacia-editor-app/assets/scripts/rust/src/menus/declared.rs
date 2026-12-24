@@ -12,29 +12,33 @@ const DECLARED: &str = "menu-declared:";
 /// Probe menu, `Assets/Tools/Run` is Run in Assets > Tools. A first segment
 /// naming no menu of the bar opens a new one before Window, and a middle
 /// segment naming no submenu opens one there. A path of one segment stays in
-/// Managed. A built-in menu's own entries end with a separator before the
-/// first declared one.
+/// Managed, which a first segment can name too. A built-in menu's own entries
+/// end with a separator before the first declared one; Managed has none.
 pub(super) fn place<'a>(
     menus: &mut Vec<WindowMenu>,
     managed: &mut WindowMenu,
     declared: impl Iterator<Item = &'a ManagedMenuEntry>,
 ) {
-    let mut separated = BTreeSet::new();
+    let mut separated = BTreeSet::from([managed.id.clone()]);
     for entry in declared {
         let segments: Vec<&str> = entry.title.split('/').filter(|segment| !segment.is_empty()).collect();
         let Some((label, [top, path @ ..])) = segments.split_last() else {
             managed.entries.push(managed_item(entry));
             continue;
         };
-        let index = menus.iter().position(|menu| menu.label == *top).unwrap_or_else(|| {
-            let window = menus
-                .iter()
-                .position(|menu| menu.id == "menu-window")
-                .unwrap_or(menus.len());
-            menus.insert(window, declared_menu(top, top));
-            window
-        });
-        let mut menu = &mut menus[index];
+        let mut menu = if *top == managed.label {
+            &mut *managed
+        } else {
+            let index = menus.iter().position(|menu| menu.label == *top).unwrap_or_else(|| {
+                let window = menus
+                    .iter()
+                    .position(|menu| menu.id == "menu-window")
+                    .unwrap_or(menus.len());
+                menus.insert(window, declared_menu(top, top));
+                window
+            });
+            &mut menus[index]
+        };
         let mut prefix = (*top).to_owned();
         for segment in path {
             prefix = format!("{prefix}/{segment}");
@@ -63,9 +67,9 @@ pub(super) fn place<'a>(
 
 /// The window's own bar shows a menu only through a popup its document
 /// holds, so each menu [`place`] opened takes a slot: one of [`BAR_SLOTS`] on
-/// the bar, one of [`SUBMENU_SLOTS`] inside another menu, in bar order. A
-/// menu left without a slot gives its items to Managed, each titled with its
-/// full path.
+/// the bar, one of [`SUBMENU_SLOTS`] inside another menu, in bar order with
+/// Managed last. A menu left without a slot gives its items to Managed, each
+/// titled with its full path.
 pub(super) fn slot(menus: &mut Vec<WindowMenu>, managed: &mut WindowMenu) {
     let mut bar = BAR_SLOTS.into_iter();
     let mut submenus = SUBMENU_SLOTS.into_iter();
@@ -76,6 +80,10 @@ pub(super) fn slot(menus: &mut Vec<WindowMenu>, managed: &mut WindowMenu) {
         slot_entries(&mut menu.entries, &mut submenus, managed);
         true
     });
+    let mut entries = std::mem::take(&mut managed.entries);
+    slot_entries(&mut entries, &mut submenus, managed);
+    entries.append(&mut managed.entries);
+    managed.entries = entries;
 }
 
 fn slot_entries(entries: &mut Vec<Entry>, slots: &mut impl Iterator<Item = &'static str>, managed: &mut WindowMenu) {
@@ -253,6 +261,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_first_segment_naming_managed_puts_its_items_there() {
+        let (menus, managed) = placed(&["Managed/Show Info", "Rebuild", "Managed/Tools/Clean"]);
+
+        let labels: Vec<_> = menus.iter().map(|menu| menu.label.as_str()).collect();
+        assert_eq!(labels, ["File", "Assets", "Window"]);
+        assert_eq!(
+            outline(&managed.entries),
+            [
+                "Show Info=managed:managed.show.info",
+                "Rebuild=managed:rebuild",
+                "Tools[Clean=managed:managed.tools.clean]",
+            ]
+        );
+    }
+
     fn slotted(titles: &[&str]) -> (Vec<WindowMenu>, WindowMenu) {
         let (mut menus, mut managed) = placed(titles);
         slot(&mut menus, &mut managed);
@@ -284,6 +308,26 @@ mod tests {
         };
         assert_eq!(create.id, "menu-asset-create");
         assert!(managed.entries.is_empty());
+    }
+
+    #[test]
+    fn a_submenu_of_managed_takes_a_slot_too() {
+        let (_, managed) = slotted(&["Managed/Tools/Clean", "Assets/Tools/Run"]);
+
+        let Entry::Menu(tools) = &managed.entries[0] else {
+            panic!("Tools is a submenu");
+        };
+        assert_eq!(tools.id, "menu-declared-sub-1");
+        assert_eq!(outline(&tools.entries), ["Clean=managed:managed.tools.clean"]);
+
+        let mut titles: Vec<String> = (0..8).map(|index| format!("A/S{index}/Run")).collect();
+        titles.push("Managed/Tools/Clean".into());
+        let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+        let (_, managed) = slotted(&titles);
+        assert_eq!(
+            outline(&managed.entries),
+            ["Managed/Tools/Clean=managed:managed.tools.clean"]
+        );
     }
 
     #[test]
