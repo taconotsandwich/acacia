@@ -299,3 +299,19 @@ fn streaming_source_rejects_non_table_value() {
 
     assert!(error.to_string().contains("expected value table"));
 }
+
+#[test]
+fn an_empty_table_decodes_to_the_default_terrain() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let decoded = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, decoded, &Value::Table(Table::new())).unwrap();
+    let default = world.spawn();
+    world.add_component(default, Terrain3D::default());
+
+    let serialize = descriptor.serialize_fn.as_ref().unwrap();
+    assert_eq!(
+        serialize(&world, decoded).unwrap().unwrap(),
+        serialize(&world, default).unwrap().unwrap()
+    );
+}

@@ -75,7 +75,7 @@ pub struct Terrain3D {
     )]
     pub(crate) grid_size: UVec2,
     /// Cached copy of `TerrainData::tile_world_size`.
-    #[node_component(rename = "TileWorldSize")]
+    #[node_component(rename = "TileWorldSize", default = 256.0)]
     pub(crate) tile_world_size: f32,
     /// World-space XZ offset for the `(0, 0)` tile corner.
     #[node_component(
