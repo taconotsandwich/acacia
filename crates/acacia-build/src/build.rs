@@ -54,6 +54,7 @@ mod managed;
 mod managed_coreclr;
 #[path = "build/managed_importers.rs"]
 mod managed_importers;
+pub use managed_importers::open_import_service;
 #[path = "build/managed_metadata.rs"]
 mod managed_metadata;
 #[path = "build/managed_packages.rs"]
