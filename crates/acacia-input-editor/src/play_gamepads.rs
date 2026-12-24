@@ -35,9 +35,10 @@ impl PlayGamepads {
         }
     }
 
-    /// The pads of this machine, or none where it cannot read any.
+    /// The pads of this machine, or none where it cannot read any. A game
+    /// in Play sends no rumble back, so the pads are read without haptics.
     pub fn system() -> Option<Self> {
-        match acacia_input::provider_gilrs::GilrsProvider::new() {
+        match acacia_input::provider_gilrs::GilrsProvider::without_haptics() {
             Ok(provider) => Some(Self::new(Box::new(provider))),
             Err(error) => {
                 tracing::warn!(%error, "gamepads are unavailable to Play");

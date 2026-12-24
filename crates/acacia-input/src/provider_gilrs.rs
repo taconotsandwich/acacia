@@ -24,7 +24,19 @@ pub struct GilrsProvider {
 
 impl GilrsProvider {
     pub fn new() -> Result<Self, Box<gilrs::Error>> {
-        let gilrs_instance = gilrs::Gilrs::new().map_err(Box::new)?;
+        Self::build(gilrs::GilrsBuilder::new())
+    }
+
+    /// A provider that reads the pads and moves none of their motors. gilrs
+    /// starts no force feedback thread for it; that thread wakes twenty times
+    /// a second for as long as the process lives, whether or not an effect
+    /// plays.
+    pub fn without_haptics() -> Result<Self, Box<gilrs::Error>> {
+        Self::build(gilrs::GilrsBuilder::new().with_force_feedback(false))
+    }
+
+    fn build(builder: gilrs::GilrsBuilder) -> Result<Self, Box<gilrs::Error>> {
+        let gilrs_instance = builder.build().map_err(Box::new)?;
         let mut pads = Pads::new();
         for (gid, gamepad) in gilrs_instance.gamepads() {
             if gamepad.is_connected() {
