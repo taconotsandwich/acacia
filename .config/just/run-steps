@@ -87,11 +87,11 @@
 # Each step runs in a process group of its own with ACACIA_VERIFY_PROCESS_TOKEN
 # set, exits 0 to pass and 77 when it cannot run here, and is stopped at its
 # timeout: TERM, then KILL 10 s later. The timeout counts neither the seconds
-# cargo waits for a file lock nor those in which cargo or MSBuild builds, see
-# watch in run-steps-exec. Unavailable fails the run except for an
-# optional step. The exit status is 0 when no step failed the run, 1 when one
-# did, 2 for a usage or catalog error, and 128 plus the signal number when INT
-# or TERM stopped the run.
+# cargo waits for a file lock nor those in which cargo, MSBuild or a player
+# build builds, see building and watch in run-steps-exec. Unavailable fails
+# the run except for an optional step. The exit status is 0 when no step
+# failed the run, 1 when one did, 2 for a usage or catalog error, and 128 plus
+# the signal number when INT or TERM stopped the run.
 
 set -uo pipefail
 

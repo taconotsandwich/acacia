@@ -128,16 +128,25 @@ cargo_blocked() {
         END { exit line !~ /^ *Blocking waiting for file lock / }'
 }
 
-# Whether cargo or MSBuild is building: the last of their status lines in the
-# log's tail starts or goes on with a build rather than ending one. Cargo
-# right-aligns its verb to 12 columns, so a test's line that starts with such
-# a word is no status line, and the warnings between its status lines leave
-# the build going. MSBuild, under dotnet build and dotnet test, starts a line
-# with its restore, with `<project> -> <output path>` for each project it has
-# built and with each diagnostic, so warnings that fill the tail leave its
-# build going too; VSTest's `Test run for` and the `Time Elapsed` line that
-# ends dotnet build's summary end it. Test output after `Running` or `Test run
-# for`, whose lines VSTest indents, is no build.
+# Whether cargo, MSBuild or a player build is building, from the log's tail.
+#
+# Cargo and MSBuild are building when the last of their status lines starts or
+# goes on with a build rather than ending one. Cargo right-aligns its verb to
+# 12 columns, so a test's line that starts with such a word is no status line,
+# and the warnings between its status lines leave the build going. MSBuild,
+# under dotnet build and dotnet test, starts a line with its restore, with
+# `<project> -> <output path>` for each project it has built and with each
+# diagnostic, so warnings that fill the tail leave its build going too;
+# VSTest's `Test run for` and the `Time Elapsed` line that ends dotnet build's
+# summary end it. Test output after `Running` or `Test run for`, whose lines
+# VSTest indents, is no build.
+#
+# A player build, `acacia build` or the same build inside a test, keeps the
+# output of the cargo and dotnet it runs to itself. It names each of its stages
+# on a `[build <i>/<n>] <part>: <what>` line and ends the stage with one that
+# says `completed in`, `failed after` or `canceled after`, so it is building
+# while a stage is open. Two builds at once write the same lines, so the open
+# stages are counted: one that ends leaves the other's stage open.
 building() {
     tail -c 4096 "$log" | tr '\r' '\n' | awk '
         { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
@@ -147,7 +156,22 @@ building() {
         /^  Determining projects to restore/ || /^  [^ ]+ -> (\/|[A-Za-z]:\\)/ ||
             /^[^ ].*: (warning|error) [A-Za-z]+[0-9]+: / { building = 1 }
         /^Test run for / || /^Time Elapsed / { building = 0 }
-        END { exit !building }'
+        match($0, /^\[build [0-9]+\/[0-9]+\] [a-z]+: /) {
+            stage = substr($0, 1, RLENGTH)
+            if (substr($0, RLENGTH + 1) !~ /^(completed in|failed after|canceled after) /) {
+                open[stage]++
+            } else if (open[stage] > 0) {
+                open[stage]--
+            }
+        }
+        END {
+            for (stage in open) {
+                if (open[stage] > 0) {
+                    exit 0
+                }
+            }
+            exit !building
+        }'
 }
 
 # How many seconds the step has spent with cargo waiting for a file lock.
@@ -155,7 +179,7 @@ lock_waits() {
     awk '{ s += $1 } END { print s + 0 }' "$waits"
 }
 
-# How many seconds the step has spent with cargo or MSBuild building.
+# How many seconds the step has spent building, as building reads it.
 build_seconds() {
     awk '{ s += $1 } END { print s + 0 }' "$builds"
 }
@@ -163,7 +187,7 @@ build_seconds() {
 # Once the job has used the given seconds, marks it as timed out and stops its
 # group. The seconds since the last look are not used when cargo waits for a
 # file lock: under --jobs another step's build holds it, and the step is not
-# doing its own work. Nor are they used while cargo or MSBuild builds: the
+# doing its own work. Nor are they used while building reads a build: the
 # timeout bounds the step's checks and tests, and compile time depends on how
 # warm the build folder is and how loaded the host is. Once it has fired the
 # watchdog ignores TERM, so unwatch waits until the group is stopped. A
