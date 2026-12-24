@@ -134,13 +134,16 @@ impl NativeReplicationTransport {
             }
         }
         if !connected.is_empty() {
-            bridge
-                .bind_local_client(
-                    (role == SessionRole::Client)
-                        .then(|| net.authoritative_client_id())
-                        .flatten(),
-                )
-                .map_err(bridge_error)?;
+            let local_client = (role == SessionRole::Client)
+                .then(|| net.authoritative_client_id())
+                .flatten();
+            // A client has its identity before the session lists its connection.
+            // Without one the link has ended: the driver still closes the
+            // transport, and the session hears of it at a later drain.
+            if role == SessionRole::Client && local_client.is_none() {
+                return Ok(false);
+            }
+            bridge.bind_local_client(local_client).map_err(bridge_error)?;
         }
         for peer in connected {
             match bridge.connect_peer(peer) {
@@ -235,3 +238,7 @@ impl NativeReplicationTransport {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/replication/native_transport.rs"]
+mod tests;
