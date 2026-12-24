@@ -5709,12 +5709,14 @@ acacia-input	Acacia.Engine	variant_field	InputValue::Custom	schema_hash		script
 acacia-input	Acacia.Engine	variant_field	InputValue::Custom	type_id		script
 acacia-input	Acacia.Engine	variant_field	InputValue::Pose	position		script
 acacia-input	Acacia.Engine	variant_field	InputValue::Pose	rotation		script
+acacia-input-core	Acacia.Engine	const	CursorIcon	ALL		script
 acacia-input-core	Acacia.Engine	const	InputValueKind	CUSTOM_HASH_PREFIX		script
 acacia-input-core	Acacia.Engine	const	Key	ALL		script
 acacia-input-core	Acacia.Engine	data_enum	InputTriggerEffect			script
 acacia-input-core	Acacia.Engine	data_enum	InputValue			script
 acacia-input-core	Acacia.Engine	data_enum	InputValueKind			script
 acacia-input-core	Acacia.Engine	enum	ActionPhase			script
+acacia-input-core	Acacia.Engine	enum	CursorIcon			script
 acacia-input-core	Acacia.Engine	enum	GamepadStick			script
 acacia-input-core	Acacia.Engine	enum	GamepadTrigger			script
 acacia-input-core	Acacia.Engine	enum	InputControlBindingKind			script
@@ -5755,6 +5757,24 @@ acacia-input-core	Acacia.Engine	variant	ActionPhase	Canceled	unit	script
 acacia-input-core	Acacia.Engine	variant	ActionPhase	Performed	unit	script
 acacia-input-core	Acacia.Engine	variant	ActionPhase	Started	unit	script
 acacia-input-core	Acacia.Engine	variant	ActionPhase	Waiting	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	ColResize	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Crosshair	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Default	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	EwResize	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Grab	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Grabbing	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Help	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Hidden	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Move	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	NeswResize	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	NotAllowed	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	NsResize	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	NwseResize	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Pointer	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Progress	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	RowResize	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Text	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorIcon	Wait	unit	script
 acacia-input-core	Acacia.Engine	variant	GamepadStick	Left	unit	script
 acacia-input-core	Acacia.Engine	variant	GamepadStick	Right	unit	script
 acacia-input-core	Acacia.Engine	variant	GamepadTrigger	Left	unit	script
@@ -11161,8 +11181,10 @@ acacia-water	Acacia.Engine	struct	WaterSample		pub_fields=height,normal,error_bo
 acacia-water	Acacia.Engine	struct	WaterSurface			script
 acacia-water	Acacia.Engine	variant	WaterKind	Lake	unit	script
 acacia-water	Acacia.Engine	variant	WaterKind	Ocean	unit	script
+acacia-window	Acacia.Engine	const	CursorIcon	ALL		script
 acacia-window	Acacia.Engine	const	WindowId	PRIMARY		script
 acacia-window	Acacia.Engine	data_enum	WindowError			script
+acacia-window	Acacia.Engine	enum	CursorIcon			script
 acacia-window	Acacia.Engine	enum	WindowTheme			script
 acacia-window	Acacia.Engine	field	WindowDescriptor	always_on_top		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	click_through		script
@@ -11181,6 +11203,24 @@ acacia-window	Acacia.Engine	field	WindowDescriptor	width		script
 acacia-window	Acacia.Engine	method	WindowId	is_primary	self	script
 acacia-window	Acacia.Engine	struct	WindowDescriptor		pub_fields=title,width,height,resizable,transparent,decorations,click_through,fit_primary_monitor,always_on_top,fullscreen,present_mode,cursor_visible,cursor_grab,theme	script
 acacia-window	Acacia.Engine	struct	WindowId			script
+acacia-window	Acacia.Engine	variant	CursorIcon	ColResize	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Crosshair	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Default	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	EwResize	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Grab	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Grabbing	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Help	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Hidden	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Move	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	NeswResize	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	NotAllowed	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	NsResize	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	NwseResize	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Pointer	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Progress	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	RowResize	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Text	unit	script
+acacia-window	Acacia.Engine	variant	CursorIcon	Wait	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	EmptySize	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	EmptyTitle	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	MissingResource	data	script
@@ -11189,6 +11229,7 @@ acacia-window	Acacia.Engine	variant	WindowError	UnsupportedPointer	data	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Dark	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Light	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	System	unit	script
+acacia-window-script	Acacia.Engine	method	Cursor	set_icon	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	all	ctx	script
 acacia-window-script	Acacia.Engine	method	Window	aspect_ratio	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	close_requested	self|fallible	script
@@ -11232,6 +11273,7 @@ acacia-window-script	Acacia.Engine	method	Window	theme	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	title	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	try_get	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	width	self|fallible	script
+acacia-window-script	Acacia.Engine	struct	Cursor			script
 acacia-window-script	Acacia.Engine	struct	Window			script
 acacia-zone	Acacia.Engine	attribute		zone_field	derive_helper	script
 acacia-zone	Acacia.Engine	attribute		zone_override	derive_helper	script
