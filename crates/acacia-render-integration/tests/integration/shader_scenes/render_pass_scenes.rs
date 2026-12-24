@@ -487,15 +487,5 @@ fn an_idle_frame_marks_only_these_components_changed() {
     check("lines", scenes::line_scene(&gpu, 3));
     check("sprites", scenes::sprite_scene(&gpu, 64, 2));
 
-    let camera = || BTreeMap::from([("Camera3D", 1)]);
-    let expected = [
-        ("shadows", camera()),
-        ("contact shadows", camera()),
-        ("rect lights", camera()),
-        ("opaque", camera()),
-        ("transparent", camera()),
-        ("billboards", camera()),
-        ("lines", BTreeMap::from([("Camera3D", 1), ("LineRenderer", 3)])),
-    ];
-    assert_eq!(changed, expected);
+    assert_eq!(changed, [("lines", BTreeMap::from([("LineRenderer", 3)]))]);
 }

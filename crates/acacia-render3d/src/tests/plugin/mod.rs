@@ -280,3 +280,22 @@ fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
     assert_eq!(camera.projection_type, sides);
     assert_eq!(aspect(&app, textured), 1.5);
 }
+
+#[test]
+fn a_camera_whose_aspect_is_right_already_is_not_marked_changed() {
+    let mut app = aspect_app();
+    let camera = app.world.spawn();
+    app.world.add_component(camera, Camera3D::default());
+    draw_to(&mut app, 200, 100);
+    app.update();
+
+    let settled = app.world.change_cursor();
+    app.update();
+
+    let read = app.world.change_read(&acacia_ecs::ChangeReader::from_cursor(settled));
+    let change = app
+        .world
+        .component_change_by_id(camera, acacia_core::ComponentTypeId::of::<Camera3D>(), read)
+        .unwrap();
+    assert!(!change.changed);
+}
