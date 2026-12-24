@@ -74,10 +74,10 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
 
     for (
         entity,
-        skeleton_ref,
-        animator,
-        pose_output,
-        skinning,
+        mut skeleton_ref,
+        mut animator,
+        mut pose_output,
+        mut skinning,
         mut morph_weights,
         global,
         mut root_motion,
@@ -108,10 +108,10 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             scratch.lod_binding_key = None;
             scratch.pose_history.clear();
             skinning.matrices.clear();
-            if let Some(weights) = morph_weights {
+            if let Some(mut weights) = morph_weights {
                 weights.weights.clear();
             }
-            clear_root_motion(&mut root_motion);
+            clear_root_motion(root_motion.as_deref_mut());
             continue;
         };
         let skeleton: &Skeleton = &skeleton_arc;
@@ -119,28 +119,32 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             scratch.pose_history.clear();
         }
 
-        let Some(graph) = resolve_graph_asset(&server, animator) else {
-            let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
-            scratch.finish_without_evaluation(skeleton, None, animator, pose_changed);
-            scratch.pose_history.commit(pose_output, morph_weights.as_deref(), mode);
+        let Some(graph) = resolve_graph_asset(&server, &mut animator) else {
+            let pose_changed = write_rest_pose(skeleton, &mut pose_output, &mut skinning, scratch);
+            scratch.finish_without_evaluation(skeleton, None, &animator, pose_changed);
+            scratch
+                .pose_history
+                .commit(&pose_output, morph_weights.as_deref(), mode);
             if animator.graph_instance.graph_id() != AssetId::NIL
                 && matches!(
                     animator.graph_instance.graph.state(),
                     AssetState::Missing | AssetState::Failed
                 )
-                && let Some(weights) = morph_weights
+                && let Some(mut weights) = morph_weights
             {
                 weights.weights.clear();
             }
-            clear_root_motion(&mut root_motion);
+            clear_root_motion(root_motion.as_deref_mut());
             continue;
         };
 
         if graph.skeleton_id != AssetId::NIL && skeleton_id != AssetId::NIL && graph.skeleton_id != skeleton_id {
-            let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
-            scratch.finish_without_evaluation(skeleton, Some(&graph), animator, pose_changed);
-            scratch.pose_history.commit(pose_output, morph_weights.as_deref(), mode);
-            clear_root_motion(&mut root_motion);
+            let pose_changed = write_rest_pose(skeleton, &mut pose_output, &mut skinning, scratch);
+            scratch.finish_without_evaluation(skeleton, Some(&graph), &animator, pose_changed);
+            scratch
+                .pose_history
+                .commit(&pose_output, morph_weights.as_deref(), mode);
+            clear_root_motion(root_motion.as_deref_mut());
             let graph_id = animator.graph_instance.graph_id();
             if mismatch_reports.should_report(graph_id, skeleton_id) {
                 tracing::error!(
@@ -157,11 +161,11 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             entity: Some(entity),
             ragdoll,
         };
-        bindings.bind(source, &skeleton_arc, &graph, animator, scratch);
-        let interval = cadence.animator_interval(FIXED, animator, ragdoll.is_some());
+        bindings.bind(source, &skeleton_arc, &graph, &mut animator, scratch);
+        let interval = cadence.animator_interval(FIXED, &animator, ragdoll.is_some());
         // Physics overwrites PoseOutput after evaluation. Always regenerate the
         // graph pose for coupling, including a graph consisting only of rest.
-        if ragdoll.is_none() && !scratch.needs_evaluation(skeleton, &graph, animator) {
+        if ragdoll.is_none() && !scratch.needs_evaluation(skeleton, &graph, &animator) {
             if let Some(debug) = debug.as_deref_mut() {
                 debug.record_settled(animator.graph_instance.graph_id(), &animator.parameters);
             }
@@ -169,9 +173,11 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
                 // The drawn pose keeps moving toward the evaluated one.
                 scratch.cadence.count_frame();
             } else {
-                scratch.pose_history.commit(pose_output, morph_weights.as_deref(), mode);
+                scratch
+                    .pose_history
+                    .commit(&pose_output, morph_weights.as_deref(), mode);
             }
-            clear_root_motion(&mut root_motion);
+            clear_root_motion(root_motion.as_deref_mut());
             continue;
         }
         // A fixed step is game time; the animator's clock takes what that
@@ -184,12 +190,12 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
         };
         let interval = interval.unwrap_or(1);
         if interval > 1
-            && !scratch.cadence_structural_change(skeleton, &graph, animator)
+            && !scratch.cadence_structural_change(skeleton, &graph, &animator)
             && !cadence_due(time.frame_count(), entity, interval)
         {
             scratch.cadence.count_frame();
             scratch.cadence.skipped_dt += dt;
-            clear_root_motion(&mut root_motion);
+            clear_root_motion(root_motion.as_deref_mut());
             prefetch.keep(
                 &graph,
                 animator.montage_instances(),
@@ -209,18 +215,18 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             let alpha = scratch.cadence_alpha().unwrap_or(1.0);
             scratch
                 .pose_history
-                .hold_drawn(pose_output, morph_weights.as_deref(), alpha);
+                .hold_drawn(&pose_output, morph_weights.as_deref(), alpha);
         }
 
-        let motion_match_lod_level = motion_match_lod_level(animator);
+        let motion_match_lod_level = motion_match_lod_level(&animator);
         evaluate_single_entity_with_runtime(
             &skeleton_arc,
             &graph,
-            animator,
+            &mut animator,
             AnimationEvalTargets {
-                pose_output: &mut *pose_output,
-                skinning,
-                root_motion,
+                pose_output: &mut pose_output,
+                skinning: &mut skinning,
+                root_motion: root_motion.as_deref_mut(),
                 morph_weights: morph_weights.as_deref_mut(),
             },
             AnimationEvalOptions {
@@ -239,15 +245,17 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
                 motion_match_async_queries: Some(&motion_async_queries),
                 scratch,
                 prefetch: Some((&mut prefetch, &graph)),
-                debug,
+                debug: debug.as_deref_mut(),
             },
         );
         if interval > 1 {
             scratch
                 .pose_history
-                .push_cadenced(pose_output, morph_weights.as_deref(), restart);
+                .push_cadenced(&pose_output, morph_weights.as_deref(), restart);
         } else {
-            scratch.pose_history.commit(pose_output, morph_weights.as_deref(), mode);
+            scratch
+                .pose_history
+                .commit(&pose_output, morph_weights.as_deref(), mode);
         }
         scratch.cadence = AnimationCadence {
             interval,

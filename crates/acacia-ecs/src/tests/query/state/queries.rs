@@ -39,7 +39,7 @@ fn query_mut_modifies() {
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
 
-    world.query_each_mut::<&mut Health, Active, ()>(|health| {
+    world.query_each_mut::<&mut Health, Active, ()>(|mut health| {
         health.hp = 50;
     });
 
@@ -73,7 +73,7 @@ fn query_mut_with_added_filter_is_allowed() {
     world.insert(e, Health { hp: 5 });
 
     let mut seen = 0;
-    world.query_each_mut::<&mut Health, Active, Added<Health>>(|health| {
+    world.query_each_mut::<&mut Health, Active, Added<Health>>(|mut health| {
         health.hp += 1;
         seen += 1;
     });

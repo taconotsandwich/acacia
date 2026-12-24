@@ -246,7 +246,7 @@ fn structural_changes_still_reap_paused_targets_in_other_domains() {
 }
 
 fn write_nan(world: &mut World, entity: acacia_core::Entity) {
-    let t = world.get_component_mut::<Transform3D>(entity).unwrap();
+    let mut t = world.get_component_mut::<Transform3D>(entity).unwrap();
     let mut pos = t.local_position();
     pos.x = f32::NAN;
     t.set_local_position(pos);

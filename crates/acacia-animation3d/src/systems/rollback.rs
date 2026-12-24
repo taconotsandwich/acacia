@@ -225,7 +225,7 @@ impl AnimationSnapshot {
         if let Some(value) = &self.ragdoll {
             world.insert(entity, value.clone());
         }
-        if let Some(mapping) = world.get_component_mut::<RagdollMapping>(entity) {
+        if let Some(mut mapping) = world.get_component_mut::<RagdollMapping>(entity) {
             mapping.restore_body_placements(self.body_placements.clone());
         }
         if let Some(cache) = world.get_resource_mut::<AnimationEvaluationCache>() {

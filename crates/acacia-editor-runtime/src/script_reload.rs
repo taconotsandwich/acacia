@@ -123,7 +123,7 @@ fn stage_reload_pending_script_fields(world: &mut World, snapshot: &NodeFile) ->
             continue;
         }
         PendingScriptFields::register(world);
-        if let Some(existing) = world.get_component_mut::<PendingScriptFields>(entity) {
+        if let Some(mut existing) = world.get_component_mut::<PendingScriptFields>(entity) {
             for (script_name, bytes, enabled) in scripts {
                 existing.insert_authored_fields_with_enabled(script_name, bytes, enabled);
             }

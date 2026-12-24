@@ -72,7 +72,7 @@ pub fn drain_all_reference_handles(
 
     let mut batches = Vec::with_capacity(planned.len());
     for (entity, required) in planned {
-        let table = world
+        let mut table = world
             .get_component_mut::<ScriptReferenceTable>(entity)
             .expect("reference table disappeared after retirement preflight");
         let owner = table.owner().value();

@@ -234,14 +234,14 @@ pub fn tilemap_animator_tick_system(
     time: Option<Res<'_, Time>>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
-    for (animator, tilemap) in animated.iter_mut() {
+    for (mut animator, mut tilemap) in animated.iter_mut() {
         let clip_handle = animator.clip.clone();
         let Some(clip) = clip_handle.get() else {
             animator.finished_pulse = false;
             continue;
         };
         animator.advance(&clip, dt);
-        apply_selected_frame(animator, &clip, tilemap);
+        apply_selected_frame(&animator, &clip, &mut tilemap);
     }
 }
 

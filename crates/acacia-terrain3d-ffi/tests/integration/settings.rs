@@ -14,10 +14,10 @@ fn spawn_settings_terrain(world: &mut World) -> Entity {
         HeightmapFormat::R16Unorm,
         SETTINGS_HEIGHTMAP_RESOLUTION,
     );
-    let terrain_comp = world
+    let mut terrain_comp = world
         .get_component_mut::<Terrain3D>(terrain)
         .expect("terrain component");
-    set_terrain_auto_save(terrain_comp, true);
+    set_terrain_auto_save(&mut terrain_comp, true);
     terrain
 }
 

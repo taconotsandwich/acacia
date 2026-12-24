@@ -14,7 +14,7 @@ fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
         app.world.resource_mut::<AcaciaRenderer>().shape_for(Some(path));
     }
     let mut right_camera = {
-        let camera = app.world.get_component_mut::<Camera3D>(left).unwrap();
+        let mut camera = app.world.get_component_mut::<Camera3D>(left).unwrap();
         camera.set_priority(0);
         camera.set_clear_mode(CameraClearMode::Sky);
         camera.set_clear_color([0.0, 0.0, 0.0, 1.0]);

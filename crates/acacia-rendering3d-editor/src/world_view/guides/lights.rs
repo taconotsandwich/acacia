@@ -272,19 +272,19 @@ pub(in crate::world_view) fn handles(world: &World, entity: Entity, view_proj: M
 }
 
 fn write_point_range(world: &mut World, entity: Entity, value: f32) {
-    if let Some(light) = world.get_component_mut::<PointLight3D>(entity) {
+    if let Some(mut light) = world.get_component_mut::<PointLight3D>(entity) {
         light.set_range(value);
     }
 }
 
 fn write_spot_range(world: &mut World, entity: Entity, value: f32) {
-    if let Some(light) = world.get_component_mut::<SpotLight>(entity) {
+    if let Some(mut light) = world.get_component_mut::<SpotLight>(entity) {
         light.set_range(value);
     }
 }
 
 fn write_spot_outer_angle(world: &mut World, entity: Entity, value: f32) {
-    if let Some(light) = world.get_component_mut::<SpotLight>(entity) {
+    if let Some(mut light) = world.get_component_mut::<SpotLight>(entity) {
         light.set_outer_angle(value);
     }
 }

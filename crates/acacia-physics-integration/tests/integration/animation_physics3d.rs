@@ -145,8 +145,9 @@ fn tick(app: &mut App) {
 
 /// Move `controller` one unit down, so the bone its body follows does too.
 fn lower(app: &mut App, controller: Entity) {
-    let transform = app.world.get_component_mut::<Transform3D>(controller).unwrap();
-    transform.set_local_position(transform.local_position() - Vec3::Y);
+    let mut transform = app.world.get_component_mut::<Transform3D>(controller).unwrap();
+    let lowered = transform.local_position() - Vec3::Y;
+    transform.set_local_position(lowered);
 }
 
 /// Start a transition the way a script does, through the checks every script
@@ -158,8 +159,8 @@ fn request(app: &mut App, controller: Entity, simulate: bool, seconds: f32) {
         seconds,
     )
     .unwrap();
-    let control = app.world.get_component_mut::<RagdollControl>(controller).unwrap();
-    acacia_animation3d::engine::ragdoll::apply_transition(control, simulate, seconds);
+    let mut control = app.world.get_component_mut::<RagdollControl>(controller).unwrap();
+    acacia_animation3d::engine::ragdoll::apply_transition(&mut control, simulate, seconds);
 }
 
 fn body_position(app: &App, body: Entity) -> Vec3 {
@@ -169,7 +170,7 @@ fn body_position(app: &App, body: Entity) -> Vec3 {
 /// Put `controller`'s skeleton back to loading, as a spawned prefab's is;
 /// loading the returned skeleton into the returned handle finishes it.
 fn hold_skeleton(app: &mut App, controller: Entity) -> (Handle<Skeleton>, Skeleton) {
-    let reference = app.world.get_component_mut::<SkeletonRef>(controller).unwrap();
+    let mut reference = app.world.get_component_mut::<SkeletonRef>(controller).unwrap();
     let skeleton = reference.skeleton.get().unwrap().as_ref().clone();
     let held = Handle::new(reference.skeleton.id());
     assert!(acacia_loader::engine::handle_set_loading(&held));

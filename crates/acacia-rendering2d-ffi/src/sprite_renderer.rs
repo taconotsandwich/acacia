@@ -61,7 +61,7 @@ pub(super) fn write_sprite_renderer_sprite(
     sprite: AssetId,
 ) {
     let handle = sprite_handle(world, sprite);
-    if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
+    if let Some(mut renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
         renderer.set_sprite(handle);
     }
 }

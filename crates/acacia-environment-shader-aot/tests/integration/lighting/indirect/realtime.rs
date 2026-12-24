@@ -299,7 +299,7 @@ fn check_policies(gpu: &GpuDevice) {
             .set_component_enabled::<ReflectionProbe>(entity, false);
         assert!(center(&mut scene).max_element() < 0.0001);
         {
-            let p = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
+            let mut p = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
             p.set_update(ReflectionProbeUpdate::OnLoad);
             p.set_time_sliced(true);
         }
@@ -321,7 +321,7 @@ fn check_policies(gpu: &GpuDevice) {
             "identity-free Baked cannot reuse a runtime image"
         );
         {
-            let p = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
+            let mut p = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
             p.set_mode(ReflectionProbeMode::Realtime);
             p.set_time_sliced(false);
         }

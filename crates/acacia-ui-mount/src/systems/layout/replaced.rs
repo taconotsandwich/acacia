@@ -153,7 +153,7 @@ pub(crate) fn sync_replaced_intrinsic_sizes(world: &mut World, state: &mut Mount
     };
 
     for update in &updates {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(update.entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(update.entity) {
             layout.last_replaced_size = update.size;
         }
     }
@@ -368,7 +368,7 @@ pub(crate) fn sync_control_intrinsic_sizes(
         return;
     }
     for &(idx, next) in &updates {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(idx) {
             layout.last_control_size = next;
         }
     }

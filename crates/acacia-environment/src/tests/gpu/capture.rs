@@ -248,7 +248,7 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     check_sky(&app, gpu, &view);
 
     // The sun moves: the sky changes, but not the medium the tables hold.
-    let sun_wt = app
+    let mut sun_wt = app
         .world
         .get_component_mut::<WorldTransform3D>(primary)
         .expect("the sun's transform");

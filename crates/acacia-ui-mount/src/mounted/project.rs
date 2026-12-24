@@ -195,7 +195,7 @@ impl MountedUIInstance {
             let offset = projection.rows.sync(&records, source, layout, scroll_y, geometry);
             let extent = Some(projection.rows.total());
             let mut extent_changed = false;
-            if let Some(layout_state) = world.get_component_mut::<UILayoutState>(element) {
+            if let Some(mut layout_state) = world.get_component_mut::<UILayoutState>(element) {
                 if layout_state.scroll_offset[1] != offset {
                     self.placements.invalidate(element);
                     layout_state.scroll_offset[1] = offset;
@@ -214,7 +214,7 @@ impl MountedUIInstance {
         };
         let visible: Vec<_> = indices.iter().map(|&index| records[index].clone()).collect();
         let geometry_changed = previous_offsets != projection.rows.offsets;
-        if geometry_changed && let Some(layout_state) = world.get_component_mut::<UILayoutState>(element) {
+        if geometry_changed && let Some(mut layout_state) = world.get_component_mut::<UILayoutState>(element) {
             layout_state.mark(DirtyFlags::LAYOUT_DIRTY);
         }
         let records = visible.as_slice();
@@ -244,7 +244,7 @@ impl MountedUIInstance {
         );
         self.assign(world, &mut projection, template, records);
         for ((_, item), &index) in projection.mounted.iter().zip(&indices) {
-            if let Some(el) = world.get_component_mut::<UIElement>(item.root) {
+            if let Some(mut el) = world.get_component_mut::<UIElement>(item.root) {
                 el.item_depth = tree.then_some(logical[index].1);
                 el.item_expanded = el
                     .item_key
@@ -420,7 +420,7 @@ impl MountedUIInstance {
                     item
                 }
             };
-            if let Some(el) = world.get_component_mut::<UIElement>(item.root) {
+            if let Some(mut el) = world.get_component_mut::<UIElement>(item.root) {
                 el.item_key = Some(record.key.clone());
             }
             mounted.push((record.key.clone(), item));
@@ -586,7 +586,7 @@ impl MountedUIInstance {
             }
         }
         if !desired.is_empty()
-            && let Some(children) = world.get_component_mut::<Children>(element)
+            && let Some(mut children) = world.get_component_mut::<Children>(element)
         {
             children.0 = desired.iter().copied().collect();
         }
@@ -702,11 +702,11 @@ impl MountedUIInstance {
             }
         }
         for (entity, node) in taffy_ids {
-            if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
                 layout.taffy_node = Some(node);
                 layout.dirty = DirtyFlags::all();
             }
-            if let Some(text_state) = world.get_component_mut::<UITextState>(entity) {
+            if let Some(mut text_state) = world.get_component_mut::<UITextState>(entity) {
                 text_state.shaped = None;
                 text_state.measure_key = None;
                 text_state.atlas_key = None;

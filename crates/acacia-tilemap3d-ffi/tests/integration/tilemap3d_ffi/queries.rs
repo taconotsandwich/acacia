@@ -85,7 +85,7 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
 
         // Distances are world units: twice the scale, twice as far.
         with_world_mut(|w| {
-            let global = w
+            let mut global = w
                 .get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
                 .expect("transform present");
             *global = acacia_ecs::engine::world_transform_3d(global.position(), global.rotation(), Vec3::splat(2.0));

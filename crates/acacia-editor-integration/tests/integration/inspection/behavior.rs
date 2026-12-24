@@ -201,13 +201,11 @@ impl Running {
 
     /// One tick with every condition false and every task running, unless forced.
     fn tick(&mut self) {
-        let vm = self
+        let mut brains = self
             .world
             .get_component_mut::<BehaviorRuntimeSet>(self.entity)
-            .expect("the entity has brains")
-            .get_mut(self.instance)
-            .expect("the brain lives")
-            .vm_mut();
+            .expect("the entity has brains");
+        let vm = brains.get_mut(self.instance).expect("the brain lives").vm_mut();
         let mut yielded = vm.begin_tick(0.25).expect("the tick begins");
         loop {
             yielded = match yielded {

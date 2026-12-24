@@ -102,7 +102,7 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
     assert_eq!(count.load(Ordering::Relaxed), 1);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
     // Another play captures the current pose independently.
-    let transform = world.get_component_mut::<Transform3D>(entity).unwrap();
+    let mut transform = world.get_component_mut::<Transform3D>(entity).unwrap();
     let mut pos = transform.local_position();
     pos.x = 4.;
     transform.set_local_position(pos);

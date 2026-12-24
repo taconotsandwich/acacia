@@ -280,7 +280,7 @@ impl LitScene {
     }
 
     pub(super) fn expose(&mut self, ev100: f32) {
-        let camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
+        let mut camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
         let mut exposure = camera.exposure();
         exposure.ev100 = ev100;
         camera.set_exposure(exposure);
@@ -302,18 +302,18 @@ impl LitScene {
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
             .set_culling_mask(RenderLayerMask::new(culling_mask));
-        let wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
+        let mut wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
         *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
     }
 
     /// Tilt only the receiver; the authored camera and its readback stay fixed.
     pub(in crate::lighting) fn tilt_receiver(&mut self, rotation: Quat) {
-        let wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
+        let mut wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
         *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
     }
 
     pub(in crate::lighting) fn set_exposure(&mut self, ev100: f32) {
-        let camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
+        let mut camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
         let mut exposure = camera.exposure();
         exposure.ev100 = ev100;
         camera.set_exposure(exposure);

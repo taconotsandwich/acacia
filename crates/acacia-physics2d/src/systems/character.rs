@@ -118,13 +118,13 @@ pub fn character_move_2d(
 ) {
     motion_buffer.aggregate_motions();
 
-    for (entity, controller, transform, rb) in query.iter_mut() {
+    for (entity, mut controller, mut transform, rb) in query.iter_mut() {
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
         let world_id = rb.map(|r| WorldId2D(r.world_id())).unwrap_or_default();
         let Some(physics_world) = physics_worlds.get(world_id) else {
             let new_position = transform.local_position() + motion;
             update_character_controller_state(
-                controller,
+                &mut controller,
                 transform.local_position(),
                 new_position,
                 CollisionFlags::NONE,
@@ -136,14 +136,14 @@ pub fn character_move_2d(
         };
 
         let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
-            controller,
+            &controller,
             transform.local_position(),
             motion,
             physics_world,
             Some(entity),
         );
         update_character_controller_state(
-            controller,
+            &mut controller,
             transform.local_position(),
             new_position,
             flags,
@@ -159,8 +159,8 @@ pub fn character_move_2d(
 pub fn character_clear_deactivated_2d(
     mut controllers: Query<'_, &'static mut CharacterController2D, IncludeInactive, Deactivated<CharacterController2D>>,
 ) {
-    for (_, controller) in controllers.iter_mut() {
-        clear_deactivated_controller_state(controller);
+    for (_, mut controller) in controllers.iter_mut() {
+        clear_deactivated_controller_state(&mut controller);
     }
 }
 

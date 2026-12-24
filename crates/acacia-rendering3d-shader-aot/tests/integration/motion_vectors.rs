@@ -548,9 +548,9 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
                 .has_bucket(acacia_material::OpaqueBucket::Unlit),
             "opaque unlit draws must enter OpaqueBatches"
         );
-        let wt = app.world.get_component_mut::<WorldTransform3D>(moving).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(moving).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
-        let wt = app.world.get_component_mut::<WorldTransform3D>(other_moving).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(other_moving).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * 4.0, wt.rotation(), wt.scale());
         let (_, motion) = render_probed(&mut app, &target, &gpu);
         let table = app.world.resource::<acacia_render3d::InstanceTable>();

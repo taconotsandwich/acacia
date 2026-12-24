@@ -259,7 +259,7 @@ fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output
     }
 
     let moved = Vec3::new(1700.0, 55.0, 2800.0);
-    let wt = world.get_component_mut::<WorldTransform3D>(secondary).unwrap();
+    let mut wt = world.get_component_mut::<WorldTransform3D>(secondary).unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation(), wt.scale());
     let moved_view = terrain_output(&mut world, secondary, glam::Vec2::ZERO);
     let uniform = active_camera_view_uniform(&world).unwrap();

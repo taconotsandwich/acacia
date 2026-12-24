@@ -718,7 +718,7 @@ fn an_emit_that_cannot_send_what_it_read_leaves_it_to_the_next_one() {
     let root = scene.spawn(&[Script::Managed(HEALTH)]);
     scene.join(root, root);
     let name_source = |scene: &mut Scene, name| {
-        let source = scene.world.get_component_mut::<NodeInstanceSource>(root).unwrap();
+        let mut source = scene.world.get_component_mut::<NodeInstanceSource>(root).unwrap();
         std::mem::replace(&mut source.source_node, name)
     };
     let name = name_source(&mut scene, uuid::Uuid::nil());
@@ -852,11 +852,11 @@ fn a_replicated_instance_has_one_asset_and_a_root_of_its_own() {
         |scene, root, _, _| scene.leave(root),
         |scene, root, _, other| scene.join(root, other),
         |scene, _, child, _| {
-            let source = scene.world.get_component_mut::<NodeInstanceSource>(child).unwrap();
+            let mut source = scene.world.get_component_mut::<NodeInstanceSource>(child).unwrap();
             source.asset_id = Some(AssetId::new());
         },
         |scene, root, _, _| {
-            let source = scene.world.get_component_mut::<NodeInstanceSource>(root).unwrap();
+            let mut source = scene.world.get_component_mut::<NodeInstanceSource>(root).unwrap();
             source.asset_id = None;
         },
     ];

@@ -40,8 +40,8 @@ pub(crate) fn write_play_owned(
     options: SpritePlayOptions,
 ) {
     let clip = engine::clip_handle(world.get_resource::<AssetServer>().as_deref(), animation);
-    if let Some(animator) = world.get_component_mut::<Animator2D>(entity) {
-        engine::animator_play_owned_as(animator, handle, clip, options);
+    if let Some(mut animator) = world.get_component_mut::<Animator2D>(entity) {
+        engine::animator_play_owned_as(&mut animator, handle, clip, options);
     }
 }
 

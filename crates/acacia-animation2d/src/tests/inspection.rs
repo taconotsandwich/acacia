@@ -2,7 +2,7 @@
 
 use acacia_app::MinimalPlugins;
 use acacia_core::playback::{PlaybackHistoryEntry, PlaybackHistoryEvent};
-use acacia_ecs::{Entity, FrameExecution};
+use acacia_ecs::{Entity, FrameExecution, MutRef};
 use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::Sprite;
 
@@ -56,7 +56,7 @@ impl Scene {
         }
     }
 
-    fn animator(&mut self) -> &mut Animator2D {
+    fn animator(&mut self) -> MutRef<'_, Animator2D> {
         self.app.world.get_component_mut::<Animator2D>(self.entity).unwrap()
     }
 

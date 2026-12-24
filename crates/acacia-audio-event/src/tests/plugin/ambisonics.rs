@@ -64,7 +64,7 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
         )
         .unwrap();
     assert_samples(&mut app, [0.0, 1.0]);
-    let wt = app
+    let mut wt = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform2D>(entity)
         .unwrap();
@@ -77,7 +77,7 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
 fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
     let (mut app, entity, clip) = scene();
     let left = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
-    let wt = app
+    let mut wt = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
@@ -103,7 +103,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .set_ambisonic_rotation(voice, left.inverse())
         .unwrap();
     assert_samples(&mut app, [0.5, 0.5]);
-    let wt = app
+    let mut wt = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
@@ -123,7 +123,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .set_placement(voice, AudioPlacement::At3D(Vec3::ZERO))
         .unwrap();
     app.world.get_component_mut::<AudioSource3D>(entity).unwrap().volume = 0.2;
-    let wt = app
+    let mut wt = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
@@ -166,7 +166,7 @@ fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation(
         )
         .unwrap();
     assert_samples(&mut app, [1.0, 0.0]);
-    let wt = app
+    let mut wt = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();

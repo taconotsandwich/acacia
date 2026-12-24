@@ -421,7 +421,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             // shape. The collider's other settings, Transform3D and
             // the TerrainCollider marker are reused as-is (none of
             // them change on an edit).
-            if let Some(collider) = world.get_component_mut::<Collider3D>(action.entity) {
+            if let Some(mut collider) = world.get_component_mut::<Collider3D>(action.entity) {
                 collider.set_shape(shape);
             }
             // Clear the latch so subsequent ticks don't keep

@@ -11,7 +11,7 @@ mod streams;
 /// LOD `level` that picks its evaluation interval.
 fn cadenced(ids: SceneIds, level: u8) -> (App, Entity) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     animator.root_motion_mode = RootMotionMode::None;
     animator.lod_mode = AnimationLodMode::Manual;
     animator.lod_level = level;
@@ -180,7 +180,7 @@ fn an_interval_of_one_evaluates_and_draws_as_an_uncadenced_animator() {
         ];
         for (frame, (dt, execution)) in frames.into_iter().enumerate() {
             for animated in [entity, twin] {
-                let animator = app.world.get_component_mut::<Animator3D>(animated).unwrap();
+                let mut animator = app.world.get_component_mut::<Animator3D>(animated).unwrap();
                 match frame {
                     4 => animator.speed = 1.5,
                     9 => animator.set_graph_handle(rest.clone()),
@@ -337,7 +337,7 @@ fn fixed_root_motion_and_ragdoll_animators_evaluate_every_tick() {
                 _ => scene_with(AnimationUpdateMode::Frame, SceneIds::new()),
             };
             set_intervals(&mut app, &[4]);
-            let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+            let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
             animator.lod_mode = AnimationLodMode::Manual;
             animator.lod_level = level;
             animator.root_motion_mode = match coupling {
@@ -369,7 +369,7 @@ fn a_cadenced_motion_match_counts_skipped_frames_toward_its_next_query() {
         (1, [3, 3, 3, 0, 0, 0, 3, 3, 3, 0, 0, 0, 3]),
     ] {
         let (mut app, entity, _) = motion_scene();
-        let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+        let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
         animator.update_mode = AnimationUpdateMode::Frame;
         animator.root_motion_mode = RootMotionMode::None;
         animator.lod_mode = AnimationLodMode::Manual;

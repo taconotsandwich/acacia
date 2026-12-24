@@ -47,8 +47,8 @@ pub(crate) fn transition(world: &mut World, entity: Entity, simulate: bool, seco
     );
     match checked {
         Ok(seconds) => {
-            if let Some(control) = world.get_component_mut::<RagdollControl>(entity) {
-                engine::ragdoll::apply_transition(control, simulate, seconds);
+            if let Some(mut control) = world.get_component_mut::<RagdollControl>(entity) {
+                engine::ragdoll::apply_transition(&mut control, simulate, seconds);
             }
             StatusCode::Ok
         }

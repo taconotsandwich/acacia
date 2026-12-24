@@ -90,7 +90,7 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             // Real preceding lights reserve a nonzero cube or spot layer.
             for _ in 0..if spot { 2 } else { 1 } {
                 let dummy = occlusion::local_shadow_scene(&mut app, spot, false, layered, 0.0);
-                let wt = app.world.get_component_mut::<WorldTransform3D>(dummy).unwrap();
+                let mut wt = app.world.get_component_mut::<WorldTransform3D>(dummy).unwrap();
                 *wt = acacia_ecs::engine::world_transform_3d(Vec3::splat(10000.0), wt.rotation(), wt.scale());
                 if spot {
                     app.world

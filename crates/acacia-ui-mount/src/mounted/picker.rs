@@ -42,7 +42,7 @@ impl MountedUIInstance {
     /// Replace the declarations written on a picker node.
     pub(crate) fn set_picker_style(&mut self, world: &mut World, node: Entity, css: &str) {
         let declarations = acacia_ui_style::parse_inline_style(css);
-        let Some(el) = world.get_component_mut::<UIElement>(node) else {
+        let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
             return;
         };
         if el.inline_style.as_deref() == Some(declarations.as_slice()) {
@@ -55,7 +55,7 @@ impl MountedUIInstance {
 
     /// Show `text` in a picker node.
     pub(crate) fn set_picker_text(&mut self, world: &mut World, node: Entity, text: &str) {
-        let Some(el) = world.get_component_mut::<UIElement>(node) else {
+        let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
             return;
         };
         if el.text.as_deref() == Some(text) {
@@ -88,14 +88,14 @@ impl MountedUIInstance {
 
     /// Hold `field` as the segments `input` shows.
     pub(crate) fn set_date_field(&mut self, world: &mut World, input: Entity, field: Option<DateField>) {
-        if let Some(control) = world.get_component_mut::<UIControlState>(input) {
+        if let Some(mut control) = world.get_component_mut::<UIControlState>(input) {
             control.date_field = field.map(Box::new);
         }
     }
 
     /// Hold `selection` as the files of `input`, or let them go.
     pub(crate) fn set_file_selection(&mut self, world: &mut World, input: Entity, selection: Option<FileSelection>) {
-        if let Some(control) = world.get_component_mut::<UIControlState>(input) {
+        if let Some(mut control) = world.get_component_mut::<UIControlState>(input) {
             control.file_selection = selection.map(Box::new);
         }
     }

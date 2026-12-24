@@ -464,7 +464,7 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
 
     let moved = Vec3::new(3.0, 0.0, 0.0);
     let updated_profile = reverb_profile(&app.world, "Verb", 0.25, 0xFF, 0.0);
-    let wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation(), wt.scale());
     app.world
         .get_component_mut::<Zone3D>(entity)
@@ -944,7 +944,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
         assert!((mix.levels[0][slot] - 0.75).abs() < 1e-6);
     }
 
-    let wt = app.world.get_component_mut::<WorldTransform2D>(listener).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform2D>(listener).unwrap();
     *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 0.0), wt.rotation(), wt.scale());
     app.run_once();
     assert_eq!(app.world.resource::<RoomTones>().playing[&shared_tone].event, event);

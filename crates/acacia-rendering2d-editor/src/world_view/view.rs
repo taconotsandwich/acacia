@@ -102,12 +102,12 @@ impl WorldView2d for Editor2dView {
         let zoom = size[1].max(1) as f32 / (Self::scale(world) * world_height);
         let background = self.runtime_background(world).unwrap_or(self.clear_color);
         world.set_component_enabled::<Camera2D>(self.camera, true);
-        if let Some(camera) = world.get_component_mut::<Camera2D>(self.camera) {
+        if let Some(mut camera) = world.get_component_mut::<Camera2D>(self.camera) {
             camera.set_priority(10_000);
             camera.set_zoom(zoom);
             camera.set_background_color(background);
         }
-        if let Some(transform) = world.get_component_mut::<WorldTransform2D>(self.camera) {
+        if let Some(mut transform) = world.get_component_mut::<WorldTransform2D>(self.camera) {
             *transform = acacia_ecs::engine::world_transform_2d(self.position, 0.0, Vec2::ONE);
         }
     }

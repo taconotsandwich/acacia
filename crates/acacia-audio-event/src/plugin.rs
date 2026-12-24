@@ -545,7 +545,7 @@ fn clear_cloned_voices<T>(world: &mut acacia_ecs::World, _source: acacia_core::E
 where
     T: acacia_ecs::Component + std::ops::DerefMut<Target = acacia_audio_mixer::components::AudioSourceSettings>,
 {
-    if let Some(source) = world.get_component_mut::<T>(cloned) {
+    if let Some(mut source) = world.get_component_mut::<T>(cloned) {
         source.instances.clear();
     }
 }

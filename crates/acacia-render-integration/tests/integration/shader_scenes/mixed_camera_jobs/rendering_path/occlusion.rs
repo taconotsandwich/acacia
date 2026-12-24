@@ -56,7 +56,7 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     app.world.insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.03));
     // An exposure the sky irradiance shows mid-grey under.
     {
-        let cam = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        let mut cam = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = -4.0;
         cam.set_exposure(exposure);

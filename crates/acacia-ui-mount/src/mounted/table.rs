@@ -82,15 +82,15 @@ impl MountedUIInstance {
         let ascending = projection.sort != Some((field, true));
         projection.sort = Some((field, ascending));
         for (col_header, col_field) in columns {
-            if let Some(el) = world.get_component_mut::<UIElement>(col_header) {
+            if let Some(mut el) = world.get_component_mut::<UIElement>(col_header) {
                 el.table_sort = (col_field == field).then_some(ascending);
             }
-            if let Some(layout) = world.get_component_mut::<UILayoutState>(col_header) {
+            if let Some(mut layout) = world.get_component_mut::<UILayoutState>(col_header) {
                 layout.mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
             }
         }
         self.project_collection(world, collection);
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(header) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(header) {
             layout.mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
         }
         Some((header, ascending))

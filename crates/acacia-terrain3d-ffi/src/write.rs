@@ -156,16 +156,16 @@ fn write_tile_content(
                         world.set_parent(child, e);
                         child
                     });
-                    let tile = world
+                    let mut tile = world
                         .get_component_mut::<TerrainTile>(child)
                         .ok_or(TerrainTileError::NotSpawned)?;
-                    fill_script_tile(tile, checked)
+                    fill_script_tile(&mut tile, checked)
                 }
                 WriteMode::Update => {
-                    let tile = child
+                    let mut tile = child
                         .and_then(|child| world.get_component_mut::<TerrainTile>(child))
                         .ok_or(TerrainTileError::NotResident)?;
-                    replace_tile_content(tile, checked)
+                    replace_tile_content(&mut tile, checked)
                 }
             }
         });

@@ -102,7 +102,10 @@ fn check_curved_ground(child: bool) {
     insert_transform(&mut app.world, ground, Vec2::ZERO);
     clock.advance(&mut app);
     app.update();
-    set_open_line(app.world.get_component_mut::<Terrain2D>(ground).unwrap(), curved_points);
+    set_open_line(
+        &mut app.world.get_component_mut::<Terrain2D>(ground).unwrap(),
+        curved_points,
+    );
 
     let ball = app.world.spawn();
     // A ball rolling without slipping loses almost no energy, so undamped it

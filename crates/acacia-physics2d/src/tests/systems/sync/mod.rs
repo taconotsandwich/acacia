@@ -54,7 +54,7 @@ fn sync_scratch_collectors_reuse_capacity() {
     assert_eq!(scratch.body_world_map.capacity(), capacities.3);
     assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
 
-    let global = world.get_component_mut::<WorldTransform2D>(body).unwrap();
+    let mut global = world.get_component_mut::<WorldTransform2D>(body).unwrap();
     *global = acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), global.rotation(), global.scale());
     collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
     collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);

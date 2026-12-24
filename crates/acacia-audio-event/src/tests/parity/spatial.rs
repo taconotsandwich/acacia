@@ -156,7 +156,7 @@ fn route(app: &App, voice: AudioVoiceId) -> VoicePath {
 }
 
 fn set_openness(app: &mut App, portal: Entity, openness: f32) {
-    let door = app.world.get_component_mut::<AudioPortal>(portal).unwrap();
+    let mut door = app.world.get_component_mut::<AudioPortal>(portal).unwrap();
     door.openness = openness;
 }
 

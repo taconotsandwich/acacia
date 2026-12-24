@@ -114,7 +114,7 @@ pub fn restore(
     }
     let window = state.target_window;
     for (node, offset, delta) in moved {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) {
             layout.scroll_offset = offset;
         }
         state.placements.invalidate(node);
@@ -122,7 +122,7 @@ pub fn restore(
         {
             let mut layouts = world.component_view_mut::<UILayoutState>();
             for idx in subtree {
-                if let Some(layout) = layouts.get_mut(idx) {
+                if let Some(mut layout) = layouts.get_mut(idx) {
                     layout.mark(DirtyFlags::PAINT_DIRTY);
                 }
             }

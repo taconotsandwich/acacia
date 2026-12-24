@@ -97,6 +97,28 @@ fn reparent_and_detach_recompute_clean_local_transform() {
 }
 
 #[test]
+fn a_child_whose_parent_is_despawned_is_placed_by_its_own_transform() {
+    let mut world = setup_world();
+    let parent = world.spawn();
+    world.add_component(parent, at(Vec2::new(10.0, 0.0)));
+    let child = world.spawn();
+    world.add_component(child, at(Vec2::new(5.0, 0.0)));
+    world.set_parent(child, parent);
+    world.propagate_transforms_2d();
+    assert!(approx_eq(
+        world.get_component::<WorldTransform2D>(child).unwrap().position.x,
+        15.0
+    ));
+
+    assert!(world.despawn(parent));
+    world.propagate_transforms_2d();
+    assert!(approx_eq(
+        world.get_component::<WorldTransform2D>(child).unwrap().position.x,
+        5.0
+    ));
+}
+
+#[test]
 fn unchanged_dirty_root_does_not_rewrite_global_transforms() {
     let mut world = setup_world();
 

@@ -198,12 +198,13 @@ fn game_view_motion_blur_matches_the_moving_player_and_paused_frames_are_sharp()
         .app
         .world
         .query_each::<(Entity, &Camera3D), Active, ()>(|(entity, _)| camera = Some(entity));
-    let transform = player
+    let mut transform = player
         .app
         .world
         .get_component_mut::<Transform3D>(camera.expect("reference camera"))
         .expect("camera transform");
-    transform.set_local_position(transform.local_position().with_x(0.2));
+    let position = transform.local_position().with_x(0.2);
+    transform.set_local_position(position);
     let moving = player.next_frame();
     drop(player);
     let Some(sharp) = render_in_built_player(

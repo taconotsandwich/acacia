@@ -37,7 +37,7 @@ fn cloning_pending_script_fields_yields_independent_maps() {
 
     // Consuming/mutating the clone's map leaves the source untouched.
     {
-        let clone_pending = world
+        let mut clone_pending = world
             .get_component_mut::<PendingScriptFields>(clone)
             .expect("clone pending present");
         clone_pending.scripts.clear();

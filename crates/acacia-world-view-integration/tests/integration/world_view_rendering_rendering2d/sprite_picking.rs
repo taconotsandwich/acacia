@@ -189,7 +189,7 @@ fn pick_2d_pivot_override_shifts_hit_region() {
     // Override the pivot to the bottom-left corner (0,0). Now the sprite's
     // body spans [0, 0.64] in both axes from its position, so (0.6, 0.6) is
     // inside it.
-    if let Some(rend) = r
+    if let Some(mut rend) = r
         .app
         .world
         .get_component_mut::<acacia_render2d::SpriteRenderer>(centered_entity)

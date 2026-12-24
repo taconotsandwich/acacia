@@ -218,8 +218,8 @@ pub fn agent_move<A: 'static, L: 'static>(
             return StatusCode::ComponentNotFound;
         }
         match world.get_component_mut::<L>(e) {
-            Some(local) => {
-                apply(local);
+            Some(mut local) => {
+                apply(&mut local);
                 StatusCode::Ok
             }
             None => {

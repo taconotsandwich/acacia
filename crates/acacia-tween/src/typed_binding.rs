@@ -96,7 +96,9 @@ impl<T: TweenType> TweenBinding<T> {
             shape: T::SHAPE,
             read: Box::new(move |world, entity| Some(get(&*world.get_component::<C>(entity)?).into_value())),
             write: Box::new(move |world, entity, value| {
-                set(world.get_component_mut::<C>(entity)?, T::from_value(value)?);
+                let value = T::from_value(value)?;
+                let mut component = world.get_component_mut::<C>(entity)?;
+                set(&mut component, value);
                 Some(())
             }),
         };

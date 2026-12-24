@@ -18,8 +18,8 @@ pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Ent
     if world.get_component::<Animator2D>(entity).is_none() {
         world.add_component(entity, engine::animator_new(handle.clone()));
     }
-    if let Some(player) = world.get_component_mut::<Animator2D>(entity) {
-        engine::animator_play(player, handle);
+    if let Some(mut player) = world.get_component_mut::<Animator2D>(entity) {
+        engine::animator_play(&mut player, handle);
     }
 }
 

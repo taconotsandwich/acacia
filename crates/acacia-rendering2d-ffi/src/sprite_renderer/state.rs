@@ -62,8 +62,8 @@ pub(super) fn update_sprite_renderer(
     }
     let entity = Entity::from(entity);
     let write = move |world: &mut World| {
-        if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
-            update(renderer);
+        if let Some(mut renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
+            update(&mut renderer);
         }
     };
     if is_deferred() {

@@ -195,7 +195,7 @@ pub fn set_attribute(
     let node = element_of(world, state, element)?;
     if name.eq_ignore_ascii_case("id") {
         let changed = {
-            let Some(el) = world.get_component_mut::<UIElement>(node) else {
+            let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
                 return Err(UICommandError::UnknownElement);
             };
             let next = Some(value.to_owned());
@@ -216,7 +216,7 @@ pub fn set_attribute(
     if name.eq_ignore_ascii_case("class") {
         let next: Vec<String> = value.split_whitespace().map(str::to_owned).collect();
         let changed = {
-            let Some(el) = world.get_component_mut::<UIElement>(node) else {
+            let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
                 return Err(UICommandError::UnknownElement);
             };
             if el.classes() == next.as_slice() && el.classes.is_some() {
@@ -235,7 +235,7 @@ pub fn set_attribute(
     if name.eq_ignore_ascii_case("style") {
         let parsed = acacia_ui_style::parse_inline_style(value);
         let changed = {
-            let Some(el) = world.get_component_mut::<UIElement>(node) else {
+            let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
                 return Err(UICommandError::UnknownElement);
             };
             if el.inline_declarations() == parsed.as_slice() && el.inline_style.is_some() {
@@ -266,7 +266,7 @@ pub fn remove_attribute(
     if name.eq_ignore_ascii_case("id") {
         let changed = world
             .get_component_mut::<UIElement>(node)
-            .and_then(|el| el.id.take())
+            .and_then(|mut el| el.id.take())
             .is_some();
         let cleared = state.clear_value_slot(world, node, "id");
         if changed {
@@ -277,7 +277,7 @@ pub fn remove_attribute(
     }
     if name.eq_ignore_ascii_case("class") {
         let changed = {
-            let Some(el) = world.get_component_mut::<UIElement>(node) else {
+            let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
                 return Err(UICommandError::UnknownElement);
             };
             if el.classes().is_empty() && el.classes.is_some() {
@@ -295,7 +295,7 @@ pub fn remove_attribute(
     }
     if name.eq_ignore_ascii_case("style") {
         let changed = {
-            let Some(el) = world.get_component_mut::<UIElement>(node) else {
+            let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
                 return Err(UICommandError::UnknownElement);
             };
             if el.inline_declarations().is_empty() && el.inline_style.is_some() {

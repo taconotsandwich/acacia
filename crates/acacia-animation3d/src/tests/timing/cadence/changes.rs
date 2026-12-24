@@ -119,7 +119,7 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
         let montage = montage(ids);
         match input {
             Input::Parameter => {
-                let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+                let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
                 let mut graph = animator.graph_instance.graph.get().unwrap().as_ref().clone();
                 graph.parameter_layout.float_names.insert("rate".into(), 0);
                 graph.parameter_layout.float_defaults.push(1.0);
@@ -140,7 +140,7 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
         align(&mut app, entity, 4);
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         close(cursor(&app, entity), 0.1);
-        let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+        let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
         match input {
             Input::Parameter => {
                 assert!(animator.set_float(&AnimationFloat::named("rate"), 2.0));

@@ -104,7 +104,7 @@ fn write_control_value(world: &mut World, state: &mut MountedUIInstance, idx: En
     let mut changed = state.set_value_slot(world, idx, "value", &formatted);
     if is_numeric {
         let text_changed = state.write_text_slot(world, idx, &formatted).unwrap_or(false);
-        if text_changed && let Some(control) = world.get_component_mut::<UIControlState>(idx) {
+        if text_changed && let Some(mut control) = world.get_component_mut::<UIControlState>(idx) {
             let field = control.text_field.get_or_insert_with(TextFieldState::default);
             field.seat_after(&formatted);
             field.seal();

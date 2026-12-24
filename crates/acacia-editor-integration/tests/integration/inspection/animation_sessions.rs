@@ -68,11 +68,11 @@ impl InspectionProvider for Game {
         let entity = world
             .lookup_by_id(self.walker)
             .ok_or_else(|| InspectionProviderError::MissingState("the walker is not in the world".to_owned()))?;
-        let animator = world
+        let mut animator = world
             .get_component_mut::<Animator3D>(entity)
             .ok_or_else(|| InspectionProviderError::MissingState("the walker has no animator".to_owned()))?;
         let handle = acacia_animation3d::engine::animator_play_state(
-            animator,
+            &mut animator,
             JUMP,
             PlayStateOptions {
                 fade: 0.0,

@@ -47,7 +47,7 @@ fn bindings_and_collections_sync_via_ecs_change_detection_and_element_api() {
 
     // Direct ECS component mutation is picked up by ui_binding_sync_system via Changed<UICanvasBindings>.
     {
-        let bindings = world.get_component_mut::<UICanvasBindings>(entity).unwrap();
+        let mut bindings = world.get_component_mut::<UICanvasBindings>(entity).unwrap();
         bindings.values[title_slot] = Some(UIBindingValue::text("Direct ECS".into()));
         bindings.values[hidden_slot] = Some(UIBindingValue::boolean(false));
         bindings.values[badge_slot] = Some(UIBindingValue::text("active".into()));
@@ -75,7 +75,7 @@ fn bindings_and_collections_sync_via_ecs_change_detection_and_element_api() {
 
     // Invalid direct ECS write is ignored without corrupting the live element text.
     {
-        let bindings = world.get_component_mut::<UICanvasBindings>(entity).unwrap();
+        let mut bindings = world.get_component_mut::<UICanvasBindings>(entity).unwrap();
         bindings.values[title_slot] = Some(UIBindingValue::boolean(true));
     }
     ui_binding_sync_system(&mut world);
@@ -96,7 +96,7 @@ fn bindings_and_collections_sync_via_ecs_change_detection_and_element_api() {
         )
     };
     {
-        let collections = world.get_component_mut::<UICanvasCollections>(entity).unwrap();
+        let mut collections = world.get_component_mut::<UICanvasCollections>(entity).unwrap();
         assert!(collections.set_records(items_id, vec![rec(1, "Sword"), rec(2, "Shield")]));
     }
     ui_binding_sync_system(&mut world);
@@ -112,4 +112,29 @@ fn bindings_and_collections_sync_via_ecs_change_detection_and_element_api() {
         assert_eq!(state.direct_text_content(&world, name_1).as_deref(), Some("Sword"));
         assert_eq!(state.direct_text_content(&world, name_2).as_deref(), Some("Shield"));
     }
+}
+
+#[test]
+fn a_binding_written_on_the_component_after_a_sync_reaches_the_element() {
+    let markup = concat!(
+        "<!DOCTYPE html><html><body>",
+        "<span id=\"title\" acacia-bind-text=\"title\">Initial</span>",
+        "</body></html>",
+    );
+    let (mut world, entity) = input_canvas(markup, 400, 200);
+    let title_id = UIBindingId::from_name("title");
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(set_presentation_binding(world, state, title_id, UIBindingValue::text("Ready".into())).unwrap());
+    });
+    let title_slot = canvas(&world, entity).declarations.binding_slot(title_id).unwrap().0 as usize;
+    // The sync reads every change made so far, so only the write below is new to the next one.
+    ui_binding_sync_system(&mut world);
+
+    world.get_component_mut::<UICanvasBindings>(entity).unwrap().values[title_slot] =
+        Some(UIBindingValue::text("Written".into()));
+    ui_binding_sync_system(&mut world);
+
+    let state = canvas(&world, entity);
+    let title = state.element_handle(&world, "title").unwrap();
+    assert_eq!(state.direct_text_content(&world, title).as_deref(), Some("Written"));
 }

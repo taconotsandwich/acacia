@@ -36,7 +36,7 @@ pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
     let exposures = [15.0, 3.0];
     for channel in [0, 1] {
         let frames = exposures.map(|ev100| {
-            let camera = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+            let mut camera = app.world.get_component_mut::<Camera3D>(camera).unwrap();
             camera.set_clear_mode(CameraClearMode::SolidColor);
             let mut clear_color = [0.0, 0.0, 0.0, 1.0];
             clear_color[channel] = 1.0;

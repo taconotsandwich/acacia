@@ -59,7 +59,7 @@ fn mesh_world(mut server: AssetServer, effect: &ParticleEffect, seed: u64) -> (W
     world.insert_resource(time_with_delta(0.01));
     let entity = spawn_emitter_3d(&mut world, effect_id, Vec3::ZERO);
     {
-        let emitter = world.get_component_mut::<CpuParticleSystem3D>(entity).unwrap();
+        let mut emitter = world.get_component_mut::<CpuParticleSystem3D>(entity).unwrap();
         emitter.set_seed(seed);
         emitter.set_max_particles(1000);
     }

@@ -177,7 +177,7 @@ pub(super) fn mark_text_dirty(world: &mut World, state: &mut MountedUIInstance) 
     {
         let mut text_states = world.component_view_mut::<UITextState>();
         for &entity in &nodes {
-            if let Some(text_state) = text_states.get_mut(entity) {
+            if let Some(mut text_state) = text_states.get_mut(entity) {
                 text_state.shaped = None;
                 text_state.measure_key = None;
                 text_state.atlas_key = None;
@@ -249,7 +249,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
                     {
                         let mut text_states = world.component_view_mut::<UITextState>();
                         for &idx in &nodes {
-                            if let Some(text_state) = text_states.get_mut(idx) {
+                            if let Some(mut text_state) = text_states.get_mut(idx) {
                                 text_state.atlas_key = None;
                             }
                         }
@@ -281,10 +281,11 @@ pub fn ui_text_shaping_system(world: &mut World) {
                 {
                     let mut text_states = world.component_view_mut::<UITextState>();
                     for (idx, stroke_width, use_sdf) in candidates {
-                        let Some(text_state) = text_states.get_mut(idx) else {
+                        let Some(mut text_state) = text_states.get_mut(idx) else {
                             continue;
                         };
                         let placed = text_state.measure_key.is_some() && text_state.atlas_key == text_state.measure_key;
+                        let text_state = &mut *text_state;
                         let Some(shaped) = text_state.shaped.as_mut() else {
                             continue;
                         };
@@ -339,7 +340,7 @@ pub fn refresh_document_glyph_uvs(world: &mut World, font_system: &mut FontSyste
         {
             let mut text_states = world.component_view_mut::<UITextState>();
             for entity in nodes {
-                if let Some(text_state) = text_states.get_mut(entity)
+                if let Some(mut text_state) = text_states.get_mut(entity)
                     && let Some(shaped) = text_state.shaped.as_mut()
                 {
                     populate_glyph_uvs(shaped, font_system, atlas, state.atlas_scale);

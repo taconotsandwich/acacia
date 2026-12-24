@@ -1,7 +1,7 @@
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Mut, Transform3D, WorldTransform3D};
+use acacia_ecs::{Active, Transform3D, WorldTransform3D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::{Affine3A, Quat, Vec3};
 
@@ -13,8 +13,8 @@ type WritebackQuery<'w> = Query<
     (
         Entity,
         &'static Rigidbody3D,
-        Mut<Transform3D>,
-        Mut<WorldTransform3D>,
+        &'static mut Transform3D,
+        &'static mut WorldTransform3D,
         Option<&'static Parent>,
     ),
     Active,

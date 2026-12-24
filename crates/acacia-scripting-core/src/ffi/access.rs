@@ -101,7 +101,7 @@ pub fn write_component<C: 'static, T>(entity: Entity, f: impl FnOnce(&mut C) -> 
         }
         world
             .get_component_mut::<C>(entity)
-            .map(f)
+            .map(|mut component| f(&mut component))
             .ok_or(StatusCode::ComponentNotFound)
     })
     .unwrap_or(Err(StatusCode::InternalError))
@@ -487,9 +487,9 @@ pub fn with_component_if_present<C: 'static>(entity: FfiEntity, f: impl FnOnce(&
     let applied = with_world_mut(|world| {
         let entity = Entity::from(entity);
         if world.is_alive(entity)
-            && let Some(component) = world.get_component_mut::<C>(entity)
+            && let Some(mut component) = world.get_component_mut::<C>(entity)
         {
-            f(component);
+            f(&mut component);
         }
     });
     applied.map_or_else(no_world_status, |()| StatusCode::Ok)
@@ -689,8 +689,8 @@ pub fn write_existing_component_or_defer<C: 'static>(
     if is_deferred() {
         return with_component_or_report::<C>(entity, missing, |_world, e, _existing| {
             push_world_command(move |world| {
-                if let Some(component) = world.get_component_mut::<C>(e) {
-                    apply(component);
+                if let Some(mut component) = world.get_component_mut::<C>(e) {
+                    apply(&mut component);
                 }
             });
             StatusCode::Ok

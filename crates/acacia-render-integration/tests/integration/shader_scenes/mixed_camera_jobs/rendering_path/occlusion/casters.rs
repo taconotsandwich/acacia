@@ -107,7 +107,7 @@ fn secondary_shadow_pixel(
         .resource_mut::<acacia_render::RenderTargetSettings>()
         .render_scale = scale;
     {
-        let cam = app.world.get_component_mut::<Camera3D>(secondary).unwrap();
+        let mut cam = app.world.get_component_mut::<Camera3D>(secondary).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
         cam.set_exposure(exposure);
@@ -209,7 +209,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
             .with_local_scale(Vec3::ONE)
             .to_world();
         {
-            let cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+            let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
             let mut exposure = cam.exposure();
             exposure.ev100 = 0.0;
             cam.set_exposure(exposure);

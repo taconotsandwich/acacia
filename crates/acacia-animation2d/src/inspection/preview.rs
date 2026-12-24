@@ -5,7 +5,7 @@
 
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_core::playback::{PlaybackHistoryEntry, PlaybackRow};
-use acacia_ecs::{Borrow, Entity, FrameExecution};
+use acacia_ecs::{Borrow, Entity, FrameExecution, MutRef};
 use acacia_loader::Handle;
 use uuid::Uuid;
 
@@ -66,7 +66,7 @@ impl SpriteAnimationPreview {
     }
 
     /// The animator, for playing what the preview should show.
-    pub fn animator_mut(&mut self) -> &mut Animator2D {
+    pub fn animator_mut(&mut self) -> MutRef<'_, Animator2D> {
         self.app
             .world
             .get_component_mut::<Animator2D>(self.entity)

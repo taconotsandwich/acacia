@@ -107,17 +107,18 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
         for small in [false, true] {
             let (mut world, three) = setup_3d();
             if kind == 1 {
-                let view = world.get_component_mut::<Camera3D>(three).unwrap();
+                let mut view = world.get_component_mut::<Camera3D>(three).unwrap();
                 view.set_projection_type(ProjectionType::Orthographic {
                     left: -3.,
                     right: 5.,
                     bottom: 2.,
                     top: 6.,
                 });
+                let lens = view.lens();
                 view.set_lens(CameraLens {
                     near_clip: 0.5,
                     far_clip: 500.,
-                    ..view.lens()
+                    ..lens
                 });
             }
             let target = match kind {
@@ -199,17 +200,18 @@ fn camera_fov_sequences_use_radians_and_capture_at_activation() {
 #[test]
 fn orthographic_size_is_full_height_and_preserves_center_aspect_and_depth() {
     let (mut world, entity) = setup_3d();
-    let view = world.get_component_mut::<Camera3D>(entity).unwrap();
+    let mut view = world.get_component_mut::<Camera3D>(entity).unwrap();
     view.set_projection_type(ProjectionType::Orthographic {
         left: -3.,
         right: 5.,
         bottom: 2.,
         top: 6.,
     });
+    let lens = view.lens();
     view.set_lens(CameraLens {
         near_clip: 0.5,
         far_clip: 500.,
-        ..view.lens()
+        ..lens
     });
     acacia_tween::engine::clip_play(
         &clip(TweenTarget::camera_orthographic_size(entity).unwrap(), 8.),
@@ -304,17 +306,18 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                         world.remove_component::<Camera3D>(entity);
                     }
                     _ => {
-                        let view = world.get_component_mut::<Camera3D>(entity).unwrap();
+                        let mut view = world.get_component_mut::<Camera3D>(entity).unwrap();
                         view.set_projection_type(ProjectionType::Orthographic {
                             left: -1.,
                             right: 1.,
                             bottom: -1.,
                             top: 1.,
                         });
+                        let lens = view.lens();
                         view.set_lens(CameraLens {
                             near_clip: 0.1,
                             far_clip: 100.,
-                            ..view.lens()
+                            ..lens
                         });
                     }
                 }

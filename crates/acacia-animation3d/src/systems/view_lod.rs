@@ -54,7 +54,7 @@ pub fn select_animation_view_lod(
     if votes.levels.is_empty() {
         return;
     }
-    for (entity, animator) in animators.iter_mut() {
+    for (entity, mut animator) in animators.iter_mut() {
         if animator.lod_mode != AnimationLodMode::View {
             continue;
         }

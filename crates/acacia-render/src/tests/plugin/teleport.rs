@@ -63,8 +63,9 @@ fn first_teleport_reader(world: &mut acacia_ecs::World) {
         assert_eq!(*world.get_component::<WorldTransform3D>(parent).unwrap(), global_before);
         // A refused teleport must not leave a late pose queue that can
         // overwrite an ordinary relative write.
-        let local = world.get_component_mut::<Transform3D>(parent).unwrap();
-        local.set_local_position(local.local_position() + glam::Vec3::X);
+        let mut local = world.get_component_mut::<Transform3D>(parent).unwrap();
+        let position = local.local_position() + glam::Vec3::X;
+        local.set_local_position(position);
     }
 }
 
@@ -138,8 +139,9 @@ fn equal_and_repeated_teleports_keep_the_last_destination_and_later_motion() {
     app.world.teleport_transform_3d(parent, local_at(10.0)).unwrap();
     app.world.teleport_transform_3d(parent, local_at(10.0)).unwrap();
     app.world.teleport_transform_3d(parent, local_at(20.0)).unwrap();
-    let local = app.world.get_component_mut::<Transform3D>(parent).unwrap();
-    local.set_local_position(local.local_position() + glam::Vec3::X);
+    let mut local = app.world.get_component_mut::<Transform3D>(parent).unwrap();
+    let position = local.local_position() + glam::Vec3::X;
+    local.set_local_position(position);
     app.world.propagate_transforms_3d();
     app.world.begin_transform_motion_frame();
     app.world.begin_transform_motion_frame();

@@ -38,7 +38,7 @@ pub fn spawn_tilemap_node(
 /// Mark tile `(x, y)` occupied (tile id `0`) on the tilemap component of
 /// `entity`.
 pub fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: i32, y: i32) {
-    let tilemap = r
+    let mut tilemap = r
         .app
         .world
         .get_component_mut::<acacia_tilemap::Tilemap2D>(entity)

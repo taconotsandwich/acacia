@@ -165,7 +165,7 @@ fn play_channel_state(app: &mut App, entity: Entity, channel: u32, state: u16, f
 /// Keep the entity's playback channel `channel` on its first state, whose clock
 /// keeps running, and follow it with `state` as `options` say.
 fn follow_first_state(app: &mut App, entity: Entity, channel: u32, state: u16, options: FollowOnOptions) {
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     let first = animator.play_state_target(
         StateTarget { channel, state: 0 },
         PlayStateOptions {

@@ -103,7 +103,7 @@ pub(crate) fn update_socket_attachments(
     mut sockets: Query<SocketUpdateItem<'_>, Active>,
     cache: Res<SocketAttachmentCache>,
 ) {
-    for (_entity, socket, global) in sockets.iter_mut() {
+    for (_entity, socket, mut global) in sockets.iter_mut() {
         let Some(source) = cache.sources.get(&socket.skeleton_entity) else {
             continue;
         };

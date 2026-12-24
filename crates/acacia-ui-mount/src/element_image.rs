@@ -243,7 +243,7 @@ fn set_element_image_inner(
         }
         (Some(source), None) => {
             instance.set_dynamic_image_slot(world, node, None);
-            if let Some(layout) = world.get_component_mut::<crate::components::UILayoutState>(node) {
+            if let Some(mut layout) = world.get_component_mut::<crate::components::UILayoutState>(node) {
                 layout.image_placement = None;
             }
             sources.unregister(source);
@@ -419,7 +419,7 @@ pub fn ui_element_image_system(world: &mut World) {
     for (canvas, node) in to_clear {
         if let Some(instance) = store.get_mut(canvas) {
             instance.set_dynamic_image_slot(world, node, None);
-            if let Some(layout) = world.get_component_mut::<crate::components::UILayoutState>(node) {
+            if let Some(mut layout) = world.get_component_mut::<crate::components::UILayoutState>(node) {
                 layout.image_placement = None;
             }
         }

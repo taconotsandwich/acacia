@@ -27,7 +27,7 @@ pub fn qualify(gpu: &GpuDevice) {
                 let mut render = |coverage: Option<f32>, enabled: bool, quality: CloudQuality| {
                     renderer.render_pixels(&scene, false, |app| {
                         app.world
-                            .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
+                            .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(mut camera,)| {
                                 camera.set_clear_mode(CameraClearMode::Sky);
                                 if !enabled {
                                     let effects = camera.environment_effects() & !EnvironmentEffects::CLOUDS;
@@ -101,7 +101,7 @@ pub fn qualify_depth(gpu: &GpuDevice) {
                 let mut render = |quality: CloudQuality, clouds: bool| {
                     renderer.render_pixels(&scene, false, |app| {
                         app.world
-                            .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
+                            .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(mut camera,)| {
                                 camera.set_clear_mode(CameraClearMode::Sky);
                             });
                         if clouds {

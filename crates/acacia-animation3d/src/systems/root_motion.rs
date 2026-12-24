@@ -26,7 +26,7 @@ use super::socket_attachments::entity_global_transform_from_snapshots;
 ///
 /// Runs after evaluation on the animator's simulation clock, never on redraw.
 pub(crate) fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionApplyItem<'_>, Active>) {
-    for (_entity, animator, delta, transform, global, ragdoll) in query.iter_mut() {
+    for (_entity, animator, mut delta, transform, global, ragdoll) in query.iter_mut() {
         if (animator.update_mode == AnimationUpdateMode::Fixed) != FIXED {
             continue;
         }
@@ -35,11 +35,11 @@ pub(crate) fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionAp
             continue;
         }
         match (transform, global) {
-            (Some(transform), _) => {
-                apply_root_motion_to_transform(animator.root_motion_mode, delta, transform);
+            (Some(mut transform), _) => {
+                apply_root_motion_to_transform(animator.root_motion_mode, &delta, &mut transform);
             }
-            (None, Some(global)) => {
-                apply_root_motion_to_global(animator.root_motion_mode, delta, global);
+            (None, Some(mut global)) => {
+                apply_root_motion_to_global(animator.root_motion_mode, &delta, &mut global);
             }
             (None, None) => {}
         }
@@ -55,7 +55,7 @@ pub(crate) fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionAp
 pub(crate) fn root_motion_clear_deactivated(
     mut deltas: Query<&mut RootMotionDelta, IncludeInactive, Deactivated<Animator3D>>,
 ) {
-    for (_, delta) in deltas.iter_mut() {
+    for (_, mut delta) in deltas.iter_mut() {
         *delta = RootMotionDelta::default();
     }
 }
@@ -118,7 +118,7 @@ pub(crate) fn animation_transform_propagate(mut query: Query<TransformPropagateI
     }
 
     for (entity, _local, global, _parent, _socket) in query.iter_mut() {
-        let (Some(global), Some(value)) = (global, computed.get(&entity)) else {
+        let (Some(mut global), Some(value)) = (global, computed.get(&entity)) else {
             continue;
         };
         *global = *value;

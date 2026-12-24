@@ -106,8 +106,8 @@ impl ManagedScriptRetrySnapshot {
             if !world.is_alive(*entity) {
                 continue;
             }
-            if let Some(current) = world.get_component_mut::<PendingScriptFields>(*entity) {
-                merge_pending_fields(current, saved);
+            if let Some(mut current) = world.get_component_mut::<PendingScriptFields>(*entity) {
+                merge_pending_fields(&mut current, saved);
             } else {
                 world.add_component(*entity, saved.clone());
             }

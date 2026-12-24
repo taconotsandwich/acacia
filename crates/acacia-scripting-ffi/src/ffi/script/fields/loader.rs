@@ -101,7 +101,7 @@ fn validate_and_commit_registration_set(world: &mut acacia_ecs::World, field_map
     }
     let mut touched_pending_entities = HashSet::new();
     for removed in removed_neutralized {
-        if let Some(pending) = world.get_component_mut::<PendingScriptFields>(removed.entity) {
+        if let Some(mut pending) = world.get_component_mut::<PendingScriptFields>(removed.entity) {
             pending.remove(&removed.type_name);
             touched_pending_entities.insert(removed.entity);
         }

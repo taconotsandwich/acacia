@@ -173,7 +173,7 @@ fn bench_single_cell_edit(c: &mut Criterion<acacia_benchmark_support::Instructio
                     fixture
                 },
                 |mut fixture| {
-                    let tilemap = fixture
+                    let mut tilemap = fixture
                         .world
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
@@ -210,11 +210,11 @@ fn bench_bulk_tile_data(c: &mut Criterion<acacia_benchmark_support::Instructions
                     fixture
                 },
                 |mut fixture| {
-                    let tilemap = fixture
+                    let mut tilemap = fixture
                         .world
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
-                    acacia_tilemap::engine::tilemap2d::tilemap_2d_apply_tile_data(tilemap, &fixture.replacement);
+                    acacia_tilemap::engine::tilemap2d::tilemap_2d_apply_tile_data(&mut tilemap, &fixture.replacement);
                     generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));
                 },

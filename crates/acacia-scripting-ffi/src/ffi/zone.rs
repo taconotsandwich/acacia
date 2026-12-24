@@ -252,11 +252,11 @@ fn write_falloff<Z: ZoneFfiComponent>(entity: FfiEntity, keys: &[FfiCurveKey], s
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(zone) = world.get_component_mut::<Z>(entity) else {
+        let Some(mut zone) = world.get_component_mut::<Z>(entity) else {
             set_last_error(Z::MISSING);
             return StatusCode::ComponentNotFound;
         };
-        Z::set_falloff(zone, falloff);
+        Z::set_falloff(&mut zone, falloff);
         StatusCode::Ok
     })
     .unwrap_or_else(|| {
@@ -287,11 +287,11 @@ fn set_zone<Z: ZoneFfiComponent>(entity: FfiEntity, data: In<'_, Z::Raw>, points
         };
         let next_profile = profile_id(Z::raw_profile(&data));
         let handle = (current != next_profile).then(|| acacia_zone::engine::load_zone_profile(world, next_profile));
-        let Some(zone) = world.get_component_mut::<Z>(entity) else {
+        let Some(mut zone) = world.get_component_mut::<Z>(entity) else {
             set_last_error(Z::MISSING);
             return StatusCode::ComponentNotFound;
         };
-        Z::apply(zone, shape, &data, handle);
+        Z::apply(&mut zone, shape, &data, handle);
         if world.get_resource::<ZoneRevisions>().is_none() {
             world.insert_resource(ZoneRevisions::default());
         }

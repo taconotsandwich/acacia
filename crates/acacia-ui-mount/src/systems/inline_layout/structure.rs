@@ -179,7 +179,7 @@ impl MountedUIInstance {
         if !assigned.is_empty() {
             let mut layouts = world.component_view_mut::<UILayoutState>();
             for (idx, taffy_id) in assigned {
-                if let Some(layout) = layouts.get_mut(idx) {
+                if let Some(mut layout) = layouts.get_mut(idx) {
                     layout.taffy_node = Some(taffy_id);
                 }
             }

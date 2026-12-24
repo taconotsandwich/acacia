@@ -77,14 +77,15 @@ fn repeated_gpu_frames_cannot_spend_unreported_admissions() {
             let mut system = simulate_fixture::<TestGpuSystem>.into_system();
             system.initialize(&mut world);
             system.run(&mut world);
-            let emitter = world.get_component_mut::<TestGpuSystem>(entity).unwrap();
+            let mut emitter = world.get_component_mut::<TestGpuSystem>(entity).unwrap();
             let plan = emitter.take_gpu_plan();
             actual += plan.steps.iter().map(|step| step.spawn).sum::<u32>();
             assert_eq!(actual, 100, "frame {frame}, delay {readback_delay:?}");
             assert_eq!(emitter.core().budget_count(), 100);
             if readback_delay == Some(frame) {
+                let clear_generation = emitter.clear_generation();
                 emitter.record_gpu_sample(crate::gpu::AliveSample {
-                    clear_generation: emitter.clear_generation(),
+                    clear_generation,
                     frame: 1,
                     alive: 100,
                     children: 0,

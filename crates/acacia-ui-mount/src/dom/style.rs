@@ -80,7 +80,7 @@ pub fn set_inline_style_property(
         return Ok(false);
     }
     let changed = {
-        let Some(el) = world.get_component_mut::<UIElement>(node) else {
+        let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
             return Err(UICommandError::UnknownElement);
         };
         let mut decls = el
@@ -119,7 +119,7 @@ pub fn remove_inline_style_property(
     }
     let previous = get_inline_style_property(world, state, node, trimmed)?;
     let changed = {
-        let Some(el) = world.get_component_mut::<UIElement>(node) else {
+        let Some(mut el) = world.get_component_mut::<UIElement>(node) else {
             return Err(UICommandError::UnknownElement);
         };
         let mut decls = el

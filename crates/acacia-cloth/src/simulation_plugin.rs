@@ -28,7 +28,7 @@ pub fn cloth_fixed_update_system(
         return;
     }
 
-    cloths.each_mut(|cloth| simulate(cloth, dt));
+    cloths.each_mut(|mut cloth| simulate(&mut cloth, dt));
 }
 
 /// Data registration and fixed-step simulation shared by clients and

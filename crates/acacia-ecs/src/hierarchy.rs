@@ -107,7 +107,7 @@ impl World {
         // Detach from old parent, if any.
         let old_parent = self.get_component::<Parent>(child).map(|p| p.0);
         if let Some(old) = old_parent
-            && let Some(children) = self.get_component_mut::<Children>(old)
+            && let Some(mut children) = self.get_component_mut::<Children>(old)
         {
             children.0.retain(|e| *e != child);
             let empty = children.0.is_empty();
@@ -122,7 +122,7 @@ impl World {
         self.insert(child, Parent(parent));
         self.set_disabled_by_parent(child, parent_disabled);
 
-        if let Some(children) = self.get_component_mut::<Children>(parent) {
+        if let Some(mut children) = self.get_component_mut::<Children>(parent) {
             if !children.0.contains(&child) {
                 children.0.push(child);
             }
@@ -157,7 +157,7 @@ impl World {
             None => return,
         };
 
-        if let Some(children) = self.get_component_mut::<Children>(parent) {
+        if let Some(mut children) = self.get_component_mut::<Children>(parent) {
             children.0.retain(|e| *e != child);
             let empty = children.0.is_empty();
             if empty {
@@ -188,7 +188,7 @@ impl World {
         if let Some(parent) = self.get_component::<Parent>(entity).map(|value| value.0)
             && self.is_alive(parent)
         {
-            let empty = if let Some(children) = self.get_component_mut::<Children>(parent) {
+            let empty = if let Some(mut children) = self.get_component_mut::<Children>(parent) {
                 children.0.retain(|child| *child != entity);
                 children.0.is_empty()
             } else {
@@ -223,12 +223,12 @@ impl World {
 
     fn mark_hierarchy_transform_dirty(&mut self, _entity: Entity) {
         #[cfg(feature = "dimension-2d")]
-        if self.get_component::<Transform2D>(_entity).is_some() {
-            let _ = self.get_component_mut::<Transform2D>(_entity);
+        if let Some(mut transform) = self.get_component_mut::<Transform2D>(_entity) {
+            transform.mark_changed();
         }
         #[cfg(feature = "dimension-3d")]
-        if self.get_component::<Transform3D>(_entity).is_some() {
-            let _ = self.get_component_mut::<Transform3D>(_entity);
+        if let Some(mut transform) = self.get_component_mut::<Transform3D>(_entity) {
+            transform.mark_changed();
         }
     }
 
@@ -330,7 +330,7 @@ impl World {
         rotation: glam::Quat,
     ) -> Option<Entity> {
         self.clone_entity_recursive_with(source, parent, move |world, root| {
-            if let Some(transform) = world.get_component_mut::<Transform3D>(root) {
+            if let Some(mut transform) = world.get_component_mut::<Transform3D>(root) {
                 transform.position = position;
                 transform.rotation = rotation;
             }

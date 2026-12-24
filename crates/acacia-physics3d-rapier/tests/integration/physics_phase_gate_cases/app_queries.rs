@@ -102,9 +102,9 @@ fn kinematic_move_position() {
     app.update();
 
     let target = Vec3::new(5.0, 0.0, 0.0);
-    let t = app.world.get_mut::<Transform3D>(entity).unwrap();
+    let mut t = app.world.get_mut::<Transform3D>(entity).unwrap();
     t.set_local_position(target);
-    let gt = app.world.get_mut::<WorldTransform3D>(entity).unwrap();
+    let mut gt = app.world.get_mut::<WorldTransform3D>(entity).unwrap();
     *gt = acacia_ecs::engine::world_transform_3d(target, gt.rotation(), gt.scale());
 
     for _ in 0..5 {
@@ -145,9 +145,9 @@ fn trigger_enter_exit_cycle() {
 
     assert!(entered, "trigger Enter event should fire when mover overlaps sensor");
 
-    let t = app.world.get_mut::<Transform3D>(mover).unwrap();
+    let mut t = app.world.get_mut::<Transform3D>(mover).unwrap();
     t.set_local_position(Vec3::new(100.0, 0.0, 0.0));
-    let gt = app.world.get_mut::<WorldTransform3D>(mover).unwrap();
+    let mut gt = app.world.get_mut::<WorldTransform3D>(mover).unwrap();
     *gt = acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 0.0), gt.rotation(), gt.scale());
 
     let mut exited = false;

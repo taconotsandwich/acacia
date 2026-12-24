@@ -276,7 +276,7 @@ fn save_roots_from_authored_materialized_and_existing_native_script_owners() {
             load_node_file(&mut world, &setup_registry(), &valid_reference_node_file()).unwrap();
         let entity = loaded.all_entities[0];
         let orphan = add_orphan_self_cycle(
-            world
+            &mut world
                 .get_component_mut::<acacia_script_fields::ScriptReferenceTable>(entity)
                 .unwrap(),
         );
@@ -405,7 +405,7 @@ fn nonempty_reference_save_rejects_hidden_pending_owner_failures() {
         let loaded =
             load_node_file(&mut world, &setup_registry(), &valid_reference_node_file()).unwrap();
         let entity = loaded.all_entities[0];
-        let pending = world
+        let mut pending = world
             .get_component_mut::<acacia_script_fields::PendingScriptFields>(entity)
             .unwrap();
         match case {

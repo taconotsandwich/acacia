@@ -288,7 +288,7 @@ impl Scene {
             .unwrap()
             .set_viewport(half(0.0));
         let far = spawn_camera(&mut self.app.world, Vec3::new(20_000.0, 10.0, 0.0));
-        let camera = self.app.world.get_component_mut::<Camera3D>(far).unwrap();
+        let mut camera = self.app.world.get_component_mut::<Camera3D>(far).unwrap();
         camera.set_priority(1);
         camera.set_viewport(half(0.5));
         let pixels = self.render();
@@ -335,10 +335,10 @@ impl Scene {
     /// look into it, and leaves the clear past its far shore.
     fn draws_a_lake_over_its_footprint(&mut self, case: &str) {
         self.set_wind(8.0);
-        let lake = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
+        let mut lake = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
         lake.set_kind(WaterKind::Lake);
         lake.set_footprint(Vec2::new(60.0, 30.0));
-        let wt = self
+        let mut wt = self
             .app
             .world
             .get_component_mut::<WorldTransform3D>(self.water)

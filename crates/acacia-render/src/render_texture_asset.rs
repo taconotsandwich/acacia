@@ -231,7 +231,7 @@ fn prepare_target<C: RenderTextureCamera>(world: &mut World, entity: Entity) {
         return;
     }
     if current != last_handle {
-        if let Some(binding) = world.get_component_mut::<TargetBinding<C>>(entity) {
+        if let Some(mut binding) = world.get_component_mut::<TargetBinding<C>>(entity) {
             binding.reference = AssetRef::nil();
         }
         return;
@@ -239,10 +239,10 @@ fn prepare_target<C: RenderTextureCamera>(world: &mut World, entity: Entity) {
     let Some(handle) = resolve_target(world, reference.id()) else {
         return;
     };
-    if let Some(camera) = world.get_component_mut::<C>(entity) {
+    if let Some(mut camera) = world.get_component_mut::<C>(entity) {
         camera.set_target_texture(handle);
     }
-    if let Some(binding) = world.get_component_mut::<TargetBinding<C>>(entity) {
+    if let Some(mut binding) = world.get_component_mut::<TargetBinding<C>>(entity) {
         binding.last_handle = handle;
     }
 }

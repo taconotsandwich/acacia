@@ -87,7 +87,7 @@ pub fn joint_break_check_2d(
         .body_world
         .extend(bodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
 
-    for (entity, joint) in joints.iter_mut() {
+    for (entity, mut joint) in joints.iter_mut() {
         if joint.broken() {
             continue;
         }

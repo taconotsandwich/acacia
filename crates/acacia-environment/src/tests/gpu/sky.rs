@@ -384,7 +384,7 @@ pub(super) fn check_physical_sky(gpu: &GpuDevice) {
 
     // From 20 km at sunset, a moon beside the table's longitude seam at -x.
     let sun_towards = towards(-3.0, 30.0);
-    let sun_wt = app
+    let mut sun_wt = app
         .world
         .get_component_mut::<WorldTransform3D>(primary)
         .expect("the sun's transform");

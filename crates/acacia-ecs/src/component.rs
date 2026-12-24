@@ -4,6 +4,7 @@ use acacia_core::{CloneBehavior, Entity};
 use acacia_derive::Component;
 
 use crate::borrow::Borrow;
+use crate::query::mark_on_write::MutRef;
 use crate::world::World;
 
 /// Marker trait for types that can be stored as components in the ECS.
@@ -214,8 +215,9 @@ impl World {
         self.get_component::<T>(entity)
     }
 
-    /// Get an exclusive reference to a component, using the `Component` trait.
-    pub fn get_mut<T: Component>(&mut self, entity: acacia_core::Entity) -> Option<&mut T> {
+    /// Get a component for writing, using the `Component` trait. The row is
+    /// marked changed on its first write.
+    pub fn get_mut<T: Component>(&mut self, entity: acacia_core::Entity) -> Option<MutRef<'_, T>> {
         self.get_component_mut::<T>(entity)
     }
 }

@@ -7,7 +7,7 @@
 
 use acacia_app::App;
 use acacia_core::{AssetId, Color};
-use acacia_ecs::{Entity, WorldTransform3D};
+use acacia_ecs::{Entity, MutRef, WorldTransform3D};
 use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
@@ -188,7 +188,7 @@ impl TemporalView {
 
     /// Move the camera so the image moves `pixels` right.
     fn pan(&mut self, pixels: f32) {
-        let wt = self
+        let mut wt = self
             .app
             .world
             .get_component_mut::<WorldTransform3D>(self.camera3d)
@@ -196,7 +196,7 @@ impl TemporalView {
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * pixels, wt.rotation(), wt.scale());
     }
 
-    fn camera(&mut self) -> &mut Camera3D {
+    fn camera(&mut self) -> MutRef<'_, Camera3D> {
         self.app.world.get_component_mut::<Camera3D>(self.camera3d).unwrap()
     }
 }
@@ -321,7 +321,7 @@ fn a_change_of_exposure_rescales_the_history() {
         let mut view = TemporalView::new(&gpu, samples, scale);
         let config = view.config.clone();
         let exposure = {
-            let camera = view.camera();
+            let mut camera = view.camera();
             let mut exposure = camera.exposure();
             exposure.mode = Some(ExposureMode::Fixed);
             camera.set_exposure(exposure);
@@ -338,7 +338,7 @@ fn a_change_of_exposure_rescales_the_history() {
 
         // Two stops brighter: the scene comes out four times as bright, and
         // so does the history, from the first frame.
-        let camera = view.camera();
+        let mut camera = view.camera();
         let mut exposure = camera.exposure();
         exposure.ev100 -= 2.0;
         camera.set_exposure(exposure);

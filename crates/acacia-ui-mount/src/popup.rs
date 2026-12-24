@@ -222,7 +222,7 @@ impl MountedUIInstance {
         if let Some((select, active)) = select_init {
             crate::systems::controls::select::set_active(world, self, select, active);
             self.structural_readers.input_changed(select);
-            if let Some(control) = world.get_component_mut::<UIControlState>(select) {
+            if let Some(mut control) = world.get_component_mut::<UIControlState>(select) {
                 control.select.prefix.clear();
             }
             self.mark_dirty_slot(world, select, DirtyFlags::STYLE_DIRTY);

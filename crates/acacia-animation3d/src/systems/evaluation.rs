@@ -591,9 +591,9 @@ pub(super) fn write_rest_pose(
     pose_changed
 }
 
-pub(super) fn clear_root_motion(root_motion: &mut Option<&mut RootMotionDelta>) {
+pub(super) fn clear_root_motion(root_motion: Option<&mut RootMotionDelta>) {
     if let Some(delta) = root_motion {
-        **delta = RootMotionDelta::default();
+        *delta = RootMotionDelta::default();
     }
 }
 

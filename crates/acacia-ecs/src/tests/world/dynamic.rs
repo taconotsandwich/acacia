@@ -232,7 +232,7 @@ fn chunked_dynamic_changes_observe_mutable_query_writes() {
     }
     let reader = crate::change_detection::ChangeReader::from_cursor(world.change_cursor());
 
-    world.query_each_mut::<&mut Position, Active, ()>(|position| position.y = 1.0);
+    world.query_each_mut::<&mut Position, Active, ()>(|mut position| position.y = 1.0);
 
     let read = world.change_read(&reader);
     let changed = world

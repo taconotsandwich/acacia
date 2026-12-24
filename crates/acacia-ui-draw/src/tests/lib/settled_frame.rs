@@ -107,7 +107,7 @@ fn a_canvas_setting_that_marks_no_element_reaches_the_next_entry() {
     assert_eq!(set(&before), (1, 0, false, false));
 
     {
-        let settings = world
+        let mut settings = world
             .get_component_mut::<UICanvas>(canvas)
             .expect("the canvas is a component");
         settings.set_sort_layer(3);

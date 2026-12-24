@@ -217,14 +217,14 @@ impl Scene {
     }
 
     fn edit(&mut self, edits: &[(IVec2, TileCell2D)]) {
-        let tilemap = self.app.world.get_component_mut::<Tilemap2D>(self.tilemap).unwrap();
+        let mut tilemap = self.app.world.get_component_mut::<Tilemap2D>(self.tilemap).unwrap();
         for &(cell, value) in edits {
             tilemap.set_tile(cell, value).unwrap();
         }
     }
 
     fn render(&mut self, camera: Vec2) -> Vec<u8> {
-        let wt = self
+        let mut wt = self
             .app
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
@@ -496,7 +496,7 @@ fn tinted_cells_multiply_the_texel_by_their_palette_color_and_the_layer_color() 
     let layer = Color::new(0.75, 1.0, 0.5, 1.0);
     let tint_of = |cell: IVec2| ((cell.x + 2 * cell.y) % 4) as u8;
     {
-        let tilemap = scene.app.world.get_component_mut::<Tilemap2D>(scene.tilemap).unwrap();
+        let mut tilemap = scene.app.world.get_component_mut::<Tilemap2D>(scene.tilemap).unwrap();
         tilemap.set_tint_palette(&palette).unwrap();
         tilemap.set_color(layer).unwrap();
         for y in 0..10 {

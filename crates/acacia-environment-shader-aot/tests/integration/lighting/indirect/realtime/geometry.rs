@@ -187,7 +187,7 @@ fn realtime_capture_uses_current_skinned_deformation() {
 }
 
 fn broad_influence(scene: &mut LitScene, entity: Entity) {
-    let probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
+    let mut probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
     probe.set_size(Vec3::splat(40.0));
     probe.set_blend_distance(0.0);
     probe.set_box_projection(false);

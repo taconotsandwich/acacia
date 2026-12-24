@@ -430,7 +430,7 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
     app.world.add_component(canvas, RenderLayers(1 << 3));
     app.world.resource_mut::<UIWorldSpaceDrawList>().entries[0].entity = canvas;
     {
-        let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        let mut camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         camera.set_culling_mask(acacia_app::RenderLayerMask::new(RenderLayers::DEFAULT.0));
         camera.set_viewport(CameraViewport {
             width: 0.5,

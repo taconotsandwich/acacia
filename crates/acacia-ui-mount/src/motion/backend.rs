@@ -64,7 +64,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                         && descriptor(property).is_some_and(|row| row.damage().contains(UIDamage::COMPOSITE))
                         && world
                             .get_component_mut::<UIComputedStyle>(node_idx)
-                            .is_some_and(|s| s.compositor_opacity.take().is_some())
+                            .is_some_and(|mut s| s.compositor_opacity.take().is_some())
                     {
                         state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
                     }
@@ -72,7 +72,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                 }
                 match &write.target {
                     UIAnimTarget::MaterialProperty(name) => {
-                        if let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
+                        if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
                             match &write.value {
                                 Some(value) => {
                                     style.computed.material_properties.insert_in_place(name, value.clone());
@@ -94,7 +94,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                         let Some(row) = descriptor(*property) else {
                             continue;
                         };
-                        if let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
+                        if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
                             row.set_keyframe_value(&mut style.computed, value);
                         }
                         let damage = row.damage();
@@ -102,14 +102,14 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                             && let Value::Float(multiplier) = value
                         {
                             if write.moving {
-                                if let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
+                                if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
                                     style.compositor_opacity = Some(*multiplier as f32);
                                 }
                                 if !active_composited.contains(&node_idx) {
                                     active_composited.push(node_idx);
                                 }
                             } else {
-                                if let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
+                                if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
                                     style.compositor_opacity = None;
                                 }
                                 if write.damage {
@@ -131,7 +131,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                 if !active_composited.contains(&node_idx)
                     && world
                         .get_component_mut::<UIComputedStyle>(node_idx)
-                        .is_some_and(|s| s.compositor_opacity.take().is_some())
+                        .is_some_and(|mut s| s.compositor_opacity.take().is_some())
                 {
                     state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
                 }

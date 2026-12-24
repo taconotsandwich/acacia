@@ -79,7 +79,7 @@ fn retain_component_instances<T>(
         .get(acacia_core::ComponentTypeId::of::<T>())
         .is_some()
     {
-        world.for_each_component_mut::<T>(IncludeInactive, |_, component| {
+        world.for_each_component_mut::<T>(IncludeInactive, |_, mut component| {
             component
                 .settings_mut()
                 .instances

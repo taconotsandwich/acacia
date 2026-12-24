@@ -105,7 +105,7 @@ fn local_transform_speed_hack_rejected() {
     run_validation_once(&mut world, 1.0 / 60.0);
 
     // Try to teleport 100m in 1ms.
-    if let Some(t) = world.get_component_mut::<Transform3D>(e) {
+    if let Some(mut t) = world.get_component_mut::<Transform3D>(e) {
         t.set_local_position(Vec3::new(100.0, 0.0, 0.0));
     }
     // dt = 1ms (the malicious "shortcut" frame).
@@ -150,7 +150,7 @@ fn local_transform_2d_speed_hack_rejected() {
     run_validation_once(&mut world, 1.0 / 60.0);
 
     // Try to teleport 100m in 1ms.
-    if let Some(t) = world.get_component_mut::<Transform2D>(e) {
+    if let Some(mut t) = world.get_component_mut::<Transform2D>(e) {
         t.set_local_position(Vec2::new(100.0, 0.0));
     }
     // dt = 1ms (the malicious "shortcut" frame).
@@ -191,7 +191,7 @@ fn health_negative_clamps_to_zero() {
     run_validation_once(&mut world, 1.0 / 60.0);
 
     // Set Health::current = -10.0 (impossible value the validator clamps).
-    if let Some(h) = world.get_component_mut::<Health>(e) {
+    if let Some(mut h) = world.get_component_mut::<Health>(e) {
         h.current = -10.0;
     }
     run_validation_once(&mut world, 1.0 / 60.0);
@@ -226,7 +226,7 @@ fn velocity_over_cap_is_clamped() {
     run_validation_once(&mut world, 1.0 / 60.0);
 
     // Try to spike velocity above cap.
-    if let Some(v) = world.get_component_mut::<Velocity>(e) {
+    if let Some(mut v) = world.get_component_mut::<Velocity>(e) {
         v.linear = Vec3::new(1000.0, 0.0, 0.0);
     }
     run_validation_once(&mut world, 1.0 / 60.0);

@@ -453,3 +453,33 @@ fn collider_shape_change_detected_at_runtime() {
         ball.radius
     );
 }
+
+#[test]
+fn a_collider_shape_set_in_place_reaches_the_backend() {
+    let mut app = make_app();
+    let e = app.world.spawn();
+    app.world.insert(e, Rigidbody2D::default());
+    app.world.insert(e, rect(Vec2::ONE));
+    app.world.insert(e, local(Vec2::ZERO));
+    app.world.insert(e, global(Vec2::ZERO));
+    for _ in 0..2 {
+        app.update();
+    }
+
+    app.world
+        .get_component_mut::<Collider2D>(e)
+        .unwrap()
+        .set_shape(ColliderShape2D::Circle { radius: 2.0 });
+    app.update();
+
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let pw = worlds
+        .get(WorldId2D(0))
+        .unwrap()
+        .backend_as_any()
+        .downcast_ref::<RapierBackend2D>()
+        .expect("rapier backend");
+    let ch = pw.lookup_collider(e).expect("collider should exist");
+    let col = pw.core.collider_set.get(ch).expect("rapier collider present");
+    assert_eq!(col.shape().as_ball().map(|ball| ball.radius), Some(2.0));
+}

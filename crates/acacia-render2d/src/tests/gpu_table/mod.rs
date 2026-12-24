@@ -220,7 +220,7 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
     assert_eq!(table.dirty_slot_count(), 0);
 
     // Move e1: only e1's slot is dirty and preserves previous transform.
-    let global = world.get_component_mut::<WorldTransform2D>(e1).unwrap();
+    let mut global = world.get_component_mut::<WorldTransform2D>(e1).unwrap();
     *global = acacia_ecs::engine::world_transform_2d(Vec2::new(12.0, 4.0), global.rotation(), global.scale());
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.dirty_slot_count(), 1);
@@ -254,6 +254,41 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
     assert_eq!(table.live_count(), 2);
     assert_eq!(table.high_water(), 2);
     assert_eq!(*table.entity_to_slot.get(&e3).unwrap() as usize, slot_e1);
+}
+
+#[test]
+fn a_sprite_renderer_set_in_place_reaches_its_record_and_no_other() {
+    let mut world = base_world();
+    let [atlas] = sorted_asset_ids::<1>();
+    let texture = GpuTextureId::from_parts(1, 1).unwrap();
+    let sprite = make_sprite(atlas, Some(texture), SpriteAlphaEncoding::Premultiplied);
+    let [flipped, kept] = [(); 2].map(|()| {
+        let entity = world.spawn();
+        world.add_component(entity, SpriteRenderer::new(sprite.clone()));
+        world.add_component(entity, WorldTransform2D::default());
+        entity
+    });
+    let mut table = SpriteGpuTable::new();
+    let mut atlases = SpriteAtlasIndex::new();
+    let mut normals = SpriteNormalIndex::new();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    table.clear_dirty_slots();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 0);
+
+    world
+        .get_component_mut::<SpriteRenderer>(flipped)
+        .unwrap()
+        .set_flip_x(true);
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+
+    assert_eq!(table.dirty_slot_count(), 1);
+    let flip_x = |entity| {
+        let slot = *table.entity_to_slot.get(&entity).unwrap() as usize;
+        unpack_flip_x(table.records()[slot].flags_atlas)
+    };
+    assert!(flip_x(flipped));
+    assert!(!flip_x(kept));
 }
 
 #[test]

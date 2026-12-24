@@ -46,8 +46,9 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
     for physics_first in [true, false] {
         let mut app = app(physics_first);
         let (controller, body) = controlled(&mut app);
-        let transform = app.world.get_component_mut::<Transform3D>(controller).unwrap();
-        transform.set_local_position(transform.local_position() + Vec3::X * 0.2);
+        let mut transform = app.world.get_component_mut::<Transform3D>(controller).unwrap();
+        let position = transform.local_position() + Vec3::X * 0.2;
+        transform.set_local_position(position);
         app.world
             .get_component_mut::<Transform3D>(controller)
             .unwrap()

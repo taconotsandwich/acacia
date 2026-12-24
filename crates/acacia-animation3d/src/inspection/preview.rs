@@ -11,7 +11,7 @@ use acacia_app::{App, MinimalPlugins, Time};
 use acacia_core::AssetState;
 use acacia_core::playback::PlaybackHistoryEntry;
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::{Entity, FrameExecution};
+use acacia_ecs::{Entity, FrameExecution, MutRef};
 use acacia_loader::{AssetError, AssetEvent, AssetServer, Handle};
 use uuid::Uuid;
 
@@ -175,7 +175,7 @@ impl AnimationPreview {
     }
 
     /// The animator, for playing what the preview should show.
-    pub fn animator_mut(&mut self) -> &mut Animator3D {
+    pub fn animator_mut(&mut self) -> MutRef<'_, Animator3D> {
         self.app
             .world
             .get_component_mut::<Animator3D>(self.entity)

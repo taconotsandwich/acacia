@@ -355,7 +355,7 @@ fn regenerates_when_tiles_change() {
 
     // Make the top-right cell empty (no collision id 1).
     {
-        let tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
+        let mut tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
         tilemap.set_tile(IVec2::new(1, 0), TileCell2D::new(1)).unwrap();
     }
 
@@ -452,7 +452,7 @@ fn clears_generated_colliders_when_tilemap_becomes_empty() {
     assert!(world.get_component::<TilemapColliderState>(e).is_some());
 
     {
-        let tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
+        let mut tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
         tilemap.resize_bounds(RectInt::new(IVec2::ZERO, IVec2::ZERO)).unwrap();
     }
 

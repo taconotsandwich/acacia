@@ -337,7 +337,7 @@ pub(super) fn install_reload_pending_fields(world: &mut acacia_ecs::World, inten
     }
     acacia_script_fields::PendingScriptFields::register(world);
     for intent in intents {
-        if let Some(pending) = world.get_component_mut::<acacia_script_fields::PendingScriptFields>(intent.entity) {
+        if let Some(mut pending) = world.get_component_mut::<acacia_script_fields::PendingScriptFields>(intent.entity) {
             pending.insert_existing_native(intent.script_type_name.clone());
             pending.set_enabled(&intent.script_type_name, intent.enabled);
         } else {

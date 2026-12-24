@@ -171,7 +171,7 @@ fn an_unchanged_invalid_followed_lens_still_converges() {
     let game = game_camera(&mut renderer, f32::NAN);
     {
         renderer.app.world.remove_component::<CameraRenderOverrides>(game);
-        let camera = renderer.app.world.get_component_mut::<Camera3D>(game).unwrap();
+        let mut camera = renderer.app.world.get_component_mut::<Camera3D>(game).unwrap();
         let mut lens = camera.lens();
         lens.aperture = f32::NAN;
         camera.set_lens(lens);

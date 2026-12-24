@@ -175,7 +175,7 @@ pub(crate) fn animation_blend_physics(
         return;
     };
     let mut reports = HashSet::new();
-    for (entity, skeleton_ref, pose, skinning, global, animator) in controllers.iter_mut() {
+    for (entity, skeleton_ref, mut pose, mut skinning, global, mut animator) in controllers.iter_mut() {
         let Some(skeleton) = skeleton_ref.skeleton.get() else {
             continue;
         };

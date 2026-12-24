@@ -24,8 +24,8 @@ pub fn hydrate_mesh_assets(world: &mut World, artifacts: &dyn ArtifactReader) ->
             continue;
         };
         let lod_meshes = hydrate_lod_handles(asset_id, &mesh, artifacts);
-        if let Some(filter) = world.get_component_mut::<MeshFilter>(entity) {
-            if replace_mesh_handle(filter, asset_id, mesh) {
+        if let Some(mut filter) = world.get_component_mut::<MeshFilter>(entity) {
+            if replace_mesh_handle(&mut filter, asset_id, mesh) {
                 loaded += 1;
             }
             filter.set_lod_meshes(lod_meshes);
@@ -69,7 +69,7 @@ pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, arti
                 .get_component::<MeshFilter>(entity)
                 .and_then(|filter| filter.mesh().get().map(|mesh| (*mesh).clone())),
         };
-        let Some(filter) = world.get_component_mut::<MeshFilter>(entity) else {
+        let Some(mut filter) = world.get_component_mut::<MeshFilter>(entity) else {
             continue;
         };
         let Some(mesh) = base_mesh else {
@@ -77,11 +77,11 @@ pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, arti
             for handle in filter.lod_meshes() {
                 acacia_loader::engine::handle_set_missing(handle);
             }
-            acacia_render3d::engine::mesh_filter_lod_meshes_mut(filter).clear();
+            acacia_render3d::engine::mesh_filter_lod_meshes_mut(&mut filter).clear();
             continue;
         };
 
-        if base_changed && replace_mesh_handle(filter, asset_id, mesh.clone()) {
+        if base_changed && replace_mesh_handle(&mut filter, asset_id, mesh.clone()) {
             loaded += 1;
         }
         let changed_lod_loaded = acacia_mesh::engine::lods(&mesh).iter().enumerate().any(|(index, _)| {
@@ -112,14 +112,14 @@ pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usiz
     });
     let mut removed_handles = 0;
     for (entity, base_removed, lods) in targets {
-        if let Some(filter) = world.get_component_mut::<MeshFilter>(entity) {
+        if let Some(mut filter) = world.get_component_mut::<MeshFilter>(entity) {
             if base_removed {
                 acacia_loader::engine::handle_set_missing(filter.mesh());
                 removed_handles += 1;
                 for handle in filter.lod_meshes() {
                     acacia_loader::engine::handle_set_missing(handle);
                 }
-                acacia_render3d::engine::mesh_filter_lod_meshes_mut(filter).clear();
+                acacia_render3d::engine::mesh_filter_lod_meshes_mut(&mut filter).clear();
                 continue;
             }
             for index in lods {

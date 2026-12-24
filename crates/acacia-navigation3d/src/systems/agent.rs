@@ -58,7 +58,7 @@ pub fn update_nav_mesh_agents_3d(
 ) {
     let component_links: Vec<OffMeshLink> = links.iter().cloned().collect();
 
-    for (entity, agent, transform) in agents.iter_mut() {
+    for (entity, mut agent, transform) in agents.iter_mut() {
         sync_rvo_agent(
             entity,
             rvo,
@@ -111,10 +111,11 @@ pub fn update_nav_mesh_agents_3d(
             continue;
         }
 
+        let stopping_distance = agent.stopping_distance;
         if advance_agent_waypoints(
             &mut agent.state,
             transform.position(),
-            agent.stopping_distance,
+            stopping_distance,
             entity,
             rvo,
             horizontal_distance,
@@ -183,7 +184,8 @@ pub fn update_nav_mesh_agents_3d(
         } else {
             Vec3::ZERO
         };
-        steer_agent_velocity(&mut agent.state, direction * preferred_speed, agent.acceleration, dt);
+        let acceleration = agent.acceleration;
+        steer_agent_velocity(&mut agent.state, direction * preferred_speed, acceleration, dt);
 
         if agent.avoidance_enabled {
             let preferred = agent.state.preferred_velocity;

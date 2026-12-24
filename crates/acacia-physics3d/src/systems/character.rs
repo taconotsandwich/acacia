@@ -99,12 +99,12 @@ pub fn character_move_3d(
 ) {
     motion_buffer.aggregate_motions();
 
-    for (entity, controller, transform) in query.iter_mut() {
+    for (entity, mut controller, mut transform) in query.iter_mut() {
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec3::ZERO);
         let (new_position, flags, ground_entity, ground_normal) =
-            resolve_motion(controller, transform.local_position(), motion, &physics_world);
+            resolve_motion(&controller, transform.local_position(), motion, &physics_world);
         update_character_controller_state(
-            controller,
+            &mut controller,
             transform.local_position(),
             new_position,
             flags,
@@ -120,8 +120,8 @@ pub fn character_move_3d(
 pub fn character_clear_deactivated_3d(
     mut controllers: Query<'_, &'static mut CharacterController3D, IncludeInactive, Deactivated<CharacterController3D>>,
 ) {
-    for (_, controller) in controllers.iter_mut() {
-        clear_deactivated_controller_state(controller);
+    for (_, mut controller) in controllers.iter_mut() {
+        clear_deactivated_controller_state(&mut controller);
     }
 }
 

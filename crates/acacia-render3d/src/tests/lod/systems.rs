@@ -546,7 +546,7 @@ fn lod_select_computes_distance_relative_to_offset_camera() {
     let mut world = make_lod_world();
     insert_frame_target(&mut world, 1920, 1080);
     let cam = spawn_test_camera(&mut world);
-    let global = world.get_component_mut::<WorldTransform3D>(cam).unwrap();
+    let mut global = world.get_component_mut::<WorldTransform3D>(cam).unwrap();
     *global =
         acacia_ecs::engine::world_transform_3d(glam::Vec3::new(0.0, 0.0, 10.0), global.rotation(), global.scale());
 

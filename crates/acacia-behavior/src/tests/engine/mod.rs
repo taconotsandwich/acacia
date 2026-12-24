@@ -304,7 +304,7 @@ impl Host {
 
     /// What happened since the last call.
     fn take_log(&mut self) -> Vec<String> {
-        let log = self.world.get_component_mut::<Log>(self.owner).expect("the owner logs");
+        let mut log = self.world.get_component_mut::<Log>(self.owner).expect("the owner logs");
         std::mem::take(&mut log.0)
     }
 }

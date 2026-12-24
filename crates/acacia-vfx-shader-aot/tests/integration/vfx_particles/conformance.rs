@@ -23,7 +23,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
     );
     acacia_vfx::engine::set_gpu_particle_readback(&mut app.world, false);
     {
-        let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
+        let mut emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
         emitter.stop();
         emitter.emit(5);
     }
@@ -68,7 +68,7 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
         WorldTransform3D::identity(),
     );
     {
-        let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
+        let mut emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
         emitter.stop();
         emitter.emit(5);
     }
@@ -158,7 +158,7 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
         WorldTransform3D::identity(),
     );
     let effect_ref = {
-        let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
+        let mut emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
         emitter.emit(50);
         emitter.effect()
     };

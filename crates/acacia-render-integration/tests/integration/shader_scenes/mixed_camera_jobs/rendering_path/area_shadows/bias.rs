@@ -45,7 +45,7 @@ fn thin_pixels(
     face_view(&mut app, camera, 12.0);
     let mut receivers = 0;
     app.world
-        .query_each_mut::<(&MeshRenderer, &mut WorldTransform3D), Active, ()>(|(_, transform)| {
+        .query_each_mut::<(&MeshRenderer, &mut WorldTransform3D), Active, ()>(|(_, mut transform)| {
             *transform = acacia_ecs::engine::world_transform_3d(
                 transform.position().with_z(FACE.z - 0.01),
                 transform.rotation(),

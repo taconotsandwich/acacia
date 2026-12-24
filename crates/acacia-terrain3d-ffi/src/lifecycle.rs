@@ -35,10 +35,10 @@ pub extern "C" fn acacia_terrain3d_release_tile(entity: FfiEntity, x: u32, y: u3
                 check_tile_coord(&terrain, coord)
             }
             .and_then(|()| {
-                let tile = find_tile_child(world, e, coord)
+                let mut tile = find_tile_child(world, e, coord)
                     .and_then(|child| world.get_component_mut::<TerrainTile>(child))
                     .ok_or(TerrainTileError::NoTile)?;
-                release_script_tile(tile)
+                release_script_tile(&mut tile)
             });
             if let Err(error) = released {
                 return tile_error_status(error);

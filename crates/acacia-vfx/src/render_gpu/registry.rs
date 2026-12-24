@@ -78,7 +78,7 @@ fn exchange_plan<C: ParticleSystemComponent>(world: &mut World, id: GpuEmitterId
     world
         .get_component_mut::<C>(id.entity)
         .filter(|emitter| emitter.core().gpu.instance == id.instance)
-        .map(|emitter| emitter as &mut dyn GpuPlanExchange)
+        .map(|emitter| emitter.into_inner() as &mut dyn GpuPlanExchange)
 }
 
 impl<C: ParticleSystemComponent> GpuPlanExchange for C {

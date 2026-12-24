@@ -142,7 +142,7 @@ impl MountedUIInstance {
                 .collect()
         };
         for (&node, path) in nodes.iter().zip(paths) {
-            if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+            if let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) {
                 layout.svg_path = path;
             }
         }
@@ -155,7 +155,7 @@ impl MountedUIInstance {
                 .get::<UIElement>(child)
                 .is_some_and(|el| matches!(el.tag.as_str(), "path" | "circle" | "line" | "rect"));
             if is_shape {
-                if let Some(layout) = world.get_component_mut::<UILayoutState>(child) {
+                if let Some(mut layout) = world.get_component_mut::<UILayoutState>(child) {
                     layout.mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
                 }
                 self.geometry_cache.remove(child);

@@ -76,7 +76,7 @@ pub(crate) fn invalidate_extents(world: &mut World, state: &MountedUIInstance) {
     let nodes = collect_pre_order(world, state.root());
     let mut layouts = world.component_view_mut::<UILayoutState>();
     for node in nodes {
-        if let Some(layout) = layouts.get_mut(node) {
+        if let Some(mut layout) = layouts.get_mut(node) {
             layout.scroll_extent.take();
         }
     }
@@ -149,7 +149,7 @@ fn apply_effective_overflow(
     clipping_changed: &mut bool,
 ) {
     let changed = {
-        let Some(style) = world.get_component_mut::<UIComputedStyle>(node) else {
+        let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node) else {
             return;
         };
         if style.computed.overflow() == target {
@@ -163,7 +163,7 @@ fn apply_effective_overflow(
     if !changed {
         return;
     }
-    if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+    if let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) {
         if !target.x.scrolls() {
             layout.scroll_offset[0] = 0.0;
         }
@@ -357,7 +357,7 @@ pub fn scroll_to(world: &mut World, state: &mut MountedUIInstance, node: Entity,
         (wanted, AXES.map(|axis| wanted[axis] - area.offset[axis]))
     };
     {
-        let layout = world.get_component_mut::<UILayoutState>(node)?;
+        let mut layout = world.get_component_mut::<UILayoutState>(node)?;
         layout.scroll_offset = wanted;
         if layout.virtual_extent.is_some() {
             layout.mark(DirtyFlags::LAYOUT_DIRTY);
@@ -372,7 +372,7 @@ pub fn scroll_to(world: &mut World, state: &mut MountedUIInstance, node: Entity,
     {
         let mut layouts = world.component_view_mut::<UILayoutState>();
         for idx in subtree {
-            if let Some(layout) = layouts.get_mut(idx) {
+            if let Some(mut layout) = layouts.get_mut(idx) {
                 layout.mark(DirtyFlags::PAINT_DIRTY);
             }
         }

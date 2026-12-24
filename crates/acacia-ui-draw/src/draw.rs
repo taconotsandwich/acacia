@@ -101,10 +101,8 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
         }
     }
     for (node, next_shapes) in next_updates {
-        if let Some(list) = world
-            .get_component_mut::<UILayoutState>(node)
-            .and_then(|l| l.draw_list.as_deref_mut())
-        {
+        let mut layout = world.get_component_mut::<UILayoutState>(node);
+        if let Some(list) = layout.as_deref_mut().and_then(|layout| layout.draw_list.as_deref_mut()) {
             list.shapes = Some(next_shapes);
         }
     }
@@ -131,7 +129,7 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
             if !needs_refresh {
                 continue;
             }
-            if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+            if let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) {
                 if let Some(shapes) = layout.draw_list.as_deref_mut().and_then(|list| list.shapes.as_mut()) {
                     for shaped in shapes.text.iter_mut().flatten() {
                         populate_glyph_atlas(shaped, fonts, atlas, shapes.scale);

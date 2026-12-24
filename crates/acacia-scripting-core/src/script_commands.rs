@@ -565,7 +565,7 @@ pub fn reparent_keeping_world_pose(world: &mut acacia_ecs::World, child: Entity,
         let parent_pose = parent
             .and_then(|parent| world.get_component::<WorldTransform2D>(parent).map(|pose| *pose))
             .unwrap_or_else(WorldTransform2D::identity);
-        if let Some(local) = world.get_component_mut::<Transform2D>(child) {
+        if let Some(mut local) = world.get_component_mut::<Transform2D>(child) {
             local.set_world_pose(&parent_pose, &pose);
         }
         world.propagate_transforms_2d();
@@ -576,7 +576,7 @@ pub fn reparent_keeping_world_pose(world: &mut acacia_ecs::World, child: Entity,
         let parent_pose = parent
             .and_then(|parent| world.get_component::<WorldTransform3D>(parent).map(|pose| *pose))
             .unwrap_or_else(WorldTransform3D::identity);
-        if let Some(local) = world.get_component_mut::<Transform3D>(child) {
+        if let Some(mut local) = world.get_component_mut::<Transform3D>(child) {
             local.set_world_pose(&parent_pose, &pose);
         }
         world.propagate_transforms_3d();

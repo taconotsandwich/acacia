@@ -430,7 +430,7 @@ pub fn set_active(world: &mut World, state: &mut MountedUIInstance, select: Enti
         (option.map(|option| key(view, option)), options(view, select))
     };
     {
-        let Some(control) = world.get_component_mut::<UIControlState>(select) else {
+        let Some(mut control) = world.get_component_mut::<UIControlState>(select) else {
             return;
         };
         if control.select.active == active {

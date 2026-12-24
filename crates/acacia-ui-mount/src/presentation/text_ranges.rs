@@ -46,7 +46,7 @@ pub fn set_presentation_text_ranges(
         });
     }
     let changed = {
-        let Some(control) = world.get_component_mut::<UIControlState>(node) else {
+        let Some(mut control) = world.get_component_mut::<UIControlState>(node) else {
             return Err(crate::UIHandleRefusal::Stale.into());
         };
         if control.text_ranges == classed {

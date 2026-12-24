@@ -35,7 +35,7 @@ pub fn apply_op(
         .text_field(world, control)
         .as_deref()
         .map_or_else(TextSelection::default, TextFieldState::selection);
-    let Some(change) = world.get_component_mut::<UIControlState>(control).map(|c| {
+    let Some(change) = world.get_component_mut::<UIControlState>(control).map(|mut c| {
         c.text_field
             .get_or_insert_with(TextFieldState::default)
             .apply(&value, policy, op)
@@ -220,8 +220,7 @@ fn leave_field(
     }
     let Some(change) = world
         .get_component_mut::<UIControlState>(control)
-        .and_then(|c| c.text_field.as_mut())
-        .map(leave)
+        .and_then(|mut c| c.text_field.as_mut().map(leave))
     else {
         return;
     };
@@ -234,8 +233,7 @@ pub(crate) fn resume_field(world: &mut World, state: &mut MountedUIInstance, con
     let value = state.direct_text_content(world, control).unwrap_or_default();
     let Some(change) = world
         .get_component_mut::<UIControlState>(control)
-        .and_then(|c| c.text_field.as_mut())
-        .map(|field| field.resume(&value))
+        .and_then(|mut c| c.text_field.as_mut().map(|field| field.resume(&value)))
     else {
         return;
     };

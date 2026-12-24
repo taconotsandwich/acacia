@@ -13,7 +13,7 @@ pub(super) fn apply_live_node_transform(
     let mut changed = false;
     if let Some(transform) = &node.transform_3d {
         let live = local_transform_3d_from_data(node, transform)?;
-        let Some(target) = world.get_component_mut::<Transform3D>(entity) else {
+        let Some(mut target) = world.get_component_mut::<Transform3D>(entity) else {
             return Err(RuntimeSnapshotError::MissingTransform3D {
                 id: node.id,
                 name: node.name.to_string(),
@@ -30,7 +30,7 @@ pub(super) fn apply_live_node_transform(
 
     if let Some(transform) = &node.transform_2d {
         let live = transform_2d_from_data(node, transform)?;
-        let Some(target) = world.get_component_mut::<Transform2D>(entity) else {
+        let Some(mut target) = world.get_component_mut::<Transform2D>(entity) else {
             return Err(RuntimeSnapshotError::MissingTransform2D {
                 id: node.id,
                 name: node.name.to_string(),

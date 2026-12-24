@@ -85,7 +85,7 @@ fn native_world() -> (World, Entity, (FfiEntity, ScriptTypeId, u64)) {
 }
 
 fn taken_log(world: &mut World, entity: Entity) -> Vec<String> {
-    let log = world.get_component_mut::<Log>(entity).expect("the owner logs");
+    let mut log = world.get_component_mut::<Log>(entity).expect("the owner logs");
     std::mem::take(&mut log.0)
 }
 

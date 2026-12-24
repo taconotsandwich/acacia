@@ -98,19 +98,19 @@ pub fn cloth_geometry_system(
         return;
     };
 
-    cloths.each_mut(|cloth| {
+    cloths.each_mut(|mut cloth| {
         if cloth.mesh == cloth.generated_mesh {
             return;
         }
         if cloth.mesh == AssetId::NIL {
-            clear_generated_geometry(cloth);
+            clear_generated_geometry(&mut cloth);
             cloth.generated_mesh = AssetId::NIL;
             return;
         }
         let Some(geometry) = cache.get_or_build(&server, cloth.mesh) else {
             return;
         };
-        geometry.apply_to(cloth);
+        geometry.apply_to(&mut cloth);
         cloth.generated_mesh = cloth.mesh;
     });
 }

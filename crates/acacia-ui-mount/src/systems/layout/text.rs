@@ -366,7 +366,7 @@ pub(super) fn reshape_text_at_final_widths(
             shaped
         };
         state.measure_uses.insert(key.clone());
-        if let Some(text_state) = world.get_component_mut::<UITextState>(idx) {
+        if let Some(mut text_state) = world.get_component_mut::<UITextState>(idx) {
             text_state.measure_key = Some(key);
             text_state.atlas_key = None;
             text_state.shaped = Some(shaped);
@@ -465,7 +465,7 @@ pub(super) fn reshape_control_display_text(
                 crate::systems::controls::remove_control_display_shape(world, state, control);
             }
             ControlTextChange::UpdateRanges(classes) => {
-                if let Some(text_state) = world.get_component_mut::<UITextState>(control)
+                if let Some(mut text_state) = world.get_component_mut::<UITextState>(control)
                     && let Some(shaped) = text_state.shaped.as_mut()
                 {
                     shaped.ranges = classes;
@@ -496,7 +496,7 @@ pub(super) fn reshape_control_display_text(
                 shaped.ranges = classes;
                 state.measure_cache.insert(key.clone(), shaped.clone());
                 state.measure_uses.insert(key.clone());
-                if let Some(text_state) = world.get_component_mut::<UITextState>(control) {
+                if let Some(mut text_state) = world.get_component_mut::<UITextState>(control) {
                     text_state.measure_key = Some(key);
                     text_state.atlas_key = None;
                     text_state.shaped = Some(shaped);

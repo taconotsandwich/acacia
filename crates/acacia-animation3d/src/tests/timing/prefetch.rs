@@ -212,7 +212,7 @@ fn a_blend_space_entry_start_is_loaded_before_the_parameter_selects_it() {
     for (app, entity) in [(&mut streaming, a), (&mut resident, b)] {
         tick(app, 0.1, FrameExecution::UpdateOnly);
         finish_loads(app);
-        let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+        let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
         assert!(animator.set_float(&blend, 1.0));
     }
     assert!(referenced(&streaming, baked.segments[0].id));
@@ -285,7 +285,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
         state_size: 4,
         state_metadata: Vec::new(),
     };
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     animator.set_graph_handle(loaded_as(ids.graph, graph));
     animator.play_loaded_montage(
         &montage,

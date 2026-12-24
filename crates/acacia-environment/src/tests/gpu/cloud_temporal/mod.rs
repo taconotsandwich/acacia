@@ -5,7 +5,7 @@ mod zones;
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::WorldTransform3D;
+use acacia_ecs::{MutRef, WorldTransform3D};
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
 use acacia_render::{
@@ -167,7 +167,7 @@ impl Fixture {
         }
     }
 
-    fn clouds(&mut self) -> &mut VolumetricClouds {
+    fn clouds(&mut self) -> MutRef<'_, VolumetricClouds> {
         self.scene
             .app
             .world

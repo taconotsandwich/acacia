@@ -49,7 +49,7 @@ fn each_output_receives_its_altitude_and_current_sunlight() {
     let (mut world, camera, light) = scene();
     let ground = primary(&mut world);
     assert!(ground.x > ground.y && ground.y > ground.z);
-    let camera_wt = world.get_component_mut::<WorldTransform3D>(camera).unwrap();
+    let mut camera_wt = world.get_component_mut::<WorldTransform3D>(camera).unwrap();
     *camera_wt = acacia_ecs::engine::world_transform_3d(
         Vec3::new(camera_wt.position().x, 20_000.0, camera_wt.position().z),
         camera_wt.rotation(),
@@ -57,14 +57,14 @@ fn each_output_receives_its_altitude_and_current_sunlight() {
     );
     let high = primary(&mut world);
     assert!(high.cmpgt(ground).all());
-    let camera_wt = world.get_component_mut::<WorldTransform3D>(camera).unwrap();
+    let mut camera_wt = world.get_component_mut::<WorldTransform3D>(camera).unwrap();
     *camera_wt = acacia_ecs::engine::world_transform_3d(
         Vec3::new(camera_wt.position().x, 0.0, camera_wt.position().z),
         camera_wt.rotation(),
         camera_wt.scale(),
     );
     assert_eq!(primary(&mut world), ground);
-    let light_wt = world.get_component_mut::<WorldTransform3D>(light).unwrap();
+    let mut light_wt = world.get_component_mut::<WorldTransform3D>(light).unwrap();
     *light_wt = acacia_ecs::engine::world_transform_3d(
         light_wt.position(),
         Quat::from_rotation_arc(Vec3::Z, Vec3::Y),

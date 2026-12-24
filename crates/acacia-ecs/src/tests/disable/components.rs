@@ -163,7 +163,7 @@ fn enabling_a_component_counts_as_added_and_changed_under_active() {
     let mut structural = changed;
 
     world.set_component_enabled::<Position>(entity, false);
-    world.query_each_mut::<&mut Position, IncludeInactive, ()>(|(_, position)| position.x = 5.0);
+    world.query_each_mut::<&mut Position, IncludeInactive, ()>(|(_, mut position)| position.x = 5.0);
     assert!(active_tracked::<Changed<Position>>(&world, &mut changed).is_empty());
 
     world.set_component_enabled::<Position>(entity, true);
@@ -288,7 +288,7 @@ fn required_component_masks_agree_across_chunk_and_batch_boundaries() {
         flags.push((position.x as usize, activity.is_active()));
     });
     assert_eq!(flags, expected.iter().copied().enumerate().collect::<Vec<_>>());
-    world.query_each_mut::<(&Position, &mut Health), Active, ()>(|(_, health)| health.hp = 2);
+    world.query_each_mut::<(&Position, &mut Health), Active, ()>(|(_, mut health)| health.hp = 2);
     world.query_each::<(&Position, &Health), IncludeInactive, ()>(|(_, (position, health))| {
         assert_eq!(health.hp, if expected[position.x as usize] { 2 } else { 1 });
     });

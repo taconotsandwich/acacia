@@ -158,7 +158,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
         None,
     );
     {
-        let control = source_world.get_component_mut::<UIControlState>(field).unwrap();
+        let mut control = source_world.get_component_mut::<UIControlState>(field).unwrap();
         let field_state = control.text_field.get_or_insert_with(TextFieldState::default);
         field_state.apply(
             "abcdef",

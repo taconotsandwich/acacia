@@ -78,7 +78,7 @@ pub fn cloth_mesh_output_sync_system(
 ) {
     for (entity, cloth, output) in items.iter_mut() {
         match (cloth, output) {
-            (Some(cloth), Some(output)) => {
+            (Some(cloth), Some(mut output)) => {
                 output.sync_from_cloth(cloth);
             }
             (Some(cloth), None) => {
@@ -130,7 +130,7 @@ pub fn cloth_mesh_output_upload_system(
                 None
             }
         };
-        if let Some(output) = output {
+        if let Some(mut output) = output {
             output.mark_clean();
         }
 

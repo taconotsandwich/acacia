@@ -88,7 +88,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             let mut scene = Scene::new(gpu, samples, scale, SIZE * 2, SIZE, material);
             // Keep the partial foreground and its ordinary background stable
             // from the first view: DontClear deliberately retains old depth.
-            let wt = scene
+            let mut wt = scene
                 .app
                 .world
                 .get_component_mut::<WorldTransform3D>(scene.mesh)
@@ -187,7 +187,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             observations(&scene.trace.take(), a, b, true);
             scene::exact(&reversed, &combined, "opposite camera order cannot leak output state");
             {
-                let camera = scene.app.world.get_component_mut::<Camera3D>(a).unwrap();
+                let mut camera = scene.app.world.get_component_mut::<Camera3D>(a).unwrap();
                 let mut vp = camera.viewport();
                 vp.x = 0.5;
                 camera.set_viewport(vp);

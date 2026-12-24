@@ -48,8 +48,8 @@ impl<'w> TaskWorld<'w> {
     pub fn write<T: Component>(&self, entity: Entity, write: impl FnOnce(&mut T) + Send + Sync + 'static) {
         match self.sink {
             Some(sink) => sink(Box::new(move |world: &mut World| {
-                if let Some(component) = world.get_component_mut::<T>(entity) {
-                    write(component);
+                if let Some(mut component) = world.get_component_mut::<T>(entity) {
+                    write(&mut component);
                 }
             })),
             None => {

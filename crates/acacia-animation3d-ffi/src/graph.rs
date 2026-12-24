@@ -13,9 +13,9 @@ pub(crate) fn write_graph(world: &mut acacia_ecs::World, entity: acacia_core::En
         Some(server) => server.load::<AnimationGraph>(id),
         None => acacia_loader::Handle::<AnimationGraph>::new(id),
     };
-    if let Some(animator) = world.get_component_mut::<Animator3D>(entity) {
-        engine::animator_set_graph_handle(animator, handle);
-        engine::animator_reset_graph_state(animator);
+    if let Some(mut animator) = world.get_component_mut::<Animator3D>(entity) {
+        engine::animator_set_graph_handle(&mut animator, handle);
+        engine::animator_reset_graph_state(&mut animator);
     }
 }
 

@@ -3,6 +3,7 @@ use acacia_core::ComponentTypeId;
 use smallvec::SmallVec;
 
 use super::access::Access;
+use super::mark_on_write::MutRef;
 use super::policy::ActivityPolicy;
 use crate::archetype::{ActivityBits, ArchetypeTable};
 use crate::borrow::{Borrow, BorrowMut};
@@ -139,13 +140,21 @@ pub struct WriteFetch<'q, T> {
 }
 
 /// The change mark for one fetched row, at its query's write cursor.
-pub(super) struct RowMark<'q> {
+pub(crate) struct RowMark<'q> {
     change_trackers: &'q ComponentChangeTrackers,
     row: usize,
     write_cursor: ChangeCursor,
 }
 
-impl RowMark<'_> {
+impl<'q> RowMark<'q> {
+    pub(crate) fn new(change_trackers: &'q ComponentChangeTrackers, row: usize, write_cursor: ChangeCursor) -> Self {
+        Self {
+            change_trackers,
+            row,
+            write_cursor,
+        }
+    }
+
     pub(super) fn mark(self) {
         self.change_trackers.mark_changed(self.row, self.write_cursor);
     }
@@ -165,19 +174,14 @@ impl<'q, T> WriteFetch<'q, T> {
             .expect("query row is outside its component slice");
         self.values = tail;
         self.next_row = row + 1;
-        let mark = RowMark {
-            change_trackers: self.change_trackers,
-            row,
-            write_cursor: self.write_cursor,
-        };
-        (value, mark)
+        (value, RowMark::new(self.change_trackers, row, self.write_cursor))
     }
 }
 
 impl<T: Component> WorldQuery for &mut T {
     type Guard<'w> = WriteGuard<'w, T>;
     type Fetch<'q> = WriteFetch<'q, T>;
-    type Item<'q> = &'q mut T;
+    type Item<'q> = MutRef<'q, T>;
 
     fn update_access(access: &mut Access) {
         access.add_component_write(ComponentTypeId::of::<T>());
@@ -233,8 +237,7 @@ impl<T: Component> WorldQuery for &mut T {
 
     fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
         let (value, mark) = fetch.take(row);
-        mark.mark();
-        value
+        MutRef::new(value, mark)
     }
 }
 
@@ -325,7 +328,7 @@ impl<T: Component> ReadOnlyWorldQuery for Option<&T> {
 impl<T: Component> WorldQuery for Option<&mut T> {
     type Guard<'w> = Option<(<&'w mut T as WorldQuery>::Guard<'w>, Option<&'w ActivityBits>)>;
     type Fetch<'q> = Option<(WriteFetch<'q, T>, Option<&'q ActivityBits>)>;
-    type Item<'q> = Option<&'q mut T>;
+    type Item<'q> = Option<MutRef<'q, T>>;
 
     fn update_access(access: &mut Access) {
         access.add_component_write(ComponentTypeId::of::<T>());

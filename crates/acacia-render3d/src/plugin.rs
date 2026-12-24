@@ -190,7 +190,7 @@ fn update_camera_aspect_system(
     if frame_target.width == 0 || frame_target.height == 0 {
         return;
     }
-    for (_, camera) in cameras.iter_mut() {
+    for (_, mut camera) in cameras.iter_mut() {
         if camera.target_texture != 0 {
             continue;
         }

@@ -222,13 +222,6 @@ impl ComponentChangeTrackers {
         }
     }
 
-    #[inline]
-    pub(crate) fn mark_changed_exclusive(&mut self, row: usize, cursor: ChangeCursor) {
-        *self.changed[row].get_mut() = cursor.0;
-        let chunk = self.chunk_changed_max[row / CHANGE_CHUNK_ROWS].get_mut();
-        *chunk = (*chunk).max(cursor.0);
-    }
-
     pub(crate) fn swap_remove(&mut self, row: usize) {
         self.activity.swap_remove(row);
         self.added.swap_remove(row);

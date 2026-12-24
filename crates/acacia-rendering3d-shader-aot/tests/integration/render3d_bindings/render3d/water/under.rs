@@ -112,7 +112,7 @@ impl Scene {
 
     /// Turn the camera to `rotation`, and return how it was turned.
     fn turn_camera(&mut self, rotation: Quat) -> Quat {
-        let transform = self
+        let mut transform = self
             .app
             .world
             .get_component_mut::<WorldTransform3D>(self.camera)
@@ -124,7 +124,7 @@ impl Scene {
 
     /// Move the camera to `position`, and return where it was.
     fn place_camera(&mut self, position: Vec3) -> Vec3 {
-        let transform = self
+        let mut transform = self
             .app
             .world
             .get_component_mut::<WorldTransform3D>(self.camera)

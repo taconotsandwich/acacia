@@ -199,11 +199,11 @@ impl AnimatorPreviewing for EditorSession {
     fn interrupt_animator_preview(&mut self) -> Result<(), AnimationInspectionError> {
         #[cfg(feature = "graph")]
         if let Some((_, preview)) = self.preview_mut::<AnimationPreviewSession>() {
-            let animator = preview.0.animator_mut();
-            let running: Vec<_> = acacia_animation3d::engine::animator_playbacks(animator)
+            let mut animator = preview.0.animator_mut();
+            let running: Vec<_> = acacia_animation3d::engine::animator_playbacks(&animator)
                 .entries()
                 .map(|entry| entry.handle)
-                .filter(|handle| acacia_animation3d::engine::animator_playbacks(animator).is_running(*handle))
+                .filter(|handle| acacia_animation3d::engine::animator_playbacks(&animator).is_running(*handle))
                 .collect();
             for handle in running {
                 animator.stop_playback(handle, PlaybackStop::default());
@@ -227,7 +227,7 @@ impl AnimatorPreviewing for EditorSession {
             let (_, preview) = self
                 .preview_mut::<AnimationPreviewSession>()
                 .ok_or(AnimationInspectionError::NoPreview)?;
-            Ok(drive(preview.0.animator_mut()))
+            Ok(drive(&mut preview.0.animator_mut()))
         }
         #[cfg(not(feature = "graph"))]
         {

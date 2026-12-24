@@ -45,7 +45,7 @@ fn wave(step: u32) -> f32 {
 /// deformations publish their vertices through.
 fn deform_app(gpu: &GpuDevice) -> App {
     let (mut app, camera) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
-    let wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(wt.position(), Quat::from_rotation_y(PI), wt.scale());
     app.add_resource(Clock::default());
     app.add_resource(MeshVertexOverrideStore::new());
@@ -133,7 +133,7 @@ pub(crate) fn static_morph_scene(gpu: &GpuDevice, side: u32, count: usize) -> Ap
 #[cfg(feature = "acacia-animation3d")]
 fn move_weights(mut clock: ResMut<'_, Clock>, mut weights: Query<'_, &mut MorphWeights, Active>) {
     clock.0 += 1;
-    for weights in weights.iter_mut() {
+    for mut weights in weights.iter_mut() {
         for (index, (_, weight)) in weights.weights.iter_mut().enumerate() {
             *weight = wave(clock.0 + index as u32);
         }
@@ -168,11 +168,15 @@ pub(crate) fn cloth_scene(gpu: &GpuDevice, side: u32, count: usize) -> App {
 #[cfg(feature = "acacia-cloth")]
 fn move_cloth(mut clock: ResMut<'_, Clock>, mut cloths: Query<'_, (&mut Cloth, &MeshFilter), Active>) {
     clock.0 += 1;
-    for (cloth, filter) in cloths.iter_mut() {
+    for (mut cloth, filter) in cloths.iter_mut() {
         let Some(mesh) = filter.mesh().get() else {
             continue;
         };
-        for (index, (particle, rest)) in cloth_particles_mut(cloth).iter_mut().zip(mesh.positions()).enumerate() {
+        for (index, (particle, rest)) in cloth_particles_mut(&mut cloth)
+            .iter_mut()
+            .zip(mesh.positions())
+            .enumerate()
+        {
             let scale = 1.0 + 0.1 * wave(clock.0 + index as u32);
             particle.position = Vec3::from_array(*rest) * scale;
         }

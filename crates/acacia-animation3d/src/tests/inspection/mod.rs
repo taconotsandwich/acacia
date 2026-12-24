@@ -6,7 +6,7 @@ use acacia_core::playback::{
     PlaybackStop,
 };
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
-use acacia_ecs::{Entity, FrameExecution};
+use acacia_ecs::{Entity, FrameExecution, MutRef};
 use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
 use glam::{Mat4, Vec3};
@@ -176,7 +176,7 @@ impl Scene {
         }
     }
 
-    fn animator(&mut self) -> &mut Animator3D {
+    fn animator(&mut self) -> MutRef<'_, Animator3D> {
         self.app.world.get_component_mut::<Animator3D>(self.entity).unwrap()
     }
 

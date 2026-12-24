@@ -297,7 +297,7 @@ pub(crate) fn control_display_ranges(view: UITreeView<'_, '_>, idx: Entity) -> V
 /// the derived text disappears -- a composition commits or cancels, or a value
 /// arrives and takes the field's display back from its placeholder.
 pub(crate) fn remove_control_display_shape(world: &mut World, _state: &mut MountedUIInstance, control: Entity) {
-    if let Some(text_state) = world.get_component_mut::<UITextState>(control) {
+    if let Some(mut text_state) = world.get_component_mut::<UITextState>(control) {
         text_state.shaped = None;
         text_state.measure_key = None;
         text_state.atlas_key = None;

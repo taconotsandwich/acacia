@@ -128,7 +128,7 @@ fn terrain_outputs_match_independent_views_in_both_orders_and_after_secondary_mo
         secondary_image, reversed_secondary,
         "secondary is independent of output order"
     );
-    let wt = app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap();
     *wt =
         acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::new(180.0, 20.0, 0.0), wt.rotation(), wt.scale());
     let still_primary = render(&mut app, &target, &gpu);

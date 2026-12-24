@@ -116,7 +116,7 @@ fn point_light_range_handle(
             axis: Vec3::X,
         },
         write: |world, entity, value| {
-            if let Some(light) = world.get_component_mut::<PointLight3D>(entity) {
+            if let Some(mut light) = world.get_component_mut::<PointLight3D>(entity) {
                 light.set_range(value);
             }
         },

@@ -411,7 +411,7 @@ fn changing_agent_type_id_at_runtime_re_plans_with_new_nav_mesh() {
     // Swap to agent_type 7. The destination (15, 0, 15) is outside the 5x5
     // navmesh so the new path should fail / clamp to inside that navmesh.
     {
-        let agent_component = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
+        let mut agent_component = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent_component.set_agent_type_id(NavAgentTypeId(7));
         // Force a re-plan by setting a destination inside the small mesh.
         agent_component.set_destination(Vec3::new(4.0, 0.0, 4.0));

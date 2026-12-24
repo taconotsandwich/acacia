@@ -56,9 +56,9 @@ fn update_tilemap(
     let e = Entity::from(entity);
     let write = move |world: &mut World| {
         if world.is_alive(e)
-            && let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e)
+            && let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(e)
         {
-            edit(tilemap);
+            edit(&mut tilemap);
         }
     };
     if is_deferred() {

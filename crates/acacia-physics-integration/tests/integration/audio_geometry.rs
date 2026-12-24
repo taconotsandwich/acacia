@@ -29,7 +29,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
                 .get_component_mut::<Transform2D>(entity)
                 .unwrap()
                 .set_local_position(position.truncate());
-            let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+            let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
             *wt = acacia_ecs::engine::world_transform_2d(position.truncate(), wt.rotation(), wt.scale());
             app.world
                 .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
@@ -46,7 +46,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
                 .get_component_mut::<Transform3D>(entity)
                 .unwrap()
                 .set_local_position(position);
-            let wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+            let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
             *wt = acacia_ecs::engine::world_transform_3d(position, wt.rotation(), wt.scale());
             app.world
                 .add_component(entity, Rigidbody3D::default().with_body_type(BodyType::Static));

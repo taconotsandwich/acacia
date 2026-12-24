@@ -154,7 +154,7 @@ fn commit(
                 .records(collection)
                 .is_some_and(|current| current != records.as_slice())
         });
-    if differs && let Some(collections) = world.get_component_mut::<UICanvasCollections>(state.canvas) {
+    if differs && let Some(mut collections) = world.get_component_mut::<UICanvasCollections>(state.canvas) {
         collections.set_records(collection, records.clone());
     }
     apply_validated_records(world, state, collection, records)

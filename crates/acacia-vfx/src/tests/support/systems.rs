@@ -23,13 +23,13 @@ pub(crate) fn simulate_fixture<C: ParticleSystemComponent<Vec = Vec3, Events = T
         effects: &mut effects,
         budget: budget.as_deref_mut(),
     };
-    for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
+    for (activity, (entity, mut emitter, transform)) in emitters.iter_mut() {
         let dt = time
             .as_ref()
             .and_then(|t| t.clock(emitter.clock()))
             .map_or(0.0, |c| c.delta_secs);
         simulate_particle_system(
-            emitter,
+            &mut *emitter,
             SimulationInputs {
                 owner: entity,
                 transform: transform.map(|t| (t.position(), t.rotation())),

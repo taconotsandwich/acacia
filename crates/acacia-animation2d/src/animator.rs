@@ -414,7 +414,7 @@ pub fn animator_2d_tick_system(
     mut finished_events: acacia_ecs::EventWriter<'_, Animator2DFinishedEvent>,
     mut engine_events: Option<acacia_ecs::ResMut<'_, acacia_events::EngineEventQueue>>,
 ) {
-    for (entity, player) in players.iter_mut() {
+    for (entity, mut player) in players.iter_mut() {
         let dt = time
             .as_ref()
             .and_then(|t| t.clock(player.clock_id()))

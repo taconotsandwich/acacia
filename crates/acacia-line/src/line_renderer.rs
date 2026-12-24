@@ -307,7 +307,7 @@ fn transform_z_axis(transform: Option<&WorldTransform3D>) -> Vec3 {
 pub fn line_renderer_rebuild_meshes(
     mut lines: acacia_ecs::Query<(&mut LineRenderer, Option<&WorldTransform3D>), Active>,
 ) {
-    for (line, transform) in lines.iter_mut() {
+    for (mut line, transform) in lines.iter_mut() {
         line.rebuild_ribbon(transform);
     }
 }

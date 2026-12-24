@@ -162,7 +162,7 @@ impl CameraTarget {
         match self.property {
             #[cfg(feature = "camera-3d")]
             CameraProperty::FieldOfView => {
-                let camera = world
+                let mut camera = world
                     .get_component_mut::<acacia_render3d::Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 let mut lens = camera.lens();
@@ -172,7 +172,7 @@ impl CameraTarget {
             #[cfg(feature = "camera-3d")]
             CameraProperty::Size3D => {
                 use acacia_render3d::{Camera3D, ProjectionType};
-                let camera = world
+                let mut camera = world
                     .get_component_mut::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 let mut projection = camera.projection_type();

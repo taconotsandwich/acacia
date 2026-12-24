@@ -49,7 +49,7 @@ fn restyle_custom_property_readers_in_views(
         return;
     };
     for &child in &kids.0 {
-        let Some(style) = styles.get_mut(child) else {
+        let Some(mut style) = styles.get_mut(child) else {
             continue;
         };
         let dependencies = style.computed.custom_dependencies.clone();
@@ -68,7 +68,7 @@ fn restyle_custom_property_readers_in_views(
             continue;
         }
         if inherited.iter().any(|name| dependencies.reads(name)) {
-            if let Some(layout) = layouts.get_mut(child) {
+            if let Some(mut layout) = layouts.get_mut(child) {
                 layout.mark(DirtyFlags::STYLE_DIRTY);
             }
             continue;
@@ -90,7 +90,7 @@ fn restyle_tooltip_custom_property_reader(
     let Some(hint) = elements.get(owner).and_then(|el| el.tooltip_node) else {
         return;
     };
-    let Some(style) = styles.get_mut(hint) else {
+    let Some(mut style) = styles.get_mut(hint) else {
         return;
     };
     let dependencies = style.computed.custom_dependencies.clone();
@@ -109,7 +109,7 @@ fn restyle_tooltip_custom_property_reader(
         return;
     }
     if inherited.iter().any(|name| dependencies.reads(name)) {
-        if let Some(layout) = layouts.get_mut(hint) {
+        if let Some(mut layout) = layouts.get_mut(hint) {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }
         return;
@@ -126,7 +126,7 @@ pub(super) fn restyle_inherited_font_size(world: &mut World, node: Entity) {
         return;
     };
     for &child in &kids.0 {
-        if let Some(layout) = layouts.get_mut(child) {
+        if let Some(mut layout) = layouts.get_mut(child) {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }
     }
@@ -178,7 +178,7 @@ fn restyle_viewport_readers(world: &mut World, nodes: &[Entity], previous: Optio
         };
         let dependencies = style.computed.unit_dependencies;
         if ((width_changed && dependencies.viewport_width()) || (height_changed && dependencies.viewport_height()))
-            && let Some(layout) = layouts.get_mut(entity)
+            && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }
@@ -195,7 +195,7 @@ fn restyle_safe_area_readers(world: &mut World, nodes: &[Entity], previous: Opti
         if styles
             .get(entity)
             .is_some_and(|s| s.computed.unit_dependencies.safe_area())
-            && let Some(layout) = layouts.get_mut(entity)
+            && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.dirty |= DirtyFlags::STYLE_DIRTY;
         }
@@ -212,7 +212,7 @@ fn restyle_keyboard_inset_readers(world: &mut World, nodes: &[Entity], previous:
         if styles
             .get(entity)
             .is_some_and(|s| s.computed.unit_dependencies.keyboard_inset())
-            && let Some(layout) = layouts.get_mut(entity)
+            && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.dirty |= DirtyFlags::STYLE_DIRTY;
         }
@@ -230,7 +230,7 @@ fn restyle_reduced_motion_readers(world: &mut World, nodes: &[Entity], previous:
             continue;
         };
         if (!style.computed.animation_name.is_empty() || acacia_ui_style::declares_movement(&style.computed))
-            && let Some(layout) = layouts.get_mut(entity)
+            && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }
@@ -266,13 +266,13 @@ fn restyle_root_font_readers_in_views(
         return;
     };
     for &child in &kids.0 {
-        let Some(style) = styles.get_mut(child) else {
+        let Some(mut style) = styles.get_mut(child) else {
             continue;
         };
         style.computed.root_font_size = root_font_size;
         style.computed.root_line_height = root_line_height;
         if style.computed.unit_dependencies.root_font()
-            && let Some(layout) = layouts.get_mut(child)
+            && let Some(mut layout) = layouts.get_mut(child)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }
@@ -298,7 +298,7 @@ pub(crate) fn restyle_font_metric_readers(
         if styles
             .get(entity)
             .is_some_and(|s| s.computed.unit_dependencies.font_metrics())
-            && let Some(layout) = layouts.get_mut(entity)
+            && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }

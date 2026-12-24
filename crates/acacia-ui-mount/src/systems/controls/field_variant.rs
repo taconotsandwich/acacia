@@ -92,7 +92,7 @@ pub fn step_number(world: &mut World, state: &mut MountedUIInstance, control: En
     };
     let formatted = acacia_ui_controls::format_canonical(next);
     if text != formatted
-        && let Some(c) = world.get_component_mut::<UIControlState>(control)
+        && let Some(mut c) = world.get_component_mut::<UIControlState>(control)
     {
         let field = c.text_field.get_or_insert_with(TextFieldState::default);
         field.apply(&text, policy, acacia_text::TextFieldOp::SelectAll);

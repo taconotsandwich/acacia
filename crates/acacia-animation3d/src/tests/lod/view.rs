@@ -1,7 +1,7 @@
 use super::scene::{Scene, loaded_graph};
 use super::*;
 use crate::components::AnimatorState;
-use acacia_ecs::FrameExecution;
+use acacia_ecs::{FrameExecution, MutRef};
 use acacia_loader::Handle;
 use acacia_render3d::{LodIndex, VisibilityBitset3D};
 
@@ -53,7 +53,7 @@ fn set_visible(scene: &mut Scene, entity: Entity, visible: bool) {
         .set(entity.index(), visible);
 }
 
-fn animator(scene: &mut Scene, entity: Entity) -> &mut Animator3D {
+fn animator(scene: &mut Scene, entity: Entity) -> MutRef<'_, Animator3D> {
     scene.app.world.get_mut::<Animator3D>(entity).unwrap()
 }
 
@@ -122,7 +122,7 @@ fn manual_level_ignores_the_view_and_survives_restore() {
     assert_eq!(scene.bones(entity), [0, 2, 4]);
 
     let saved = capture(&scene, entity);
-    let changed = animator(&mut scene, entity);
+    let mut changed = animator(&mut scene, entity);
     changed.lod_mode = AnimationLodMode::View;
     changed.lod_level = 0;
     restore(&mut scene, entity, &saved);

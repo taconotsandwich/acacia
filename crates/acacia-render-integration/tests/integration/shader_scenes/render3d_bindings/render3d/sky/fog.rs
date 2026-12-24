@@ -118,7 +118,7 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                                     }
                                 }
                                 app.world
-                                    .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
+                                    .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(mut camera,)| {
                                         camera.set_clear_mode(if sky_clear {
                                             CameraClearMode::Sky
                                         } else {

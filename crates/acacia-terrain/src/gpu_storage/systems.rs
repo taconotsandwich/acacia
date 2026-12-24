@@ -129,7 +129,7 @@ pub fn drain_terrain_gpu_release_queue_system(world: &mut World) {
     };
     let pending = queue.drain();
     for (parent, coord) in pending {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(parent) {
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(parent) {
             storage.release_slot(coord);
         }
     }

@@ -155,7 +155,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .resource_mut::<acacia_render::CameraRenderers>()
             .insert(id, pipeline);
         acacia_render3d::engine::set_camera_3d_renderer(
-            renderer.app.world.get_component_mut::<Camera3D>(camera).unwrap(),
+            &mut renderer.app.world.get_component_mut::<Camera3D>(camera).unwrap(),
             acacia_render::AcaciaRenderer3DId(id),
         );
         let assert_expected_error = |error: &acacia_rendering_editor::viewport::ViewportError, context: &str| {
@@ -198,7 +198,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .expect_err("target rendering must report a graph failure");
         assert_expected_error(&error, "target rendering must report a graph failure");
         acacia_render3d::engine::set_camera_3d_renderer(
-            renderer.app.world.get_component_mut::<Camera3D>(camera).unwrap(),
+            &mut renderer.app.world.get_component_mut::<Camera3D>(camera).unwrap(),
             Default::default(),
         );
         let pixels = renderer

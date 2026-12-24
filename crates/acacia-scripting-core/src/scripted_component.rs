@@ -66,14 +66,14 @@ fn write_component<F: ScriptedComponent>(entity: Entity, value: F::Component) ->
     if script_commands::is_deferred() {
         script_commands::overlay_record_value(entity, F::OVERLAY, value.clone());
         script_commands::push_world_command(move |world| {
-            if let Some(component) = world.get_component_mut::<F::Component>(entity) {
+            if let Some(mut component) = world.get_component_mut::<F::Component>(entity) {
                 *component = value;
             }
         });
         return StatusCode::Ok;
     }
     write_world(|world| match world.get_component_mut::<F::Component>(entity) {
-        Some(component) => {
+        Some(mut component) => {
             *component = value;
             StatusCode::Ok
         }

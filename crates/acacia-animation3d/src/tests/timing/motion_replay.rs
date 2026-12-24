@@ -134,7 +134,7 @@ fn pending_motion_query_round_trips_through_animator_state() {
     };
     assert_eq!(pending.query.len(), dimension);
 
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     animator.graph_instance.runtime.pending_motion_queries.clear();
     animator
         .restore_state(&AnimatorState::from_bytes(&bytes).unwrap())

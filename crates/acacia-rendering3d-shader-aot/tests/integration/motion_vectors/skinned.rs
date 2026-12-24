@@ -97,19 +97,19 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         let (_, initial) = render_probed(&mut app, &target, &gpu);
         assert_motion(&initial, scale, None);
         {
-            let skin = app.world.get_component_mut::<SkinnedMeshRenderer>(moving).unwrap();
+            let mut skin = app.world.get_component_mut::<SkinnedMeshRenderer>(moving).unwrap();
             let count = skin.influences().vertex_count();
             skin.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.25, 0.0, 0.0))]);
             let lift = MorphTargetSet::new(Arc::new(LiftTarget {
                 positions: vec![[0.0, 0.125, 0.0]; count],
             }));
             acacia_render3d::engine::skinned_mesh_set_morphs(
-                skin,
+                &mut skin,
                 Arc::new(lift),
                 vec![MorphWeight { target: 0, weight: 1.0 }],
             );
         }
-        let wt = app.world.get_component_mut::<WorldTransform3D>(other).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(other).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
         let (_, moved) = render_probed(&mut app, &target, &gpu);
         assert_motion(&moved, scale, Some(Vec2::new(4.0, -2.0)));

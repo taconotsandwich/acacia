@@ -97,11 +97,12 @@ fn editor_clear_mode(world: &World, frame: EditorFrame3d) -> CameraClearMode {
 impl WorldView3d for Editor3dView {
     fn aim(&self, world: &mut World, pose: ViewPose) {
         let (transform, projection, framing) = camera::camera_of(pose);
-        if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
+        if let Some(mut camera) = world.get_component_mut::<Camera3D>(self.camera) {
             camera.set_projection_type(projection);
-            camera.set_lens(camera::with_framing(camera.lens(), framing));
+            let lens = camera::with_framing(camera.lens(), framing);
+            camera.set_lens(lens);
         }
-        if let Some(global) = world.get_component_mut::<WorldTransform3D>(self.camera) {
+        if let Some(mut global) = world.get_component_mut::<WorldTransform3D>(self.camera) {
             *global = transform;
         }
     }
@@ -125,7 +126,7 @@ impl WorldView3d for Editor3dView {
         let clear_mode = editor_clear_mode(world, frame);
         world.insert_resource(ExclusiveCamera3D(self.camera));
         world.set_component_enabled::<Camera3D>(self.camera, !frame.direct);
-        if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
+        if let Some(mut camera) = world.get_component_mut::<Camera3D>(self.camera) {
             camera.set_clear_mode(clear_mode);
             camera.set_clear_color(frame.clear_color);
             camera.set_exposure(editor_exposure(frame));

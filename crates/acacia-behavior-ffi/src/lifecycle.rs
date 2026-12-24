@@ -41,7 +41,7 @@ pub unsafe extern "C" fn acacia_behavior_create(
             validate_live_owner(world, owner)?;
             let tasks = bind_tasks(world, &graph)?;
             let instance = BehaviorInstance::new(owner, BehaviorVm::new(graph)).with_tasks(tasks);
-            if let Some(set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) {
+            if let Some(mut set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) {
                 return Ok(set.insert(instance));
             }
             if world

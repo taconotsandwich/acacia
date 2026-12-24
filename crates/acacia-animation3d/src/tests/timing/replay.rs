@@ -250,7 +250,7 @@ fn a_fixed_animator_replays_every_tick_with_any_cadence_table() {
             app.world.resource_mut::<AnimationEvaluationCadence>().frame_intervals = intervals;
         }
         // A frame-clock animator at this level would skip frames.
-        let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+        let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
         animator.root_motion_mode = RootMotionMode::None;
         animator.lod_mode = AnimationLodMode::Manual;
         animator.lod_level = 2;

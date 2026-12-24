@@ -50,7 +50,7 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
         // Only the shape follows the outline; the collider's trigger flag,
         // surface, filter and other settings stay as authored.
         if replacement != current
-            && let Some(collider) = world.get_component_mut::<Collider2D>(entity)
+            && let Some(mut collider) = world.get_component_mut::<Collider2D>(entity)
         {
             collider.set_shape(replacement);
         }

@@ -489,7 +489,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     // Frame 1: move Blocker R out of the way; both back objects fail phase-1 HiZ against
     // frame 0's pyramid, then phase 2 recovers only Disoccluded R against the rebuilt HiZ.
     {
-        let tr = app.world.get_mut::<WorldTransform3D>(blocker_r).unwrap();
+        let mut tr = app.world.get_mut::<WorldTransform3D>(blocker_r).unwrap();
         *tr = acacia_ecs::engine::world_transform_3d(blocker_r_frame1_pos, tr.rotation(), blocker_r_frame1_scale);
     }
     app.run_frame(FrameExecution::UpdateAndRender);

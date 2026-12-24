@@ -99,7 +99,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(entity: FfiEntity, data:
             }
             script_commands::overlay_record_value(e, D::OVERLAY_KEY, data);
             script_commands::push_world_command(move |world| {
-                if let Some(component) = world.get_component_mut::<D::Component>(e) {
+                if let Some(mut component) = world.get_component_mut::<D::Component>(e) {
                     apply_source_data(component.settings_mut(), data);
                 }
             });
@@ -120,7 +120,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(entity: FfiEntity, data:
             return StatusCode::EntityDead;
         }
         match world.get_component_mut::<D::Component>(e) {
-            Some(component) => {
+            Some(mut component) => {
                 apply_source_data(component.settings_mut(), data);
                 StatusCode::Ok
             }

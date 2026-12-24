@@ -372,7 +372,7 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
         assert!(nav.unregister_tiled_nav_mesh(NavAgentTypeId(0)).is_some());
     }
     {
-        let agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
+        let mut agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
     }
 

@@ -179,7 +179,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
 fn apply(world: &mut World, entity: Entity, plan: Plan) {
     let mut state = world
         .get_component_mut::<ChunkColliderState>(entity)
-        .map(std::mem::take)
+        .map(|mut state| std::mem::take(&mut *state))
         .unwrap_or_default();
     for key in plan.removed {
         if let Some(child) = state.chunks.remove(&key).and_then(|built| built.child) {
