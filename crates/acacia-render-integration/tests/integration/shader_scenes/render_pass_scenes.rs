@@ -466,7 +466,7 @@ fn changed_by_an_idle_frame(app: &mut App, gpu: &GpuDevice) -> BTreeMap<&'static
 }
 
 #[test]
-fn an_idle_frame_marks_only_these_components_changed() {
+fn an_idle_frame_marks_no_component_changed() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -487,5 +487,5 @@ fn an_idle_frame_marks_only_these_components_changed() {
     check("lines", scenes::line_scene(&gpu, 3));
     check("sprites", scenes::sprite_scene(&gpu, 64, 2));
 
-    assert_eq!(changed, [("lines", BTreeMap::from([("LineRenderer", 3)]))]);
+    assert_eq!(changed, []);
 }

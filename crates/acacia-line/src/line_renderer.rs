@@ -253,7 +253,32 @@ impl LineRenderer {
     ///
     /// Returns true when the ribbon was rebuilt.
     pub(crate) fn rebuild_ribbon(&mut self, transform: Option<&WorldTransform3D>) -> bool {
-        let shape = RibbonShape {
+        if self.ribbon_is_current(transform) {
+            return false;
+        }
+        self.build_ribbon(transform);
+        true
+    }
+
+    fn build_ribbon(&mut self, transform: Option<&WorldTransform3D>) {
+        let shape = self.ribbon_shape(transform);
+        let points = world_points(&self.points, self.use_world_space, transform);
+        self.state.ribbon.rebuild(&points, shape);
+        self.state.dirty = false;
+    }
+
+    /// Whether the ribbon was built from the line as it is now, placed by
+    /// `transform`.
+    fn ribbon_is_current(&self, transform: Option<&WorldTransform3D>) -> bool {
+        !self.state.dirty
+            && self.state.ribbon.built_from(
+                &world_points(&self.points, self.use_world_space, transform),
+                &self.ribbon_shape(transform),
+            )
+    }
+
+    fn ribbon_shape(&self, transform: Option<&WorldTransform3D>) -> RibbonShape {
+        RibbonShape {
             start_width: self.start_width,
             end_width: self.end_width,
             start_color: [
@@ -273,14 +298,7 @@ impl LineRenderer {
             corner_vertices: self.corner_vertices,
             end_cap_vertices: self.end_cap_vertices,
             closed: self.loop_line,
-        };
-        let points = world_points(&self.points, self.use_world_space, transform);
-        if !self.state.dirty && self.state.ribbon.built_from(&points, &shape) {
-            return false;
         }
-        self.state.ribbon.rebuild(&points, shape);
-        self.state.dirty = false;
-        true
     }
 }
 
@@ -308,7 +326,9 @@ pub fn line_renderer_rebuild_meshes(
     mut lines: acacia_ecs::Query<(&mut LineRenderer, Option<&WorldTransform3D>), Active>,
 ) {
     for (mut line, transform) in lines.iter_mut() {
-        line.rebuild_ribbon(transform);
+        if !line.ribbon_is_current(transform) {
+            line.build_ribbon(transform);
+        }
     }
 }
 

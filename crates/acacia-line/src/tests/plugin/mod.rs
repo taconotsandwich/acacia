@@ -123,3 +123,23 @@ fn a_line_in_local_space_follows_its_transform_after_a_still_frame() {
 
     assert_eq!(ribbon_start(&app, entity), Vec3::Y);
 }
+
+#[test]
+fn a_still_line_is_not_marked_changed() {
+    let mut app = App::new();
+    app.add_plugin(LinePlugin);
+    let entity = app.world.spawn();
+    app.world
+        .add_component(entity, LineRenderer::default().with_points(vec![Vec3::ZERO, Vec3::X]));
+    app.update();
+
+    let settled = app.world.change_cursor();
+    app.update();
+
+    let read = app.world.change_read(&acacia_ecs::ChangeReader::from_cursor(settled));
+    let change = app
+        .world
+        .component_change_by_id(entity, acacia_core::ComponentTypeId::of::<LineRenderer>(), read)
+        .unwrap();
+    assert!(!change.changed);
+}
