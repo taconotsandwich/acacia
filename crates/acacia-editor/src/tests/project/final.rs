@@ -27,7 +27,7 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
             overrides: None,
         }],
     };
-    let path = write_node_asset(&service, &mut state, "card", &node_file).unwrap();
+    let (_, path) = write_node_asset(&service, &mut state, "card", &node_file).unwrap();
     let asset_id = state
         .snapshot()
         .assets

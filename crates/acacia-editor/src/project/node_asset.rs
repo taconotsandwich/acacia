@@ -7,12 +7,12 @@ use acacia_paths::project_relative::writable_project_relative_file;
 use crate::state::{EditorState, Node};
 
 use super::paths::{
-    is_node_asset_path, open_project_dir_from_state, parse_asset_id, parse_bool_field, resolve_asset_source_file,
-    source_path_from_registry_path, write_project_file_atomically,
+    editor_asset_trash_file, is_node_asset_path, open_project_dir_from_state, parse_asset_id, parse_bool_field,
+    resolve_asset_source_file, source_path_from_registry_path, write_project_file_atomically,
 };
 use super::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
-    asset_entries_from_store, begin_journaled_asset_write, canonicalize_node_file_script_fields,
+    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write, canonicalize_node_file_script_fields,
     commit_project_asset_write, committed_generation, import_project_file, normalize_asset_stem,
     register_project_source_asset,
 };
@@ -133,17 +133,18 @@ pub fn edit_node_asset_node_field_journaled(
 
 /// Write a node asset [`NodeFile`] to `assets/node-assets/<name>.acacia` and
 /// reconcile it into the asset registry so the browser and `NodeAssets` can see
-/// it. Returns the project-relative path. The asset is loaded by path when
-/// instantiated, so it needs only the file and a registry record, not an
-/// import-cache entry.
+/// it, as one undo step. Returns the journal entry and the project-relative
+/// path. The asset is loaded by path when instantiated, so it needs only the
+/// file and a registry record, not an import-cache entry. The new file is
+/// journaled as a move out of the editor trash, so undo moves it into the
+/// trash and redo moves it back, the way a deleted asset is restored.
 pub fn write_node_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     node_asset: &NodeFile,
-) -> Result<String, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let mut write = ProjectImportStore::begin_write(&project_dir)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/node-assets/{stem}.acacia");
     let node_asset_path = project_dir.join(&relative_path);
@@ -152,22 +153,47 @@ pub fn write_node_asset(
             node_asset_path.display().to_string(),
         ));
     }
+    let (mut write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     if let Some(parent) = node_asset_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    register_project_source_asset(service, write.registry_mut(), &relative_path, NodeAsset::TYPE_NAME)?;
-    let store = commit_project_asset_write(service, write)?;
-    state.set_assets(asset_entries_from_store(
-        service,
-        &project_dir,
-        &store,
-        AssetLifecycleScan::Fast,
-    )?);
+    let registered = register_project_source_asset(service, write.registry_mut(), &relative_path, NodeAsset::TYPE_NAME)
+        .and_then(|asset_id| Ok((asset_id, commit_project_asset_write(service, write)?)));
+    let (asset_id, store) = match registered {
+        Ok(registered) => registered,
+        Err(error) => {
+            std::fs::remove_file(&node_asset_path)?;
+            return Err(error);
+        }
+    };
+    let after_generation_sha256 = committed_generation(&store)?;
+    let entry = store
+        .registry()
+        .lookup(asset_id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+    let trash_file = editor_asset_trash_file(&project_dir, entry);
+    let label = format!("Create node asset {stem}");
+    let transaction_id = state.record_asset_filesystem_edit(
+        label.clone(),
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
+    );
     state.report_info(format!("Created node asset {stem}."), "assets");
-    Ok(relative_path)
+    let operation = AssetFilesystemOperation {
+        transaction_id,
+        label,
+        project_dir,
+        before_generation_sha256,
+        after_generation_sha256,
+        moves: vec![AssetFileMove {
+            from: trash_file,
+            to: node_asset_path,
+        }],
+        rewrites: Vec::new(),
+    };
+    Ok((operation, relative_path))
 }
 
 pub fn write_existing_node_asset(

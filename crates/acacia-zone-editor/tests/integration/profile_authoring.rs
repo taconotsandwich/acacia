@@ -237,7 +237,7 @@ fn publish_good_node_asset(service: &acacia_import::ProjectImportService, state:
             overrides: None,
         }],
     };
-    let path = write_node_asset(service, state, "good_curve", &node_file).unwrap();
+    let (_, path) = write_node_asset(service, state, "good_curve", &node_file).unwrap();
     state
         .snapshot()
         .assets

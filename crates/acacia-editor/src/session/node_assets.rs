@@ -3,8 +3,8 @@ use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, Edit
 
 impl EditorSession {
     /// Save the subtree rooted at `node_id` as a reusable node asset `.acacia`
-    /// under `assets/node-assets/`. Returns the command result plus the new
-    /// asset's project-relative path.
+    /// under `assets/node-assets/`, as one undo step. Returns the command
+    /// result plus the new asset's project-relative path.
     pub fn create_node_asset(&mut self, node_id: &str, name: &str) -> (EditorCommandResult, Option<String>) {
         let node_asset = match self.workspace.state.subtree_node_file(node_id, name) {
             Ok(node_asset) => node_asset,
@@ -22,29 +22,21 @@ impl EditorSession {
                 );
             }
         };
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return (
-                    self.report_project_error("Create node asset failed", "assets", error),
-                    None,
-                );
-            }
-        };
-        match project::write_node_asset(&service, &mut self.workspace.state, name, &node_asset) {
-            Ok(path) => (
-                EditorCommandResult::succeeded(
-                    format!("Created node asset {path}."),
-                    "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(path),
-            ),
-            Err(err) => (
-                self.report_project_error("Create node asset failed", "assets", err),
-                None,
-            ),
-        }
+        let outcome = self
+            .edit_context()
+            .project(|service, state| project::write_node_asset(service, state, name, &node_asset));
+        self.edit_context().commit_with(
+            outcome,
+            "assets",
+            &[
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+            |_, path| (format!("Created node asset {path}."), String::new()),
+            |_, _| {},
+            |session, err| session.report_project_error("Create node asset failed", "assets", err),
+        )
     }
 
     /// Edit one local node field inside a Node asset source file. This is the
