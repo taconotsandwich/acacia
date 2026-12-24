@@ -25,6 +25,7 @@ dependencies = [
  "acacia-script-rs",
  "acacia-terrain",
  "acacia-tree",
+ "acacia-window-script",
  "acacia-zone",
  "glam 0.34.2",
  "uuid",
@@ -914,6 +915,33 @@ dependencies = [
 [[package]]
 name = "acacia-wgsl-minify"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-window"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-input-core",
+ "acacia-node",
+ "raw-window-handle",
+ "thiserror",
+]
+
+[[package]]
+name = "acacia-window-script"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-input",
+ "acacia-script-host",
+ "acacia-window",
+ "glam 0.34.2",
+]
 
 [[package]]
 name = "acacia-zone"

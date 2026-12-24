@@ -1,8 +1,9 @@
 # acacia-window-script
 
 The Rust script surface of the window package: `Window`, the twin of the
-C# class `Acacia.Engine.Window.Window`. It is a handle to a window by id,
-and every read and write runs the `acacia-window` function the C ABI in
+C# class `Acacia.Engine.Window.Window`, and `Cursor`, the twin of the C#
+class `Cursor`. A `Window` is a handle to a window by id, and every read
+and write runs the `acacia-window` function the C ABI in
 `acacia-window-ffi` runs.
 
 Package: `acacia-window`. Zone: runtime.
@@ -19,13 +20,16 @@ Package: `acacia-window`. Zone: runtime.
   and `apply_window_command_queue`.
 - `dropped_files` reads the window's `WindowInputFrame` through
   `read_dropped_files`.
-- Holds no state of its own: a `Window` is a `WindowId`.
+- `Cursor::set_icon` asks for the shape of the main window's pointer:
+  of the input system under the `input` feature, of the window without it.
+- Holds no state of its own: a `Window` is a `WindowId`, a `Cursor` nothing.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `window` | `Window`: lookup, creation, getters and setters |
+| `cursor` | `Cursor`: the pointer's shape |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -33,6 +37,8 @@ Package: `acacia-window`. Zone: runtime.
 - `Window`: a `Copy` handle; every member takes the `ScriptCtx`. Getters
   return `None` for a window the game no longer has, and setters return
   `WindowError`.
+- `Cursor`: a unit type whose associated functions take the `ScriptCtx`,
+  as the C# class is static.
 
 ## Flow
 
@@ -45,6 +51,13 @@ Package: `acacia-window`. Zone: runtime.
 3. The command is queued in `WindowCommands`, which the backend drains
    after the frame. Cursor visibility and lock read what the platform
    last applied, so they change only once it has.
+4. `Cursor::set_icon` in a world with an `Input` checks the shape with
+   `acacia_input::engine::check_set_cursor_icon` and makes it the script's
+   cursor request with `apply_set_cursor_icon`, as the C ABI's
+   `acacia_cursor_set_icon` does. The input system weighs it with the UI's
+   requests and asks the window. Without the `input` feature, or in a
+   world without an `Input`, the shape is a `SetCursorIcon` write to the
+   main window by steps 1 to 3.
 
 ## Invariants and decisions
 
@@ -54,8 +67,11 @@ Package: `acacia-window`. Zone: runtime.
 2. The context lends one resource for writing at a time, so a write runs
    the engine's check and apply halves one resource after another, in the
    order `acacia_window::engine::write_window` runs them on a `World`.
-3. The Rust twin has no `Cursor`: setting a cursor image needs a texture
-   handle a script can hold.
+3. `Cursor` has `set_icon` and not C#'s `SetCursor`: a cursor picture
+   is a runtime texture, which a Rust script can neither create nor hold.
+   The shapes are `acacia-input-core`'s `CursorIcon`, `Hidden` among them:
+   it hides the pointer through the same `cursor_visible` state that
+   `Window::cursor_visible` reads, once the platform applies it.
 4. `size` and `min_size` take a `UVec2` where C# has `WindowSize`, and
    `position` an `IVec2` where C# has `Vector2Int`. `min_size` and
    `position` read `None` for a window without one, as C# reads null.
@@ -68,18 +84,28 @@ Package: `acacia-window`. Zone: runtime.
 - `acacia-window` for the window resources, `WindowCommand`,
   `WindowDescriptor`, `WindowError` and the `engine` checks and applies;
   `acacia-app` for `WindowMode` and `PresentMode`; `acacia-core` for
-  `CursorLockMode`; `acacia-script-host` (`std`) for `ScriptCtx`.
-  External: `glam`.
+  `CursorLockMode`; `acacia-script-host` (`std`) for `ScriptCtx`;
+  `acacia-input` under `input`, for `Input` and the cursor shape's check
+  and apply. External: `glam`.
 - Dependents: `acacia`, under its `acacia-window` feature.
+
+## Features
+
+- `input`: `Cursor::set_icon` goes through the input system's cursor
+  requests. The `acacia-input` feature of `acacia` turns it on.
 
 ## Testing
 
 - `src/tests/window.rs` runs each call in a `ScriptHarness` with the
   window resources inserted, and without them.
-- Steps: `breadth.acacia-window-script`.
+- `src/tests/cursor.rs` sets shapes in a world without an `Input`, and
+  under `input` in a world with one, beside a UI claim on the pointer.
+- Steps: `breadth.acacia-window-script`, and under `input`
+  `breadth.acacia-window-script.input`.
 
 ## Entry points
 
-- `script`: `Window`, re-exported by the `window` module of `acacia`.
+- `script`: `Window` and `Cursor`, re-exported by the `window` module of
+  `acacia`.
 - The host exposes the resources the calls name in `acacia-runtime`'s
   `build_resource_access_registry`.

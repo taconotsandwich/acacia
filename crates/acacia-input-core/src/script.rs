@@ -1,6 +1,7 @@
 //! Script-facing input vocabulary types.
 
 pub use crate::control_path::{ActionId, ControlId, InputDeviceId, InputUser, MapId};
+pub use crate::cursor::CursorIcon;
 pub use crate::provider::PlatformUserId;
 pub use crate::raw::Key;
 pub use crate::raw::touch::TouchPhase;

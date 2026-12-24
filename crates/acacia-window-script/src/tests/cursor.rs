@@ -1,0 +1,239 @@
+use acacia_script_host::test_harness::ScriptHarness;
+use acacia_window::{PointerCapabilities, WindowCommands, WindowState, Windows};
+
+use super::*;
+
+fn hides_and_draws_shapes() -> PointerCapabilities {
+    PointerCapabilities {
+        visibility: true,
+        icons: true,
+        ..PointerCapabilities::default()
+    }
+}
+
+/// A game with a main window and no input system.
+fn harness_with(capabilities: PointerCapabilities) -> (ScriptHarness, acacia_ecs::Entity) {
+    let mut harness = ScriptHarness::new();
+    let state = WindowState::default();
+    harness.insert_resource(Windows::from_primary(state.clone()));
+    harness.insert_resource(state);
+    harness.insert_resource(WindowCommands::default());
+    harness.insert_resource(capabilities);
+    let node = harness.spawn();
+    (harness, node)
+}
+
+fn queued(ctx: &ScriptCtx<'_>) -> Vec<WindowCommand> {
+    ctx.resource::<WindowCommands>().unwrap().queue.clone()
+}
+
+fn set_icon(icon: CursorIcon) -> WindowCommand {
+    WindowCommand::SetCursorIcon {
+        id: WindowId::PRIMARY,
+        icon,
+    }
+}
+
+/// Apply the queued commands to the main window's pointer, as the platform
+/// does after the frame, and leave the queue empty.
+fn platform_applies(ctx: &mut ScriptCtx<'_>) {
+    let commands = std::mem::take(&mut ctx.resource_mut::<WindowCommands>().unwrap().queue);
+    let mut windows = ctx.resource_mut::<Windows>().unwrap();
+    let state = windows.get_mut(WindowId::PRIMARY).unwrap();
+    for command in &commands {
+        state.record_pointer_command(command);
+    }
+}
+
+/// With no input system to weigh the shape against, every shape goes to the
+/// main window, the default one too: it is how the pointer is given back.
+#[test]
+fn without_an_input_system_the_main_window_takes_every_shape() {
+    let (mut harness, node) = harness_with(hides_and_draws_shapes());
+    harness.ctx(node, |ctx| {
+        for &icon in CursorIcon::ALL {
+            assert_eq!(Cursor::set_icon(ctx, icon), Ok(()), "{icon:?}");
+        }
+        let asked: Vec<_> = CursorIcon::ALL.iter().copied().map(set_icon).collect();
+        assert_eq!(queued(ctx), asked);
+    });
+}
+
+/// The `Hidden` shape and the window's cursor visibility are one state: the
+/// shape hides the pointer the window reads as hidden, and the shape after
+/// it shows that pointer again.
+#[test]
+fn the_hidden_shape_is_the_visibility_the_window_reads() {
+    let (mut harness, node) = harness_with(hides_and_draws_shapes());
+    harness.ctx(node, |ctx| {
+        assert_eq!(Window::main().cursor_visible(ctx), Some(true));
+
+        assert_eq!(Cursor::set_icon(ctx, CursorIcon::Hidden), Ok(()));
+        assert_eq!(
+            Window::main().cursor_visible(ctx),
+            Some(true),
+            "the pointer hides once the platform applies the shape"
+        );
+        platform_applies(ctx);
+        assert_eq!(Window::main().cursor_visible(ctx), Some(false));
+
+        assert_eq!(Cursor::set_icon(ctx, CursorIcon::Crosshair), Ok(()));
+        platform_applies(ctx);
+        assert_eq!(Window::main().cursor_visible(ctx), Some(true));
+    });
+}
+
+/// A pointer is asked only for what its platform does: the default shape
+/// always, hiding where the platform hides a pointer, any other shape where
+/// it draws shapes. A refused shape asks nothing of the window.
+#[test]
+fn a_shape_the_pointer_cannot_take_is_refused() {
+    let unsupported = |result: Result<(), WindowError>| matches!(result, Err(WindowError::UnsupportedPointer(_)));
+
+    let (mut harness, node) = harness_with(PointerCapabilities::default());
+    harness.ctx(node, |ctx| {
+        assert!(unsupported(Cursor::set_icon(ctx, CursorIcon::Pointer)));
+        assert!(unsupported(Cursor::set_icon(ctx, CursorIcon::Hidden)));
+        assert!(queued(ctx).is_empty());
+        assert_eq!(Cursor::set_icon(ctx, CursorIcon::Default), Ok(()));
+        assert_eq!(queued(ctx), vec![set_icon(CursorIcon::Default)]);
+    });
+
+    let draws_shapes = PointerCapabilities {
+        icons: true,
+        ..PointerCapabilities::default()
+    };
+    let (mut harness, node) = harness_with(draws_shapes);
+    harness.ctx(node, |ctx| {
+        assert_eq!(
+            Cursor::set_icon(ctx, CursorIcon::Hidden),
+            Err(WindowError::UnsupportedPointer(
+                "pointer operation Visibility(false) is not supported by this window backend".to_owned()
+            ))
+        );
+        assert_eq!(Cursor::set_icon(ctx, CursorIcon::Text), Ok(()));
+        assert_eq!(queued(ctx), vec![set_icon(CursorIcon::Text)]);
+    });
+}
+
+/// A world with neither an input system nor windows has no pointer to
+/// shape, and says which resource it lacks.
+#[test]
+fn a_world_without_windows_refuses_the_shape() {
+    let mut harness = ScriptHarness::new();
+    let node = harness.spawn();
+    harness.ctx(node, |ctx| {
+        assert_eq!(
+            Cursor::set_icon(ctx, CursorIcon::Pointer),
+            Err(WindowError::MissingResource("Windows"))
+        );
+    });
+}
+
+#[cfg(feature = "input")]
+mod input {
+    use acacia_input::engine::InputState;
+    use acacia_input::ui_bridge::UIWindowContextClaim;
+    use acacia_input::{CursorState, Input};
+
+    use super::*;
+
+    /// A game with a main window and the input system.
+    fn harness_with_input(capabilities: PointerCapabilities) -> (ScriptHarness, acacia_ecs::Entity) {
+        let (mut harness, node) = harness_with(capabilities);
+        harness.insert_resource(Input::new());
+        (harness, node)
+    }
+
+    /// The shape the input system gives the main window once it weighs the
+    /// requests for its pointer.
+    fn weighed(ctx: &mut ScriptCtx<'_>) -> CursorIcon {
+        let mut cursor = CursorState::new();
+        let mut input = ctx.resource_mut::<Input>().unwrap();
+        InputState::of_mut(&mut input).resolve_window_cursors(&mut cursor, false);
+        cursor
+            .window_appearance(WindowId::PRIMARY.0)
+            .map(|state| state.icon)
+            .expect("the main window has a cursor")
+    }
+
+    /// The UI's claim on the main window's pointer: `icon` while an element
+    /// under the pointer asks for one, none once the pointer leaves it.
+    fn ui_claims(ctx: &mut ScriptCtx<'_>, icon: Option<CursorIcon>) {
+        let mut input = ctx.resource_mut::<Input>().unwrap();
+        InputState::of_mut(&mut input).apply_ui_context_claims(&[UIWindowContextClaim {
+            window: WindowId::PRIMARY.0,
+            owns_pointer: icon.is_some(),
+            cursor_request: icon.map(acacia_input::cursor::CursorRequest::Icon),
+            ..Default::default()
+        }]);
+    }
+
+    /// The shape goes to the input system as the script's request, never
+    /// straight to the window, so the UI's request outranks it and it shows
+    /// again after the UI lets the pointer go.
+    #[test]
+    fn with_an_input_system_the_shape_is_weighed_with_the_ui() {
+        let (mut harness, node) = harness_with_input(hides_and_draws_shapes());
+        harness.ctx(node, |ctx| {
+            for &icon in CursorIcon::ALL {
+                assert_eq!(Cursor::set_icon(ctx, icon), Ok(()), "{icon:?}");
+                assert_eq!(weighed(ctx), icon);
+            }
+            assert!(queued(ctx).is_empty(), "the window is asked by the input system");
+
+            assert_eq!(Cursor::set_icon(ctx, CursorIcon::Crosshair), Ok(()));
+            ui_claims(ctx, Some(CursorIcon::Pointer));
+            assert_eq!(weighed(ctx), CursorIcon::Pointer);
+            ui_claims(ctx, None);
+            assert_eq!(weighed(ctx), CursorIcon::Crosshair);
+        });
+    }
+
+    /// The default shape withdraws the script's request, so the pointer is
+    /// whatever the window's other requests make it.
+    #[test]
+    fn the_default_shape_gives_the_pointer_back() {
+        let (mut harness, node) = harness_with_input(hides_and_draws_shapes());
+        harness.ctx(node, |ctx| {
+            assert_eq!(Cursor::set_icon(ctx, CursorIcon::Wait), Ok(()));
+            assert_eq!(Cursor::set_icon(ctx, CursorIcon::Default), Ok(()));
+            assert_eq!(weighed(ctx), CursorIcon::Default);
+            assert!(queued(ctx).is_empty());
+        });
+    }
+
+    /// A refused shape leaves the request the script made before it.
+    #[test]
+    fn a_refused_shape_leaves_the_request_before_it() {
+        let draws_shapes = PointerCapabilities {
+            icons: true,
+            ..PointerCapabilities::default()
+        };
+        let (mut harness, node) = harness_with_input(draws_shapes);
+        harness.ctx(node, |ctx| {
+            assert_eq!(Cursor::set_icon(ctx, CursorIcon::Move), Ok(()));
+            assert_eq!(
+                Cursor::set_icon(ctx, CursorIcon::Hidden),
+                Err(WindowError::UnsupportedPointer(
+                    "pointer operation Visibility(false) is not supported by this window backend".to_owned()
+                ))
+            );
+            assert_eq!(weighed(ctx), CursorIcon::Move);
+        });
+    }
+
+    /// The input system needs no window resources to take the request: the
+    /// window is asked later, by the input system.
+    #[test]
+    fn the_request_needs_only_the_input_system() {
+        let mut harness = ScriptHarness::new();
+        harness.insert_resource(Input::new());
+        harness.insert_resource(hides_and_draws_shapes());
+        let node = harness.spawn();
+        harness.ctx(node, |ctx| {
+            assert_eq!(Cursor::set_icon(ctx, CursorIcon::Help), Ok(()));
+            assert_eq!(weighed(ctx), CursorIcon::Help);
+        });
+    }
+}

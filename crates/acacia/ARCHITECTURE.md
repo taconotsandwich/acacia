@@ -54,7 +54,7 @@ Package: none. Zone: runtime.
   (camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, sort, texture, `Font`, `TextRenderer`, `ColorSpace`, `RenderLayerMask`, `RenderLayerSettings`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,
   `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, script feature passes), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
   settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`, `SkinInfluences`, `SkinInfluencesError`, `MaterialId`, `ProjectionType`), `persistence` (save types,
-  `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `acacia-window-script`'s `Window`,
+  `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `acacia-window-script`'s `Window` and `Cursor`,
   `WindowMode`, `PresentMode`, `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
 - `editor`, on with `editor-assets` or `editor`: the `Acacia.Editor` API, one submodule per C# namespace with twins.
   `editor` holds `EditorEvents`, `EditorGui` and `EditorLighting`; `assets` the importer API of `acacia-asset`'s

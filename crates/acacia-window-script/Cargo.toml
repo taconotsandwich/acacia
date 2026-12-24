@@ -8,9 +8,15 @@ publish = false
 [dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
+acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
 acacia-window = { path = "../acacia-window" }
 glam.workspace = true
+
+[features]
+# `Cursor` asks the input system for the pointer's shape, which weighs it
+# with the UI's requests, instead of writing it to the main window.
+input = ["dep:acacia-input"]
 
 [dev-dependencies]
 acacia-ecs = { path = "../acacia-ecs" }

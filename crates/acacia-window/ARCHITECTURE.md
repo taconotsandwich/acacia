@@ -147,4 +147,4 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
 - `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`) and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`).
-- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, and `WindowTheme`.
+- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, and `acacia-input-core`'s `CursorIcon`.

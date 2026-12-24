@@ -339,7 +339,7 @@ impl Window {
     /// Check `command` and apply it, one resource at a time as the context
     /// lends them: to the window's state, which for the primary window is
     /// its own resource copied into the window list, and then to the queue.
-    fn write(&self, ctx: &mut ScriptCtx<'_>, command: WindowCommand) -> Result<(), WindowError> {
+    pub(crate) fn write(&self, ctx: &mut ScriptCtx<'_>, command: WindowCommand) -> Result<(), WindowError> {
         let capabilities = pointer_capabilities(ctx);
         let (command, primary) = {
             let windows = ctx
@@ -375,7 +375,7 @@ impl Window {
     }
 }
 
-fn pointer_capabilities(ctx: &ScriptCtx<'_>) -> PointerCapabilities {
+pub(crate) fn pointer_capabilities(ctx: &ScriptCtx<'_>) -> PointerCapabilities {
     ctx.resource::<PointerCapabilities>()
         .map(|capabilities| *capabilities)
         .unwrap_or_default()

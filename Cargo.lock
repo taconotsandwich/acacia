@@ -7060,6 +7060,7 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-input",
  "acacia-script-host",
  "acacia-window",
  "glam 0.34.2",

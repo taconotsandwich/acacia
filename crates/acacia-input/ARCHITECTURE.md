@@ -115,9 +115,9 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
   response curve, motor curves) under `action-maps`; `gilrs` under `gilrs`.
 - Must not depend on `acacia-window`, `acacia-ui-api`, `acacia-ui`,
   `acacia-input-ffi` or `acacia-input-editor`, which depend on it.
-- Dependents: `acacia-runtime`, `acacia`, `acacia-window`
-  (`input-injection`), `acacia-ui`, `acacia-ui-input`, `acacia-input-ffi`,
-  `acacia-input-editor`, `acacia-editor`, `acacia-build`.
+- Dependents: `acacia-runtime`, `acacia`, `acacia-window` (`input-injection`),
+  `acacia-window-script` (`input`), `acacia-ui`, `acacia-ui-input`,
+  `acacia-input-ffi`, `acacia-input-editor`, `acacia-editor`, `acacia-build`.
 
 ## Features
 

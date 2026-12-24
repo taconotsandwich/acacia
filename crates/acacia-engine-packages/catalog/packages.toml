@@ -99,7 +99,7 @@ editor_manifest_feature_entries = ["dep:acacia-input"]
 editor_app_feature_entries = ["acacia-input-editor/host"]
 editor_cli_feature_entries = ["dep:acacia-input-editor", "acacia-input-editor/host"]
 facade_features = ["acacia-input"]
-facade_feature_entries = ["dep:acacia-input", "acacia-input/action-maps"]
+facade_feature_entries = ["dep:acacia-input", "acacia-input/action-maps", "acacia-window-script?/input"]
 build_feature_entries = ["dep:acacia-input"]
 
 [[packages]]
