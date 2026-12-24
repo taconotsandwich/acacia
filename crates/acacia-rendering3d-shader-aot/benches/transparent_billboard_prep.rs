@@ -134,6 +134,11 @@ fn measure_orbit(
     count: usize,
 ) {
     let (mut app, camera) = setup_app(gpu, Arc::clone(shaders), billboards, count);
+    let pipelines_built = || {
+        let statistics = gpu.pipeline_cache().statistics();
+        (statistics.render_builds, statistics.compute_builds)
+    };
+    let warmed = pipelines_built();
     let mut frame = 0_u32;
     b.iter_custom(|iterations| {
         for _ in 0..iterations {
@@ -156,6 +161,7 @@ fn measure_orbit(
             gpu.poll_wait().expect("frame submission completes");
             black_box(app.world.resource::<DrawLists>().transparent.len());
         }
+        assert_eq!(pipelines_built(), warmed, "a counted frame built a pipeline");
         Duration::ZERO
     });
 }
@@ -167,8 +173,11 @@ fn run(c: &mut Criterion<Instructions>) {
     let directory = PathBuf::from(
         env::var_os("ACACIA_BENCH_FIXTURE").expect("the registry must prepare the pipeline shader library"),
     );
+    // A pipeline is ready in the frame that asks for it, so the warm-up frame
+    // builds them all and none becomes ready during a counted one.
     let gpu = GpuDevice::new_with_config(&acacia_gpu_test_support::gpu_test_graphics_config())
-        .expect("initialize benchmark GPU");
+        .expect("initialize benchmark GPU")
+        .with_pipeline_waiting(true);
     let shaders = setup::load(&directory, &gpu).expect("load prepared shader library");
     acacia_benchmark_support::record_context(
         "gpu-adapter",
