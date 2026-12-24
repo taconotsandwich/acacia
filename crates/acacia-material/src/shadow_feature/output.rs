@@ -41,24 +41,25 @@ pub(crate) fn prepare_shadow_output(world: &mut World) {
         fit_cascades(&mut state, &config, setup, &camera, view_projection);
     }
     world.insert_resource(state);
-    upload_current_state(world);
+    upload_current_state(world, &config);
 }
 
 pub(crate) fn restore_cascades(world: &mut World, cascades: Vec<CascadeData>) {
     if let Some(state) = world.get_resource_mut::<ShadowState>() {
         state.cascades = cascades;
     }
-    upload_current_state(world);
+    if let Some(config) = output_shadow_config(world) {
+        upload_current_state(world, &config);
+    }
 }
 
-fn upload_current_state(world: &mut World) {
+/// Upload the shadow uniforms of the world's shadow state for the current
+/// output, drawn with `config`, the output's shadow configuration.
+fn upload_current_state(world: &mut World, config: &ShadowConfig) {
     let Some(setup) = world
         .get_resource::<ShadowDepthPipelineRes>()
         .and_then(|pipeline| pipeline.prepared_frame)
     else {
-        return;
-    };
-    let Some(config) = output_shadow_config(world) else {
         return;
     };
     if world.get_resource::<ShadowState>().is_none()
@@ -74,7 +75,7 @@ fn upload_current_state(world: &mut World) {
         let state = world.resource::<ShadowState>();
         let buffers = world.resource::<BufferStore>();
         let gpu = world.resource::<GpuDevice>();
-        pipeline.upload_shadow_uniforms(&mut uploads, &buffers, &state, &config, setup.cascade_array);
+        pipeline.upload_shadow_uniforms(&mut uploads, &buffers, &state, config, setup.cascade_array);
         uploads.submit(&gpu).expect("validated per-output shadow uploads");
     }
     world.insert_resource(pipeline);

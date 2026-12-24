@@ -3,8 +3,11 @@
 //! over them, and the configuration each output draws with once its
 //! camera's overrides are laid over those.
 
+use std::collections::HashSet;
+use std::sync::{Arc, LazyLock};
+
 use acacia_binary::{Table, Value};
-use acacia_core::{SettingBlock, SettingSchema};
+use acacia_core::{Entity, SettingBlock, SettingSchema};
 use acacia_ecs::{Resource, World};
 use acacia_light3d::Shadows;
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
@@ -12,7 +15,7 @@ use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{
     enum_field, f32_field, setting_enum, setting_f32, setting_u32, settings_block, u32_field,
 };
-use acacia_render::{AcaciaRenderer, AcaciaRendererConfig, CameraRenderers, CameraSourceKind};
+use acacia_render::{AcaciaRenderer, AcaciaRendererConfig, CameraRenderers, CameraSourceKind, CurrentRenderView};
 
 use acacia_gpu::GpuDevice;
 
@@ -28,10 +31,11 @@ pub(crate) struct RendererShadowSettings(Table);
 
 impl Resource for RendererShadowSettings {}
 
-/// The schema of the shadow feature's settings. A setting a renderer leaves
-/// unset takes the default of its `quality` rather than the schema's.
-pub(super) fn settings_schema() -> SettingSchema {
-    SettingSchema::new(
+/// The schema of the shadow feature's settings, built once for every
+/// output that resolves them. A setting a renderer leaves unset takes the
+/// default of its `quality` rather than the schema's.
+static SETTINGS_SCHEMA: LazyLock<Arc<SettingSchema>> = LazyLock::new(|| {
+    let schema = SettingSchema::new(
         SHADOW.to_owned(),
         vec![
             u32_field("atlas_size", 2048, 1, None),
@@ -44,8 +48,32 @@ pub(super) fn settings_schema() -> SettingSchema {
             f32_field("cascade_split_lambda", 0.5, Some(0.0), Some(1.0)),
             enum_field("quality", 1, &["Low", "Medium", "High", "Ultra"]),
         ],
-    )
-    .expect("shadow settings schema")
+    );
+    Arc::new(schema.expect("shadow settings schema"))
+});
+
+/// The schema of the shadow feature's settings.
+pub(super) fn settings_schema() -> &'static Arc<SettingSchema> {
+    &SETTINGS_SCHEMA
+}
+
+/// The refused camera shadow overrides already logged, each by the camera
+/// whose output refused it and the message, so one is logged once rather
+/// than for every output of every frame.
+#[derive(Default)]
+pub(super) struct LoggedShadowOverrides(pub(super) HashSet<(Option<Entity>, String)>);
+
+impl Resource for LoggedShadowOverrides {}
+
+/// Log `message` about the current output camera's shadow overrides, unless
+/// it was logged for that camera before.
+fn warn_once_for_camera(world: &mut World, message: String) {
+    let camera = world.get_resource::<CurrentRenderView>().and_then(|view| view.entity);
+    let mut logged = world.remove_resource::<LoggedShadowOverrides>().unwrap_or_default();
+    if logged.0.insert((camera, message.clone())) {
+        tracing::warn!("{message}");
+    }
+    world.insert_resource(logged);
 }
 
 /// The shadow configuration `settings` describe: each setting they set,
@@ -152,10 +180,15 @@ pub(crate) fn apply_shadow_settings(world: &mut World, config: &AcaciaRendererCo
 /// (max distance, cascade split, depth and normal bias, filter). The atlas
 /// size, cascade count and slope bias size the shadow maps and depth
 /// pipelines every output of the frame shares, so they stay the world's.
-/// `None` while the world draws no shadows.
-pub(crate) fn output_shadow_config(world: &World) -> Option<ShadowConfig> {
+/// `None` while the world draws no shadows. An override the schema refuses
+/// is logged once for each camera.
+pub(crate) fn output_shadow_config(world: &mut World) -> Option<ShadowConfig> {
     let frame = world.get_resource::<ShadowConfig>()?.clone();
-    let Some(camera) = camera_shadow_settings(world) else {
+    let (camera, refused) = camera_shadow_settings(world);
+    for message in refused {
+        warn_once_for_camera(world, message);
+    }
+    let Some(camera) = camera else {
         return Some(frame);
     };
     match resolve(&[&renderer_settings(world), &options_settings(world), &camera]) {
@@ -168,29 +201,33 @@ pub(crate) fn output_shadow_config(world: &World) -> Option<ShadowConfig> {
             ..frame
         }),
         Err(error) => {
-            tracing::warn!("camera shadow overrides skipped: {error}");
+            warn_once_for_camera(world, format!("camera shadow overrides skipped: {error}"));
             Some(frame)
         }
     }
 }
 
 /// The current output camera's overrides of the shadow settings, as a
-/// settings table, or `None` when it overrides none.
-fn camera_shadow_settings(world: &World) -> Option<Table> {
-    let overrides = acacia_render::engine::current_camera_render_overrides(world)?;
+/// settings table, or `None` when it overrides none, and a message for each
+/// override that has no settings value.
+fn camera_shadow_settings(world: &World) -> (Option<Table>, Vec<String>) {
+    let Some(overrides) = acacia_render::engine::current_camera_render_overrides(world) else {
+        return (None, Vec::new());
+    };
     let mut table = Table::new();
-    for field in settings_schema().fields {
+    let mut refused = Vec::new();
+    for field in &settings_schema().fields {
         let Some(value) = overrides.feature_setting(SHADOW, &field.name) else {
             continue;
         };
         match acacia_render::engine::setting_value_to_binary_value(value) {
             Ok(value) => {
-                table.insert(field.name, value);
+                table.insert(field.name.clone(), value);
             }
-            Err(error) => tracing::warn!("camera shadow override {} skipped: {error}", field.name),
+            Err(error) => refused.push(format!("camera shadow override {} skipped: {error}", field.name)),
         }
     }
-    (!table.is_empty()).then_some(table)
+    ((!table.is_empty()).then_some(table), refused)
 }
 
 /// The shadow configuration of the settings of `layers`, each later
@@ -200,7 +237,7 @@ fn resolve(layers: &[&Table]) -> Result<ShadowConfig, FeatureSettingError> {
     for layer in layers {
         settings.extend(layer.iter().map(|(key, value)| (key.clone(), value.clone())));
     }
-    settings_block(&std::sync::Arc::new(settings_schema()), &settings).and_then(|settings| shadow_config(&settings))
+    settings_block(settings_schema(), &settings).and_then(|settings| shadow_config(&settings))
 }
 
 /// The world's shadow configuration of the settings of `layers`: an atlas

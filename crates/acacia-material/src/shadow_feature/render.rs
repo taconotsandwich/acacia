@@ -281,7 +281,7 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaShadowFeature {
     /// The renderer applies the shadow settings to the world, where every
     /// shadow pass reads them; see `apply_shadow_settings`.
     fn settings_schema(&self) -> SettingSchema {
-        super::settings::settings_schema()
+        SettingSchema::clone(super::settings::settings_schema())
     }
 
     fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
