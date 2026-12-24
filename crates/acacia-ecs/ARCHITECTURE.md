@@ -59,13 +59,13 @@ Package: `acacia-core`. Zone: runtime.
   resource changed as `MutRef` does a row, on its first write. `is_changed`: since the last run.
 - `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems. Systems run on any worker or, through
   `add_schedule_thread_system`, on the schedule thread; `add_exclusive_system` takes the whole world. A declared
-  system with `run_if` is skipped while a condition does not hold, and then sees the changes since its last run.
+  system is skipped while one of its `run_if` conditions, which `or` joins, does not hold, and then sees every
+  change since its last run.
 - `ReadyExecutor`: retained DAG scheduler with `ReadyRoute::Caller` and `ReadyRoute::Worker` lanes
   and reused per-run scratch storage.
 - `FixedTimestep`: fixed step (`DEFAULT_FIXED_DELTA_SECS`), iteration cap,
   accumulator and `in_fixed_update` flag.
-- `NodeGuardHooks`: what `acacia-node` installs: node dimension lookups and
-  the parent edge rule, and `on_set_parent`, run by every `set_parent`.
+- `NodeGuardHooks`: what `acacia-node` installs: dimension lookups, the parent edge rule and `on_set_parent`.
 
 ## Flow
 
@@ -140,7 +140,7 @@ each barrier; otherwise systems run in order on the calling thread.
 - `tests/integration/main.rs` is the single libtest integration binary.
   It covers change detection, phase gating (`insta`), 2D transforms
   (`dimension-2d`), and trybuild clone diagnostics (`component_diagnostics`).
-- `fast.ecs-tests` runs with `dimension-2d` (`NAMED_STEP_PACKAGES`).
+- `fast.ecs-tests` runs with `dimension-2d`.
 - `formal.reachability.{ecs-schedule,ecs-transform-scale,benchmark-workloads}`
   compile the benches; `kani.classification` runs `src/proofs/`.
 

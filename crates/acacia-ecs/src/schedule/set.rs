@@ -43,7 +43,11 @@ impl SystemConfig {
         self
     }
 
-    pub(crate) fn into_boxed_system(self) -> Box<dyn System> {
+    /// The system under its conditions, without its set, for a registration
+    /// that names the set itself, as
+    /// [`Schedule::upsert_boxed_system`](super::Schedule::upsert_boxed_system)
+    /// does.
+    pub fn into_boxed_system(self) -> Box<dyn System> {
         if self.conditions.is_empty() {
             self.system
         } else {
