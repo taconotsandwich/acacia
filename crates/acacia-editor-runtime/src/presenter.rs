@@ -133,7 +133,7 @@ pub(super) fn build_player_app(
     screen: OffscreenScreen,
     adapter: PlayAdapter,
 ) -> Result<PlayerComposition, PlayError> {
-    let packages = project_config::engine_packages(project_root)?;
+    let packages = project_config::engine_packages(project_root, RuntimeRole::Client)?;
     let renderers = presenter.renderers(project_root, &packages)?;
     let graphics = if packages.iter().any(|package| package == "acacia-rendering") {
         presenter.device(project_root, adapter)?

@@ -329,8 +329,8 @@ fn authored_runtime_settings_load_without_the_files_only_authoring_tools_read() 
     let dir = project_with_authoring_only_settings();
     let mut world = world_with_test_settings();
 
-    let files =
-        load_authored_runtime_settings(&mut world, dir.path()).unwrap_or_else(|report| panic!("{}", report.summary()));
+    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| true)
+        .unwrap_or_else(|report| panic!("{}", report.summary()));
 
     let loaded: Vec<_> = files.iter().map(|file| (file.scope, file.key.as_str())).collect();
     assert_eq!(loaded, [(SettingsScope::Project, "test")]);
@@ -339,6 +339,38 @@ fn authored_runtime_settings_load_without_the_files_only_authoring_tools_read() 
     assert_eq!((config.value, config.name.as_str()), (200, "fromfile"));
     // The scan the editor's settings pages read keeps every file.
     assert_eq!(scan_authored_settings_dir(dir.path()).unwrap().len(), 3);
+}
+
+/// A file the game does not read stays out, whether or not a provider owns
+/// it, and the game is not asked about a file only authoring tools read.
+#[test]
+#[cfg(feature = "std")]
+fn authored_runtime_settings_load_without_the_files_the_game_does_not_read() {
+    let dir = project_with_authoring_only_settings();
+    std::fs::write(
+        SettingsScope::Project.file(dir.path(), None, "unowned").unwrap(),
+        "value = 1\n",
+    )
+    .unwrap();
+    let asked = core::cell::RefCell::new(Vec::new());
+    let mut world = world_with_test_settings();
+
+    let files = load_authored_runtime_settings(&mut world, dir.path(), |key| {
+        asked.borrow_mut().push(key.to_owned());
+        key == "test"
+    })
+    .unwrap_or_else(|report| panic!("{}", report.summary()));
+    assert_eq!(files.iter().map(|file| file.key.as_str()).collect::<Vec<_>>(), ["test"]);
+    assert_eq!(world.resource::<TestConfig>().value, 200);
+    let mut asked = asked.into_inner();
+    asked.sort();
+    assert_eq!(asked, ["test", "unowned"]);
+
+    let mut world = world_with_test_settings();
+    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| false)
+        .unwrap_or_else(|report| panic!("{}", report.summary()));
+    assert!(files.is_empty());
+    assert_eq!(world.resource::<TestConfig>().value, 42);
 }
 
 /// The key alone does not make a file authoring-only: persistence settings
@@ -354,7 +386,7 @@ fn authored_runtime_settings_refuse_persistence_settings_outside_the_player_scop
     .unwrap();
     let mut world = world_with_test_settings();
 
-    let report = load_authored_runtime_settings(&mut world, dir.path()).unwrap_err();
+    let report = load_authored_runtime_settings(&mut world, dir.path(), |_| true).unwrap_err();
 
     assert_eq!(
         report.errors(),
@@ -374,7 +406,7 @@ fn authored_runtime_settings_report_a_file_that_does_not_parse() {
     .unwrap();
     let mut world = world_with_test_settings();
 
-    let report = load_authored_runtime_settings(&mut world, dir.path()).unwrap_err();
+    let report = load_authored_runtime_settings(&mut world, dir.path(), |_| true).unwrap_err();
 
     assert_eq!(report.errors().len(), 1);
     assert!(report.summary().contains("broken.acaciadata"), "{}", report.summary());

@@ -1,6 +1,9 @@
 use acacia_app::SettingsScope;
 use acacia_core::SoftwareAdapterPolicy;
-use acacia_engine_packages::{EnginePackageDomain, catalog, engine_package_runs_in_role, package_spec};
+use acacia_engine_packages::{
+    EnginePackageDomain, engine_package_runs_in_role, engine_packages_read_settings, package_spec,
+    settings_provider_packages,
+};
 use acacia_loader::{GraphicsManifest, RendererManifest, RuntimeManifest, StartupWorldPaths};
 use acacia_project::manifest::{PersistenceSection, load_persistence_settings};
 
@@ -192,43 +195,12 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
         .collect()
 }
 
-/// The engine packages whose catalog `settings_providers` list the settings
-/// file stem `key`: the packages whose runtime plugins register its
-/// `SettingsProvider`.
-///
-/// A staged settings file is matched to its provider at boot by file stem; when
-/// a build compiles out every package that declares the provider, the runtime
-/// `SettingsRegistry` has no provider for that stem and the player hard-fails.
-/// So a declared key is staged only when a declaring package is in this
-/// build's role package set (`BuildContext::runtime_includes`); otherwise it is
-/// skipped with a warning. A package whose plugin registers the provider only
-/// outside the server (`not(feature = "server")`) has no
-/// `server_runtime_features` in the catalog, so it is never in a server's set.
-///
-/// Keys no package declares stage unconditionally: the core player and layers
-/// settings whose providers every player registers, plus any key a project's own
-/// native plugin registers (the build cannot know those package names).
-pub(super) fn declaring_packages(key: &str) -> impl Iterator<Item = &'static str> {
-    catalog()
-        .iter()
-        .filter(move |spec| spec.settings_providers.contains(&key))
-        .map(|spec| spec.id)
-}
-
 /// The packages that would register a provider in a product of this build's
 /// role, if enabled. Empty means no player of the role registers it.
 fn provider_owner_packages(ctx: &BuildContext, key: &str) -> Vec<&'static str> {
-    declaring_packages(key)
+    settings_provider_packages(key)
         .filter(|package| engine_package_runs_in_role(package, ctx.role.is_server()))
         .collect()
-}
-
-/// Whether the settings file the target player could not decode is declared by
-/// a package and no declaring package is in this build's role package set.
-/// `false` means the file stages normally.
-fn is_skipped_settings_provider(ctx: &BuildContext, key: &str) -> bool {
-    let mut declaring = declaring_packages(key).peekable();
-    declaring.peek().is_some() && !declaring.any(|package| ctx.runtime_includes(package))
 }
 
 /// One runtime settings file the build stages and lists in `runtime.bin`.
@@ -336,7 +308,7 @@ fn select_project_settings(ctx: &BuildContext) -> Result<ProjectSettingsSelectio
                 continue;
             }
             let file_name = file_name.to_string();
-            if is_skipped_settings_provider(ctx, stem) {
+            if !engine_packages_read_settings(&ctx.runtime_packages, stem) {
                 selection.skipped.push(SkippedSettingsFile {
                     scope,
                     file_name,
