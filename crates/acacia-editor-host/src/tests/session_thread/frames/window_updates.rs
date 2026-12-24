@@ -8,12 +8,17 @@ use crate::session_thread::state::SessionState;
 use crate::test_support::world_view::TestWorldView;
 
 pub(super) fn window_state() -> SessionState {
+    window_state_of(EditorSession::new())
+}
+
+/// A live session thread state over `session`, with a renderer for every view.
+pub(super) fn window_state_of(session: EditorSession) -> SessionState {
     crate::initialize_editor_registry();
     let (_, logs) = acacia_console::LogCollector::channel();
     let renderer = || TestWorldView::new(1, 1);
     SessionState::live(
         EditorServices::new(EditorServiceInputs {
-            session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::new())),
+            session: std::rc::Rc::new(std::cell::RefCell::new(session)),
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             world_views: Some(crate::world_view::WorldViews {

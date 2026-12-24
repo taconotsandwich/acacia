@@ -1,4 +1,4 @@
-use super::window_updates::window_state;
+use super::window_updates::{window_state, window_state_of};
 use super::*;
 
 #[test]
@@ -60,4 +60,52 @@ fn delivering_events_twice_after_one_publish_compares_it_once() {
 
     assert_eq!(told(), 1);
     assert_eq!(EditorSession::snapshot_builds(), builds);
+}
+
+#[test]
+fn a_play_tick_that_changes_nothing_publishes_nothing() {
+    let mut editor = acacia_editor::state::EditorState::default();
+    editor.new_world("assets/worlds/main.acacia");
+    let mut state = window_state_of(EditorSession::from_state(editor));
+    let services = state.services().unwrap().clone();
+    // The services install the play child, so the game of this test replaces it.
+    let backend = acacia_editor::test_play_backend::Backend::default();
+    let steps = std::sync::Arc::clone(&backend.steps);
+    {
+        let mut session = services.session().borrow_mut();
+        session.install_play_backend(backend).unwrap();
+        session.enter_play_mode().unwrap();
+    }
+    let snapshots = services.session().borrow().snapshot_handle();
+    let start = Instant::now();
+    let mut step = |millis| {
+        let published = snapshots.read().snapshot;
+        let _host = state.managed_scope();
+        state.tick_at(&published, start + Duration::from_millis(millis));
+        state.deliver_editor_events();
+    };
+    // The first ticks do what entering Play leaves to do.
+    step(0);
+    step(1);
+    let version = snapshots.version();
+    let builds = EditorSession::snapshot_builds();
+    let stepped = steps.load(std::sync::atomic::Ordering::Acquire);
+
+    step(2);
+
+    assert_eq!(
+        steps.load(std::sync::atomic::Ordering::Acquire),
+        stepped + 1,
+        "the tick stepped the game"
+    );
+    assert_eq!(
+        snapshots.version(),
+        version,
+        "neither the step nor the tick had anything to publish"
+    );
+    assert_eq!(
+        EditorSession::snapshot_builds(),
+        builds + 2,
+        "the step compares one snapshot and the tick's own check another"
+    );
 }

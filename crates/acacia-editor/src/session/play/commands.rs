@@ -95,7 +95,7 @@ impl EditorSession {
         self.show_focused_game(shown);
         self.sync_previews_with_play();
         self.sync_profiler_target_with_play();
-        self.publish_snapshot();
+        self.publish_snapshot_if_changed();
         outcome?;
         Ok(project_console_command(&format!("Stepped {frames} frame(s).")))
     }

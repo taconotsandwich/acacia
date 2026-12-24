@@ -45,6 +45,22 @@ impl EditorSession {
         self.snapshots.publish(snapshot)
     }
 
+    /// Publish the current panel snapshot unless it says what the published
+    /// one already does, and say whether it published. For a step that runs
+    /// on every tick and may change nothing the panels show: readers compare
+    /// a new version with the one before it, so an identical one costs each
+    /// of them a whole comparison. The games are compared first, because a
+    /// step that advanced one moved its frame.
+    pub(in crate::session) fn publish_snapshot_if_changed(&self) -> bool {
+        let snapshot = self.build_snapshot(FileFacts::read(self));
+        let published = self.snapshots.read().snapshot;
+        if snapshot.play_instances == published.play_instances && snapshot == *published {
+            return false;
+        }
+        self.snapshots.publish(snapshot);
+        true
+    }
+
     /// How many panel snapshots sessions have built on this thread, for tests
     /// that check a path builds none.
     #[cfg(any(test, feature = "test-support"))]
