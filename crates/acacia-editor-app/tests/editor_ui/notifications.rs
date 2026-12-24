@@ -212,7 +212,7 @@ fn a_toast_asks_for_the_frame_it_dismisses_itself_on() {
         });
     run_until_idle(&mut app);
     let remaining = demand
-        .time_until_timed_frame()
+        .time_until_timed_update()
         .expect("the frame the toast is dismissed on is asked for");
     assert!(
         remaining <= AUTO_DISMISS && remaining > AUTO_DISMISS / 2,
@@ -229,13 +229,15 @@ fn a_timer_a_slow_frame_outlasts_waits_for_its_time() {
     fn ask_for_a_frame_almost_at_once(world: &mut acacia_ecs::World) {
         world
             .resource::<acacia_app::FrameDemand>()
-            .request_frame_after(std::time::Duration::from_nanos(1));
+            .request_update_after(std::time::Duration::from_nanos(1));
     }
     let (mut app, thread, _entity) = fixture();
     app.add_exclusive_system(acacia_ecs::Phase::Update, ask_for_a_frame_almost_at_once);
     run_until_idle(&mut app);
     assert_eq!(
-        app.world.resource::<acacia_app::FrameDemand>().time_until_timed_frame(),
+        app.world
+            .resource::<acacia_app::FrameDemand>()
+            .time_until_timed_update(),
         Some(std::time::Duration::ZERO),
         "the timer is still there, and already due"
     );

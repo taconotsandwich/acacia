@@ -230,7 +230,7 @@ fn asks_for_a_frame(world: &mut World, demand: &acacia_app::FrameDemand) -> bool
     ui_text_shaping_system(world);
     ui_semantics_system(world);
     let asked = demand.take_work();
-    assert_eq!(asked.update, asked.render, "a frame is an update and what shows it");
+    assert!(!asked.render, "the update draws the windows it changes");
     asked.update
 }
 

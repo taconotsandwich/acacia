@@ -26,13 +26,14 @@ mod surface_work;
 mod web;
 mod windows;
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::{Deref, DerefMut};
+#[cfg(target_arch = "wasm32")]
+use std::rc::Rc;
 use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
-#[cfg(target_arch = "wasm32")]
-use std::{cell::Cell, rc::Rc};
 
 #[cfg(any(not(target_os = "ios"), test))]
 use acacia_app::AppExit;
@@ -219,6 +220,8 @@ struct AcaciaApp {
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface>,
     surface_work: BTreeMap<AcaciaWindowId, SurfaceWork>,
+    /// Whether the platform reported something the next update reads.
+    event_reported: Cell<bool>,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     event_proxy: EventLoopProxy<AcaciaEvent>,
     input_queue: SharedInputQueue,

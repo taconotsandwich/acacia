@@ -1,5 +1,5 @@
 use acacia_ui_mount::dom::Document;
-use acacia_ui_mount::engine::request_frame_after;
+use acacia_ui_mount::engine::request_update_after;
 
 /// The frame the shell asks for right after the one it runs, and why.
 ///
@@ -15,7 +15,7 @@ pub struct FollowUp {
 impl FollowUp {
     /// Ask for the next frame at once, for `why`.
     pub fn request(&mut self, doc: &Document<'_>, why: &'static str) {
-        request_frame_after(doc, std::time::Duration::ZERO);
+        request_update_after(doc, std::time::Duration::ZERO);
         if !self.reasons.contains(&why) {
             self.reasons.push(why);
         }

@@ -266,7 +266,7 @@ fn closing_the_last_focused_window_loses_application_focus() {
 }
 
 #[test]
-fn a_lifecycle_report_records_the_change_and_asks_for_a_frame() {
+fn a_lifecycle_report_records_the_change_and_asks_for_an_update() {
     let mut world = World::new();
     world.insert_resource(FrameDemand::default());
     let mut cursor = ApplicationSignalCursor::new();

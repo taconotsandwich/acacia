@@ -63,7 +63,7 @@ fn frame(
         Some(0)
     } else {
         demand
-            .time_until_timed_frame()
+            .time_until_timed_update()
             .map(|wait| (wait.as_secs_f64() * 1000.0).round() as u64)
     };
     let caret = canvas(world, entity).geometry_cache.get(input).is_some_and(|geometry| {

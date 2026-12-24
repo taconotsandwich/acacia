@@ -100,7 +100,7 @@ pub fn ui_input_system(world: &mut World) {
     if answers.iter().any(|answer| answer.hover_stale)
         && let Some(demand) = world.get_resource::<acacia_app::FrameDemand>()
     {
-        demand.request_frame();
+        demand.request_update();
     }
 
     let active_windows: Vec<WindowId> = order.iter().map(|(window, _)| *window).collect();
@@ -314,7 +314,7 @@ fn request_tooltip_frame(world: &World, time: Option<&acacia_app::Time>) {
         return;
     };
     if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
-        demand.request_frame_after(wait);
+        demand.request_update_after(wait);
     }
 }
 

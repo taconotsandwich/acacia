@@ -307,7 +307,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     assert!(
         app.world
             .resource::<acacia_app::FrameDemand>()
-            .time_until_timed_frame()
+            .time_until_timed_update()
             .is_some(),
         "the panel asks for the frame that moves it"
     );

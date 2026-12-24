@@ -170,7 +170,7 @@ fn a_hovered_submenu_opens_after_its_delay_and_swaps_with_its_sibling() {
     assert!(!is_open(&app, entity, "menu-recent"), "not before the delay");
     assert!(
         demand
-            .time_until_timed_frame()
+            .time_until_timed_update()
             .is_some_and(|left| left <= std::time::Duration::from_millis(500)),
         "the frame the submenu opens on is asked for"
     );

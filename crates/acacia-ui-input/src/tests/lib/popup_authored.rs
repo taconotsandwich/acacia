@@ -74,7 +74,7 @@ crate::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new
 
         wait(&mut world, 0.0, [180.0, 90.0]);
         assert_eq!(
-            demand.time_until_timed_frame(),
+            demand.time_until_timed_update(),
             None,
             "a pointer resting on no anchor waits for nothing"
         );
@@ -82,7 +82,7 @@ crate::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new
         wait(&mut world, 0.0, [20.0, 10.0]);
         wait(&mut world, 0.1, [20.0, 10.0]);
         let remaining = demand
-            .time_until_timed_frame()
+            .time_until_timed_update()
             .expect("the frame the tooltip opens on is asked for");
         assert!(
             remaining > std::time::Duration::from_millis(300)

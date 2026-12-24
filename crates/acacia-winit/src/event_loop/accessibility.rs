@@ -49,6 +49,6 @@ impl AcaciaApp {
             AccessKitWindowEvent::AccessibilityDeactivated => return,
         }
         // The next frame sends the tree or carries out the action.
-        self.request_frame();
+        self.request_event_update();
     }
 }

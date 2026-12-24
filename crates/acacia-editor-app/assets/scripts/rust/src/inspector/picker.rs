@@ -12,7 +12,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UICollectionKey, UIEvent, UIPropertyId};
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
-use acacia_ui_mount::engine::request_frame_after;
+use acacia_ui_mount::engine::request_update_after;
 
 use crate::{
     actions,
@@ -370,13 +370,13 @@ pub(super) fn publish(
 ) {
     let Some(picker) = picker else {
         if icons.clear() {
-            request_frame_after(doc, std::time::Duration::ZERO);
+            request_update_after(doc, std::time::Duration::ZERO);
         }
         return;
     };
     if picker.is_combo() {
         if icons.clear() {
-            request_frame_after(doc, std::time::Duration::ZERO);
+            request_update_after(doc, std::time::Duration::ZERO);
         }
         let rows = picker
             .combo_options()
@@ -453,7 +453,7 @@ pub(super) fn publish(
             refresh,
         );
     } else if icons.clear() {
-        request_frame_after(doc, std::time::Duration::ZERO);
+        request_update_after(doc, std::time::Duration::ZERO);
     }
 }
 

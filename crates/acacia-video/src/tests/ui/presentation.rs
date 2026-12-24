@@ -138,6 +138,39 @@ fn the_poster_shows_until_the_picture_does() {
     );
 }
 
+/// The UI hears nothing of new pixels in a picture it already shows, so a host
+/// that draws on demand learns of them from the presenter: once per picture,
+/// and not at all while one is held.
+#[test]
+fn a_new_picture_asks_for_the_window_that_shows_it_once() {
+    use acacia_app::{FrameDemand, FrameRenderMode, FrameUpdateMode};
+    let video = RemoveOnDrop(write_temp_video("window-demand"));
+    let markup = format!("<div><Video id=\"clip\" src=\"{}\"/></div>", video.0.to_string_lossy());
+    let (mut world, entity) = world_with_video(&markup);
+    world.insert_resource(FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand));
+    let asked_for = |world: &World| -> Vec<u64> {
+        world.resource::<FrameDemand>().take_window_renders().into_iter().collect()
+    };
+    let revision = |world: &World| {
+        let state = world.resource::<VideoState>();
+        let session = state.sessions.values().next()?;
+        session.presented().map(|presented| presented.revision)
+    };
+
+    update_until(&mut world, |world| revision(world).is_some());
+    let first = revision(&world);
+    assert_eq!(asked_for(&world), [acacia_window::WindowId::PRIMARY.0]);
+
+    acacia_ui_mount::ui_extension_system(&mut world);
+    assert_eq!(revision(&world), first, "nothing moved the picture on");
+    assert!(asked_for(&world).is_empty());
+
+    let duration = world.resource::<VideoState>().sessions.values().next().expect("session").duration();
+    control(&mut world, entity, |surface| surface.seek(duration * 0.5));
+    update_until(&mut world, |world| revision(world) != first);
+    assert_eq!(asked_for(&world), [acacia_window::WindowId::PRIMARY.0]);
+}
+
 /// A source that will not open is the one moment the author may want a
 /// different still, so it takes `error-poster` where there is one.
 #[test]

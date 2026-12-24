@@ -323,3 +323,34 @@ fn a_frame_that_acquires_normally_draws_once() {
     assert_eq!(select_work(IDLE, &mut windows), None);
     assert!(!windows.values().any(SurfaceWork::runnable));
 }
+
+#[test]
+fn a_window_asked_for_alone_is_the_only_one_drawn() {
+    let [first, second] = [WindowId(0), WindowId(1)];
+    let mut windows = windows(&[first, second]);
+    let runnable = |windows: &BTreeMap<WindowId, SurfaceWork>| -> Vec<WindowId> {
+        windows
+            .iter()
+            .filter(|(_, work)| work.runnable())
+            .map(|(id, _)| *id)
+            .collect()
+    };
+
+    request_windows(&[second.0].into(), false, &mut windows);
+    assert_eq!(runnable(&windows), [second]);
+    windows.get_mut(&second).unwrap().presented();
+    assert_eq!(runnable(&windows), []);
+
+    request_windows(&[7].into(), true, &mut windows);
+    assert_eq!(runnable(&windows), [], "the window asked for has gone");
+}
+
+#[test]
+fn a_scene_is_drawn_with_every_window_when_one_is_asked_for() {
+    let [first, second] = [WindowId(0), WindowId(1)];
+    let mut windows = windows(&[first, second]);
+
+    request_windows(&[second.0].into(), true, &mut windows);
+
+    assert!(windows.values().all(SurfaceWork::runnable));
+}

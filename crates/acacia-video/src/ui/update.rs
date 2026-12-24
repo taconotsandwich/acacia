@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use acacia_app::Time;
+use acacia_app::{FrameDemand, Time};
 use acacia_loader::AssetServer;
 use acacia_ui_mount::UIExtensionFrame;
 
@@ -364,6 +364,11 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
     #[cfg(feature = "audio")]
     if let Some(audio) = audio {
         world.insert_resource(audio);
+    }
+    if let Some(demand) = world.get_resource::<FrameDemand>() {
+        for window in scratch.take_renewed_windows(&state) {
+            demand.request_window_render(window.0);
+        }
     }
     world.insert_resource(server);
     world.insert_resource(state);

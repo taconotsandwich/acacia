@@ -142,6 +142,24 @@ pub(super) fn refresh_content_readiness(
     }
 }
 
+/// Ask for each window of `asked`, the numbers of windows whose content
+/// changed. A number whose window has gone asks for nothing.
+///
+/// Cameras draw on the first window of a frame, so a world that `draws_scene`
+/// draws its windows together: one left out would hand its scene to another.
+pub(super) fn request_windows(
+    asked: &std::collections::BTreeSet<u64>,
+    draws_scene: bool,
+    windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,
+) {
+    let together = draws_scene && windows.keys().any(|id| asked.contains(&id.0));
+    for (id, state) in windows {
+        if together || asked.contains(&id.0) {
+            state.request();
+        }
+    }
+}
+
 pub(super) fn select_work(
     mut work: acacia_app::FrameWork,
     windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,

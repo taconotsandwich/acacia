@@ -108,8 +108,8 @@ pub fn ui_motion_frame_system(world: &mut World) {
         return;
     };
     match due {
-        _ if moving => demand.request_frame(),
-        Some(wait) => demand.request_frame_after(Duration::from_secs_f64(wait)),
+        _ if moving => demand.request_update(),
+        Some(wait) => demand.request_update_after(Duration::from_secs_f64(wait)),
         None => {}
     }
 }

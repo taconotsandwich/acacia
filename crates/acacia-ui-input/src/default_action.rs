@@ -114,7 +114,7 @@ pub fn ui_event_dispatch_system(world: &mut World) {
     if drain_with_count(world, None).1 > 0
         && let Some(demand) = world.get_resource::<acacia_app::FrameDemand>()
     {
-        demand.request_frame();
+        demand.request_update();
     }
 }
 

@@ -18,7 +18,7 @@ use acacia_ui_input::test_support::step_ui_input;
 use acacia_ui_input::ui_event_dispatch_system;
 use acacia_ui_mount::engine::{
     document_from_world, document_generation, document_window, element_focus_within, element_layout_rect,
-    element_number, element_scroll_extent, request_frame_after, set_element_number, show_modal_at, show_popover_at,
+    element_number, element_scroll_extent, request_update_after, set_element_number, show_modal_at, show_popover_at,
 };
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::systems::UIFrameContext;

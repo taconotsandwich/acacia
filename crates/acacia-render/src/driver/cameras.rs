@@ -75,6 +75,12 @@ pub(crate) fn plan(world: &World) -> Vec<FrameCamera> {
     frame
 }
 
+/// Whether a frame of `world` draws more than the default output: a camera
+/// renders, or a custom pipeline draws what it likes.
+pub fn draws_scene(world: &World) -> bool {
+    world.resources().contains::<RenderPipelineHost>() || plan(world).iter().any(|camera| camera.render.is_some())
+}
+
 /// Plan the frame's cameras, then run every frame preparer for their
 /// outputs.
 pub(crate) fn prepare_frame(world: &mut World) -> Result<Vec<FrameCamera>, Box<dyn std::error::Error + Send + Sync>> {

@@ -126,7 +126,7 @@ pub struct UIDrawEntryId {
     pub view_index: u32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct UICanvasDrawEntry {
     pub entity: acacia_core::Entity,
     pub target_window: acacia_window::WindowId,

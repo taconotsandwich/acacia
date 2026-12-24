@@ -278,7 +278,7 @@ fn on_demand_frame_demand_tracks_running_ui_tracks_and_stops_when_settled() {
         demand.take_work();
         h.world_mut().insert_resource(demand.clone());
         h.step(dt);
-        demand.take_work().render
+        demand.take_work().update
     };
     assert!(ask(&mut h, 0.25), "waiting out delay still asks");
     assert!(ask(&mut h, 0.75), "running asks");

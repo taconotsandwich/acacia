@@ -38,7 +38,7 @@ impl AcaciaApp {
                 && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
                 && menus.finish_context(window, request, Ok(Some(command)))
             {
-                self.request_frame();
+                self.request_event_update();
             }
             return;
         }
@@ -50,7 +50,7 @@ impl AcaciaApp {
             && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
             && menus.activate(window, &command, text_focused)
         {
-            self.request_frame();
+            self.request_event_update();
         }
     }
 }

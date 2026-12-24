@@ -5,7 +5,7 @@ use acacia_core::Entity;
 use acacia_editor::state::AssetEntry;
 use acacia_ui_api::UICollectionKey;
 use acacia_ui_mount::dom::Document;
-use acacia_ui_mount::engine::request_frame_after;
+use acacia_ui_mount::engine::request_update_after;
 
 use crate::thumbnails::{self, ThumbnailTarget};
 
@@ -55,7 +55,7 @@ impl IconImages {
         let changed = self.assets != next;
         self.assets = next;
         if changed || (refresh && !self.assets.is_empty()) {
-            request_frame_after(doc, Duration::ZERO);
+            request_update_after(doc, Duration::ZERO);
         }
     }
 

@@ -12,7 +12,7 @@ use acacia_editor_ui::{
 use acacia_ui_api::{UIActionModifiers, UIEvent, UIPointerButton};
 use acacia_ui_mount::{
     dom::{Document, UICollectionRows},
-    engine::request_frame_after,
+    engine::request_update_after,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, Windows};
 
@@ -311,7 +311,7 @@ impl ShellPanel for GameUI {
         bridge: &UIDesignerBridge,
     ) {
         if self.needs_world_sync {
-            request_frame_after(doc, std::time::Duration::ZERO);
+            request_update_after(doc, std::time::Duration::ZERO);
             self.needs_world_sync = false;
         }
         let can_design = bridge.request.active && visible;

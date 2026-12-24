@@ -26,7 +26,7 @@ mod output;
 mod pipeline_frame;
 mod warmup;
 pub(crate) use cameras::FrameCamera;
-pub use cameras::KindCameras;
+pub use cameras::{KindCameras, draws_scene};
 pub use output::RenderOutputDescriptor;
 pub use pipeline_frame::{
     AcaciaRenderPipeline, AcaciaRenderPipelineFrame, RenderPipelineCallback, RenderPipelineDiagnostics,

@@ -142,6 +142,11 @@ impl UIElementImages {
         self.shown.is_empty()
     }
 
+    /// The canvas of every element that shows an image.
+    pub fn canvases(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.shown.keys().map(|&(canvas, _)| canvas)
+    }
+
     /// The image `element` of `canvas` was handed, while it still shows it.
     pub fn image(&self, canvas: Entity, element: Entity) -> Option<UIElementImage> {
         self.shown.get(&(canvas, element)).map(|shown| shown.image)

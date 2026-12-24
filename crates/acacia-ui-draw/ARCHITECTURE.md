@@ -110,7 +110,8 @@ Package: `acacia-ui`. Zone: runtime.
     compositor carries and the batch count of `UIDrawList`; and no
     element it walked carries `PAINT_DIRTY` or `SEMANTICS_DIRTY`.
     Whatever else reaches the picture marks an element. The draw list
-    is one structure, so one canvas that changed repaints them all.
+    is one structure, so one canvas that changed repaints them all, but
+    `changed_windows` asks the same of each canvas and names its window.
 
 ## Dependencies
 
@@ -145,5 +146,5 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- `ui_paint_system`, added in the `PreRender` phase by
-  `crates/acacia-ui/src/plugin.rs`.
+- `ui_paint_system` in `PreRender` and `changed_windows` at the end of
+  `LateUpdate`, both run by `crates/acacia-ui/src/plugin.rs`.

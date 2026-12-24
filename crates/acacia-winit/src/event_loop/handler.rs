@@ -469,7 +469,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
 
             WindowEvent::ThemeChanged(theme) => {
                 self.update_window_state(id, |state| state.theme = from_winit_theme(theme));
-                self.request_frame();
+                self.request_event_update();
             }
 
             WindowEvent::RedrawRequested => {
@@ -511,7 +511,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 .lock()
                 .expect("input queue lock poisoned")
                 .push_control(event);
-            self.request_frame();
+            self.request_event_update();
         }
     }
 

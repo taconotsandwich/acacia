@@ -71,8 +71,7 @@ event loop or window.
 1. Window commands an update queues are applied after that frame
    presents: a size or fullscreen change never lands between layout and
    render, and a focused field gets text capture in the same frame.
-2. The input provider is added, never set, so the gamepad provider
-   `acacia-input` registered survives.
+2. The input provider is added, never set, so `acacia-input`'s gamepad provider survives.
 3. Only the focused window with text input enabled captures text; raw
    mouse motion goes only to the focused window holding its cursor.
    The backend attaches key-produced text to its key press, including
@@ -82,8 +81,9 @@ event loop or window.
    the primary window exits the loop and a secondary is removed.
 5. A secondary window stays hidden until its first content frame is
    presented, and `WindowPreparation` can defer that frame.
-6. Render demand survives until the window renders. A failed acquire is
-   retried once after recovery, then dropped until more work arrives.
+6. A platform event asks for an update, which asks for the windows it changed. A world whose cameras
+   draw has all its windows drawn, the scene going to a frame's first. Render demand survives until
+   the window renders. A failed acquire is retried once after recovery, then dropped until more work.
 7. A cursor grab falls back from `Locked` to `Confined` to `None` when
    the platform refuses one.
 8. A native window opens at its descriptor's size in physical pixels. A
