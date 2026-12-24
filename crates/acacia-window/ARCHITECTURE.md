@@ -33,7 +33,7 @@ Package: `acacia-window`. Zone: runtime.
 | `accessibility` | `WindowAccessibility`: trees (including text runs, text selection, dialog modality and table cell slots and spans) producers publish, the updates and action requests a backend takes |
 | `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus (`WindowContextMenuError`) and the actions they activate |
 | `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`, `WindowFileDialogError`) |
-| `close`, `preparation` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows |
+| `close`, `preparation`, `system_preferences` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows; `SystemPreferences`, the reader's system-wide text scale and reduced motion as the backend reads them (`None`: not reported) |
 | `coordinates` | `WindowState::point_to`, a point from one window into another |
 | `player` | The window a project's `PlayerSettings` describe: `player_window_descriptor`; `apply_player_settings`, which every host calls once the settings are loaded, so a game reads the same window whether or not one opens for it; `reset_player_cursor`; `record_primary_pointer` |
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
