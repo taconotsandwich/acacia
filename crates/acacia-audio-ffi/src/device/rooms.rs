@@ -198,8 +198,8 @@ fn set_value<T: acacia_ecs::Component, V: Clone + Send + Sync + 'static>(
             }
             script_commands::overlay_record_value(e, key, value.clone());
             script_commands::push_world_command(move |world| {
-                if let Some(comp) = world.get_component_mut::<T>(e) {
-                    apply(comp, value);
+                if let Some(mut comp) = world.get_component_mut::<T>(e) {
+                    apply(&mut comp, value);
                 }
             });
             StatusCode::Ok
@@ -210,8 +210,8 @@ fn set_value<T: acacia_ecs::Component, V: Clone + Send + Sync + 'static>(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            if let Some(comp) = world.get_component_mut::<T>(e) {
-                apply(comp, value);
+            if let Some(mut comp) = world.get_component_mut::<T>(e) {
+                apply(&mut comp, value);
                 StatusCode::Ok
             } else {
                 set_last_error(&format!("entity does not have {comp_name} component"));

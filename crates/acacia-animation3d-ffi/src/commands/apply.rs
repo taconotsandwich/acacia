@@ -107,9 +107,9 @@ fn with_animator(
     f: impl FnOnce(&mut acacia_animation3d::components::Animator3D),
 ) {
     if world.is_alive(entity)
-        && let Some(animator) = world.get_component_mut(entity)
+        && let Some(mut animator) = world.get_component_mut(entity)
     {
-        f(animator);
+        f(&mut animator);
     }
 }
 

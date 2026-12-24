@@ -187,7 +187,7 @@ pub(crate) fn configure_diagnostics(world: &mut World, entity: Entity, candidate
         return StatusCode::ComponentNotFound;
     }
     if let Some(count) = candidates {
-        if let Some(debug) = world.get_component_mut::<AnimatorDebug3D>(entity) {
+        if let Some(mut debug) = world.get_component_mut::<AnimatorDebug3D>(entity) {
             debug.candidate_count = count;
         } else {
             let mut debug = AnimatorDebug3D::default();

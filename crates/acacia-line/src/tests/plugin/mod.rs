@@ -52,7 +52,7 @@ fn plugin_clears_stale_line_draws_when_ribbon_becomes_empty() {
     app.update();
     assert_eq!(app.world.resource::<LineDrawLists>().transparent.len(), 1);
 
-    let line = app.world.get_component_mut::<LineRenderer>(entity).unwrap();
+    let mut line = app.world.get_component_mut::<LineRenderer>(entity).unwrap();
     line.set_point_count(0);
 
     app.update();
@@ -83,7 +83,7 @@ fn plugin_builds_and_collects_trail_ribbon() {
     app.world.add_component(entity, WorldTransform3D::default());
 
     app.update();
-    let global = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    let mut global = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
     *global = acacia_ecs::engine::world_transform_3d(Vec3::X, global.rotation(), global.scale());
     app.update();
 

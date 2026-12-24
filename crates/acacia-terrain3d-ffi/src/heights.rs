@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_terrain3d_write_heights(
                 set_last_error("terrain write_heights reload raced a concurrent loader");
                 return StatusCode::InternalError;
             }
-            if let Some(tile_mut) = world.get_component_mut::<TerrainTile>(child) {
+            if let Some(mut tile_mut) = world.get_component_mut::<TerrainTile>(child) {
                 tile_mut.mark_dirty(region);
             }
             StatusCode::Ok

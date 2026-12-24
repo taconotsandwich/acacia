@@ -149,7 +149,7 @@ fn a_heeled_mass_overridden_raft_rights_itself() {
     let body = raft(&mut app, 1000.0, Vec3::ZERO);
     let heel = Quat::from_rotation_z(0.2);
     app.world.get_mut::<Transform3D>(body).unwrap().set_local_rotation(heel);
-    let wt = app.world.get_mut::<WorldTransform3D>(body).unwrap();
+    let mut wt = app.world.get_mut::<WorldTransform3D>(body).unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(wt.position(), heel, wt.scale());
 
     run(&mut app, 600);

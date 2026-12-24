@@ -217,14 +217,14 @@ impl Scene {
     }
 
     fn edit(&mut self, edits: &[(IVec2, TileCell2D)]) {
-        let tilemap = self.app.world.get_component_mut::<Tilemap2D>(self.tilemap).unwrap();
+        let mut tilemap = self.app.world.get_component_mut::<Tilemap2D>(self.tilemap).unwrap();
         for &(cell, value) in edits {
             tilemap.set_tile(cell, value).unwrap();
         }
     }
 
     fn render(&mut self, camera: Vec2) -> Vec<u8> {
-        let wt = self
+        let mut wt = self
             .app
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)

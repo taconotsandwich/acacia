@@ -153,7 +153,7 @@ fn complete_entity(
         .filter(|name| !failed.contains_key(name))
         .collect::<Vec<_>>();
     if !added.is_empty() {
-        let fields = world
+        let mut fields = world
             .get_component_mut::<PendingScriptFields>(entity)
             .expect("the entity's pending scripts were just read");
         for name in added {

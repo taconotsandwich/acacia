@@ -2,6 +2,8 @@ use super::*;
 use crate::column::{ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedColumn};
 use crate::component::Component;
 use crate::query::ActivityPolicy;
+use crate::query::fetch::RowMark;
+use crate::query::mark_on_write::MutRef;
 
 /// Error returned by dynamic component insertion and removal on [`World`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -431,11 +433,12 @@ impl World {
     }
 
     /// Visit every typed component under `policy` (skipping a disabled `T`
-    /// under `Active`) mutably and mark each visited row changed.
+    /// under `Active`) for writing. A row is marked changed on the visitor's
+    /// first write to it.
     pub fn for_each_component_mut<T: Component>(
         &mut self,
         policy: impl Into<ActivityPolicy>,
-        mut f: impl FnMut(Entity, &mut T),
+        mut f: impl FnMut(Entity, MutRef<'_, T>),
     ) {
         let policy = policy.into();
         let change = self.change_clock.next();
@@ -454,9 +457,12 @@ impl World {
                 .downcast_mut::<TypedColumn<T>>()
                 .expect("typed component id resolved to a non-typed column")
                 .as_mut_slice();
+            let trackers = &*trackers;
             for (row, entity) in rows {
-                trackers.mark_changed(row, change);
-                f(entity, &mut values[row]);
+                f(
+                    entity,
+                    MutRef::new(&mut values[row], RowMark::new(trackers, row, change)),
+                );
             }
         }
     }

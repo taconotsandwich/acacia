@@ -40,7 +40,7 @@ fn spawn_mesh(world: &mut World, transform: WorldTransform3D) -> Entity {
 }
 
 fn move_to(world: &mut World, entity: Entity, position: Vec3) {
-    let global = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    let mut global = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
     *global = acacia_ecs::engine::world_transform_3d(position, global.rotation(), global.scale());
 }
 

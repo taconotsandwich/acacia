@@ -117,9 +117,9 @@ where
         script_commands::overlay_record_value(entity, overlay_key, current);
         script_commands::push_world_command(move |world| {
             if world.is_alive(entity)
-                && let Some(component) = world.get_component_mut::<C>(entity)
+                && let Some(mut component) = world.get_component_mut::<C>(entity)
             {
-                apply(component, validated);
+                apply(&mut component, validated);
             }
         });
         return StatusCode::Ok;
@@ -138,10 +138,10 @@ where
                 Err(error) => return report_check_error(&error, map_error),
             }
         };
-        let Some(component) = world.get_component_mut::<C>(entity) else {
+        let Some(mut component) = world.get_component_mut::<C>(entity) else {
             return missing_component(missing);
         };
-        apply(component, validated);
+        apply(&mut component, validated);
         StatusCode::Ok
     })
     .unwrap_or_else(no_world)

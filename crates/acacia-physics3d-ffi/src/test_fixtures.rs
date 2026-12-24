@@ -55,8 +55,8 @@ pub extern "C" fn acacia_physics3d_test_world_attach_joint(entity: FfiEntity) ->
 pub extern "C" fn acacia_physics3d_test_world_break_joint(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         in_test_world(|world| match world.get_component_mut::<Joint3D>(Entity::from(entity)) {
-            Some(joint) => {
-                break_joint(joint);
+            Some(mut joint) => {
+                break_joint(&mut joint);
                 StatusCode::Ok
             }
             None => {

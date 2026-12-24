@@ -133,7 +133,7 @@ pub(crate) fn settle_with_motion(
         )
     };
     for entity in collect_pre_order(world, state.root()) {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.container = boxes.get(&entity).copied();
         }
     }

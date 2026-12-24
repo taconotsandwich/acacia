@@ -766,7 +766,7 @@ impl MountedUIInstance {
         self.semantics = self.derive_semantics(world);
         self.presentation_revision += 1;
         for entity in collect_pre_order(world, self.root) {
-            if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
                 layout.dirty.remove(DirtyFlags::SEMANTICS_DIRTY);
             }
         }

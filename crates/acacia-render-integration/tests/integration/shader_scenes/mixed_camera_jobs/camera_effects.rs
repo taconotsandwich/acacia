@@ -26,13 +26,14 @@ const HALF_COLUMNS: [[u32; 4]; 2] = [[2, 15, 16, 29], [34, 47, 48, 61]];
 /// Look at z = 0 from z = 2 through a 60 degree view of `aspect`, which a
 /// lens on the default 24 mm sensor frames at a focal length of 20.8 mm.
 fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
-    let view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+    let mut view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
     view.set_projection_type(ProjectionType::Perspective { aspect });
+    let lens = view.lens();
     view.set_lens(CameraLens {
         field_of_view: FRAC_PI_3,
         near_clip: 0.1,
         far_clip: 1000.0,
-        ..view.lens()
+        ..lens
     });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = at_z2();
 }
@@ -92,7 +93,7 @@ fn set_lens(app: &mut App, camera3d: Entity, dof_enabled: bool, focus_distance: 
             app.world.add_component(camera3d, overrides);
         }
     }
-    let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+    let mut camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
     let mut lens = camera.lens();
     lens.aperture = 1.0;
     lens.focus_distance = focus_distance;
@@ -310,7 +311,7 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     add_depth_of_field(&mut app, 0.3);
     set_lens(&mut app, camera3d, true, 0.03);
     let mut heights = |blade_rotation: f32| {
-        let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        let mut camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         let mut lens = camera.lens();
         lens.blade_count = 3;
         lens.blade_rotation = blade_rotation;

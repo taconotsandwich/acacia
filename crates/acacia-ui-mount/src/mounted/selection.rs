@@ -49,7 +49,7 @@ impl MountedUIInstance {
                 });
             }
         }
-        if let Some(control) = world.get_component_mut::<UIControlState>(entity) {
+        if let Some(mut control) = world.get_component_mut::<UIControlState>(entity) {
             control.selection = selection;
         }
         self.structural_readers.selection_changed(entity);

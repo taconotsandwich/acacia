@@ -4,9 +4,9 @@ use super::Animation2dCommand;
 
 fn with_animator(world: &mut acacia_ecs::World, entity: acacia_core::Entity, f: impl FnOnce(&mut Animator2D)) {
     if world.is_alive(entity)
-        && let Some(animator) = world.get_component_mut::<Animator2D>(entity)
+        && let Some(mut animator) = world.get_component_mut::<Animator2D>(entity)
     {
-        f(animator);
+        f(&mut animator);
     }
 }
 

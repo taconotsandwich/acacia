@@ -73,7 +73,7 @@ fn spatial_update_sends_component_runtime_properties() {
     app.update();
     assert!(rx.try_recv().is_err(), "an unchanged source must not emit an update");
 
-    let wt = app
+    let mut wt = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .expect("source transform");

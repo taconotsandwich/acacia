@@ -571,17 +571,8 @@ fn compose_children<S: TransformSpace>(
 }
 
 fn write_if_changed<S: TransformSpace>(world: &mut World, ids: Ids, entity: Entity, global: S::Global) -> bool {
-    let existing = world
-        .get_component_by_id::<S::Global>(entity, ids.global)
-        .map(|existing| *existing == global);
-    match existing {
-        Some(true) => false,
-        Some(false) => {
-            *world
-                .get_component_mut_by_id::<S::Global>(entity, ids.global)
-                .expect("world transform was read above") = global;
-            true
-        }
+    match world.get_component_mut_by_id::<S::Global>(entity, ids.global) {
+        Some(mut existing) => existing.write_if_changed(global),
         None => {
             world.add_component(entity, global);
             true

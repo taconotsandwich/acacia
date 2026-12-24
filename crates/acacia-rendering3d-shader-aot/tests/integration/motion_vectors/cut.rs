@@ -57,7 +57,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
     ];
     render_probed(&mut app, &target, gpu);
     for &entity in &moving {
-        let wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
     }
     app.world
@@ -81,7 +81,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
         assert_eq!(cut[at + 2], 0, "cut view must not inherit explicit object motion");
     }
     for &entity in &moving {
-        let wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
     }
     let (_, ordinary) = render_probed(&mut app, &target, gpu);

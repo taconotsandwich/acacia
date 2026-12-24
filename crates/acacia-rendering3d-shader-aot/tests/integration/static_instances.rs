@@ -143,7 +143,7 @@ fn lit_static_batch_draws_every_instance() {
     };
     let mut scene = Scene::new(&gpu);
     scene.app.add_resource(crate::uniform_sky::uniform_sky(&gpu, 0.03));
-    let camera = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
+    let mut camera = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
     let mut exposure = camera.exposure();
     exposure.ev100 = -4.0;
     camera.set_exposure(exposure);
@@ -251,7 +251,7 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
 
 impl Scene {
     fn pbr(&mut self, path: i64, extended: bool) {
-        let camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
+        let mut camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
         let mut exposure = camera.exposure();
         exposure.ev100 = -4.0;
         camera.set_exposure(exposure);
@@ -351,13 +351,14 @@ fn static_batch_casts_a_shadow() {
     };
     let mut scene = Scene::new(&gpu);
     scene.path(2);
-    let view = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
+    let mut view = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
     view.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    let lens = view.lens();
     view.set_lens(CameraLens {
         field_of_view: 2.0 * 0.5_f32.atan(),
         near_clip: 0.1,
         far_clip: 20.0,
-        ..view.lens()
+        ..lens
     });
     *scene
         .app

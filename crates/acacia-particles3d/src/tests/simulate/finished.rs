@@ -12,7 +12,7 @@ fn spawn_finishing_emitter_3d(
     action: ParticleFinishedAction,
 ) -> Entity {
     let entity = spawn_emitter_3d(world, effect_id, Vec3::ZERO);
-    let emitter = world
+    let mut emitter = world
         .get_component_mut::<CpuParticleSystem3D>(entity)
         .expect("emitter component");
     emitter.stop_with(acacia_vfx::ParticleStopBehavior::StopEmittingAndClear);

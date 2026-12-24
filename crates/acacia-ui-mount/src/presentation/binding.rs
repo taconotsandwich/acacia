@@ -298,7 +298,7 @@ fn commit(world: &mut World, state: &mut MountedUIInstance, slot: u32, value: UI
             .is_some_and(|current| current.as_ref() != Some(&value))
     });
     if differs
-        && let Some(bindings) = world.get_component_mut::<UICanvasBindings>(state.canvas)
+        && let Some(mut bindings) = world.get_component_mut::<UICanvasBindings>(state.canvas)
         && let Some(entry) = bindings.values.get_mut(slot as usize)
     {
         *entry = Some(value.clone());

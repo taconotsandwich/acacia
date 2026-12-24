@@ -332,7 +332,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     if let Some(canvas) = canvas {
-        let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
+        let mut component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let revision = component.document_id().id() == asset;
         component.set_document_id(handle.clone());
         if revision {

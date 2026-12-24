@@ -14,7 +14,7 @@ fn a_camera3d_clears_its_viewport_after_a_camera_that_drew_the_rest() {
     let (mut app, target, camera3d) = bare_mixed_app(&gpu, false);
     // The right half, clearing red, after a camera clearing the window green.
     {
-        let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        let mut camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         camera.set_priority(1);
         camera.set_viewport(CameraViewport {
             x: 0.5,

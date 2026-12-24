@@ -101,7 +101,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
         for &(body, _, global) in &plan.bodies {
             if let Some(global) = global {
                 let parent = parent_global(world, body);
-                let local = world.get_component_mut::<Transform3D>(body).unwrap();
+                let mut local = world.get_component_mut::<Transform3D>(body).unwrap();
                 local.set_local_position(parent.inverse().transform_point3(global.position()));
                 local.set_local_rotation(BoneTransform::from_mat4(&parent).rotation.inverse() * global.rotation());
             }
@@ -233,7 +233,7 @@ fn reanchor(world: &mut World, plan: &ControlPlan) {
     let global =
         acacia_ecs::engine::world_transform_3d(global.position() + plan.shift, global.rotation(), global.scale());
     let parent = parent_global(world, entity);
-    if let Some(local) = world.get_component_mut::<Transform3D>(entity) {
+    if let Some(mut local) = world.get_component_mut::<Transform3D>(entity) {
         local.set_local_position(parent.inverse().transform_point3(global.position()));
     }
     world.insert(entity, global);

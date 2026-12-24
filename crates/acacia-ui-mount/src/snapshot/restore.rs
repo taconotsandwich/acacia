@@ -134,7 +134,7 @@ fn populate(
         if !seen_opacity.insert(node) {
             return Err(invalid("duplicate compositor opacity"));
         }
-        if let Some(style) = world.get_component_mut::<UIComputedStyle>(node) {
+        if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node) {
             style.compositor_opacity = Some(opacity);
         }
     }
@@ -180,7 +180,7 @@ fn restore_collections(
         crate::presentation::collection::validate(world, state, *id, records)
             .map_err(|error| invalid(format!("invalid snapshot collection: {error:?}")))?;
         state.write_collection_records(*id, records.clone());
-        if let Some(ecs_collections) = world.get_component_mut::<UICanvasCollections>(state.canvas) {
+        if let Some(mut ecs_collections) = world.get_component_mut::<UICanvasCollections>(state.canvas) {
             ecs_collections.set_records(*id, records.clone());
         }
     }
@@ -299,7 +299,7 @@ fn apply_node(world: &mut World, state: &mut MountedUIInstance, snapshot: &Node)
     if !world.is_alive(entity) {
         return Err(invalid("snapshot node is not live"));
     }
-    if let Some(el) = world.get_component_mut::<UIElement>(entity) {
+    if let Some(mut el) = world.get_component_mut::<UIElement>(entity) {
         el.values.clone_from(&snapshot.values);
         el.removed.clone_from(&snapshot.removed);
         el.text.clone_from(&snapshot.text);
@@ -311,17 +311,17 @@ fn apply_node(world: &mut World, state: &mut MountedUIInstance, snapshot: &Node)
             .collect();
         el.custom_states.sort_unstable();
         el.table_sort = snapshot.table_sort;
-    } else if let Some(text) = world.get_component_mut::<UIText>(entity) {
+    } else if let Some(mut text) = world.get_component_mut::<UIText>(entity) {
         text.runtime.clone_from(&snapshot.text);
     }
-    if let Some(control) = world.get_component_mut::<UIControlState>(entity) {
+    if let Some(mut control) = world.get_component_mut::<UIControlState>(entity) {
         control.selection.clone_from(&snapshot.selection);
         control.select.active.clone_from(&snapshot.active);
         control.select.prefix.clone_from(&snapshot.prefix);
         control.select.typed_at = snapshot.typed_at;
         control.pseudo_state = crate::PseudoState::from_bits(snapshot.pseudo_state).expect("validated pseudo state");
     }
-    if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+    if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
         layout.scroll_offset = snapshot.scroll_offset;
         layout.mark(DirtyFlags::all());
     }
@@ -442,7 +442,7 @@ fn restore_fields(world: &mut World, state: &mut MountedUIInstance, fields: &[Fi
                 TextFieldOp::Compose(Some(&composition)),
             );
         }
-        if let Some(control) = world.get_component_mut::<UIControlState>(node) {
+        if let Some(mut control) = world.get_component_mut::<UIControlState>(node) {
             control.text_field = Some(restored);
         }
     }

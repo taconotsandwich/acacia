@@ -133,7 +133,7 @@ fn audio_listener_set<T: AudioListenerFields>(entity: FfiEntity, field: Field, v
             }
             script_commands::overlay_record_value(e, T::KEYS[field as usize], value);
             script_commands::push_world_command(move |world| {
-                if let Some(listener) = world.get_component_mut::<T>(e) {
+                if let Some(mut listener) = world.get_component_mut::<T>(e) {
                     listener.set_field(field, value);
                 }
             });
@@ -141,7 +141,7 @@ fn audio_listener_set<T: AudioListenerFields>(entity: FfiEntity, field: Field, v
         })
     } else {
         with_world_mut(|world| {
-            if let Some(listener) = world.get_component_mut::<T>(e) {
+            if let Some(mut listener) = world.get_component_mut::<T>(e) {
                 listener.set_field(field, value);
                 StatusCode::Ok
             } else {
@@ -201,7 +201,7 @@ fn audio_listener_set_zone_layers<T: AudioListenerFields>(entity: FfiEntity, lay
             }
             script_commands::overlay_record_value(e, T::ZONE_LAYERS_KEY, layers);
             script_commands::push_world_command(move |world| {
-                if let Some(listener) = world.get_component_mut::<T>(e) {
+                if let Some(mut listener) = world.get_component_mut::<T>(e) {
                     listener.set_zone_layers(layers);
                 }
             });
@@ -213,7 +213,7 @@ fn audio_listener_set_zone_layers<T: AudioListenerFields>(entity: FfiEntity, lay
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            if let Some(listener) = world.get_component_mut::<T>(e) {
+            if let Some(mut listener) = world.get_component_mut::<T>(e) {
                 listener.set_zone_layers(layers);
                 StatusCode::Ok
             } else {

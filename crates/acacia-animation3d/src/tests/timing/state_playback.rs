@@ -116,7 +116,7 @@ fn channel_scene() -> (App, Entity) {
     (app, entity)
 }
 
-fn animator(app: &mut App, entity: Entity) -> &mut Animator3D {
+fn animator(app: &mut App, entity: Entity) -> acacia_ecs::MutRef<'_, Animator3D> {
     app.world.get_component_mut::<Animator3D>(entity).unwrap()
 }
 
@@ -240,12 +240,12 @@ fn a_state_play_or_seek_with_invalid_input_queues_nothing() {
     let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
     let state = tagged_state();
-    let animator = animator(&mut app, entity);
+    let mut animator = animator(&mut app, entity);
     let queued = |animator: &Animator3D| {
         let channel = &animator.graph_instance.runtime.playback_channels[&TAGGED.channel];
         (channel.commands.len(), channel.seek.is_some())
     };
-    let before = queued(animator);
+    let before = queued(&animator);
     for seconds in [f32::NAN, f32::INFINITY, -0.25] {
         let fade = AnimationFade {
             seconds,
@@ -278,7 +278,7 @@ fn a_state_play_or_seek_with_invalid_input_queues_nothing() {
         None
     );
     assert!(!animator.seek_state(&state, f32::NAN, AnimationSeekEvents::Silent));
-    assert_eq!(queued(animator), before);
+    assert_eq!(queued(&animator), before);
     assert_eq!(before, (0, false));
 }
 

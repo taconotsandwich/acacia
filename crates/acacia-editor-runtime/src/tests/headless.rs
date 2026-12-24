@@ -62,7 +62,7 @@ fn holds_what_opens<Device: Resource>(world: &World, _open: fn() -> Option<Devic
 fn sink(world: &mut World) {
     let nodes: Vec<_> = world.entities().collect();
     for node in nodes {
-        if let Some(transform) = world.get_component_mut::<Transform3D>(node) {
+        if let Some(mut transform) = world.get_component_mut::<Transform3D>(node) {
             let position = transform.local_position();
             transform.set_local_position(position - glam::Vec3::Y);
         }

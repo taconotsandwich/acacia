@@ -95,7 +95,7 @@ fn test_animation_evaluate_rebinds_graph_to_new_clip_without_carrying_state() {
     }
 
     {
-        let animator = app.world.get_mut::<Animator3D>(entity).unwrap();
+        let mut animator = app.world.get_mut::<Animator3D>(entity).unwrap();
         animator.set_graph_handle(graph_b_handle);
         animator.reset_graph_state();
     }

@@ -113,8 +113,8 @@ pub unsafe extern "C" fn acacia_shadow_caster_set(entity: FfiEntity, verts: *con
                 return StatusCode::EntityDead;
             }
             match world.get_component_mut::<ShadowCaster>(e) {
-                Some(sc) => {
-                    apply_set_shadow_caster_shape(sc, new_shape.clone());
+                Some(mut sc) => {
+                    apply_set_shadow_caster_shape(&mut sc, new_shape.clone());
                     StatusCode::Ok
                 }
                 None => {
@@ -157,8 +157,8 @@ pub extern "C" fn acacia_shadow_caster_clear(entity: FfiEntity) -> StatusCode {
                 return StatusCode::EntityDead;
             }
             match world.get_component_mut::<ShadowCaster>(e) {
-                Some(sc) => {
-                    apply_set_shadow_caster_shape(sc, Vec::new());
+                Some(mut sc) => {
+                    apply_set_shadow_caster_shape(&mut sc, Vec::new());
                     StatusCode::Ok
                 }
                 None => {

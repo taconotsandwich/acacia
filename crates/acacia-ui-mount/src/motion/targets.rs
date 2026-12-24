@@ -88,7 +88,7 @@ pub(super) fn restore_cascaded_longhand(
         )
     };
     let changed = {
-        let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) else {
+        let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) else {
             return;
         };
         let changed = row.changed(&style.computed, &resolved);

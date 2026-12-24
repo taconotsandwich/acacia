@@ -57,7 +57,7 @@ fn start_morph_target_load(world: &mut World, entity: acacia_core::Entity, morph
         })
     });
     if let Some(handle) = replacement
-        && let Some(morph_ref) = world.get_component_mut::<MorphTargetRef>(entity)
+        && let Some(mut morph_ref) = world.get_component_mut::<MorphTargetRef>(entity)
     {
         morph_ref.morphs = handle;
     }
@@ -173,7 +173,7 @@ fn require_known_blend_shape(world: &mut World, entity: acacia_core::Entity, nam
 /// refills that component every frame for any entity it drives, so a weight
 /// written there would never reach the renderer.
 fn write_scripted_weight(world: &mut World, entity: acacia_core::Entity, name: &str, weight: f32) {
-    if let Some(weights) = world.get_component_mut::<ScriptedMorphWeights>(entity) {
+    if let Some(mut weights) = world.get_component_mut::<ScriptedMorphWeights>(entity) {
         weights.set_weight(name, weight);
     } else {
         let mut weights = ScriptedMorphWeights::default();
@@ -292,7 +292,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(entity:
             if let Err(status) = require_blend_shape_entity(world, e) {
                 return status;
             }
-            if let Some(weights) = world.get_component_mut::<ScriptedMorphWeights>(e) {
+            if let Some(mut weights) = world.get_component_mut::<ScriptedMorphWeights>(e) {
                 weights.weights.clear();
             }
             StatusCode::Ok

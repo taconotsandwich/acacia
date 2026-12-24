@@ -190,7 +190,7 @@ fn test_world() -> acacia_ecs::World {
 }
 
 fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, script_name: &str) {
-    if let Some(pending) = world.get_component_mut::<acacia_script_fields::PendingScriptFields>(entity) {
+    if let Some(mut pending) = world.get_component_mut::<acacia_script_fields::PendingScriptFields>(entity) {
         pending.insert_authored_fields(
             script_name.to_owned(),
             acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),

@@ -52,11 +52,11 @@ Package: `acacia-core`. Zone: runtime.
   the type; `MapEntities` visits the entities a copy redirects.
 - `WorldAccess`: the capability systems receive to project their declared
   access without holding the world exclusively.
-- `Query`: rows matching a `WorldQuery` and filter under a
-  `QueryPolicy`. `ActiveQuery` uses `Active` (rows active in the
-  hierarchy, disabled components counted absent); `AllQuery` uses
-  `IncludeInactive` and yields each row's `Activity`. A `&mut T` term and a
-  `ComponentViewMut` lookup yield `MutRef`, which marks its row changed on its first write.
+- `Query`: rows matching a `WorldQuery` and filter under a `QueryPolicy`. `ActiveQuery` uses `Active`
+  (rows active in the hierarchy, disabled components counted absent); `AllQuery` uses `IncludeInactive`
+  and yields each row's `Activity`. A `&mut T` term and every typed mutable lookup (`get_component_mut`,
+  a view, `for_each_component_mut`) yield `MutRef`: the row is marked changed on its first write, or
+  when `into_inner` hands out the plain reference.
 - `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems.
   Systems run on any worker or, through `add_schedule_thread_system`, on
   the schedule thread; `add_exclusive_system` takes the whole world.

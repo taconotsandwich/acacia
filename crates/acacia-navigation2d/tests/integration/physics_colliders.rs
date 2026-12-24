@@ -275,7 +275,7 @@ fn auto_bake_tracks_collider_changes_and_removal() {
             .nav_mesh_generation(NavAgentTypeId(0)),
         generation
     );
-    let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
     *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(8.0), wt.rotation(), wt.scale());
     tick(&mut app);
     assert!(contains(&app, Vec2::ZERO));

@@ -131,7 +131,7 @@ fn plugin_streams_around_multiple_explicit_sources() {
     let mut app = make_app();
     spawn_terrain(&mut app, UVec2::new(3, 1), 100.0);
     let terrain_entity = find_terrain_entity(&app);
-    let terrain = app.world.get_component_mut::<Terrain3D>(terrain_entity).unwrap();
+    let mut terrain = app.world.get_component_mut::<Terrain3D>(terrain_entity).unwrap();
     terrain.streaming_config.load_distance = 25.0;
     terrain.streaming_config.hysteresis_margin = 10.0;
 

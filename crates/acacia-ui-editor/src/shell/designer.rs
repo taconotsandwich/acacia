@@ -192,7 +192,7 @@ fn sync_designer_canvas(world: &mut World) {
         && world.is_alive(canvas)
     {
         if mount.reference_resolution != request.reference_resolution
-            && let Some(ui_canvas) = world.get_component_mut::<UICanvas>(canvas)
+            && let Some(mut ui_canvas) = world.get_component_mut::<UICanvas>(canvas)
         {
             ui_canvas.set_reference_resolution(request.reference_resolution);
             mount.reference_resolution = request.reference_resolution;
@@ -284,7 +284,7 @@ fn present_preview_document(
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     if let Some(canvas) = existing {
-        let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
+        let mut component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let switched = component.document_id().id() != asset;
         component.set_document_id(handle.clone());
         component.set_reference_resolution(reference_resolution);

@@ -485,7 +485,7 @@ fn resolve_dirty_styles(
         };
 
         let (old_style, was_styled) = {
-            let entry = world
+            let mut entry = world
                 .get_component_mut::<UIComputedStyle>(idx)
                 .expect("live style target");
             let old_style = entry.computed.clone();
@@ -527,7 +527,7 @@ fn resolve_dirty_styles(
         structure::restyle_inherited_inputs(world, idx, &old_style, &computed);
         clipping_changed |= old_style.overflow() != computed.overflow();
         {
-            let entry = world
+            let mut entry = world
                 .get_component_mut::<UIComputedStyle>(idx)
                 .expect("live style target");
             entry.cascaded_overflow = OverflowAxes {
@@ -570,7 +570,7 @@ fn resolve_dirty_styles(
                 placeholder_color: placeholder_fragment_color(view, state, idx, media, placeholder_authored),
             }
         };
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(idx) {
             layout.dirty.remove(DirtyFlags::STYLE_DIRTY);
             layout.mark(DirtyFlags::from(damage));
             if old_fixed_cb != new_fixed_cb || DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
@@ -585,7 +585,7 @@ fn resolve_dirty_styles(
         for PartStyles { slot, rest, active } in parts {
             let changed = world
                 .get_component_mut::<UIPartStyles>(idx)
-                .is_some_and(|parts| parts.reconcile(slot, rest, active));
+                .is_some_and(|mut parts| parts.reconcile(slot, rest, active));
             if changed {
                 state.mark_local(world, idx, DirtyFlags::PAINT_DIRTY);
                 if slot == PseudoElement::DetailsContent && is_details {
@@ -607,7 +607,7 @@ fn resolve_dirty_styles(
         }
 
         let mut fragment_dirty = false;
-        if let Some(entry) = world.get_component_mut::<UIComputedStyle>(idx) {
+        if let Some(mut entry) = world.get_component_mut::<UIComputedStyle>(idx) {
             entry.structural_matches = structural;
             if entry.selection_style != selection_style {
                 entry.selection_style = selection_style;

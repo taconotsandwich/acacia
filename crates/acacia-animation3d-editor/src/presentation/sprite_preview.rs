@@ -152,7 +152,7 @@ impl Player {
             owner: self.owner,
             replacement: SpriteReplacement::Interrupt,
         };
-        acacia_animation2d::engine::animator_play_owned(self.run.animator_mut(), clip, options);
+        acacia_animation2d::engine::animator_play_owned(&mut self.run.animator_mut(), clip, options);
     }
 
     /// Play the clip `view` shows if it changed, from where this one had got to. A
@@ -208,7 +208,7 @@ impl Player {
         if !running {
             self.start(clip);
         }
-        let animator = self.run.animator_mut();
+        let mut animator = self.run.animator_mut();
         animator.seek(time);
         animator.resume();
         self.run.step(0.0);
@@ -225,8 +225,9 @@ impl Player {
 
     /// End what plays, holding the frame it reached. Its result reads `Cancelled`.
     pub(crate) fn interrupt(&mut self) {
-        let animator = self.run.animator_mut();
-        animator.stop_playback(animator.current_playback());
+        let mut animator = self.run.animator_mut();
+        let playing = animator.current_playback();
+        animator.stop_playback(playing);
         self.run.step(0.0);
     }
 
@@ -240,9 +241,9 @@ impl Player {
         if self.problem.is_some() {
             return;
         }
-        let animator = self.run.animator_mut();
+        let mut animator = self.run.animator_mut();
         animator.pause();
-        let time = acacia_animation2d::engine::animator_animation(animator)
+        let time = acacia_animation2d::engine::animator_animation(&animator)
             .get()
             .map(|clip| traversal_time(&clip, position));
         if let Some(time) = time {

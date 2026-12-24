@@ -133,7 +133,7 @@ fn ffi_coordinates_follow_the_cell_size_and_global_transform() {
 
         // A zero scale has no inverse, so no world point names a cell.
         with_world_mut(|w| {
-            let global = w
+            let mut global = w
                 .get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
                 .expect("transform present");
             *global =

@@ -101,7 +101,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
             }
             let document = ui_document_handle(world, ffi.document_id);
             match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
-                Some(canvas) => {
+                Some(mut canvas) => {
                     canvas.set_document_id(document);
                     canvas.set_mode(mode);
                     canvas.set_scale_mode(scale_mode);
@@ -307,7 +307,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_clock(
                 return StatusCode::EntityDead;
             }
             match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
-                Some(canvas) => {
+                Some(mut canvas) => {
                     canvas.set_clock(clock);
                     StatusCode::Ok
                 }

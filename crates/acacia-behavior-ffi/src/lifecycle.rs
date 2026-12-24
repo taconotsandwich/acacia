@@ -39,7 +39,7 @@ pub unsafe extern "C" fn acacia_behavior_create(
         let instance = BehaviorInstance::new(owner, BehaviorVm::new(graph));
         let result = with_bound_world_mut(|world| {
             validate_live_owner(world, owner)?;
-            if let Some(set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) {
+            if let Some(mut set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) {
                 return Ok(set.insert(instance));
             }
             if world
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_behavior_destroy(
             validate_live_owner(world, owner)?;
             let id = BehaviorInstanceId::from_bits(handle);
             let remove_component = {
-                let Some(set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) else {
+                let Some(mut set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) else {
                     return Err(invalid_handle("behavior instance handle is stale"));
                 };
                 let Some(instance) = set.get(id) else {

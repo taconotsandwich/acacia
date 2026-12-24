@@ -17,7 +17,7 @@ impl MountedUIInstance {
             self.inline_layout.invalidate_inputs(entity);
             self.placements.invalidate(entity);
         }
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.mark(flags);
         }
         if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
@@ -29,7 +29,7 @@ impl MountedUIInstance {
                 {
                     break;
                 }
-                if let Some(layout) = world.get_component_mut::<UILayoutState>(parent) {
+                if let Some(mut layout) = world.get_component_mut::<UILayoutState>(parent) {
                     layout.mark(DirtyFlags::LAYOUT_DIRTY);
                 }
                 current = ui_parent(world, self.root, parent);
@@ -38,7 +38,7 @@ impl MountedUIInstance {
         if flags.intersects(DirtyFlags::STYLE_DIRTY) {
             let tooltip = world.get::<UIElement>(entity).and_then(|el| el.tooltip_node);
             if let Some(hint) = tooltip
-                && let Some(layout) = world.get_component_mut::<UILayoutState>(hint)
+                && let Some(mut layout) = world.get_component_mut::<UILayoutState>(hint)
             {
                 layout.mark(DirtyFlags::STYLE_DIRTY);
             }
@@ -50,12 +50,12 @@ impl MountedUIInstance {
                 if let Some(children) = world.get::<Children>(child) {
                     self.style_dirty_stack.extend(children.0.iter().copied());
                 }
-                if let Some(layout) = world.get_component_mut::<UILayoutState>(child) {
+                if let Some(mut layout) = world.get_component_mut::<UILayoutState>(child) {
                     layout.mark(DirtyFlags::STYLE_DIRTY);
                 }
                 let hint = world.get::<UIElement>(child).and_then(|el| el.tooltip_node);
                 if let Some(hint) = hint
-                    && let Some(layout) = world.get_component_mut::<UILayoutState>(hint)
+                    && let Some(mut layout) = world.get_component_mut::<UILayoutState>(hint)
                 {
                     layout.mark(DirtyFlags::STYLE_DIRTY);
                 }
@@ -68,7 +68,7 @@ impl MountedUIInstance {
     pub fn mark_all_dirty(&mut self, world: &mut World, flags: DirtyFlags) {
         let nodes = collect_pre_order(world, self.root);
         for entity in nodes {
-            if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
                 layout.mark(flags);
             }
         }
@@ -84,14 +84,14 @@ impl MountedUIInstance {
     /// Mark local flags on a single entity without propagating to ancestors or
     /// descendants.
     pub fn mark_local(&self, world: &mut World, entity: Entity, flags: DirtyFlags) {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.mark(flags);
         }
     }
 
     /// Clear `flags` on a single entity.
     pub fn clear_dirty(&self, world: &mut World, entity: Entity, flags: DirtyFlags) {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.dirty.remove(flags);
         }
     }

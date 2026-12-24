@@ -130,7 +130,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .filter(|&e| app.world.get_component::<MeshRenderer>(e).is_some())
                 .collect();
             assert_eq!(meshes.len(), 1);
-            let transform = app
+            let mut transform = app
                 .world
                 .get_component_mut::<WorldTransform3D>(meshes[0])
                 .unwrap();
@@ -206,7 +206,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .collect();
             assert_eq!(lights.len(), 1);
             let incident = row.incident();
-            let wt = app
+            let mut wt = app
                 .world
                 .get_component_mut::<WorldTransform3D>(lights[0])
                 .unwrap();
@@ -219,17 +219,18 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .filter(|&e| app.world.get_component::<Camera3D>(e).is_some()).collect();
             assert_eq!(cameras.len(), 1);
             if row.fine() {
-                let view = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
+                let mut view = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
                 view.set_projection_type(ProjectionType::Orthographic {
                     left: -0.016,
                     right: 0.016,
                     bottom: -0.016,
                     top: 0.016,
                 });
+                let lens = view.lens();
                 view.set_lens(CameraLens {
                     near_clip: 0.1,
                     far_clip: 10.0,
-                    ..view.lens()
+                    ..lens
                 });
             }
             let view_proj = {

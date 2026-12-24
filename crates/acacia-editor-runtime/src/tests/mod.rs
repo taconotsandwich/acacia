@@ -52,7 +52,7 @@ fn node_world_at(y: f32) -> NodeFile {
     let mut app = RuntimePlayBackend::build_app();
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.assign_id(entity);
-    if let Some(transform) = app.world.get_component_mut::<Transform3D>(entity) {
+    if let Some(mut transform) = app.world.get_component_mut::<Transform3D>(entity) {
         let pos = transform.local_position();
         transform.set_local_position(glam::Vec3::new(pos.x, y, pos.z));
     }

@@ -149,7 +149,7 @@ fn qualify(gpu: &GpuDevice) {
     // Capture keys resolve at the stable origin even after a local view prepared.
     let empty_origin = cloud_render::capture_field(&mut zoned.scene.app.world);
     assert!(empty_origin.is_none());
-    let zone_wt = zoned
+    let mut zone_wt = zoned
         .scene
         .app
         .world
@@ -160,7 +160,7 @@ fn qualify(gpu: &GpuDevice) {
     let origin = cloud_render::capture_field(&mut zoned.scene.app.world).unwrap();
     assert_eq!(origin.key.params.layer[2], 0.5);
     assert_eq!(origin.key.params.offset[3], 1.0);
-    let zone_wt = zoned
+    let mut zone_wt = zoned
         .scene
         .app
         .world
@@ -224,7 +224,7 @@ fn qualify(gpu: &GpuDevice) {
         super::super::capture::read_capture(&zoned.scene.app, gpu),
         clear_capture
     );
-    let zone_wt = zoned
+    let mut zone_wt = zoned
         .scene
         .app
         .world
@@ -274,7 +274,7 @@ fn qualify(gpu: &GpuDevice) {
         error < 0.004,
         "zoned capture must equal authored resolved coverage at unit exposure: {error}"
     );
-    let zone_wt = zoned
+    let mut zone_wt = zoned
         .scene
         .app
         .world

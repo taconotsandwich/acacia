@@ -15,8 +15,8 @@ fn to_skin_influence(ffi: FfiSkinInfluence) -> SkinInfluence {
 
 fn write_skinned_renderer(entity: FfiEntity, update: impl FnOnce(&mut SkinnedMeshRenderer)) -> StatusCode {
     with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
-        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer>(e) {
-            update(renderer);
+        if let Some(mut renderer) = world.get_component_mut::<SkinnedMeshRenderer>(e) {
+            update(&mut renderer);
         } else {
             let mut renderer = SkinnedMeshRenderer::default();
             update(&mut renderer);

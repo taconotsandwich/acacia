@@ -60,7 +60,7 @@ fn speed_hack_rejected_to_baseline() {
     run_validation_once(&mut w, 1.0 / 60.0);
 
     // Teleport: 100m in 1ms. 50 m/s * 0.001s = 0.05 m allowed.
-    if let Some(t) = w.get_component_mut::<Transform3D>(e) {
+    if let Some(mut t) = w.get_component_mut::<Transform3D>(e) {
         t.set_local_position(Vec3::new(100.0, 0.0, 0.0));
     }
     run_validation(&mut w, 0.001, 50.0, 100.0, 1000.0);
@@ -81,7 +81,7 @@ fn health_negative_clamped_to_zero() {
 
     run_validation_once(&mut w, 1.0 / 60.0);
 
-    if let Some(h) = w.get_component_mut::<Health>(e) {
+    if let Some(mut h) = w.get_component_mut::<Health>(e) {
         h.current = -10.0;
     }
     run_validation_once(&mut w, 1.0 / 60.0);

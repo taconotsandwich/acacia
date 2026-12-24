@@ -242,7 +242,7 @@ impl UIExtensionElements<'_> {
             return Ok(false);
         };
         instance.set_dynamic_image_slot(world, node, None);
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) {
             layout.image_placement = None;
         }
         self.sources.unregister(id);

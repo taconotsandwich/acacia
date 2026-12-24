@@ -52,7 +52,7 @@ impl MountedUIInstance {
         let hint = spawn_ui_element(world, el);
         world.insert(hint, UIGeneratedChild);
         world.set_parent(hint, root);
-        if let Some(owner_el) = world.get_component_mut::<UIElement>(owner) {
+        if let Some(mut owner_el) = world.get_component_mut::<UIElement>(owner) {
             owner_el.tooltip_node = Some(hint);
         }
         if world.get::<UILayoutState>(root).is_some_and(|l| l.taffy_node.is_some()) {
@@ -68,7 +68,7 @@ impl MountedUIInstance {
         if unchanged {
             return;
         }
-        if let Some(el) = world.get_component_mut::<UIElement>(hint) {
+        if let Some(mut el) = world.get_component_mut::<UIElement>(hint) {
             el.text = text;
         }
         self.set_hidden_slot(world, hint, hidden);

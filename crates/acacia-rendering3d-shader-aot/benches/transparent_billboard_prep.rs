@@ -141,7 +141,7 @@ fn measure_orbit(
             let angle = (frame as f32 * 0.01).sin() * 0.05;
             let elevation = (frame as f32 * 0.017).sin() * 0.5;
             let roll = (frame as f32 * 0.013).sin() * 0.05;
-            let cam_transform = app
+            let mut cam_transform = app
                 .world
                 .get_component_mut::<WorldTransform3D>(camera)
                 .expect("bench camera");

@@ -87,10 +87,11 @@ fn flat_roots_3d(sample_offset: f32) -> Fixture3D {
         .collect();
     world.propagate_transforms_3d();
     for entity in entities.iter().step_by(5) {
-        let local = world
+        let mut local = world
             .get_component_mut::<Transform3D>(*entity)
             .expect("root local transform");
-        local.set_local_position(local.local_position() + Vec3::Y);
+        let position = local.local_position() + Vec3::Y;
+        local.set_local_position(position);
     }
     Fixture3D {
         world,
@@ -121,16 +122,18 @@ fn scene_root_3d(sample_offset: f32, root_moves: bool) -> Fixture3D {
     }
     world.propagate_transforms_3d();
     for entity in bodies.iter().step_by(5) {
-        let local = world
+        let mut local = world
             .get_component_mut::<Transform3D>(*entity)
             .expect("body local transform");
-        local.set_local_position(local.local_position() + Vec3::Y);
+        let position = local.local_position() + Vec3::Y;
+        local.set_local_position(position);
     }
     if root_moves {
-        let local = world
+        let mut local = world
             .get_component_mut::<Transform3D>(root)
             .expect("root local transform");
-        local.set_local_position(local.local_position() + Vec3::X);
+        let position = local.local_position() + Vec3::X;
+        local.set_local_position(position);
     }
     Fixture3D {
         world,

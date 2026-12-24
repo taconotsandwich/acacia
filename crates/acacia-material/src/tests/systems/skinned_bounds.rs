@@ -75,11 +75,11 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     assert!(slot_center_x(&world) < 60.0);
 
     {
-        let renderer = world.get_component_mut::<SkinnedMeshRenderer>(entity).unwrap();
+        let mut renderer = world.get_component_mut::<SkinnedMeshRenderer>(entity).unwrap();
         renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
         let shift = acacia_render3d::MorphTargetSet::new(std::sync::Arc::new(ShiftTarget));
         acacia_render3d::engine::skinned_mesh_set_morphs(
-            renderer,
+            &mut renderer,
             std::sync::Arc::new(shift),
             vec![acacia_render3d::MorphWeight { target: 0, weight: 1.0 }],
         );

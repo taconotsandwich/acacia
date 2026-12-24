@@ -71,7 +71,7 @@ fn get_mut_via_trait() {
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
 
-    if let Some(h) = world.get_mut::<Health>(e) {
+    if let Some(mut h) = world.get_mut::<Health>(e) {
         h.hp = 25;
     }
 

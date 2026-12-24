@@ -263,7 +263,7 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     // Frame 3: moved transform emits updated position and rotation.
     let moved_pos = glam::Vec3::new(4.0, 5.0, 6.0);
     let moved_rot = glam::Quat::from_rotation_y(1.25);
-    let transform = app
+    let mut transform = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
@@ -351,7 +351,7 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
     );
     assert!(rx.try_recv().is_err());
 
-    let transform = app
+    let mut transform = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform2D>(entity)
         .unwrap();

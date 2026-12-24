@@ -62,7 +62,7 @@ fn mostly_static(bencher: &mut Bencher<'_, acacia_benchmark_support::Instruction
     bencher.iter(|| {
         frame += 1;
         for &entity in entities.iter().skip(frame % MOVING_EVERY).step_by(MOVING_EVERY) {
-            let global = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+            let mut global = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
             let pos = Vec3::new(global.position().x, frame as f32, global.position().z);
             *global = acacia_ecs::engine::world_transform_3d(pos, global.rotation(), global.scale());
         }

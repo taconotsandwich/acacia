@@ -80,20 +80,20 @@ where
     if is_deferred() {
         push_world_command(move |world| {
             if world.is_alive(e)
-                && let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e)
+                && let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(e)
             {
-                let _ = edit(tilemap);
+                let _ = edit(&mut tilemap);
             }
         });
         return StatusCode::Ok;
     }
 
     match with_world_mut(|world| {
-        let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
+        let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
             set_last_error("entity has no Tilemap2D");
             return StatusCode::ComponentNotFound;
         };
-        match edit(tilemap) {
+        match edit(&mut tilemap) {
             Ok(()) => StatusCode::Ok,
             Err(err) => bounds_error_status(err),
         }
@@ -197,7 +197,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, t
             overlay_record_tilemap_tile(e, cell.x, cell.y, tile);
             push_world_command(move |world| {
                 if world.is_alive(e)
-                    && let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e)
+                    && let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(e)
                 {
                     let _ = tilemap.set_tile(cell, tile);
                 }
@@ -207,7 +207,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, t
 
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
-            let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
+            let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
                 set_last_error("entity has no Tilemap2D");
                 return StatusCode::ComponentNotFound;
             };

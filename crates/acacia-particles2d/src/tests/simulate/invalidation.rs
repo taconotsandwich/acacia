@@ -41,7 +41,7 @@ macro_rules! unresolved_transition {
                         .has("scale")
                 );
                 {
-                    let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
+                    let mut emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                     assert_eq!(emitter.set_particles(&particles), 4);
                     emitter.set_effect(AssetRef::new(unavailable));
                     assert_eq!(
@@ -57,7 +57,7 @@ macro_rules! unresolved_transition {
                     .set_effect(AssetRef::new(unavailable));
                 update(&mut world);
                 {
-                    let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
+                    let mut emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                     assert!(!emitter.parameters().has("scale"));
                     emitter.set_max_particles(20);
                     assert_eq!(
@@ -69,7 +69,7 @@ macro_rules! unresolved_transition {
                     emitter.set_effect(AssetRef::new(id));
                 }
                 {
-                    let emitter = world.get_component_mut::<$gpu>(gpu).unwrap();
+                    let mut emitter = world.get_component_mut::<$gpu>(gpu).unwrap();
                     assert_eq!(emitter.parameters().get("scale"), None);
                     assert!(!emitter.parameters().has("scale"));
                     emitter.set_effect(AssetRef::new(id));
@@ -105,7 +105,7 @@ macro_rules! unresolved_transition {
             assert_eq!(handle.state(), AssetState::Loaded);
             update(&mut world);
             {
-                let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
+                let mut emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                 assert_eq!(emitter.set_particles(&particles), 2);
                 assert!(!emitter.parameters().has("scale"));
                 assert_eq!(emitter.parameters().get("next"), Some(Value::from_f32(5.0)));

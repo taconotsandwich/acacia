@@ -139,7 +139,7 @@ impl MountedUIInstance {
     /// Replace `entity`'s interaction flags and notify relational selector
     /// readers.
     pub fn set_pseudo_state(&mut self, world: &mut World, entity: Entity, state: PseudoState) {
-        let Some(control) = world.get_component_mut::<UIControlState>(entity) else {
+        let Some(mut control) = world.get_component_mut::<UIControlState>(entity) else {
             return;
         };
         if control.pseudo_state != state {
@@ -151,7 +151,7 @@ impl MountedUIInstance {
     /// Replace this `<img>`'s resolved vector drawing, dirtying paint and
     /// evicting cached geometry.
     pub fn set_vector_image(&mut self, world: &mut World, entity: Entity, image: Option<VectorImageSource>) {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.vector_image = image.map(Box::new);
             layout.mark(DirtyFlags::PAINT_DIRTY);
         }
@@ -167,7 +167,7 @@ impl MountedUIInstance {
         state: UIStateId,
         enabled: bool,
     ) -> bool {
-        let Some(element) = world.get_component_mut::<UIElement>(entity) else {
+        let Some(mut element) = world.get_component_mut::<UIElement>(entity) else {
             return false;
         };
         let states = &mut element.custom_states;
@@ -209,7 +209,7 @@ impl MountedUIInstance {
     /// Write or clear an element's runtime display text override directly.
     pub fn set_runtime_text_slot(&mut self, world: &mut World, entity: Entity, text: Option<&str>) -> bool {
         let next = text.map(str::to_owned);
-        let Some(element) = world.get_component_mut::<UIElement>(entity) else {
+        let Some(mut element) = world.get_component_mut::<UIElement>(entity) else {
             return false;
         };
         if element.text == next {
@@ -224,7 +224,7 @@ impl MountedUIInstance {
             self.mark_dirty_slot(world, entity, DirtyFlags::STYLE_DIRTY);
         }
         self.mark_dirty_slot(world, entity, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         }
         true
@@ -243,7 +243,7 @@ impl MountedUIInstance {
             let views = UIWorldViews::new(world);
             crate::systems::layout::replaced::is_replaced_node(views.tree(self), entity)
         };
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.image_source = source;
         }
         let is_replaced = {
@@ -302,7 +302,7 @@ impl MountedUIInstance {
             return false;
         }
         let value = sanitized.as_deref().unwrap_or(value);
-        if let Some(element) = world.get_component_mut::<UIElement>(entity) {
+        if let Some(mut element) = world.get_component_mut::<UIElement>(entity) {
             element.removed.retain(|removed| removed != name);
             match element.values.iter_mut().find(|(slot, _)| slot == name) {
                 Some(slot) => slot.1 = value.to_owned(),
@@ -312,7 +312,7 @@ impl MountedUIInstance {
         self.invalidate_attribute(world, entity, name);
         crate::systems::controls::panels::value_changed(world, self, entity, name, was_details_open);
         crate::systems::controls::split::value_changed(world, self, entity, name);
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         }
         if (tag == "progress" && matches!(name, "value" | "max"))
@@ -380,7 +380,7 @@ impl MountedUIInstance {
                 tag == "details" && name == "open" && crate::systems::controls::panels::expanded(tree, entity);
             (select_owner, had_enabled, was_details_open, tag)
         };
-        let Some(element) = world.get_component_mut::<UIElement>(entity) else {
+        let Some(mut element) = world.get_component_mut::<UIElement>(entity) else {
             return false;
         };
         let authored = element.authored_attribute(name).is_some();
@@ -397,7 +397,7 @@ impl MountedUIInstance {
         }
         self.invalidate_attribute(world, entity, name);
         crate::systems::controls::panels::value_changed(world, self, entity, name, was_details_open);
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
             layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         }
         if tag == "progress" && matches!(name, "value" | "max") {
@@ -538,15 +538,15 @@ impl MountedUIInstance {
         let was_empty = current.unwrap_or_default().is_empty();
         let target = slot.text.unwrap_or(element);
         if slot.text.is_some() {
-            if let Some(text) = world.get_component_mut::<UIText>(target) {
+            if let Some(mut text) = world.get_component_mut::<UIText>(target) {
                 text.runtime = Some(value.to_owned());
             }
-        } else if let Some(el) = world.get_component_mut::<UIElement>(target) {
+        } else if let Some(mut el) = world.get_component_mut::<UIElement>(target) {
             el.text = Some(value.to_owned());
         }
         self.text_changed(world, element);
         self.mark_dirty_slot(world, target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(element) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(element) {
             layout.mark(DirtyFlags::PAINT_DIRTY);
         }
         let is_numeric = {
@@ -585,7 +585,7 @@ impl MountedUIInstance {
     /// Add or remove one class on a mounted element, reporting whether it
     /// changed.
     pub fn write_class_slot(&mut self, world: &mut World, element: Entity, class_name: &str, enabled: bool) -> bool {
-        let Some(el) = world.get_component_mut::<UIElement>(element) else {
+        let Some(mut el) = world.get_component_mut::<UIElement>(element) else {
             return false;
         };
         let mut classes = match el.classes.take() {
@@ -625,7 +625,7 @@ impl MountedUIInstance {
             return false;
         }
         let decl_idx = declaration as usize;
-        let Some(el) = world.get_component_mut::<UIElement>(element) else {
+        let Some(mut el) = world.get_component_mut::<UIElement>(element) else {
             return false;
         };
         let changed = if let Some(inline) = el.inline_style.as_mut() {
@@ -649,11 +649,11 @@ impl MountedUIInstance {
         if changed {
             el.style_attribute = std::sync::OnceLock::new();
             self.structural_readers.input_changed(element);
-            if let Some(layout) = world.get_component_mut::<UILayoutState>(element) {
+            if let Some(mut layout) = world.get_component_mut::<UILayoutState>(element) {
                 layout.mark(DirtyFlags::STYLE_DIRTY);
             }
             if let Some(hint) = hint
-                && let Some(layout) = world.get_component_mut::<UILayoutState>(hint)
+                && let Some(mut layout) = world.get_component_mut::<UILayoutState>(hint)
             {
                 layout.mark(DirtyFlags::STYLE_DIRTY);
             }
@@ -663,7 +663,7 @@ impl MountedUIInstance {
 
     /// Write engine-owned inline style declarations after authored ones.
     pub(crate) fn write_engine_style(&mut self, world: &mut World, element: Entity, css: &str) -> bool {
-        let Some(el) = world.get_component_mut::<UIElement>(element) else {
+        let Some(mut el) = world.get_component_mut::<UIElement>(element) else {
             return false;
         };
         let authored = el.authored_inline_style.len();

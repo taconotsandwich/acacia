@@ -12,12 +12,12 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
         .with_roughness(0.8);
     let (mut app, target, camera, _) = world_space_app(gpu, samples, material, NO_EXTRA);
     {
-        let cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+        let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
         cam.set_exposure(exposure);
     }
-    let wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(wt.position().with_y(camera_y), wt.rotation(), wt.scale());
     acacia_render::config::apply_authored_pipeline(
         &mut app.world,

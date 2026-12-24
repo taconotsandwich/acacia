@@ -32,14 +32,14 @@ impl MountedUIInstance {
         let summary = spawn_ui_element(world, el);
         world.insert(summary, UIGeneratedChild);
         world.set_parent(summary, details);
-        if let Some(children) = world.get_component_mut::<Children>(details)
+        if let Some(mut children) = world.get_component_mut::<Children>(details)
             && let Some(pos) = children.0.iter().position(|&c| c == summary)
             && pos != 0
         {
             children.0.remove(pos);
             children.0.insert(0, summary);
         }
-        if let Some(details_el) = world.get_component_mut::<UIElement>(details) {
+        if let Some(mut details_el) = world.get_component_mut::<UIElement>(details) {
             details_el.default_summary = Some(summary);
         }
         if world

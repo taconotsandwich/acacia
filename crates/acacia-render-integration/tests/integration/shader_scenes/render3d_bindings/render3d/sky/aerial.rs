@@ -55,7 +55,7 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                     cameras.push(entity)
                                 });
                             for entity in cameras {
-                                let camera = app.world.get_component_mut::<Camera3D>(entity).unwrap();
+                                let mut camera = app.world.get_component_mut::<Camera3D>(entity).unwrap();
                                 camera.set_clear_mode(if sky {
                                     CameraClearMode::Sky
                                 } else {
@@ -74,11 +74,12 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                     camera.set_exposure(exposure);
                                 }
                                 camera.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+                                let lens = camera.lens();
                                 camera.set_lens(CameraLens {
                                     field_of_view: 1.0,
                                     near_clip: 1.0,
                                     far_clip: 20_000.0,
-                                    ..camera.lens()
+                                    ..lens
                                 });
                             }
                             let mut meshes = Vec::new();
@@ -87,7 +88,7 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                     meshes.push(entity)
                                 });
                             for entity in meshes {
-                                let transform = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+                                let mut transform = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
                                 *transform = acacia_ecs::engine::world_transform_3d(
                                     transform.position().with_z(distance),
                                     transform.rotation(),

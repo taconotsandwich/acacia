@@ -84,9 +84,9 @@ pub fn with_optional_entity_ref<C: Component>(
         };
         deserialize(world, entity, value)?;
         if let Some(target) = target
-            && let Some(component_mut) = world.get_component_mut::<C>(entity)
+            && let Some(mut component_mut) = world.get_component_mut::<C>(entity)
         {
-            set(component_mut, Some(target));
+            set(&mut component_mut, Some(target));
         }
         Ok(())
     });
@@ -172,9 +172,9 @@ pub fn with_entity_ref_list<C: Component>(
             .collect::<Result<Vec<_>, _>>()?;
         deserialize(world, entity, value)?;
         if !targets.is_empty()
-            && let Some(component_mut) = world.get_component_mut::<C>(entity)
+            && let Some(mut component_mut) = world.get_component_mut::<C>(entity)
         {
-            set(component_mut, targets);
+            set(&mut component_mut, targets);
         }
         Ok(())
     });

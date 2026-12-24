@@ -1,5 +1,5 @@
 use super::*;
-use crate::column::{BoxedSource, ComponentSource, TypedSource};
+use crate::column::{BoxedSource, ComponentSource, TypedColumn, TypedSource};
 use crate::query::fetch::RowMark;
 use crate::query::mark_on_write::MutRef;
 
@@ -353,32 +353,38 @@ impl World {
 
     /// Read a component through exclusive access. Unlike `get_component` this
     /// takes no lock, whose atomics wait for all pending stores to reach memory.
-    /// Unlike `get_component_mut` it records no change.
+    /// Unlike `get_component_mut` it cannot write.
     pub fn read_component<T: 'static>(&mut self, entity: Entity) -> Option<&T> {
         let (archetype_id, row) = self.entity_location(entity)?;
         let table = self.archetypes.get_mut(archetype_id);
         table.typed_slice_mut_by_id::<T>(ComponentTypeId::of::<T>())?.get(row)
     }
 
-    /// Get an exclusive reference to a component on an entity.
-    pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
+    /// Get a component on an entity for writing. The row is marked changed on
+    /// its first write.
+    pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<MutRef<'_, T>> {
         self.get_component_mut_by_id(entity, ComponentTypeId::of::<T>())
     }
 
+    /// [`get_component_mut`](Self::get_component_mut) for a caller that holds
+    /// the component's id. The clock stands still when the entity's table does
+    /// not store the component.
     pub(crate) fn get_component_mut_by_id<T: 'static>(
         &mut self,
         entity: Entity,
         type_id: ComponentTypeId,
-    ) -> Option<&mut T> {
+    ) -> Option<MutRef<'_, T>> {
         let (archetype_id, row) = self.entity_location(entity)?;
-        let table = self.archetypes.get_mut(archetype_id);
-        if !table.mark_changed_exclusive(type_id, row, &mut self.change_clock) {
-            return None;
-        }
-        table
-            .typed_slice_mut_by_id::<T>(type_id)
+        let (column, trackers) = self.archetypes.get_mut(archetype_id).column_and_changes_mut(type_id)?;
+        let value = column
+            .get_mut()
+            .as_any_mut()
+            .downcast_mut::<TypedColumn<T>>()
             .expect("typed get resolved to a non-typed component column")
-            .get_mut(row)
+            .as_mut_slice()
+            .get_mut(row)?;
+        let mark = RowMark::new(trackers, row, self.change_clock.next_exclusive());
+        Some(MutRef::new(value, mark))
     }
 
     /// Borrow shared typed slices for `T` across every archetype, enabling

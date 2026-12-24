@@ -93,8 +93,9 @@ pub(super) fn with_instance_mut<T>(
 ) -> Result<T, StatusCode> {
     with_bound_world_mut(|world| {
         validate_live_owner(world, owner)?;
-        let Some(instance) = world
-            .get_component_mut::<BehaviorRuntimeSet>(owner.entity)
+        let mut set = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity);
+        let Some(instance) = set
+            .as_deref_mut()
             .and_then(|set| set.get_mut(BehaviorInstanceId::from_bits(handle)))
         else {
             return Err(invalid_handle("behavior instance handle is stale"));
@@ -107,7 +108,7 @@ pub(super) fn with_instance_mut<T>(
 }
 
 pub(crate) fn remove_owner_instances(world: &mut World, owner: BehaviorOwner) -> ReleasedOwner {
-    let Some(set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) else {
+    let Some(mut set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) else {
         return ReleasedOwner::default();
     };
     let removed = set.remove_owner(owner);

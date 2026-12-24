@@ -63,7 +63,7 @@ fn a_moved_room_reflects_off_where_its_walls_are() {
     let mut app = reflecting_app();
     let entity = spawn_walled(&mut app, room("Hall"), Vec3::ZERO);
     let moved = Vec3::new(1.0, -0.5, 0.5);
-    let wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation(), wt.scale());
     let voice = play_at(&mut app, SOURCE);
     app.run_once();

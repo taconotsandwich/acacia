@@ -36,7 +36,7 @@ macro_rules! with_animator_mut {
                 return StatusCode::EntityDead;
             }
             match world.get_component_mut::<acacia_animation3d::components::Animator3D>(e) {
-                Some($animator) => $body,
+                Some(mut $animator) => $body,
                 None => {
                     set_last_error("entity has no Animator3D");
                     StatusCode::ComponentNotFound

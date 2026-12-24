@@ -114,7 +114,7 @@ pub fn restore(
     }
     let window = state.target_window;
     for (node, offset, delta) in moved {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+        if let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) {
             layout.scroll_offset = offset;
         }
         state.placements.invalidate(node);

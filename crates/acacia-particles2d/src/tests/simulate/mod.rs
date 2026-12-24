@@ -227,7 +227,7 @@ fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
         .unwrap()
         .set_culling_mask(RenderLayerMask::new(1));
     let last = spawn_camera_2d(&mut world, Vec2::new(1000.0, 0.0));
-    let last_camera = world.get_component_mut::<Camera2D>(last).unwrap();
+    let mut last_camera = world.get_component_mut::<Camera2D>(last).unwrap();
     last_camera.set_priority(1);
     last_camera.set_culling_mask(RenderLayerMask::new(2));
     let near_first = spawn_emitter_2d(&mut world, effect_id, Vec2::new(10.0, 0.0));

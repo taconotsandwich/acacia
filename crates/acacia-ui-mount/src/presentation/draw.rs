@@ -124,7 +124,7 @@ pub fn replace_presentation_draw_list(
     }
     super::check::draw_items(&items)?;
     let changed = {
-        let Some(layout) = world.get_component_mut::<UILayoutState>(node) else {
+        let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) else {
             return Err(crate::UIHandleRefusal::Stale.into());
         };
         let current = layout

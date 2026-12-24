@@ -127,17 +127,18 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
         .filter(|&e| app.world.get_component::<Camera3D>(e).is_some())
         .collect();
     assert_eq!(cameras.len(), 1);
-    let camera = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
+    let mut camera = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
     camera.set_projection_type(ProjectionType::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,
         top: 1.0,
     });
+    let lens = camera.lens();
     camera.set_lens(CameraLens {
         near_clip: 0.1,
         far_clip: 10.0,
-        ..camera.lens()
+        ..lens
     });
     let mut exposure = camera.exposure();
     exposure.mode = Some(ExposureMode::Fixed);

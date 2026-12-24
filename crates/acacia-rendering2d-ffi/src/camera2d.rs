@@ -24,7 +24,7 @@ struct SetCamera2D {
 pub(crate) fn register() {
     register_domain_command::<SetCamera2D>(|world, command| {
         if world.is_alive(command.entity)
-            && let Some(camera) = world.get_component_mut::<Camera2D>(command.entity)
+            && let Some(mut camera) = world.get_component_mut::<Camera2D>(command.entity)
         {
             *camera = command.camera;
         }

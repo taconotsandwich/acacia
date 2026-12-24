@@ -419,7 +419,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
         },
     );
     app.run_frame(FrameExecution::UpdateAndRender);
-    let wt = app.world.get_component_mut::<WorldTransform2D>(camera).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform2D>(camera).unwrap();
     *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(32.0, 0.0), wt.rotation(), wt.scale());
     app.run_frame(FrameExecution::RenderOnly);
     let textures = app.world.resource::<TextureStore>();

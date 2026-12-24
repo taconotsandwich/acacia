@@ -724,7 +724,7 @@ impl DirtyZoneRig3D {
         let e = self.entities[self.cursor];
         self.cursor = (self.cursor + 1) % self.entities.len();
         self.sign = -self.sign;
-        let global = self.world.get_component_mut::<WorldTransform3D>(e).unwrap();
+        let mut global = self.world.get_component_mut::<WorldTransform3D>(e).unwrap();
         *global = acacia_ecs::engine::world_transform_3d(
             global.position() + Vec3::X * (0.05 * self.sign),
             global.rotation(),
@@ -766,7 +766,7 @@ impl DirtyZoneRig2D {
         let e = self.entities[self.cursor];
         self.cursor = (self.cursor + 1) % self.entities.len();
         self.sign = -self.sign;
-        let global = self.world.get_component_mut::<WorldTransform2D>(e).unwrap();
+        let mut global = self.world.get_component_mut::<WorldTransform2D>(e).unwrap();
         *global = acacia_ecs::engine::world_transform_2d(
             global.position() + Vec2::X * (0.05 * self.sign),
             global.rotation(),

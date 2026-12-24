@@ -72,7 +72,7 @@ impl InspectionProvider for BehaviorInspectionProvider {
         let target = world
             .lookup_by_id(id)
             .ok_or_else(|| InspectionProviderError::MissingState(format!("no entity {id} in this session")))?;
-        let brains = world
+        let mut brains = world
             .get_component_mut::<BehaviorRuntimeSet>(target)
             .ok_or_else(|| InspectionProviderError::MissingState(format!("entity {id} has no brain")))?;
         let instance = BehaviorInstanceId::from_bits(instance);

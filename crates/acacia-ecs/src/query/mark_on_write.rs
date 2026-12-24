@@ -26,6 +26,15 @@ impl<'q, T> MutRef<'q, T> {
         }
     }
 
+    /// The row's `T` as a plain reference, for as long as this ref could have
+    /// lived. The row is marked changed at this call, whatever the caller
+    /// does afterwards. For handing access out of the world where a `MutRef`
+    /// cannot be returned, such as behind a trait object.
+    pub fn into_inner(mut self) -> &'q mut T {
+        self.mark_changed();
+        self.value
+    }
+
     /// Store `value` when it differs from the row's, and say whether it did.
     /// An equal value leaves the row unchanged.
     pub fn write_if_changed(&mut self, value: T) -> bool

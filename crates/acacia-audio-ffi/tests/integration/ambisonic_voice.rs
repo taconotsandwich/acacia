@@ -167,7 +167,7 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
             );
             if dimension == 3 {
                 scope.with_mut(|world| {
-                    let wt = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+                    let mut wt = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
                     *wt = acacia_ecs::engine::world_transform_3d(wt.position(), rotation * rotation, wt.scale());
                 });
                 let attached_3d = acacia_audio_ffi::ffi_types::FfiAudioPlacement {
@@ -192,7 +192,7 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
                             .tracked_audio_sources
                             .is_empty()
                     );
-                    let wt = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+                    let mut wt = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
                     *wt = acacia_ecs::engine::world_transform_3d(Vec3::NAN, wt.rotation(), wt.scale());
                 });
                 assert_eq!(

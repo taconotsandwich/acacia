@@ -66,7 +66,7 @@ fn editing_a_point_rebuilds_the_mesh_once() {
     );
 
     {
-        let terrain = app.world.get_component_mut::<Terrain2D>(entity).unwrap();
+        let mut terrain = app.world.get_component_mut::<Terrain2D>(entity).unwrap();
         terrain.set_point(2, linear(Vec2::splat(6.0)), style()).unwrap();
     }
     rebuild_terrain_2d_mesh_system(&mut app.world);

@@ -286,7 +286,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         attach_source(&mut scene, entity, Some(id), 0);
         for (masked, z_shift) in [(false, 0.0), (false, 0.75), (true, 0.0)] {
             change_data(&mut scene, entity, usize::from(masked));
-            let global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
+            let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
             let pos = Vec3::new(global.position().x, global.position().y, z_shift);
             *global = acacia_ecs::engine::world_transform_3d(pos, global.rotation(), global.scale());
             let frame = scene.render();
@@ -315,7 +315,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             }
         }
         {
-            let volume = scene.world_mut().get_component_mut::<ProbeVolume>(entity).unwrap();
+            let mut volume = scene.world_mut().get_component_mut::<ProbeVolume>(entity).unwrap();
             volume.set_size(Vec3::new(2.0, 8.0, 8.0));
             volume.set_spacing(8.0);
             volume.set_blend_distance(1.0);
@@ -347,10 +347,10 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             Vec3::new(0.6, 0.7, 1.5),
             "rotated volume uses world normal SH and ignores node scale",
         );
-        let global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
+        let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
         *global = acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 0.0), global.rotation(), global.scale());
         expect_diffuse(&mut scene, sky, "outside transformed box falls back to sky");
-        let global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
+        let mut global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
         *global = acacia_ecs::engine::world_transform_3d(Vec3::new(0.25, 0.0, 0.0), global.rotation(), global.scale());
         scene.set_exposure(2.0);
         let after_exposure = expect_diffuse(
@@ -396,7 +396,7 @@ fn check_cold_arrival(gpu: &GpuDevice, role: &str) {
             19,
         );
         {
-            let source = scene
+            let mut source = scene
                 .world_mut()
                 .get_component_mut::<NodeInstanceSource>(entity)
                 .unwrap();

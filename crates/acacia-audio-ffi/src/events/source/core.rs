@@ -234,7 +234,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             .play(&clip, &resolved)
         {
             Ok(voice_id) => {
-                if let Some(component) = world.get_component_mut::<D::Component>(e) {
+                if let Some(mut component) = world.get_component_mut::<D::Component>(e) {
                     component.settings_mut().instances.push(voice_id);
                 }
                 out_voice_id.write(voice_id.0);
@@ -270,7 +270,7 @@ pub(super) fn audio_source_set_sound<D: AudioSourceFfiDomain>(entity: FfiEntity,
         }
 
         match world.get_component_mut::<D::Component>(e) {
-            Some(component) => {
+            Some(mut component) => {
                 let settings = component.settings_mut();
                 settings.sound_id = Some(sound_id);
                 settings.sound = Some(handle);
@@ -299,7 +299,7 @@ pub(super) fn audio_source_clear_sound<D: AudioSourceFfiDomain>(entity: FfiEntit
         }
 
         match world.get_component_mut::<D::Component>(e) {
-            Some(component) => {
+            Some(mut component) => {
                 let settings = component.settings_mut();
                 settings.sound_id = None;
                 settings.sound = None;
@@ -417,7 +417,7 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(entity: FfiEntity, 
             }
         }
 
-        let Some(component) = world.get_component_mut::<D::Component>(e) else {
+        let Some(mut component) = world.get_component_mut::<D::Component>(e) else {
             set_last_error(&format!("{} disappeared unexpectedly", D::COMPONENT_NAME));
             return StatusCode::InternalError;
         };

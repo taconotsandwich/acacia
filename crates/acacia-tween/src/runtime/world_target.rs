@@ -107,7 +107,7 @@ impl ResolvedTarget {
                     (WorldScale3D, Value::Vec3(v)) => Value::Vec3(v / parent.scale()),
                     _ => return None,
                 })?;
-                let local = world.get_component_mut::<Transform3D>(entity)?;
+                let mut local = world.get_component_mut::<Transform3D>(entity)?;
                 match (property, value) {
                     (WorldPosition3D, Value::Vec3(v)) => local.set_local_position(v),
                     (WorldRotation3D, Value::Quat(v)) => local.set_local_rotation(v),
@@ -133,7 +133,7 @@ impl ResolvedTarget {
                     (WorldScale2D, Value::Vec2(v)) => Value::Vec2(v / parent.scale()),
                     _ => return None,
                 })?;
-                let local = world.get_component_mut::<Transform2D>(entity)?;
+                let mut local = world.get_component_mut::<Transform2D>(entity)?;
                 match (property, value) {
                     (WorldPosition2D, Value::Vec2(v)) => local.set_local_position(v),
                     (WorldRotation2D, Value::Float(v)) => local.set_local_rotation(v as f32),

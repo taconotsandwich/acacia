@@ -248,7 +248,7 @@ fn commit_entity_plan(
                 panic!("reference table disappeared after commit preflight");
             }
         } else if let Some((owner, revision, _)) = references.base {
-            let live = world
+            let mut live = world
                 .get_component_mut::<ScriptReferenceTable>(entity)
                 .expect("reference table disappeared after commit preflight");
             live.commit_staged(owner, revision, references.staged)

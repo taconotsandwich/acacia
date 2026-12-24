@@ -165,7 +165,7 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
 
     // After complete_off_mesh_link the link is cleared.
     {
-        let agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
+        let mut agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent.complete_off_mesh_link();
     }
     let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
@@ -246,11 +246,11 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     // Teleport the agent to the link end and complete the traversal --
     // mirrors what gameplay code would do.
     {
-        let local = app.world.get_component_mut::<Transform3D>(entity).unwrap();
+        let mut local = app.world.get_component_mut::<Transform3D>(entity).unwrap();
         local.set_local_position(Vec3::new(12.0, 0.0, 10.0));
     }
     {
-        let agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
+        let mut agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent.complete_off_mesh_link();
     }
     app.world.propagate_transforms_3d();

@@ -64,7 +64,7 @@ fn discard_context_run(world: &mut World, state: &mut MountedUIInstance, root: E
         state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
     }
     for node in installed.shapes {
-        if let Some(text_state) = world.get_component_mut::<UITextState>(node) {
+        if let Some(mut text_state) = world.get_component_mut::<UITextState>(node) {
             text_state.shaped = None;
             text_state.measure_key = None;
             text_state.atlas_key = None;

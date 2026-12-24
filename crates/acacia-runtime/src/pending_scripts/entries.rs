@@ -97,7 +97,7 @@ pub(super) fn consume_pending_script_records(
         }
         let remove_component = world
             .get_component_mut::<acacia_script_fields::PendingScriptFields>(entity)
-            .is_some_and(|pending| {
+            .is_some_and(|mut pending| {
                 for name in names {
                     pending.remove(name);
                 }

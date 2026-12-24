@@ -394,7 +394,7 @@ fn preflight_targets(world: &mut World, entry: &PreparedEntry) -> PacketResult<C
         Some(
             world
                 .get_component_mut::<ScriptReferenceTable>(entity)
-                .map(std::ptr::from_mut)
+                .map(|mut table| std::ptr::from_mut(&mut *table))
                 .ok_or_else(|| revision_conflict("reference table vanished before COMMIT"))?,
         )
     };

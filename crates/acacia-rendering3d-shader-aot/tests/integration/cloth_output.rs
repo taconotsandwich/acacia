@@ -70,7 +70,7 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
     run_upload_system(&mut world);
     let handle = position_stream(&world, entity).unwrap();
 
-    cloth_particles_mut(world.get_component_mut::<Cloth>(entity).unwrap())[0].position = Vec3::new(1.0, 2.5, 3.0);
+    cloth_particles_mut(&mut world.get_component_mut::<Cloth>(entity).unwrap())[0].position = Vec3::new(1.0, 2.5, 3.0);
     run_sync_system(&mut world);
     world.set_active(entity, false);
     run_upload_system(&mut world);

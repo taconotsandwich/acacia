@@ -43,7 +43,7 @@ impl MountedUIInstance {
         let image = spawn_ui_element(world, el);
         world.insert(image, UIGeneratedChild);
         world.set_parent(image, kbd);
-        if let Some(kbd_el) = world.get_component_mut::<UIElement>(kbd) {
+        if let Some(mut kbd_el) = world.get_component_mut::<UIElement>(kbd) {
             kbd_el.prompt_image = Some(image);
         }
         self.structural_readers.children_changed(kbd);

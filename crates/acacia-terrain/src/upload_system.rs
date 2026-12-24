@@ -227,7 +227,7 @@ fn schedule_upload(
     let (slot, new_slot) = match existing_slot {
         Some(s) => (s, false),
         None => {
-            let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) else {
+            let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) else {
                 return;
             };
             match storage.assign_slot(tile.coord) {
@@ -273,7 +273,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         terrains_with_uploads.insert(job.terrain_entity);
     }
     for terrain_entity in &terrains_with_uploads {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity)
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity)
             && let Err(error) = storage.ensure_hole_mask_buffer(&gpu)
         {
             tracing::warn!(%error, "failed to allocate terrain hole-mask buffer");
@@ -425,12 +425,12 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // Mutate the world (dirty_region clears, released slots) in a
     // second pass so the immutable borrows above are dropped first.
     for (terrain_entity, coord) in failed_new_slots {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
             storage.release_slot(coord);
         }
     }
     for (terrain_entity, coord) in plan.releases.drain(..) {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
             storage.release_slot(coord);
         }
     }
@@ -438,7 +438,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // can skip the upload when nothing changed (camera stationary
     // and `target_mip` unchanged).
     for (terrain_entity, slot, mip) in mip_writes {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
             storage.mark_heightmap_mip_uploaded(slot, mip);
         }
     }
@@ -446,7 +446,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // so the next tick skips the redundant `write_texture` and the
     // render feature can flip `frame.use_precomputed_normals`.
     for (terrain_entity, slot) in normal_map_writes {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
             storage.mark_normal_map_uploaded(slot);
         }
     }
@@ -492,7 +492,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
             Some(t) => t.grid_size,
             None => continue,
         };
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity) {
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity) {
             if let Err(error) = storage.rebuild_slot_map(&gpu, grid_size) {
                 tracing::warn!(%error, "failed to update terrain slot-map buffer");
             }

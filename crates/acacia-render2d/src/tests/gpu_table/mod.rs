@@ -220,7 +220,7 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
     assert_eq!(table.dirty_slot_count(), 0);
 
     // Move e1: only e1's slot is dirty and preserves previous transform.
-    let global = world.get_component_mut::<WorldTransform2D>(e1).unwrap();
+    let mut global = world.get_component_mut::<WorldTransform2D>(e1).unwrap();
     *global = acacia_ecs::engine::world_transform_2d(Vec2::new(12.0, 4.0), global.rotation(), global.scale());
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.dirty_slot_count(), 1);

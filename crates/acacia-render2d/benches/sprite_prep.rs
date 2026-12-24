@@ -94,7 +94,7 @@ impl Fixture {
         let span = self.arena_half * 0.5;
         let travel = PAN * self.frame as f32;
         let position = Vec2::new((travel.x % span) - span * 0.5, (travel.y % span) - span * 0.5);
-        let wt = self
+        let mut wt = self
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
             .expect("fixture retains its camera");
@@ -104,7 +104,7 @@ impl Fixture {
     fn move_subset(&mut self) {
         let delta = Vec2::new(1.0, 0.5);
         for &entity in &self.moving {
-            let tx = self
+            let mut tx = self
                 .world
                 .get_component_mut::<WorldTransform2D>(entity)
                 .expect("fixture retains moving sprite");

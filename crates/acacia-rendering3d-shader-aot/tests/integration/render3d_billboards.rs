@@ -621,13 +621,14 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
         return;
     };
     let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[], false, 1);
-    let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+    let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
     view.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    let lens = view.lens();
     view.set_lens(CameraLens {
         field_of_view: FRAC_PI_3,
         near_clip: 0.1,
         far_clip: 200.0,
-        ..view.lens()
+        ..lens
     });
 
     let material = MaterialId(AssetId::new());

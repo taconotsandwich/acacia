@@ -239,7 +239,7 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
     set_output(&mut app, Some(high), 0.02);
     // Below the horizon, but above the planet's edge seen from 20 km.
     let sun_towards = towards(-3.0, 30.0);
-    let sun_wt = app
+    let mut sun_wt = app
         .world
         .get_component_mut::<WorldTransform3D>(primary)
         .expect("the sun's transform");
@@ -369,7 +369,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
             "view zones must not recapture the origin sky"
         );
     }
-    let zone_wt = app.world.get_component_mut::<WorldTransform3D>(zone).unwrap();
+    let mut zone_wt = app.world.get_component_mut::<WorldTransform3D>(zone).unwrap();
     *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
     render(&mut app, gpu);
     assert_eq!(

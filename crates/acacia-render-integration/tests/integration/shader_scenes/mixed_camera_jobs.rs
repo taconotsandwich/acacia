@@ -223,7 +223,7 @@ fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [
             })
             .with_clear_mode(mode)
             .with_background_color(TEAL);
-        let wt = app.world.get_component_mut::<WorldTransform2D>(camera2d).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform2D>(camera2d).unwrap();
         *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), wt.rotation(), wt.scale());
         let pixels = render(&mut app, &target, gpu);
         let lighting = if lit { "lit" } else { "unlit" };
@@ -373,13 +373,14 @@ fn unlit_blue() -> UnlitMaterial {
 /// Put `camera3d` at z = 111 with a 60 degree view, which spans world
 /// [-64, 64] at z = 0, two world units to a pixel.
 pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
-    let view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+    let mut view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
     view.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    let lens = view.lens();
     view.set_lens(CameraLens {
         field_of_view: FRAC_PI_3,
         near_clip: 0.1,
         far_clip: 1000.0,
-        ..view.lens()
+        ..lens
     });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
         .with_local_position(Vec3::new(0.0, 0.0, 111.0))

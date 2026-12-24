@@ -182,7 +182,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
     super::super::mixed_camera_jobs::look_at_z0_from_z111(&mut app, camera3d);
     app.world.register_component::<RenderLayers>("RenderLayers");
     {
-        let camera = app
+        let mut camera = app
             .world
             .get_component_mut::<acacia_render3d::Camera3D>(camera3d)
             .unwrap();

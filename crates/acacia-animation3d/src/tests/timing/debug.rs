@@ -103,7 +103,7 @@ fn a_trigger_is_recorded_as_the_evaluation_read_it() {
     let (mut app, entity, ids, _) = blend_scene();
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     assert!(!recorded(&app, entity).parameters.trigger(0));
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     assert!(animator.trigger(&AnimationTrigger::named("fire")));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     let record = recorded(&app, entity);
@@ -201,7 +201,7 @@ fn another_graph_forgets_the_motion_queries_of_the_previous_one() {
         step(&mut app, entity);
     }
     assert!(step(&mut app, entity).query.is_some());
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     let graph = animator.graph_instance.graph.get().unwrap().as_ref().clone();
     animator.set_graph_handle(loaded(graph));
     // The same node over the same database starts over in the new graph.
@@ -267,7 +267,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     assert!(record.motion_matches.is_empty());
 
     // A parameter change is evaluated, and reads the moved transform.
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     assert!(animator.set_float(&AnimationFloat::named("weight"), 0.75));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     let moved = global_transform_to_mat4(moved.to_world());

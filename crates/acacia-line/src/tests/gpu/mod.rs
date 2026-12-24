@@ -305,7 +305,7 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
 
     // Rebuilding the trail uploads only the trail, reusing its slot capacity.
     {
-        let trail = world.get_component_mut::<TrailRenderer>(trail_entity).unwrap();
+        let mut trail = world.get_component_mut::<TrailRenderer>(trail_entity).unwrap();
         trail.state.ring_buffer.record(Vec3::Z, 2.0, 0.0);
         trail.rebuild_ribbon(Vec3::Z);
     }

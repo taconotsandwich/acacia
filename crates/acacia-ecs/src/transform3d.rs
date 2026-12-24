@@ -295,7 +295,7 @@ impl World {
     /// world pose follows this transform share the reset.
     pub fn teleport_transform_3d(&mut self, entity: Entity, pose: Transform3D) -> Result<(), TransformTeleportError> {
         self.validate_transform_motion_write(entity)?;
-        if let Some(local) = self.get_component_mut::<Transform3D>(entity) {
+        if let Some(mut local) = self.get_component_mut::<Transform3D>(entity) {
             *local = pose;
         } else {
             self.add_component(entity, pose);

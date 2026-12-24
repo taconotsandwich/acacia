@@ -196,7 +196,7 @@ fn check_tables(app: &App, gpu: &GpuDevice, medium: &AtmosphereMedium) {
     );
 }
 
-fn atmosphere(app: &mut App, entity: Entity) -> &mut Atmosphere {
+fn atmosphere(app: &mut App, entity: Entity) -> acacia_ecs::MutRef<'_, Atmosphere> {
     app.world.get_component_mut::<Atmosphere>(entity).unwrap()
 }
 

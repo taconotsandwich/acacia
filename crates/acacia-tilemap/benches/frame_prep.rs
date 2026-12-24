@@ -54,7 +54,7 @@ impl Fixture {
         let room = Vec2::splat((self.side * TILE) as f32) - view;
         let travel = PAN * self.frame as f32;
         let position = view * 0.5 + Vec2::new(travel.x % room.x, travel.y % room.y);
-        let global = self
+        let mut global = self
             .world
             .get_component_mut::<WorldTransform2D>(self.camera)
             .expect("fixture retains its camera");

@@ -282,7 +282,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
 
     // Frame 2: Move UICanvas to ("Overlay", 5), above both Yellow Sprite and TextRenderer.
     {
-        let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
+        let mut canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
         canvas.set_sort_layer(fg);
         canvas.set_sort_order(5);
     }
@@ -301,10 +301,10 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
 
     // Frame 3: Return UICanvas to ("Gameplay", 0) and push TextRenderer behind yellow sprite ("Gameplay", 5).
     {
-        let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
+        let mut canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
         canvas.set_sort_layer(mid);
         canvas.set_sort_order(0);
-        let text = app.world.get_component_mut::<TextRenderer>(text_entity).unwrap();
+        let mut text = app.world.get_component_mut::<TextRenderer>(text_entity).unwrap();
         text.set_sort_layer(mid);
         text.set_sort_order(5);
     }

@@ -95,7 +95,7 @@ impl Scene {
 
     fn animator<R>(&mut self, f: impl FnOnce(&mut Animator2D) -> R) -> R {
         let entity = self.entity;
-        self.host(|world| f(world.get_component_mut::<Animator2D>(entity).expect("animator")))
+        self.host(|world| f(&mut world.get_component_mut::<Animator2D>(entity).expect("animator")))
     }
 
     fn is_playing(&mut self) -> bool {

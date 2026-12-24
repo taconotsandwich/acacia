@@ -19,7 +19,7 @@ fn query_countdown(app: &App, entity: Entity) -> u16 {
 }
 
 fn set_lod(app: &mut App, entity: Entity, mode: AnimationLodMode, level: u8) {
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let mut animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     animator.lod_mode = mode;
     animator.lod_level = level;
 }

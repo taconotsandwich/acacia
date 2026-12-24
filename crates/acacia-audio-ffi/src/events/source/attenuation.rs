@@ -82,7 +82,7 @@ fn apply<D: AudioSourceFfiDomain>(
     if !world.is_alive(entity) {
         return error("entity is not alive", StatusCode::EntityDead);
     }
-    let Some(component) = world.get_component_mut::<D::Component>(entity) else {
+    let Some(mut component) = world.get_component_mut::<D::Component>(entity) else {
         return error(
             &format!("entity has no {}", D::COMPONENT_NAME),
             StatusCode::ComponentNotFound,

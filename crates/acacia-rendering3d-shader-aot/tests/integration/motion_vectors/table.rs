@@ -161,7 +161,7 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
 
     // A teleport suppresses only its own jump: the next move draws motion.
     for jumper in jumpers {
-        let wt = app.world.get_component_mut::<WorldTransform3D>(jumper).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(jumper).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X, wt.rotation(), wt.scale());
     }
     let (_, motion) = render_probed(&mut app, &target, &gpu);

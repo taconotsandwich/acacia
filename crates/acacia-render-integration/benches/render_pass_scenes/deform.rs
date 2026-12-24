@@ -45,7 +45,7 @@ fn wave(step: u32) -> f32 {
 /// deformations publish their vertices through.
 fn deform_app(gpu: &GpuDevice) -> App {
     let (mut app, camera) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
-    let wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform3D>(camera).unwrap();
     *wt = acacia_ecs::engine::world_transform_3d(wt.position(), Quat::from_rotation_y(PI), wt.scale());
     app.add_resource(Clock::default());
     app.add_resource(MeshVertexOverrideStore::new());

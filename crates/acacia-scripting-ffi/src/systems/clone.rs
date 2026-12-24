@@ -32,7 +32,7 @@ pub fn install_script_clone_observer(world: &mut World) {
 /// pending-attach entry so the runtime attach pass gives it a fresh managed
 /// shell. See the module docs for the full rationale.
 fn reshell_cloned_scripts(world: &mut World, source: Entity, cloned: Entity) {
-    if let Some(table) = world.get_component_mut::<ScriptReferenceTable>(cloned) {
+    if let Some(mut table) = world.get_component_mut::<ScriptReferenceTable>(cloned) {
         table
             .bind_entity(cloned)
             .expect("cloned script reference table must bind to its cloned entity");
@@ -79,7 +79,7 @@ fn reshell_cloned_scripts(world: &mut World, source: Entity, cloned: Entity) {
         // per-script-type collision the store-derived entry wins: it reflects the
         // live script's current field-blob state, and keeping both would make
         // the attach pass build two managed shells for one script.
-        if let Some(existing) = world.get_component_mut::<PendingScriptFields>(cloned) {
+        if let Some(mut existing) = world.get_component_mut::<PendingScriptFields>(cloned) {
             for (type_name, blob) in &pending.scripts {
                 let enabled = pending.is_enabled(type_name).unwrap_or(true);
                 existing.insert_materialized_with_enabled(type_name.clone(), blob.clone(), enabled);
@@ -119,7 +119,7 @@ fn remove_cloned_pending_script(
         .unwrap_or_default();
     let remove_component = world
         .get_component_mut::<PendingScriptFields>(cloned)
-        .is_some_and(|pending| {
+        .is_some_and(|mut pending| {
             for name in names {
                 pending.remove(&name);
             }

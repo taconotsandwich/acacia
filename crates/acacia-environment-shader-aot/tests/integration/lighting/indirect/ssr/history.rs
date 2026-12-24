@@ -312,7 +312,7 @@ fn check_previous_color(gpu: &GpuDevice) {
         // this separate shape-history recovery positive.
         {
             let entity = fixture.source;
-            let source = fixture
+            let mut source = fixture
                 .scene
                 .world_mut()
                 .get_component_mut::<WorldTransform3D>(entity)

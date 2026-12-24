@@ -47,7 +47,7 @@ fn bindings_and_collections_sync_via_ecs_change_detection_and_element_api() {
 
     // Direct ECS component mutation is picked up by ui_binding_sync_system via Changed<UICanvasBindings>.
     {
-        let bindings = world.get_component_mut::<UICanvasBindings>(entity).unwrap();
+        let mut bindings = world.get_component_mut::<UICanvasBindings>(entity).unwrap();
         bindings.values[title_slot] = Some(UIBindingValue::text("Direct ECS".into()));
         bindings.values[hidden_slot] = Some(UIBindingValue::boolean(false));
         bindings.values[badge_slot] = Some(UIBindingValue::text("active".into()));
@@ -75,7 +75,7 @@ fn bindings_and_collections_sync_via_ecs_change_detection_and_element_api() {
 
     // Invalid direct ECS write is ignored without corrupting the live element text.
     {
-        let bindings = world.get_component_mut::<UICanvasBindings>(entity).unwrap();
+        let mut bindings = world.get_component_mut::<UICanvasBindings>(entity).unwrap();
         bindings.values[title_slot] = Some(UIBindingValue::boolean(true));
     }
     ui_binding_sync_system(&mut world);
@@ -96,7 +96,7 @@ fn bindings_and_collections_sync_via_ecs_change_detection_and_element_api() {
         )
     };
     {
-        let collections = world.get_component_mut::<UICanvasCollections>(entity).unwrap();
+        let mut collections = world.get_component_mut::<UICanvasCollections>(entity).unwrap();
         assert!(collections.set_records(items_id, vec![rec(1, "Sword"), rec(2, "Shield")]));
     }
     ui_binding_sync_system(&mut world);

@@ -96,7 +96,7 @@ fn component_value_write_does_not_bump() {
     let e = world.spawn();
     world.add_component(e, Health { hp: 100 });
     let before = world.structural_epoch();
-    if let Some(h) = world.get_component_mut::<Health>(e) {
+    if let Some(mut h) = world.get_component_mut::<Health>(e) {
         h.hp = 50;
     }
     assert_eq!(

@@ -120,7 +120,7 @@ fn play_montage(
     }
 
     with_animator_mut!(entity, |animator| {
-        let handle = engine::animator_play_montage(animator, &montage, montage_id, options);
+        let handle = engine::animator_play_montage(&mut animator, &montage, montage_id, options);
         out.write(FfiPlaybackHandle {
             id: handle_value(handle),
         });
@@ -240,9 +240,9 @@ pub(crate) fn jump_to_section(
             .get_handle::<Montage>(id)?
             .get()
     });
-    let animator = world.get_component_mut::<Animator>(entity)?;
+    let mut animator = world.get_component_mut::<Animator>(entity)?;
     Some(match montage {
-        Some(montage) => engine::animator_jump_to_montage_section(animator, handle, &montage, section),
+        Some(montage) => engine::animator_jump_to_montage_section(&mut animator, handle, &montage, section),
         None => Err(MontageSectionError::NotActive),
     })
 }

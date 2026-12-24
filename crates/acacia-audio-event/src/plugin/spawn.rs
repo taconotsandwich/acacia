@@ -99,10 +99,10 @@ pub fn spawn_2d(
     let (entity, owned) = match target {
         SpawnTarget2D::Create(position) => {
             let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D2);
-            if let Some(transform) = world.get_component_mut::<acacia_ecs::Transform2D>(entity) {
+            if let Some(mut transform) = world.get_component_mut::<acacia_ecs::Transform2D>(entity) {
                 transform.set_local_position(position);
             }
-            if let Some(transform) = world.get_component_mut::<acacia_ecs::WorldTransform2D>(entity) {
+            if let Some(mut transform) = world.get_component_mut::<acacia_ecs::WorldTransform2D>(entity) {
                 *transform = acacia_ecs::engine::world_transform_2d(position, transform.rotation(), transform.scale());
             }
             let mut source = AudioSource2D::default();
@@ -112,7 +112,7 @@ pub fn spawn_2d(
             (entity, true)
         }
         SpawnTarget2D::Attach(entity) => {
-            if let Some(source) = world.get_component_mut::<AudioSource2D>(entity) {
+            if let Some(mut source) = world.get_component_mut::<AudioSource2D>(entity) {
                 source.settings_mut().sound_id = Some(sound.id());
                 source.settings_mut().sound = Some(sound);
             } else {
@@ -159,7 +159,7 @@ pub fn spawn_2d(
                 return Err(error);
             }
         };
-        if let Some(source) = world.get_component_mut::<AudioSource2D>(entity) {
+        if let Some(mut source) = world.get_component_mut::<AudioSource2D>(entity) {
             source.settings_mut().instances.push(voice_id);
         }
         if owned && options.auto_destroy && !playback.looping && playback.loop_region.is_none() && clip.duration > 0.0 {
@@ -234,10 +234,10 @@ pub fn spawn_3d(
     let (entity, owned) = match target {
         SpawnTarget3D::Create(position) => {
             let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
-            if let Some(transform) = world.get_component_mut::<acacia_ecs::Transform3D>(entity) {
+            if let Some(mut transform) = world.get_component_mut::<acacia_ecs::Transform3D>(entity) {
                 transform.set_local_position(position);
             }
-            if let Some(transform) = world.get_component_mut::<acacia_ecs::WorldTransform3D>(entity) {
+            if let Some(mut transform) = world.get_component_mut::<acacia_ecs::WorldTransform3D>(entity) {
                 *transform = acacia_ecs::engine::world_transform_3d(position, transform.rotation(), transform.scale());
             }
             let mut source = AudioSource3D::default();
@@ -247,7 +247,7 @@ pub fn spawn_3d(
             (entity, true)
         }
         SpawnTarget3D::Attach(entity) => {
-            if let Some(source) = world.get_component_mut::<AudioSource3D>(entity) {
+            if let Some(mut source) = world.get_component_mut::<AudioSource3D>(entity) {
                 source.settings_mut().sound_id = Some(sound.id());
                 source.settings_mut().sound = Some(sound);
             } else {
@@ -291,7 +291,7 @@ pub fn spawn_3d(
                 return Err(error);
             }
         };
-        if let Some(source) = world.get_component_mut::<AudioSource3D>(entity) {
+        if let Some(mut source) = world.get_component_mut::<AudioSource3D>(entity) {
             source.settings_mut().instances.push(voice_id);
         }
         if owned && options.auto_destroy && !playback.looping && playback.loop_region.is_none() && clip.duration > 0.0 {

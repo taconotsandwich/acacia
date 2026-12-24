@@ -222,7 +222,7 @@ fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
             .to_world(),
     );
     // An exposure a lamp of a few hundred lumens shows under.
-    let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+    let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
     let mut exposure = view.exposure();
     exposure.ev100 = 0.0;
     view.set_exposure(exposure);
@@ -345,13 +345,14 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         author(&mut app, 1, "acacia::light_clusters");
     }
     let aspect = WIDTH as f32 / HEIGHT as f32;
-    let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+    let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
     view.set_projection_type(ProjectionType::Perspective { aspect });
+    let lens = view.lens();
     view.set_lens(CameraLens {
         field_of_view: FRAC_PI_3,
         near_clip: 0.1,
         far_clip: 1000.0,
-        ..view.lens()
+        ..lens
     });
     let half_height = 12.0 * (FRAC_PI_3 * 0.5).tan();
     let half_width = half_height * aspect;
@@ -420,17 +421,18 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
             .with_local_scale(Vec3::new(16.0 / 15.0, 4.0, 2.0))
             .to_world(),
     );
-    let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+    let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
     view.set_projection_type(ProjectionType::Orthographic {
         left: -16.0 / 9.0,
         right: 16.0 / 9.0,
         bottom: -1.0,
         top: 1.0,
     });
+    let lens = view.lens();
     view.set_lens(CameraLens {
         near_clip: 0.1,
         far_clip: 10.0,
-        ..view.lens()
+        ..lens
     });
     let mut exposure = view.exposure();
     exposure.mode = Some(ExposureMode::Fixed);

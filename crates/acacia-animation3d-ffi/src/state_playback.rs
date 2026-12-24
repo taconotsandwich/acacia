@@ -79,7 +79,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
         }
 
         with_animator_mut!(entity, |animator| {
-            let handle = engine::animator_play_state(animator, target, options);
+            let handle = engine::animator_play_state(&mut animator, target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
             unsafe {
                 *out = FfiPlaybackHandle {
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         }
 
         with_animator_mut!(entity, |animator| {
-            let handle = engine::animator_then_state(animator, predecessor, target, options);
+            let handle = engine::animator_then_state(&mut animator, predecessor, target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
             unsafe {
                 *out = FfiPlaybackHandle {
@@ -198,7 +198,7 @@ pub extern "C" fn acacia_animator3d_seek_state(
         }
 
         with_animator_mut!(entity, |animator| {
-            engine::animator_seek_state(animator, target, normalized, events);
+            engine::animator_seek_state(&mut animator, target, normalized, events);
             StatusCode::Ok
         })
     })

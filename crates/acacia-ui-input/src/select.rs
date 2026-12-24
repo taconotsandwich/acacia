@@ -168,10 +168,12 @@ fn open_native(
     };
     control::set_active(world, state, select, active);
     let target_window = state.target_window;
-    let previous = world.get_component_mut::<UIControlState>(select).and_then(|control| {
-        control.select.prefix.clear();
-        control.select.native_menu.replace((target_window, id))
-    });
+    let previous = world
+        .get_component_mut::<UIControlState>(select)
+        .and_then(|mut control| {
+            control.select.prefix.clear();
+            control.select.native_menu.replace((target_window, id))
+        });
     // A request this select still had up was dismissed by the one replacing
     // it, and nothing else reads that dismissal.
     if let Some((window, previous)) = previous {
@@ -223,7 +225,7 @@ pub(super) fn poll_native_results(world: &mut World) {
                     if result.is_none() && menus.has_context(window, id) {
                         return;
                     }
-                    let Some(control) = world.get_component_mut::<UIControlState>(select) else {
+                    let Some(mut control) = world.get_component_mut::<UIControlState>(select) else {
                         return;
                     };
                     control.select.native_menu = None;
@@ -382,7 +384,7 @@ pub(super) fn keyboard(
     if !typed.is_empty()
         && !keyboard.modifiers.contains(acacia_ui_api::UIActionModifiers::CONTROL)
         && !keyboard.modifiers.contains(acacia_ui_api::UIActionModifiers::ALT)
-        && let Some((query, repeated)) = world.get_component_mut::<UIControlState>(select).map(|control| {
+        && let Some((query, repeated)) = world.get_component_mut::<UIControlState>(select).map(|mut control| {
             let interaction = &mut control.select;
             if now - interaction.typed_at > 0.75 {
                 interaction.prefix.clear();

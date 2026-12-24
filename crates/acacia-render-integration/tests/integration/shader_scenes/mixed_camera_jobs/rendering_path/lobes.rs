@@ -226,7 +226,7 @@ fn overhead_sun(app: &mut App) {
 fn row_green(gpu: &GpuDevice, extra: Extra, material: PbrMaterial) -> Vec<u8> {
     let (mut app, target, camera3d, _) = world_space_app(gpu, 1, PbrMaterial::default(), extra);
     {
-        let cam = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        let mut cam = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         let mut exposure = cam.exposure();
         exposure.ev100 = 0.0;
         cam.set_exposure(exposure);

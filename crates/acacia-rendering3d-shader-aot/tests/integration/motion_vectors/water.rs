@@ -237,13 +237,14 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         );
         motion_at(&first, scale, Vec2::splat(32.0), Some(Vec2::ZERO));
         motion_at(&first, scale, Vec2::new(4.0, 4.0), None);
-        let transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
-        transform.set_local_position(transform.local_position().with_x(4.0));
-        let wt = app.world.get_component_mut::<WorldTransform3D>(hidden).unwrap();
+        let mut transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
+        let position = transform.local_position().with_x(4.0);
+        transform.set_local_position(position);
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(hidden).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() - Vec3::X * 2.0, wt.rotation(), wt.scale());
-        let wt = app.world.get_component_mut::<WorldTransform3D>(outside).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(outside).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 2.0, wt.rotation(), wt.scale());
-        let wt = app.world.get_component_mut::<WorldTransform3D>(other).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform3D>(other).unwrap();
         *wt = acacia_ecs::engine::world_transform_3d(wt.position() + Vec3::X * 4.0, wt.rotation(), wt.scale());
         let (_, moved) = render_probed(&mut app, &target, &gpu);
         let second = other_motion(&app, &gpu, other_probe);
@@ -260,18 +261,21 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         motion_at(&jumped, scale, Vec2::splat(32.0), Some(Vec2::ZERO));
         destination.set_local_position(destination.local_position() - Vec3::X * 6.0);
         app.world.teleport_transform_3d(water, destination).unwrap();
-        let transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
-        transform.set_local_position(transform.local_position() + Vec3::X);
+        let mut transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
+        let position = transform.local_position() + Vec3::X;
+        transform.set_local_position(position);
         let (_, after_jump) = render_probed(&mut app, &target, &gpu);
         motion_at(&after_jump, scale, Vec2::splat(32.0), Some(Vec2::new(1.0, 0.0)));
 
         app.world.set_active(other, false);
-        let transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
-        transform.set_local_position(transform.local_position() + Vec3::X);
+        let mut transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
+        let position = transform.local_position() + Vec3::X;
+        transform.set_local_position(position);
         render_probed(&mut app, &target, &gpu);
         app.world.set_active(other, true);
-        let transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
-        transform.set_local_position(transform.local_position() + Vec3::X * 2.0);
+        let mut transform = app.world.get_component_mut::<Transform3D>(water).unwrap();
+        let position = transform.local_position() + Vec3::X * 2.0;
+        transform.set_local_position(position);
         let (_, continuous) = render_probed(&mut app, &target, &gpu);
         let returned = other_motion(&app, &gpu, other_probe);
         motion_at(&continuous, scale, Vec2::splat(32.0), Some(Vec2::new(2.0, 0.0)));
@@ -351,7 +355,7 @@ fn moving_waves_keep_one_previous_field_for_all_outputs() {
         wave_motion(&continuous, &continuous, scale, true);
         wave_motion(&returned, &returned, scale, false);
 
-        let surface = app.world.get_component_mut::<WaterSurface>(water).unwrap();
+        let mut surface = app.world.get_component_mut::<WaterSurface>(water).unwrap();
         let next_seed = surface.seed() + 1;
         surface.set_seed(next_seed);
         let (_, rebuilt) = render_probed(&mut app, &target, &gpu);

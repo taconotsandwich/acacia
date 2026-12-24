@@ -55,17 +55,18 @@ impl Scene {
             .with_local_scale(Vec3::new(124.0 * scale, 124.0 * scale, 2.0 * scale))
             .to_world();
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
-        let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+        let mut view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         view.set_projection_type(ProjectionType::Orthographic {
             left: -60.0 * scale,
             right: 60.0 * scale,
             bottom: -60.0 * scale,
             top: 60.0 * scale,
         });
+        let lens = view.lens();
         view.set_lens(CameraLens {
             near_clip: 0.1 * scale,
             far_clip: 100.0 * scale,
-            ..view.lens()
+            ..lens
         });
         let mut exposure = view.exposure();
         exposure.mode = Some(ExposureMode::Fixed);

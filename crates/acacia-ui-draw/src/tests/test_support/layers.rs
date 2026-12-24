@@ -7,7 +7,7 @@ pub fn layered_canvas(html: &str, promoted: &[(&str, f32)]) -> (World, acacia_co
         .map(|(selector, value)| (node_index(&world, entity, selector), *value))
         .collect();
     for (node, value) in carried {
-        if let Some(style) = world.get_component_mut::<acacia_ui_mount::UIComputedStyle>(node) {
+        if let Some(mut style) = world.get_component_mut::<acacia_ui_mount::UIComputedStyle>(node) {
             style.compositor_opacity = Some(value);
         }
     }

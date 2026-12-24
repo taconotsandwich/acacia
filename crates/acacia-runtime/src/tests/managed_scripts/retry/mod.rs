@@ -195,7 +195,7 @@ fn restore_overwrites_overlapping_pending_script_while_preserving_other_scripts(
     let snapshot = ManagedScriptRetrySnapshot::capture(&world);
 
     {
-        let current = world.get_component_mut::<PendingScriptFields>(entity).unwrap();
+        let mut current = world.get_component_mut::<PendingScriptFields>(entity).unwrap();
         current.insert_materialized_with_enabled("Game.Shared".to_string(), vec![9, 8], false);
         current.insert_authored_fields_with_enabled("Game.Later".to_string(), integer_fields("Value", 6), false);
     }

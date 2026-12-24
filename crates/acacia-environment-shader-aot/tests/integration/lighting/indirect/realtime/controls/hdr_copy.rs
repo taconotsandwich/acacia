@@ -89,7 +89,7 @@ fn check_rgba32_sky_copy(gpu: &GpuDevice) {
             local.x > 2.0 && local.y < 0.01 && local.z < 0.01,
             "{config}: local probe proves live atlas consumer: {local:?}"
         );
-        let global = scene
+        let mut global = scene
             .world_mut()
             .get_component_mut::<WorldTransform3D>(baked[0].entity)
             .unwrap();

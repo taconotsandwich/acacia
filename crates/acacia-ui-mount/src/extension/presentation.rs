@@ -17,7 +17,7 @@ impl UIExtensionElements<'_> {
         let instance = self.instance_mut(element)?;
         let node = instance.resolve(world, element.element)?;
         let changed = {
-            let Some(layout) = world.get_component_mut::<UILayoutState>(node) else {
+            let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) else {
                 return Err(crate::UIHandleRefusal::Stale.into());
             };
             if layout.image_placement == placement {
@@ -71,7 +71,7 @@ impl UIExtensionElements<'_> {
         );
         let cleared_placement = world
             .get_component_mut::<UILayoutState>(node)
-            .is_some_and(|l| l.image_placement.take().is_some());
+            .is_some_and(|mut l| l.image_placement.take().is_some());
         if cleared_placement {
             instance.mark_dirty_slot(world, node, acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
             changed = true;

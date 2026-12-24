@@ -199,7 +199,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     // Clear one cell. The exclusive collision system reads the
     // tilemap on the next tick.
     {
-        let tilemap = app.world.get_component_mut::<Tilemap2D>(entity).unwrap();
+        let mut tilemap = app.world.get_component_mut::<Tilemap2D>(entity).unwrap();
         tilemap.set_tile(IVec2::new(1, 1), TileCell2D::EMPTY).unwrap();
     }
 

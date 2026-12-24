@@ -146,7 +146,7 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
                 .projection_mut(index)
                 .and_then(|projection| projection.rows.measure(&measured, offset));
             if let Some(offset) = next_offset
-                && let Some(layout_state) = world.get_component_mut::<UILayoutState>(view.element)
+                && let Some(mut layout_state) = world.get_component_mut::<UILayoutState>(view.element)
             {
                 layout_state.scroll_offset[1] = offset;
                 changed = true;

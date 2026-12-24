@@ -195,13 +195,13 @@ pub fn hover(world: &mut World, state: &mut MountedUIInstance, hovered: Option<(
     }
     let prev = state.scrollbar_hover;
     if let Some((old_node, _)) = prev
-        && let Some(layout) = world.get_component_mut::<UILayoutState>(old_node)
+        && let Some(mut layout) = world.get_component_mut::<UILayoutState>(old_node)
     {
         layout.scrollbar_hover = None;
         layout.dirty.insert(DirtyFlags::PAINT_DIRTY);
     }
     if let Some((node, hover)) = hovered
-        && let Some(layout) = world.get_component_mut::<UILayoutState>(node)
+        && let Some(mut layout) = world.get_component_mut::<UILayoutState>(node)
     {
         layout.scrollbar_hover = Some(hover);
         layout.dirty.insert(DirtyFlags::PAINT_DIRTY);

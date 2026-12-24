@@ -87,10 +87,10 @@ fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle3D) -> acac
 }
 
 fn move_obstacle(app: &mut App, entity: acacia_core::Entity, new_pos: Vec3) {
-    if let Some(local) = app.world.get_component_mut::<Transform3D>(entity) {
+    if let Some(mut local) = app.world.get_component_mut::<Transform3D>(entity) {
         local.set_local_position(new_pos);
     }
-    if let Some(global) = app.world.get_component_mut::<WorldTransform3D>(entity) {
+    if let Some(mut global) = app.world.get_component_mut::<WorldTransform3D>(entity) {
         *global = acacia_ecs::engine::world_transform_3d(new_pos, global.rotation(), global.scale());
     }
 }

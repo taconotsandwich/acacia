@@ -127,7 +127,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     tick(&mut app);
     assert!(contains(&app, Vec2::splat(0.5), 0));
     assert!(!contains(&app, Vec2::splat(0.5), 3));
-    let global = app.world.get_component_mut::<WorldTransform2D>(source).unwrap();
+    let mut global = app.world.get_component_mut::<WorldTransform2D>(source).unwrap();
     *global = acacia_ecs::engine::world_transform_2d(Vec2::splat(20.0), global.rotation(), global.scale());
     tick(&mut app);
     assert_eq!(generation(&app), 2);
@@ -232,7 +232,7 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
     let entity = obstacle(&mut app, Vec2::splat(5.0), Vec2::ONE, false);
     tick(&mut app);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
-    let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
     *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(8.0), wt.rotation(), wt.scale());
     tick(&mut app);
     assert!(contains(&app, Vec2::splat(5.0), 0));
@@ -269,12 +269,12 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
     );
     let initial = generation(&app);
     for x in [5.04, 5.08] {
-        let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+        let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
         *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(x), wt.rotation(), wt.scale());
         tick(&mut app);
         assert_eq!(generation(&app), initial);
     }
-    let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+    let mut wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
     *wt = acacia_ecs::engine::world_transform_2d(wt.position().with_x(5.12), wt.rotation(), wt.scale());
     tick(&mut app);
     assert_eq!(generation(&app), initial + 1);
@@ -310,12 +310,12 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     tick(&mut app);
     assert!(!contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
-    let global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+    let mut global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
     *global = acacia_ecs::engine::world_transform_2d(global.position(), std::f32::consts::FRAC_PI_2, global.scale());
     tick(&mut app);
     assert!(contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(!contains(&app, Vec2::new(5.0, 6.5), 0));
-    let global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+    let mut global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
     *global = acacia_ecs::engine::world_transform_2d(global.position(), global.rotation(), Vec2::splat(0.5));
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));

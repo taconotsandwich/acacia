@@ -217,7 +217,7 @@ impl Fixture {
             table.bind_entity(self.entity).unwrap();
             self.world.add_component(self.entity, table);
         }
-        let table = self
+        let mut table = self
             .world
             .get_component_mut::<ScriptReferenceTable>(self.entity)
             .unwrap();

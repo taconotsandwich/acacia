@@ -161,7 +161,7 @@ fn report_new_skips(cloth: Entity, skipped: &[(Entity, Skip)], skipped_last_tick
 /// very next tick.
 pub fn cloth_collider_sync_system(world: &mut World) {
     for (entity, resolved) in collect(world) {
-        let Some(cloth) = world.get_component_mut::<Cloth>(entity) else {
+        let Some(mut cloth) = world.get_component_mut::<Cloth>(entity) else {
             continue;
         };
         report_new_skips(entity, &resolved.skipped, &cloth.skipped_colliders);

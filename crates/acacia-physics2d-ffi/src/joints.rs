@@ -270,9 +270,9 @@ pub extern "C" fn acacia_joint2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>
             overlay_record_joint(entity, joint);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(entity)
-                    && let Some(joint) = world.get_component_mut::<Joint2D>(entity)
+                    && let Some(mut joint) = world.get_component_mut::<Joint2D>(entity)
                 {
-                    apply_joint(joint, write);
+                    apply_joint(&mut joint, write);
                 }
             });
             return StatusCode::Ok;
@@ -283,8 +283,8 @@ pub extern "C" fn acacia_joint2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>
                 return StatusCode::EntityDead;
             }
             match world.get_component_mut::<Joint2D>(entity) {
-                Some(joint) => {
-                    apply_joint(joint, write);
+                Some(mut joint) => {
+                    apply_joint(&mut joint, write);
                     StatusCode::Ok
                 }
                 None => missing_joint(),

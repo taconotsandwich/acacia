@@ -432,7 +432,7 @@ fn apply_tool_to_overlapping_tiles(
                 continue;
             }
             if let Some(rect) = dirty
-                && let Some(tile_mut) = world.get_component_mut::<TerrainTile>(candidate.child)
+                && let Some(mut tile_mut) = world.get_component_mut::<TerrainTile>(candidate.child)
             {
                 tile_mut.mark_dirty(rect);
             }

@@ -39,15 +39,15 @@ pub(super) fn apply(
     if is_deferred() {
         push_world_command(move |world| {
             if world.is_alive(e)
-                && let Some(tilemap) = world.get_component_mut::<Tilemap3D>(e)
+                && let Some(mut tilemap) = world.get_component_mut::<Tilemap3D>(e)
             {
-                let _ = edit(tilemap);
+                let _ = edit(&mut tilemap);
             }
         });
         return StatusCode::Ok;
     }
     with_world_mut(|world| match world.get_component_mut::<Tilemap3D>(e) {
-        Some(tilemap) => edit(tilemap),
+        Some(mut tilemap) => edit(&mut tilemap),
         None => {
             set_last_error("entity has no Tilemap3D");
             StatusCode::ComponentNotFound

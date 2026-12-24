@@ -175,7 +175,7 @@ impl_query_filter_tuple!(A, B, C, D, E, F);
 /// previous observation.
 ///
 /// This filter requires the archetype to contain T, and then checks the
-/// per-row change version written by mutable access. Under [`Active`], T must
+/// per-row change version a write sets. Under [`Active`], T must
 /// be enabled, and a row whose T became active (the row became active with T
 /// enabled, or T was enabled on an active row) also counts as changed: the
 /// system skipped it while it was inactive, so its current values are unseen.

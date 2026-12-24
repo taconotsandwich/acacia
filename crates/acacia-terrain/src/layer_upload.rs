@@ -259,7 +259,7 @@ fn apply_plan(world: &mut World, plan: &mut LayerUploadPlan) {
         }
     }
     for (terrain_entity, slot, channel, uuid) in uploaded {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
             storage.mark_layer_texture_uploaded(slot, channel, uuid);
         }
     }

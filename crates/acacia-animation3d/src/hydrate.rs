@@ -63,24 +63,24 @@ fn sync_animation_assets(
             if let Some(reference) = world.get_component_mut::<SkeletonRef>(entity) {
                 acacia_loader::engine::handle_set_missing(&reference.skeleton);
             }
-            if let Some(pose) = world.get_component_mut::<PoseOutput>(entity) {
+            if let Some(mut pose) = world.get_component_mut::<PoseOutput>(entity) {
                 pose.local_transforms.clear();
             }
-            if let Some(skinning) = world.get_component_mut::<SkinningData>(entity) {
+            if let Some(mut skinning) = world.get_component_mut::<SkinningData>(entity) {
                 skinning.matrices.clear();
             }
             continue;
         };
         let rest_pose = skeleton.rest_pose.clone();
-        if let Some(reference) = world.get_component_mut::<SkeletonRef>(entity)
+        if let Some(mut reference) = world.get_component_mut::<SkeletonRef>(entity)
             && replace_asset_handle(&mut reference.skeleton, id, skeleton)
         {
             loaded += 1;
         }
-        if let Some(pose) = world.get_component_mut::<PoseOutput>(entity) {
+        if let Some(mut pose) = world.get_component_mut::<PoseOutput>(entity) {
             pose.local_transforms = rest_pose;
         }
-        if let Some(skinning) = world.get_component_mut::<SkinningData>(entity) {
+        if let Some(mut skinning) = world.get_component_mut::<SkinningData>(entity) {
             skinning.matrices.clear();
         }
     }
@@ -97,12 +97,12 @@ fn sync_animation_assets(
             if let Some(reference) = world.get_component_mut::<SkinRef>(entity) {
                 acacia_loader::engine::handle_set_missing(&reference.skin);
             }
-            if let Some(skinning) = world.get_component_mut::<SkinningData>(entity) {
+            if let Some(mut skinning) = world.get_component_mut::<SkinningData>(entity) {
                 skinning.matrices.clear();
             }
             continue;
         };
-        if let Some(reference) = world.get_component_mut::<SkinRef>(entity)
+        if let Some(mut reference) = world.get_component_mut::<SkinRef>(entity)
             && replace_asset_handle(&mut reference.skin, id, skin)
         {
             loaded += 1;
@@ -121,12 +121,12 @@ fn sync_animation_assets(
             if let Some(reference) = world.get_component_mut::<MorphTargetRef>(entity) {
                 acacia_loader::engine::handle_set_missing(&reference.morphs);
             }
-            if let Some(weights) = world.get_component_mut::<MorphWeights>(entity) {
+            if let Some(mut weights) = world.get_component_mut::<MorphWeights>(entity) {
                 weights.weights.clear();
             }
             continue;
         };
-        if let Some(reference) = world.get_component_mut::<MorphTargetRef>(entity)
+        if let Some(mut reference) = world.get_component_mut::<MorphTargetRef>(entity)
             && replace_asset_handle(&mut reference.morphs, id, morph)
         {
             loaded += 1;
@@ -144,7 +144,7 @@ fn sync_animation_assets(
     });
     for (entity, id) in graphs {
         let Some(graph) = decode_asset(id, &AnimationGraphLoader, artifacts) else {
-            if let Some(animator) = world.get_component_mut::<Animator3D>(entity) {
+            if let Some(mut animator) = world.get_component_mut::<Animator3D>(entity) {
                 acacia_loader::engine::handle_set_missing(&animator.graph_instance.graph);
                 if affected.is_some() {
                     animator.graph_instance.state.clear();
@@ -152,14 +152,14 @@ fn sync_animation_assets(
                 }
             }
             if affected.is_some()
-                && let Some(weights) = world.get_component_mut::<MorphWeights>(entity)
+                && let Some(mut weights) = world.get_component_mut::<MorphWeights>(entity)
             {
                 weights.weights.clear();
             }
             continue;
         };
         clip_ids.extend(graph.clip_references.iter().copied());
-        if let Some(animator) = world.get_component_mut::<Animator3D>(entity) {
+        if let Some(mut animator) = world.get_component_mut::<Animator3D>(entity) {
             let mut handle = animator.graph_instance.graph.clone();
             if replace_asset_handle(&mut handle, id, graph.clone()) {
                 loaded += 1;
@@ -172,7 +172,7 @@ fn sync_animation_assets(
             animator.sync_to_graph(&synced_graph);
         }
         if affected.is_some()
-            && let Some(weights) = world.get_component_mut::<MorphWeights>(entity)
+            && let Some(mut weights) = world.get_component_mut::<MorphWeights>(entity)
         {
             weights.weights.clear();
         }

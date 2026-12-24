@@ -202,7 +202,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         .unwrap()
         .local_transforms
         .clear();
-    let animator = world.get_component_mut::<Animator3D>(controller).unwrap();
+    let mut animator = world.get_component_mut::<Animator3D>(controller).unwrap();
     animator.graph_instance.state.fill(7);
     let state_before_unrelated_refresh = animator.graph_instance.state.clone();
     refresh_animation_assets(
