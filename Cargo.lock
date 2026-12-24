@@ -4186,6 +4186,7 @@ dependencies = [
  "acacia-inspection",
  "acacia-physics-core",
  "acacia-script-host",
+ "acacia-script-rs",
  "bitflags 2.13.2",
  "glam 0.34.2",
  "hashbrown 0.17.1",
