@@ -2,14 +2,17 @@
 //!
 //! Each open session asks for text until it ends. While any is open the game
 //! takes text, the window composes at the newest session's candidate area,
-//! and while any that blocks gameplay keys is open the keyboard drives no
-//! action. The sessions of both script languages live here, so a C# session
+//! an Enter or Escape outside a composition reads as the player submitting
+//! or cancelling, and while any that blocks gameplay keys is open the keyboard
+//! drives no action. The sessions of both script languages live here, so a C# session
 //! and a Rust one claim text the same way; whoever holds the world claims the
 //! window from [`InputState::text_input_claim`].
 
 use std::ops::Range;
 
 use acacia_core::Rect;
+use acacia_input_core::ControlId;
+use acacia_input_core::raw::{KEY_PATHS, Key};
 
 use crate::Input;
 use crate::engine::InputState;
@@ -147,6 +150,31 @@ impl InputState {
         self.text_sessions.open.last().map(|session| session.handle)
     }
 
+    /// Take this frame's Enter as the player submitting the text and its
+    /// Escape as the player cancelling it, unless the input method composed
+    /// this frame and took the key to commit or drop its composition. A
+    /// phone keyboard's return key arrives as Enter.
+    pub(crate) fn read_text_keys(&mut self) {
+        let keyboard = &self.raw_state.keyboard;
+        if keyboard.composed_this_frame() {
+            return;
+        }
+        let down = |key: Key| {
+            self.interner
+                .lookup(KEY_PATHS[key as usize])
+                .is_some_and(|id| keyboard.is_down(ControlId(id)))
+        };
+        let submitted = down(Key::Enter) || down(Key::NumpadEnter);
+        let cancelled = down(Key::Escape);
+        let keyboard = &mut self.raw_state.keyboard;
+        if submitted {
+            keyboard.submit();
+        }
+        if cancelled {
+            keyboard.cancel();
+        }
+    }
+
     #[cfg(feature = "action-maps")]
     pub(crate) fn clear_text_sessions(&mut self) {
         self.text_sessions.open.clear();
@@ -221,6 +249,22 @@ impl TextInputSession {
             return "";
         }
         input.state.raw_state.keyboard.text_this_frame()
+    }
+
+    /// Whether the player submitted the text this frame: pressed Enter, or a
+    /// phone keyboard's return key, outside a composition, or Done on the
+    /// engine UI's on-screen keyboard, whose draft is committed in the same
+    /// frame. The session stays open until it is ended.
+    pub fn submitted_this_frame(self, input: &Input) -> bool {
+        self.is_active(input) && input.state.raw_state.keyboard.submitted_this_frame()
+    }
+
+    /// Whether the player cancelled the text this frame: pressed Escape
+    /// outside a composition, or Cancel on the engine UI's on-screen
+    /// keyboard, which commits nothing. The session stays open until it is
+    /// ended.
+    pub fn cancelled_this_frame(self, input: &Input) -> bool {
+        self.is_active(input) && input.state.raw_state.keyboard.cancelled_this_frame()
     }
 
     /// Move where the input method composes, in the primary window's

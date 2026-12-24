@@ -138,6 +138,15 @@ fn reads(world: &World, session: TextInputSession) -> (String, String) {
     )
 }
 
+/// Whether `session` reads the text as submitted and as cancelled this frame.
+fn ends(world: &World, session: TextInputSession) -> (bool, bool) {
+    let input = world.resource::<Input>();
+    (
+        session.submitted_this_frame(&input),
+        session.cancelled_this_frame(&input),
+    )
+}
+
 fn inset(world: &World) -> f32 {
     world.resource::<WindowState>().keyboard_inset_bottom
 }
@@ -167,6 +176,7 @@ fn a_session_on_a_controller_shows_the_keyboard_until_it_ends() {
         ("w@".to_owned(), String::new()),
         "the draft is composing"
     );
+    assert_eq!(ends(&world, session), (false, false));
 
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "done");
     assert!(!open(&world));
@@ -175,6 +185,7 @@ fn a_session_on_a_controller_shows_the_keyboard_until_it_ends() {
         (String::new(), "w@".to_owned()),
         "Done commits the draft"
     );
+    assert_eq!(ends(&world, session), (true, false), "and submits it in that frame");
     assert_eq!(inset(&world), 0.0);
     assert_eq!(
         focused(&world, base),
@@ -188,6 +199,11 @@ fn a_session_on_a_controller_shows_the_keyboard_until_it_ends() {
         "the session the player closed the keyboard on does not open it again"
     );
     assert_eq!(reads(&world, session), (String::new(), String::new()));
+    assert_eq!(ends(&world, session), (false, false));
+    assert!(
+        session.is_active(&world.resource::<Input>()),
+        "Done leaves the session open"
+    );
 
     session.end(world.resource_mut::<Input>());
     let next = begin(&mut world);
@@ -199,15 +215,15 @@ fn a_session_on_a_controller_shows_the_keyboard_until_it_ends() {
     step_ui_input(&mut world);
     assert!(!open(&world), "the last session ending closes the keyboard");
     assert_eq!(reads(&world, next), (String::new(), String::new()));
-    assert_eq!(
-        InputState::of(&world.resource::<Input>())
-            .raw_state
-            .keyboard
-            .composition()
-            .preedit,
-        "",
-        "and drops its draft unsent"
-    );
+    {
+        let input = world.resource::<Input>();
+        let keyboard = &InputState::of(&input).raw_state.keyboard;
+        assert_eq!(keyboard.composition().preedit, "", "and drops its draft unsent");
+        assert!(
+            !keyboard.submitted_this_frame() && !keyboard.cancelled_this_frame(),
+            "neither submitted nor cancelled by the player"
+        );
+    }
     assert_eq!(inset(&world), 0.0);
     assert_eq!(focused(&world, base), Some(play));
 }
@@ -253,8 +269,10 @@ fn cancel_closes_the_keyboard_and_commits_nothing() {
         (String::new(), String::new()),
         "and drops the draft"
     );
+    assert_eq!(ends(&world, session), (false, true), "the session reads the cancel");
     button(&mut world, &queue, "Gamepad/East", false);
     assert!(!open(&world), "cancelling closes it for the rest of the session");
+    assert_eq!(ends(&world, session), (false, false), "for one frame");
     assert!(
         session.is_active(&world.resource::<Input>()),
         "the session itself stays open"

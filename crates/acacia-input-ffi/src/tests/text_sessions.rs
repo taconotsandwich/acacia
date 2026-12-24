@@ -102,3 +102,33 @@ fn text_sessions_hold_the_primary_windows_text_input_until_the_last_ends() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn submit_and_cancel_read_the_keyboards_frame() {
+    let mut world = setup_world_with_input();
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_input_text_submitted(), FfiBool::FALSE);
+        assert_eq!(acacia_input_text_cancelled(), FfiBool::FALSE);
+        scope.with_mut(|world| {
+            InputState::of_mut(world.resource_mut::<Input>())
+                .raw_state
+                .keyboard
+                .submit()
+        });
+        assert_eq!(acacia_input_text_submitted(), FfiBool::TRUE);
+        assert_eq!(acacia_input_text_cancelled(), FfiBool::FALSE);
+        scope.with_mut(|world| {
+            let keyboard = &mut InputState::of_mut(world.resource_mut::<Input>()).raw_state.keyboard;
+            keyboard.begin_frame();
+            keyboard.cancel();
+        });
+        assert_eq!(acacia_input_text_submitted(), FfiBool::FALSE);
+        assert_eq!(acacia_input_text_cancelled(), FfiBool::TRUE);
+    })
+    .expect("no world is bound");
+    assert_eq!(
+        acacia_input_text_submitted(),
+        FfiBool::FALSE,
+        "no world reads as neither"
+    );
+}

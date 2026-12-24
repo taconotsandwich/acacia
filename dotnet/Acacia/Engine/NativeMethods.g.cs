@@ -25204,6 +25204,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Whether the player submitted the text this frame: Enter outside a composition, or Done on the engine's on-screen keyboard.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_submitted")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_text_submitted_native();
+
+    internal static byte acacia_input_text_submitted()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_submitted_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_submitted_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_submitted", __ffiStart);
+        }
+    }
+
+    /// <summary>Whether the player cancelled the text this frame: Escape outside a composition, or Cancel on the engine's on-screen keyboard.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_cancelled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_text_cancelled_native();
+
+    internal static byte acacia_input_text_cancelled()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_cancelled_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_cancelled_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_cancelled", __ffiStart);
+        }
+    }
+
     /// <summary>Check whether a mouse button was pressed this frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_is_down")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -7,9 +7,9 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// Text sessions driven through the test world's keyboard: the platform's
-/// composition and commits reach the session, sessions end one by one or with
-/// the script session, and a blocking session keeps the keyboard from driving
-/// actions.
+/// composition and commits reach the session, Enter and Escape outside a
+/// composition submit and cancel, sessions end one by one or with the script
+/// session, and a blocking session keeps the keyboard from driving actions.
 public sealed class TextInputSessionTests
 {
     private const string Gameplay =
@@ -138,6 +138,41 @@ public sealed class TextInputSessionTests
             );
             world.HoldKeys("Space");
             Assert.True(JumpIsPressed());
+        });
+    }
+
+    [Fact]
+    public void EnterSubmitsAndEscapeCancelsOutsideAComposition()
+    {
+        if (!IsAvailable)
+            return;
+
+        Run(world =>
+        {
+            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default));
+            world.HoldKeys("Enter");
+            Assert.True(session.SubmittedThisFrame);
+            Assert.False(session.CancelledThisFrame);
+            world.HoldKeys("Enter");
+            Assert.False(session.SubmittedThisFrame);
+
+            world.HoldKeys("Escape");
+            Assert.True(session.CancelledThisFrame);
+            Assert.False(session.SubmittedThisFrame);
+            Assert.True(session.IsActive);
+            world.HoldKeys();
+            Assert.False(session.CancelledThisFrame);
+
+            world.Text(NativeInputWorld.TextFact.Preedit, "ni");
+            world.HoldKeys("Enter");
+            Assert.False(session.SubmittedThisFrame);
+            world.Text(NativeInputWorld.TextFact.Commit, "ni");
+            world.HoldKeys("Escape");
+            Assert.True(session.CancelledThisFrame);
+
+            world.HoldKeys("Enter");
+            session.Dispose();
+            Assert.False(session.SubmittedThisFrame);
         });
     }
 

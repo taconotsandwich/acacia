@@ -133,3 +133,65 @@ fn an_active_session_reads_the_composition_and_committed_text() {
     assert_eq!(session.composition_selection(&input), 0..0);
     assert_eq!(session.committed_this_frame(&input), "");
 }
+
+/// Drive a keyboard frame holding `keys`, as a test host does.
+fn hold(input: &mut Input, keys: &[&str]) {
+    input.state.drive_keyboard_held(keys);
+}
+
+#[test]
+fn enter_submits_and_escape_cancels_outside_a_composition() {
+    let mut input = Input::new();
+    let session = input.begin_text_input(TextInputOptions::default()).unwrap();
+    let ends = |input: &Input| (session.submitted_this_frame(input), session.cancelled_this_frame(input));
+    hold(&mut input, &["Enter"]);
+    assert_eq!(ends(&input), (true, false));
+    hold(&mut input, &["Enter"]);
+    assert_eq!(ends(&input), (false, false), "a held Enter submits once");
+    hold(&mut input, &["NumpadEnter"]);
+    assert_eq!(ends(&input), (true, false));
+    hold(&mut input, &["Escape"]);
+    assert_eq!(ends(&input), (false, true));
+    hold(&mut input, &[]);
+    assert_eq!(ends(&input), (false, false));
+
+    input.state.raw_state.keyboard.push_text_event(TextInputEvent::Preedit {
+        text: "ni".into(),
+        selection: None,
+    });
+    hold(&mut input, &["Enter"]);
+    assert_eq!(
+        ends(&input),
+        (false, false),
+        "the input method takes the Enter that commits its composition"
+    );
+    input
+        .state
+        .raw_state
+        .keyboard
+        .push_text_event(TextInputEvent::Commit("你".into()));
+    hold(&mut input, &["Escape"]);
+    assert_eq!(ends(&input), (false, true), "once it committed, Escape is the player's");
+
+    hold(&mut input, &["Enter"]);
+    assert!(input.state.raw_state.keyboard.submitted_this_frame());
+    session.end(&mut input);
+    assert_eq!(ends(&input), (false, false), "an ended session reads neither");
+}
+
+#[test]
+fn a_polled_enter_submits_in_its_frame() {
+    let mut input = Input::new();
+    let session = input.begin_text_input(TextInputOptions::default()).unwrap();
+    let mut provider = crate::provider::MockProvider::with_keyboard_and_mouse();
+    provider.enqueue(crate::QueuedInputEvent {
+        device_id: crate::InputDeviceId(0),
+        control_path: "Keyboard/Enter".into(),
+        value: crate::InputValue::Bool(true),
+    });
+    input.state.set_provider(Box::new(provider));
+    input.state.poll_tick(1.0 / 60.0).unwrap();
+    assert!(session.submitted_this_frame(&input));
+    input.state.poll_tick(1.0 / 60.0).unwrap();
+    assert!(!session.submitted_this_frame(&input));
+}

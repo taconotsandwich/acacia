@@ -4249,6 +4249,8 @@ acacia_status_code acacia_input_text_session_set_candidate_area(uint64_t handle,
 acacia_status_code acacia_input_text_session_end(uint64_t handle);
 acacia_status_code acacia_input_text_sessions_end(uint64_t generation);
 int32_t acacia_input_text_composition(uint8_t* out_ptr, int32_t out_capacity, int32_t* out_selection);
+uint8_t acacia_input_text_submitted(void);
+uint8_t acacia_input_text_cancelled(void);
 uint8_t acacia_input_mouse_is_down(const uint8_t* button_ptr, int32_t button_len);
 uint8_t acacia_input_mouse_is_held(const uint8_t* button_ptr, int32_t button_len);
 uint8_t acacia_input_mouse_is_up(const uint8_t* button_ptr, int32_t button_len);

@@ -451,6 +451,18 @@ params = [
 ]
 doc = "Copy the keyboard's uncommitted composition as UTF-8 and return its byte length. out_selection takes the selected byte range, or -1 and -1."
 
+[[functions]]
+name = "acacia_input_text_submitted"
+returns = "bool"
+params = []
+doc = "Whether the player submitted the text this frame: Enter outside a composition, or Done on the engine's on-screen keyboard."
+
+[[functions]]
+name = "acacia_input_text_cancelled"
+returns = "bool"
+params = []
+doc = "Whether the player cancelled the text this frame: Escape outside a composition, or Cancel on the engine's on-screen keyboard."
+
 # --- Raw mouse ---
 
 [[functions]]

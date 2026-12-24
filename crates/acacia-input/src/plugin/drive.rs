@@ -14,6 +14,7 @@ impl InputState {
             .keyboard
             .begin_frame();
         self.drive_buttons(VIRTUAL_KEYBOARD, "Keyboard", keys);
+        self.read_text_keys();
     }
 
     pub fn drive_pointer<S: AsRef<str>>(&mut self, position: [f32; 2], buttons: &[S]) {

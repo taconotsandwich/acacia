@@ -53,6 +53,10 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
   control keeps the name of the layout that declares it ("Gamepad/South").
 - `RawDeviceState`: keyboard, mouse, gamepad, touch and generic control
   state for the current frame; `begin_frame` clears the per-frame edges.
+  The keyboard also holds the frame's text: what was committed, the
+  composition, whether the input method composed this frame, and whether
+  the player submitted or cancelled the text (`acacia-input` and the engine
+  UI's on-screen keyboard record those two; text sessions read them).
 - `WindowFramesFeed`: a window-neutral snapshot of each window's pointer,
   wheel, key and text events (a pointer edge says whether the platform
   cancelled the press), with the platform's double-click limits

@@ -9,8 +9,9 @@
 //! bottom inset onto [`WindowState::keyboard_inset_bottom`] so CSS
 //! `env(keyboard-inset-bottom)` responds, and supports `UI/Navigate`,
 //! `UI/Submit` and `UI/Cancel`. Done hands the draft to its owner: a field's
-//! value takes it, and the game's sessions read it as committed text after
-//! reading it as their composition while it was typed. Cancel hands nothing.
+//! value takes it, and the game's sessions read it as committed text and as
+//! submitted, after reading it as their composition while it was typed.
+//! Cancel hands nothing, and the game's sessions read it as cancelled.
 //! Either closes the keyboard and restores focus, as does the game's last
 //! session ending.
 
@@ -66,6 +67,19 @@ enum OskTarget {
     /// The game's text sessions, which read the draft as their composition
     /// and take it as committed text on Done.
     Game,
+}
+
+/// Why the keyboard closes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Closing {
+    /// The player pressed Done: the owner takes the draft, and the game's
+    /// sessions read it as committed and submitted.
+    Done,
+    /// The player cancelled: the owner takes nothing, and the game's sessions
+    /// read it as cancelled.
+    Cancel,
+    /// The game's last text session ended: nothing is handed over.
+    SessionsEnded,
 }
 
 #[derive(Clone, Debug)]
@@ -178,7 +192,7 @@ pub(crate) fn follow_game_text_input(world: &mut World) -> bool {
         // began meanwhile does not open it again once the player closes it.
         record_game_session(world, newest);
         if newest.is_none() {
-            close_session(world, window, false);
+            close_session(world, window, Closing::SessionsEnded);
             return true;
         }
         return false;
@@ -368,8 +382,8 @@ pub fn invoke_key(world: &mut World, window: WindowId, key_attr: &str) {
     match outcome {
         Outcome::Updated => sync_draft_preview(world, window),
         Outcome::ToggleLabels { shift, symbols } => apply_key_mode_labels(world, window, shift, symbols),
-        Outcome::Done => close_session(world, window, true),
-        Outcome::Cancel => close_session(world, window, false),
+        Outcome::Done => close_session(world, window, Closing::Done),
+        Outcome::Cancel => close_session(world, window, Closing::Cancel),
     }
 }
 
@@ -379,12 +393,12 @@ pub fn cancel_active(world: &mut World, window: WindowId) -> bool {
         .get_resource::<UIOnScreenKeyboard>()
         .is_some_and(|osk| osk.is_open_on(window));
     if is_open {
-        close_session(world, window, false);
+        close_session(world, window, Closing::Cancel);
     }
     is_open
 }
 
-fn close_session(world: &mut World, window: WindowId, commit: bool) {
+fn close_session(world: &mut World, window: WindowId, closing: Closing) {
     let Some(session) = world
         .get_resource_mut::<UIOnScreenKeyboard>()
         .and_then(|osk| osk.sessions.remove(&window))
@@ -394,17 +408,11 @@ fn close_session(world: &mut World, window: WindowId, commit: bool) {
 
     match session.target {
         OskTarget::Field { canvas, element } => {
-            if commit {
+            if closing == Closing::Done {
                 commit_draft_to_field(world, window, &session.draft, canvas, element);
             }
         }
-        OskTarget::Game => {
-            let committed = (commit && !session.draft.is_empty()).then_some(TextInputEvent::Commit(session.draft));
-            tell_game(
-                world,
-                committed.into_iter().chain([TextInputEvent::CompositionDisabled]),
-            );
-        }
+        OskTarget::Game => tell_game_closed(world, closing, session.draft),
     }
 
     clear_canvas_focus(world, window, session.canvas);
@@ -434,6 +442,25 @@ fn tell_game(world: &mut World, events: impl IntoIterator<Item = TextInputEvent>
     let keyboard = &mut InputState::of_mut(input).raw_state.keyboard;
     for event in events {
         keyboard.push_text_event(event);
+    }
+}
+
+/// Tell the game's text sessions the keyboard closed: Done commits the draft
+/// and submits it, Cancel drops it and cancels, and a close because the last
+/// session ended only drops it.
+fn tell_game_closed(world: &mut World, closing: Closing, draft: String) {
+    let Some(input) = world.get_resource_mut::<Input>() else {
+        return;
+    };
+    let keyboard = &mut InputState::of_mut(input).raw_state.keyboard;
+    if closing == Closing::Done && !draft.is_empty() {
+        keyboard.push_text_event(TextInputEvent::Commit(draft));
+    }
+    keyboard.push_text_event(TextInputEvent::CompositionDisabled);
+    match closing {
+        Closing::Done => keyboard.submit(),
+        Closing::Cancel => keyboard.cancel(),
+        Closing::SessionsEnded => {}
     }
 }
 

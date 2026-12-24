@@ -87,6 +87,7 @@ impl InputState {
             self.release_rebind_suppression(event);
         }
         self.scratch.events = events;
+        self.read_text_keys();
         #[cfg(feature = "action-maps")]
         {
             self.finish_users(delta);
