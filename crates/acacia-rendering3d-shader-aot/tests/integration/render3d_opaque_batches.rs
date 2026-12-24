@@ -18,8 +18,8 @@ use acacia_render::camera::CameraClearMode;
 use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassTag, MaterialShader};
 use acacia_render::{AcaciaRenderer, FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
-    Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceRange, InstanceTable, LodCrossfade, LodIndex, MaterialId,
-    MeshFilter, MeshRenderer, MeshVertexOverrideStore, ProjectionType, RenderPlugin3D, StaticInstanceBatch,
+    Camera3D, CameraLens, DrawIndexedIndirectArgs, InstanceData, InstanceRange, InstanceTable, LodCrossfade, LodIndex,
+    MaterialId, MeshFilter, MeshRenderer, MeshVertexOverrideStore, ProjectionType, RenderPlugin3D, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceOwner, VisibilityBitset3D,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages, TextureUsages};
@@ -377,8 +377,11 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
                 right: 5.0,
                 bottom: -5.0,
                 top: 5.0,
-                near: 0.1,
-                far: 30.0,
+            })
+            .with_lens(CameraLens {
+                near_clip: 0.1,
+                far_clip: 30.0,
+                ..CameraLens::default()
             })
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color([0.05, 0.05, 0.08, 1.0]),

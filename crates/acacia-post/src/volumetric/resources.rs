@@ -15,7 +15,13 @@ pub(super) const SHADOW_UNIFORMS_BYTES: usize = std::mem::size_of::<acacia_light
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
 pub(super) fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
     render_camera_3d(world)
-        .map(|(_, camera, _)| (camera.projection_matrix(), camera.near(), camera.far()))
+        .map(|(_, camera, _)| {
+            (
+                camera.projection_matrix(),
+                camera.lens().near_clip,
+                camera.lens().far_clip,
+            )
+        })
         .unwrap_or((Mat4::IDENTITY, 0.1, 100.0))
 }
 

@@ -14,7 +14,7 @@ use acacia_material::{CameraUniformBuffer, CameraUniforms, DrawLists, MaterialSt
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, RenderTargetSettings, RenderingPath, ScreenSize};
-use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, ExposureSettings, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use glam::{Mat4, Quat, Vec3};
@@ -89,11 +89,12 @@ pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary>
 /// the wall from -1.5 m to 1.5 m both ways, at a fixed EV100 of 0.
 fn camera() -> (Camera3D, WorldTransform3D) {
     let camera = Camera3D::default()
-        .with_projection_type(ProjectionType::Perspective {
-            fov_y: 2.0 * 0.5f32.atan(),
-            aspect: 1.0,
-            near: 0.1,
-            far: 50.0,
+        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+        .with_lens(CameraLens {
+            field_of_view: 2.0 * 0.5f32.atan(),
+            near_clip: 0.1,
+            far_clip: 50.0,
+            ..CameraLens::default()
         })
         .with_exposure(ExposureSettings {
             mode: Some(ExposureMode::Fixed),
@@ -341,10 +342,11 @@ impl LitScene {
         let proj = authored.projection_matrix();
         let view_proj = proj * view;
         let inverse = view_proj.inverse();
-        let (near, far) = match authored.projection_type() {
-            ProjectionType::Perspective { near, far, .. } => (near, far),
-            _ => panic!("the existing direct-light scene uses a perspective camera"),
-        };
+        assert!(
+            matches!(authored.projection_type(), ProjectionType::Perspective { .. }),
+            "the existing direct-light scene uses a perspective camera"
+        );
+        let (near, far) = (authored.lens().near_clip, authored.lens().far_clip);
         let uploaded = CameraUniforms {
             view: view.to_cols_array_2d(),
             proj: proj.to_cols_array_2d(),

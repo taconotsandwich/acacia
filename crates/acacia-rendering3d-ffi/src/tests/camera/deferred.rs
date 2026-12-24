@@ -7,11 +7,11 @@
 
     fn perspective_camera(fov: f32, priority: i32) -> FfiCamera3D {
         FfiCamera3D {
-            fov,
+            lens_field_of_view: fov,
             aspect: 16.0 / 9.0,
             orthographic_size: 20.0,
-            near: 0.1,
-            far: 1000.0,
+            lens_near_clip: 0.1,
+            lens_far_clip: 1000.0,
             priority,
             projection_type: FfiProjectionType::PERSPECTIVE,
             ..Default::default()
@@ -44,7 +44,7 @@
 
             let status = acacia_camera3d_set(entity, Some(&perspective_camera(1.2, 1)));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(get_cam(entity).fov, 1.2, "must read its own write");
+            assert_eq!(get_cam(entity).lens_field_of_view, 1.2, "must read its own write");
 
             // Live component is untouched (write was only deferred + overlaid).
             let live = scope.with_mut(|world| {
@@ -54,7 +54,7 @@
                     .clone()
             });
             let live_ffi = FfiCamera3D::from(live);
-            assert_eq!(live_ffi.fov, 0.5, "live world must not be mutated");
+            assert_eq!(live_ffi.lens_field_of_view, 0.5, "live world must not be mutated");
 
             end_script_overlay();
             exit_deferred();
@@ -122,12 +122,12 @@
             begin_script_overlay();
             let status = acacia_camera3d_set(entity, Some(&perspective_camera(1.4, 1)));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(get_cam(entity).fov, 1.4, "A sees its own write");
+            assert_eq!(get_cam(entity).lens_field_of_view, 1.4, "A sees its own write");
             end_script_overlay();
 
             begin_script_overlay();
             assert_eq!(
-                get_cam(entity).fov,
+                get_cam(entity).lens_field_of_view,
                 0.5,
                 "B must see the start-of-phase snapshot, not A's pending write"
             );
@@ -175,7 +175,7 @@
                     .clone()
             });
             assert_eq!(
-                FfiCamera3D::from(before).fov,
+                FfiCamera3D::from(before).lens_field_of_view,
                 0.5,
                 "live world must not be mutated before flush"
             );
@@ -190,7 +190,7 @@
                     .clone()
             });
             assert_eq!(
-                FfiCamera3D::from(after).fov,
+                FfiCamera3D::from(after).lens_field_of_view,
                 1.3,
                 "next phase must observe the flushed camera write"
             );
@@ -211,7 +211,7 @@
 
             let status = acacia_camera3d_set(entity, Some(&perspective_camera(1.1, 3)));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(get_cam(entity).fov, 1.1);
+            assert_eq!(get_cam(entity).lens_field_of_view, 1.1);
 
             let live = scope.with_mut(|world| {
                 world
@@ -220,7 +220,7 @@
                     .clone()
             });
             assert_eq!(
-                FfiCamera3D::from(live).fov,
+                FfiCamera3D::from(live).lens_field_of_view,
                 1.1,
                 "live world reflects write immediately"
             );

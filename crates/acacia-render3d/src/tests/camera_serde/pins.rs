@@ -10,16 +10,16 @@ key acacia.render3d.Camera3D
 id 01bfae27-0bc1-51a8-9272-286fbf041589
 field 0 ProjectionType
   id 4f342a36-2572-5b50-b032-161793492a18
-field 1 Fov
-  id a1daf0f8-afe3-5aae-89ec-6e231097a943
-field 2 Aspect
+field 1 Aspect
   id 651ebf50-f350-5b01-96b6-7f3b4ab59c07
-field 3 OrthographicSize
+field 2 OrthographicSize
   id 1c555e49-e421-5b64-9093-07c710fc5ae1
-field 4 Near
-  id 0abd6bd8-066f-51af-82ac-b91c22554582
-field 5 Far
-  id 338774ce-9fef-54f3-a6ab-dc17061abe4e
+field 3 LensFieldOfView
+  id 1cd7d9e3-7538-5878-8d55-0c1f79f7dc36
+field 4 LensNearClip
+  id 504a5244-46d4-518a-b22f-70b02c1d11b6
+field 5 LensFarClip
+  id 288fbdde-0ecc-50e2-9ff4-f49b53b340d2
 field 6 LensSensorHeight
   id 103c2ea8-95c4-5197-b671-432367025543
 field 7 LensAperture
@@ -122,15 +122,15 @@ table
   ExposureMetering = string \"Average\"
   ExposureMinEv100 = float -4.0
   ExposureMode = string \"ProjectDefault\"
-  Far = float 1000.0
-  Fov = float 60.000003814697266
   Iso = float 100.0
   LensAperture = float 2.799999952316284
   LensBladeCount = int 5
   LensBladeRotation = float 0.0
+  LensFarClip = float 1000.0
+  LensFieldOfView = float 60.000003814697266
   LensFocusDistance = float 10.0
+  LensNearClip = float 0.10000000149011612
   LensSensorHeight = float 24.0
-  Near = float 0.10000000149011612
   Priority = int 0
   ProjectionType = string \"Perspective\"
   RenderType = string \"Base\"

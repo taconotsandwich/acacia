@@ -153,8 +153,8 @@ pub(crate) fn current_params(
         has_motion: u32::from(graph.has_resource(MOTION)),
         has_reactive: u32::from(graph.has_resource(REACTIVE)),
         tile_size: (max_radius * view_size.y).ceil().max(1.0) as u32,
-        near: camera.near(),
-        far: camera.far(),
+        near: camera.lens().near_clip,
+        far: camera.lens().far_clip,
     })
 }
 

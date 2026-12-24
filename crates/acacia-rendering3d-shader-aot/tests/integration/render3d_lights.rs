@@ -62,7 +62,7 @@ fn record_output_shadows(world: &mut acacia_ecs::World) {
 #[test]
 fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     use acacia_light3d::shadow::{ShadowBuffer, ShadowUniformBuffer};
-    use acacia_render3d::ProjectionType;
+    use acacia_render3d::{CameraLens, ProjectionType};
     use acacia_rhi::BufferUsages;
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
@@ -74,12 +74,14 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     let first = cameras[0];
     app.world.add_component(
         first,
-        Camera3D::default().with_projection_type(ProjectionType::Perspective {
-            fov_y: 0.6,
-            aspect: 1.0,
-            near: 0.2,
-            far: 30.0,
-        }),
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+            .with_lens(CameraLens {
+                field_of_view: 0.6,
+                near_clip: 0.2,
+                far_clip: 30.0,
+                ..CameraLens::default()
+            }),
     );
     app.world.add_component(
         first,
@@ -94,8 +96,11 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
                 right: 8.0,
                 bottom: -5.0,
                 top: 5.0,
-                near: 0.5,
-                far: 70.0,
+            })
+            .with_lens(CameraLens {
+                near_clip: 0.5,
+                far_clip: 70.0,
+                ..CameraLens::default()
             })
             .with_priority(10),
     );

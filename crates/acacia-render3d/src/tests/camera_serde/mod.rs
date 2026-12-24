@@ -1,4 +1,5 @@
 use super::*;
+use crate::camera_lens::CameraLens;
 use pins::{DEFAULT_VALUE_PIN, DESCRIPTOR_PIN};
 
 mod pins;
@@ -39,8 +40,11 @@ fn camera_orthographic_framing_round_trips() {
                 right: 6.0,
                 bottom: -2.0,
                 top: 2.0,
-                near: 0.25,
-                far: 250.0,
+            },
+            lens: CameraLens {
+                near_clip: 0.25,
+                far_clip: 250.0,
+                ..CameraLens::default()
             },
             ..Camera3D::default()
         },
@@ -56,25 +60,28 @@ fn camera_orthographic_framing_round_trips() {
         table.get("OrthographicSize").and_then(acacia_binary::Value::as_float),
         Some(4.0)
     );
-    assert!(!table.contains_key("Fov"));
+    assert_eq!(
+        table.get("LensNearClip").and_then(acacia_binary::Value::as_float),
+        Some(0.25)
+    );
+    assert_eq!(
+        table.get("LensFarClip").and_then(acacia_binary::Value::as_float),
+        Some(250.0)
+    );
 
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
     let camera = world.get_component::<Camera3D>(loaded).unwrap();
-    match camera.projection_type {
+    assert_eq!(
+        camera.projection_type,
         ProjectionType::Orthographic {
-            left,
-            right,
-            bottom,
-            top,
-            near,
-            far,
-        } => {
-            assert_eq!([left, right, bottom, top], [-6.0, 6.0, -2.0, 2.0]);
-            assert_eq!([near, far], [0.25, 250.0]);
+            left: -6.0,
+            right: 6.0,
+            bottom: -2.0,
+            top: 2.0,
         }
-        ProjectionType::Perspective { .. } => panic!("expected orthographic projection"),
-    }
+    );
+    assert_eq!([camera.lens.near_clip, camera.lens.far_clip], [0.25, 250.0]);
 }
 
 #[test]
@@ -186,8 +193,6 @@ fn camera_orthographic_size_falls_back_unless_finite_and_positive() {
                 right: 20.0,
                 bottom: -10.0,
                 top: 10.0,
-                near: 0.1,
-                far: 1000.0,
             },
             "orthographic size {size}"
         );

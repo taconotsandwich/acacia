@@ -88,15 +88,12 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(1.).unwrap();
-        let ProjectionType::Perspective { fov_y, .. } = preview
-            .world()
-            .get_component::<Camera3D>(node)
-            .unwrap()
-            .projection_type()
-        else {
-            panic!("perspective")
-        };
-        assert_eq!(fov_y, 0.5);
+        let camera = preview.world().get_component::<Camera3D>(node).unwrap();
+        assert!(
+            matches!(camera.projection_type(), ProjectionType::Perspective { .. }),
+            "perspective"
+        );
+        assert_eq!(camera.lens().field_of_view, 0.5);
         let store = preview.world().get_resource::<MaterialStore>().unwrap();
         let sampled = store
             .material(material)

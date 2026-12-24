@@ -1,6 +1,6 @@
 use acacia_ffi_abi::{guard, guard_or};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
-use acacia_render3d::{Camera3D, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, ProjectionType};
 use acacia_scripting_core::ffi::access::write_world;
 
 /// Create a perspective (0), orthographic 3D (1), or 2D (2) camera without a GPU.
@@ -25,23 +25,25 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
                 world.add_component(entity, camera);
             } else {
                 let projection = if kind == 0 {
-                    ProjectionType::Perspective {
-                        fov_y: 1.,
-                        aspect: 2.,
-                        near: 0.5,
-                        far: 500.,
-                    }
+                    ProjectionType::Perspective { aspect: 2. }
                 } else {
                     ProjectionType::Orthographic {
                         left: -3.,
                         right: 5.,
                         bottom: 2.,
                         top: 6.,
-                        near: 0.5,
-                        far: 500.,
                     }
                 };
-                world.add_component(entity, Camera3D::default().with_projection_type(projection));
+                let lens = CameraLens {
+                    field_of_view: 1.,
+                    near_clip: 0.5,
+                    far_clip: 500.,
+                    ..CameraLens::default()
+                };
+                world.add_component(
+                    entity,
+                    Camera3D::default().with_projection_type(projection).with_lens(lens),
+                );
             }
             (u64::from(entity.generation()) << 32) | u64::from(entity.index())
         })

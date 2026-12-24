@@ -9,8 +9,8 @@ use acacia_material::{AlphaMode, LitPlugin, MaterialStore, PbrMaterial, PbrPlugi
 use acacia_mesh::Mesh;
 use acacia_render::{FrameTargetDescriptor, ScreenSize, camera::CameraClearMode};
 use acacia_render3d::{
-    Camera3D, InstanceData, InstanceRange, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
-    StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner, visibility::VisibilityBitset3D,
+    Camera3D, CameraLens, InstanceData, InstanceRange, MaterialId, MeshFilter, MeshRenderer, ProjectionType,
+    RenderPlugin3D, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner, visibility::VisibilityBitset3D,
 };
 use acacia_shader::ShaderVariantCache;
 use bytemuck::Zeroable;
@@ -121,8 +121,11 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
                 right: 2.0,
                 bottom: -2.0,
                 top: 2.0,
-                near: 0.1,
-                far: 20.0,
+            })
+            .with_lens(CameraLens {
+                near_clip: 0.1,
+                far_clip: 20.0,
+                ..CameraLens::default()
             }),
     );
     app.world.add_component(
@@ -150,8 +153,11 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
             right: 4.0,
             bottom: -4.0,
             top: 4.0,
-            near: 0.1,
-            far: 20.0,
+        })
+        .with_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 20.0,
+            ..CameraLens::default()
         });
     let extra_transform = acacia_ecs::engine::world_transform_3d(
         Vec3::new(0.0, 0.0, 6.0),
@@ -306,11 +312,12 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
                 ev100: 0.0,
                 ..Default::default()
             })
-            .with_projection_type(ProjectionType::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_3,
-                aspect: 1.0,
-                near: 0.1,
-                far: 40.0,
+            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+            .with_lens(CameraLens {
+                field_of_view: std::f32::consts::FRAC_PI_3,
+                near_clip: 0.1,
+                far_clip: 40.0,
+                ..CameraLens::default()
             }),
     );
     app.world.add_component(
@@ -460,12 +467,14 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D::default().with_projection_type(ProjectionType::Perspective {
-            fov_y: std::f32::consts::FRAC_PI_2,
-            aspect: 1.0,
-            near: 0.1,
-            far: 120.0,
-        }),
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+            .with_lens(CameraLens {
+                field_of_view: std::f32::consts::FRAC_PI_2,
+                near_clip: 0.1,
+                far_clip: 120.0,
+                ..CameraLens::default()
+            }),
     );
     app.world.add_component(
         camera,

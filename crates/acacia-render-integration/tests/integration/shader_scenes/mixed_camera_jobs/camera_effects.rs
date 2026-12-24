@@ -12,7 +12,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{AcaciaDepthOfFieldFeature, DepthOfFieldConfig};
 use acacia_render::{AcaciaRenderer, CameraRenderOverrides, CameraViewport, FrameTarget, RenderTargetSettings};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::{Quat, Vec3};
 
 use super::{Pixel, SIZE, composed_mixed_app, loaded, pixel, render, unlit_blue};
@@ -26,15 +26,14 @@ const HALF_COLUMNS: [[u32; 4]; 2] = [[2, 15, 16, 29], [34, 47, 48, 61]];
 /// Look at z = 0 from z = 2 through a 60 degree view of `aspect`, which a
 /// lens on the default 24 mm sensor frames at a focal length of 20.8 mm.
 fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .set_projection_type(ProjectionType::Perspective {
-            fov_y: FRAC_PI_3,
-            aspect,
-            near: 0.1,
-            far: 1000.0,
-        });
+    let view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+    view.set_projection_type(ProjectionType::Perspective { aspect });
+    view.set_lens(CameraLens {
+        field_of_view: FRAC_PI_3,
+        near_clip: 0.1,
+        far_clip: 1000.0,
+        ..view.lens()
+    });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = at_z2();
 }
 

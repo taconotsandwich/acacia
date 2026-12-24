@@ -8,7 +8,7 @@ use acacia_light3d::AtmosphereLight;
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderer, RenderingPath};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader::ShaderLibrary;
 use glam::Vec3;
 
@@ -49,17 +49,18 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
         .filter(|&e| app.world.get_component::<Camera3D>(e).is_some())
         .collect();
     assert_eq!(cameras.len(), 1);
-    app.world
-        .get_component_mut::<Camera3D>(cameras[0])
-        .unwrap()
-        .set_projection_type(ProjectionType::Orthographic {
-            left: -1.0,
-            right: 1.0,
-            bottom: -1.0,
-            top: 1.0,
-            near: 0.1,
-            far: 10.0,
-        });
+    let view = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
+    view.set_projection_type(ProjectionType::Orthographic {
+        left: -1.0,
+        right: 1.0,
+        bottom: -1.0,
+        top: 1.0,
+    });
+    view.set_lens(CameraLens {
+        near_clip: 0.1,
+        far_clip: 10.0,
+        ..view.lens()
+    });
     let cubes: Vec<_> = app
         .world
         .entities()

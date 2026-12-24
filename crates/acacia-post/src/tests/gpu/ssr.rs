@@ -10,7 +10,7 @@ use acacia_render::{
     AcaciaRenderer, CameraSourceKind, EnvironmentEffects, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape,
     ViewTarget, engine::RhiRenderGraph,
 };
-use acacia_render3d::{Camera3D, ProjectionType, current_render_view_from_camera_3d};
+use acacia_render3d::{Camera3D, CameraLens, ProjectionType, current_render_view_from_camera_3d};
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
     TextureUsages,
@@ -31,12 +31,14 @@ const WIDTH: u32 = 16;
 const HEIGHT: u32 = 16;
 
 fn ssr_camera() -> (Camera3D, WorldTransform3D) {
-    let camera = Camera3D::default().with_projection_type(ProjectionType::Perspective {
-        fov_y: std::f32::consts::FRAC_PI_2,
-        aspect: 1.0,
-        near: 1.0,
-        far: 6.0,
-    });
+    let camera = Camera3D::default()
+        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+        .with_lens(CameraLens {
+            field_of_view: std::f32::consts::FRAC_PI_2,
+            near_clip: 1.0,
+            far_clip: 6.0,
+            ..CameraLens::default()
+        });
     let pose = acacia_ecs::Transform3D::identity()
         .with_local_position(Vec3::new(0.0, 0.0, 2.6))
         .with_local_rotation(Quat::IDENTITY)

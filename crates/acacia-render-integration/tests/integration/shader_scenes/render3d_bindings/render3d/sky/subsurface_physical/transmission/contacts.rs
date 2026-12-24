@@ -8,7 +8,7 @@ use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
 use acacia_render::{AcaciaRenderFeature, AcaciaRenderer};
-use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MeshRenderer, ProjectionType};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Quat, Vec3};
 
@@ -219,17 +219,18 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .filter(|&e| app.world.get_component::<Camera3D>(e).is_some()).collect();
             assert_eq!(cameras.len(), 1);
             if row.fine() {
-                app.world
-                    .get_component_mut::<Camera3D>(cameras[0])
-                    .unwrap()
-                    .set_projection_type(ProjectionType::Orthographic {
-                        left: -0.016,
-                        right: 0.016,
-                        bottom: -0.016,
-                        top: 0.016,
-                        near: 0.1,
-                        far: 10.0,
-                    });
+                let view = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
+                view.set_projection_type(ProjectionType::Orthographic {
+                    left: -0.016,
+                    right: 0.016,
+                    bottom: -0.016,
+                    top: 0.016,
+                });
+                view.set_lens(CameraLens {
+                    near_clip: 0.1,
+                    far_clip: 10.0,
+                    ..view.lens()
+                });
             }
             let view_proj = {
                 let camera = app.world.get_component::<Camera3D>(cameras[0]).unwrap();
@@ -459,14 +460,18 @@ pub(super) fn qualify(gpu: &GpuDevice) {
 
 #[test]
 fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
-    let camera = Camera3D::default().with_projection_type(ProjectionType::Orthographic {
-        left: -1.0,
-        right: 1.0,
-        bottom: -1.0,
-        top: 1.0,
-        near: 0.1,
-        far: 10.0,
-    });
+    let camera = Camera3D::default()
+        .with_projection_type(ProjectionType::Orthographic {
+            left: -1.0,
+            right: 1.0,
+            bottom: -1.0,
+            top: 1.0,
+        })
+        .with_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 10.0,
+            ..CameraLens::default()
+        });
     let view_proj = camera.projection_matrix() * camera.view_matrix(&WorldTransform3D::default());
     let centre = project(view_proj, Vec3::new(-0.45, 0.0, 3.0));
     assert_eq!(centre, (23, 16));

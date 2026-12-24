@@ -91,8 +91,8 @@ fn fit_cascades(
     if setup.cascade_count == 0 {
         return;
     }
-    let near = camera.near();
-    let far = camera.far().min(config.max_distance).max(near + 0.001);
+    let near = camera.lens().near_clip;
+    let far = camera.lens().far_clip.min(config.max_distance).max(near + 0.001);
     let splits = compute_cascade_splits(near, far, setup.cascade_count, config.cascade_split_lambda);
     let projection = camera.projection_matrix();
     let inverse = view_projection.inverse();

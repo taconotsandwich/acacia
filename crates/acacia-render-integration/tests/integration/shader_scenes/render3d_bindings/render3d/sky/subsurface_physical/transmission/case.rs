@@ -4,7 +4,7 @@ use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, Spo
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderer, RenderingPath};
-use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MeshRenderer, ProjectionType};
 use glam::{DVec3, Quat, Vec2, Vec3};
 
 use acacia_shader_test_support::loaded;
@@ -133,8 +133,11 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
         right: 1.0,
         bottom: -1.0,
         top: 1.0,
-        near: 0.1,
-        far: 10.0,
+    });
+    camera.set_lens(CameraLens {
+        near_clip: 0.1,
+        far_clip: 10.0,
+        ..camera.lens()
     });
     let mut exposure = camera.exposure();
     exposure.mode = Some(ExposureMode::Fixed);

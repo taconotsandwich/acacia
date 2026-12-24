@@ -483,7 +483,7 @@ fn build_cluster_pipeline(
 /// default camera when there is none.
 fn camera_clip_planes(world: &World) -> (f32, f32) {
     let camera = render_camera_3d(world).map(|(_, camera, _)| camera).unwrap_or_default();
-    (camera.near(), camera.far())
+    (camera.lens().near_clip, camera.lens().far_clip)
 }
 
 fn sanitize_config(config: LightClustersConfig) -> LightClustersConfig {

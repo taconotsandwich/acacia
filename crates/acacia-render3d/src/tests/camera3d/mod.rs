@@ -4,11 +4,12 @@ use glam::Vec4;
 
 fn default_camera() -> Camera3D {
     Camera3D {
-        projection_type: ProjectionType::Perspective {
-            fov_y: std::f32::consts::FRAC_PI_2,
-            aspect: 1.0,
-            near: 0.1,
-            far: 100.0,
+        projection_type: ProjectionType::Perspective { aspect: 1.0 },
+        lens: CameraLens {
+            field_of_view: std::f32::consts::FRAC_PI_2,
+            near_clip: 0.1,
+            far_clip: 100.0,
+            ..CameraLens::default()
         },
         ..Default::default()
     }
@@ -76,8 +77,11 @@ fn orthographic_projection_matrix_is_finite() {
             right: 10.0,
             bottom: -10.0,
             top: 10.0,
-            near: 0.1,
-            far: 100.0,
+        },
+        lens: CameraLens {
+            near_clip: 0.1,
+            far_clip: 100.0,
+            ..CameraLens::default()
         },
         ..Default::default()
     };
@@ -108,11 +112,61 @@ fn view_matrix_at_origin_looking_pos_z() {
     }
 }
 
+/// Both projections clip at the lens's planes: depth 0 at its near clip
+/// plane and 1 at its far one, and the field of view only frames a
+/// perspective camera.
 #[test]
-fn near_far_accessors() {
-    let cam = default_camera();
-    assert_eq!(cam.near(), 0.1);
-    assert_eq!(cam.far(), 100.0);
+fn both_projections_clip_at_the_lens_planes() {
+    let orthographic = ProjectionType::Orthographic {
+        left: -1.0,
+        right: 1.0,
+        bottom: -1.0,
+        top: 1.0,
+    };
+    for projection in [ProjectionType::Perspective { aspect: 1.0 }, orthographic] {
+        let cam = Camera3D {
+            projection_type: projection,
+            lens: CameraLens {
+                near_clip: 0.5,
+                far_clip: 50.0,
+                ..CameraLens::default()
+            },
+            ..Default::default()
+        };
+        let proj = cam.projection_matrix();
+        let depth = |distance: f32| {
+            let point = proj * Vec4::new(0.0, 0.0, -distance, 1.0);
+            point.z / point.w
+        };
+        assert!(depth(0.5).abs() < 1.0e-5, "{projection:?} near depth {}", depth(0.5));
+        assert!(
+            (depth(50.0) - 1.0).abs() < 1.0e-5,
+            "{projection:?} far depth {}",
+            depth(50.0)
+        );
+
+        let mut wide = cam.clone();
+        wide.lens.field_of_view = 2.0;
+        let framed = wide.projection_matrix() != proj;
+        assert_eq!(
+            framed,
+            matches!(projection, ProjectionType::Perspective { .. }),
+            "{projection:?}"
+        );
+    }
+}
+
+/// A tween on the field of view claims the four bytes of the lens's field
+/// of view, apart from the projection and the rest of the lens.
+#[test]
+fn the_lens_field_of_view_offset_addresses_the_lens_field_of_view() {
+    let offset = crate::engine::camera_3d_lens_field_of_view_offset();
+    assert_eq!(
+        offset,
+        core::mem::offset_of!(Camera3D, lens) + core::mem::offset_of!(CameraLens, field_of_view)
+    );
+    let projection = core::mem::offset_of!(Camera3D, projection_type);
+    assert!(offset + size_of::<f32>() <= projection || offset >= projection + size_of::<ProjectionType>());
 }
 
 #[test]
@@ -167,11 +221,12 @@ fn projection_matches_glam_reference() {
     let near = 0.1;
     let far = 500.0;
     let cam = Camera3D {
-        projection_type: ProjectionType::Perspective {
-            fov_y,
-            aspect,
-            near,
-            far,
+        projection_type: ProjectionType::Perspective { aspect },
+        lens: CameraLens {
+            field_of_view: fov_y,
+            near_clip: near,
+            far_clip: far,
+            ..CameraLens::default()
         },
         ..Default::default()
     };

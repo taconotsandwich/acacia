@@ -5,18 +5,18 @@ use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-/// Default perspective FoV (60 degrees) used when the real value is unavailable.
-const DEFAULT_FOV: f32 = std::f32::consts::FRAC_PI_3;
-
 /// FFI-safe camera component with flat fields (no nested enum).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiCamera3D {
-    pub fov: f32,
+    /// The lens's vertical field of view in radians.
+    pub lens_field_of_view: f32,
     pub aspect: f32,
     pub orthographic_size: f32,
-    pub near: f32,
-    pub far: f32,
+    /// The lens's near clip plane distance.
+    pub lens_near_clip: f32,
+    /// The lens's far clip plane distance.
+    pub lens_far_clip: f32,
     pub clear_color_r: f32,
     pub clear_color_g: f32,
     pub clear_color_b: f32,
@@ -224,11 +224,8 @@ fn projection_type_from_ffi(projection_type: FfiProjectionType) -> Result<FfiPro
 
 fn ffi_camera_from_parts(
     cam: &acacia_render3d::Camera3D,
-    fov: f32,
     aspect: f32,
     orthographic_size: f32,
-    near: f32,
-    far: f32,
     projection_type: FfiProjectionType,
 ) -> FfiCamera3D {
     let clear_color = cam.clear_color();
@@ -236,11 +233,11 @@ fn ffi_camera_from_parts(
     let exposure = cam.exposure();
     let lens = cam.lens();
     FfiCamera3D {
-        fov,
+        lens_field_of_view: lens.field_of_view,
         aspect,
         orthographic_size,
-        near,
-        far,
+        lens_near_clip: lens.near_clip,
+        lens_far_clip: lens.far_clip,
         clear_color_r: clear_color[0],
         clear_color_g: clear_color[1],
         clear_color_b: clear_color[2],
@@ -286,26 +283,18 @@ fn ffi_camera_from_parts(
 impl From<acacia_render3d::Camera3D> for FfiCamera3D {
     fn from(cam: acacia_render3d::Camera3D) -> Self {
         match cam.projection_type() {
-            acacia_render3d::ProjectionType::Perspective {
-                fov_y,
-                aspect,
-                near,
-                far,
-            } => ffi_camera_from_parts(&cam, fov_y, aspect, 20.0, near, far, FfiProjectionType::PERSPECTIVE),
+            acacia_render3d::ProjectionType::Perspective { aspect } => {
+                ffi_camera_from_parts(&cam, aspect, 20.0, FfiProjectionType::PERSPECTIVE)
+            }
             acacia_render3d::ProjectionType::Orthographic {
                 left,
                 right,
                 bottom,
                 top,
-                near,
-                far,
             } => ffi_camera_from_parts(
                 &cam,
-                DEFAULT_FOV,
                 ((right - left) / (top - bottom).max(1e-6)).max(1e-6),
                 (top - bottom).abs().max(1e-6),
-                near,
-                far,
                 FfiProjectionType::ORTHOGRAPHIC,
             ),
         }
@@ -313,10 +302,22 @@ impl From<acacia_render3d::Camera3D> for FfiCamera3D {
 }
 
 fn lens_from_ffi(ffi: &FfiCamera3D) -> Result<acacia_render3d::CameraLens, StatusCode> {
+    let field_of_view = require_positive(ffi.lens_field_of_view, "camera field of view")?;
+    if field_of_view >= std::f32::consts::PI {
+        return invalid_camera("camera field of view must be less than PI radians");
+    }
+    let near_clip = require_positive(ffi.lens_near_clip, "camera near plane")?;
+    let far_clip = require_positive(ffi.lens_far_clip, "camera far plane")?;
+    if far_clip <= near_clip {
+        return invalid_camera("camera far plane must be greater than near plane");
+    }
     if ffi.lens_blade_count < 3 {
         return invalid_camera("camera lens blade count must be at least 3");
     }
     Ok(acacia_render3d::CameraLens {
+        field_of_view,
+        near_clip,
+        far_clip,
         sensor_height: require_positive(ffi.lens_sensor_height, "camera lens sensor height")?,
         aperture: require_positive(ffi.lens_aperture, "camera lens aperture")?,
         focus_distance: require_positive(ffi.lens_focus_distance, "camera lens focus distance")?,
@@ -360,12 +361,6 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     let iso = require_positive(ffi.iso, "camera ISO")?;
 
     let aspect = require_positive(ffi.aspect, "camera aspect")?;
-    let near = require_positive(ffi.near, "camera near plane")?;
-    let far = require_positive(ffi.far, "camera far plane")?;
-    if far <= near {
-        return invalid_camera("camera far plane must be greater than near plane");
-    }
-
     let projection = if projection_type == FfiProjectionType::ORTHOGRAPHIC {
         let height = require_positive(ffi.orthographic_size, "camera orthographic size")?;
         let width = height * aspect;
@@ -374,20 +369,9 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
             right: width * 0.5,
             bottom: -height * 0.5,
             top: height * 0.5,
-            near,
-            far,
         }
     } else {
-        let fov_y = require_positive(ffi.fov, "camera field of view")?;
-        if fov_y >= std::f32::consts::PI {
-            return invalid_camera("camera field of view must be less than PI radians");
-        }
-        acacia_render3d::ProjectionType::Perspective {
-            fov_y,
-            aspect,
-            near,
-            far,
-        }
+        acacia_render3d::ProjectionType::Perspective { aspect }
     };
 
     let clear_color = [

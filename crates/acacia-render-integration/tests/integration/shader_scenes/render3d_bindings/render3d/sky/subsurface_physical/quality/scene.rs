@@ -5,7 +5,7 @@ use acacia_light3d::PointLight3D;
 use acacia_material::{DiffusionProfile, DiffusionProfileTable, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
-use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use super::super::Frame;
@@ -61,8 +61,11 @@ impl Scene {
             right: 60.0 * scale,
             bottom: -60.0 * scale,
             top: 60.0 * scale,
-            near: 0.1 * scale,
-            far: 100.0 * scale,
+        });
+        view.set_lens(CameraLens {
+            near_clip: 0.1 * scale,
+            far_clip: 100.0 * scale,
+            ..view.lens()
         });
         let mut exposure = view.exposure();
         exposure.mode = Some(ExposureMode::Fixed);

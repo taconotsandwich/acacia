@@ -44,11 +44,11 @@ fn screen_point_to_ray(entity: FfiEntity, x: f32, y: f32) -> (FfiVec3, FfiVec3) 
 
 fn ortho_camera(priority: i32) -> FfiCamera3D {
     FfiCamera3D {
-        fov: 1.0,
+        lens_field_of_view: 1.0,
         aspect: 16.0 / 9.0,
         orthographic_size: 20.0,
-        near: 0.1,
-        far: 1000.0,
+        lens_near_clip: 0.1,
+        lens_far_clip: 1000.0,
         priority,
         projection_type: FfiProjectionType::ORTHOGRAPHIC,
         ..Default::default()
@@ -308,13 +308,48 @@ fn orthographic_camera_round_trips_orthographic_size() {
     .expect("no world is bound");
 }
 
+/// The lens holds the field of view whatever the projection, so an
+/// orthographic camera reads back the one it was written with, and keeps it
+/// when it turns perspective again.
+#[test]
+fn orthographic_camera_keeps_its_lens_field_of_view() {
+    crate::register();
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let entity = acacia_entity_create();
+        let mut ffi = ortho_camera(1);
+        ffi.lens_field_of_view = 1.25;
+        assert_eq!(acacia_camera3d_set(entity, Some(&ffi)), StatusCode::Ok);
+        let mut back = get_cam(entity);
+        assert_eq!(back.lens_field_of_view, 1.25);
+
+        back.projection_type = FfiProjectionType::PERSPECTIVE;
+        assert_eq!(acacia_camera3d_set(entity, Some(&back)), StatusCode::Ok);
+        assert_eq!(get_cam(entity).lens_field_of_view, 1.25);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn orthographic_camera_rejects_an_invalid_lens_field_of_view() {
+    crate::register();
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let entity = acacia_entity_create();
+        let mut ffi = ortho_camera(1);
+        ffi.lens_field_of_view = 0.0;
+        assert_eq!(acacia_camera3d_set(entity, Some(&ffi)), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
+}
+
 #[test]
 fn screen_point_to_ray_rejects_degenerate_far_w() {
     let mut world = posed_camera_world();
     enter_world(&mut world, |scope| {
         let mut cam = perspective_camera(1.0, 1);
-        cam.near = 1.0;
-        cam.far = 2_000_000.0;
+        cam.lens_near_clip = 1.0;
+        cam.lens_far_clip = 2_000_000.0;
         let entity = scope.with_mut(|world| posed_camera(world, cam, glam::Vec3::ZERO, glam::Quat::IDENTITY));
         let mut origin = FfiVec3::from(glam::Vec3::ZERO);
         let mut dir = FfiVec3::from(glam::Vec3::ZERO);
@@ -339,8 +374,8 @@ fn screen_to_world_rejects_nearly_parallel_grazing_ray() {
     enter_world(&mut world, |scope| {
         let mut cam = perspective_camera(3.12, 1);
         cam.aspect = 20_000.0;
-        cam.near = 10.0;
-        cam.far = 10.001;
+        cam.lens_near_clip = 10.0;
+        cam.lens_far_clip = 10.001;
         let entity = scope.with_mut(|world| posed_camera(world, cam, glam::Vec3::ZERO, glam::Quat::IDENTITY));
         let mut out = FfiVec3::from(glam::Vec3::ZERO);
         let screen = FfiVec3 {

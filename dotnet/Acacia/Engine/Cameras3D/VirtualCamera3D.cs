@@ -35,20 +35,20 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
 
     // -- Lens --
 
-    /// <summary>Vertical field of view, in degrees.</summary>
-    public float FieldOfView = 60f;
-
-    /// <summary>Near clip plane distance.</summary>
-    public float NearClip = 0.1f;
-
-    /// <summary>Far clip plane distance.</summary>
-    public float FarClip = 1000f;
-
     /// <summary>Roll angle ("Dutch tilt"), in degrees.</summary>
     public float Dutch = 0f;
 
     // Script fields cannot hold a CameraLens, so Lens reads and writes its parts. The
     // initializers are CameraLens.Default.
+    [SerializeField]
+    private float _lensFieldOfView = MathF.PI / 3f;
+
+    [SerializeField]
+    private float _lensNearClip = 0.1f;
+
+    [SerializeField]
+    private float _lensFarClip = 1000f;
+
     [SerializeField]
     private float _lensSensorHeight = 24f;
 
@@ -65,15 +65,28 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     private float _lensBladeRotation = 0f;
 
     /// <summary>
-    /// The physical lens the live camera takes from this virtual camera: sensor, aperture,
-    /// focus and aperture blades.
+    /// The lens the live camera takes from this virtual camera: field of view, clip planes,
+    /// sensor, aperture, focus and aperture blades.
     /// </summary>
     public CameraLens Lens
     {
-        get => new(_lensSensorHeight, _lensAperture, _lensFocusDistance, _lensBladeCount, _lensBladeRotation);
+        get =>
+            new(
+                _lensFieldOfView,
+                _lensNearClip,
+                _lensFarClip,
+                _lensSensorHeight,
+                _lensAperture,
+                _lensFocusDistance,
+                _lensBladeCount,
+                _lensBladeRotation
+            );
         set
         {
             value.Validate(nameof(value));
+            _lensFieldOfView = value.FieldOfView;
+            _lensNearClip = value.NearClip;
+            _lensFarClip = value.FarClip;
             _lensSensorHeight = value.SensorHeight;
             _lensAperture = value.Aperture;
             _lensFocusDistance = value.FocusDistance;
@@ -104,11 +117,6 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     internal CameraState3D Evaluate()
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
-        CinemachineGuards.RequireFieldOfViewDegrees(FieldOfView, nameof(FieldOfView));
-        RuntimeReferenceGuards.RequirePositive(NearClip, nameof(NearClip));
-        RuntimeReferenceGuards.RequirePositive(FarClip, nameof(FarClip));
-        if (FarClip <= NearClip)
-            throw new ArgumentOutOfRangeException(nameof(FarClip), FarClip, "FarClip must be greater than NearClip.");
         RuntimeReferenceGuards.RequireFinite(Dutch, nameof(Dutch));
         CameraLens lens = Lens;
         lens.Validate(nameof(Lens));
@@ -123,9 +131,6 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         {
             Position = Transform3D.WorldPosition,
             Rotation = Transform3D.WorldRotation,
-            FieldOfView = FieldOfView,
-            NearClip = NearClip,
-            FarClip = FarClip,
             Dutch = Dutch,
             Lens = lens,
         };

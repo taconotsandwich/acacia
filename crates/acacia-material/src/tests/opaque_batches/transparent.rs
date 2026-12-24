@@ -11,7 +11,7 @@ use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::keyed_sort::{KeyedSortPass, SORT_PADDING};
 use acacia_render::{CameraSourceKind, RenderViewSpace};
 use acacia_render3d::{
-    Camera3D, GpuMesh, INDIRECT_ARGS_STRIDE, InstanceData, InstanceRange, MaterialId, ProjectionType,
+    Camera3D, CameraLens, GpuMesh, INDIRECT_ARGS_STRIDE, InstanceData, InstanceRange, MaterialId, ProjectionType,
 };
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -230,8 +230,11 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
             right: 6.0,
             bottom: -6.0,
             top: 6.0,
-            near: 0.1,
-            far: 40.0,
+        })
+        .with_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 40.0,
+            ..CameraLens::default()
         })
         .with_culling_mask(RenderLayerMask::new(1));
 
@@ -471,11 +474,12 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
     world.add_component(
         cam,
         Camera3D::default()
-            .with_projection_type(ProjectionType::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_3,
-                aspect: 1.0,
-                near: 0.1,
-                far: 200.0,
+            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+            .with_lens(CameraLens {
+                field_of_view: std::f32::consts::FRAC_PI_3,
+                near_clip: 0.1,
+                far_clip: 200.0,
+                ..CameraLens::default()
             })
             .with_culling_mask(RenderLayerMask::new(0xAA)),
     );

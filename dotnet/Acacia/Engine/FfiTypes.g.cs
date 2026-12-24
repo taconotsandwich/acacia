@@ -1311,11 +1311,11 @@ internal struct FfiBehaviorState
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct FfiCamera3D
 {
-    public float Fov;
+    public float LensFieldOfView;
     public float Aspect;
     public float OrthographicSize;
-    public float Near;
-    public float Far;
+    public float LensNearClip;
+    public float LensFarClip;
     public float ClearColorR;
     public float ClearColorG;
     public float ClearColorB;

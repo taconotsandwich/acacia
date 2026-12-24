@@ -17,20 +17,19 @@ use acacia_render::camera::{
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "type")]
+/// How a camera projects the scene. The field of view and clip planes it
+/// projects with are the camera's [`CameraLens`].
 pub enum ProjectionType {
     Perspective {
-        fov_y: f32,
         aspect: f32,
-        near: f32,
-        far: f32,
     },
+    /// The view volume's sides, in view space; the lens's clip planes bound
+    /// its depth.
     Orthographic {
         left: f32,
         right: f32,
         bottom: f32,
         top: f32,
-        near: f32,
-        far: f32,
     },
 }
 
@@ -191,12 +190,7 @@ impl CameraOverlayStack {
 impl Default for Camera3D {
     fn default() -> Self {
         Self {
-            projection_type: ProjectionType::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_3,
-                aspect: 16.0 / 9.0,
-                near: 0.1,
-                far: 1000.0,
-            },
+            projection_type: ProjectionType::Perspective { aspect: 16.0 / 9.0 },
             lens: CameraLens::default(),
             shutter_time: DEFAULT_SHUTTER_TIME,
             iso: DEFAULT_ISO,
@@ -428,21 +422,20 @@ impl Camera3D {
     }
 
     pub fn projection_matrix(&self) -> Mat4 {
+        let CameraLens {
+            field_of_view,
+            near_clip,
+            far_clip,
+            ..
+        } = self.lens;
         match self.projection_type {
-            ProjectionType::Perspective {
-                fov_y,
-                aspect,
-                near,
-                far,
-            } => perspective(fov_y, aspect, near, far),
+            ProjectionType::Perspective { aspect } => perspective(field_of_view, aspect, near_clip, far_clip),
             ProjectionType::Orthographic {
                 left,
                 right,
                 bottom,
                 top,
-                near,
-                far,
-            } => orthographic(left, right, bottom, top, near, far),
+            } => orthographic(left, right, bottom, top, near_clip, far_clip),
         }
     }
 
@@ -456,33 +449,21 @@ impl Camera3D {
         Frustum::from_view_proj(self.projection_matrix() * self.view_matrix(transform))
     }
 
-    pub fn near(&self) -> f32 {
-        match self.projection_type {
-            ProjectionType::Perspective { near, .. } | ProjectionType::Orthographic { near, .. } => near,
-        }
-    }
-
-    pub fn far(&self) -> f32 {
-        match self.projection_type {
-            ProjectionType::Perspective { far, .. } | ProjectionType::Orthographic { far, .. } => far,
-        }
-    }
-
-    /// The focal length in millimetres the lens sensor and the vertical field
+    /// The focal length in millimetres the lens sensor and its vertical field
     /// of view give a perspective camera. An orthographic camera has none.
     pub fn focal_length(&self) -> Option<f32> {
         match self.projection_type {
-            ProjectionType::Perspective { fov_y, .. } => Some(self.lens.focal_length_for_fov(fov_y)),
+            ProjectionType::Perspective { .. } => Some(self.lens.focal_length_for_fov(self.lens.field_of_view)),
             ProjectionType::Orthographic { .. } => None,
         }
     }
 
-    /// Frame a perspective camera by focal length in millimetres: the field of
-    /// view becomes the one that focal length gives the lens sensor. The field
-    /// of view stays the stored value, so an orthographic camera is unchanged.
+    /// Frame a perspective camera by focal length in millimetres: the lens's
+    /// field of view becomes the one that focal length gives its sensor. An
+    /// orthographic camera is unchanged.
     pub fn set_focal_length(&mut self, focal_length: f32) {
-        if let ProjectionType::Perspective { fov_y, .. } = &mut self.projection_type {
-            *fov_y = self.lens.fov_for_focal_length(focal_length);
+        if let ProjectionType::Perspective { .. } = self.projection_type {
+            self.lens.field_of_view = self.lens.fov_for_focal_length(focal_length);
         }
     }
 

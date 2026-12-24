@@ -9,7 +9,7 @@ use acacia_render::{
     CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError,
     engine::{NativeRenderFeature, RhiRenderGraph},
 };
-use acacia_render3d::{Camera3D, ProjectionType, SceneCameraBuffer, VolumetricMedium};
+use acacia_render3d::{Camera3D, CameraLens, ProjectionType, SceneCameraBuffer, VolumetricMedium};
 use acacia_rhi::{
     AttachmentOps, BufferDescriptor, BufferUsages, Extent3d, LoadOp, StoreOp, TextureAspect, TextureDescriptor,
     TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor, TextureViewDimension,
@@ -301,12 +301,14 @@ fn scatter_inscatter_r(
     let cam_entity = world.spawn();
     world.add_component(
         cam_entity,
-        Camera3D::default().with_projection_type(ProjectionType::Perspective {
-            fov_y: std::f32::consts::FRAC_PI_2,
-            aspect: 1.0,
-            near: 1.0,
-            far: 10.0,
-        }),
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+            .with_lens(CameraLens {
+                field_of_view: std::f32::consts::FRAC_PI_2,
+                near_clip: 1.0,
+                far_clip: 10.0,
+                ..CameraLens::default()
+            }),
     );
     world.add_component(
         cam_entity,

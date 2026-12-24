@@ -2,11 +2,11 @@
     fn ffi_camera_layout_matches_generated_contract() {
     crate::register();
         assert_eq!(std::mem::size_of::<FfiCamera3D>(), 168);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, fov), 0);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_field_of_view), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, near), 12);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, far), 16);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_near_clip), 12);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_far_clip), 16);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_color_r), 20);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_color_g), 24);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_color_b), 28);
@@ -59,11 +59,11 @@
             let entity = acacia_entity_create();
 
             let cam = FfiCamera3D {
-                fov: 1.047,
+                lens_field_of_view: 1.047,
                 aspect: 4.0 / 3.0,
                 orthographic_size: 20.0,
-                near: 0.1,
-                far: 1000.0,
+                lens_near_clip: 0.1,
+                lens_far_clip: 1000.0,
                 priority: 5,
                 projection_type: FfiProjectionType::PERSPECTIVE,
                 clear_mode: FfiCameraClearMode::SOLID_COLOR,
@@ -106,11 +106,11 @@
             assert_eq!(status, StatusCode::Ok);
 
             let out = get_cam(entity);
-            assert_eq!(out.fov, 1.047);
+            assert_eq!(out.lens_field_of_view, 1.047);
             assert_eq!(out.aspect, 4.0 / 3.0);
             assert_eq!(out.orthographic_size, 20.0);
-            assert_eq!(out.near, 0.1);
-            assert_eq!(out.far, 1000.0);
+            assert_eq!(out.lens_near_clip, 0.1);
+            assert_eq!(out.lens_far_clip, 1000.0);
             assert_eq!(out.priority, 5);
             assert_eq!(out.projection_type, FfiProjectionType::PERSPECTIVE);
             assert_eq!(out.clear_mode, FfiCameraClearMode::SOLID_COLOR);
@@ -241,7 +241,7 @@
 
             let default_camera = FfiCamera3D::default();
             let cam = FfiCamera3D {
-                far: default_camera.near,
+                lens_far_clip: default_camera.lens_near_clip,
                 ..default_camera
             };
             assert_eq!(

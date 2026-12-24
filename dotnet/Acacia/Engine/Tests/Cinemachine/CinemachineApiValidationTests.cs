@@ -19,8 +19,11 @@ public class CinemachineApiValidationTests
     {
         CameraState3D invalidRotation = Valid3D;
         invalidRotation.Rotation = default;
+        CameraState3D invalidFieldOfView = Valid3D;
+        invalidFieldOfView.Lens = CameraLens.Default with { FieldOfView = MathF.PI };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => CameraState3D.Lerp(invalidRotation, Valid3D, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState3D.Lerp(Valid3D, invalidFieldOfView, 0.5f));
         Assert.Throws<ArgumentOutOfRangeException>(() => CameraState3D.Lerp(Valid3D, Valid3D, float.NaN));
     }
 
@@ -103,7 +106,7 @@ public class CinemachineApiValidationTests
         // The lens/channel fields are woven blob-backed fields; each detached
         // VCam starts from an all-valid configuration and invalidates exactly
         // the field under test, so the guard that throws is unambiguous.
-        Assert.Throws<ArgumentOutOfRangeException>(() => Valid3DVCam(v => v.FieldOfView = 0f).Evaluate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => Valid3DVCam(v => v.Dutch = float.NaN).Evaluate());
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Valid3DVCam(v => v.OutputChannel = new CameraChannel(0)).Evaluate()
         );
@@ -116,14 +119,18 @@ public class CinemachineApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Valid3DVCam(v => v.Lens = CameraLens.Default with { Aperture = 0f })
         );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Valid3DVCam(v => v.Lens = CameraLens.Default with { FieldOfView = 0f })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Valid3DVCam(v => v.Lens = CameraLens.Default with { FarClip = CameraLens.Default.NearClip })
+        );
 
         // A detached blob starts zeroed, so a lens that was never written has a zero
-        // sensor, aperture and focus distance, which evaluation rejects.
+        // field of view, clip planes, sensor, aperture and focus distance, which
+        // evaluation rejects.
         var vcam = DetachedScripts.Create<VirtualCamera3D>();
         vcam.OutputChannel = CameraChannel.Default;
-        vcam.FieldOfView = 60f;
-        vcam.NearClip = 0.1f;
-        vcam.FarClip = 1000f;
         Assert.Throws<ArgumentOutOfRangeException>(() => vcam.Evaluate());
     }
 
@@ -140,9 +147,6 @@ public class CinemachineApiValidationTests
     {
         var vcam = DetachedScripts.Create<VirtualCamera3D>();
         vcam.OutputChannel = CameraChannel.Default;
-        vcam.FieldOfView = 60f;
-        vcam.NearClip = 0.1f;
-        vcam.FarClip = 1000f;
         vcam.Dutch = 0f;
         vcam.Lens = CameraLens.Default;
         invalidate(vcam);

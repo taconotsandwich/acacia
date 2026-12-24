@@ -29,7 +29,7 @@ use acacia_render::{
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer, YSort,
 };
-use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{BillboardRenderer, Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
     TextureUsages,
@@ -193,11 +193,12 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color([1.0, 0.0, 0.0, 1.0])
-            .with_projection_type(ProjectionType::Perspective {
-                fov_y: FRAC_PI_3,
-                aspect: 1.0,
-                near: 0.1,
-                far: 1000.0,
+            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+            .with_lens(CameraLens {
+                field_of_view: FRAC_PI_3,
+                near_clip: 0.1,
+                far_clip: 1000.0,
+                ..CameraLens::default()
             }),
     );
     app.world.add_component(camera, WorldTransform3D::default());
@@ -344,15 +345,14 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         author(&mut app, 1, "acacia::light_clusters");
     }
     let aspect = WIDTH as f32 / HEIGHT as f32;
-    app.world
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .set_projection_type(ProjectionType::Perspective {
-            fov_y: FRAC_PI_3,
-            aspect,
-            near: 0.1,
-            far: 1000.0,
-        });
+    let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+    view.set_projection_type(ProjectionType::Perspective { aspect });
+    view.set_lens(CameraLens {
+        field_of_view: FRAC_PI_3,
+        near_clip: 0.1,
+        far_clip: 1000.0,
+        ..view.lens()
+    });
     let half_height = 12.0 * (FRAC_PI_3 * 0.5).tan();
     let half_width = half_height * aspect;
     assert!(
@@ -426,8 +426,11 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
         right: 16.0 / 9.0,
         bottom: -1.0,
         top: 1.0,
-        near: 0.1,
-        far: 10.0,
+    });
+    view.set_lens(CameraLens {
+        near_clip: 0.1,
+        far_clip: 10.0,
+        ..view.lens()
     });
     let mut exposure = view.exposure();
     exposure.mode = Some(ExposureMode::Fixed);

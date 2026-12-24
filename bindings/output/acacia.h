@@ -2315,11 +2315,11 @@ struct acacia_audio_play_options {
 };
 
 struct acacia_camera3_d {
-    float fov;
+    float lens_field_of_view;
     float aspect;
     float orthographic_size;
-    float near;
-    float far;
+    float lens_near_clip;
+    float lens_far_clip;
     float clear_color_r;
     float clear_color_g;
     float clear_color_b;

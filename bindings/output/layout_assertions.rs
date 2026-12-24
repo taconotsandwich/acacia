@@ -787,11 +787,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiBehaviorState, reserved1) == 38);
     assert!(std::mem::offset_of!(FfiBehaviorState, reserved2) == 39);
     assert!(std::mem::size_of::<FfiCamera3D>() == 168);
-    assert!(std::mem::offset_of!(FfiCamera3D, fov) == 0);
+    assert!(std::mem::offset_of!(FfiCamera3D, lens_field_of_view) == 0);
     assert!(std::mem::offset_of!(FfiCamera3D, aspect) == 4);
     assert!(std::mem::offset_of!(FfiCamera3D, orthographic_size) == 8);
-    assert!(std::mem::offset_of!(FfiCamera3D, near) == 12);
-    assert!(std::mem::offset_of!(FfiCamera3D, far) == 16);
+    assert!(std::mem::offset_of!(FfiCamera3D, lens_near_clip) == 12);
+    assert!(std::mem::offset_of!(FfiCamera3D, lens_far_clip) == 16);
     assert!(std::mem::offset_of!(FfiCamera3D, clear_color_r) == 20);
     assert!(std::mem::offset_of!(FfiCamera3D, clear_color_g) == 24);
     assert!(std::mem::offset_of!(FfiCamera3D, clear_color_b) == 28);

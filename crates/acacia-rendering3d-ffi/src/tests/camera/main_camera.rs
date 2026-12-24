@@ -27,9 +27,9 @@
     fn spawn_camera(world: &mut World, priority: i32, enabled: u8) -> FfiEntity {
         let entity = cross_world(world, (|| acacia_entity_create()) as fn() -> _);
         let camera = FfiCamera3D {
-            fov: 1.0,
-            near: 0.1,
-            far: 100.0,
+            lens_field_of_view: 1.0,
+            lens_near_clip: 0.1,
+            lens_far_clip: 100.0,
             priority,
             projection_type: FfiProjectionType::PERSPECTIVE,
             ..Default::default()

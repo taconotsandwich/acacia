@@ -128,9 +128,6 @@ public class VirtualCameraRegistryTests
                         {
                             Position = new Vector3(v.Entity.Bits, 0, 0),
                             Rotation = Quaternion.Identity,
-                            FieldOfView = 60f,
-                            NearClip = 0.1f,
-                            FarClip = 1000f,
                             Lens = CameraLens.Default,
                         }
                     )

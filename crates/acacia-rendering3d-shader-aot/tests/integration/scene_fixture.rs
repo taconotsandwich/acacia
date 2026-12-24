@@ -7,7 +7,7 @@ use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
     AcaciaRenderer, CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings, ScreenSize,
 };
-use acacia_render3d::{Camera3D, ProjectionType, RenderPlugin3D};
+use acacia_render3d::{Camera3D, CameraLens, ProjectionType, RenderPlugin3D};
 use acacia_rhi::TextureUsages;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
@@ -118,17 +118,18 @@ pub(crate) fn composed_mixed_app(
 
 pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = 32.0;
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .set_projection_type(ProjectionType::Orthographic {
-            left: -half,
-            right: half,
-            bottom: -half,
-            top: half,
-            near: 0.1,
-            far: 1000.0,
-        });
+    let view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+    view.set_projection_type(ProjectionType::Orthographic {
+        left: -half,
+        right: half,
+        bottom: -half,
+        top: half,
+    });
+    view.set_lens(CameraLens {
+        near_clip: 0.1,
+        far_clip: 1000.0,
+        ..view.lens()
+    });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() =
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 111.0), Quat::from_rotation_y(PI), Vec3::ONE);
 }

@@ -173,12 +173,6 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
             // not carry it.
             var rot = ApplyDutch(state.Rotation, state.Dutch);
             camera.Transform3D.SetWorldPose(new NodePose3D(state.Position, rot, Vector3.One));
-
-            // CameraState3D.FieldOfView is in degrees; the Camera3D component's Fov is in
-            // radians.
-            camera.Fov = state.FieldOfView * (MathF.PI / 180f);
-            camera.Near = state.NearClip;
-            camera.Far = state.FarClip;
             camera.Lens = state.Lens;
         }
     }

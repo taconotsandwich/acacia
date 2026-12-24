@@ -116,10 +116,7 @@ fn focal_length_frames_a_perspective_camera() {
     assert!((camera.focal_length().unwrap() - expected).abs() < 1e-4);
 
     camera.set_focal_length(50.0);
-    let ProjectionType::Perspective { fov_y, .. } = camera.projection_type else {
-        panic!("the default camera is perspective");
-    };
-    assert!((fov_y - 2.0 * (24.0f32 / 100.0).atan()).abs() < 1e-6);
+    assert!((camera.lens.field_of_view - 2.0 * (24.0f32 / 100.0).atan()).abs() < 1e-6);
     assert!((camera.focal_length().unwrap() - 50.0).abs() < 1e-3);
 
     // A smaller sensor at the same field of view needs a shorter lens.
@@ -135,15 +132,20 @@ fn orthographic_camera_has_no_focal_length() {
             right: 1.0,
             bottom: -1.0,
             top: 1.0,
-            near: 0.1,
-            far: 10.0,
+        },
+        lens: CameraLens {
+            near_clip: 0.1,
+            far_clip: 10.0,
+            ..CameraLens::default()
         },
         ..Camera3D::default()
     };
     let projection = camera.projection_type;
+    let lens = camera.lens;
     assert_eq!(camera.focal_length(), None);
     camera.set_focal_length(35.0);
     assert_eq!(camera.projection_type, projection);
+    assert_eq!(camera.lens, lens);
 }
 
 #[test]

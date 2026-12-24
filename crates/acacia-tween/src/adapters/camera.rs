@@ -110,7 +110,7 @@ impl CameraTarget {
                     .get_component::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 match (&self.property, camera.projection_type()) {
-                    (CameraProperty::FieldOfView, ProjectionType::Perspective { fov_y, .. }) => fov_y,
+                    (CameraProperty::FieldOfView, ProjectionType::Perspective { .. }) => camera.lens().field_of_view,
                     (
                         CameraProperty::Size3D,
                         ProjectionType::Orthographic {
@@ -118,7 +118,6 @@ impl CameraTarget {
                             bottom,
                             left,
                             right,
-                            ..
                         },
                     ) => {
                         if !left.is_finite() || !right.is_finite() || right <= left {
@@ -162,22 +161,28 @@ impl CameraTarget {
         let value = value.max(f32::MIN_POSITIVE);
         match self.property {
             #[cfg(feature = "camera-3d")]
-            CameraProperty::FieldOfView | CameraProperty::Size3D => {
+            CameraProperty::FieldOfView => {
+                let camera = world
+                    .get_component_mut::<acacia_render3d::Camera3D>(self.entity)
+                    .ok_or(TweenOutcome::BindingInvalidated)?;
+                let mut lens = camera.lens();
+                lens.field_of_view = value.min(core::f32::consts::PI.next_down());
+                camera.set_lens(lens);
+            }
+            #[cfg(feature = "camera-3d")]
+            CameraProperty::Size3D => {
                 use acacia_render3d::{Camera3D, ProjectionType};
                 let camera = world
                     .get_component_mut::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 let mut projection = camera.projection_type();
                 match &mut projection {
-                    ProjectionType::Perspective { fov_y, .. } => {
-                        *fov_y = value.min(core::f32::consts::PI.next_down());
-                    }
+                    ProjectionType::Perspective { .. } => return Err(TweenOutcome::BindingInvalidated),
                     ProjectionType::Orthographic {
                         left,
                         right,
                         bottom,
                         top,
-                        ..
                     } => {
                         let aspect = (f64::from(*right) - f64::from(*left)) / (f64::from(*top) - f64::from(*bottom));
                         let x = (f64::from(*left) + f64::from(*right)) * 0.5;
@@ -231,7 +236,13 @@ impl CameraTarget {
     pub(super) fn component_range(&self) -> (ComponentTypeId, u64, u64) {
         match self.property {
             #[cfg(feature = "camera-3d")]
-            CameraProperty::FieldOfView | CameraProperty::Size3D => (
+            CameraProperty::FieldOfView => (
+                ComponentTypeId::of::<acacia_render3d::Camera3D>(),
+                acacia_render3d::engine::camera_3d_lens_field_of_view_offset() as u64,
+                core::mem::size_of::<f32>() as u64,
+            ),
+            #[cfg(feature = "camera-3d")]
+            CameraProperty::Size3D => (
                 ComponentTypeId::of::<acacia_render3d::Camera3D>(),
                 acacia_render3d::engine::camera_3d_projection_type_offset() as u64,
                 core::mem::size_of::<acacia_render3d::ProjectionType>() as u64,

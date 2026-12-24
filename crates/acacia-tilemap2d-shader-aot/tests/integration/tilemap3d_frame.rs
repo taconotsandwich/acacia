@@ -19,7 +19,7 @@ use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, MeshLoader};
 use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
-use acacia_render3d::{Camera3D, MaterialId, ProjectionType, StaticInstanceBatches};
+use acacia_render3d::{Camera3D, CameraLens, MaterialId, ProjectionType, StaticInstanceBatches};
 use acacia_shader::ShaderVariantCache;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
@@ -140,8 +140,11 @@ impl Scene {
                     right: 3.0,
                     bottom: -3.0,
                     top: 3.0,
-                    near: 0.1,
-                    far: 20.0,
+                })
+                .with_lens(CameraLens {
+                    near_clip: 0.1,
+                    far_clip: 20.0,
+                    ..CameraLens::default()
                 })
                 .with_clear_mode(CameraClearMode::SolidColor)
                 .with_clear_color([0.0, 0.0, 0.0, 1.0]),

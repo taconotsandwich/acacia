@@ -3,7 +3,7 @@ use acacia_ecs::Entity;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::{compiled_pass_names, pass_names};
 use acacia_render::{CameraRenderOverrides, CameraSourceKind};
-use acacia_render3d::ProjectionType;
+use acacia_render3d::{CameraLens, ProjectionType};
 
 /// A 50 mm lens on the default 24 mm sensor at f/2, focused at 5 m.
 fn fifty_millimetre_camera() -> Camera3D {
@@ -59,7 +59,10 @@ fn the_circle_of_confusion_follows_a_thin_lens() {
     );
     assert_eq!(params.focus_distance, 5.0);
     assert_eq!(params.max_radius, 0.015);
-    assert_eq!((params.near, params.far), (camera.near(), camera.far()));
+    assert_eq!(
+        (params.near, params.far),
+        (camera.lens().near_clip, camera.lens().far_clip)
+    );
 
     // Stopping down halves the aperture diameter and so the disc.
     let mut stopped = camera.clone();
@@ -90,8 +93,11 @@ fn a_lens_that_cannot_blur_draws_no_depth_of_field() {
         right: 1.0,
         bottom: -1.0,
         top: 1.0,
-        near: 0.1,
-        far: 100.0,
+    });
+    orthographic.set_lens(CameraLens {
+        near_clip: 0.1,
+        far_clip: 100.0,
+        ..orthographic.lens()
     });
     assert_eq!(lens_params(&orthographic, 0.015), None);
 }

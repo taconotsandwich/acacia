@@ -52,11 +52,11 @@ impl FfiExposureMetering {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiCamera3D {
-    pub fov: f32,
+    pub lens_field_of_view: f32,
     pub aspect: f32,
     pub orthographic_size: f32,
-    pub near: f32,
-    pub far: f32,
+    pub lens_near_clip: f32,
+    pub lens_far_clip: f32,
     pub clear_color_r: f32,
     pub clear_color_g: f32,
     pub clear_color_b: f32,

@@ -17,33 +17,21 @@ public struct CameraState3D
     /// <summary>World-space camera orientation.</summary>
     public Quaternion Rotation;
 
-    /// <summary>Vertical field of view, in degrees.</summary>
-    public float FieldOfView;
-
-    /// <summary>Near clip plane distance.</summary>
-    public float NearClip;
-
-    /// <summary>Far clip plane distance.</summary>
-    public float FarClip;
-
     /// <summary>Roll angle ("Dutch tilt"), in degrees.</summary>
     public float Dutch;
 
-    /// <summary>The physical lens: sensor, aperture, focus and aperture blades.</summary>
+    /// <summary>The lens: field of view, clip planes, sensor, aperture, focus and aperture blades.</summary>
     public CameraLens Lens;
 
     /// <summary>
-    /// A sensible identity state: zero position, identity rotation, a 60 degree
-    /// vertical FOV, conventional clip planes and the default lens.
+    /// A sensible identity state: zero position, identity rotation and the default lens,
+    /// a 60 degree vertical field of view between conventional clip planes.
     /// </summary>
     public static CameraState3D Default =>
         new CameraState3D
         {
             Position = Vector3.Zero,
             Rotation = Quaternion.Identity,
-            FieldOfView = 60f,
-            NearClip = 0.1f,
-            FarClip = 1000f,
             Dutch = 0f,
             Lens = CameraLens.Default,
         };
@@ -52,8 +40,8 @@ public struct CameraState3D
     /// Interpolates between two camera states. Position uses
     /// <see cref="Vector3.Lerp(Vector3, Vector3, float)"/>, rotation uses
     /// <see cref="Quaternion.Slerp(Quaternion, Quaternion, float)"/> to avoid
-    /// gimbal artifacts, and the scalar fields (FOV, clip planes, Dutch and the lens's
-    /// sensor height, aperture, focus distance and blade rotation) are linearly
+    /// gimbal artifacts, and the scalar fields (Dutch and the lens's field of view, clip
+    /// planes, sensor height, aperture, focus distance and blade rotation) are linearly
     /// interpolated. The lens's blade count is a whole number, so it switches from
     /// <paramref name="a"/>'s to <paramref name="b"/>'s at <paramref name="t"/> = 0.5.
     /// At <paramref name="t"/> = 0 the result equals <paramref name="a"/>; at
@@ -70,9 +58,6 @@ public struct CameraState3D
         {
             Position = Vector3.Lerp(a.Position, b.Position, t),
             Rotation = Quaternion.Slerp(a.Rotation, b.Rotation, t),
-            FieldOfView = LerpScalar(a.FieldOfView, b.FieldOfView, t),
-            NearClip = LerpScalar(a.NearClip, b.NearClip, t),
-            FarClip = LerpScalar(a.FarClip, b.FarClip, t),
             Dutch = LerpScalar(a.Dutch, b.Dutch, t),
             Lens = LerpLens(a.Lens, b.Lens, t),
         };
@@ -80,6 +65,9 @@ public struct CameraState3D
 
     private static CameraLens LerpLens(in CameraLens a, in CameraLens b, float t) =>
         new(
+            LerpScalar(a.FieldOfView, b.FieldOfView, t),
+            LerpScalar(a.NearClip, b.NearClip, t),
+            LerpScalar(a.FarClip, b.FarClip, t),
             LerpScalar(a.SensorHeight, b.SensorHeight, t),
             LerpScalar(a.Aperture, b.Aperture, t),
             LerpScalar(a.FocusDistance, b.FocusDistance, t),

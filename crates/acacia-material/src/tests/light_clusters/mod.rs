@@ -3,7 +3,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_render::CurrentRenderCamera;
 use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_render::feature::RenderingPath;
-use acacia_render3d::{Camera3D, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, ProjectionType};
 
 #[test]
 fn config_is_sanitized() {
@@ -48,11 +48,12 @@ fn clusters_span_the_render_cameras_clip_planes() {
         world.add_component(
             entity,
             Camera3D::default()
-                .with_projection_type(ProjectionType::Perspective {
-                    fov_y: 1.0,
-                    aspect: 1.0,
-                    near,
-                    far,
+                .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+                .with_lens(CameraLens {
+                    field_of_view: 1.0,
+                    near_clip: near,
+                    far_clip: far,
+                    ..CameraLens::default()
                 })
                 .with_priority(priority),
         );

@@ -55,11 +55,11 @@ generate_ffi = true
 rust_module = "rendering3d"
 csharp_name = "FfiCamera3D"
 fields = [
-    { name = "fov", type = "f32" },
+    { name = "lens_field_of_view", type = "f32" },
     { name = "aspect", type = "f32" },
     { name = "orthographic_size", type = "f32" },
-    { name = "near", type = "f32" },
-    { name = "far", type = "f32" },
+    { name = "lens_near_clip", type = "f32" },
+    { name = "lens_far_clip", type = "f32" },
     { name = "clear_color_r", type = "f32" },
     { name = "clear_color_g", type = "f32" },
     { name = "clear_color_b", type = "f32" },

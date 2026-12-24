@@ -17,7 +17,7 @@ use acacia_render::{
     FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderTargetSettings,
     drive_render_pipeline, engine::RhiRenderGraph,
 };
-use acacia_render3d::{Camera3D, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, ProjectionType};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
@@ -242,12 +242,14 @@ fn render_fog_view(world: &mut World) {
 
 /// The camera at the origin, looking down +Z with +Y up.
 fn camera() -> Camera3D {
-    Camera3D::default().with_projection_type(ProjectionType::Perspective {
-        fov_y: FOV_Y,
-        aspect: 1.0,
-        near: NEAR,
-        far: FAR,
-    })
+    Camera3D::default()
+        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+        .with_lens(CameraLens {
+            field_of_view: FOV_Y,
+            near_clip: NEAR,
+            far_clip: FAR,
+            ..CameraLens::default()
+        })
 }
 
 /// The depth-buffer value of a point `view_depth` metres in front of the

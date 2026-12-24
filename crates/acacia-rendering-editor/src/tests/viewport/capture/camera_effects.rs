@@ -20,6 +20,9 @@ pub fn game_camera(renderer: &mut ViewportRenderer, focus: f32) -> Entity {
         camera,
         Camera3D::default()
             .with_lens(CameraLens {
+                field_of_view: 0.5,
+                near_clip: 0.3,
+                far_clip: 300.0,
                 sensor_height: 32.0,
                 aperture: 1.4,
                 focus_distance: focus,
