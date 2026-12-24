@@ -109,17 +109,18 @@ force routing, step, writeback and publish once at the given dt.
 11. A world's gravity is its own once it exists; the default world reads `PhysicsSettings2D::gravity` until then, and
     setting its gravity also sets the settings' and `default_gravity`. The rule lives in `engine`, which the C ABI and
     `Physics2D` both call. A `Physics2D` query of a world that does not exist answers no hit, no overlap or `false`.
+12. `Physics2D` and `Rigidbody2D` implement `CallAccess` with what their calls reach, so a declared script names
+    them in `call_read` (the calls taking `&ScriptCtx`) or `call_write` (all of them), and the physics resources
+    stay out of `script`: a script reaches the worlds only through the calls.
 
 ## Dependencies
 
-- `acacia-physics-core` (generic components, character solver, config
-  checks, inspection), `acacia-core`, `acacia-ecs`, `acacia-events`,
-  `acacia-app` (settings), `acacia-node` and `acacia-api-desc`
-  (descriptors), `acacia-binary`; `acacia-script-host` with `native-scripts`.
-- Dependents: `acacia-physics2d-rapier`, `acacia-physics2d-ffi`,
-  `acacia-navigation2d`, `acacia-particles2d`, `acacia-tilemap`,
-  `acacia-terrain`, `acacia-audio-event`, `acacia-runtime`, `acacia`,
-  `acacia-build`, `acacia-editor-manifest`.
+- `acacia-physics-core` (generic components, character solver, config checks, inspection), `acacia-core`, `acacia-ecs`,
+  `acacia-events`, `acacia-app` (settings), `acacia-node` and `acacia-api-desc` (descriptors), `acacia-binary`;
+  `acacia-script-host` with `native-scripts`.
+- Dependents: `acacia-physics2d-rapier`, `acacia-physics2d-ffi`, `acacia-navigation2d`, `acacia-particles2d`,
+  `acacia-tilemap`, `acacia-terrain`, `acacia-audio-event`, `acacia-runtime`, `acacia`, `acacia-build`,
+  `acacia-editor-manifest`.
 
 ## Features
 
@@ -133,11 +134,11 @@ force routing, step, writeback and publish once at the given dt.
 
 - Unit tests under `src/tests/` (components, events, node descriptors, queries, settings, world, sync, character,
   publish) run without a real backend; the rigidbody script calls and `Physics2D` run in a `ScriptHarness` over the
-  `test_support` backend, which keeps hand-built bodies and records the queries it is asked. Backend-driven tests
-  live in `acacia-physics2d-rapier`.
-- Steps: `physics.2d-api`, `isolation.editor-runtime-2d-check`,
-  `tilemap.collision-invalidation`, `tilemap.collision-integration`,
-  `formal.reachability.tilemap-collision-regeneration`.
+  `test_support` backend, which keeps hand-built bodies and records the queries it is asked, and from declared
+  scripts written with `#[script]` of the `acacia-script-rs` dev-dependency. Backend-driven tests live in
+  `acacia-physics2d-rapier`.
+- Steps: `physics.2d-api`, `isolation.editor-runtime-2d-check`, `tilemap.collision-invalidation`,
+  `tilemap.collision-integration`, `formal.reachability.tilemap-collision-regeneration`.
 
 ## Entry points
 

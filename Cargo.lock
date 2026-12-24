@@ -4254,6 +4254,7 @@ dependencies = [
  "acacia-physics-core",
  "acacia-physics2d",
  "acacia-script-host",
+ "acacia-script-rs",
  "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",

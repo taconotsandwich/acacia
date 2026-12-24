@@ -5,16 +5,19 @@
 //!
 //! Each function reaches the worlds only through the `ScriptCtx` by-name
 //! resource API, never through a type id of the calling image, so it holds in
-//! a script plugin as in the host. A declared-access script declares what a
-//! function reads in `resource_read` and what it writes in `resource_write`:
-//! the queries read `PhysicsWorlds2D`, `get_gravity` reads `PhysicsWorlds2D` and
-//! `PhysicsSettings2D`, and `set_gravity` writes both.
+//! a script plugin as in the host. A declared-access script declares
+//! `call_read(Physics2D)` to call the functions that take `&ScriptCtx`, and
+//! `call_write(Physics2D)` to call `set_gravity` too: [`CallAccess`] says what
+//! they reach. The queries read `PhysicsWorlds2D`, `get_gravity` reads
+//! `PhysicsWorlds2D` and `PhysicsSettings2D`, and `set_gravity` writes both.
 //!
 //! Gravity follows [`gravity_2d`] and [`apply_set_gravity_2d`], the rules the
 //! C ABI follows. A query of a world that does not exist answers as the C ABI
 //! answers C#: no hit, no overlap, `false`.
 
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 use glam::Vec2;
 
 use crate::engine::{apply_set_gravity_2d, apply_set_settings_gravity_2d, gravity_2d};
@@ -26,6 +29,17 @@ use crate::{
 /// The 2D physics worlds as a script reaches them: gravity and the scene
 /// queries.
 pub struct Physics2D;
+
+impl CallAccess for Physics2D {
+    const READ: &'static [LayoutClaim] = &[
+        layout_claim::<PhysicsWorlds2D>("PhysicsWorlds2D", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<PhysicsSettings2D>("PhysicsSettings2D", CLAIM_AXIS_RESOURCE_READ),
+    ];
+    const WRITE: &'static [LayoutClaim] = &[
+        layout_claim::<PhysicsWorlds2D>("PhysicsWorlds2D", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<PhysicsSettings2D>("PhysicsSettings2D", CLAIM_AXIS_RESOURCE_WRITE),
+    ];
+}
 
 impl Physics2D {
     /// The gravity of world `world_id`, or `None` when it does not exist. The
