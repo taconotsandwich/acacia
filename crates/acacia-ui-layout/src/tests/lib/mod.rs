@@ -431,6 +431,40 @@ fn dirty_flags_tracking() {
 }
 
 #[test]
+fn a_node_marked_for_layout_is_measured_again_and_one_left_alone_keeps_its_size() {
+    let mut tree = LayoutTree::new();
+    let container_style = ComputedStyle {
+        display: Display::Flex,
+        flex_direction: FlexDirection::Column,
+        width: LengthPercentageAuto::Px(80.0),
+        ..Default::default()
+    };
+    let container = tree.add_test_node(computed_to_taffy(&container_style), 0);
+    let leaf = tree.add_test_node(computed_to_taffy(&ComputedStyle::default()), 7);
+    tree.add_child(container, leaf);
+    let pass = |tree: &mut LayoutTree, content_height: f32| {
+        tree.compute_with_measure(800.0, 600.0, |_known, _available, _id, data, _style| {
+            let is_leaf = data.is_some_and(|data| data.entity.index() == 7);
+            taffy::Size {
+                width: 0.0,
+                height: if is_leaf { content_height } else { 0.0 },
+            }
+        });
+    };
+    pass(&mut tree, 10.0);
+    assert_eq!(tree.layout(leaf).height, 10.0);
+
+    // The leaf's content grew and nothing said so: the pass keeps its size.
+    pass(&mut tree, 30.0);
+    assert_eq!(tree.layout(leaf).height, 10.0);
+
+    tree.mark_dirty(leaf, DirtyFlags::LAYOUT_DIRTY);
+    pass(&mut tree, 30.0);
+    assert_eq!(tree.layout(leaf).height, 30.0);
+    assert_eq!(tree.layout(container).height, 30.0);
+}
+
+#[test]
 fn measure_fn_sizes_leaf_at_constrained_width() {
     // A measure-leaf inside a fixed-width container is probed at the
     // container's content width; the closure can read the per-node context
