@@ -119,3 +119,39 @@ fn projection_follows_a_rig_moved_since_propagation() {
     let screen = camera2d_world_to_screen(&world, camera, FfiVec2 { x: 5.0, y: 2.0 }).unwrap();
     assert_eq!((screen.x, screen.y), (800.0, 600.0));
 }
+
+#[test]
+fn deferred_projection_observes_pending_pixel_perfect_letterbox_and_snap_settings() {
+    crate::register();
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    let entity = world.spawn();
+    world.add_component(entity, Camera2D::default());
+    world.insert_resource(ScreenSize::new(1920, 1200));
+    world.insert_resource(PixelsPerUnit(16.0));
+    enter_deferred();
+    begin_script_overlay();
+    overlay_record_camera_2d(
+        entity,
+        PendingCamera2D {
+            zoom: 1.0,
+            viewport_x: 0.0,
+            viewport_y: 0.0,
+            viewport_width: 1.0,
+            viewport_height: 1.0,
+            scaling_mode: 1,
+            framing_mode: 0,
+            pixel_snap_mode: 1,
+            reference_width: 320,
+            reference_height: 180,
+            ..Default::default()
+        },
+    );
+    let top_center = camera2d_world_to_screen(&world, entity, FfiVec2 { x: 0.0, y: 5.625 }).unwrap();
+    let fit = camera2d_fit_zoom(&world, entity, FfiVec2 { x: 10.0, y: 5.625 }).unwrap();
+    end_script_overlay();
+    exit_deferred();
+    assert_eq!((top_center.x, top_center.y), (960.0, 60.0));
+    assert_eq!(fit, 2.0);
+}

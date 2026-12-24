@@ -63,17 +63,27 @@ pub const UNIT_QUAD_VERTICES: [SpriteQuadVertex; 4] = [
 /// Six indices for two triangles covering the unit quad.
 pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 
-/// View uniform: 4x4 view-projection matrix the shader applies to world
-/// positions before output.
+/// View uniform: 4x4 view-projection matrix plus optional `[origin_x, origin_y, step_x, step_y]`
+/// world-texel vertex snapping parameters.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct ViewUniform {
     pub view_projection: [[f32; 4]; 4],
+    pub pixel_snap: [f32; 4],
 }
 
 impl ViewUniform {
     pub fn new(view_projection: [[f32; 4]; 4]) -> Self {
-        Self { view_projection }
+        Self {
+            view_projection,
+            pixel_snap: [0.0; 4],
+        }
+    }
+
+    #[must_use]
+    pub const fn with_pixel_snap(mut self, pixel_snap: [f32; 4]) -> Self {
+        self.pixel_snap = pixel_snap;
+        self
     }
 }
 

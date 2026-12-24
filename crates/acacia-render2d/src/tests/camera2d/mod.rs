@@ -95,5 +95,113 @@ fn screen_world_round_trip_offset_point() {
     assert!(vec2_approx_eq(world_back, world_pt));
 }
 
+#[test]
+fn pixel_perfect_viewport_framing_modes_resolve_virtual_extent_and_letterbox_bars() {
+    let ppu = PixelsPerUnit(16.0);
+    let base = Camera2D::default()
+        .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+        .with_reference_resolution(UVec2::new(320, 180));
+
+    // Letterbox on 1920x1200 (16:10): 6x integer scale -> 1920x1080 centered at (0, 60).
+    let letterbox = base.with_framing_mode(PixelFramingMode::Letterbox);
+    let screen_16_10 = ScreenSize::new(1920, 1200);
+    let proj_lb = resolve_camera_2d_projection(&letterbox, Vec2::ZERO, &screen_16_10, &ppu);
+    assert_eq!(proj_lb.render_extent, Some((320, 180)));
+    assert_eq!(proj_lb.active_pixels.x, 0);
+    assert_eq!(proj_lb.active_pixels.y, 60);
+    assert_eq!(proj_lb.active_pixels.width, 1920);
+    assert_eq!(proj_lb.active_pixels.height, 1080);
+    assert_eq!(proj_lb.half_extents, (10.0, 5.625));
+    // Top of virtual canvas (+5.625 world Y) lands at screen Y = 60, not 0.
+    let top_screen = world_to_screen(&letterbox, Vec2::ZERO, Vec2::new(0.0, 5.625), &screen_16_10, &ppu);
+    assert!(vec2_approx_eq(top_screen, Vec2::new(960.0, 60.0)));
+    let top_world = screen_to_world(&letterbox, Vec2::ZERO, Vec2::new(960.0, 60.0), &screen_16_10, &ppu);
+    assert!(vec2_approx_eq(top_world, Vec2::new(0.0, 5.625)));
+
+    // Letterbox on 1366x768: 4x integer scale -> 1280x720 centered at (43, 24).
+    let proj_1366 = resolve_camera_2d_projection(&letterbox, Vec2::ZERO, &ScreenSize::new(1366, 768), &ppu);
+    assert_eq!(proj_1366.render_extent, Some((320, 180)));
+    assert_eq!(
+        (
+            proj_1366.active_pixels.x,
+            proj_1366.active_pixels.y,
+            proj_1366.active_pixels.width,
+            proj_1366.active_pixels.height
+        ),
+        (43, 24, 1280, 720)
+    );
+
+    // Letterbox when output is smaller than reference resolution preserves aspect without bars overflowing.
+    let proj_small = resolve_camera_2d_projection(&letterbox, Vec2::ZERO, &ScreenSize::new(160, 120), &ppu);
+    assert_eq!(proj_small.render_extent, Some((320, 180)));
+    assert_eq!(
+        (
+            proj_small.active_pixels.x,
+            proj_small.active_pixels.y,
+            proj_small.active_pixels.width,
+            proj_small.active_pixels.height
+        ),
+        (0, 15, 160, 90)
+    );
+
+    // Expand on 1920x1200: 6x scale expands height from 180 to 200 virtual pixels with no bars.
+    let expand = base.with_framing_mode(PixelFramingMode::Expand);
+    let proj_exp = resolve_camera_2d_projection(&expand, Vec2::ZERO, &screen_16_10, &ppu);
+    assert_eq!(proj_exp.render_extent, Some((320, 200)));
+    assert_eq!(proj_exp.active_pixels, proj_exp.base_pixels);
+    assert_eq!(proj_exp.half_extents, (10.0, 6.25));
+
+    // Crop on 1920x1200: crops width from 320 to 288 virtual pixels with no bars.
+    let crop = base.with_framing_mode(PixelFramingMode::Crop);
+    let proj_crop = resolve_camera_2d_projection(&crop, Vec2::ZERO, &screen_16_10, &ppu);
+    assert_eq!(proj_crop.render_extent, Some((288, 180)));
+    assert_eq!(proj_crop.active_pixels, proj_crop.base_pixels);
+
+    // Stretch on 1920x1200: keeps 320x180 virtual extent stretched across full 1920x1200 target.
+    let stretch = base.with_framing_mode(PixelFramingMode::Stretch);
+    let proj_stretch = resolve_camera_2d_projection(&stretch, Vec2::ZERO, &screen_16_10, &ppu);
+    assert_eq!(proj_stretch.render_extent, Some((320, 180)));
+    assert_eq!(proj_stretch.active_pixels, proj_stretch.base_pixels);
+}
+
+#[test]
+fn pixel_perfect_direct_uses_integer_pixel_zoom_without_virtual_render_target() {
+    let ppu = PixelsPerUnit(16.0);
+    let screen = ScreenSize::new(1920, 1200);
+    let direct_expand = Camera2D::default()
+        .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
+        .with_reference_resolution(UVec2::new(320, 180))
+        .with_framing_mode(PixelFramingMode::Expand);
+    let proj = resolve_camera_2d_projection(&direct_expand, Vec2::ZERO, &screen, &ppu);
+    assert_eq!(proj.render_extent, None);
+    // k = min(1920/320, 1200/180) = 6 -> visible texels = 320 x 200 -> half_extents = (10.0, 6.25).
+    assert_eq!(proj.half_extents, (10.0, 6.25));
+    assert_eq!(direct_expand.fit_zoom(Vec2::new(10.0, 6.25), &screen, &ppu), Some(2.0));
+}
+
+#[test]
+fn pixel_snap_modes_quantize_camera_origin_across_even_and_odd_resolutions() {
+    let ppu = PixelsPerUnit(100.0);
+    let screen = ScreenSize::new(321, 180);
+    let cam = Camera2D::default()
+        .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+        .with_reference_resolution(UVec2::new(321, 180))
+        .with_pixel_snap_mode(PixelSnapMode::Vertex);
+
+    // Odd virtual width 321 (half_w = 1.605, step = 0.01): min corner must still land on an exact
+    // 0.01 multiple (-1.60) rather than drifting by half a texel.
+    let rect = viewport_rect(&cam, Vec2::new(0.004, -0.003), &screen, &ppu);
+    let min_texel_x = (rect.min().x / 0.01).round() * 0.01;
+    let min_texel_y = (rect.min().y / 0.01).round() * 0.01;
+    assert!(approx_eq(rect.min().x, min_texel_x));
+    assert!(approx_eq(rect.min().y, min_texel_y));
+
+    let proj = resolve_camera_2d_projection(&cam, Vec2::new(0.004, -0.003), &screen, &ppu);
+    assert!(approx_eq(proj.vertex_pixel_snap[0], rect.min().x));
+    assert!(approx_eq(proj.vertex_pixel_snap[1], rect.min().y));
+    assert!(approx_eq(proj.vertex_pixel_snap[2], 0.01));
+    assert!(approx_eq(proj.vertex_pixel_snap[3], 0.01));
+}
+
 #[path = "viewport.rs"]
 mod viewport;

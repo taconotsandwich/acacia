@@ -1,9 +1,13 @@
 // Shared declarations and helpers for sprite.wgsl and sprite_lit.wgsl.
-#import "shaders/common/view_uniform.wgsl"
 #import "shaders/common/color.wgsl"
 #import "shaders/common/fullscreen.wgsl"
 
-@group(0) @binding(0) var<uniform> view: ViewUniform;
+struct SpriteViewUniform {
+    view_projection: mat4x4<f32>,
+    pixel_snap: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> view: SpriteViewUniform;
 #ifdef BINDLESS
 @group(1) @binding(0) var atlas_textures: binding_array<texture_2d<f32>>;
 @group(1) @binding(1) var atlas_sampler: sampler;
@@ -30,6 +34,15 @@ struct VertexInput {
 fn sprite_position(corner: vec2<f32>, pivot: vec2<f32>, row0: vec3<f32>, row1: vec3<f32>) -> vec2<f32> {
     let local = vec3<f32>(corner - pivot, 1.0);
     return vec2<f32>(dot(row0, local), dot(row1, local));
+}
+
+fn snap_sprite_world(world_pos: vec2<f32>, pixel_snap: vec4<f32>) -> vec2<f32> {
+    if (pixel_snap.z > 0.0 && pixel_snap.w > 0.0) {
+        let origin = pixel_snap.xy;
+        let step = pixel_snap.zw;
+        return origin + round((world_pos - origin) / step) * step;
+    }
+    return world_pos;
 }
 
 fn sprite_flip_uv(uv_in: vec2<f32>, region_min: vec2<f32>, region_max: vec2<f32>, flags_atlas: u32) -> vec2<f32> {

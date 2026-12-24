@@ -14,7 +14,9 @@ use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::camera_selection::{RenderCamera2D, active_render_camera_2d};
-use crate::camera2d::{Camera2D, DEFAULT_FAR, DEFAULT_NEAR, PixelsPerUnit, ScreenSize, camera_2d_target_size};
+use crate::camera2d::{
+    Camera2D, DEFAULT_FAR, DEFAULT_NEAR, PixelsPerUnit, ScreenSize, camera_2d_target_size, resolve_camera_2d_projection,
+};
 use crate::pipeline::ViewUniform;
 use crate::render_resources::SpriteRenderResources;
 
@@ -65,7 +67,7 @@ impl SpriteViewBuffer {
 
 #[derive(Default)]
 struct SpriteViewUniformState {
-    last_key: Option<[u32; 16]>,
+    last_key: Option<[u32; 20]>,
 }
 
 impl Resource for SpriteViewUniformState {}
@@ -79,18 +81,18 @@ impl Resource for SpriteViewUniformState {}
 /// shader doesn't depth-test, so the exact mapping doesn't matter, but the
 /// math is consistent with the rest of the engine.
 pub fn build_view_projection(cam2d: &Camera2D, cam_pos: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Mat4 {
-    // Match the existing 3D side's `orthographic` convention so depth
-    // handedness stays consistent across the engine — the sprite shader
-    // doesn't depth-test anyway, but consistency means a future depth-aware
-    // 2D feature wouldn't have to invert anything.
-    let (half_w, half_h) = crate::camera2d::ortho_half_extents(cam2d, screen, ppu);
+    let proj_data = resolve_camera_2d_projection(cam2d, cam_pos, screen, ppu);
+    view_projection_from_resolved(&proj_data)
+}
 
+fn view_projection_from_resolved(proj_data: &crate::camera2d::Camera2DProjection) -> Mat4 {
+    let (half_w, half_h) = proj_data.half_extents;
     let proj = orthographic(-half_w, half_w, -half_h, half_h, DEFAULT_NEAR, DEFAULT_FAR);
-    let view = Mat4::from_translation(Vec3::new(-cam_pos.x, -cam_pos.y, 0.0));
+    let view = Mat4::from_translation(Vec3::new(-proj_data.center.x, -proj_data.center.y, 0.0));
     proj * view
 }
 
-fn view_uniform_key(uniform: &ViewUniform) -> [u32; 16] {
+fn view_uniform_key(uniform: &ViewUniform) -> [u32; 20] {
     bytemuck::cast(*uniform)
 }
 
@@ -99,7 +101,8 @@ pub(crate) fn sprite_view_data(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> (CurrentRenderView, ViewUniform) {
-    let view_projection = build_view_projection(&camera.camera, camera.transform.position(), screen, ppu);
+    let proj_data = resolve_camera_2d_projection(&camera.camera, camera.transform.position(), screen, ppu);
+    let view_projection = view_projection_from_resolved(&proj_data);
     (
         CurrentRenderView::new(
             Some(camera.entity),
@@ -108,7 +111,7 @@ pub(crate) fn sprite_view_data(
             Quat::IDENTITY,
             (camera.camera.target_texture != 0).then_some(camera.camera.target_texture),
         ),
-        ViewUniform::new(view_projection.to_cols_array_2d()),
+        ViewUniform::new(view_projection.to_cols_array_2d()).with_pixel_snap(proj_data.vertex_pixel_snap),
     )
 }
 

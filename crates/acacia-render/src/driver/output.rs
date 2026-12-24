@@ -27,6 +27,9 @@ pub struct RenderOutputDescriptor {
     pub(crate) zone_query: Option<acacia_zone::ZoneQuery>,
     pub(crate) zone_anchor: Option<Entity>,
     pub(crate) capture: bool,
+    pub(crate) clears_target: bool,
+    pub(crate) viewport_pixels: Option<crate::camera::CameraViewportPixels>,
+    pub(crate) render_extent: Option<(u32, u32)>,
 }
 
 impl RenderOutputDescriptor {
@@ -52,6 +55,9 @@ impl RenderOutputDescriptor {
             zone_query: None,
             zone_anchor: None,
             capture: false,
+            clears_target: false,
+            viewport_pixels: None,
+            render_extent: None,
         }
     }
 
@@ -138,6 +144,21 @@ impl RenderOutputDescriptor {
     /// Whether the output is a capture.
     pub fn capture(&self) -> bool {
         self.capture
+    }
+
+    /// Whether `color_clear` clears the entire target even when `viewport` covers a sub-rect.
+    pub fn clears_target(&self) -> bool {
+        self.clears_target
+    }
+
+    /// Exact pixel rectangle of the output on its target, overriding normalized float conversion.
+    pub fn viewport_pixels(&self) -> Option<crate::camera::CameraViewportPixels> {
+        self.viewport_pixels
+    }
+
+    /// The explicit pixel extent for intermediate render targets, if set.
+    pub fn render_extent(&self) -> Option<(u32, u32)> {
+        self.render_extent
     }
 
     /// Whether the output is the main camera's.
@@ -232,6 +253,27 @@ impl RenderOutputDescriptor {
     /// scale, that no later frame resolves.
     pub fn with_capture(mut self, capture: bool) -> Self {
         self.capture = capture;
+        self
+    }
+
+    /// Whether `color_clear` clears the entire output target even when
+    /// `viewport` covers only part of it, such as a letterboxed frame.
+    pub fn with_clears_target(mut self, clears_target: bool) -> Self {
+        self.clears_target = clears_target;
+        self
+    }
+
+    /// Exact pixel rectangle of the output on its target, avoiding float
+    /// rounding when integer letterboxing places the output at exact pixels.
+    pub fn with_viewport_pixels(mut self, viewport_pixels: Option<crate::camera::CameraViewportPixels>) -> Self {
+        self.viewport_pixels = viewport_pixels;
+        self
+    }
+
+    /// An explicit pixel extent for intermediate render targets, overriding
+    /// `render_scale` for non-capture outputs.
+    pub fn with_render_extent(mut self, render_extent: Option<(u32, u32)>) -> Self {
+        self.render_extent = render_extent;
         self
     }
 }

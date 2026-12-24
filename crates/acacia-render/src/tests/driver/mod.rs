@@ -622,15 +622,71 @@ fn output_render_extent_resolves_target_viewport_and_render_scale() {
 
     let capture = RenderOutputDescriptor {
         capture: true,
-        ..partial
+        ..partial.clone()
     };
     assert_eq!(output_render_extent(&mut world, &capture), Some((100, 25)));
+
+    let virtual_extent = RenderOutputDescriptor {
+        render_extent: Some((64, 36)),
+        ..partial
+    };
+    assert_eq!(output_render_extent(&mut world, &virtual_extent), Some((64, 36)));
+
+    let virtual_capture = RenderOutputDescriptor {
+        capture: true,
+        ..virtual_extent
+    };
+    assert_eq!(output_render_extent(&mut world, &virtual_capture), Some((100, 25)));
 
     let missing_texture = RenderOutputDescriptor {
         target_texture: Some(99),
         ..Default::default()
     };
     assert_eq!(output_render_extent(&mut world, &missing_texture), None);
+}
+
+#[test]
+fn explicit_render_extent_and_clears_target_configure_letterboxed_output_graph() {
+    use acacia_rhi::LoadOp;
+
+    use crate::pass::PassId;
+
+    let clear = acacia_rhi::Color {
+        r: 0.05,
+        g: 0.1,
+        b: 0.15,
+        a: 1.0,
+    };
+    let mut world = World::new();
+    let mut pipeline = AcaciaRenderer::new();
+    pipeline.add_feature(Box::new(SceneThenComposite));
+    world.insert_resource(pipeline);
+    let mut graph = RhiRenderGraph::new(64, 64);
+    let target = frame_target();
+    let settings = RenderTargetSettings {
+        render_scale: 0.5,
+        ..Default::default()
+    };
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
+
+    frame.render_output(
+        &mut world,
+        RenderOutputDescriptor::default()
+            .with_viewport(CameraViewport {
+                x: 0.0,
+                y: 0.125,
+                width: 1.0,
+                height: 0.75,
+            })
+            .with_color_clear(Some(clear))
+            .with_clears_target(true)
+            .with_render_extent(Some((32, 24))),
+    );
+
+    assert_eq!(frame.graph.native_output_rect(), (0, 8, 64, 48));
+    assert_eq!(frame.graph.viewport_rect(), (0, 8, 32, 24));
+    let output = frame.graph.resource_id(target.output_resource()).unwrap();
+    assert_eq!(frame.graph.color_load(PassId(1), output), LoadOp::Clear(clear));
 }
 
 #[derive(Default)]

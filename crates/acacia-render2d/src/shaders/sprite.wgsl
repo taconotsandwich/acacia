@@ -31,7 +31,10 @@ struct VertexOutput {
 fn sprite_vertex(in: VertexInput, instance_index: u32) -> VertexOutput {
     // Apply pivot: shift the quad so the pivot maps to the local origin, then
     // apply the per-instance 2D affine to land in world space.
-    let world_pos = sprite_position(in.corner, in.pivot, in.affine_row0, in.affine_row1);
+    let world_pos = snap_sprite_world(
+        sprite_position(in.corner, in.pivot, in.affine_row0, in.affine_row1),
+        view.pixel_snap,
+    );
     let clip = view.view_projection * vec4<f32>(world_pos, 0.0, 1.0);
     let region_min = in.region_uv.xy;
     let region_max = in.region_uv.zw;

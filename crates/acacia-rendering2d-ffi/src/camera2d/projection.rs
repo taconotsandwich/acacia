@@ -26,6 +26,25 @@ fn camera2d_context(world: &World, entity: Entity) -> Result<(Camera2D, Vec2, Sc
             width: pending.viewport_width,
             height: pending.viewport_height,
         });
+        camera.set_scaling_mode(match pending.scaling_mode {
+            1 => acacia_render2d::PixelScalingMode::PixelPerfectViewport,
+            2 => acacia_render2d::PixelScalingMode::PixelPerfectDirect,
+            _ => acacia_render2d::PixelScalingMode::Free,
+        });
+        camera.set_framing_mode(match pending.framing_mode {
+            1 => acacia_render2d::PixelFramingMode::Expand,
+            2 => acacia_render2d::PixelFramingMode::Crop,
+            3 => acacia_render2d::PixelFramingMode::Stretch,
+            _ => acacia_render2d::PixelFramingMode::Letterbox,
+        });
+        camera.set_pixel_snap_mode(match pending.pixel_snap_mode {
+            1 => acacia_render2d::PixelSnapMode::Transform,
+            2 => acacia_render2d::PixelSnapMode::Vertex,
+            _ => acacia_render2d::PixelSnapMode::None,
+        });
+        if pending.reference_width > 0 && pending.reference_height > 0 {
+            camera.set_reference_resolution(glam::UVec2::new(pending.reference_width, pending.reference_height));
+        }
     }
     let position = world_transform_2d(world, entity)
         .map(|transform| transform.position())

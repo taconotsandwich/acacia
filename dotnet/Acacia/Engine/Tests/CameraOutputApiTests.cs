@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
@@ -86,6 +87,11 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             camera.ScreenToWorldPoint(new Vector2(0f, float.PositiveInfinity))
         );
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ScalingMode = (PixelScalingMode)99);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.FramingMode = (PixelFramingMode)99);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.PixelSnapMode = (PixelSnapMode)99);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ReferenceResolution = new Vector2Int(0, 180));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ReferenceResolution = new Vector2Int(320, -1));
     }
 
     [Fact]

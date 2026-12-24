@@ -1916,6 +1916,9 @@ requirements = [["acacia-rendering2d"]]
 files = [
   "Rendering2D/Camera2D.cs",
   "Enablement/Camera2D.g.cs",
+  "Rendering2D/PixelFramingMode.cs",
+  "Rendering2D/PixelScalingMode.cs",
+  "Rendering2D/PixelSnapMode.cs",
   "Rendering2D/SpriteAsset.cs",
   "Rendering2D/TextureAtlasAsset.cs",
   "Rendering2D/AcaciaRenderer2DAsset.cs",

@@ -4,7 +4,8 @@ use acacia_core::{AssetId, Entity};
 use acacia_render::AcaciaRenderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_render2d::engine::{
-    ValidatedCamera2D, camera_2d_clear_mode_raw, camera_2d_renderer, camera_2d_viewport_raw, check_camera_2d,
+    ValidatedCamera2D, camera_2d_clear_mode_raw, camera_2d_framing_mode_raw, camera_2d_pixel_snap_mode_raw,
+    camera_2d_renderer, camera_2d_scaling_mode_raw, camera_2d_viewport_raw, check_camera_2d,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -32,6 +33,10 @@ pub(super) fn check_camera_2d_ffi(camera: FfiCamera2D) -> Result<ValidatedCamera
         camera.priority,
         camera.clear_mode,
         AcaciaRenderer2DId(AssetId::from_uuid(uuid::Uuid::from_bytes(camera.renderer_id))),
+        camera.scaling_mode,
+        [camera.reference_width, camera.reference_height],
+        camera.framing_mode,
+        camera.pixel_snap_mode,
     )
     .map_err(|error| {
         set_last_error(&error.to_string());
@@ -57,6 +62,11 @@ pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
         priority: f.priority,
         clear_mode: f.clear_mode,
         renderer_id: f.renderer_id,
+        scaling_mode: f.scaling_mode,
+        framing_mode: f.framing_mode,
+        pixel_snap_mode: f.pixel_snap_mode,
+        reference_width: f.reference_width,
+        reference_height: f.reference_height,
     }
 }
 
@@ -78,12 +88,18 @@ pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
         priority: p.priority,
         clear_mode: p.clear_mode,
         renderer_id: p.renderer_id,
+        scaling_mode: p.scaling_mode,
+        framing_mode: p.framing_mode,
+        pixel_snap_mode: p.pixel_snap_mode,
+        reference_width: p.reference_width,
+        reference_height: p.reference_height,
     }
 }
 
 pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
     let background = camera.background_color();
     let viewport = camera_2d_viewport_raw(camera);
+    let reference = camera.reference_resolution();
     FfiCamera2D {
         zoom: camera.zoom(),
         background_color_r: background[0],
@@ -101,5 +117,10 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         priority: camera.priority(),
         clear_mode: camera_2d_clear_mode_raw(camera),
         renderer_id: *camera_2d_renderer(camera).0.value().as_bytes(),
+        scaling_mode: camera_2d_scaling_mode_raw(camera),
+        framing_mode: camera_2d_framing_mode_raw(camera),
+        pixel_snap_mode: camera_2d_pixel_snap_mode_raw(camera),
+        reference_width: reference.x,
+        reference_height: reference.y,
     }
 }

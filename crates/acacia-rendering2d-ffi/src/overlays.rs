@@ -19,6 +19,11 @@ pub struct PendingCamera2D {
     pub priority: i32,
     pub clear_mode: u8,
     pub renderer_id: [u8; 16],
+    pub scaling_mode: u8,
+    pub framing_mode: u8,
+    pub pixel_snap_mode: u8,
+    pub reference_width: u32,
+    pub reference_height: u32,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]

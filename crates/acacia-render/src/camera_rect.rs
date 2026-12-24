@@ -9,7 +9,24 @@ pub fn camera_pass_rect(
     target: Option<(u32, u32)>,
 ) -> Option<CameraViewportPixels> {
     let Some((target_width, target_height)) = target else {
-        return (camera.width > 0 && camera.height > 0).then_some(camera);
+        let x0 = camera.x.max(native.0);
+        let y0 = camera.y.max(native.1);
+        let x1 = camera
+            .x
+            .saturating_add(camera.width)
+            .min(native.0.saturating_add(native.2));
+        let y1 = camera
+            .y
+            .saturating_add(camera.height)
+            .min(native.1.saturating_add(native.3));
+        let width = x1.saturating_sub(x0);
+        let height = y1.saturating_sub(y0);
+        return (width > 0 && height > 0).then_some(CameraViewportPixels {
+            x: x0,
+            y: y0,
+            width,
+            height,
+        });
     };
     // Clip one axis of the camera to the native span, then scale it to the
     // target.

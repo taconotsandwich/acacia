@@ -6,6 +6,12 @@ pub use crate::Camera2D;
 pub use crate::FLAG_VISIBLE;
 #[cfg(feature = "render")]
 pub use crate::PivotMode;
+#[cfg(feature = "render")]
+pub use crate::PixelFramingMode;
+#[cfg(feature = "render")]
+pub use crate::PixelScalingMode;
+#[cfg(feature = "render")]
+pub use crate::PixelSnapMode;
 pub use crate::PixelsPerUnit;
 pub use crate::Sprite;
 #[cfg(feature = "render")]
