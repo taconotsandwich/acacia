@@ -223,6 +223,32 @@ fn a_handler_that_fails_does_not_take_the_rest_of_its_batch_with_it() {
     }
 }
 
+#[test]
+fn an_event_that_cannot_be_read_is_reported_and_the_rest_of_its_batch_still_runs() {
+    for reader in READERS {
+        let unreadable = PresentationUIEvent {
+            frame: 1,
+            sequence: 1,
+            wire: Vec::new(),
+        };
+        let pending = Rc::new(RefCell::new(vec![
+            click_wire(0, "early"),
+            unreadable,
+            click_wire(2, "late"),
+        ]));
+        let session = session(&pending);
+        reader.open(&session);
+        reader.present(&session);
+        assert_eq!(heard(), ["early", "late"], "{reader:?}");
+        let failures = reader.failures(&session);
+        assert_eq!(failures.len(), 1, "{reader:?}: {failures:?}");
+        assert!(
+            failures[0].contains("UI event 1 of frame 1 could not be read: "),
+            "{reader:?}: {failures:?}"
+        );
+    }
+}
+
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("author action error {0}")]
 struct AuthorActionError(u32);

@@ -97,7 +97,8 @@ public sealed class Tilemap3DToolTests
                     CollectionKey: new(UICollectionKeyKind.Integer, 8, string.Empty),
                     Subject: 0
                 )
-            )
+            ),
+            nameof(Tilemap3DPaletteOverlay)
         );
         Assert.Equal(8, Tilemap3DBrush.Current.TileId);
         Assert.Equal(1, fixture.Activations);

@@ -19,7 +19,7 @@ use super::check::{check_names, check_values};
 use super::forward::{EditorDomForward, ForwardedUIEvent, PresentedCanvas, PresentedDocument};
 
 /// Maximum buffered forwarded UI events before dropping oldest entries.
-const MAX_FORWARDED_EVENTS: usize = 4096;
+pub(super) const MAX_FORWARDED_EVENTS: usize = 4096;
 
 /// Session-thread DOM proxy for editor canvases whose ECS UI world runs on the
 /// main thread.
@@ -159,15 +159,34 @@ impl EditorDomProxy {
         matched
     }
 
-    /// Drain and decode forwarded UI events for `canvas` in arrival order.
+    /// Drain and decode forwarded UI events for `canvas` in arrival order. The
+    /// events that cannot be decoded are left out, with one warning that
+    /// counts them and gives the first one's error.
     pub fn take_events(&self, canvas: Entity) -> Vec<UIEvent> {
-        self.take_event_wire(canvas)
-            .into_iter()
-            .filter_map(|event| event.decode().ok())
-            .collect()
+        let mut events = Vec::new();
+        let mut undecodable = 0_usize;
+        let mut first_error = None;
+        for event in self.take_event_wire(canvas) {
+            match event.decode() {
+                Ok(event) => events.push(event),
+                Err(error) => {
+                    undecodable += 1;
+                    first_error.get_or_insert(error);
+                }
+            }
+        }
+        if let Some(error) = first_error {
+            tracing::warn!(
+                "{undecodable} UI events of canvas {canvas:?} were dropped: they could not be decoded (the first: \
+                 {error})"
+            );
+        }
+        events
     }
 
     /// Apply a forwarded snapshot and event batch from the owning thread.
+    /// Past [`MAX_FORWARDED_EVENTS`] undelivered events the oldest are
+    /// dropped, with a warning that counts them.
     pub fn receive(&self, forward: EditorDomForward) {
         let mut proxy = self.0.borrow_mut();
         let (canvases, events) = forward.into_parts();
@@ -175,8 +194,13 @@ impl EditorDomProxy {
             proxy.canvases = canvases;
         }
         proxy.events.extend(events);
-        while proxy.events.len() > MAX_FORWARDED_EVENTS {
-            proxy.events.pop_front();
+        let dropped = proxy.events.len().saturating_sub(MAX_FORWARDED_EVENTS);
+        if dropped > 0 {
+            proxy.events.drain(..dropped);
+            tracing::warn!(
+                "{dropped} UI events were dropped, oldest first: the editor session thread holds at most \
+                 {MAX_FORWARDED_EVENTS} undelivered"
+            );
         }
     }
 }

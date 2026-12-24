@@ -49,6 +49,7 @@
     <Compile Include="DeclaredOverlay.cs" />
     <Compile Include="DeclaredSettingsPage.cs" />
     <Compile Include="BrokenSettingsPage.cs" />
+    <Compile Include="FailingSettingsPage.cs" />
     <Compile Include="DeclaredMenuItems.cs" />
     <Compile Include="EditorApiSurfaceTests.EditorGui.cs" />
     <Compile Include="EditorApiSurfaceTests.EnginePackages.cs" />
@@ -92,6 +93,9 @@
     <Compile Include="DeclaredMenuRoots.cs" />
     <Compile Include="EditorPluginLiveHostTests.cs" />
     <Compile Include="RestoredWindow.cs" />
+    <Compile Include="EditorReportsCollection.cs" />
+    <Compile Include="EditorReportCapture.cs" />
+    <Compile Include="EditorReportTests.cs" />
     <Compile Include="EditorShortcutChordTests.cs" />
     <Compile Include="StartupSnapshotExportsCollection.cs" />
     <Compile Include="EditorStartupSnapshotTests.cs" />

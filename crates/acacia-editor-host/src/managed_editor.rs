@@ -403,11 +403,17 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     // SAFETY: `EditorPluginBootstrap.ShutdownStartupSession` takes no
     // arguments and returns a status code.
     let shutdown: StartupShutdownFn = unsafe { binding.fn_ptr("ShutdownStartupSession") }?;
-    match shutdown() {
+    retired(shutdown(), || binding.read_error())
+}
+
+/// What a `ShutdownStartupSession` status means. A failure carries the
+/// managed error that `read_error` reads.
+fn retired(code: i32, read_error: impl FnOnce() -> String) -> Result<(), ManagedEditorInvokeError> {
+    match code {
         0 => Ok(()),
         code => Err(ManagedEditorInvokeError::BootstrapFailed {
             code,
-            detail: "Managed session retirement failed; pending agentic tasks must settle before unload".into(),
+            detail: read_error(),
         }),
     }
 }

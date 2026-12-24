@@ -29,7 +29,7 @@ internal sealed class ManagedEditorSettingsPageHost
     /// Show the page declared under <paramref name="path"/>, or no page for
     /// null, deactivating the page shown before. A page whose factory or
     /// <c>CreateGui</c> throws is not shown, deactivated if it was created,
-    /// and named in the exception thrown.
+    /// and named with its exception in the exception thrown.
     /// </summary>
     internal void Show(string? path)
     {
@@ -83,7 +83,7 @@ internal sealed class ManagedEditorSettingsPageHost
         entry.Session.PresentAndDispatch(
             canvas,
             events,
-            $"Acacia editor settings page '{entry.Path}' presentation failed",
+            EditorSurfaceSession.Owner($"Acacia editor settings page '{entry.Path}'", entry.Page.GetType()),
             () => ReferenceEquals(_shown, entry)
         );
     }
@@ -105,7 +105,7 @@ internal sealed class ManagedEditorSettingsPageHost
         }
         catch (Exception error)
         {
-            failures.Add($"Settings page '{path}' could not be shown: {error.Message}");
+            failures.Add($"Settings page '{path}' could not be shown: {error}");
             if (page is not null)
             {
                 Deactivate(path, page, failures);
@@ -132,7 +132,7 @@ internal sealed class ManagedEditorSettingsPageHost
         }
         catch (Exception error)
         {
-            failures.Add($"Settings page '{path}' failed while deactivated: {error.Message}");
+            failures.Add($"Settings page '{path}' failed while deactivated: {error}");
         }
     }
 

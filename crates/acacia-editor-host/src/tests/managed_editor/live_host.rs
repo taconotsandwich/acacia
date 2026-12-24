@@ -22,10 +22,9 @@ fn invoke(api: &str) -> EditorHostResponse {
     acacia_editor_protocol::decode_response(std::str::from_utf8(&output).unwrap()).unwrap()
 }
 
-#[test]
-fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
-    crate::initialize_editor_registry();
-    let thread = SessionThread::spawn_services(|| {
+/// A session thread whose services have every world view.
+fn spawn_session() -> SessionThread {
+    SessionThread::spawn_services(|| {
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
             session: Rc::new(RefCell::new(acacia_editor::session::EditorSession::new())),
@@ -41,7 +40,13 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
         })
         .map_err(Into::into)
     })
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
+    crate::initialize_editor_registry();
+    let thread = spawn_session();
     let handle = thread.handle();
     assert!(!invoke(api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD).is_success());
     let response = handle
@@ -69,6 +74,50 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
     assert!(!invoke(api::EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
     thread.stop().unwrap();
     assert!(!invoke(api::EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
+}
+
+#[test]
+fn a_detached_host_says_why_it_refuses_a_call() {
+    crate::initialize_editor_registry();
+    const DETACHED: &str = "The editor host is detached: this code runs inside an editor call that holds the \
+                            session, so a call back into the editor is refused instead of re-entering it.";
+    let refusal = |response: EditorHostResponse| response.error.map(|error| (error.kind, error.message));
+    let state = api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE;
+    let thread = spawn_session();
+    let (detached, cut_off, linked) = thread
+        .handle()
+        .with_services(|_| {
+            let detached = {
+                let _detached = DetachedHostScope::enter();
+                invoke(state)
+            };
+            let cut_off = {
+                let _detached = HostScope::detach();
+                invoke(state)
+            };
+            let linked = {
+                let _detached = DetachedHostScope::enter();
+                linked_dispatch(acacia_editor_rs::native::HostRequest::Editor {
+                    api: state.to_owned(),
+                    arguments: serde_json::json!({}),
+                })
+            };
+            (detached, cut_off, linked)
+        })
+        .unwrap();
+    thread.stop().unwrap();
+
+    let refused = Some((EditorHostErrorKind::MissingRoute, DETACHED.to_owned()));
+    assert_eq!(refusal(detached), refused);
+    assert_eq!(refusal(cut_off), refused);
+    assert_eq!(linked, Err(DETACHED.to_owned()));
+    assert_eq!(
+        refusal(invoke(state)),
+        Some((
+            EditorHostErrorKind::MissingRoute,
+            "The editor host is not available on this thread.".to_owned()
+        ))
+    );
 }
 
 #[test]

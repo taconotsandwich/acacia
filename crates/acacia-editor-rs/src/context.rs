@@ -133,14 +133,14 @@ impl EditorEvents {
             .into_iter()
             .filter_map(|handler| {
                 let active = self.0.borrow().active;
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                crate::session::catch_callback(|| {
                     if active {
                         handler(event);
                     }
                     drop(handler);
-                }))
+                })
                 .err()
-                .map(|_| "Rust editor event handler panicked".to_owned())
+                .map(|panic| format!("Rust editor event handler panicked: {}", panic.0))
             })
             .collect()
     }
@@ -155,9 +155,9 @@ impl EditorEvents {
         handlers
             .into_iter()
             .filter_map(|handler| {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(handler)))
+                crate::session::catch_callback(|| drop(handler))
                     .err()
-                    .map(|_| "Dropping a Rust editor event handler panicked".to_owned())
+                    .map(|panic| format!("Dropping a Rust editor event handler panicked: {}", panic.0))
             })
             .collect()
     }

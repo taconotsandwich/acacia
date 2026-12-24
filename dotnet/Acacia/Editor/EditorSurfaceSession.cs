@@ -13,35 +13,61 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
     internal EditorGui Gui { get; } = gui;
     internal ulong Canvas { get; private set; }
 
+    /// <summary>
+    /// Names a surface in its reports: <paramref name="surface"/>, and the extension type that declared it.
+    /// </summary>
+    internal static string Owner(string surface, Type? declaredBy)
+    {
+        if (declaredBy is null)
+            return surface;
+        string extension = declaredBy.Assembly.GetName().Name ?? declaredBy.Assembly.FullName ?? string.Empty;
+        return $"{surface} ({declaredBy.FullName ?? declaredBy.Name} in extension '{extension}')";
+    }
+
+    /// <summary>
+    /// Binds the surface to <paramref name="canvas"/> and runs its handlers for <paramref name="events"/> while
+    /// <paramref name="isCurrent"/> holds. Binding, reading an event and each handler fail on their own: the failure
+    /// is reported with <paramref name="owner"/>, and the rest of the batch still runs.
+    /// </summary>
     internal void PresentAndDispatch(
         ulong canvas,
         IReadOnlyList<WireUIEvent>? events,
-        string failureContext,
+        string owner,
         Func<bool> isCurrent
     )
     {
-        try
+        if (Canvas != canvas)
         {
-            if (Canvas != canvas)
+            Canvas = canvas;
+            try
             {
-                Canvas = canvas;
                 Gui.Present(new Document(new Acacia.Engine.Entity(canvas)));
             }
-
-            if (events is null || events.Count == 0)
-                return;
-
-            foreach (var item in events)
+            catch (Exception error)
             {
-                if (!isCurrent())
-                    break;
-                UIEvent uiEvent = UIEventCodec.Read(item.Wire, item.Frame, item.Sequence);
-                Gui.Dispatch(uiEvent);
+                EditorReports.Error($"{owner} failed to present: {error}");
             }
         }
-        catch (Exception error)
+
+        if (events is null)
+            return;
+
+        foreach (var item in events)
         {
-            EditorReports.Error($"{failureContext}: {error}");
+            if (!isCurrent())
+                break;
+            UIEvent uiEvent;
+            try
+            {
+                uiEvent = UIEventCodec.Read(item.Wire, item.Frame, item.Sequence);
+            }
+            catch (Exception error)
+            {
+                EditorReports.Error($"{owner} could not read UI event {item.Sequence} of frame {item.Frame}: {error}");
+                continue;
+            }
+
+            Gui.Dispatch(uiEvent, owner);
         }
     }
 }

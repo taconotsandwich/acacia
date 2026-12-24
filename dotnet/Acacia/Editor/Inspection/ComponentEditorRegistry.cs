@@ -230,7 +230,7 @@ internal sealed partial class ComponentEditorRegistry
             open.Session.PresentAndDispatch(
                 canvas,
                 canvasEvents,
-                $"The inspector GUI of '{id}' failed to present",
+                EditorSurfaceSession.Owner($"The inspector GUI of '{id}'", open.DeclaredBy),
                 () => _shown.TryGetValue(id, out var current) && ReferenceEquals(current, open)
             );
         }
@@ -260,7 +260,7 @@ internal sealed partial class ComponentEditorRegistry
             editor = Editor(section.ComponentType);
             editor.Enable();
             editor.BuildInspectorGui(gui);
-            return new ShownSection(section, gui, editor);
+            return new ShownSection(section, gui, editor, editor.GetType());
         }
         catch (Exception error)
         {
@@ -279,7 +279,7 @@ internal sealed partial class ComponentEditorRegistry
 
             var fallback = new InspectorGui(nodes);
             fallback.AddDefaultFields();
-            return new ShownSection(section, fallback, null);
+            return new ShownSection(section, fallback, null, null);
         }
     }
 
@@ -295,15 +295,16 @@ internal sealed partial class ComponentEditorRegistry
                 field.Label,
                 field.Arguments
             );
-            Drawer(field.Attribute).CreateFieldGui(gui, handle);
-            return new ShownSection(section, gui, null);
+            var drawer = Drawer(field.Attribute);
+            drawer.CreateFieldGui(gui, handle);
+            return new ShownSection(section, gui, null, drawer.GetType());
         }
         catch (Exception error)
         {
             EditorReports.Error(
                 $"The field drawer of '{field.Path}' on {section.ComponentType} failed to show the field: {error}"
             );
-            return new ShownSection(section, new EditorGui(EditorApplication.RepaintAll), null);
+            return new ShownSection(section, new EditorGui(EditorApplication.RepaintAll), null, null);
         }
     }
 
@@ -330,7 +331,16 @@ internal sealed partial class ComponentEditorRegistry
     /// The editor it enabled, or null for a drawn field or when a failure left
     /// it the default rows.
     /// </param>
-    private sealed class ShownSection(ComponentEditorSection section, EditorGui gui, ComponentEditor? editor)
+    /// <param name="declaredBy">
+    /// The extension type of the editor or field drawer whose handlers the
+    /// section runs, or null when a failure left it the default rows.
+    /// </param>
+    private sealed class ShownSection(
+        ComponentEditorSection section,
+        EditorGui gui,
+        ComponentEditor? editor,
+        Type? declaredBy
+    )
     {
         public ComponentEditorSection Section { get; } = section;
 
@@ -339,6 +349,8 @@ internal sealed partial class ComponentEditorRegistry
         public EditorGui Gui => Session.Gui;
 
         public ComponentEditor? Editor { get; } = editor;
+
+        public Type? DeclaredBy { get; } = declaredBy;
 
         public ulong Instance => Session.Instance;
     }

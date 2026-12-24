@@ -3,7 +3,7 @@ use crate::{
     native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent},
 };
 use acacia_core::Entity;
-use acacia_ui_api::{UICodecError, UICommandError, UIDocumentInstanceId, UIEvent};
+use acacia_ui_api::{UICommandError, UIDocumentInstanceId, UIEvent};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -39,8 +39,6 @@ pub(crate) enum EventReadError {
     EditorContext(#[from] EditorContextError),
     #[error("{0}")]
     DecodeResponse(#[from] serde_json::Error),
-    #[error("{0}")]
-    Codec(#[from] UICodecError),
 }
 
 /// Why an editor [`Document`] or [`Element`] operation failed.
@@ -296,32 +294,30 @@ impl Document {
 }
 
 /// Drain and deliver pending UI events for `canvas` in order for as long as
-/// `live` holds. Answers what went wrong, for the reader's owner to report.
+/// `live` holds. An event that cannot be read is left out and the rest are
+/// still delivered. Answers what went wrong, for the reader's owner to report.
 pub(crate) fn take_events(
     canvas: u64,
     take: impl Fn() -> Result<Vec<PresentationUIEvent>, EventReadError>,
     live: impl Fn() -> bool,
     mut deliver: impl FnMut(&UIEvent) -> Result<(), EditorSessionError>,
 ) -> Vec<String> {
+    let items = match take() {
+        Ok(items) => items,
+        Err(error) => return vec![error.to_string()],
+    };
     let mut failures = Vec::new();
-    let reading: Result<(), EventReadError> = (|| {
-        let items = take()?;
-        let mut decoded = Vec::with_capacity(items.len());
-        for item in items {
-            decoded.push(item.decode(canvas)?);
+    for item in items {
+        if !live() {
+            break;
         }
-        for event in &decoded {
-            if !live() {
-                break;
-            }
-            if let Err(error) = deliver(event) {
-                failures.push(error.to_string());
-            }
+        match item.decode(canvas) {
+            Ok(event) => failures.extend(deliver(&event).err().map(|error| error.to_string())),
+            Err(error) => failures.push(format!(
+                "UI event {} of frame {} could not be read: {error}",
+                item.sequence, item.frame
+            )),
         }
-        Ok(())
-    })();
-    if let Err(error) = reading {
-        failures.push(error.to_string());
     }
     failures
 }

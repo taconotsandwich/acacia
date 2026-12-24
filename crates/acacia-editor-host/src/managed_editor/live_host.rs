@@ -10,19 +10,47 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, callback::
 mod rust;
 pub(crate) use rust::{dispatch as rust_dispatch, linked_dispatch, native_dispatch};
 
-#[derive(Clone)]
 struct HostContext {
     services: Weak<EditorServices>,
     metrics: Rc<Cell<EditorSurfaceMetrics>>,
 }
 
+/// What a call into the editor host reaches on this thread.
+#[derive(Default)]
+enum HostState {
+    /// No editor session runs on this thread.
+    #[default]
+    Absent,
+    /// The code runs inside an editor call that holds the session.
+    Detached,
+    Entered(HostContext),
+}
+
+const ABSENT: &str = "The editor host is not available on this thread.";
+const DETACHED: &str = "The editor host is detached: this code runs inside an editor call that holds the session, \
+                        so a call back into the editor is refused instead of re-entering it.";
+
 thread_local! {
-    static HOST: RefCell<Option<HostContext>> = const { RefCell::new(None) };
+    static HOST: RefCell<HostState> = const { RefCell::new(HostState::Absent) };
     static RESPONSE: CallbackResponse = Default::default();
 }
 
+/// The live session a call into the editor host reaches and its surface
+/// metrics, or the response that refuses the call and says why.
+fn entered() -> Result<(Rc<EditorServices>, EditorSurfaceMetrics), EditorHostResponse> {
+    HOST.with(|host| match &*host.borrow() {
+        HostState::Entered(context) => context
+            .services
+            .upgrade()
+            .map(|services| (services, context.metrics.get()))
+            .ok_or_else(|| EditorHostResponse::error(EditorHostErrorKind::MissingRoute, ABSENT)),
+        HostState::Detached => Err(EditorHostResponse::error(EditorHostErrorKind::MissingRoute, DETACHED)),
+        HostState::Absent => Err(EditorHostResponse::error(EditorHostErrorKind::MissingRoute, ABSENT)),
+    })
+}
+
 pub(crate) struct HostScope {
-    previous: Option<HostContext>,
+    previous: HostState,
     _presentation: Option<crate::presentation::PresentationBinding>,
 }
 
@@ -30,7 +58,7 @@ impl HostScope {
     pub(crate) fn enter(services: &Rc<EditorServices>, metrics: Rc<Cell<EditorSurfaceMetrics>>) -> Self {
         Self {
             previous: HOST.with(|host| {
-                host.replace(Some(HostContext {
+                host.replace(HostState::Entered(HostContext {
                     services: Rc::downgrade(services),
                     metrics,
                 }))
@@ -46,7 +74,7 @@ impl HostScope {
     /// borrowing the session again.
     pub(crate) fn detach() -> Self {
         Self {
-            previous: HOST.with(|host| host.replace(None)),
+            previous: HOST.with(|host| host.replace(HostState::Detached)),
             _presentation: None,
         }
     }
@@ -54,7 +82,7 @@ impl HostScope {
 
 impl Drop for HostScope {
     fn drop(&mut self) {
-        HOST.with(|host| *host.borrow_mut() = self.previous.take());
+        HOST.with(|host| *host.borrow_mut() = std::mem::take(&mut self.previous));
         RESPONSE.with(CallbackResponse::clear);
     }
 }
@@ -63,17 +91,17 @@ impl Drop for HostScope {
 /// session command. The session is borrowed for the command, so the hook's
 /// calls back into the editor host are refused instead of re-entering it.
 /// An outer callback's response may still be in flight, so it is left alone.
-pub(super) struct DetachedHostScope(Option<HostContext>);
+pub(super) struct DetachedHostScope(HostState);
 
 impl DetachedHostScope {
     pub(super) fn enter() -> Self {
-        Self(HOST.with(|host| host.borrow_mut().take()))
+        Self(HOST.with(|host| host.replace(HostState::Detached)))
     }
 }
 
 impl Drop for DetachedHostScope {
     fn drop(&mut self) {
-        HOST.with(|host| *host.borrow_mut() = self.0.take());
+        HOST.with(|host| *host.borrow_mut() = std::mem::take(&mut self.0));
     }
 }
 
@@ -168,19 +196,10 @@ pub(crate) unsafe extern "C" fn dispatch(request: *const u8, length: i32, output
     // requires: a readable `request` and a separate writable `output` when non-null.
     RESPONSE.with(|response| unsafe {
         response.exchange::<acacia_editor_protocol::EditorHostRequest>(request, length, output, capacity, |request| {
-            let context = HOST.with(|host| host.borrow().clone());
-            let Some((services, metrics)) = context.and_then(|context| {
-                context
-                    .services
-                    .upgrade()
-                    .map(|services| (services, context.metrics.get()))
-            }) else {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::MissingRoute,
-                    "The editor host is not available on this thread.",
-                );
-            };
-            services.dispatch(&EditorHost, metrics, &request)
+            match entered() {
+                Ok((services, metrics)) => services.dispatch(&EditorHost, metrics, &request),
+                Err(refused) => refused,
+            }
         })
     })
 }

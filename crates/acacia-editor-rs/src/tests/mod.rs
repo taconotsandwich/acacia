@@ -126,6 +126,55 @@ fn subscriptions_keep_order_allow_removal_and_release_handlers_on_unload() {
 }
 
 #[test]
+fn a_panicking_event_handler_is_reported_with_its_panic_message() {
+    // Panics only outside an unwind, so a failed assertion below is reported
+    // instead of aborting the test binary.
+    struct PanicsOnDrop(&'static str);
+    impl Drop for PanicsOnDrop {
+        fn drop(&mut self) {
+            if !std::thread::panicking() {
+                panic!("{}", self.0);
+            }
+        }
+    }
+
+    let events = crate::EditorEvents::new();
+    let name = "formatted";
+    events
+        .subscribe(EditorEventKind::UndoChanged, |_| panic!("the literal handler failed"))
+        .unwrap();
+    events
+        .subscribe(EditorEventKind::UndoChanged, move |_| {
+            panic!("the {name} handler failed")
+        })
+        .unwrap();
+    let state = PanicsOnDrop("the handler's state failed to drop");
+    // The handler borrows the whole state rather than its field, so the
+    // closure owns the state and drops it when the handler is dropped.
+    events
+        .subscribe(EditorEventKind::UndoChanged, move |_| {
+            let PanicsOnDrop(message) = &state;
+            assert!(!message.is_empty());
+        })
+        .unwrap();
+    let event = crate::EditorEvent {
+        kind: EditorEventKind::UndoChanged,
+        data: serde_json::Value::Null,
+    };
+    assert_eq!(
+        events.raise(&event),
+        [
+            "Rust editor event handler panicked: the literal handler failed",
+            "Rust editor event handler panicked: the formatted handler failed",
+        ]
+    );
+    assert_eq!(
+        events.clear(),
+        ["Dropping a Rust editor event handler panicked: the handler's state failed to drop"]
+    );
+}
+
+#[test]
 fn context_subscriptions_need_their_callback_and_a_loaded_session() {
     use std::rc::Rc;
     let context = EditorContext::scoped(Rc::new(|_| Ok(serde_json::Value::Null)), Default::default(), None);

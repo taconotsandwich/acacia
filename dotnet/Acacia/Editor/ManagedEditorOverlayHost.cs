@@ -35,7 +35,8 @@ internal sealed class ManagedEditorOverlayHost
     /// Create every registered overlay for <paramref name="viewport"/> and
     /// build its panel content. An overlay whose factory, <c>OnCreated</c> or
     /// <c>CreatePanelContent</c> throws is left out, destroyed if it was
-    /// created, and named in the exception thrown once the others are created.
+    /// created, and named with its exception in the exception thrown once the
+    /// others are created.
     /// </summary>
     internal void OpenViewport(string viewport)
     {
@@ -63,14 +64,14 @@ internal sealed class ManagedEditorOverlayHost
             }
             catch (Exception error)
             {
-                failures.Add($"Overlay '{id}' could not be created in viewport '{viewport}': {error.Message}");
+                failures.Add($"Overlay '{id}' could not be created in viewport '{viewport}': {error}");
                 try
                 {
                     entry?.Overlay.Destroy();
                 }
                 catch (Exception cleanup)
                 {
-                    failures.Add($"Overlay '{id}' failed while destroyed in viewport '{viewport}': {cleanup.Message}");
+                    failures.Add($"Overlay '{id}' failed while destroyed in viewport '{viewport}': {cleanup}");
                 }
             }
         }
@@ -101,9 +102,7 @@ internal sealed class ManagedEditorOverlayHost
             }
             catch (Exception error)
             {
-                failures.Add(
-                    $"Overlay '{live[i].Id}' failed while destroyed in viewport '{viewport}': {error.Message}"
-                );
+                failures.Add($"Overlay '{live[i].Id}' failed while destroyed in viewport '{viewport}': {error}");
             }
         }
 
@@ -115,7 +114,8 @@ internal sealed class ManagedEditorOverlayHost
 
     /// <summary>
     /// Every live overlay with what its <c>Visible</c> reads now and what its
-    /// panel presents. An overlay whose <c>Visible</c> throws reads as hidden.
+    /// panel presents. An overlay whose <c>Visible</c> throws reads as hidden,
+    /// and is reported when it starts failing rather than at every read.
     /// </summary>
     internal IReadOnlyList<ViewportOverlayState> Snapshot()
     {
@@ -128,10 +128,19 @@ internal sealed class ManagedEditorOverlayHost
                 try
                 {
                     visible = entry.Overlay.IsVisible;
+                    entry.VisibleFails = false;
                 }
                 catch (Exception error)
                 {
-                    Console.Error.WriteLine($"Acacia editor overlay '{entry.Id}' Visible failed: {error}");
+                    if (!entry.VisibleFails)
+                    {
+                        EditorReports.Error(
+                            $"Acacia editor overlay '{entry.Id}' in viewport '{viewport}' "
+                                + $"failed to read Visible: {error}"
+                        );
+                    }
+
+                    entry.VisibleFails = true;
                     visible = false;
                 }
 
@@ -173,7 +182,10 @@ internal sealed class ManagedEditorOverlayHost
                 entry.Session.PresentAndDispatch(
                     canvas,
                     canvasEvents,
-                    $"Acacia editor overlay '{id}' presentation failed in viewport '{viewport}'",
+                    EditorSurfaceSession.Owner(
+                        $"Acacia editor overlay '{id}' in viewport '{viewport}'",
+                        entry.Overlay.GetType()
+                    ),
                     () => ReferenceEquals(Find(viewport, id), entry)
                 );
             }
@@ -212,5 +224,8 @@ internal sealed class ManagedEditorOverlayHost
         public ulong Instance => Session.Instance;
         public EditorGui Gui => Session.Gui;
         public ulong Repaints { get; private set; }
+
+        /// <summary>Whether the last read of <c>Visible</c> threw.</summary>
+        public bool VisibleFails { get; set; }
     }
 }

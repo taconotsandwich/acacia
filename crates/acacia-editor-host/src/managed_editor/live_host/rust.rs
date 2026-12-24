@@ -49,17 +49,9 @@ fn in_process(request: HostRequest, provider: ExtensionProvider) -> Result<serde
 }
 
 fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostResponse {
-    let context = HOST.with(|host| host.borrow().clone());
-    let Some((services, metrics)) = context.and_then(|context| {
-        context
-            .services
-            .upgrade()
-            .map(|services| (services, context.metrics.get()))
-    }) else {
-        return EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            "The editor host is not available on this thread.",
-        );
+    let (services, metrics) = match entered() {
+        Ok(entered) => entered,
+        Err(refused) => return refused,
     };
     let result =
         match request {

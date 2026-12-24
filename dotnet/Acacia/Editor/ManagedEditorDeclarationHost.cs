@@ -523,6 +523,8 @@ internal sealed partial class ManagedEditorDeclarationHost
     private static bool Contains(string haystack, string needle) =>
         haystack.Contains(needle, StringComparison.OrdinalIgnoreCase);
 
+    // The editor Console gets the failure with its stack trace; the caller's
+    // response carries its message.
     private static void InvokeAction<T>(Action<T> action, T value, string label)
     {
         try
@@ -531,6 +533,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
         catch (Exception ex)
         {
+            EditorReports.Error($"Acacia editor {label} failed: {ex}");
             throw new InvalidOperationException($"{label} failed: {ex.Message}");
         }
     }

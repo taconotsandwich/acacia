@@ -3,9 +3,12 @@
 
 use std::sync::Arc;
 
+use acacia_console::LogLevel;
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_events::{EngineEventQueue, entity_to_u64};
+use acacia_events::{
+    EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, RETAINED_EVENT_FRAMES, entity_to_u64,
+};
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId, UIBindingWrite, UICollectionChange,
     UICollectionField, UICollectionId, UICollectionKey, UICollectionRecord, UICommandError, UIEventId, UIEventPhase,
@@ -19,6 +22,7 @@ use acacia_ui_mount::{
     presentation_text,
 };
 
+use super::proxy::MAX_FORWARDED_EVENTS;
 use crate::presentation::{EditorDomForwarder, EditorDomOp, EditorDomProxy, apply_editor_dom_ops};
 
 const MARKUP: &str = concat!(
@@ -80,15 +84,8 @@ fn forwarder_and_proxy_track_mount_metadata_withdraw_and_remount() {
     assert_eq!(proxy.root(canvas), None);
 }
 
-#[test]
-fn forwarder_and_proxy_stream_canvas_events_in_order() {
-    let (mut world, canvas) = mount_world();
-    let mut forwarder = EditorDomForwarder::default();
-    let proxy = EditorDomProxy::default();
-    forwarder.present(canvas);
-    proxy.receive(forwarder.forward(&world).unwrap());
-
-    let go = proxy.get_element_by_id(canvas, "go").unwrap();
+/// Push a primary click on `go`, the `#go` button of `canvas`.
+fn push_click(world: &mut World, canvas: Entity, go: Entity) {
     let pointer = UIPointerFacts {
         pointer: UIPointerId::new(1),
         pointer_type: UIPointerType::Mouse,
@@ -113,6 +110,18 @@ fn forwarder_and_proxy_stream_canvas_events_in_order() {
         UIActionModifiers::EMPTY,
         UIActionPayload::new(UIActionPayloadData::Pointer(pointer)),
     ));
+}
+
+#[test]
+fn forwarder_and_proxy_stream_canvas_events_in_order() {
+    let (mut world, canvas) = mount_world();
+    let mut forwarder = EditorDomForwarder::default();
+    let proxy = EditorDomProxy::default();
+    forwarder.present(canvas);
+    proxy.receive(forwarder.forward(&world).unwrap());
+
+    let go = proxy.get_element_by_id(canvas, "go").unwrap();
+    push_click(&mut world, canvas, go);
 
     let delivery = forwarder.forward(&world).expect("click forwarded");
     assert_eq!(delivery.events().len(), 1);
@@ -421,17 +430,108 @@ fn presented(world: &World, canvas: Entity) -> EditorDomProxy {
     proxy
 }
 
-/// The messages `run` logs as errors.
-fn errors_logged(run: impl FnOnce()) -> Vec<String> {
+/// The messages `run` logs at `level`, as the editor Console shows them.
+fn logged(level: LogLevel, run: impl FnOnce()) -> Vec<String> {
     use tracing_subscriber::layer::SubscriberExt;
     let (sender, logs) = acacia_console::LogCollector::channel();
     let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
     tracing::subscriber::with_default(subscriber, run);
     logs.drain(100)
         .into_iter()
-        .filter(|entry| entry.level == acacia_console::LogLevel::Error)
+        .filter(|entry| entry.level == level)
         .map(|entry| entry.message.to_string())
         .collect()
+}
+
+/// Push a click of `canvas` with no payload, which the session thread cannot
+/// decode.
+fn push_undecodable(world: &mut World, canvas: Entity) {
+    let draft = EventDraft {
+        source_entity: canvas,
+        ..EventDraft::new(EventId(EventBlock::UI + UIEventId::Click as u16), EventPhase::End)
+    };
+    assert!(world.resource_mut::<EngineEventQueue>().push(draft).is_some());
+}
+
+#[test]
+fn a_full_proxy_drops_its_oldest_events_with_a_warning_that_counts_them() {
+    let (mut world, canvas) = mount_world();
+    let mut forwarder = EditorDomForwarder::default();
+    let proxy = EditorDomProxy::default();
+    forwarder.present(canvas);
+    proxy.receive(forwarder.forward(&world).unwrap());
+    for _ in 0..MAX_FORWARDED_EVENTS + 3 {
+        push_undecodable(&mut world, canvas);
+    }
+    let delivery = forwarder.forward(&world).expect("the events are forwarded");
+    let sequences: Vec<u64> = delivery.events().iter().map(|event| event.sequence).collect();
+    assert_eq!(sequences.len(), MAX_FORWARDED_EVENTS + 3);
+
+    let warnings = logged(LogLevel::Warning, || proxy.receive(delivery));
+    assert_eq!(
+        warnings,
+        [format!(
+            "3 UI events were dropped, oldest first: the editor session thread holds at most \
+             {MAX_FORWARDED_EVENTS} undelivered"
+        )]
+    );
+    let kept: Vec<u64> = proxy
+        .take_event_wire(canvas)
+        .iter()
+        .map(|event| event.sequence)
+        .collect();
+    assert_eq!(kept, sequences[3..]);
+}
+
+#[test]
+fn events_the_proxy_cannot_decode_are_dropped_with_a_warning_that_counts_them() {
+    let (mut world, canvas) = mount_world();
+    let mut forwarder = EditorDomForwarder::default();
+    let proxy = EditorDomProxy::default();
+    forwarder.present(canvas);
+    proxy.receive(forwarder.forward(&world).unwrap());
+    let go = proxy.get_element_by_id(canvas, "go").unwrap();
+    push_undecodable(&mut world, canvas);
+    push_click(&mut world, canvas, go);
+    push_undecodable(&mut world, canvas);
+    proxy.receive(forwarder.forward(&world).expect("the events are forwarded"));
+
+    let mut events = Vec::new();
+    let warnings = logged(LogLevel::Warning, || events = proxy.take_events(canvas));
+    assert_eq!(
+        warnings,
+        [format!(
+            "2 UI events of canvas {canvas:?} were dropped: they could not be decoded (the first: UI codec payload \
+             truncated)"
+        )]
+    );
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].authored_id(), "go");
+}
+
+#[test]
+fn ui_events_retired_before_they_are_forwarded_are_named_in_the_warning() {
+    let (mut world, canvas) = mount_world();
+    let mut forwarder = EditorDomForwarder::default();
+    forwarder.present(canvas);
+    forwarder.forward(&world).expect("the canvas is sent");
+    let first = world.resource::<EngineEventQueue>().next_cursor();
+    push_undecodable(&mut world, canvas);
+    push_undecodable(&mut world, canvas);
+    for _ in 0..RETAINED_EVENT_FRAMES {
+        world.resource_mut::<EngineEventQueue>().begin_frame();
+    }
+    let oldest = world.resource::<EngineEventQueue>().oldest_cursor();
+    assert!(oldest > first + 1, "both events retired");
+
+    let warnings = logged(LogLevel::Warning, || assert!(forwarder.forward(&world).is_none()));
+    assert_eq!(
+        warnings,
+        [format!(
+            "UI events retired before they were forwarded to the editor session thread cursor={first} \
+             oldest={oldest}"
+        )]
+    );
 }
 
 #[test]
@@ -548,7 +648,9 @@ fn a_write_refused_at_replay_is_logged_and_leaves_the_others_to_land() {
     for op in ops {
         assert_eq!(proxy.record(op), Ok(()));
     }
-    let messages = errors_logged(|| apply_editor_dom_ops(&mut world, &proxy.take_recorded()));
+    let messages = logged(LogLevel::Error, || {
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+    });
     assert_eq!(messages.len(), 2, "{messages:?}");
     assert!(
         messages[0].starts_with(r#"UI write setChecked on <label id="note"> in "#),
