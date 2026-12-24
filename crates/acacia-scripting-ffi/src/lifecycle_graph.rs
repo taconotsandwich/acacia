@@ -15,8 +15,11 @@ pub(crate) use event::{
 };
 pub(crate) use frame::ManagedLifecycleFrame;
 pub(crate) use run::abort_lifecycle_dispatch;
+pub(crate) use schedule::ManagedLifecycleGraphState;
 pub use schedule::reconcile_managed_lifecycle_graph;
-pub(crate) use schedule::{ManagedLifecycleGraphState, lifecycle_graph_is_stale, reconcile_lifecycle_graph};
+#[cfg(any(test, feature = "test-fixtures"))]
+pub(crate) use schedule::{lifecycle_graph_is_stale, reconcile_lifecycle_graph};
+#[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use target::LifecycleGraphTarget;
 
 #[cfg(test)]

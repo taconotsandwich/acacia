@@ -58,6 +58,7 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
 
 /// Whether the scripts or their descriptors changed since the graph was last
 /// reconciled into a target.
+#[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) fn lifecycle_graph_is_stale(world: &World) -> bool {
     let state = world.get_resource::<ManagedLifecycleGraphState>();
     state.is_none_or(|state| {

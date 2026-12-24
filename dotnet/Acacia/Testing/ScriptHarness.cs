@@ -24,6 +24,10 @@ namespace Acacia.Testing;
 /// The harness binds its world to the thread that made it: use it from that thread, and
 /// dispose it before making another there.
 /// </para>
+/// <para>
+/// Only an engine library built for tests carries the harness. A player's library has none,
+/// and the constructor throws <see cref="EntryPointNotFoundException"/> there.
+/// </para>
 /// </remarks>
 public sealed class ScriptHarness : IDisposable
 {

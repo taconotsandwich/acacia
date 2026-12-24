@@ -8,6 +8,7 @@ mod fatal;
 mod fields;
 mod fixed_arena;
 mod handles;
+#[cfg(any(test, feature = "test-fixtures"))]
 mod harness;
 mod lookup;
 mod overlay;
@@ -29,6 +30,7 @@ pub use fixed_arena::{
     FIXED_FIELD_PUBLISH_RECORD_WORDS, acacia_script_fixed_arena_page_address, acacia_script_fixed_arena_slot_lookup,
     acacia_script_fixed_fields_publish,
 };
+#[cfg(any(test, feature = "test-fixtures"))]
 pub use harness::{
     acacia_script_harness_application_signal, acacia_script_harness_destroy, acacia_script_harness_fixed_update,
     acacia_script_harness_install, acacia_script_harness_late_update, acacia_script_harness_set_delta_time,

@@ -25,7 +25,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `plugin` | `ScriptingPlugin`; `src/plugin/schedule.rs` installs the script clock, application signals and network ordering |
 | `lifecycle_graph` | Builds the managed frame nodes into a `LifecycleGraphTarget` (the app schedule or the harness phases); runs one-shot enable, disable and attach event waves |
-| `harness` | `ScriptHarness`, the world behind the `acacia_script_harness_*` exports in `src/ffi/script/harness.rs`, for C# script tests |
+| `harness` | `ScriptHarness`, the world behind the `acacia_script_harness_*` exports in `src/ffi/script/harness.rs`, for C# script tests; both build only under `test-fixtures` and in this crate's tests |
 | `systems` | `ScriptDispatchIndex`, the sequential phase runners, dispatch guards, and the teardown, clone and activity observers |
 | `ffi` | The `extern "C"` exports, a submodule per area; `src/ffi/script.rs` holds registration, attach, fields, the fixed arena, overlays, RPC and the packet exchange; `ffi::debug::write_log` is the log path `acacia_debug_log` and Rust `Debug` share |
 | `package_hooks` | Owner-keyed hook registries; `package_hooks::data_assets` holds data-asset prepare hooks |
@@ -109,7 +109,7 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 15. No launch value export puts a value, which can be a secret, in an error.
 16. A zone query buffer capacity the allocator refuses is `InvalidArgument` with the zone error.
 17. A node spawn applies the world's `NodeLoadPolicy` at the call, so Play refuses what a build does.
-18. The harness runs the game's lifecycle nodes with its world unbound, as a player's frame does, so access holds as in a game.
+18. The harness runs the game's lifecycle nodes with its world unbound, as a player's frame does, so access holds as in a game; no player carries it.
 
 ## Dependencies
 
@@ -126,7 +126,7 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 - `authoring`: `authoring` in `acacia-zone`, whose registries keep the profile blocks of unregistered types.
 - `dimension-2d`, `dimension-3d`: the zone exports, the spline component
   reads, spawn placement and 2D or 3D component probes.
-- `test-support`: the `test_support` module.
+- `test-support`: the `test_support` module. `test-fixtures`: the `harness` module and its exports.
 
 ## Testing
 
