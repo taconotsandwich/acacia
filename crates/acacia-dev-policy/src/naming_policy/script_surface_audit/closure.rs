@@ -1,7 +1,8 @@
 //! Rule 4 (`rust.script-closure`): every type mentioned by a script item must
 //! itself be a script item or come from `std`, `core`, `alloc`, `glam`, or
-//! `uuid`, with seal supertraits in `<crate>::engine`, `Self` projections, and
-//! `bitflags::iter::*` iterator types as explicit exceptions.
+//! `uuid`, with a seal trait in `<crate>::engine` used as a supertrait or a
+//! bound, `Self` projections, and `bitflags::iter::*` iterator types as
+//! explicit exceptions.
 
 use std::collections::BTreeSet;
 
@@ -22,7 +23,9 @@ const ALLOWED_EXTERNAL_CRATES: &[&str] = &["std", "core", "alloc", "glam", "uuid
 /// Rule 4: check that every type mentioned in a script item's signatures,
 /// public fields, `Deref` targets, trait bounds, and associated types is
 /// itself a script item or comes from `std`, `core`, `alloc`, `glam`, or
-/// `uuid` (with seal supertraits in `<crate>::engine` as the sole exception).
+/// `uuid`. The sole exception is a seal trait in `<crate>::engine` named as a
+/// bound: a supertrait, a generic or `impl` bound, a where-clause bound, or an
+/// associated type bound. Games can name neither the seal nor `engine`.
 pub fn check_closure(crates: &[CrateScriptApi<'_>]) -> Vec<Violation> {
     let mut known_script_types: BTreeSet<(String, String)> = BTreeSet::new();
     for krate in crates {
@@ -77,15 +80,27 @@ pub fn check_closure(crates: &[CrateScriptApi<'_>]) -> Vec<Violation> {
                     let is_deref = is_deref_trait_path(trait_part);
                     let is_script_trait = is_allowed_type_path(trait_part, &crate_ident, &known_script_types, false);
                     current_impl_is_script_relevant = owner_is_script && (is_deref || is_script_trait);
+                    let impl_subject = self_ty.as_deref().unwrap_or("");
+                    if current_impl_is_script_relevant && let Some(generics) = impl_header_generics(line) {
+                        check_generic_param_bounds(
+                            generics,
+                            krate.package,
+                            &crate_ident,
+                            impl_subject,
+                            &known_script_types,
+                            &mut seen,
+                            &mut violations,
+                        );
+                    }
                     if current_impl_is_script_relevant && let Some(where_clause) = split_where_clause(line) {
                         check_fragment_types(
                             where_clause,
                             FragmentKind::WhereClause,
                             krate.package,
                             &crate_ident,
-                            self_ty.as_deref().unwrap_or(""),
+                            impl_subject,
                             "where clause",
-                            false,
+                            true,
                             &known_script_types,
                             &mut seen,
                             &mut violations,
@@ -141,7 +156,7 @@ pub fn check_closure(crates: &[CrateScriptApi<'_>]) -> Vec<Violation> {
                                 &crate_ident,
                                 &trait_name,
                                 "where clause",
-                                false,
+                                true,
                                 &known_script_types,
                                 &mut seen,
                                 &mut violations,
@@ -155,7 +170,7 @@ pub fn check_closure(crates: &[CrateScriptApi<'_>]) -> Vec<Violation> {
                             &crate_ident,
                             &trait_name,
                             "where clause",
-                            false,
+                            true,
                             &known_script_types,
                             &mut seen,
                             &mut violations,
@@ -184,7 +199,7 @@ pub fn check_closure(crates: &[CrateScriptApi<'_>]) -> Vec<Violation> {
                         &crate_ident,
                         &type_name,
                         "where clause",
-                        false,
+                        true,
                         &known_script_types,
                         &mut seen,
                         &mut violations,
@@ -210,7 +225,7 @@ pub fn check_closure(crates: &[CrateScriptApi<'_>]) -> Vec<Violation> {
                                 &crate_ident,
                                 &subject,
                                 "associated type bound",
-                                false,
+                                true,
                                 &known_script_types,
                                 &mut seen,
                                 &mut violations,
@@ -404,7 +419,7 @@ fn check_fragment_types(
     crate_ident: &str,
     subject: &str,
     context_label: &str,
-    allow_seal: bool,
+    allow_seal_bound: bool,
     known_script_types: &BTreeSet<(String, String)>,
     seen: &mut BTreeSet<(String, String, String)>,
     violations: &mut Vec<Violation>,
@@ -461,8 +476,8 @@ fn check_fragment_types(
         }
     }
 
-    for path in paths {
-        if !is_allowed_type_path(&path, crate_ident, known_script_types, allow_seal)
+    for MentionedPath { path, as_bound } in paths {
+        if !is_allowed_type_path(&path, crate_ident, known_script_types, allow_seal_bound && as_bound)
             && seen.insert((package.to_owned(), subject.to_owned(), path.clone()))
         {
             violations.push(Violation {
@@ -554,7 +569,7 @@ fn check_fn_signature_types(
                 crate_ident,
                 subject,
                 "where clause",
-                false,
+                true,
                 known_script_types,
                 seen,
                 violations,
@@ -583,7 +598,7 @@ fn check_generic_param_bounds(
                     crate_ident,
                     subject,
                     "generic bound",
-                    false,
+                    true,
                     known_script_types,
                     seen,
                     violations,
@@ -593,12 +608,19 @@ fn check_generic_param_bounds(
     }
 }
 
+/// A path a fragment names, and whether it names the trait of a bound rather
+/// than a type: only a bound may name a same-crate seal.
+struct MentionedPath {
+    path: String,
+    as_bound: bool,
+}
+
 struct TypePathCollector<'a> {
-    paths: &'a mut Vec<String>,
+    paths: &'a mut Vec<MentionedPath>,
 }
 
 impl TypePathCollector<'_> {
-    fn push_syn_path(&mut self, path: &SynPath) {
+    fn push_syn_path(&mut self, path: &SynPath, as_bound: bool) {
         if path.segments.len() < 2 {
             return;
         }
@@ -606,7 +628,10 @@ impl TypePathCollector<'_> {
         if let Some(last) = segs.last()
             && is_type_like_ident(last)
         {
-            self.paths.push(segs.join("::"));
+            self.paths.push(MentionedPath {
+                path: segs.join("::"),
+                as_bound,
+            });
         }
     }
 }
@@ -614,18 +639,18 @@ impl TypePathCollector<'_> {
 impl<'ast> Visit<'ast> for TypePathCollector<'_> {
     fn visit_type_path(&mut self, node: &'ast syn::TypePath) {
         if node.qself.is_none() {
-            self.push_syn_path(&node.path);
+            self.push_syn_path(&node.path, false);
         }
         visit::visit_type_path(self, node);
     }
 
     fn visit_trait_bound(&mut self, node: &'ast syn::TraitBound) {
-        self.push_syn_path(&node.path);
+        self.push_syn_path(&node.path, true);
         visit::visit_trait_bound(self, node);
     }
 }
 
-fn collect_fallback_paths(text: &str, out: &mut Vec<String>) {
+fn collect_fallback_paths(text: &str, out: &mut Vec<MentionedPath>) {
     let bytes = text.as_bytes();
     let mut idx = 0usize;
     while idx < bytes.len() {
@@ -648,7 +673,10 @@ fn collect_fallback_paths(text: &str, out: &mut Vec<String>) {
                 if let Some(last) = segs.last()
                     && is_type_like_ident(last)
                 {
-                    out.push(token.to_owned());
+                    out.push(MentionedPath {
+                        path: token.to_owned(),
+                        as_bound: false,
+                    });
                 }
             }
         } else {
@@ -732,6 +760,16 @@ fn field_owner_from_segments(segs: &[&str]) -> Option<(String, String)> {
         }
     }
     None
+}
+
+/// The generic parameters an `impl<...>` header declares, without the angle
+/// brackets: `None` when the header declares none.
+fn impl_header_generics(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix("unsafe impl").or_else(|| line.strip_prefix("impl"))?;
+    if !rest.starts_with('<') {
+        return None;
+    }
+    extract_top_level_generics(rest)
 }
 
 fn split_where_clause(text: &str) -> Option<&str> {
