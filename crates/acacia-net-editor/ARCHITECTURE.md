@@ -110,6 +110,8 @@ launch key it names.
   with the package.
 - `tests/integration/linkage.rs` checks the catalog entry, which hosts
   link the crate and that only `acacia-editor-app` turns `shell` on.
+- `tests/integration/window.rs` (`shell`) checks that a linked editor
+  declares the window with the package and not without it.
 - `tests/integration/live_play.rs` (Unix) plays "Server + clients" and
   "Host + clients" in real children: C# games built for both roles connect
   to each other with the published pin and replicate a value. Its project

@@ -97,6 +97,7 @@ acacia-net	integration	rpc	+native-script-replication
 acacia-net	integration	schedule_ordering	+native-script-replication
 acacia-net	integration	script_support	+native-script-replication
 acacia-net	integration	w45_review	+native-script-replication
+acacia-net-editor	integration	window	+shell
 acacia-node	integration	phase_gate	+authoring
 acacia-node	integration	rust_scripting_boundary	all(+dimension-2d,+scripting)
 acacia-node	integration	transform2d_node	+authoring
