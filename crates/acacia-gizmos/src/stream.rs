@@ -144,7 +144,7 @@ pub struct GizmoMarker {
 }
 
 /// Deferred world-space icon draw consumed by editor overlay systems.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GizmoIconDraw {
     pub position: Vec3,
     pub asset_id: AssetId,
@@ -192,7 +192,7 @@ impl Default for GizmoBatchTransform {
 }
 
 /// Collection of tessellated gizmo primitives ready for transformation or GPU upload.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GizmoPrimitiveBatch {
     pub segments: Vec<GizmoSegment>,
     pub triangles: Vec<GizmoTriangle>,

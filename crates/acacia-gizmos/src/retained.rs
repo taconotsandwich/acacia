@@ -2,7 +2,6 @@ use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Color, NodePose2D, NodePose3D};
 use acacia_ecs::Component;
 use glam::{Affine2, Mat4, Vec2, Vec3};
-use serde::{Deserialize, Serialize};
 
 use crate::gizmos2d::{GizmoScope2D, draw2d_primitive};
 use crate::gizmos3d::{GizmoScope3D, draw3d_primitive};
@@ -13,16 +12,11 @@ use crate::stream::GizmoPrimitiveBatch;
 use crate::style::{GizmoGroup, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
 
-fn identity_mat4() -> Mat4 {
-    Mat4::IDENTITY
-}
-
 /// Retained, pre-tessellated 2D gizmo geometry that can be attached or stamped cleanly.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RetainedGizmo2D {
     pub(crate) batch: GizmoPrimitiveBatch,
     pub(crate) style: GizmoStyle,
-    #[serde(skip, default = "identity_mat4")]
     matrix: Mat4,
 }
 
@@ -201,11 +195,10 @@ impl RetainedGizmo2D {
 }
 
 /// Retained, pre-tessellated 3D gizmo geometry that can be attached or stamped cleanly.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RetainedGizmo3D {
     pub(crate) batch: GizmoPrimitiveBatch,
     pub(crate) style: GizmoStyle,
-    #[serde(skip, default = "identity_mat4")]
     matrix: Mat4,
 }
 
@@ -378,7 +371,7 @@ impl RetainedGizmo3D {
 }
 
 /// Component rendering a [`RetainedGizmo2D`] anchored at the entity's transform.
-#[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Component)]
 pub struct GizmoRenderer2D {
     pub(crate) gizmo: RetainedGizmo2D,
     pub(crate) tint: Color,
@@ -476,7 +469,7 @@ impl GizmoRenderer2D {
 }
 
 /// Component rendering a [`RetainedGizmo3D`] anchored at the entity's transform.
-#[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Component)]
 pub struct GizmoRenderer3D {
     pub(crate) gizmo: RetainedGizmo3D,
     pub(crate) tint: Color,
