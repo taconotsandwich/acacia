@@ -243,6 +243,63 @@ fn script_requires_parses() {
 }
 
 #[test]
+fn script_call_types_parse() {
+    let script = |attr: TokenStream| {
+        ScriptInput::parse(
+            attr,
+            quote!(
+                struct Mover;
+            ),
+        )
+    };
+    let spelled = |types: &[syn::Type]| {
+        types
+            .iter()
+            .map(|ty| ty.to_token_stream().to_string())
+            .collect::<Vec<_>>()
+    };
+
+    let using = script(quote!(
+        access(write(Health), call_read(Physics3D, physics::Rigidbody3D), call_write(CharacterController<Vec3>))
+    ))
+    .unwrap();
+    assert_eq!(
+        spelled(&using.access.call_reads),
+        ["Physics3D", "physics :: Rigidbody3D"]
+    );
+    assert_eq!(spelled(&using.access.call_writes), ["CharacterController < Vec3 >"]);
+    assert_eq!(using.access.component_writes, ["Health"]);
+    let bare = script(quote!(access(read(Health)))).unwrap();
+    assert!(bare.access.call_reads.is_empty() && bare.access.call_writes.is_empty());
+
+    for (attr, message) in [
+        (
+            quote!(access(call_read())),
+            "access axis must name at least one component, resource, event or call type",
+        ),
+        (
+            quote!(access(call_write(Physics3D), call_write(Rigidbody3D))),
+            "duplicate access axis",
+        ),
+        (
+            quote!(access(call_read(Physics3D), call_read(Rigidbody3D))),
+            "duplicate access axis",
+        ),
+        (
+            quote!(access(call_access(Physics3D))),
+            "expected `read`, `write`, `resource_read`, `resource_write`, `event_read`, `call_read` or `call_write`",
+        ),
+        (quote!(access(call_read("Physics3D"))), "expected one of"),
+    ] {
+        let error = match script(attr.clone()) {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("`{attr}` must fail"),
+        };
+        assert!(error.contains(message), "`{attr}`: {error}");
+    }
+}
+
+#[test]
 fn field_inspector_arguments_parse() {
     let fields = |marker: TokenStream| {
         ScriptInput::parse(

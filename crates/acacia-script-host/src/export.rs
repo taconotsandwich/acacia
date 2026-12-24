@@ -299,10 +299,8 @@ where
     }
 }
 
-/// Name one declared-access entry (the `const` the generated per-axis static
-/// arrays are built from). An identity on the name now that an [`AccessName`]
-/// *is* the name; the derive keeps naming it so the generated arrays stay
-/// readable and typed.
+/// Name one declared-access entry of a hand-built record's `static` list. An
+/// identity on the name, since an [`AccessName`] *is* the name.
 pub const fn access_name(s: &'static str) -> AccessName {
     s
 }

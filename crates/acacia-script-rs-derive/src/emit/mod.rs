@@ -18,7 +18,7 @@ use crate::serializable::{ObjectCodec, StoredField, object_codec};
 use crate::paths::SCRIPT_API;
 pub(crate) use fields::field_meta;
 use fields::{bound_assertions, capture_fields, deserialize_fields, field_defaults, field_metadata, field_parts};
-use record::{access_axis, callback_slots, layout_claims};
+use record::{access_tables, callback_slots};
 
 /// Expand a `#[script]` application: the struct (unchanged, `#[field]` stripped)
 /// plus a hidden `const _` block that records the type into the plugin's script
@@ -43,17 +43,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let bound_assertions = bound_assertions(ident, &field_types, true);
     let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
 
-    let rr_names: Vec<String> = input.access.resource_reads.iter().map(|c| c.name.clone()).collect();
-    let rw_names: Vec<String> = input.access.resource_writes.iter().map(|c| c.name.clone()).collect();
-    let er_names: Vec<String> = input.access.event_reads.iter().map(|c| c.name.clone()).collect();
-
-    let (cr_static, cr_expr) = access_axis("__ACACIA_CR", &input.access.component_reads);
-    let (cw_static, cw_expr) = access_axis("__ACACIA_CW", &input.access.component_writes);
-    let (rr_static, rr_expr) = access_axis("__ACACIA_RR", &rr_names);
-    let (rw_static, rw_expr) = access_axis("__ACACIA_RW", &rw_names);
-    let (er_static, er_expr) = access_axis("__ACACIA_ER", &er_names);
-
-    let (claims_static, claims_assign) = layout_claims(input);
+    let (access_statics, access_lists) = access_tables(input);
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
     let execution_order = input.execution_order;
     let presentation = presentation(&input.presentation);
@@ -101,15 +91,9 @@ pub fn script(input: &ScriptInput) -> TokenStream {
 
             const __ACACIA_SCRIPT_NAME: &::core::primitive::str = #name;
 
-            #cr_static
-            #cw_static
-            #rr_static
-            #rw_static
-            #er_static
+            #access_statics
 
             #fields_static
-
-            #claims_static
 
             #requires_static
 
@@ -123,7 +107,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                     __ACACIA_SCRIPT_NAME,
                     #SCRIPT_API::field_deserialize_thunk::<#ident>,
                     [ #slots ],
-                    [ #cr_expr, #cw_expr, #rr_expr, #rw_expr, #er_expr ],
+                    #access_lists,
                     &__ACACIA_FIELDS,
                 );
                 #[allow(unused_imports)]
@@ -147,7 +131,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                     #SCRIPT_API::field_access::<#ident>(),
                 );
                 #defaults_build
-                #claims_assign
+                __acacia_record.layout_claims = &__ACACIA_CLAIMS;
                 __acacia_record
             }
 

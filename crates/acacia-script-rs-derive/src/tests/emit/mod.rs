@@ -128,6 +128,48 @@ fn requires_publishes_the_component_name_of_each_required_type() {
     );
 }
 
+#[test]
+fn call_types_reach_the_record_through_their_call_access() {
+    let expansion = script(&full_script());
+    let idents = all_idents(&expansion);
+    let call = |path: &[&'static str], form: &'static str| {
+        let mut run = path.to_vec();
+        run.extend(["as", "acacia_script_rs", "__private", "CallAccess", form]);
+        run
+    };
+
+    for run in [
+        call(&["Physics3D"], "READ"),
+        call(&["physics", "Rigidbody3D"], "READ"),
+        call(&["physics", "Rigidbody3D"], "WRITE"),
+    ] {
+        assert!(
+            contains_run(&idents, &run),
+            "each declared call type must publish its claims, `{run:?}`:\n{expansion}"
+        );
+    }
+    assert!(
+        !contains_run(&idents, &call(&["Physics3D"], "WRITE")),
+        "`call_read` must grant the call type's reads alone:\n{expansion}"
+    );
+    assert!(
+        contains_run(&idents, &["__acacia_record", "layout_claims", "__ACACIA_CLAIMS"]),
+        "the folded claims must reach the record:\n{expansion}"
+    );
+    for list in [
+        "__ACACIA_CR",
+        "__ACACIA_CW",
+        "__ACACIA_RR",
+        "__ACACIA_RW",
+        "__ACACIA_ER",
+    ] {
+        assert!(
+            contains_run(&idents, &["access_list", list]),
+            "the folded `{list}` must reach the record:\n{expansion}"
+        );
+    }
+}
+
 /// A script exercising the whole attribute grammar - every access axis, an
 /// execution order, requirements, several `#[field]` kinds, and one member
 /// that is not a field.
@@ -139,7 +181,9 @@ fn full_script() -> ScriptInput {
                 write(Velocity),
                 resource_read(Time),
                 resource_write(Physics),
-                event_read(CollisionEvent)
+                event_read(CollisionEvent),
+                call_read(Physics3D),
+                call_write(physics::Rigidbody3D)
             ),
             execution_order(-10),
             requires(Armor, game::Stamina)
