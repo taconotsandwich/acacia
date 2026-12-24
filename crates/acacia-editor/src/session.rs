@@ -234,6 +234,8 @@ pub struct EditorSession {
     profiler_play_active: bool,
     headless_profiler_config: acacia_profiler::ProfilerConfig,
     remote_inspection: RemoteInspectionSession,
+    /// The active inspection session as snapshots show it.
+    shown_inspection_session: std::cell::Cell<Option<acacia_inspection::PlaySessionId>>,
     previews: PreviewDomain,
     asset_editing: asset_editing::AssetEditing,
     /// The packages' own state.
@@ -274,6 +276,7 @@ impl Default for EditorSession {
             profiler_play_active: false,
             headless_profiler_config: acacia_profiler::ProfilerConfig::default(),
             remote_inspection: RemoteInspectionSession::default(),
+            shown_inspection_session: Default::default(),
             previews: PreviewDomain::default(),
             asset_editing: asset_editing::AssetEditing::default(),
             domains: SessionDomains::default(),

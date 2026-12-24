@@ -106,6 +106,9 @@ Package: `acacia-editor`. Zone: tooling.
 8. Only the node the Inspector shows travels whole in a world diff; every
    other node travels as its outline. A mirror that missed a revision is
    answered with the whole world.
+9. A session keeps its inspection id from `enter` to `exit`, so
+   `IpcPlayBackend` asks the child for it once in between: a panel that
+   shows the id costs no wait for the game.
 
 ## Dependencies
 

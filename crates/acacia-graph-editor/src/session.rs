@@ -98,7 +98,7 @@ impl SessionDomain for GraphDomain {
             graph_sessions,
             embedded_windows: self.embedded_windows.clone(),
             graph_templates: graphs.graph_templates(),
-            live_inspection_active: graphs.live_inspection_active(),
+            live_inspection_active: session.shown_inspection_session().is_some(),
             live_adapter_available,
         });
     }

@@ -466,6 +466,33 @@ fn live_state_marks_stale_revision_and_clears_on_play_stop() {
 }
 
 #[test]
+fn the_panel_shows_live_inspection_as_the_last_publish_found_it() {
+    let (_temp, mut session, _, _, _) = live_session();
+    let game = Arc::new(Mutex::new(MockGameState {
+        session: Some(PlaySessionId::fresh()),
+        frame: 1,
+        records: Vec::new(),
+        captures: 0,
+    }));
+    let live = |session: &EditorSession| {
+        let snapshot = session.snapshot();
+        let panel = snapshot
+            .extensions
+            .get::<acacia_graph_editor::snapshot::GraphPanelSnapshot>();
+        panel.expect("the graph editor has a panel").live_inspection_active
+    };
+    assert!(!live(&session));
+
+    session.connect_remote_inspection_transport("127.0.0.1:4242", MockRemoteTransport(Arc::clone(&game)));
+    assert!(live(&session));
+
+    game.lock().unwrap().session = None;
+    assert!(live(&session), "no snapshot of one tick differs from another");
+    session.publish_snapshot();
+    assert!(!live(&session));
+}
+
+#[test]
 fn live_state_works_identically_over_remote_inspection_transport() {
     let (_temp, mut session, _, node_id, _) = live_session();
     let asset = session.graphs().graph_snapshot().unwrap().asset_id;

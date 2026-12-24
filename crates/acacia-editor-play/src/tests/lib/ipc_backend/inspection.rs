@@ -33,6 +33,23 @@ fn a_request_goes_over_the_wire_and_its_answer_comes_back() {
 }
 
 #[test]
+fn the_child_is_asked_for_its_session_once_each_time_it_enters_play() {
+    let (mut backend, peer) = connect(answer_well);
+    let ask = |backend: &IpcPlayBackend| backend.inspection_session().expect("the peer must report a session");
+
+    let first = ask(&backend);
+    assert_eq!(ask(&backend), first, "the game goes on");
+    backend.exit().expect("the peer must leave Play");
+    assert_ne!(ask(&backend), first, "a game that ended names no later one");
+
+    drop(backend);
+    assert_eq!(
+        peer.conversation(),
+        vec!["1 InspectionSession", "2 Exit", "3 InspectionSession", "4 Shutdown"]
+    );
+}
+
+#[test]
 fn a_child_that_exits_with_the_request_open_answers_that_the_session_ended() {
     let mut child = child_command("#!/bin/sh\nread request\nexit 3\n");
     let mut backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a stand-in child must spawn");

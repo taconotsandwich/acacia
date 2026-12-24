@@ -1,6 +1,92 @@
 use super::window_updates::{window_state, window_state_of};
 use super::*;
 
+use std::sync::{Arc, Mutex};
+
+use acacia_editor::session::SessionDomain;
+use acacia_editor::state::EditorPanelSnapshot;
+use acacia_inspection::{
+    InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId,
+};
+
+/// A connection whose game comes and goes on a thread of its own, the way a
+/// client that connects again in the background has it.
+struct Connection(Arc<Mutex<Option<PlaySessionId>>>);
+
+impl InspectionTransport for Connection {
+    fn session(&self) -> Option<PlaySessionId> {
+        *self.0.lock().unwrap()
+    }
+
+    fn capture(&mut self, _: InspectionRequest) -> InspectionReply {
+        Err(InspectionUnavailable::Unsupported)
+    }
+
+    fn command(&mut self, _: InspectionRequest) -> InspectionReply {
+        Err(InspectionUnavailable::Unsupported)
+    }
+}
+
+/// A package whose panel shows which game is inspected.
+#[derive(Debug, Default)]
+struct InspectedGamePanel;
+
+#[derive(Debug, PartialEq)]
+struct InspectedGame(Option<PlaySessionId>);
+
+impl SessionDomain for InspectedGamePanel {
+    fn project(&self, session: &EditorSession, snapshot: &mut EditorPanelSnapshot) {
+        snapshot
+            .extensions
+            .insert(InspectedGame(session.shown_inspection_session()));
+    }
+}
+
+#[test]
+fn a_tick_publishes_an_inspected_game_that_came_or_went_since_the_last() {
+    let mut state = window_state();
+    let services = state.services().unwrap().clone();
+    let game = Arc::new(Mutex::new(None));
+    {
+        let mut session = services.session().borrow_mut();
+        session.domain_mut::<InspectedGamePanel>();
+        session.connect_remote_inspection_transport("127.0.0.1:46000", Connection(Arc::clone(&game)));
+    }
+    let snapshots = services.session().borrow().snapshot_handle();
+    let start = Instant::now();
+    let mut shown_after = |millis| {
+        let published = snapshots.read().snapshot;
+        let _host = state.managed_scope();
+        state.tick_at(&published, start + Duration::from_millis(millis));
+        let now = snapshots.read();
+        (now.snapshot.extensions.get::<InspectedGame>().unwrap().0, now.version)
+    };
+    // The first ticks do what a session that just opened leaves to do.
+    shown_after(0);
+    shown_after(1);
+    let (none, version) = shown_after(2);
+    assert_eq!(none, None);
+
+    let first = Some(PlaySessionId::fresh());
+    *game.lock().unwrap() = first;
+    assert_eq!(shown_after(3), (first, version + 1), "the game came");
+    assert_eq!(shown_after(4), (first, version + 1), "it is still the same game");
+
+    let second = Some(PlaySessionId::fresh());
+    *game.lock().unwrap() = second;
+    assert_eq!(shown_after(5), (second, version + 2), "another game took its place");
+
+    *game.lock().unwrap() = None;
+    let built = services.session().borrow().snapshot();
+    assert_eq!(
+        built.extensions.get::<InspectedGame>().unwrap().0,
+        second,
+        "a snapshot built before a tick has asked shows what the last tick saw"
+    );
+    assert_eq!(shown_after(6), (None, version + 3), "the game went");
+    assert_eq!(shown_after(7), (None, version + 3));
+}
+
 #[test]
 fn an_idle_tick_builds_only_the_snapshot_its_own_check_compares() {
     let mut state = window_state();

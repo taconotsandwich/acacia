@@ -243,6 +243,22 @@ impl EditorSession {
             .or_else(|| self.remote_inspection_session())
     }
 
+    /// The active inspection session as snapshots show it: the one that was
+    /// active at the last [`Self::publish_snapshot`] or
+    /// [`Self::follow_inspection_session`]. A connection opens and drops on a
+    /// thread of its own, so two snapshots that each asked for the session
+    /// could differ with nothing to say why.
+    pub fn shown_inspection_session(&self) -> Option<PlaySessionId> {
+        self.shown_inspection_session.get()
+    }
+
+    /// Show the session that is active now, and say whether that is another
+    /// one than snapshots showed.
+    pub fn follow_inspection_session(&self) -> bool {
+        let active = self.active_inspection_session();
+        self.shown_inspection_session.replace(active) != active
+    }
+
     pub fn set_remote_inspection_connector(&mut self, connector: Option<RemoteInspectionConnector>) {
         self.remote_inspection.set_connector(connector);
     }

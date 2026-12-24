@@ -41,6 +41,7 @@ impl EditorSession {
     /// Build the current panel snapshot, publish it through the shared handle,
     /// and return the published value. The version rises on every call.
     pub fn publish_snapshot(&self) -> Arc<EditorPanelSnapshot> {
+        self.follow_inspection_session();
         let snapshot = self.build_snapshot(FileFacts::read(self));
         self.snapshots.publish(snapshot)
     }
