@@ -124,7 +124,7 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
 ## Testing
 
 - Lib tests under `src/tests/` cover Rust script UI listeners on mounted canvases; `asset_types.rs` pins each package closure's loaders to the
-  catalog's `asset_types`; `render_order.rs` (`test-support` and the render packages it names) pins
+  catalog's `asset_types`, both ways on a server; `render_order.rs` (`test-support` and the render packages it names) pins
   the order each composition and default renderer draws in; `source_layout.rs` pins web boot order,
   `web_boot/` tests browser-free web boot steps, `build_script.rs` runs `build.rs` per target to check
   its link directives; `render2d.rs` checks the program image exports every retained managed import, and no `acacia_script_harness_*` symbol without `test-fixtures`, nor its component export without `authoring`. None runs on wasm32; `breadth.acacia-runtime` needs dotnet.

@@ -131,7 +131,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   `headless_asset_server`, `navigation`, `shader_parse` and `tilemap3d` by feature. Benches:
   `collision_regeneration` (`physics-2d`, `tilemap-collision`) and `frame_prep` (`render`,
   `tilemap-frame-prep`) in `benchmarks.toml`.
-- Steps: `breadth.acacia-tilemap` (`navigation-2d`), `tilemap.*` in
+- Steps: `breadth.acacia-tilemap` (`navigation-2d`), `breadth.acacia-tilemap.authoring` (`physics-2d` with authoring, no presentation), `tilemap.*` in
   `.config/just/verify/tilemap.just` (selects by module path and
   `isometric_cell_from_local_picks_the_containing_diamond` by full name), `gpu.tilemap-frame-upload`
   (`shader-authoring`, `gpu_frame`/`atlas_upload`),

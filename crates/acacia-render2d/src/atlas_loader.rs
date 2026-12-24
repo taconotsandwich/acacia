@@ -1,8 +1,8 @@
 //! GPU-independent texture-atlas loading.
 //!
-//! The atlas metadata is needed by tilemap simulation even when presentation
-//! is disabled. Headless builds keep the authored texture dependency in the
-//! asset graph, but load it as an opaque marker instead of decoding pixels.
+//! Tilemap and terrain simulation need the atlas metadata in a world without
+//! presentation too. Such a world keeps the authored texture dependency in the
+//! asset graph, but loads it as a texture without pixels.
 
 #[cfg(not(feature = "render"))]
 use acacia_core::{Asset, Resource};
@@ -74,20 +74,14 @@ impl AssetLoader for TextureAtlasLoader {
     }
 }
 
-/// Register the atlas metadata loader and its headless-only opaque texture
-/// dependency loader.
+/// Register the atlas metadata loader and, for a world composed without
+/// presentation, a stand-in for the loader of the texture an atlas names.
 pub fn register_texture_atlas_data_loaders(server: &mut AssetServer) {
     server.register_loader(TextureAtlasLoader);
-    #[cfg(not(feature = "render"))]
-    server.register_loader(HeadlessImageDependencyLoader);
+    acacia_loader::engine::register_stand_in_loader(server, HeadlessImageDependencyLoader);
 }
 
-/// Headless representation of an authored image dependency.
-///
-/// The short Rust type name intentionally remains `Image`: AssetServer maps
-/// that name to the importer's `Texture` catalog type. Pixel bytes are fetched
-/// to prove the dependency exists, then discarded because simulation never
-/// consumes them.
+/// The texture asset of a build without the image crate, which owns the type.
 #[cfg(not(feature = "render"))]
 struct Image;
 
@@ -99,15 +93,24 @@ impl Asset for Image {
     const TYPE_NAME: &'static str = "acacia.image.texture";
 }
 
-#[cfg(not(feature = "render"))]
+/// Loads an atlas's texture as one without pixels. The bytes are fetched to
+/// prove the dependency exists, then discarded, because simulation never reads
+/// them. A build with the image crate loads that crate's own texture type, so
+/// every handle to a texture id has one type.
 struct HeadlessImageDependencyLoader;
 
-#[cfg(not(feature = "render"))]
 impl AssetLoader for HeadlessImageDependencyLoader {
+    #[cfg(feature = "render")]
+    type Asset = Texture;
+    #[cfg(not(feature = "render"))]
     type Asset = Image;
 
-    fn load(&self, _bytes: &[u8], _ctx: &mut LoadContext) -> Result<Image, AssetError> {
-        Ok(Image)
+    fn load(&self, _bytes: &[u8], _ctx: &mut LoadContext) -> Result<Self::Asset, AssetError> {
+        #[cfg(feature = "render")]
+        let image = acacia_image::engine::texture_new(0, 0, acacia_image::ImageFormat::Rgba8, Vec::new(), Vec::new());
+        #[cfg(not(feature = "render"))]
+        let image = Image;
+        Ok(image)
     }
 
     fn extensions(&self) -> &[&str] {

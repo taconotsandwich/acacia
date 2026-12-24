@@ -140,6 +140,9 @@ impl Plugin for RenderCorePlugin {
             server.register_loader(FontLoader);
             server.register_loader(MaterialShaderLoader);
             server.register_loader(MaterialInstanceLoader);
+            // What this world draws samples its textures, so without an image
+            // loader they fail to load rather than draw as a stand-in.
+            acacia_loader::engine::require_loader::<acacia_image::Texture>(&mut server);
         }
     }
 }

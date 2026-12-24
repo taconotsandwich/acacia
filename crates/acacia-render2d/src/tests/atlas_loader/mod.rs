@@ -2,6 +2,9 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_core::Rect;
 
+#[cfg(feature = "render")]
+mod textures;
+
 #[test]
 fn loader_preserves_atlas_metadata_and_texture_dependency() {
     let texture_id = AssetId::new();

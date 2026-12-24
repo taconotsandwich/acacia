@@ -64,7 +64,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 1. `RenderCorePlugin` registers the settings, resources (`FontSystem`,
    `GlyphAtlas` with its frame end when it inserts it, `FontAssets`, `WorldTextDrawList`), `TextRenderer` descriptor,
-   scene font collector, and asset loaders (`FontLoader` among them). `EarlyUpdate`
+   scene font collector, and asset loaders (`FontLoader` among them), and requires an image loader. `EarlyUpdate`
    assembles renderers and prepares depth resolve, filter and immediate GPU state;
    `LateUpdate` syncs font assets; `PreRender` begins the frame target, prepares zones,
    and shapes `TextRenderer` into `WorldTextDrawList` after `PropagateTransforms`.
