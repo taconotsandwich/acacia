@@ -596,3 +596,205 @@ fn world_transform_constraint_handles_ancestor_and_descendant_chains() {
         }
     }
 }
+
+#[test]
+fn world_transform_40_bone_chain_and_siblings_evaluate_linearly() {
+    let mut bones = Vec::with_capacity(42);
+    bones.push(BoneData2D {
+        name: "root".to_owned(),
+        parent: None,
+        length: 0.0,
+        setup: BonePose2D::IDENTITY,
+        inherit: BoneInheritMode::Normal,
+        skin_required: false,
+    });
+    for i in 1..=40u16 {
+        bones.push(BoneData2D {
+            name: format!("b{i}"),
+            parent: Some(i - 1),
+            length: 4.0,
+            setup: BonePose2D::new(NodePose2D::new(Vec2::new(4.0, 0.0), 0.05, Vec2::ONE), Vec2::ZERO),
+            inherit: BoneInheritMode::Normal,
+            skin_required: false,
+        });
+    }
+    bones.push(BoneData2D {
+        name: "target".to_owned(),
+        parent: Some(0),
+        length: 0.0,
+        setup: BonePose2D::new(
+            NodePose2D::new(Vec2::new(20.0, 35.0), 0.4, Vec2::new(2.0, 1.5)),
+            Vec2::new(0.0, 0.15),
+        ),
+        inherit: BoneInheritMode::Normal,
+        skin_required: false,
+    });
+
+    let skel = Skeleton2D::from_stored(StoredSkeleton2D {
+        version: SKELETON2D_FORMAT_VERSION,
+        name: "rope_40".to_owned(),
+        bones,
+        slots: vec![],
+        default_skin: StoredSkin2D {
+            version: SKELETON2D_FORMAT_VERSION,
+            name: "default".to_owned(),
+            skeleton: asset_id(31),
+            bones: vec![],
+            ik_constraints: vec![],
+            transform_constraints: vec![],
+            path_constraints: vec![],
+            physics_constraints: vec![],
+            entries: vec![],
+        },
+        ik_constraints: vec![],
+        transform_constraints: vec![TransformConstraintData2D {
+            name: "match_all_40".to_owned(),
+            order: 0,
+            skin_required: false,
+            bones: (1..=40u16).collect(),
+            target: 41,
+            offset: BonePose2D::new(NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ZERO), Vec2::ZERO),
+            local: false,
+            relative: false,
+            mix_rotate: 1.0,
+            mix_x: 1.0,
+            mix_y: 1.0,
+            mix_scale_x: 1.0,
+            mix_scale_y: 1.0,
+            mix_shear_y: 1.0,
+        }],
+        path_constraints: vec![],
+        physics_constraints: vec![],
+        named_skins: vec![],
+        named_clips: vec![],
+    })
+    .unwrap();
+
+    let mut pose = SkeletonPose2D::new(&skel);
+    let mut state = SkeletonConstraintState2D::new(&skel);
+    pose.reset_bone_eval_counts();
+    evaluate_pose_with_constraints(&skel, &mut pose, &mut state, &SkeletonConstraintContext2D::default());
+
+    let counts = pose.bone_eval_counts();
+    assert_eq!(counts[0], 1);
+    assert_eq!(counts[1], 2);
+    for (b, &count) in counts.iter().enumerate().take(41).skip(2) {
+        assert_eq!(count, 4, "bone {b} should evaluate 4 times, got {count}");
+    }
+
+    let target_w = pose.bone_world_affine(41).unwrap();
+    for b in 1..=40u16 {
+        let bw = pose.bone_world_affine(b).unwrap();
+        assert_vec2_close(bw.translation, target_w.translation, 1e-2);
+        assert!(delta_angle(bw.matrix2.x_axis.to_angle(), 0.4).abs() < 1e-2);
+        assert!((bw.matrix2.x_axis.length() - 2.0).abs() < 1e-2);
+        assert!((bw.matrix2.y_axis.length() - 1.5).abs() < 1e-2);
+    }
+
+    // Also verify independent siblings [5, 2] reach the target cleanly.
+    let sib_skel = Skeleton2D::from_stored(StoredSkeleton2D {
+        version: SKELETON2D_FORMAT_VERSION,
+        name: "siblings".to_owned(),
+        bones: vec![
+            BoneData2D {
+                name: "root".to_owned(),
+                parent: None,
+                length: 0.0,
+                setup: BonePose2D::IDENTITY,
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+            BoneData2D {
+                name: "left_a".to_owned(),
+                parent: Some(0),
+                length: 10.0,
+                setup: BonePose2D::new(NodePose2D::new(Vec2::new(5.0, 0.0), 0.2, Vec2::ONE), Vec2::ZERO),
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+            BoneData2D {
+                name: "left_b".to_owned(),
+                parent: Some(1),
+                length: 10.0,
+                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.1, Vec2::ONE), Vec2::ZERO),
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+            BoneData2D {
+                name: "target".to_owned(),
+                parent: Some(0),
+                length: 0.0,
+                setup: BonePose2D::new(
+                    NodePose2D::new(Vec2::new(12.0, 18.0), -0.3, Vec2::splat(2.0)),
+                    Vec2::ZERO,
+                ),
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+            BoneData2D {
+                name: "right_a".to_owned(),
+                parent: Some(0),
+                length: 10.0,
+                setup: BonePose2D::new(NodePose2D::new(Vec2::new(-5.0, 0.0), -0.2, Vec2::ONE), Vec2::ZERO),
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+            BoneData2D {
+                name: "right_b".to_owned(),
+                parent: Some(4),
+                length: 10.0,
+                setup: BonePose2D::new(NodePose2D::new(Vec2::new(10.0, 0.0), 0.3, Vec2::ONE), Vec2::ZERO),
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            },
+        ],
+        slots: vec![],
+        default_skin: StoredSkin2D {
+            version: SKELETON2D_FORMAT_VERSION,
+            name: "default".to_owned(),
+            skeleton: asset_id(32),
+            bones: vec![],
+            ik_constraints: vec![],
+            transform_constraints: vec![],
+            path_constraints: vec![],
+            physics_constraints: vec![],
+            entries: vec![],
+        },
+        ik_constraints: vec![],
+        transform_constraints: vec![TransformConstraintData2D {
+            name: "sib_match".to_owned(),
+            order: 0,
+            skin_required: false,
+            bones: vec![5, 2],
+            target: 3,
+            offset: BonePose2D::new(NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ZERO), Vec2::ZERO),
+            local: false,
+            relative: false,
+            mix_rotate: 1.0,
+            mix_x: 1.0,
+            mix_y: 1.0,
+            mix_scale_x: 1.0,
+            mix_scale_y: 1.0,
+            mix_shear_y: 0.0,
+        }],
+        path_constraints: vec![],
+        physics_constraints: vec![],
+        named_skins: vec![],
+        named_clips: vec![],
+    })
+    .unwrap();
+    let mut sib_pose = SkeletonPose2D::new(&sib_skel);
+    let mut sib_state = SkeletonConstraintState2D::new(&sib_skel);
+    evaluate_pose_with_constraints(
+        &sib_skel,
+        &mut sib_pose,
+        &mut sib_state,
+        &SkeletonConstraintContext2D::default(),
+    );
+    for b in [5u16, 2u16] {
+        let bw = sib_pose.bone_world_affine(b).unwrap();
+        assert_vec2_close(bw.translation, Vec2::new(12.0, 18.0), 1e-3);
+        assert!(delta_angle(bw.matrix2.x_axis.to_angle(), -0.3).abs() < 1e-3);
+        assert!((bw.matrix2.x_axis.length() - 2.0).abs() < 1e-3);
+    }
+}

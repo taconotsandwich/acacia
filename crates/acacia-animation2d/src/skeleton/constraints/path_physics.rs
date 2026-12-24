@@ -122,6 +122,7 @@ pub fn solve_path_constraint_2d<'a>(
 ) {
     let mut bone_lengths = Vec::new();
     let mut chain_scratch = Vec::new();
+    let mut solved_bone_mask = Vec::new();
     solve_path_constraint_with_scratch(
         skeleton,
         pose,
@@ -133,6 +134,7 @@ pub fn solve_path_constraint_2d<'a>(
         scratch_vertices,
         &mut bone_lengths,
         &mut chain_scratch,
+        &mut solved_bone_mask,
     );
 }
 
@@ -148,6 +150,7 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
     scratch_vertices: &mut Vec<Vec2>,
     bone_lengths_scratch: &mut Vec<f32>,
     chain_scratch: &mut Vec<u16>,
+    solved_bone_mask: &mut Vec<bool>,
 ) {
     if ov.mix_x.abs() <= EPSILON && ov.mix_y.abs() <= EPSILON && ov.mix_rotate.abs() <= EPSILON {
         return;
@@ -206,6 +209,9 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
         }
     };
 
+    solved_bone_mask.clear();
+    solved_bone_mask.resize(skeleton.bones().len(), false);
+    let mut solved_any = false;
     let mut cursor_dist = start_distance;
     for (idx, &bone) in data.bones.iter().enumerate() {
         let bone_len = bone_lengths_scratch[idx];
@@ -220,8 +226,8 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
             cursor_dist += step;
             continue;
         }
-        if idx > 0 {
-            refresh_bone_and_ancestors(skeleton, pose, bone, chain_scratch);
+        if solved_any {
+            refresh_bone_and_ancestors(skeleton, pose, bone, chain_scratch, solved_bone_mask);
         }
         let (Some(mut local), Some(cur_world)) = (pose.bone_local_pose(bone), pose.bone_world_affine(bone)) else {
             cursor_dist += step;
@@ -277,6 +283,10 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
 
         pose.set_bone_local_pose(bone, local);
         pose.evaluate_single_bone(skeleton, bone);
+        if let Some(slot) = solved_bone_mask.get_mut(usize::from(bone)) {
+            *slot = true;
+        }
+        solved_any = true;
         cursor_dist += step;
     }
 }

@@ -125,6 +125,7 @@ pub struct SkeletonConstraintState2D {
     path_vertices_scratch: Vec<Vec2>,
     bone_lengths_scratch: Vec<f32>,
     ancestor_chain_scratch: Vec<u16>,
+    solved_bone_mask: Vec<bool>,
 }
 
 impl SkeletonConstraintState2D {
@@ -138,6 +139,7 @@ impl SkeletonConstraintState2D {
             path_vertices_scratch: Vec::new(),
             bone_lengths_scratch: Vec::new(),
             ancestor_chain_scratch: Vec::new(),
+            solved_bone_mask: vec![false; skeleton.bones().len()],
         }
     }
 
@@ -205,7 +207,14 @@ pub fn evaluate_pose_with_constraints<'a>(
                     .get(i)
                     .and_then(|o| *o)
                     .unwrap_or_else(|| TransformConstraintOverride2D::from_data(data));
-                solve_transform_constraint_with_scratch(skeleton, pose, data, ov, &mut state.ancestor_chain_scratch);
+                solve_transform_constraint_with_scratch(
+                    skeleton,
+                    pose,
+                    data,
+                    ov,
+                    &mut state.ancestor_chain_scratch,
+                    &mut state.solved_bone_mask,
+                );
             }
         }
         UpdateOp2D::Path(idx) => {
@@ -227,6 +236,7 @@ pub fn evaluate_pose_with_constraints<'a>(
                     &mut state.path_vertices_scratch,
                     &mut state.bone_lengths_scratch,
                     &mut state.ancestor_chain_scratch,
+                    &mut state.solved_bone_mask,
                 );
             }
         }
@@ -498,7 +508,8 @@ pub fn solve_transform_constraint_2d(
     ov: TransformConstraintOverride2D,
 ) {
     let mut chain_scratch = Vec::new();
-    solve_transform_constraint_with_scratch(skeleton, pose, data, ov, &mut chain_scratch);
+    let mut solved_bone_mask = Vec::new();
+    solve_transform_constraint_with_scratch(skeleton, pose, data, ov, &mut chain_scratch, &mut solved_bone_mask);
 }
 
 fn solve_transform_constraint_with_scratch(
@@ -507,6 +518,7 @@ fn solve_transform_constraint_with_scratch(
     data: &TransformConstraintData2D,
     ov: TransformConstraintOverride2D,
     chain_scratch: &mut Vec<u16>,
+    solved_bone_mask: &mut Vec<bool>,
 ) {
     if data.local {
         let Some(target_local) = pose.bone_local_pose(data.target) else {
@@ -557,12 +569,15 @@ fn solve_transform_constraint_with_scratch(
     );
     let target_shear_y = affine_y_shear(target_world) + data.offset.shear.y;
 
-    for (i, &bone) in data.bones.iter().enumerate() {
+    solved_bone_mask.clear();
+    solved_bone_mask.resize(skeleton.bones().len(), false);
+    let mut solved_any = false;
+    for &bone in &data.bones {
         if !pose.is_bone_active(bone) {
             continue;
         }
-        if i > 0 {
-            refresh_bone_and_ancestors(skeleton, pose, bone, chain_scratch);
+        if solved_any {
+            refresh_bone_and_ancestors(skeleton, pose, bone, chain_scratch, solved_bone_mask);
         }
         let (Some(mut local), Some(cur_world)) = (pose.bone_local_pose(bone), pose.bone_world_affine(bone)) else {
             continue;
@@ -659,6 +674,10 @@ fn solve_transform_constraint_with_scratch(
 
         pose.set_bone_local_pose(bone, local);
         pose.evaluate_single_bone(skeleton, bone);
+        if let Some(slot) = solved_bone_mask.get_mut(usize::from(bone)) {
+            *slot = true;
+        }
+        solved_any = true;
     }
 }
 
@@ -667,15 +686,22 @@ pub(super) fn refresh_bone_and_ancestors(
     pose: &mut SkeletonPose2D,
     bone_index: u16,
     chain_scratch: &mut Vec<u16>,
+    solved_bone_mask: &mut [bool],
 ) {
     chain_scratch.clear();
     let mut current = Some(bone_index);
     while let Some(b) = current {
+        if solved_bone_mask.get(usize::from(b)).copied().unwrap_or(false) {
+            break;
+        }
         chain_scratch.push(b);
         current = skeleton.bones().get(usize::from(b)).and_then(|d| d.parent);
     }
     for &b in chain_scratch.iter().rev() {
         pose.evaluate_single_bone(skeleton, b);
+        if let Some(slot) = solved_bone_mask.get_mut(usize::from(b)) {
+            *slot = true;
+        }
     }
 }
 

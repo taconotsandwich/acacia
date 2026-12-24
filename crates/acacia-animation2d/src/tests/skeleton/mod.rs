@@ -655,6 +655,65 @@ fn validation_rejects_oversized_or_repeated_constraint_bones_sequence_caps_and_d
     siblings_reverse.path_constraints[0].bones = vec![5, 2];
     assert!(Skeleton2D::from_stored(siblings_reverse).is_ok());
 
+    // A 40-bone chain in ancestor-first order is accepted in one linear pass,
+    // while placing an ancestor after a deep descendant is refused.
+    let mut long_chain = StoredSkeleton2D {
+        version: SKELETON2D_FORMAT_VERSION,
+        name: "long_chain".to_owned(),
+        bones: (0..=40u16)
+            .map(|i| BoneData2D {
+                name: format!("b{i}"),
+                parent: i.checked_sub(1),
+                length: 5.0,
+                setup: BonePose2D::IDENTITY,
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            })
+            .collect(),
+        slots: vec![],
+        default_skin: StoredSkin2D {
+            version: SKELETON2D_FORMAT_VERSION,
+            name: "default".to_owned(),
+            skeleton: asset_id(90),
+            bones: vec![],
+            ik_constraints: vec![],
+            transform_constraints: vec![],
+            path_constraints: vec![],
+            physics_constraints: vec![],
+            entries: vec![],
+        },
+        ik_constraints: vec![],
+        transform_constraints: vec![TransformConstraintData2D {
+            name: "chain_40".to_owned(),
+            order: 0,
+            skin_required: false,
+            bones: (1..=40u16).collect(),
+            target: 0,
+            offset: BonePose2D::IDENTITY,
+            local: false,
+            relative: false,
+            mix_rotate: 1.0,
+            mix_x: 1.0,
+            mix_y: 1.0,
+            mix_scale_x: 0.0,
+            mix_scale_y: 0.0,
+            mix_shear_y: 0.0,
+        }],
+        path_constraints: vec![],
+        physics_constraints: vec![],
+        named_skins: vec![],
+        named_clips: vec![],
+    };
+    assert!(Skeleton2D::from_stored(long_chain.clone()).is_ok());
+
+    let mut bad_order: Vec<u16> = (2..=40u16).collect();
+    bad_order.push(1);
+    long_chain.transform_constraints[0].bones = bad_order;
+    assert_eq!(
+        Skeleton2D::from_stored(long_chain).unwrap_err(),
+        SkeletonValidationError::InvalidConstraintBoneList("chain_40".to_owned())
+    );
+
     // Clipping polygon exceeding MAX_CLIPPING_VERTICES_2D is refused.
     let mut oversized_clip = base;
     let ring: Vec<Vec2> = (0..=MAX_CLIPPING_VERTICES_2D)
