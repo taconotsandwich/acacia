@@ -116,47 +116,22 @@ fn an_unprepared_child_cannot_attach_to_its_parents_group() {
     assert!(error.to_string().contains("prepare the command before spawning"));
 }
 
+/// The bystanders start as any code may start a child, and one forked while
+/// the script is written holds a copy of every file this process has open.
 #[test]
 fn a_written_executable_is_never_busy() {
-    let mut command = Command::new(std::env::current_exe().unwrap());
-    command.args([
-        "--exact",
-        "unix::tests::written_executable_child",
-        "--ignored",
-        "--nocapture",
-    ]);
-    let output = crate::run_captured(
-        &mut command,
-        "written executable child",
-        Some(Instant::now() + Duration::from_secs(60)),
-        &|| false,
-    )
-    .unwrap();
-    assert!(
-        output.status.success(),
-        "{}\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-/// Runs in a process of its own: a sibling test that forks outside the gate
-/// would otherwise hold the written file open and make the run fail.
-#[test]
-#[ignore = "private subprocess entry; invoked by a_written_executable_is_never_busy"]
-fn written_executable_child() {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let directory = tempfile::tempdir().expect("create a scratch directory");
     let stop = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        let spawner = scope.spawn(|| {
-            while !stop.load(Ordering::Acquire) {
-                let mut command = Command::new("/usr/bin/true");
-                let (mut child, _containment) =
-                    crate::ProcessContainment::spawn(&mut command).expect("start a bystander");
-                child.wait().expect("reap the bystander");
-            }
+        let bystanders = [(); 4].map(|()| {
+            scope.spawn(|| {
+                while !stop.load(Ordering::Acquire) {
+                    let status = Command::new("/usr/bin/true").status().expect("run a bystander");
+                    assert!(status.success());
+                }
+            })
         });
         let outcome: Result<(), String> = (0..300).try_for_each(|round| {
             let path = directory.path().join(format!("script-{round}"));
@@ -168,7 +143,9 @@ fn written_executable_child() {
             Ok(())
         });
         stop.store(true, Ordering::Release);
-        spawner.join().expect("join the bystander thread");
+        for bystander in bystanders {
+            bystander.join().expect("join a bystander thread");
+        }
         outcome.expect("every written script runs");
     });
 }
@@ -183,4 +160,146 @@ fn write_executable_replaces_the_contents_and_marks_the_file_executable() {
     crate::write_executable(&path, &b"short"[..]).expect("write the executable");
     assert_eq!(std::fs::read(&path).unwrap(), b"short");
     assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o755);
+}
+
+#[test]
+fn write_executable_writes_contents_larger_than_a_pipe_holds() {
+    let directory = tempfile::tempdir().expect("create a scratch directory");
+    let path = directory.path().join("tool");
+    let contents: Vec<u8> = (0..1_000_003_u32).map(|index| (index % 251) as u8).collect();
+    crate::write_executable(&path, contents.as_slice()).expect("write the executable");
+    assert!(std::fs::read(&path).unwrap() == contents);
+}
+
+/// Reads one block, then fails; before each read it checks that the file being
+/// replaced is still the previous one.
+struct BrokenArchive<'a> {
+    replaced: &'a Path,
+    blocks: usize,
+}
+
+impl Read for BrokenArchive<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        assert_eq!(fs::read(self.replaced)?, b"previous");
+        self.blocks += 1;
+        if self.blocks > 1 {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "broken archive"));
+        }
+        buffer.fill(b'x');
+        Ok(buffer.len())
+    }
+}
+
+/// The names in `directory`, which a failed write must leave as they were.
+fn names(directory: &Path) -> Vec<std::ffi::OsString> {
+    fs::read_dir(directory)
+        .expect("list the scratch directory")
+        .map(|entry| entry.expect("read an entry").file_name())
+        .collect()
+}
+
+#[test]
+fn a_write_that_fails_part_way_leaves_the_previous_executable() {
+    let directory = tempfile::tempdir().expect("create a scratch directory");
+    let path = directory.path().join("tool");
+    crate::write_executable(&path, &b"previous"[..]).expect("write the previous executable");
+    let broken = BrokenArchive {
+        replaced: &path,
+        blocks: 0,
+    };
+    let error = crate::write_executable(&path, broken).expect_err("the contents cannot be read");
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert_eq!(error.to_string(), format!("write {}: broken archive", path.display()));
+    assert_eq!(fs::read(&path).unwrap(), b"previous");
+    assert_eq!(names(directory.path()), ["tool"]);
+}
+
+#[test]
+fn a_rename_that_fails_leaves_nothing_beside_the_target() {
+    let directory = tempfile::tempdir().expect("create a scratch directory");
+    let path = directory.path().join("tool");
+    fs::create_dir(&path).expect("create a folder where the file should go");
+    let error = crate::write_executable(&path, &b"body"[..]).expect_err("a folder is in the way");
+    assert_eq!(error.kind(), io::ErrorKind::IsADirectory);
+    assert!(path.is_dir());
+    assert_eq!(names(directory.path()), ["tool"]);
+}
+
+/// Each writer's script exits with a status of its own and is longer than a
+/// pipe holds. Two writers sharing one file beside the target would mix their
+/// scripts or fail to rename it, and a target renamed before it is executable
+/// would refuse to start.
+#[test]
+fn a_target_replaced_by_several_writers_at_once_always_runs() {
+    let directory = tempfile::tempdir().expect("create a scratch directory");
+    let path = directory.path().join("tool");
+    let script = |status: i32| format!("#!/bin/sh\nexit {status}\n{}", "#\n".repeat(50_000));
+    crate::write_executable(&path, script(1).as_bytes()).expect("write the first script");
+    std::thread::scope(|scope| {
+        let writers = [1, 2, 3, 4].map(|status| {
+            let (path, script) = (&path, script(status));
+            scope.spawn(move || {
+                for _ in 0..50 {
+                    crate::write_executable(path, script.as_bytes()).expect("replace the script");
+                }
+            })
+        });
+        while writers.iter().any(|writer| !writer.is_finished()) {
+            let status = Command::new(&path).status().expect("start the target");
+            assert!(matches!(status.code(), Some(1..=4)), "{status}");
+        }
+    });
+    let last = fs::read_to_string(&path).expect("read the last script");
+    assert!((1..=4).any(|status| last == script(status)));
+    assert_eq!(names(directory.path()), ["tool"]);
+}
+
+#[test]
+fn a_writer_that_fails_gives_the_caller_its_error() {
+    let directory = tempfile::tempdir().expect("create a scratch directory");
+    let path = directory.path().join("missing/tool");
+    let error = crate::write_executable(&path, &b"body"[..]).expect_err("the folder does not exist");
+    let message = error.to_string();
+    assert!(
+        message.starts_with(&format!("write {}: tee: ", path.display())),
+        "{message}"
+    );
+    assert!(names(directory.path()).is_empty());
+}
+
+#[test]
+fn a_missing_writer_gives_the_caller_its_error() {
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .args([
+            "--exact",
+            "unix::tests::missing_writer_child",
+            "--ignored",
+            "--nocapture",
+        ])
+        .env("PATH", "/nonexistent");
+    let output = command.output().expect("run the child without a tee");
+    assert!(
+        output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// Runs in a process of its own, since `PATH` belongs to the whole process.
+#[test]
+#[ignore = "private subprocess entry; invoked by a_missing_writer_gives_the_caller_its_error"]
+fn missing_writer_child() {
+    let directory = tempfile::tempdir().expect("create a scratch directory");
+    let path = directory.path().join("tool");
+    let error = crate::write_executable(&path, &b"body"[..]).expect_err("there is no tee");
+    assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    assert!(
+        error
+            .to_string()
+            .starts_with(&format!("write {}: start tee: ", path.display())),
+        "{error}"
+    );
+    assert!(names(directory.path()).is_empty());
 }

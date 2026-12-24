@@ -49,12 +49,7 @@ fn stage_import_worker_to(source: &Path, destination: &Path) {
     if fs::read(destination).is_ok_and(|staged| staged == worker) {
         return;
     }
-    let staging = parent.join(format!(".acacia-import-worker-{}.tmp", uuid::Uuid::new_v4()));
-    let written = write_executable(&staging, worker.as_slice()).and_then(|()| fs::rename(&staging, destination));
-    if let Err(error) = written {
-        let _ = fs::remove_file(&staging);
-        failed(error);
-    }
+    write_executable(destination, worker.as_slice()).unwrap_or_else(|error| failed(error));
 }
 
 #[cfg(test)]

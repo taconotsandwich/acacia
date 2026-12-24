@@ -1,6 +1,9 @@
 use std::{
-    os::unix::process::CommandExt,
-    process::{Child, Command},
+    fs::{self, File, Permissions},
+    io::{self, Read},
+    os::unix::{fs::PermissionsExt, process::CommandExt},
+    path::Path,
+    process::{Child, Command, Stdio},
 };
 
 use rustix::{
@@ -10,7 +13,7 @@ use rustix::{
     },
 };
 
-use crate::ProcessContainmentGuarantee;
+use crate::{ProcessContainmentGuarantee, display_output};
 
 pub(super) const GUARANTEE: ProcessContainmentGuarantee = ProcessContainmentGuarantee::ProcessGroupOnly;
 
@@ -23,6 +26,31 @@ pub(super) fn process_is_running(pid: u32) -> std::io::Result<bool> {
         Err(Errno::SRCH) => Ok(false),
         Err(error) => Err(error.into()),
     }
+}
+
+/// Has `tee` write the file from a pipe, so that only `tee` ever has it open
+/// for writing. The sync goes through a handle that only reads.
+pub(super) fn write_staged_executable(staging: &Path, contents: &mut impl Read) -> io::Result<()> {
+    let mut writer = Command::new("tee")
+        .arg("--")
+        .arg(staging)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| io::Error::new(error.kind(), format!("start tee: {error}")))?;
+    let copied = writer
+        .stdin
+        .take()
+        .map(|mut pipe| io::copy(contents, &mut pipe))
+        .transpose();
+    let written = writer.wait_with_output()?;
+    if !written.status.success() {
+        return Err(io::Error::other(display_output(&written.stderr)));
+    }
+    copied?;
+    fs::set_permissions(staging, Permissions::from_mode(0o755))?;
+    File::open(staging)?.sync_all()
 }
 
 pub(super) fn child_has_exited(child: &mut Child) -> std::io::Result<bool> {

@@ -126,8 +126,8 @@ pub(super) fn ensure(
     }
     // The extraction wrote the file while other threads could start children,
     // and a child forked meanwhile holds it open for writing until it execs.
-    // The copy is written with spawns paused, so running it never fails with
-    // "Text file busy".
+    // The copy is one no child of this process can hold open, so running it
+    // never fails with "Text file busy".
     let staged = staging.path().join(name);
     acacia_process_supervisor::write_executable(&staged, File::open(&extracted).map_err(io_error)?)
         .map_err(io_error)?;
