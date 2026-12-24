@@ -49,6 +49,78 @@ pub const fn texture_ref_from_parts(parts: TextureRefParts) -> TextureRef {
     TextureRef::from_parts(parts)
 }
 
+// The kind byte of each `TextureRef` form on the wire: the values of C#
+// `TextureKind`, with 0 for nil.
+const TEXTURE_WIRE_NIL: u8 = 0;
+const TEXTURE_WIRE_ASSET: u8 = 1;
+const TEXTURE_WIRE_RENDER_ASSET: u8 = 2;
+const TEXTURE_WIRE_RUNTIME: u8 = 3;
+const TEXTURE_WIRE_RENDER: u8 = 4;
+
+/// Why the wire fields of a texture reference name no [`TextureRef`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum TextureRefWireError {
+    #[error("{0} is not a texture kind")]
+    UnknownKind(u8),
+    #[error("an empty texture carries no handle or id")]
+    EmptyWithPayload,
+    #[error("a texture asset carries no handle")]
+    AssetWithHandle,
+    #[error("a texture asset needs a non-nil id")]
+    AssetWithoutId,
+    #[error("a runtime or render texture needs a non-zero handle")]
+    MissingHandle,
+    #[error("a runtime or render texture carries no asset id")]
+    HandleWithAssetId,
+}
+
+/// The wire fields of `texture`: its kind byte (the value of C#
+/// `TextureKind`, 0 for nil), its runtime or render handle bits and its
+/// asset id. A kind leaves the field it does not use at 0 or
+/// [`AssetId::NIL`]. The C ABI's `FfiTextureRef` and the gizmo command
+/// stream carry these fields, and [`texture_ref_from_wire`] reads them.
+#[inline]
+pub const fn texture_ref_to_wire(texture: TextureRef) -> (u8, u64, AssetId) {
+    match texture.parts() {
+        TextureRefParts::Nil => (TEXTURE_WIRE_NIL, 0, AssetId::NIL),
+        TextureRefParts::Asset(id) => (TEXTURE_WIRE_ASSET, 0, id),
+        TextureRefParts::RenderAsset(id) => (TEXTURE_WIRE_RENDER_ASSET, 0, id),
+        TextureRefParts::Runtime(bits) => (TEXTURE_WIRE_RUNTIME, bits, AssetId::NIL),
+        TextureRefParts::Render(bits) => (TEXTURE_WIRE_RENDER, bits, AssetId::NIL),
+    }
+}
+
+/// Read the [`TextureRef`] that [`texture_ref_to_wire`] wrote as `kind`,
+/// `handle` and `asset_id`.
+///
+/// The fields come from a script, so every field a kind does not use must be
+/// zero: an asset kind carries a non-nil id and no handle, a runtime or
+/// render kind a non-zero handle and a nil id, and nil neither. Whether the
+/// texture exists is the host consumer's check, when it resolves the
+/// reference.
+pub fn texture_ref_from_wire(kind: u8, handle: u64, asset_id: AssetId) -> Result<TextureRef, TextureRefWireError> {
+    let parts = match kind {
+        TEXTURE_WIRE_NIL if handle == 0 && asset_id == AssetId::NIL => TextureRefParts::Nil,
+        TEXTURE_WIRE_NIL => return Err(TextureRefWireError::EmptyWithPayload),
+        TEXTURE_WIRE_ASSET | TEXTURE_WIRE_RENDER_ASSET if handle != 0 => {
+            return Err(TextureRefWireError::AssetWithHandle);
+        }
+        TEXTURE_WIRE_ASSET | TEXTURE_WIRE_RENDER_ASSET if asset_id == AssetId::NIL => {
+            return Err(TextureRefWireError::AssetWithoutId);
+        }
+        TEXTURE_WIRE_ASSET => TextureRefParts::Asset(asset_id),
+        TEXTURE_WIRE_RENDER_ASSET => TextureRefParts::RenderAsset(asset_id),
+        TEXTURE_WIRE_RUNTIME | TEXTURE_WIRE_RENDER if handle == 0 => return Err(TextureRefWireError::MissingHandle),
+        TEXTURE_WIRE_RUNTIME | TEXTURE_WIRE_RENDER if asset_id != AssetId::NIL => {
+            return Err(TextureRefWireError::HandleWithAssetId);
+        }
+        TEXTURE_WIRE_RUNTIME => TextureRefParts::Runtime(handle),
+        TEXTURE_WIRE_RENDER => TextureRefParts::Render(handle),
+        kind => return Err(TextureRefWireError::UnknownKind(kind)),
+    };
+    Ok(TextureRef::from_parts(parts))
+}
+
 /// Reconstruct an [`AssetId`] from its raw big-endian UUID bytes.
 #[inline]
 pub const fn asset_id_from_bytes(bytes: [u8; 16]) -> AssetId {

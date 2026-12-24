@@ -1,7 +1,10 @@
 use std::collections::HashSet;
 
 use super::*;
-use crate::engine::{TextureAssetType, texture_ref_from_parts, texture_ref_parts};
+use crate::engine::{
+    TextureAssetType, TextureRefWireError, texture_ref_from_parts, texture_ref_from_wire, texture_ref_parts,
+    texture_ref_to_wire,
+};
 use crate::{Asset, AssetId, Resource};
 
 struct ImageAsset;
@@ -91,4 +94,55 @@ fn equality_and_hashing_follow_kind_and_payload() {
     ]
     .into();
     assert_eq!(distinct.len(), 5);
+}
+
+#[test]
+fn every_form_round_trips_through_its_wire_fields() {
+    for parts in [
+        TextureRefParts::Nil,
+        TextureRefParts::Asset(id(1)),
+        TextureRefParts::RenderAsset(id(2)),
+        TextureRefParts::Runtime(0x0000_0003_0000_0001),
+        TextureRefParts::Render(0x0000_0004_0000_0002),
+    ] {
+        let texture = texture_ref_from_parts(parts);
+        let (kind, handle, asset_id) = texture_ref_to_wire(texture);
+        assert_eq!(texture_ref_from_wire(kind, handle, asset_id), Ok(texture), "{parts:?}");
+    }
+}
+
+#[test]
+fn the_wire_kind_byte_is_the_csharp_texture_kind() {
+    let wire = |parts| texture_ref_to_wire(texture_ref_from_parts(parts));
+    assert_eq!(wire(TextureRefParts::Nil), (0, 0, AssetId::NIL));
+    assert_eq!(wire(TextureRefParts::Asset(id(1))), (1, 0, id(1)));
+    assert_eq!(wire(TextureRefParts::RenderAsset(id(2))), (2, 0, id(2)));
+    assert_eq!(wire(TextureRefParts::Runtime(7 << 32)), (3, 7 << 32, AssetId::NIL));
+    assert_eq!(wire(TextureRefParts::Render(7 << 32)), (4, 7 << 32, AssetId::NIL));
+}
+
+#[test]
+fn wire_fields_no_texture_reference_writes_are_refused() {
+    let some = id(5);
+    let refused = [
+        (5, 0, AssetId::NIL, TextureRefWireError::UnknownKind(5)),
+        (255, 1, some, TextureRefWireError::UnknownKind(255)),
+        (0, 7, AssetId::NIL, TextureRefWireError::EmptyWithPayload),
+        (0, 0, some, TextureRefWireError::EmptyWithPayload),
+        (1, 7, some, TextureRefWireError::AssetWithHandle),
+        (2, 7, some, TextureRefWireError::AssetWithHandle),
+        (1, 0, AssetId::NIL, TextureRefWireError::AssetWithoutId),
+        (2, 0, AssetId::NIL, TextureRefWireError::AssetWithoutId),
+        (3, 0, AssetId::NIL, TextureRefWireError::MissingHandle),
+        (4, 0, AssetId::NIL, TextureRefWireError::MissingHandle),
+        (3, 7, some, TextureRefWireError::HandleWithAssetId),
+        (4, 7, some, TextureRefWireError::HandleWithAssetId),
+    ];
+    for (kind, handle, asset_id, error) in refused {
+        assert_eq!(
+            texture_ref_from_wire(kind, handle, asset_id),
+            Err(error),
+            "{kind} {handle} {asset_id:?}"
+        );
+    }
 }
