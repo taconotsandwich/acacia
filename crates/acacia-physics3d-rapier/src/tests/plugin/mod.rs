@@ -358,6 +358,34 @@ fn collider_shape_change_detected_at_runtime() {
 }
 
 #[test]
+fn a_collider_shape_set_in_place_reaches_the_backend() {
+    let mut app = make_app();
+    let entity = app.world.spawn();
+    app.world.insert(entity, Rigidbody3D::default());
+    app.world.insert(entity, box_collider(Vec3::new(1.0, 1.0, 1.0)));
+    app.world.insert(entity, make_transform(Vec3::ZERO));
+    app.world.insert(entity, make_global_transform(Vec3::ZERO));
+    for _ in 0..2 {
+        app.update();
+    }
+
+    app.world
+        .get_component_mut::<Collider3D>(entity)
+        .unwrap()
+        .set_shape(ColliderShape3D::Sphere { radius: 2.0 });
+    app.update();
+
+    let pw = app.world.resource::<PhysicsWorld3D>();
+    let backend = pw
+        .backend_as_any()
+        .downcast_ref::<RapierBackend3D>()
+        .expect("rapier backend");
+    let ch = backend.lookup_collider(entity).expect("collider should exist");
+    let col = backend.core.collider_set.get(ch).expect("rapier collider present");
+    assert_eq!(col.shape().as_ball().map(|ball| ball.radius), Some(2.0));
+}
+
+#[test]
 fn force_via_buffer_moves_body() {
     let mut app = make_app();
 
