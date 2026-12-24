@@ -1,6 +1,7 @@
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use super::object;
+use crate::host::route_args::host_integer;
 
 /// A navmesh bake as a route asks for it.
 pub struct NavBakeRequest {
@@ -57,10 +58,7 @@ fn f32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<f32>> {
 /// the argument is absent, not a list, or contains a non-`u32` element.
 fn u32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<u32>> {
     match request.arguments.get(name) {
-        Some(EditorHostValue::List(items)) => items
-            .iter()
-            .map(|v| v.as_u64().and_then(|n| u32::try_from(n).ok()))
-            .collect(),
+        Some(EditorHostValue::List(items)) => items.iter().map(host_integer::<u32>).collect(),
         _ => None,
     }
 }

@@ -10,7 +10,11 @@ use acacia_profiler::{
 };
 
 use crate::{
-    host::{object, object_bool_field, queries::session as snapshot_queries, u64_arg},
+    host::{
+        queries::session as snapshot_queries,
+        route_args::{host_integer, integer_arg, object_bool_field, optional_integer_arg},
+        values::object,
+    },
     session::EditorSession,
 };
 
@@ -135,31 +139,23 @@ pub fn parse_config_patch_arg(
         })?;
     }
     if let Some(capacity_val) = fields.get("ringBufferCapacity") {
-        let Some(capacity) = capacity_val.as_u64().filter(|cap| *cap >= 1) else {
+        let Some(capacity) = host_integer::<usize>(capacity_val).filter(|cap| *cap >= 1) else {
             return Err(invalid_arg(
                 request,
                 "config.ringBufferCapacity must be a positive integer",
             ));
         };
-        updated.ring_buffer_capacity = capacity as usize;
+        updated.ring_buffer_capacity = capacity;
     }
     Ok(Some(updated))
 }
 
 pub fn parse_optional_frame_id(request: &EditorHostRequest) -> Result<Option<u64>, EditorHostResponse> {
-    let Some(raw) = request.arguments.get("frameId") else {
-        return Ok(None);
-    };
-    if matches!(raw, EditorHostValue::Null) {
-        return Ok(None);
-    }
-    raw.as_u64()
-        .map(Some)
-        .ok_or_else(|| invalid_arg(request, "argument 'frameId' must be an unsigned integer"))
+    optional_integer_arg(request, "frameId")
 }
 
 pub fn parse_frame_id(request: &EditorHostRequest) -> Result<u64, EditorHostResponse> {
-    u64_arg(request, "frameId")
+    integer_arg(request, "frameId")
 }
 
 pub fn parse_frame_range(
@@ -185,11 +181,11 @@ pub fn parse_frame_range(
     };
     let start = fields
         .get("startFrame")
-        .and_then(EditorHostValue::as_u64)
+        .and_then(host_integer::<u64>)
         .ok_or_else(|| invalid_arg(request, "range.startFrame must be an unsigned integer"))?;
     let end = fields
         .get("endFrame")
-        .and_then(EditorHostValue::as_u64)
+        .and_then(host_integer::<u64>)
         .ok_or_else(|| invalid_arg(request, "range.endFrame must be an unsigned integer"))?;
     if start > end {
         return Err(invalid_arg(request, "range.startFrame must be <= range.endFrame"));

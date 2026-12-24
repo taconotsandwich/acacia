@@ -1,4 +1,4 @@
-use crate::host::object_string_field;
+use crate::host::route_args::object_string_field;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 pub(super) fn node_targets_arg(request: &EditorHostRequest) -> Result<Vec<String>, EditorHostResponse> {

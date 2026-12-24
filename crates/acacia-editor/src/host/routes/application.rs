@@ -1,5 +1,5 @@
 use crate::session::EditorSession;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue, routes::ApplicationRoute};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::ApplicationRoute};
 
 #[path = "application/inspection.rs"]
 mod inspection_routes;
@@ -7,7 +7,7 @@ mod inspection_routes;
 mod play_routes;
 
 use crate::{
-    host::{command_response, queries::session as snapshot_queries},
+    host::{queries::session as snapshot_queries, route_args::optional_integer_arg_in, values::command_response},
     session::EditorCommandResult,
 };
 
@@ -27,13 +27,10 @@ pub(in crate::host) fn dispatch(
         ApplicationRoute::EditorApplicationChoosePlayPlan => play_routes::choose_plan(session, request),
         ApplicationRoute::EditorApplicationPausePlayMode => play_routes::pause(session),
         ApplicationRoute::EditorApplicationStepFrame => {
-            let frames = request
-                .arguments
-                .get("frames")
-                .and_then(EditorHostValue::as_u64)
-                .unwrap_or(1)
-                .max(1) as u32;
-            play_routes::step(session, frames)
+            match optional_integer_arg_in(request, "frames", 1..=u32::MAX) {
+                Ok(frames) => play_routes::step(session, frames.unwrap_or(1)),
+                Err(response) => response,
+            }
         }
         ApplicationRoute::EditorApplicationExitPlayMode => play_routes::exit(session),
         ApplicationRoute::EditorApplicationPlayStateSnapshot => play_routes::snapshot(session),

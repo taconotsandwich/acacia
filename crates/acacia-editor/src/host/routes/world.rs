@@ -14,8 +14,12 @@ mod transforms;
 
 use crate::{
     host::{
-        bool_arg, command_response, i32_arg, object_field, object_string_field, optional_string_arg, quat_arg,
-        queries::world as snapshot_queries, string_arg, vec3_arg,
+        queries::world as snapshot_queries,
+        route_args::{
+            bool_arg, integer_arg, object_field, object_string_field, optional_string_arg, quat_arg, string_arg,
+            vec3_arg,
+        },
+        values::command_response,
     },
     state::NewNodeParent,
 };
@@ -174,7 +178,7 @@ impl EditorSession {
             Ok(node_id) => node_id,
             Err(response) => return response,
         };
-        let sibling_index = match i32_arg(request, "siblingIndex") {
+        let sibling_index = match integer_arg::<i32>(request, "siblingIndex") {
             Ok(sibling_index) => sibling_index,
             Err(response) => return response,
         };

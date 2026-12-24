@@ -3,7 +3,11 @@ use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::UndoRoute,
 };
 
-use crate::host::{command_response, queries::session as snapshot_queries, string_arg, u64_arg};
+use crate::host::{
+    queries::session as snapshot_queries,
+    route_args::{integer_arg, string_arg},
+    values::command_response,
+};
 
 mod operations;
 
@@ -46,7 +50,7 @@ pub(in crate::host) fn dispatch(
             }
             Err(response) => response,
         },
-        UndoRoute::UndoEditorUndoEndOperationScope => match u64_arg(request, "id") {
+        UndoRoute::UndoEditorUndoEndOperationScope => match integer_arg::<u64>(request, "id") {
             Ok(id) => command_response(host.end_operation_scope(id), None),
             Err(response) => response,
         },

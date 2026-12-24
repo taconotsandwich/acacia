@@ -83,6 +83,9 @@ Package: `acacia-animation3d`. Zone: tooling.
    authoring check, reports one that does not decode to the editor state
    (`report_failed_load`), so it is imported again from source, and
    still fails as before.
+10. Route arguments are read through the editor's `route_args`, so a
+    channel or state its `StateTarget` cannot hold is refused, never
+    saturated.
 
 ## Dependencies
 

@@ -54,7 +54,7 @@ pub(in crate::host) fn dispatch(
 /// Read one project-settings field, or set it first through the same
 /// journaled edit the Inspector's settings rows make.
 fn settings_page_value(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
-    let field = match crate::host::string_arg(request, "field") {
+    let field = match crate::host::route_args::string_arg(request, "field") {
         Ok(field) => field,
         Err(response) => return response,
     };
@@ -64,7 +64,7 @@ fn settings_page_value(session: &mut EditorSession, request: &EditorHostRequest)
             format!("No project-settings field is named '{field}'."),
         );
     };
-    let Some(value) = crate::host::optional_string_arg(request, "value") else {
+    let Some(value) = crate::host::route_args::optional_string_arg(request, "value") else {
         return EditorHostResponse::success(Some(EditorHostValue::String(current)));
     };
     let result = session.set_project_setting(&field, &value);
@@ -72,11 +72,11 @@ fn settings_page_value(session: &mut EditorSession, request: &EditorHostRequest)
         .then(|| session.project_setting(&field))
         .flatten()
         .map(EditorHostValue::String);
-    crate::host::command_response(result, value)
+    crate::host::values::command_response(result, value)
 }
 
 fn settings_page_revision(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
-    let category = match crate::host::string_arg(request, "category") {
+    let category = match crate::host::route_args::string_arg(request, "category") {
         Ok(category) => category,
         Err(response) => return response,
     };
@@ -87,15 +87,15 @@ fn settings_page_revision(session: &mut EditorSession, request: &EditorHostReque
 }
 
 fn settings_page_edit_fields(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
-    let category = match crate::host::string_arg(request, "category") {
+    let category = match crate::host::route_args::string_arg(request, "category") {
         Ok(category) => category,
         Err(response) => return response,
     };
-    let label = match crate::host::string_arg(request, "undoLabel") {
+    let label = match crate::host::route_args::string_arg(request, "undoLabel") {
         Ok(label) => label,
         Err(response) => return response,
     };
-    let revision = match crate::host::optional_string_arg(request, "revision")
+    let revision = match crate::host::route_args::optional_string_arg(request, "revision")
         .map(|revision| revision.parse::<acacia_asset::Sha256Digest>())
         .transpose()
     {
@@ -110,7 +110,7 @@ fn settings_page_edit_fields(session: &mut EditorSession, request: &EditorHostRe
         Err(message) => return invalid(request, message),
     };
     let edits = parsed.iter().map(RouteEdit::edit).collect::<Vec<_>>();
-    crate::host::command_response(
+    crate::host::values::command_response(
         session.edit_project_settings(&category, revision.as_ref(), &label, &edits),
         None,
     )

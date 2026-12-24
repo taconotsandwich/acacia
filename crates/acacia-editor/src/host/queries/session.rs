@@ -7,9 +7,11 @@ use acacia_editor_protocol::routes::{ApplicationRoute, BuildRoute, DiagnosticsRo
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::host::{
-    console_command_value, console_entry_value, console_level_rank, nullable_string_response, object,
-    object_bool_field, object_field, object_string_field, script_change_policy_label, script_reload_state_label,
-    session_value, snapshot_value,
+    route_args::{host_integer, object_bool_field, object_field, object_string_field},
+    values::{
+        console_command_value, console_entry_value, console_level_rank, nullable_string_response, object,
+        script_change_policy_label, script_reload_state_label, session_value, snapshot_value,
+    },
 };
 use crate::state::{EditorPanelSnapshot, console_entries_with_diagnostics};
 
@@ -129,7 +131,7 @@ pub(in crate::host) fn console_entries(
     let include_collapsed = filter
         .and_then(|fields| object_bool_field(fields, "includeCollapsed"))
         .unwrap_or(false);
-    let since = request.arguments.get("since").and_then(EditorHostValue::as_u64);
+    let since = request.arguments.get("since").and_then(host_integer::<u64>);
     // Logged entries come first and carry their sequence numbers; the
     // diagnostics after them are current state rather than history, so they
     // have none and a reader asking for what is new does not get them again.

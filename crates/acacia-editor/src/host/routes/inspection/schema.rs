@@ -1,7 +1,7 @@
 use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
 
 use crate::{
-    host::object,
+    host::values::object,
     state::{EditorPanelSnapshot, Node},
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};

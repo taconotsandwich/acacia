@@ -13,9 +13,11 @@ use crate::asset_tree::{
     asset_parent_folder, immediate_child_folder, is_user_visible_path, join_asset_folder, normalize_folder_arg,
 };
 use crate::host::{
-    asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_preview_dimensions, asset_value,
-    importer_descriptor_value, object, object_field, object_list_string_field, object_string_field,
-    read_editor_import_manifest, string_arg,
+    route_args::{object_field, object_list_string_field, object_string_field, string_arg},
+    values::{
+        asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_preview_dimensions, asset_value,
+        importer_descriptor_value, object, read_editor_import_manifest,
+    },
 };
 use crate::project::{EditorProjectError, project_asset_source_revision, read_project_asset_bytes};
 use crate::state::EditorPanelSnapshot;

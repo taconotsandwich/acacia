@@ -7,7 +7,7 @@ use acacia_node::SerializedReferenceTable;
 use acacia_value::Value;
 use glam::{Quat, Vec2, Vec3, Vec4};
 
-use crate::host::object_string_field;
+use crate::host::route_args::{host_integer, object_string_field};
 use crate::state::{EditorStateError, format_component_json, format_component_value, parse_component_field_value};
 
 pub(in crate::host::routes::inspection) fn property_value_for_field(
@@ -292,7 +292,7 @@ pub(in crate::host::routes::inspection) fn property_value_to_reference_type(
     }
     let type_id = fields
         .get("typeId")
-        .and_then(EditorHostValue::as_u64)
+        .and_then(host_integer::<u64>)
         .ok_or_else(|| "ReferenceType property value requires non-negative 'typeId'.".to_string())?;
     Ok((type_id != 0).then_some(type_id))
 }

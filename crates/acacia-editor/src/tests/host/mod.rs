@@ -69,6 +69,8 @@ mod import_diagnostics;
 #[path = "inspection_values.rs"]
 mod inspection_values;
 mod instance_scripts;
+#[path = "integer_arguments.rs"]
+mod integer_arguments;
 #[path = "live_transforms.rs"]
 mod live_transforms;
 #[path = "node_assets.rs"]

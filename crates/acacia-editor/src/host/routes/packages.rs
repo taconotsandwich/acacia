@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use acacia_engine_packages::resolve_engine_packages;
 use acacia_project::manifest::{ProjectManifest, engine_packages_manifest_bytes, engine_packages_value};
 
-use crate::host::{list_string_arg, object};
+use crate::host::{route_args::list_string_arg, values::object};
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
