@@ -103,13 +103,16 @@ pub enum HostBuildError {
     OptimizeForSizeRequiresBuildStd,
 
     #[error(
-        "`audio_web_worklet = true` requires a nightly Rust toolchain with rust-src. Web audio selects \
-         `build_std = true` automatically and defaults to `toolchain = \"nightly\"`; a `[build.release]` \
-         toolchain override must also support unstable flags. Install the toolchain and its sources with \
+        "`audio_web_worklet = true` requires `build_std = true` and a nightly Rust toolchain with rust-src, \
+         and this build uses the {}. Web audio selects `build_std = true` automatically and defaults to \
+         `toolchain = \"nightly\"`; a `[build.release]` toolchain override must also support unstable \
+         flags. Install the toolchain and its sources with \
          `rustup toolchain install nightly --component rust-src`.{}",
+        format_selected_toolchain(toolchain.as_deref()),
         format_probe_detail(probe_error.as_deref())
     )]
     WebWorkletNightlyRequired {
+        toolchain: Option<String>,
         #[source]
         probe_error: Option<Box<BuildError>>,
     },

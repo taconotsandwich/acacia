@@ -1,17 +1,23 @@
 use std::ffi::OsStr;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
+use acacia_editor_host::notifications::{EditorNotification, NotificationKind};
 use acacia_editor_protocol::startup::report::StartupReport;
 use acacia_editor_protocol::startup::{STARTUP_DIR_ENV, StartupEvent, StartupFiles, StartupStep};
+use acacia_editor_ui::platform::EditorPlatform;
 use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
 
-/// Where the editor reports its startup to the launcher that started it.
+/// Where the editor reports its startup to the launcher that started it, and
+/// why the start failed, if it did.
 #[derive(Clone)]
-pub(crate) struct EditorStartup(Arc<StartupReport>);
+pub(crate) struct EditorStartup {
+    report: Arc<StartupReport>,
+    failure: Arc<OnceLock<String>>,
+}
 impl Resource for EditorStartup {}
 
 impl EditorStartup {
@@ -30,7 +36,10 @@ impl EditorStartup {
             }),
             None => StartupReport::disabled(),
         };
-        let startup = Self(Arc::new(report));
+        let startup = Self {
+            report: Arc::new(report),
+            failure: Arc::default(),
+        };
         startup.report(StartupEvent::Step {
             step: StartupStep::Boot,
             detail: backend_label(backend).to_owned(),
@@ -40,6 +49,7 @@ impl EditorStartup {
 
     pub fn failed(&self, reason: String) {
         tracing::error!(%reason, "editor startup failed");
+        self.failure.get_or_init(|| reason.clone());
         self.report(StartupEvent::Failed { reason });
     }
 
@@ -53,7 +63,7 @@ impl EditorStartup {
 
     /// Report `event` to the launcher. The editor never waits on it.
     pub fn report(&self, event: StartupEvent) {
-        self.0.record(event);
+        self.report.record(event);
     }
 }
 
@@ -66,7 +76,18 @@ fn backend_label(name: &str) -> &str {
     }
 }
 
+/// Report the first frame of the shell. An editor that goes on without the
+/// project it was started on tells the reason in its window.
 pub fn install(app: &mut acacia_app::App, startup: EditorStartup) {
+    if let Some(reason) = startup.failure.get() {
+        app.world
+            .resource_mut::<EditorPlatform>()
+            .notifications
+            .push(EditorNotification {
+                kind: NotificationKind::Error,
+                message: format!("The project could not be opened: {reason}"),
+            });
+    }
     app.add_resource(startup);
     app.add_exclusive_system(Phase::PostRender, ready_reporter());
 }

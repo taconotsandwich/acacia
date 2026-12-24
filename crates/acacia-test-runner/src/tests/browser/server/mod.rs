@@ -92,6 +92,8 @@ const posts = [];
 const written = [];
 const frames = ['{"id":1,"request":"Shutdown"}'];
 globalThis.addEventListener = () => {};
+globalThis.document = {};
+globalThis.MutationObserver = class { observe() {} };
 globalThis.location = {search: ''};
 globalThis.fetch = async (url, options) => {
     if (url === '/__acacia_test/next') return {status: 200, text: async () => frames.shift()};
@@ -291,10 +293,45 @@ if (posts.length !== 1 || posts[0] !== '/__acacia/console/a%20web%2F1') {
 "#;
     const PAGE: &str = r#"
 const posts = [];
+globalThis.document = {};
+globalThis.MutationObserver = class { observe() {} };
 globalThis.location = {search: '?net.connect=x%26page.name%3Dy&page.name=a%20web%2F1'};
 globalThis.fetch = async url => { posts.push(url); };
 "#;
     let console = PageConsole::new("page.name", [String::new()]);
+    let script = console.answer("GET", "/__acacia/console.js", b"").unwrap();
+    run_js_module(&[PAGE, &String::from_utf8(script.body).unwrap(), CHECK].concat());
+}
+
+#[test]
+fn a_page_posts_the_error_it_shows_once_each_time_its_text_changes() {
+    const PAGE: &str = r#"
+const lines = [];
+let error = null;
+let changed;
+globalThis.document = {getElementById: id => id === 'acacia-error' ? error : null};
+globalThis.MutationObserver = class {
+    constructor(callback) { changed = callback; }
+    observe(target, {childList, subtree}) {
+        if (target !== document || !childList || !subtree) throw new Error('the error can be anywhere in the page');
+    }
+};
+globalThis.location = {search: ''};
+globalThis.fetch = async (_, {body}) => { lines.push(...JSON.parse(body)); };
+"#;
+    const CHECK: &str = r#"
+changed();
+for (const textContent of ['', ' \n', 'no WebGPU', 'no WebGPU', 'device lost']) {
+    error = {textContent};
+    changed();
+}
+await globalThis.__acaciaFlushConsole();
+const expected = [{level: 'failure', message: 'no WebGPU'}, {level: 'failure', message: 'device lost'}];
+if (JSON.stringify(lines) !== JSON.stringify(expected)) {
+    throw new Error(`the page posted ${JSON.stringify(lines)}`);
+}
+"#;
+    let console = PageConsole::new("page", [String::new()]);
     let script = console.answer("GET", "/__acacia/console.js", b"").unwrap();
     run_js_module(&[PAGE, &String::from_utf8(script.body).unwrap(), CHECK].concat());
 }

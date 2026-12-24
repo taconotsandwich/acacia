@@ -90,8 +90,8 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
 
 1. A target runs only on a host that can execute it: desktop and server runs
    check `is_native_host` before building, and point at `acacia build`.
-2. With a smoke duration, an app that exits before the deadline fails the
-   run even with a success status; a smoke duration of zero is refused.
+2. With a smoke duration (zero is refused) an app that exits before its end,
+   even with success, and a plan's page that shows an error fail the run.
 3. A desktop player always dies with the run: `RunningProcess` ends on drop.
 4. `acacia-web-bundle-server` decides what a request of a Web run gets;
    the relay takes only the upgrades of its two paths. The server stops

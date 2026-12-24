@@ -252,10 +252,20 @@ fn web_worklet_requires_build_std() {
             BuildError::Host(ref inner)
                 if matches!(
                     inner.as_ref(),
-                    crate::error::HostBuildError::WebWorkletNightlyRequired { probe_error: None }
+                    crate::error::HostBuildError::WebWorkletNightlyRequired {
+                        toolchain: Some(toolchain),
+                        probe_error: None,
+                    } if toolchain == "nightly"
                 )
         ),
         "unexpected error: {error:?}"
+    );
+    assert!(
+        error.to_string().contains(
+            "requires `build_std = true` and a nightly Rust toolchain with rust-src, \
+             and this build uses the configured toolchain `nightly`. "
+        ),
+        "{error}"
     );
 }
 
@@ -275,10 +285,17 @@ fn web_worklet_requires_an_explicit_nightly_toolchain() {
             BuildError::Host(ref inner)
                 if matches!(
                     inner.as_ref(),
-                    crate::error::HostBuildError::WebWorkletNightlyRequired { probe_error: None }
+                    crate::error::HostBuildError::WebWorkletNightlyRequired { toolchain: None, probe_error: None }
                 )
         ),
         "unexpected error: {error:?}"
+    );
+    assert!(
+        error.to_string().contains(
+            "requires `build_std = true` and a nightly Rust toolchain with rust-src, \
+             and this build uses the inherited repository toolchain. "
+        ),
+        "{error}"
     );
 
     let stable = BuildReleaseSection {
@@ -297,10 +314,20 @@ fn web_worklet_requires_an_explicit_nightly_toolchain() {
             BuildError::Host(ref inner)
                 if matches!(
                     inner.as_ref(),
-                    crate::error::HostBuildError::WebWorkletNightlyRequired { probe_error: None }
+                    crate::error::HostBuildError::WebWorkletNightlyRequired {
+                        toolchain: Some(toolchain),
+                        probe_error: None,
+                    } if toolchain == "stable"
                 )
         ),
         "unexpected error: {error:?}"
+    );
+    assert!(
+        error.to_string().contains(
+            "requires `build_std = true` and a nightly Rust toolchain with rust-src, \
+             and this build uses the configured toolchain `stable`. "
+        ),
+        "{error}"
     );
 }
 

@@ -40,7 +40,7 @@ enum DialogResponse {
     Acknowledged,
     File(Option<PathBuf>),
     SaveChanges(SaveDecision),
-    Rebuild(RebuildDecision),
+    Rebuild(Option<RebuildDecision>),
 }
 
 type NativeDialogs = ActiveNativeDialog<PendingDialog>;

@@ -113,7 +113,7 @@ fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, loc
         .unwrap()
 }
 
-/// The laid-out `::slider-thumb` of the graph property slider of item `key`,
+/// The laid-out thumb of the graph property slider of item `key`,
 /// as `[x, y, width, height]`.
 fn slider_thumb(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
     let slider = item(app, entity, "graph-items", key, "graph-property-slider");

@@ -68,14 +68,11 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
         let document = store.get(entity).unwrap();
         let node = document.resolve(&app.world, slider).unwrap();
         let views = acacia_ui_mount::UIWorldViews::new(&app.world);
-        acacia_ui_mount::systems::controls::control_part_boxes(views.tree(document), node, &groove, &groove, 1.0)
-            .into_iter()
-            .next()
-            .unwrap()
+        acacia_ui_mount::systems::controls::control_part_boxes(views.tree(document), node, &groove, &groove, 1.0)[1]
             .layout
     };
-    let thumb_side = (host[3] * 2.0).max(12.0);
-    let thumb_travel = (host[2] - thumb_side).max(0.0);
+    let thumb_side = 12.0;
+    let thumb_travel = host[2] - thumb_side;
     for (local, actual, expected) in [
         (
             "slider thumb",
@@ -90,7 +87,7 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
         (
             "slider fill",
             [fill.x, fill.y, fill.width, fill.height],
-            [host[0] + 6.0, host[1], travel / 2.0, host[3]],
+            [host[0] + 6.0, host[1] + (host[3] - 4.0) * 0.5, travel / 2.0, 4.0],
         ),
     ] {
         assert!(

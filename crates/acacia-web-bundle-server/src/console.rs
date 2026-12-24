@@ -16,9 +16,10 @@ const SCRIPT_PATH: &str = "/__acacia/console.js";
 const LINES_PATH: &str = "/__acacia/console/";
 
 /// A function of the name of the query parameter that names a page. It wraps
-/// the page's console and posts every line to [`LINES_PATH`]. A page can wait
-/// for `globalThis.__acaciaFlushConsole()`, which ends once what it wrote so
-/// far was posted. A worker's console is not seen, and lines still waiting
+/// the page's console and posts every line to [`LINES_PATH`], and with them
+/// the text of `#acacia-error`, where a game that fails shows why. A page can
+/// wait for `globalThis.__acaciaFlushConsole()`, which ends once what it wrote
+/// so far was posted. A worker's console is not seen, and lines still waiting
 /// when the page stops running are lost.
 const SCRIPT: &str = include_str!("console.js");
 
@@ -111,7 +112,8 @@ pub struct PageConsoleLine {
     pub message: String,
 }
 
-/// How serious a line is, by the console method that wrote it.
+/// How serious a line is, by the console method that wrote it, or that the
+/// page showed it.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum PageConsoleLevel {
@@ -121,6 +123,8 @@ pub enum PageConsoleLevel {
     Warning,
     /// `console.error`.
     Error,
+    /// No console line but the error the page shows, as its game failed.
+    Failure,
 }
 
 /// What one page wrote and nothing has taken yet.

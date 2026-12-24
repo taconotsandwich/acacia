@@ -67,7 +67,7 @@ fn test_log(line: PageConsoleLine) -> TestLog {
     let level = match line.level {
         PageConsoleLevel::Info => "info",
         PageConsoleLevel::Warning => "warning",
-        PageConsoleLevel::Error => "error",
+        PageConsoleLevel::Error | PageConsoleLevel::Failure => "error",
     };
     TestLog {
         frame: 0,

@@ -93,9 +93,9 @@ impl TextEffect {
     }
 }
 
-/// Cached full-box geometry of one styled control pseudo-element part
-/// (`::slider-track`, `::slider-fill`, `::slider-thumb`, `::checkmark`),
-/// emitted and replayed in part order after the owner's own box.
+/// Cached full-box geometry of one part a control draws (a slider's groove,
+/// fill or thumb, a progress bar's fill, `::checkmark`), emitted and replayed
+/// in part order after the owner's own box.
 #[derive(Debug, Clone)]
 pub struct ControlPartGeometry {
     pub style: Box<acacia_ui_style::ComputedStyle>,
@@ -127,9 +127,9 @@ pub struct NodeGeometry {
     /// Native control chrome painted after image-backed box art but before
     /// text, so toggles/sliders/carets stay visible over backgrounds.
     pub control_rects: Vec<UIRectInstance>,
-    /// Full-box styled control pseudo-element parts (`::slider-track`,
-    /// `::slider-fill`, `::slider-thumb`, `::checkmark`) painted in part order
-    /// after the owner's own box.
+    /// Full-box parts of a control (a slider's groove, fill and thumb, a
+    /// progress bar's fill, `::checkmark`) painted in part order after the
+    /// owner's own box.
     pub control_parts: Vec<ControlPartGeometry>,
     pub text: Vec<UITextInstance>,
     pub text_effects: Vec<TextEffect>,

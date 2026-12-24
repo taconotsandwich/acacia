@@ -6,9 +6,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 
-    // The 20px thumb's centre travels 10..90 along the 100px track, so 75%
-    // of its travel is x = 70.
-    pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
+    // The 12px thumb's centre travels 6..94 along the 100px track, so 75%
+    // of its travel is x = 72.
+    pointer_frame(&mut world, [72.0, 5.0], &["LeftButton"]);
     let value: f32 = canvas(&world, entity)
         .value_at(&world, s, "value")
         .expect("value written")

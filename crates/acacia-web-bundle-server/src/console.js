@@ -12,13 +12,23 @@
         await fetch(address, {method:'POST', body}).catch(() => {});
     };
     let sending = Promise.resolve();
+    const post = (level, message) => {
+        pending.push({level, message});
+        globalThis.__acaciaFlushConsole();
+    };
     globalThis.__acaciaFlushConsole = () => (sending = sending.then(send));
     for (const [method, level] of [['debug', 'info'], ['info', 'info'], ['log', 'info'], ['warn', 'warning'], ['error', 'error']]) {
         const write = console[method];
         console[method] = (...args) => {
             write.apply(console, args);
-            pending.push({level, message:args.map(text).join(' ')});
-            globalThis.__acaciaFlushConsole();
+            post(level, args.map(text).join(' '));
         };
     }
+    let shown;
+    new MutationObserver(() => {
+        const failure = document.getElementById('acacia-error')?.textContent.trim();
+        if (!failure || failure === shown) return;
+        shown = failure;
+        post('failure', failure);
+    }).observe(document, {childList:true, subtree:true});
 })

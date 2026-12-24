@@ -36,10 +36,13 @@ fn plan_list(plans: &[String]) -> String {
     }
 }
 
-fn instance_list(waiting: &[String], exits: &[InstanceExit]) -> String {
+fn instance_list(waiting: &[String], failed: &[String], exits: &[InstanceExit]) -> String {
     let waiting = waiting.iter().map(|instance| format!("'{instance}' never started"));
+    let failed = failed
+        .iter()
+        .map(|instance| format!("'{instance}' shows an error in its page"));
     let exits = exits.iter().map(ToString::to_string);
-    waiting.chain(exits).collect::<Vec<_>>().join(", ")
+    waiting.chain(failed).chain(exits).collect::<Vec<_>>().join(", ")
 }
 
 impl RunError {
@@ -228,13 +231,15 @@ pub enum RunError {
         key: String,
     },
 
-    #[error("instances of the plan failed: {}", instance_list(&[], .exits))]
+    #[error("instances of the plan failed: {}", instance_list(&[], &[], .exits))]
     PlanNonZeroExits { exits: Vec<InstanceExit> },
 
-    #[error("not every instance of the plan ran for the smoke duration: {}", instance_list(.waiting, .exits))]
+    #[error("not every instance of the plan ran for the smoke duration: {}", instance_list(.waiting, .failed, .exits))]
     PlanSmokeNotRunning {
         /// The instances that never started.
         waiting: Vec<String>,
+        /// The web instances whose page shows why its game failed.
+        failed: Vec<String>,
         exits: Vec<InstanceExit>,
     },
 

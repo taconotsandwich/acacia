@@ -79,7 +79,10 @@ fn the_lines_of_two_pages_are_told_apart_and_taken_once() {
             r#"[{"level":"info","message":"first"},{"level":"warning","message":"second"}]"#,
         ),
         ("a%20page%2F%C3%A9", r#"[{"level":"error","message":"other\npage"}]"#),
-        ("one", r#"[{"level":"error","message":""}]"#),
+        (
+            "one",
+            r#"[{"level":"error","message":""},{"level":"failure","message":"shown"}]"#,
+        ),
         ("", r#"[{"level":"info","message":"unnamed"}]"#),
     ] {
         let answer = post(server.address(), &format!("/__acacia/console/{page}"), body.as_bytes());
@@ -92,6 +95,7 @@ fn the_lines_of_two_pages_are_told_apart_and_taken_once() {
             line(PageConsoleLevel::Info, "first"),
             line(PageConsoleLevel::Warning, "second"),
             line(PageConsoleLevel::Error, ""),
+            line(PageConsoleLevel::Failure, "shown"),
         ])
     );
     assert_eq!(
