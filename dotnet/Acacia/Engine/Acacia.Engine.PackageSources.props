@@ -1699,13 +1699,13 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Post/AcaciaAntiAliasingFeatureAsset.cs" />
+    <Compile Include="Post/AntiAliasing.cs" />
     <Compile Include="Post/AcaciaBloomFeatureAsset.cs" />
     <Compile Include="Post/AcaciaColorGradingFeatureAsset.cs" />
     <Compile Include="Post/AcaciaCompositeFeatureAsset.cs" />
     <Compile Include="Post/AcaciaTonemapFeatureAsset.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))))">
-    <Compile Include="Post/AntiAliasing.cs" />
     <Compile Include="Post/BloomOverride.cs" />
     <Compile Include="Post/ColorGradingOverride.cs" />
     <Compile Include="Post/TonemapOverride.cs" />
@@ -1716,6 +1716,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="Rendering/FontAsset.cs" />
+    <Compile Include="Rendering/MsaaSampleCount.cs" />
     <Compile Include="Rendering/CameraRenderOverrides.cs" />
     <Compile Include="Enablement/CameraRenderOverrides.g.cs" />
     <Compile Include="Rendering/TextRenderer.cs" />
@@ -1845,7 +1846,6 @@
     <Compile Include="Rendering/DepthRenderTargetFormat.cs" />
     <Compile Include="Rendering/HdrRenderTargetFormat.cs" />
     <Compile Include="Rendering/LdrRenderTargetFormat.cs" />
-    <Compile Include="Rendering/MsaaSampleCount.cs" />
     <Compile Include="Rendering/AcaciaRenderPipelineDiagnosticSeverity.cs" />
     <Compile Include="Lighting3D/ShadowQuality.cs" />
   </ItemGroup>
