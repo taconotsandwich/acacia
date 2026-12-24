@@ -204,7 +204,15 @@ route_group! {
         scope: Session,
         agent: true,
         description: "Name the running Play session, which every inspection request carries.",
-        arguments: [],
+        arguments: [
+            (
+                "instance",
+                "string",
+                false,
+                "The name of a running game, from playInstances of the session's snapshot; absent means the one with \
+                 the focus."
+            ),
+        ],
         result: "object: { session: string|null }",
         requirements: [],
         refresh: [],
@@ -270,6 +278,13 @@ route_group! {
             ("session", "string", true, "The session the request is meant for; any other refuses it."),
             ("domain", "string", true, "The domain to ask."),
             ("query", "string", false, "The domain's own query, base64-encoded."),
+            (
+                "instance",
+                "string",
+                false,
+                "The name of a running game, from playInstances of the session's snapshot; absent means the one with \
+                 the focus."
+            ),
         ],
         result: "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
         requirements: [],
@@ -286,6 +301,13 @@ route_group! {
             ("session", "string", true, "The session the command is meant for; any other refuses it."),
             ("domain", "string", true, "The domain to command."),
             ("command", "string", true, "The domain's own command, base64-encoded."),
+            (
+                "instance",
+                "string",
+                false,
+                "The name of a running game, from playInstances of the session's snapshot; absent means the one with \
+                 the focus."
+            ),
         ],
         result: "object: { status: \"ok\", session, domain, frame, records: [{ entity, graph, revision, execution, sourceNode, payload }] }, or { status: \"unavailable\", reason, detail }",
         requirements: [],

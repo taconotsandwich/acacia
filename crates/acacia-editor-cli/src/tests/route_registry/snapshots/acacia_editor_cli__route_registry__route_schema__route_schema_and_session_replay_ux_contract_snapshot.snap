@@ -311,7 +311,13 @@ expression: value
     },
     {
       "api": "Acacia.Editor.Session.Play.Session",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "instance",
+          "required": false,
+          "type": "string"
+        }
+      ],
       "kind": "command+value",
       "refresh": [],
       "requirements": [],
@@ -397,6 +403,11 @@ expression: value
           "name": "query",
           "required": false,
           "type": "string"
+        },
+        {
+          "name": "instance",
+          "required": false,
+          "type": "string"
         }
       ],
       "kind": "command+value",
@@ -421,6 +432,11 @@ expression: value
         {
           "name": "command",
           "required": true,
+          "type": "string"
+        },
+        {
+          "name": "instance",
+          "required": false,
           "type": "string"
         }
       ],

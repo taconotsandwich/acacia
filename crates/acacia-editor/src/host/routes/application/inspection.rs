@@ -1,7 +1,7 @@
 //! Inspecting the running session through [`InspectionTransport`]: the session
 //! it must name, the snapshots a domain answers with, and the commands a domain
 //! takes. Queries, commands and payloads are the domain's own bytes and cross
-//! here as base64.
+//! here as base64. A request can name a game of Play with `instance`.
 
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_inspection::{
@@ -9,35 +9,71 @@ use acacia_inspection::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-use crate::host::{
-    route_args::{optional_string_arg, string_arg},
-    values::object,
+use crate::{
+    host::{
+        route_args::{optional_string_arg, string_arg},
+        values::object,
+    },
+    session::EditorSession,
 };
 
-pub(super) fn running_session(transport: &dyn InspectionTransport) -> EditorHostResponse {
+pub(super) fn running_session(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let transport = match inspected(session, request) {
+        Ok(transport) => transport,
+        Err(response) => return response,
+    };
     let running = transport.session().map_or(EditorHostValue::Null, |running| {
         EditorHostValue::String(running.to_string())
     });
     EditorHostResponse::success(Some(object([("session", running)])))
 }
 
-pub(super) fn inspect(transport: &mut dyn InspectionTransport, request: &EditorHostRequest) -> EditorHostResponse {
+pub(super) fn inspect(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let query = optional_string_arg(request, "query").unwrap_or_default();
-    match inspection_request(request, &query) {
-        Ok(asked) => reply_response(transport.capture(asked)),
+    let asked = match inspection_request(request, &query) {
+        Ok(asked) => asked,
+        Err(response) => return response,
+    };
+    match inspected(session, request) {
+        Ok(transport) => reply_response(transport.capture(asked)),
         Err(response) => response,
     }
 }
 
-pub(super) fn command(transport: &mut dyn InspectionTransport, request: &EditorHostRequest) -> EditorHostResponse {
+pub(super) fn command(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let command = match string_arg(request, "command") {
         Ok(command) => command,
         Err(response) => return response,
     };
-    match inspection_request(request, &command) {
-        Ok(asked) => reply_response(transport.command(asked)),
+    let asked = match inspection_request(request, &command) {
+        Ok(asked) => asked,
+        Err(response) => return response,
+    };
+    match inspected(session, request) {
+        Ok(transport) => reply_response(transport.command(asked)),
         Err(response) => response,
     }
+}
+
+/// The running game the request names with `instance`. A request without a
+/// name asks what the session inspects: the game with the focus, or the remote
+/// target it is connected to.
+fn inspected<'a>(
+    session: &'a mut EditorSession,
+    request: &EditorHostRequest,
+) -> Result<&'a mut dyn InspectionTransport, EditorHostResponse> {
+    let name = match request.arguments.get("instance") {
+        None | Some(EditorHostValue::Null) => return Ok(session),
+        Some(name) => name.as_str().ok_or_else(|| {
+            invalid(format!(
+                "Route '{}' requires 'instance' to be the name of a running game.",
+                request.api
+            ))
+        })?,
+    };
+    session
+        .play_game_inspection(name)
+        .map_err(|error| EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()))
 }
 
 fn inspection_request(request: &EditorHostRequest, encoded: &str) -> Result<InspectionRequest, EditorHostResponse> {
