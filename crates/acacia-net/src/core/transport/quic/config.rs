@@ -21,8 +21,11 @@ pub const INBOUND_QUEUE_BYTE_BUDGET: usize = 64 * 1024 * 1024;
 /// `INBOUND_QUEUE_BYTE_BUDGET`, from the frame's reservation until `poll`
 /// hands it to the engine. A frame takes its whole length from this budget
 /// before the shared one, so a peer that fills it waits alone and leaves the
-/// rest of the shared budget to other peers.
-pub const INBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES;
+/// rest of the shared budget to other peers. It is a megabyte more than one
+/// maximum-size frame, so the peer's small frames on other streams are still
+/// taken while such a frame is held. Reservations are served in order: a
+/// small frame behind a second large one waits with it.
+pub const INBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES + 1024 * 1024;
 
 /// How far behind `FRAME_BODY_MIN_BYTES_PER_SECOND` a stream frame's body
 /// may fall, counted from the reservation of its bytes.

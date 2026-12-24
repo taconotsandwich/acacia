@@ -48,23 +48,37 @@ fn a_peer_that_fills_its_inbound_budget_leaves_the_shared_one_to_others() {
     let address = server.local_addr().expect("server address");
 
     // Enough maximum-size frames to fill the whole shared budget, none of
-    // which the engine takes, since the server is never polled.
+    // which the engine takes, since the server is never polled. The peer's
+    // own budget has room for one of them.
     let (flood_runtime, _flood_endpoint, flood) = authenticated_raw_connection(address, &development.client_trust());
     for _ in 0..INBOUND_QUEUE_BYTE_BUDGET / MAX_FRAME_BYTES {
         send_frame(&flood_runtime, &flood, vec![0; MAX_FRAME_BYTES]);
     }
-    wait_for_reserved_bytes(
-        &server,
-        INBOUND_BYTE_BUDGET_PER_CONNECTION,
-        "the flooding peer holds its own budget",
-    );
+    wait_for_reserved_bytes(&server, MAX_FRAME_BYTES, "the flooding peer holds one frame");
 
     let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
     send_frame(&runtime, &connection, vec![7]);
     wait_for_reserved_bytes(
         &server,
-        INBOUND_BYTE_BUDGET_PER_CONNECTION + 1,
+        MAX_FRAME_BYTES + 1,
         "another peer's frame is reserved beside the flooding peer's",
+    );
+}
+
+#[test]
+fn a_peer_that_holds_a_maximum_frame_still_has_room_for_a_small_one() {
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let server = local_server(&development.server_identity());
+    let address = server.local_addr().expect("server address");
+    let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
+
+    send_frame(&runtime, &connection, vec![0; MAX_FRAME_BYTES]);
+    wait_for_reserved_bytes(&server, MAX_FRAME_BYTES, "the maximum-size frame is held");
+    send_frame(&runtime, &connection, vec![7]);
+    wait_for_reserved_bytes(
+        &server,
+        MAX_FRAME_BYTES + 1,
+        "the peer's small frame is reserved beside its maximum-size one",
     );
 }
 
