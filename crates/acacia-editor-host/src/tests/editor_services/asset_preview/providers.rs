@@ -1,9 +1,12 @@
-//! One C# preview provider in the running editor: built from source, loaded,
-//! and asked through the same calls the running editor makes.
+//! One preview provider in the running editor through each backend: loaded,
+//! and asked through the same calls the running editor makes. The C#
+//! provider is built from source; the package editor one is
+//! `acacia-package-editor-fixture`'s, linked into this test binary.
 
 use std::path::PathBuf;
 use std::sync::MutexGuard;
 
+use crate::editor_services::rust_extensions::linked_tests::FIXTURE_PLUGIN;
 use crate::managed_editor::{
     ExtensionProvider,
     fixture::{MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir},
@@ -11,28 +14,40 @@ use crate::managed_editor::{
 
 use super::*;
 
+#[derive(Clone, Copy)]
+enum Backend {
+    CoreClr,
+    Linked,
+}
+
 /// A project whose editor code declares the provider, with its code loaded.
 struct ProviderFixture {
     services: Rc<EditorServices>,
-    assembly: PathBuf,
+    /// The C# provider's assembly; `None` runs the package editor.
+    assembly: Option<PathBuf>,
+    project: tempfile::TempDir,
     log: PathBuf,
     _build: tempfile::TempDir,
-    _project: tempfile::TempDir,
-    _lock: MutexGuard<'static, ()>,
+    _lock: Option<MutexGuard<'static, ()>>,
 }
 
 impl ProviderFixture {
-    fn new() -> Self {
+    fn new(backend: Backend) -> Self {
         crate::initialize_editor_registry();
-        let lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        let managed_editor = managed_editor_dir();
         let project = tempfile::tempdir().unwrap();
         let build = tempfile::tempdir().unwrap();
-        let log = project.path().join("calls.txt");
-        let log_path = format!("{log:?}");
+        let (assembly, log, lock) = match backend {
+            Backend::CoreClr => {
+                let lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+                let log = project.path().join("calls.txt");
+                let source = include_str!("provider_fixture.cs").replace("__LOG_PATH__", &format!("{log:?}"));
+                let assembly =
+                    build_fixture_assembly(&managed_editor_dir(), build.path(), &[("SwatchPreview.cs", &source)]);
+                (Some(assembly), log, Some(lock))
+            }
+            Backend::Linked => (None, project.path().join("previews.txt"), None),
+        };
         let manifest = "[project]\nname = \"previews\"\n[engine.packages]\nenabled = []\n";
-        let source = include_str!("provider_fixture.cs").replace("__LOG_PATH__", &log_path);
-        let assembly = build_fixture_assembly(&managed_editor, build.path(), &[("SwatchPreview.cs", &source)]);
         std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
 
         let mut state = EditorState::default();
@@ -54,9 +69,9 @@ impl ProviderFixture {
         let fixture = Self {
             services,
             assembly,
+            project,
             log,
             _build: build,
-            _project: project,
             _lock: lock,
         };
         fixture.reload();
@@ -64,10 +79,19 @@ impl ProviderFixture {
     }
 
     fn reload(&self) {
-        self.services
-            .reload_extensions(Some(&self.assembly))
-            .unwrap()
-            .expect("no build is running, so the reload is not put off");
+        match &self.assembly {
+            Some(assembly) => {
+                self.services
+                    .reload_extensions(Some(assembly))
+                    .unwrap()
+                    .expect("no build is running, so the reload is not put off");
+            }
+            None => crate::editor_services::fixture::install_linked_editors(
+                &self.services,
+                self.project.path(),
+                &[FIXTURE_PLUGIN],
+            ),
+        }
     }
 
     /// What the provider's code was asked since the last time, and forget it.
@@ -235,21 +259,23 @@ fn a_shutdown_releases_the_preview(fixture: &ProviderFixture) {
     assert_eq!(fixture.take(), [format!("release:{held}"), "unloading".to_owned()]);
 }
 
-/// The provider's id reaches the managed session that declared it, and an
-/// unknown id reaches nothing.
-fn the_provider_routes_to_the_managed_session(fixture: &ProviderFixture) {
+/// The provider's id reaches the backend that declared it, and an unknown id
+/// reaches nothing.
+fn the_provider_routes_to_its_backend(fixture: &ProviderFixture, backend: Backend) {
     let invocations = fixture.services.extension_invocations.borrow();
     assert_eq!(
         invocations.asset_preview_provider("fixture.preview"),
-        Ok(ExtensionProvider::CoreClr)
+        Ok(match backend {
+            Backend::CoreClr => ExtensionProvider::CoreClr,
+            Backend::Linked => ExtensionProvider::Linked,
+        })
     );
     assert!(invocations.asset_preview_provider("unknown").is_err());
 }
 
-#[test]
-fn a_managed_provider_follows_the_editor() {
-    let fixture = ProviderFixture::new();
-    the_provider_routes_to_the_managed_session(&fixture);
+fn the_provider_follows_the_editor(backend: Backend) {
+    let fixture = ProviderFixture::new(backend);
+    the_provider_routes_to_its_backend(&fixture, backend);
     late_completion_cannot_replace_the_current_preview(&fixture);
     a_failure_appears_in_the_panel(&fixture);
     only_declared_data_types_are_offered(&fixture);
@@ -257,4 +283,14 @@ fn a_managed_provider_follows_the_editor() {
     a_project_close_releases_the_preview(&fixture);
     a_reload_releases_the_preview(&fixture);
     a_shutdown_releases_the_preview(&fixture);
+}
+
+#[test]
+fn a_managed_provider_follows_the_editor() {
+    the_provider_follows_the_editor(Backend::CoreClr);
+}
+
+#[test]
+fn a_package_editor_provider_follows_the_editor() {
+    the_provider_follows_the_editor(Backend::Linked);
 }

@@ -88,6 +88,17 @@ impl EditorServices {
         strict: bool,
         progress: StartupProgress,
     ) -> Result<(), super::ExtensionServiceError> {
+        self.initialize_extensions_with(strict, progress, &|| self.linked_declarations())
+    }
+
+    /// [`Self::initialize_extensions`] with the package editors `linked`
+    /// declares running, in place of those the project's packages pick.
+    pub(crate) fn initialize_extensions_with(
+        self: &Rc<Self>,
+        strict: bool,
+        progress: StartupProgress,
+        linked: &dyn Fn() -> Result<crate::managed_editor::LinkedDeclarations, ManagedEditorLoadError>,
+    ) -> Result<(), super::ExtensionServiceError> {
         let _host = self.extension_scope();
         let phase = |done, label: &str| {
             progress(StartupEvent::Item {
@@ -102,7 +113,7 @@ impl EditorServices {
         });
         phase(0, "editor declarations");
         let user_paths = self.dock.borrow().user_paths().cloned();
-        let loaded = self.linked_declarations().and_then(|linked| match self.project_root() {
+        let loaded = linked().and_then(|linked| match self.project_root() {
             Some(project) => load_project_editor_declarations(
                 &project,
                 None,

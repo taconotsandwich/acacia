@@ -4019,6 +4019,7 @@ dependencies = [
 name = "acacia-package-editor-fixture"
 version = "0.1.0"
 dependencies = [
+ "acacia-curve",
  "acacia-editor-build",
  "acacia-editor-rs",
  "acacia-script-rs",

@@ -19,7 +19,8 @@ extern crate acacia_package_editor_fixture;
 
 /// The plugin name this crate's linked declarations carry.
 const PLUGIN: &str = "acacia_editor_host";
-const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
+/// The plugin of `acacia-package-editor-fixture`.
+pub(crate) const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
 const STAMP: &str = "fixture-package.stamp";
 const STAMP_ICON: &str = "package://fixture-package/icons/stamp.png";
 const COMMAND: &str = "menu:Linked Fixture/Record";
