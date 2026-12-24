@@ -9,6 +9,8 @@ use crate::instance_buffer::{InstanceData, hash_material_id};
 use crate::lod::{LodCrossfade, LodIndex};
 use crate::static_instances::InstanceRange;
 
+mod frame;
+
 fn world() -> World {
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
