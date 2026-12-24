@@ -147,7 +147,8 @@ public class Zone3DTests
                 falloff.NativeKeys,
                 falloff.Interpolation,
                 falloff.PreExtrapolation,
-                falloff.PostExtrapolation
+                falloff.PostExtrapolation,
+                normalized: true
             );
 
             Assert.Equal(falloff.Keys, read.Keys);
@@ -155,6 +156,40 @@ public class Zone3DTests
             Assert.Equal(falloff.PreExtrapolation, read.PreExtrapolation);
             Assert.Equal(falloff.PostExtrapolation, read.PostExtrapolation);
         }
+    }
+
+    [Fact]
+    public unsafe void Falloff_TakesItsKeyCountFromTheCallThatCopiesTheKeys()
+    {
+        Curve<float> falloff = Curve<float>.FromPairs([(0f, 1f), (1f, 0f)]);
+
+        Curve<float>? read = ZoneInterop.ReadFalloff(
+            TestEntity(685),
+            (_, outKeys, capacity, outCount, outInterpolation, _, _) =>
+            {
+                *(byte*)outInterpolation = (byte)falloff.Interpolation;
+                if (capacity == 0)
+                {
+                    *(uint*)outCount = 3;
+                    return StatusCode.InvalidArgument;
+                }
+                falloff.NativeKeys.CopyTo(new Span<FfiCurveKey>((void*)outKeys, checked((int)capacity)));
+                *(uint*)outCount = 2;
+                return StatusCode.Ok;
+            },
+            "The falloff did not read"
+        );
+
+        Assert.NotNull(read);
+        Assert.Equal(falloff.Keys, read.Keys);
+    }
+
+    [Fact]
+    public void Falloff_WithoutKeysReadsAsNull()
+    {
+        Assert.Null(
+            ZoneInterop.ReadFalloff(TestEntity(686), (_, _, _, _, _, _, _) => StatusCode.Ok, "The falloff did not read")
+        );
     }
 
     [Fact]

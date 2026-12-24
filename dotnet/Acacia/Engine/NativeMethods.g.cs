@@ -22987,6 +22987,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Copy a loaded FloatCurveAsset's curve keys and write their count, interpolation and extrapolations.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_float_curve_asset_curve")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_float_curve_asset_curve_native(ulong handle, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation);
+
+    internal static StatusCode acacia_float_curve_asset_curve(ulong handle, IntPtr out_keys, uint capacity, IntPtr out_count, IntPtr out_interpolation, IntPtr out_pre_extrapolation, IntPtr out_post_extrapolation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_float_curve_asset_curve_native(handle, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_float_curve_asset_curve_native(handle, out_keys, capacity, out_count, out_interpolation, out_pre_extrapolation, out_post_extrapolation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_float_curve_asset_curve", __ffiStart);
+        }
+    }
+
     /// <summary>Register a data asset type from C#.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -1,10 +1,11 @@
 use acacia_core::Color;
 use acacia_curve::engine::{CurveKeySource, sample_keys, sample_keys_derivative, wrap_time};
 use acacia_curve::{
-    Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, Ease, EaseWire, MAX_CURVE_KEYS,
-    find_segment_by, step_index_by,
+    Curve, CurveError, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, Ease, EaseWire, FloatCurve,
+    MAX_CURVE_KEYS, find_segment_by, step_index_by,
 };
-use acacia_ffi_abi::{ArgError, Out, guard, slice};
+use acacia_ffi_abi::{ArgError, Out, guard, query_out_slice, slice, write_iter};
+use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_value::ValueShape;
@@ -197,7 +198,6 @@ fn to_curve_key<T>(key: &FfiCurveKey, unpack: fn(FfiCurveValue) -> T) -> Result<
 }
 
 /// A scalar curve key as the C ABI carries it, the inverse of reading one.
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) fn scalar_key_to_ffi(key: &CurveKey<f32>) -> FfiCurveKey {
     let flag = |set: bool, flag: u32| if set { flag } else { 0 };
     FfiCurveKey {
@@ -688,6 +688,60 @@ pub unsafe extern "C" fn acacia_curve_wrap_time(
             Err(status) => return status,
         };
         out_time.write(wrap_time(first, last, pre, post, time));
+        StatusCode::Ok
+    })
+}
+
+/// Write the curve of the loaded `FloatCurveAsset` `handle` stands for: its
+/// keys through `out_keys` as C ABI curve keys, their count to `out_count`
+/// and its interpolation and extrapolations to the sampling outputs. A null
+/// `out_keys` asks for the count; a `capacity` below it still writes the
+/// count and the modes, and answers `InvalidArgument`.
+///
+/// # Safety
+/// `out_keys` must be valid for `capacity` writable keys when non-null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_float_curve_asset_curve(
+    handle: u64,
+    out_keys: *mut FfiCurveKey,
+    capacity: u32,
+    out_count: Out<'_, u32>,
+    out_interpolation: Out<'_, u8>,
+    out_pre_extrapolation: Out<'_, u8>,
+    out_post_extrapolation: Out<'_, u8>,
+) -> StatusCode {
+    guard(|| {
+        for (null, name) in [
+            (out_count.is_null(), "out_count"),
+            (out_interpolation.is_null(), "out_interpolation"),
+            (out_pre_extrapolation.is_null(), "out_pre_extrapolation"),
+            (out_post_extrapolation.is_null(), "out_post_extrapolation"),
+        ] {
+            if null {
+                return report(name, ArgError::Null { len: None });
+            }
+        }
+        // SAFETY: the caller supplies `capacity` writable keys when non-null; null asks for the count.
+        let out = match unsafe { query_out_slice::<FfiCurveKey>(out_keys, capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_keys", err),
+        };
+        let Some(asset) = loaded_asset::<FloatCurve>(handle) else {
+            set_last_error("handle is not a loaded FloatCurveAsset");
+            return StatusCode::InvalidArgument;
+        };
+        let curve = asset.curve();
+        // A `FloatCurve` holds at most `MAX_CURVE_KEYS` keys, which fits a `u32`.
+        out_count.write(curve.len() as u32);
+        out_interpolation.write(curve.interpolation as u8);
+        out_pre_extrapolation.write(curve.pre_extrapolation as u8);
+        out_post_extrapolation.write(curve.post_extrapolation as u8);
+        if out.len() < curve.len() {
+            set_last_error("InsufficientCapacity: insufficient float curve key capacity");
+            return StatusCode::InvalidArgument;
+        }
+        write_iter(out, curve.keyframes().map(|key| scalar_key_to_ffi(&key)));
         StatusCode::Ok
     })
 }

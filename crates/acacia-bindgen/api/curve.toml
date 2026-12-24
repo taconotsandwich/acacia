@@ -168,3 +168,17 @@ params = [
     { name = "out_alpha", type = "*mut f32" },
 ]
 doc = "Binary-search a sorted timestamp slice for the segment containing time."
+
+[[functions]]
+name = "acacia_float_curve_asset_curve"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_keys", type = "*mut FfiCurveKey" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+    { name = "out_interpolation", type = "*mut u8", web_single_value = true },
+    { name = "out_pre_extrapolation", type = "*mut u8", web_single_value = true },
+    { name = "out_post_extrapolation", type = "*mut u8", web_single_value = true },
+]
+doc = "Copy a loaded FloatCurveAsset's curve keys and write their count, interpolation and extrapolations."

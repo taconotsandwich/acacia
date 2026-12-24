@@ -5,16 +5,6 @@ namespace Acacia.Engine;
 
 internal static unsafe class ZoneInterop
 {
-    internal delegate StatusCode ZoneFalloffGetCall(
-        Entity entity,
-        nint outKeys,
-        uint capacity,
-        nint outCount,
-        nint outInterpolation,
-        nint outPreExtrapolation,
-        nint outPostExtrapolation
-    );
-
     internal delegate StatusCode ZoneFalloffSetCall(
         Entity entity,
         nint keys,
@@ -80,31 +70,18 @@ internal static unsafe class ZoneInterop
         }
     }
 
-    internal static Curve<float>? ReadFalloff(Entity entity, ZoneFalloffGetCall getter, string failureMessage)
+    /// <summary>
+    /// The falloff curve of a zone, normalized over [0, 1], or null for a zone
+    /// that has none and fades linearly.
+    /// </summary>
+    internal static Curve<float>? ReadFalloff(
+        Entity entity,
+        Curve<float>.ScalarGetCall<Entity> getter,
+        string failureMessage
+    )
     {
-        uint count = 0;
-        byte interpolation = 0;
-        byte pre = 0;
-        byte post = 0;
-        StatusCode status = getter(entity, 0, 0, (nint)(&count), (nint)(&interpolation), (nint)(&pre), (nint)(&post));
-        if (status != StatusCode.Ok && !(status == StatusCode.InvalidArgument && count > 0))
-            Check(status, failureMessage);
-        if (count == 0)
-            return null;
-        var keys = new FfiCurveKey[checked((int)count)];
-        fixed (FfiCurveKey* ptr = keys)
-        {
-            Check(
-                getter(entity, (nint)ptr, count, (nint)(&count), (nint)(&interpolation), (nint)(&pre), (nint)(&post)),
-                failureMessage
-            );
-        }
-        return Curve<float>.ReadScalarNative(
-            keys,
-            (CurveInterpolation)interpolation,
-            (CurveExtrapolation)pre,
-            (CurveExtrapolation)post
-        );
+        Curve<float> falloff = Curve<float>.ReadScalarNative(entity, getter, normalized: true, failureMessage);
+        return falloff.IsEmpty ? null : falloff;
     }
 
     internal static void WriteFalloff(

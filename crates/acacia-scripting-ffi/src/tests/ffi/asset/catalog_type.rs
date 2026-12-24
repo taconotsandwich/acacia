@@ -5,6 +5,7 @@ use crate::ffi::asset::catalog::{catalog_type_matches_request, is_known_requeste
 #[test]
 fn core_request_names_are_known_and_unknown_or_rust_type_names_never_match() {
     for name in [
+        "acacia.curve.floatcurve",
         "acacia.loader.bytes",
         "acacia.loader.text",
         "acacia.node.nodeasset",
@@ -85,6 +86,7 @@ fn material_request_without_registration_matches_nothing() {
 /// Core asset types pin their request ids to their `Asset::TYPE_NAME` const.
 #[test]
 fn every_request_id_is_the_id_its_rust_type_declares() {
+    assert_requestable::<acacia_curve::FloatCurve>();
     assert_requestable::<acacia_loader::Bytes>();
     assert_requestable::<acacia_loader::Text>();
     assert_requestable::<acacia_node::NodeAsset>();

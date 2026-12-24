@@ -4169,6 +4169,7 @@ acacia_status_code acacia_curve_sample_derivative(const acacia_ffi_curve_key* ke
 acacia_status_code acacia_curve_wrap_time(float first, float last, uint8_t pre_extrapolation, uint8_t post_extrapolation, float time, float* out_time);
 acacia_status_code acacia_curve_step_index(const float* times, uint32_t count, float time, uint32_t* out_index);
 acacia_status_code acacia_curve_find_segment(const float* times, uint32_t count, float time, uint32_t* out_lower, float* out_alpha);
+acacia_status_code acacia_float_curve_asset_curve(uint64_t handle, acacia_ffi_curve_key* out_keys, uint32_t capacity, uint32_t* out_count, uint8_t* out_interpolation, uint8_t* out_pre_extrapolation, uint8_t* out_post_extrapolation);
 acacia_status_code acacia_data_register_type(uint64_t type_id, const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_data_load(const uint8_t* asset_id_ptr, int32_t asset_id_len, const uint8_t* payload_ptr, int32_t payload_len);
 acacia_status_code acacia_data_load_ref(const uint8_t* asset_id_ptr);

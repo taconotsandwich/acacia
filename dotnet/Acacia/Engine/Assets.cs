@@ -1,3 +1,4 @@
+using Acacia.Engine.Curves;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Video;
@@ -36,6 +37,9 @@ public static partial class Assets
         RegisterLoader(new NodeAssetLoader());
         RegisterCatalogType<NodeAsset>("acacia.node.nodeasset");
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
+        RegisterAssetServerAsset<FloatCurveAsset>("acacia.curve.floatcurve", static (id, handle) =>
+            new FloatCurveAsset(id, handle)
+        );
         RegisterAssetServerAsset<ZoneProfileAsset>(ZoneProfileAsset.TypeName, static (id, handle) =>
             new ZoneProfileAsset(id, handle)
         );
