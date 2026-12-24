@@ -98,7 +98,7 @@ fn an_import_that_is_cancelled_before_it_starts_ends_cancelled() {
 
 /// A C# importer for `.wiring` sources, editor-only as every project's
 /// importers are.
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "test"))]
 const WIRING_IMPORTER: &str = r#"#if ACACIA_EDITOR
 using System.IO;
 using Acacia.Editor.Assets;
@@ -112,28 +112,8 @@ public sealed class WiringImporter : AssetImporter
 #endif
 "#;
 
-/// Put the fixture import worker where an import in this process looks for
-/// the worker it starts: beside the running executable. A worker hashes its
-/// own executable as it starts, so one already in place is left there.
-#[cfg(feature = "scripting")]
-fn stage_import_worker() {
-    static STAGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _staging = STAGING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let source = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
-    let destination = acacia_paths::install::InstallLayout::current()
-        .expect("locate the acacia-cli test executable")
-        .tool(acacia_paths::install::Tool::ImportWorker);
-    if std::fs::read(&destination).is_ok_and(|staged| std::fs::read(&source).is_ok_and(|wanted| wanted == staged)) {
-        return;
-    }
-    let staging = destination.with_extension("staging");
-    std::fs::copy(&source, &staging).unwrap();
-    std::fs::rename(&staging, &destination).unwrap();
-}
-
 /// A project of C# scripts whose entry project holds `script` as `file`.
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "test"))]
 fn csharp_project(name: &str, file: &str, script: &str) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -150,7 +130,7 @@ fn csharp_project(name: &str, file: &str, script: &str) -> tempfile::TempDir {
 }
 
 /// Every folder under `root` named `name`.
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "test"))]
 fn folders_named(root: &Path, name: &str) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut pending = vec![root.to_path_buf()];
@@ -168,10 +148,10 @@ fn folders_named(root: &Path, name: &str) -> Vec<PathBuf> {
     found
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "test"))]
 #[test]
 fn an_import_with_no_editor_open_runs_the_projects_csharp_importer() {
-    stage_import_worker();
+    acacia_test_runner::stage_import_worker();
     let project = csharp_project("csharp-importer", "WiringImporter.cs", WIRING_IMPORTER);
     std::fs::write(project.path().join("assets/table.wiring"), "table input").unwrap();
     let id = acacia_core::AssetId::new();
@@ -212,10 +192,10 @@ importer_id = "fixture.wiring"
     );
 }
 
-#[cfg(feature = "scripting")]
+#[cfg(all(feature = "scripting", feature = "test"))]
 #[test]
 fn an_import_whose_assets_bind_no_csharp_importer_compiles_no_scripts() {
-    stage_import_worker();
+    acacia_test_runner::stage_import_worker();
     let project = csharp_project("plain-scripts", "Mover.cs", "public sealed class Mover { }\n");
 
     let reply = call(project.path(), json!({})).unwrap();
