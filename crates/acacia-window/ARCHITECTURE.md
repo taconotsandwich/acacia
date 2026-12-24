@@ -34,7 +34,7 @@ Package: `acacia-window`. Zone: runtime.
 | `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus (`WindowContextMenuError`) and the actions they activate |
 | `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`, `WindowFileDialogError`) |
 | `close`, `preparation` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows |
-| `coordinates`, `logical_sizes` | `WindowState::point_to`, a point from one window into another; `LogicalSizes`, the minimum and opening size a tool names in logical pixels, which `keep_logical_sizes` holds each tracked window to at its own scale factor |
+| `coordinates`, `logical_sizes` | `WindowState::point_to`, a point from one window into another; `LogicalSizes`, the minimum and opening size a tool names in logical pixels, which `keep_logical_sizes` holds each tracked window to at its own scale factor; the opening size is owed until the window has it or is resized, since a window manager that maximizes late ignores a size asked for before |
 | `player` | The window a project's `PlayerSettings` describe: `player_window_descriptor`; `apply_player_settings`, which every host calls once the settings are loaded, so a game reads the same window whether or not one opens for it; `reset_player_cursor`; `record_primary_pointer` |
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |

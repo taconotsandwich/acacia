@@ -21,6 +21,13 @@ pub struct LogicalSizes {
     /// factor is known, and maximized. A size that goes past this one on
     /// either side is the platform's choice, such as half the screen, and
     /// stays.
+    ///
+    /// The window is owed this size until it has it, or until anyone resizes
+    /// it, because a request can be lost: a platform may report a window
+    /// maximized only some frames after it was asked to maximize it, and
+    /// ignore a size asked for in between. So the window is asked at once,
+    /// and again each time it is restored. One the platform never maximizes
+    /// takes the size right away.
     pub opening: Option<[u32; 2]>,
 }
 
@@ -40,6 +47,9 @@ struct Kept {
     sizes: LogicalSizes,
     /// The window's scale factor when its minimum size was last set.
     min_scale: Option<f64>,
+    /// The size and scale factor the window had when its opening size was
+    /// last asked for, if it has stayed restored since.
+    asked_at: Option<([u32; 2], f64)>,
 }
 
 impl Kept {
@@ -51,15 +61,29 @@ impl Kept {
         (last != Some(scale)).then(|| physical_size(self.sizes.min, scale))
     }
 
-    /// The opening size to ask for in physical pixels, once `window` is
-    /// restored and when it is smaller.
-    fn take_opening(&mut self, window: &WindowState) -> Option<[u32; 2]> {
+    /// The opening size to ask for in physical pixels, when `window` is
+    /// restored, smaller, and was not asked as it stands. The size is owed no
+    /// more once the window is not smaller, or changed its size at the same
+    /// scale after it was asked: that is the platform's answer or the user's
+    /// own choice.
+    fn due_opening(&mut self, window: &WindowState) -> Option<[u32; 2]> {
+        let opening = self.sizes.opening?;
         let restored = !window.maximized && !window.minimized && matches!(window.fullscreen, WindowMode::Windowed);
-        let size = self.sizes.opening.take_if(|_| restored)?;
-        let [width, height] = physical_size(size, window.scale_factor);
-        let smaller =
-            window.width <= width && window.height <= height && [window.width, window.height] != [width, height];
-        smaller.then_some([width, height])
+        if !restored {
+            self.asked_at = None;
+            return None;
+        }
+        let size = [window.width, window.height];
+        let scale = window.scale_factor;
+        let [width, height] = physical_size(opening, scale);
+        let smaller = size[0] <= width && size[1] <= height && size != [width, height];
+        let resized = self.asked_at.is_some_and(|(asked, at)| at == scale && asked != size);
+        if !smaller || resized {
+            self.sizes.opening = None;
+            return None;
+        }
+        let asked = self.asked_at.replace((size, scale));
+        (asked != Some((size, scale))).then_some([width, height])
     }
 }
 
@@ -74,7 +98,11 @@ pub fn track_logical_sizes(world: &mut World, id: WindowId, sizes: LogicalSizes)
     if world.get_resource::<WindowSizes>().is_none() {
         world.insert_resource(WindowSizes::default());
     }
-    let kept = Kept { sizes, min_scale: None };
+    let kept = Kept {
+        sizes,
+        min_scale: None,
+        asked_at: None,
+    };
     world.resource_mut::<WindowSizes>().0.insert(id, kept);
 }
 
@@ -85,8 +113,9 @@ pub fn physical_size(logical: [u32; 2], scale_factor: f64) -> [u32; 2] {
 
 /// Set each tracked window's minimum size again whenever its scale factor
 /// changes, a move to another monitor included, and ask for its opening size
-/// once. A window that is gone is forgotten. A tool that names logical sizes
-/// runs it in `LateUpdate`, after the systems that open its windows.
+/// while it is owed. A window that is gone is forgotten. A tool that names
+/// logical sizes runs it in `LateUpdate`, after the systems that open its
+/// windows.
 pub fn keep_logical_sizes(world: &mut World) {
     world.resource_scope::<WindowSizes, _>(|world, tracked| {
         if world.get_resource::<Windows>().is_none() {
@@ -96,7 +125,7 @@ pub fn keep_logical_sizes(world: &mut World) {
             let due = world
                 .resource::<Windows>()
                 .get(id)
-                .map(|window| (kept.take_min(window), kept.take_opening(window)));
+                .map(|window| (kept.take_min(window), kept.due_opening(window)));
             let Some((min, opening)) = due else {
                 return false;
             };

@@ -159,6 +159,114 @@ fn an_opening_size_is_asked_for_only_by_a_smaller_window() {
     assert_eq!(asked_by([2880, 900]), nothing);
 }
 
+/// A tool's main window created at `opening` in physical pixels, on a monitor
+/// at scale 2, before the platform says anything of it.
+fn world_with_created_window(min: [u32; 2], opening: [u32; 2]) -> World {
+    let mut world = world_with_main_window(WindowState {
+        width: opening[0],
+        height: opening[1],
+        scale_factor: 2.0,
+        ..WindowState::default()
+    });
+    let sizes = LogicalSizes {
+        min,
+        opening: Some(opening),
+    };
+    track_logical_sizes(&mut world, PRIMARY_WINDOW_ID, sizes);
+    world
+}
+
+/// A frame after the platform reported the main window at `size`.
+fn report(world: &mut World, maximized: bool, size: [u32; 2]) {
+    let resize = |window: &mut WindowState| {
+        [window.width, window.height] = size;
+        window.maximized = maximized;
+    };
+    resize(world.resource_mut::<Windows>().primary_mut().unwrap());
+    keep_logical_sizes(world);
+}
+
+/// Every size the main window was asked to take so far.
+fn asked_sizes(world: &World) -> Vec<[u32; 2]> {
+    let commands = world.resource::<WindowCommands>();
+    let sizes = commands.queue.iter().filter_map(|command| match command {
+        WindowCommand::SetSize { width, height, .. } => Some([*width, *height]),
+        _ => None,
+    });
+    sizes.collect()
+}
+
+const SCREEN: [u32; 2] = [3840, 2100];
+
+/// X11: maximizing is a request to the window manager, and the state says no
+/// until the window manager answers with a resize.
+#[test]
+fn a_window_maximized_late_takes_its_opening_size_when_first_restored() {
+    // The editor's sizes and the launcher's.
+    for (min, opening) in [([1100, 720], [1100, 720]), ([960, 600], [1120, 720])] {
+        let physical = opening.map(|side| side * 2);
+        let mut world = world_with_created_window(min, opening);
+
+        for _ in 0..3 {
+            keep_logical_sizes(&mut world);
+        }
+        // The answer comes, and the size asked for meanwhile was ignored.
+        report(&mut world, true, SCREEN);
+        report(&mut world, true, SCREEN);
+        assert_eq!(asked_sizes(&world), [physical]);
+
+        report(&mut world, false, opening);
+        report(&mut world, false, opening);
+        assert_eq!(asked_sizes(&world), [physical, physical]);
+
+        report(&mut world, false, physical);
+        report(&mut world, true, SCREEN);
+        report(&mut world, false, opening);
+        assert_eq!(asked_sizes(&world), [physical, physical], "it had its opening size");
+    }
+}
+
+#[test]
+fn a_window_the_platform_never_maximizes_takes_its_opening_size_at_once() {
+    let mut world = world_with_created_window([960, 600], [1120, 720]);
+
+    keep_logical_sizes(&mut world);
+    assert_eq!(asked_sizes(&world), [[2240, 1440]]);
+
+    report(&mut world, false, [2240, 1440]);
+    report(&mut world, false, [2000, 1300]);
+    report(&mut world, true, SCREEN);
+    report(&mut world, false, [2000, 1300]);
+    assert_eq!(asked_sizes(&world), [[2240, 1440]], "it had its opening size");
+}
+
+#[test]
+fn a_window_whose_size_request_is_ignored_is_asked_once_until_the_user_resizes_it() {
+    let mut world = world_with_created_window([960, 600], [1120, 720]);
+
+    for _ in 0..5 {
+        keep_logical_sizes(&mut world);
+    }
+    assert_eq!(asked_sizes(&world), [[2240, 1440]]);
+
+    report(&mut world, false, [2000, 1300]);
+    report(&mut world, true, SCREEN);
+    report(&mut world, false, [2000, 1300]);
+    assert_eq!(asked_sizes(&world), [[2240, 1440]], "the user chose another size");
+}
+
+#[test]
+fn an_opening_size_still_owed_is_asked_for_at_the_scale_the_window_moves_to() {
+    let mut world = world_with_created_window([960, 600], [1120, 720]);
+    keep_logical_sizes(&mut world);
+
+    // The platform keeps the window's logical size on the other monitor.
+    world.resource_mut::<Windows>().primary_mut().unwrap().scale_factor = 1.5;
+    report(&mut world, false, [840, 540]);
+
+    assert_eq!(asked_sizes(&world), [[2240, 1440], [1680, 1080]]);
+}
+
 #[test]
 fn a_window_that_is_gone_is_forgotten() {
     let mut world = world_with_main_window(WindowState::default());

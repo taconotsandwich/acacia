@@ -80,6 +80,33 @@ fn the_launcher_keeps_room_for_both_panes_and_opens_at_its_default_size() {
     );
 }
 
+/// X11: the window manager answers the maximize some frames after the
+/// launcher asked, and ignores the size asked for meanwhile.
+#[test]
+fn the_launcher_maximized_late_opens_at_its_default_size_when_first_restored() {
+    let mut app = app_with_main_window(2.0, false);
+    let report = |app: &mut App, maximized, size: [u32; 2]| {
+        frame(app, |window| {
+            window.maximized = maximized;
+            [window.width, window.height] = size;
+        });
+    };
+
+    frame(&mut app, |_| {});
+    frame(&mut app, |_| {});
+    report(&mut app, true, [3840, 2100]);
+    // The size it was created at, raised to its minimum.
+    report(&mut app, false, [1920, 1200]);
+    report(&mut app, false, [2240, 1440]);
+    report(&mut app, true, [3840, 2100]);
+    report(&mut app, false, [1920, 1200]);
+
+    assert_eq!(
+        app.world.resource::<WindowCommands>().queue,
+        [min_size([1920, 1200]), set_size([2240, 1440]), set_size([2240, 1440])]
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn second_launcher_requests_exit_and_focuses_the_first() {
