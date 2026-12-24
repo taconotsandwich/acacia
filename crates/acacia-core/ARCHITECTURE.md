@@ -140,8 +140,8 @@ into `Started` and `Ended` events.
   and `src/tests/noise.rs` replay `testdata/mathematics/random.tsv` and `noise.tsv`, which the C#
   `RandomTests` and `NoiseTests` replay too.
   `tests/integration/main.rs` holds the fresh-id tests; the sequence and seed tests compile only without `std`.
-- `breadth.acacia-core` runs the default build; `breadth.acacia-core.fresh-ids`
-  runs the integration tests with `--no-default-features`.
+- `breadth.acacia-core` runs the default build; with `--no-default-features`,
+  `breadth.acacia-core.fresh-ids` runs the integration tests and `fast.acacia-core.no-std-lib` the unit tests.
 - Named steps run single `playback` tests by name: `animation.playback.retained-results.core`, `animation.identity.stale-completion.passed-over`, `animation.identity.invalidated-handle.foreign`, and `animation.inspection.{playback,history}.*`; renaming breaks them.
 
 ## Entry points
