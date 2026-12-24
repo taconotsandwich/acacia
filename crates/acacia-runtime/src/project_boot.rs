@@ -375,7 +375,7 @@ pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8
 }
 
 /// Pack `launch` into the `runtime.bin` a test wrote to `data_dir`.
-#[cfg(test)]
+#[cfg(all(test, any(feature = "scripting-rs", not(feature = "native-plugin-embedded"))))]
 pub(crate) fn pack_launch_values(data_dir: &std::path::Path, launch: &[(&str, &str)]) {
     let path = data_dir.join("runtime.bin");
     let mut manifest = acacia_loader::binary_manifest::from_bytes(&std::fs::read(&path).unwrap()).unwrap();
