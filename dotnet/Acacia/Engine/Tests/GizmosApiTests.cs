@@ -5,6 +5,7 @@ using System.Numerics;
 using System.Text;
 using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
 using Xunit;
 
@@ -23,7 +24,7 @@ public class GizmosApiTests
 
             Gizmos2D.Line(new Vector2(1f, 2f), new Vector2(3f, 4f), Color.Red);
             Gizmos2D.PolygonFilled(tri, Color.Green);
-            Gizmos2D.Icon(new Vector2(5f, 6f), new AssetId(iconGuid), 24f, Color.White);
+            Gizmos2D.Icon(new Vector2(5f, 6f), AssetRef<TextureAsset>.From(new AssetId(iconGuid)), 24f, Color.White);
             Gizmos2D.Label(new Vector2(7f, 8f), "hello", Color.Blue, 18f);
 
             byte[] bytes = Gizmos2D.CaptureAndResetForTests();
@@ -46,9 +47,12 @@ public class GizmosApiTests
             Assert.Equal(1, bytes[offset++]);
             offset += 16;
 
-            // 0x50 Icon: pos(12) + uuidBigEndian(16) + sizePx(4) + color(16)
+            // 0x50 Icon: pos(12) + kind(1) + handle(8) + uuidBigEndian(16) + sizePx(4) + color(16)
             Assert.Equal(0x50, bytes[offset++]);
             offset += 12;
+            Assert.Equal((byte)TextureKind.Asset, bytes[offset++]);
+            Assert.Equal(0ul, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(offset, 8)));
+            offset += 8;
             Span<byte> expectedUuid = stackalloc byte[16];
             UuidConvert.ToBigEndian(iconGuid, expectedUuid);
             Assert.True(expectedUuid.SequenceEqual(bytes.AsSpan(offset, 16)));
@@ -71,6 +75,61 @@ public class GizmosApiTests
         finally
         {
             Gizmos2D.ResetForTests();
+        }
+    }
+
+    [Fact]
+    public void Icon_WritesEveryTextureKindAndRecordsNothingForAnEmptyTexture()
+    {
+        Gizmos3D.ResetForTests();
+        try
+        {
+            var targetGuid = new Guid("0b6f1a52-3c1d-4f7e-9a40-6d2e8c5b7a11");
+            Gizmos3D.Icon(Vector3.Zero, TextureRef.Empty, 16f, Color.White);
+            Assert.Equal(8, Gizmos3D.CaptureAndResetForTests().Length);
+
+            Gizmos3D.Icon(Vector3.One, RuntimeTexture.WrapBorrowed(0x0000_0003_0000_0001), 16f, Color.White);
+            Gizmos3D.Icon(Vector3.One, RenderTexture.WrapBorrowed(0x0000_0004_0000_0002), 16f, Color.White);
+            Gizmos3D.Icon(Vector3.One, AssetRef<RenderTextureAsset>.From(new AssetId(targetGuid)), 16f, Color.White);
+            byte[] bytes = Gizmos3D.CaptureAndResetForTests();
+            AssertHeader(bytes, expectedIs2D: false);
+
+            byte[] targetUuid = new byte[16];
+            UuidConvert.ToBigEndian(targetGuid, targetUuid);
+            byte[] noUuid = new byte[16];
+            int offset = 8;
+            foreach (
+                (TextureKind kind, ulong handle) in new[]
+                {
+                    (TextureKind.Runtime, 0x0000_0003_0000_0001ul),
+                    (TextureKind.Render, 0x0000_0004_0000_0002ul),
+                    (TextureKind.RenderAsset, 0ul),
+                }
+            )
+            {
+                Assert.Equal(0x50, bytes[offset++]);
+                offset += 12;
+                Assert.Equal((byte)kind, bytes[offset++]);
+                Assert.Equal(handle, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(offset, 8)));
+                offset += 8;
+                byte[] expectedUuid = kind == TextureKind.RenderAsset ? targetUuid : noUuid;
+                Assert.True(expectedUuid.AsSpan().SequenceEqual(bytes.AsSpan(offset, 16)));
+                offset += 16;
+                Assert.Equal(16f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset, 4)));
+                offset += 4 + 16;
+            }
+            Assert.Equal(bytes.Length, offset);
+
+            var retained = new RetainedGizmo2D();
+            retained.Icon(Vector2.Zero, TextureRef.Empty, 16f, Color.White);
+            Assert.True(retained.IsEmpty);
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                Gizmos3D.Icon(Vector3.Zero, TextureRef.Empty, 0f, Color.White)
+            );
+        }
+        finally
+        {
+            Gizmos3D.ResetForTests();
         }
     }
 

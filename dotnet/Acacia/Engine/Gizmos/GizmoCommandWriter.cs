@@ -3,7 +3,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Gizmos;
 
@@ -745,15 +745,24 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WriteIcon(Vector3 position, AssetId assetId, float sizePx, Color tint)
+    /// <summary>
+    /// Encodes an icon of <paramref name="texture"/> as its C ABI fields: kind byte, handle and
+    /// big-endian asset id. An empty texture records nothing.
+    /// </summary>
+    internal unsafe void WriteIcon(Vector3 position, TextureRef texture, float sizePx, Color tint)
     {
         RequireFinite(position, nameof(position));
         RuntimeReferenceGuards.RequirePositive(sizePx, nameof(sizePx));
         RequireValidColor(tint, nameof(tint));
+        if (texture.IsEmpty)
+            return;
+        FfiTextureRef wire = texture.ToFfi();
         WriteByte((byte)GizmoOpcode.Icon);
         WriteVec3(position);
+        WriteByte(wire.Kind);
+        WriteUInt64(wire.Handle);
         EnsureCapacity(16);
-        UuidConvert.ToBigEndian(assetId.Value, _buffer.AsSpan(_length, 16));
+        new ReadOnlySpan<byte>(wire.AssetId, 16).CopyTo(_buffer.AsSpan(_length, 16));
         _length += 16;
         WriteSingle(sizePx);
         WriteColor(tint);
@@ -844,6 +853,13 @@ internal sealed partial class GizmoCommandWriter
         EnsureCapacity(4);
         BinaryPrimitives.WriteUInt32LittleEndian(_buffer.AsSpan(_length, 4), v);
         _length += 4;
+    }
+
+    private void WriteUInt64(ulong v)
+    {
+        EnsureCapacity(8);
+        BinaryPrimitives.WriteUInt64LittleEndian(_buffer.AsSpan(_length, 8), v);
+        _length += 8;
     }
 
     private void WriteSingle(float v)

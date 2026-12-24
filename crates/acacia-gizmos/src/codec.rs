@@ -1,4 +1,5 @@
-use acacia_core::{AssetId, Color, NodePose3D};
+use acacia_core::engine::{TextureRefWireError, asset_id_as_bytes, texture_ref_to_wire};
+use acacia_core::{Color, NodePose3D, TextureRef};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::style::GizmoStyle;
@@ -152,6 +153,8 @@ pub enum GizmoCodecError {
     NonFiniteFloat,
     #[error("gizmo label contains invalid UTF-8")]
     InvalidUtf8,
+    #[error("invalid gizmo icon texture: {0}")]
+    InvalidTexture(TextureRefWireError),
     #[error("gizmo element count {0} exceeds maximum {max}", max = MAX_COMMAND_ELEMENTS)]
     CountOverflow(usize),
     #[error("gizmo style/matrix stack exceeded maximum depth {max}", max = MAX_STACK_DEPTH)]
@@ -329,11 +332,15 @@ impl GizmoCommandEncoder {
         self.buf.extend_from_slice(bytes);
     }
 
-    pub fn icon(&mut self, position: Vec3, asset_id: AssetId, size_px: f32, tint: Color) {
+    /// Encode an icon of `texture`: its wire kind byte, its handle bits and its
+    /// asset id bytes, as `texture_ref_to_wire` gives them.
+    pub fn icon(&mut self, position: Vec3, texture: TextureRef, size_px: f32, tint: Color) {
         self.push_op(GizmoOpcode::Icon);
         self.push_vec3(position);
-        self.buf
-            .extend_from_slice(acacia_core::engine::asset_id_as_bytes(&asset_id));
+        let (kind, handle, asset_id) = texture_ref_to_wire(texture);
+        self.push_u8(kind);
+        self.push_u64(handle);
+        self.buf.extend_from_slice(asset_id_as_bytes(&asset_id));
         self.push_f32(size_px);
         self.push_color(tint);
     }
@@ -351,6 +358,10 @@ impl GizmoCommandEncoder {
     }
 
     fn push_u32(&mut self, v: u32) {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+    }
+
+    fn push_u64(&mut self, v: u64) {
         self.buf.extend_from_slice(&v.to_le_bytes());
     }
 

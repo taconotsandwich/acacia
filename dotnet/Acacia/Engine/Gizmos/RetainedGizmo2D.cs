@@ -2,6 +2,7 @@
 
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Gizmos;
 
@@ -57,8 +58,9 @@ public sealed class RetainedGizmo2D
     public void Marker(Vector2 position, float sizePx, GizmoMarkerShape shape, Color color) =>
         _writer.WriteMarker2D(position, sizePx, shape, color);
 
-    public void Icon(Vector2 position, AssetId assetId, float sizePx, Color tint) =>
-        _writer.WriteIcon(new Vector3(position, 0f), assetId, sizePx, tint);
+    /// <summary>Record an icon billboard of <paramref name="texture"/>; an empty texture records nothing.</summary>
+    public void Icon(Vector2 position, TextureRef texture, float sizePx, Color tint) =>
+        _writer.WriteIcon(new Vector3(position, 0f), texture, sizePx, tint);
 
     public void Label(Vector2 position, string text, Color color, float fontSizePx = 12f) =>
         _writer.WriteLabel(new Vector3(position, 0f), text, fontSizePx, color);

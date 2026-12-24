@@ -1,7 +1,7 @@
 use core::f32::consts::TAU;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color, NodePose2D, Rect};
+use acacia_core::{Color, NodePose2D, Rect, TextureRef};
 use acacia_ecs::Resource;
 use glam::{Affine2, Vec2, Vec3};
 
@@ -283,9 +283,9 @@ impl Gizmos2D {
         self.emit_target(|ctx| draw2d_primitive::axes(ctx, pose.position, pose.rotation, size));
     }
 
-    /// Record a deferred world-space 2D icon billboard.
-    pub fn icon(&mut self, position: Vec2, asset_id: AssetId, size_px: f32, tint: Color) {
-        self.emit_target(|ctx| tessellate::push_icon(ctx, position.extend(0.0), asset_id, size_px, tint));
+    /// Record a deferred world-space 2D icon billboard of `texture`; a nil texture records nothing.
+    pub fn icon(&mut self, position: Vec2, texture: TextureRef, size_px: f32, tint: Color) {
+        self.emit_target(|ctx| tessellate::push_icon(ctx, position.extend(0.0), texture, size_px, tint));
     }
 
     /// Record a deferred world-space 2D label with an explicit pixel font size.

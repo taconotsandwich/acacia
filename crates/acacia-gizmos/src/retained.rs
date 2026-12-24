@@ -1,5 +1,5 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color, NodePose2D, NodePose3D};
+use acacia_core::{Color, NodePose2D, NodePose3D, TextureRef};
 use acacia_ecs::Component;
 use glam::{Affine2, Mat4, Vec2, Vec3};
 
@@ -175,10 +175,11 @@ impl RetainedGizmo2D {
         tessellate::push_marker(&mut ctx, position.extend(0.0), size_px, shape, color);
     }
 
-    /// Record a deferred world-space 2D icon billboard into this retained gizmo.
-    pub fn icon(&mut self, position: Vec2, asset_id: AssetId, size_px: f32, tint: Color) {
+    /// Record a deferred world-space 2D icon billboard of `texture` into this retained gizmo; a nil
+    /// texture records nothing.
+    pub fn icon(&mut self, position: Vec2, texture: TextureRef, size_px: f32, tint: Color) {
         let mut ctx = self.target();
-        tessellate::push_icon(&mut ctx, position.extend(0.0), asset_id, size_px, tint);
+        tessellate::push_icon(&mut ctx, position.extend(0.0), texture, size_px, tint);
     }
 
     /// Record a deferred world-space 2D label with an explicit pixel font size into this retained gizmo.
@@ -357,10 +358,11 @@ impl RetainedGizmo3D {
         tessellate::push_marker(&mut ctx, position, size_px, shape, color);
     }
 
-    /// Record a deferred world-space 3D icon billboard into this retained gizmo.
-    pub fn icon(&mut self, position: Vec3, asset_id: AssetId, size_px: f32, tint: Color) {
+    /// Record a deferred world-space 3D icon billboard of `texture` into this retained gizmo; a nil
+    /// texture records nothing.
+    pub fn icon(&mut self, position: Vec3, texture: TextureRef, size_px: f32, tint: Color) {
         let mut ctx = self.target();
-        tessellate::push_icon(&mut ctx, position, asset_id, size_px, tint);
+        tessellate::push_icon(&mut ctx, position, texture, size_px, tint);
     }
 
     /// Record a deferred world-space 3D label with an explicit pixel font size into this retained gizmo.
