@@ -133,6 +133,33 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
     emit_variant_inner(variant)
 }
 
+/// The number of `threadgroup` arguments in the signature of the kernel
+/// `symbol` that [`emit_variant`] wrote into `source`, which tests compare
+/// with the entry point's `threadgroup_memory_lengths`.
+///
+/// # Panics
+///
+/// When `source` declares no kernel `symbol`, or its signature does not end
+/// in `) {`.
+#[cfg(any(test, feature = "test-support"))]
+pub fn threadgroup_argument_count(source: &str, symbol: &str) -> usize {
+    source
+        .split_once(&format!("kernel void {symbol}("))
+        .expect("emitted compute entry point")
+        .1
+        .split_once(") {")
+        .expect("entry point signature")
+        .0
+        .lines()
+        .filter(|line| {
+            line.trim()
+                .trim_start_matches(',')
+                .trim_start()
+                .starts_with("threadgroup ")
+        })
+        .count()
+}
+
 fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), MetalEmitError> {
     let mut module = variant.module.clone();
     let symbol_prefix = format!("ac_{:016x}_", variant.entries[0].id.namespace());

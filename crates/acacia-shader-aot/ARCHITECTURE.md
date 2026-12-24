@@ -126,7 +126,8 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Features
 
 - `test-support`: makes `package` and `package::metal` public, so tests
-  can call `emit_variant`. `acacia-water-shader-aot` turns it on.
+  can call `emit_variant` and count a kernel's threadgroup arguments with
+  `threadgroup_argument_count`. `acacia-water-shader-aot` turns it on.
 
 ## Testing
 
