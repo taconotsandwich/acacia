@@ -13,8 +13,8 @@ use acacia_shader::Shader;
 use acacia_value::Value;
 
 use acacia_render::material::{
-    MaterialInstance, MaterialProperty, MaterialPropertyKind, MaterialPropertyValueError, MaterialShader,
-    material_binding_signature, material_property_key,
+    MaterialBindingLayout, MaterialInstance, MaterialProperty, MaterialPropertyKind, MaterialPropertyValueError,
+    MaterialShader, material_property_key,
 };
 
 /// Error validating, reading, or applying overrides on an [`AuthoredMaterialAsset`].
@@ -117,7 +117,7 @@ impl AuthoredMaterialAsset {
     }
 
     pub fn binding_signature(&self) -> u64 {
-        material_binding_signature(&self.shader.properties)
+        MaterialBindingLayout::from_shader(&self.shader).signature()
     }
 
     pub fn runtime_revision(&self) -> u64 {

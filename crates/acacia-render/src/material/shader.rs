@@ -8,19 +8,24 @@ use serde::{Deserialize, Serialize};
 use super::{MaterialPassTag, TextureSampler};
 
 pub const MATERIAL_SHADER_SCHEMA: u32 = 0;
-const PROJECT_MATERIAL_BINDING_DOMAIN: &[u8] = b"Acacia.ProjectMaterial\0";
 
+/// The key of the material property `name`: the xxh64 hash of its name.
 pub fn material_property_key(name: &str) -> u64 {
     xxhash_rust::xxh64::xxh64(name.as_bytes(), 0)
 }
 
-pub fn material_binding_signature(properties: &[MaterialProperty]) -> u64 {
+/// The binding signature of `properties` in order, hashed under `domain`:
+/// each property adds its kind, a colon, its name and a NUL.
+pub fn material_binding_signature<'a>(
+    domain: &[u8],
+    properties: impl IntoIterator<Item = (MaterialPropertyKind, &'a str)>,
+) -> u64 {
     let mut schema = xxhash_rust::xxh64::Xxh64::new(0);
-    schema.update(PROJECT_MATERIAL_BINDING_DOMAIN);
-    for property in properties {
-        schema.update(property.kind_name().as_bytes());
+    schema.update(domain);
+    for (kind, name) in properties {
+        schema.update(kind.as_str().as_bytes());
         schema.update(b":");
-        schema.update(property.name().as_bytes());
+        schema.update(name.as_bytes());
         schema.update(&[0]);
     }
     schema.digest()

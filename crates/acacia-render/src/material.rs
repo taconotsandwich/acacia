@@ -1,12 +1,14 @@
 //! Shared authored material assets, schemas, and asset loaders.
 
 mod instance;
+mod layout;
 mod loader;
 mod pass_tag;
 mod sampler;
 mod shader;
 
 pub use instance::{MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture};
+pub use layout::{MaterialBindingLayout, MaterialLayoutError, PROJECT_MATERIAL_BINDING_DOMAIN};
 pub use loader::{MaterialInstanceLoader, MaterialShaderLoader};
 pub use pass_tag::MaterialPassTag;
 #[cfg(any(feature = "authoring", test))]
