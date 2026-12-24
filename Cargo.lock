@@ -4171,7 +4171,6 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-storage",
- "serde_json",
  "tempfile",
  "thiserror 2.0.21",
 ]
