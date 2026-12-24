@@ -35,7 +35,7 @@ pub fn reach_first_frame(
         .ok_or(StartupWorkloadError::GpuUnavailable)?
         .with_pipeline_waiting(false);
     #[cfg(feature = "benchmarks")]
-    let adapter_identity = format!("{:?}", gpu.adapter_info());
+    let adapter_identity = acacia_gpu::test_helpers::GpuFacts::from_device(&gpu).evidence_line();
     let paths = acacia_paths::AcaciaPaths::from_root(state);
     let prepared = prepare_editor(project, true, None, &|_| {})
         .map_err(|error| StartupWorkloadError::PrepareEditor(Box::new(error)))?;

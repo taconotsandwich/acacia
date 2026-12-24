@@ -306,7 +306,10 @@ fn benchmark_suite(c: &mut Criterion) {
     let sample_seed = samples.workload_seed("sample-3d-minimal").unwrap();
     let sample_rotation = sample_seed as usize % BUFFER_SIZES.len();
     let gpu = gpu_or_exit();
-    acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
+    acacia_benchmark_support::record_context(
+        "gpu-adapter",
+        &acacia_gpu::test_helpers::GpuFacts::from_device(&gpu).evidence_line(),
+    );
     let frames = FrameFixture::new(&gpu, sample_seed);
     let mut frame_uploads = FrameUploadBatch::new();
     let mut unpooled_store = BufferStore::new();

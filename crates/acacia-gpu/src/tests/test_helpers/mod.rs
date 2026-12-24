@@ -43,6 +43,24 @@ fn adapter_parser_defaults_to_hardware_and_accepts_only_named_policies() {
 }
 
 #[test]
+fn an_adapters_facts_change_with_its_driver_and_not_with_the_memory_in_use() {
+    let gpu = backend::Fixture::with_resources().gpu;
+    let with = |used_bytes: u64, driver: &str| {
+        let mut adapter = gpu.adapter_info().clone();
+        adapter.driver = Some(driver.into());
+        adapter.memory_heaps = vec![acacia_rhi::MemoryHeapInfo {
+            index: 0,
+            properties: acacia_rhi::MemoryPropertyFlags::DEVICE_LOCAL,
+            budget_bytes: acacia_rhi::Fact::estimated(8192 - used_bytes),
+            used_bytes: acacia_rhi::Fact::estimated(used_bytes),
+        }];
+        GpuFacts::new(gpu.backend(), &adapter).evidence_line()
+    };
+    assert_eq!(with(100, "driver 1"), with(200, "driver 1"));
+    assert_ne!(with(100, "driver 1"), with(100, "driver 2"));
+}
+
+#[test]
 fn successful_probe_runs_in_optional_and_required_modes() {
     let result: Result<(), GpuProbeFailure> = Ok(());
     assert_eq!(

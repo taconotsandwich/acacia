@@ -32,18 +32,10 @@ fn count_frames(bencher: &mut Bencher<'_, Instructions>, gpu: &GpuDevice, scale:
 
 fn benchmark_suite(c: &mut Criterion<Instructions>) {
     let gpu = GpuDevice::new(None).expect("initialize benchmark GPU");
-    let info = gpu.adapter_info();
-    let adapter = format!(
-        "{:?}|{}|{:?}|{:?}|{:?}|{:?}|{:?}",
-        info.backend,
-        info.name,
-        info.vendor_id,
-        info.device_id,
-        info.driver,
-        info.physical_device_id,
-        info.device_class
+    acacia_benchmark_support::record_context(
+        "gpu-adapter",
+        &acacia_gpu::test_helpers::GpuFacts::from_device(&gpu).evidence_line(),
     );
-    acacia_benchmark_support::record_context("gpu-adapter", &adapter);
     let mut group = c.benchmark_group("particles-draw-prep");
     criterion_case!(group, "particles.draw-prep.billboard.indie", |b| {
         count_frames(b, &gpu, scene::PARTICLES_INDIE, false);

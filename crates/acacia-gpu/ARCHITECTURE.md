@@ -34,7 +34,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `compute_shader`, `compute_buffer`, `dropped_handles` | With `compute`: `ComputeShaderRegistry` (parameter writes, `check_kernel`, `load_package` and its halves `create_compute_shader_module` and `register_loaded_package`), `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), and the `DroppedHandles` list of each; `compute_shader::dispatch` holds `ComputeDispatchQueue` of `PendingDispatch`es sized by `ComputeDispatchSize` (`groups` checks fixed counts; or indirect), `check_indirect_arguments`, `execute_compute_dispatches`, and `record_compute_dispatch_into_pass` for `RenderGraph` compute passes |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`) and RHI/u8/depth/storage format conversions |
-| `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, exit teardown |
+| `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, `GpuFacts` (the adapter identity tests and benchmarks record), exit teardown |
 
 ## Key types
 

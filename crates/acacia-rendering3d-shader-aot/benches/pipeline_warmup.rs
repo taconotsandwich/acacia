@@ -23,7 +23,10 @@ fn prepared_gpu() -> (GpuDevice, Arc<ShaderLibrary>) {
     let gpu = GpuDevice::new_with_config(&acacia_gpu_test_support::gpu_test_graphics_config())
         .expect("initialize benchmark GPU");
     let shaders = setup::load(&directory, &gpu).expect("load prepared shader library");
-    acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
+    acacia_benchmark_support::record_context(
+        "gpu-adapter",
+        &acacia_gpu::test_helpers::GpuFacts::from_device(&gpu).evidence_line(),
+    );
     (gpu, shaders)
 }
 

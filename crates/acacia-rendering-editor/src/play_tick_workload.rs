@@ -440,7 +440,7 @@ impl PlayTickWorkload {
 
     #[cfg(feature = "benchmarks")]
     pub fn adapter_identity(&self) -> String {
-        format!("{:?}", self.gpu.adapter_info())
+        acacia_gpu::test_helpers::GpuFacts::from_device(&self.gpu).evidence_line()
     }
 
     pub fn idle_ticks(&mut self, count: u32) {

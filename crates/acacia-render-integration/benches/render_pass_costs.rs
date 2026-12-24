@@ -114,7 +114,10 @@ fn benchmark_suite(c: &mut Criterion) {
         .expect("sample-3d-minimal sample must be valid before render pass benchmarks run");
     black_box(samples.workload_seed("sample-3d-minimal").unwrap());
     let gpu = gpu_or_exit();
-    acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
+    acacia_benchmark_support::record_context(
+        "gpu-adapter",
+        &acacia_gpu::test_helpers::GpuFacts::from_device(&gpu).evidence_line(),
+    );
 
     let mut group = c.benchmark_group("render-pass");
     // Criterion plans its frames from the time it is told, and a pass takes

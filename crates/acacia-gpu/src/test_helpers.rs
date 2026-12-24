@@ -5,9 +5,10 @@ mod exit_teardown;
 pub use exit_teardown::{register_exit_teardown, track_gpu_test_thread};
 
 use acacia_core::SoftwareAdapterPolicy;
+use acacia_rhi::AdapterInfo;
 
 use crate::{
-    GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome,
+    GpuDevice, GpuError, GraphicsConfig, LinkedBackend, SelectionFailure, SelectionOutcome,
     adapter::{self, GpuAdapterPolicyParseError},
 };
 
@@ -176,6 +177,8 @@ impl From<GpuError> for GpuProbeFailure {
     }
 }
 
+/// Which adapter a run used: only what stays the same between runs on one
+/// machine, so nothing about the memory in use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GpuFacts {
     pub backend_id: u64,
@@ -192,10 +195,13 @@ pub struct GpuFacts {
 impl GpuFacts {
     #[must_use]
     pub fn from_device(device: &GpuDevice) -> Self {
-        let adapter = device.adapter_info();
+        Self::new(device.backend(), device.adapter_info())
+    }
+
+    fn new(backend: &LinkedBackend, adapter: &AdapterInfo) -> Self {
         Self {
-            backend_id: device.backend().id.value(),
-            backend_name: device.backend().name.clone(),
+            backend_id: backend.id.value(),
+            backend_name: backend.name.clone(),
             adapter_backend_id: adapter.backend.value(),
             adapter_index: adapter.backend_adapter_index,
             adapter_name: adapter.name.clone(),
