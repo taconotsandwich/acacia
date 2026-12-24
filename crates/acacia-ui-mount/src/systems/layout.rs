@@ -129,7 +129,7 @@ pub fn ui_layout_system(world: &mut World) {
                 if let Some(font_system) = font_system {
                     reshape_text_at_final_widths(world, state, font_system);
                     reshape_control_display_text(world, state, font_system);
-                    reshape_generated_content(state, font_system);
+                    reshape_generated_content(world, state, font_system);
                     sweep_measure_cache(state);
                     false
                 } else {
