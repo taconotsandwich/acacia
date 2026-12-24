@@ -27,6 +27,7 @@
     <Compile Include="CurveExtrapolationTests.cs" />
     <Compile Include="CurveParityTests.cs" />
     <Compile Include="CurveWeightTests.cs" />
+    <Compile Include="FloatCurveAssetTests.cs" />
     <Compile Include="SplineTests.cs" />
     <Compile Include="Abilities/AbilityAction.cs" />
     <Compile Include="Abilities/AbilityData.cs" />

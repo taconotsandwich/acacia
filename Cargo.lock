@@ -5217,6 +5217,7 @@ dependencies = [
  "acacia-compute-ffi",
  "acacia-console",
  "acacia-core",
+ "acacia-curve",
  "acacia-dylib",
  "acacia-ecs",
  "acacia-engine-identity",
