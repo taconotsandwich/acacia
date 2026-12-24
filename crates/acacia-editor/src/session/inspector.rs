@@ -480,6 +480,16 @@ impl<'a> RowWrite<'a> {
                         row.value_z.as_str(),
                         row.value_w.as_str(),
                     ];
+                    // An unset field shows no channels: the ones not typed
+                    // start at zero, a colour opaque and a quaternion unturned.
+                    if values.iter().all(|channel| channel.is_empty()) {
+                        let last = if matches!(row.editor_kind.as_str(), "rgba" | "quat") {
+                            "1"
+                        } else {
+                            "0"
+                        };
+                        values = ["0", "0", "0", last];
+                    }
                     values[index] = value;
                     Self::Value {
                         field: &row.field_key,

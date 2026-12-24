@@ -19,9 +19,9 @@ fn counter_manifest() -> acacia_api_manifest::DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor
-        .fields
-        .push(acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32));
+    let mut value = acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32);
+    value.default_value = Some(acacia_api_desc::DescriptorValue(0.0.into()));
+    descriptor.fields.push(value);
     descriptor.enableable = true;
     let mut tag = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Tag").unwrap(),

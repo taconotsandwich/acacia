@@ -90,6 +90,8 @@ mod settings;
 mod snapshot_handle;
 #[path = "transforms.rs"]
 mod transforms;
+#[path = "unset_fields.rs"]
+mod unset_fields;
 
 use arrays::typed_array_state;
 use presets::{assert_world_loads_into_node_world, dimension_preset_state};

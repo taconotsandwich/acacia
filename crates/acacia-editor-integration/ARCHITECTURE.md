@@ -30,7 +30,7 @@ Package: none. Zone: dev.
 | `tests/integration/graph_animation3d` | Graph panel 3D animation authoring and Animation preview suites |
 | `tests/integration/inspection` | Runtime and IPC inspection sessions (behavior, UI, animation, and Play live state on the Graph panel) |
 | `tests/integration/managed_play` | In-process CoreCLR 3D Play input and runtime API probes |
-| `tests/integration/package_parity.rs` | Player-vs-Play package and dimension descriptor parity; scaffolded settings files load into the engine and into the C# classes |
+| `tests/integration/package_parity.rs` | Player-vs-Play package and dimension descriptor parity; scaffolded settings files load into the engine and into the C# classes; every component the editor adds or resets stores the defaults it declares and nothing else |
 | `tests/integration/package_windows` | Linked package editor windows, milestones, and Play-child inspection |
 | `tests/integration/project_frames` | Player-vs-Play frame capture parity |
 | `tests/integration/render_frame` | Game View, camera effects, sky, water, readiness, and parity frames |

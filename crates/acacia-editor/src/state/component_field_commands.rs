@@ -12,6 +12,7 @@ use super::field_path::{
 };
 use super::field_values::{invalid_component_input, parse_component_field_value};
 use super::reference_field_commands::ReferenceFieldOwner;
+use super::script_field_defaults::materialize_field_path;
 use super::{EditorState, EditorStateError, Node};
 use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
@@ -107,10 +108,10 @@ impl EditorState {
 
         let index = self.resolve_world_node_index(node_id)?;
 
+        let descriptor = self
+            .find_component_descriptor(component)
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
         let parsed = {
-            let descriptor = self
-                .find_component_descriptor(component)
-                .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
             let root_ty = &descriptor
                 .fields
                 .iter()
@@ -137,6 +138,10 @@ impl EditorState {
             let table = ensure_component_table(&mut next_node.components, component);
             if !nested && table.get(&root_field) == Some(&parsed) {
                 return Ok(());
+            }
+            if nested {
+                materialize_field_path(table, &descriptor.fields, &segments)
+                    .map_err(|message| invalid_component_input(component, field, value, message))?;
             }
             set_field_path_value(table, &segments, parsed)
                 .map_err(|message| invalid_component_input(component, field, value, message))?;
@@ -247,9 +252,14 @@ impl EditorState {
         }
         let index = self.resolve_world_node_index(node_id)?;
 
+        let descriptor = self
+            .find_component_descriptor(component)
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
         let mut next_node = self.nodes[index].clone();
         {
             let table = ensure_component_table(&mut next_node.components, component);
+            materialize_field_path(table, &descriptor.fields, &segments)
+                .map_err(|message| invalid_component_input(component, path, "", message))?;
             let array = array_at_path(table, &segments)
                 .map_err(|message| invalid_component_input(component, path, "", message))?;
             apply_owner_array_op(array, &element_ty, ReferenceFieldOwner::Component(component), path, op)?;

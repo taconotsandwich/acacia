@@ -519,8 +519,8 @@ fn script_without_manifest_entry_shows_non_blocking_notice() {
 /// Regression: attaching a native component must seed its real defaults. A
 /// bool field carrying `default_value = true` (harvested from the
 /// registry's `default_fn`) writes `Boolean(true)` into the node's
-/// component table; a bool field WITHOUT a `default_value` still falls back
-/// to `field_type_default_value` (`Boolean(false)`).
+/// component table; a bool field WITHOUT a `default_value` is one the
+/// component leaves unset, so nothing is written for it.
 #[test]
 fn attach_component_seeds_bool_defaults_from_descriptor() {
     let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -534,7 +534,7 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
     let mut enabled = acacia_api_desc::field_descriptor!("Enabled", "Enabled", FieldType::Bool);
     enabled.default_value = Some(DescriptorValue::new(true));
     descriptor.fields.push(enabled);
-    // No default_value: must fall back to field_type_default_value -> false.
+    // No default_value: unset, not false.
     descriptor
         .fields
         .push(acacia_api_desc::field_descriptor!("Hidden", "Hidden", FieldType::Bool));
@@ -556,5 +556,5 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
         .and_then(acacia_binary::Value::as_table)
         .expect("component table");
     assert_eq!(table.get("Enabled"), Some(&acacia_binary::Value::Boolean(true)));
-    assert_eq!(table.get("Hidden"), Some(&acacia_binary::Value::Boolean(false)));
+    assert_eq!(table.get("Hidden"), None);
 }

@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use acacia_api_desc::{ComponentDescriptor, FieldType};
+
 use super::command_state::{EditorCommand, SelectionState};
 use super::component_tables::component_default_table;
 use super::console::ConsoleEntry;
@@ -61,7 +63,7 @@ impl EditorState {
         let mut next_node = node.clone();
         next_node.components.insert(
             descriptor.name.clone(),
-            acacia_binary::Value::Table(component_default_table(&descriptor)),
+            acacia_binary::Value::Table(self.component_at_defaults(node_id, &descriptor)),
         );
         let added = self.add_missing_requirements(&mut next_node, &descriptor)?;
         let label_name = node.label_for_status();
@@ -78,6 +80,43 @@ impl EditorState {
                 with_requirements(&added)
             ),
         )
+    }
+
+    /// What node `node_id` stores for the component of `descriptor` at its
+    /// defaults. On a node instance that is an override, merged over the table
+    /// of the source, which keeps every field the override leaves out. A field
+    /// the source sets and the component leaves unset is cleared with the empty
+    /// value of its type; a number, a table or any other type without one keeps
+    /// the source's value.
+    pub(super) fn component_at_defaults(
+        &self,
+        node_id: &str,
+        descriptor: &ComponentDescriptor,
+    ) -> acacia_binary::Table {
+        let mut table = component_default_table(descriptor);
+        let source = self
+            .expansion
+            .get(node_id)
+            .and_then(|meta| meta.source_baseline_components.get(&descriptor.name))
+            .and_then(acacia_binary::Value::as_table);
+        for field in &descriptor.fields {
+            let has_empty_value = matches!(
+                field.ty,
+                FieldType::String
+                    | FieldType::AssetRef { .. }
+                    | FieldType::EntityRef
+                    | FieldType::ComponentRef { .. }
+                    | FieldType::Reference { .. }
+                    | FieldType::Array { .. }
+            );
+            if has_empty_value
+                && !table.contains_key(&field.name)
+                && source.is_some_and(|source| source.contains_key(&field.name))
+            {
+                table.insert(field.name.clone(), default_value_for_type(&field.ty));
+            }
+        }
+        table
     }
 
     /// The overrides of the node instance holding `node_id` in the world of
@@ -179,13 +218,8 @@ impl EditorState {
             .find_component_descriptor(component)
             .cloned()
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
-        let mut instance_reset = component_default_table(&descriptor);
-        for field in &descriptor.fields {
-            instance_reset
-                .entry(field.name.clone())
-                .or_insert_with(|| default_value_for_type(&field.ty));
-        }
-        if self.try_reset_instance_component_with_reference_graph(node_id, &descriptor.name, instance_reset)? {
+        let defaults = self.component_at_defaults(node_id, &descriptor);
+        if self.try_reset_instance_component_with_reference_graph(node_id, &descriptor.name, defaults.clone())? {
             return Ok(());
         }
         let index = self.resolve_world_node_index(node_id)?;
@@ -194,10 +228,9 @@ impl EditorState {
         }
 
         let mut next_node = self.nodes[index].clone();
-        next_node.components.insert(
-            descriptor.name.clone(),
-            acacia_binary::Value::Table(component_default_table(&descriptor)),
-        );
+        next_node
+            .components
+            .insert(descriptor.name.clone(), acacia_binary::Value::Table(defaults));
         let label_name = self.nodes[index].label_for_status();
         self.commit_world_owner_edit(
             node_id,

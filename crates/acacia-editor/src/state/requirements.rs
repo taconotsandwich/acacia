@@ -6,7 +6,7 @@
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorKey};
 
-use super::component_tables::{component_default_table, seed_script_table};
+use super::component_tables::seed_script_table;
 use super::console::ConsoleEntry;
 use super::script_model::ScriptBehaviorEntry;
 use super::{EditorState, EditorStateError, Node, NodeDimension, component_attaches_to, dimension_label};
@@ -158,10 +158,9 @@ impl EditorState {
                 if !component_attaches_to(descriptor.dimension, node_dim) {
                     return Err(cannot_attach(node_dim));
                 }
-                node.components.insert(
-                    descriptor.name.clone(),
-                    acacia_binary::Value::Table(component_default_table(descriptor)),
-                );
+                let defaults = self.component_at_defaults(&node.id, descriptor);
+                node.components
+                    .insert(descriptor.name.clone(), acacia_binary::Value::Table(defaults));
                 Ok((descriptor.name.clone(), descriptor.clone()))
             }
             Some(Requirement::Group(members)) => {

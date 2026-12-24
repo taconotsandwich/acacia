@@ -39,10 +39,10 @@ impl EditorState {
     /// pre-seeding `MeshFilter.Mesh` with `mesh_asset_id` (dogfood finding E9's
     /// mesh-primitive track: Node > Create had camera and UI presets but no
     /// mesh-primitive node, though asset-only primitive-mesh creation already
-    /// existed). `component_default_table` always defaults an AssetRef field to
-    /// empty/NIL, so a bare `create_node_with_preset` call here would create a
-    /// node whose mesh silently does not render (the same invisible-node failure
-    /// class as an empty light gizmo) -- seeding the field at creation time keeps
+    /// existed). A MeshFilter at its defaults references no mesh, so a bare
+    /// `create_node_with_preset` call here would create a node whose mesh
+    /// silently does not render (the same invisible-node failure class as an
+    /// empty light gizmo) -- seeding the field at creation time keeps
     /// asset creation (a project-layer, non-undoable disk write, exactly like
     /// `create_material`/`create_primitive_mesh`) and the resulting node edit as
     /// two steps, but the node edit itself stays a single undo step.

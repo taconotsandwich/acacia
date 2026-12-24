@@ -1,0 +1,257 @@
+//! A component field that declares no default is one the component leaves unset,
+//! as a body does its mass override. The editor stores no value for it until
+//! someone sets one, and takes it away again when the component is reset.
+
+use super::*;
+use acacia_binary::{Table, Value};
+
+const SOURCE: &str = "node_asset://body";
+
+fn table<const N: usize>(entries: [(&str, Value); N]) -> Table {
+    entries
+        .into_iter()
+        .map(|(name, value)| (name.to_string(), value))
+        .collect()
+}
+
+/// A `Body` with a declared default beside an unset field of each kind, one of
+/// them inside a table that declares a default, and a `Crate` that requires it.
+fn body_manifest() -> DescriptorManifest {
+    let component = |name: &str| {
+        acacia_api_desc::component_descriptor!(
+            DescriptorKey::new(format!("acacia.test.{name}")).unwrap(),
+            name,
+            name,
+            ComponentCategory::Custom("test".to_string()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        )
+    };
+    let unset = |name: &str, ty| acacia_api_desc::field_descriptor!(name, name, ty);
+    let numbers = || FieldType::Array {
+        element: Box::new(FieldType::F32),
+    };
+
+    let mut body = component("Body");
+    body.fields = vec![
+        field_with_default("gravity", FieldType::F32, 1.0),
+        unset("mass", FieldType::F32),
+        unset("material", FieldType::AssetRef { asset_type: None }),
+        unset("points", numbers()),
+        unset(
+            "falloff",
+            FieldType::Table {
+                fields: vec![
+                    field_with_default("scale", FieldType::F32, 2.0),
+                    unset("steps", numbers()),
+                ],
+            },
+        ),
+        field_with_default(
+            "shape",
+            FieldType::Table {
+                fields: vec![
+                    field_with_default("kind", FieldType::String, "box"),
+                    unset("radius", FieldType::F32),
+                ],
+            },
+            serde_json::json!({ "kind": "box" }),
+        ),
+    ];
+    let mut wooden_crate = component("Crate");
+    wooden_crate.required = vec![acacia_api_desc::DescriptorRef::new(body.key.clone())];
+
+    let mut manifest = DescriptorManifest::new();
+    manifest.components = vec![body, wooden_crate];
+    manifest
+}
+
+/// What a `Body` stores at its defaults.
+fn body_defaults() -> Table {
+    table([
+        ("gravity", Value::Float(1.0)),
+        ("shape", Value::Table(table([("kind", Value::String("box".into()))]))),
+    ])
+}
+
+/// A world with one selected node.
+fn body_world() -> (EditorState, String) {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(body_manifest());
+    let node_id = Uuid::new_v4().to_string();
+    state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
+    state.select_node(&node_id);
+    (state, node_id)
+}
+
+fn stored_body(state: &EditorState) -> Table {
+    let file = state.to_node_file().unwrap();
+    let node = file
+        .nodes
+        .iter()
+        .find(|node| node.components.contains_key("Body"))
+        .unwrap();
+    node.components["Body"].as_table().unwrap().clone()
+}
+
+#[test]
+fn every_way_to_add_a_component_leaves_its_unset_fields_out() {
+    let (mut state, node_id) = body_world();
+    state.attach_component_to_node(&node_id, "Body").unwrap();
+    assert_eq!(stored_body(&state), body_defaults(), "attached");
+
+    let (mut state, node_id) = body_world();
+    state.attach_component_to_node(&node_id, "Crate").unwrap();
+    assert_eq!(stored_body(&state), body_defaults(), "required by another component");
+
+    let (mut state, _) = body_world();
+    state
+        .create_node_with_preset("Body", &["Body"], NodeDimension::D3)
+        .unwrap();
+    assert_eq!(stored_body(&state), body_defaults(), "created with the node");
+}
+
+#[test]
+fn an_unset_field_shows_no_value_takes_one_and_loses_it_on_reset() {
+    let (mut state, node_id) = body_world();
+    state.attach_component_to_node(&node_id, "Body").unwrap();
+    let mass_row = |state: &EditorState| {
+        let fields = state.snapshot().inspector_fields;
+        fields.into_iter().find(|field| field.field_key == "mass").unwrap()
+    };
+    let row = mass_row(&state);
+    assert_eq!((row.value.as_str(), row.raw_value.as_str()), ("", ""));
+    assert!(row.editable);
+
+    // Zero is a value like any other once someone chose it.
+    for (text, value) in [("5", 5.0), ("0", 0.0)] {
+        state.set_node_component_field(&node_id, "Body", "mass", text).unwrap();
+        assert_eq!(stored_body(&state)["mass"], Value::Float(value));
+        assert_eq!(mass_row(&state).raw_value, text);
+    }
+
+    state.reset_component_on_node(&node_id, "Body").unwrap();
+    assert_eq!(stored_body(&state), body_defaults());
+    assert_eq!(mass_row(&state).value, "");
+
+    state.undo();
+    assert_eq!(stored_body(&state)["mass"], Value::Float(0.0));
+}
+
+/// The Inspector offers the rows of an unset table and an Add button for an
+/// unset array, so an edit there sets the field first. It changes nothing
+/// beside the field it is in.
+#[test]
+fn an_edit_inside_an_unset_field_sets_it() {
+    let (mut state, node_id) = body_world();
+    state.attach_component_to_node(&node_id, "Body").unwrap();
+
+    state
+        .mutate_node_component_array(&node_id, "Body", "points", ComponentArrayOp::Insert)
+        .unwrap();
+    state
+        .set_node_component_field(&node_id, "Body", "points[0]", "4")
+        .unwrap();
+    state
+        .mutate_node_component_array(&node_id, "Body", "falloff.steps", ComponentArrayOp::Insert)
+        .unwrap();
+    state
+        .set_node_component_field(&node_id, "Body", "shape.radius", "3")
+        .unwrap();
+
+    let mut expected = body_defaults();
+    expected.insert("points".into(), Value::Array(vec![Value::Float(4.0)]));
+    expected.insert(
+        "falloff".into(),
+        Value::Table(table([
+            ("scale", Value::Float(2.0)),
+            ("steps", Value::Array(vec![Value::Float(0.0)])),
+        ])),
+    );
+    expected.insert(
+        "shape".into(),
+        Value::Table(table([
+            ("kind", Value::String("box".into())),
+            ("radius", Value::Float(3.0)),
+        ])),
+    );
+    assert_eq!(stored_body(&state), expected);
+}
+
+/// A world with an instance of a node asset whose root's `Body` stores `body`.
+fn body_instance(body: Table) -> (EditorState, String) {
+    let mut source = typed_node_asset_file(1.0);
+    source.nodes[0].components = table([("Body", Value::Table(body))]);
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(body_manifest());
+    state.node_asset_sources.insert(SOURCE.to_string(), source);
+    let id = Uuid::from_u128(0xF05).to_string();
+    state.set_nodes(vec![instance_node(&id, SOURCE, None)]);
+    (state, id)
+}
+
+/// The instance's override of `Body`, and the `Body` its node has with it.
+fn overridden_and_effective(state: &EditorState) -> (Table, Table) {
+    let body = |components: &Table| components["Body"].as_table().unwrap().clone();
+    let overrides = state.nodes[0].overrides.as_ref().unwrap();
+    (
+        body(overrides["components"].as_table().unwrap()),
+        body(&state.expanded_nodes()[0].components),
+    )
+}
+
+#[test]
+fn an_instance_overrides_nothing_with_a_field_its_source_leaves_unset() {
+    let (mut state, id) = body_instance(table([("gravity", Value::Float(3.0))]));
+    state.reset_component_on_node(&id, "Body").unwrap();
+    assert_eq!(overridden_and_effective(&state), (body_defaults(), body_defaults()));
+}
+
+/// An override merges over the source, so only a written value can clear one
+/// the source sets. A reference, a text and an array have an empty value for
+/// that. A number has none: it keeps the source's, since any number written
+/// for it would be a value nobody chose.
+#[test]
+fn an_instance_at_its_defaults_clears_what_an_empty_value_can_clear() {
+    let source = || {
+        table([
+            ("gravity", Value::Float(3.0)),
+            ("mass", Value::Float(5.0)),
+            ("material", Value::String("11111111-1111-1111-1111-111111111111".into())),
+            ("points", Value::Array(vec![Value::Float(1.0)])),
+        ])
+    };
+    let mut overridden = body_defaults();
+    overridden.insert("material".into(), Value::String(String::new()));
+    overridden.insert("points".into(), Value::Array(Vec::new()));
+    let mut effective = overridden.clone();
+    effective.insert("mass".into(), Value::Float(5.0));
+
+    let (mut state, id) = body_instance(source());
+    state.reset_component_on_node(&id, "Body").unwrap();
+    assert_eq!(
+        overridden_and_effective(&state),
+        (overridden.clone(), effective.clone()),
+        "reset"
+    );
+
+    let (mut state, id) = body_instance(source());
+    state.remove_component_from_node(&id, "Body").unwrap();
+    state.attach_component_to_node(&id, "Body").unwrap();
+    assert_eq!(
+        overridden_and_effective(&state),
+        (overridden.clone(), effective.clone()),
+        "removed and added again"
+    );
+
+    let (mut state, id) = body_instance(source());
+    state.remove_component_from_node(&id, "Body").unwrap();
+    state.attach_component_to_node(&id, "Crate").unwrap();
+    assert_eq!(
+        overridden_and_effective(&state),
+        (overridden, effective),
+        "removed and required again"
+    );
+}
