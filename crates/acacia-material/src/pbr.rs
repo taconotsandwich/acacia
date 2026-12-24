@@ -17,8 +17,8 @@ use acacia_render::material::TextureSampler;
 use crate::engine::MaterialEngine;
 use crate::material::{
     AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature,
-    MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
-    PbrTextureSources,
+    MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR,
+    PBR_TEXTURE_SLOT_COUNT, PbrTextureSources,
 };
 
 mod accessors;
@@ -316,77 +316,16 @@ impl MaterialEngine for PbrMaterial {
                 },
         )
     }
-    fn create_gpu_bind_group(
+    fn gpu_uniforms(
         &self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-        textures: &TextureStore,
-        samplers: &SamplerCache,
-        layout: GpuBindGroupLayoutId,
-        texture: GpuTextureId,
-        sampler: GpuSamplerId,
-        _texture_ready: bool,
-    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
-        let mut uniforms = self.to_uniforms();
-        if _texture_ready {
-            uniforms.texture_flags[0] |= PBR_TEXTURE_BASE_COLOR;
-        }
-        Some(Self::create_bind_group_raw_full(
-            gpu,
-            buffers,
-            bind_groups,
-            textures,
-            samplers,
-            layout,
-            &uniforms,
-            texture,
-            [sampler; PBR_TEXTURE_SLOT_COUNT],
-            None, // normal
-            None, // emissive
-            None, // metallic-roughness
-            None, // clearcoat
-            None, // clearcoat normal
-            None, // sheen color
-            None, // specular
-            None, // transmission
-            None, // anisotropy
-        ))
-    }
-    fn create_gpu_bind_group_with_textures(
-        &self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-        textures: &TextureStore,
-        samplers: &SamplerCache,
-        layout: GpuBindGroupLayoutId,
-        texture_bindings: MaterialTextureBindings,
+        texture_bindings: &MaterialTextureBindings,
         profiles: Option<&crate::DiffusionProfileTable>,
-    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
+    ) -> Option<MaterialUniforms> {
         let MaterialTextureBindings::Pbr(texture_bindings) = texture_bindings else {
             panic!("PBR material received non-PBR texture bindings");
         };
-        let uniforms = self.resolved_uniforms(texture_bindings.ready_mask(), profiles);
-        Some(Self::create_bind_group_raw_full(
-            gpu,
-            buffers,
-            bind_groups,
-            textures,
-            samplers,
-            layout,
-            &uniforms,
-            texture_bindings.base.texture,
-            texture_bindings.sampler_handles(),
-            Some(texture_bindings.normal.texture),
-            Some(texture_bindings.emissive.texture),
-            Some(texture_bindings.metallic_roughness.texture),
-            Some(texture_bindings.clearcoat.texture),
-            Some(texture_bindings.clearcoat_normal.texture),
-            Some(texture_bindings.sheen_color.texture),
-            Some(texture_bindings.specular.texture),
-            Some(texture_bindings.transmission.texture),
-            Some(texture_bindings.anisotropy.texture),
+        Some(MaterialUniforms::Pbr(
+            self.resolved_uniforms(texture_bindings.ready_mask(), profiles),
         ))
     }
 }

@@ -12,6 +12,7 @@ use crate::lighting_group::LightingLayouts;
 
 mod store;
 mod textures;
+mod uniforms;
 
 pub use store::{MaterialIdentity, MaterialStore};
 pub use textures::{
@@ -19,6 +20,7 @@ pub use textures::{
     MaterialTextureSources, PbrTextureBindings, PbrTextureSources, ResolvedTextureBinding, StylizedTextureBindings,
     StylizedTextureSources, UnlitTextureBindings, UnlitTextureSources,
 };
+pub use uniforms::MaterialUniforms;
 
 /// The bind-group layout handles every lit pipeline binds: camera (group
 /// 0), the lighting group (group 1, in the variant the pipeline picks) and

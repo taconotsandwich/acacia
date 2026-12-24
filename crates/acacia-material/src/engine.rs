@@ -17,15 +17,16 @@ use crate::diffusion_profile::{DiffusionProfile, InvalidDiffusionProfile};
 use crate::lit::{LitMaterial, LitMaterialUniforms};
 use crate::material::{
     AlphaMode, LitTextureSources, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
-    MaterialTextureSources, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources, StylizedTextureSources, UnlitTextureSources,
+    MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources, StylizedTextureSources,
+    UnlitTextureSources,
 };
 use crate::pbr::{PbrMaterial, PbrMaterialUniforms, ShadingModel};
 use crate::stylized::{StylizedMaterial, StylizedMaterialUniforms};
 use crate::unlit::{UnlitMaterial, UnlitMaterialUniforms};
 
 /// Sealed engine supertrait of [`crate::Material`], carrying type-erased
-/// downcasting, pass routing, GPU signatures, texture sources, and bind-group
-/// construction.
+/// downcasting, pass routing, GPU signatures, texture sources, and uniform
+/// packing.
 pub trait MaterialEngine: Send + Sync + 'static {
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
@@ -55,46 +56,15 @@ pub trait MaterialEngine: Send + Sync + 'static {
         MaterialGpuSignature::new(self.pipeline_kind(), self.pass_info().alpha_mode, texture_bindings, &[])
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn create_gpu_bind_group(
+    /// The group-3 uniform block for `texture_bindings`, packed apart from
+    /// the buffer that holds it. `None` for a material outside the built-in
+    /// kinds, which has no such block.
+    fn gpu_uniforms(
         &self,
-        _gpu: &GpuDevice,
-        _buffers: &mut BufferStore,
-        _bind_groups: &mut BindGroupStore,
-        _textures: &TextureStore,
-        _samplers: &SamplerCache,
-        _layout: GpuBindGroupLayoutId,
-        _texture: GpuTextureId,
-        _sampler: GpuSamplerId,
-        _texture_ready: bool,
-    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
-        None
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn create_gpu_bind_group_with_textures(
-        &self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-        textures: &TextureStore,
-        samplers: &SamplerCache,
-        layout: GpuBindGroupLayoutId,
-        texture_bindings: MaterialTextureBindings,
+        _texture_bindings: &MaterialTextureBindings,
         _profiles: Option<&crate::DiffusionProfileTable>,
-    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
-        let base = texture_bindings.base();
-        self.create_gpu_bind_group(
-            gpu,
-            buffers,
-            bind_groups,
-            textures,
-            samplers,
-            layout,
-            base.texture,
-            base.sampler,
-            base.ready,
-        )
+    ) -> Option<MaterialUniforms> {
+        None
     }
 }
 

@@ -171,6 +171,70 @@ fn duplicate_managed_component_name_error() {
 }
 
 #[test]
+fn duplicate_material_properties_error() {
+    let result = ApiModel::load_str(
+        r#"
+        [[material_properties]]
+        material = "Lit"
+        properties = [{ name = "shininess", kind = "float" }]
+
+        [[material_properties]]
+        material = "Lit"
+        properties = [{ name = "base_color", kind = "color" }]
+    "#,
+    );
+    assert!(matches!(
+        result.unwrap_err(),
+        LoadError::DuplicateMaterialProperties { material, .. } if material == "Lit"
+    ));
+}
+
+#[test]
+fn duplicate_material_property_error() {
+    let result = ApiModel::load_str(
+        r#"
+        [[material_properties]]
+        material = "Lit"
+        properties = [
+            { name = "shininess", kind = "float" },
+            { name = "base_color", kind = "color" },
+            { name = "shininess", kind = "float" },
+        ]
+
+        [[material_properties]]
+        material = "Unlit"
+        properties = [{ name = "shininess", kind = "float" }]
+    "#,
+    );
+    assert!(matches!(
+        result.unwrap_err(),
+        LoadError::DuplicateMaterialProperty { material, name } if material == "Lit" && name == "shininess"
+    ));
+}
+
+#[test]
+fn material_properties_load_in_declaration_order() {
+    let model = ApiModel::load_str(
+        r#"
+        [[material_properties]]
+        material = "Unlit"
+        properties = [{ name = "uv_rotation", kind = "float" }]
+
+        [[material_properties]]
+        material = "Lit"
+        properties = [{ name = "shininess", kind = "float" }]
+    "#,
+    )
+    .unwrap();
+    let materials: Vec<_> = model
+        .material_properties
+        .iter()
+        .map(|entry| entry.material.as_str())
+        .collect();
+    assert_eq!(materials, ["Unlit", "Lit"]);
+}
+
+#[test]
 fn managed_components_sharing_a_csharp_base_agree_on_enableable() {
     let result = ApiModel::load_str(
         r#"

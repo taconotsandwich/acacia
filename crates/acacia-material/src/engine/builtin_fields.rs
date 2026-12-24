@@ -1,5 +1,7 @@
 //! Engine-facing reflection over built-in material scalar and color fields,
 //! including byte offsets for conflict/range tracking and PBR lobe updates.
+//! The field table is generated from the `[[material_properties]]` table of
+//! `crates/acacia-bindgen/api/material.toml`.
 
 use acacia_core::Color;
 
@@ -142,55 +144,38 @@ macro_rules! field_entry {
     };
 }
 
-macro_rules! match_fields {
-    (
-        $material:ty, $name:expr;
-        floats [$($float:ident),*];
-        rgba [$($color:ident),*];
-        rgb [$($rgb:ident),*];
-        lobes [$($lobe:literal),*]
-    ) => {{
-        const LOBE_FIELDS: &[&str] = &[$($lobe),*];
-        let updates_lobes = LOBE_FIELDS.contains(&$name);
-        match $name {
-            $(stringify!($float) => Some(field_entry!($material, $float, f32, updates_lobes)),)*
-            $(stringify!($color) => Some(field_entry!($material, $color, Color, updates_lobes)),)*
-            $(stringify!($rgb) => Some(field_entry!($material, $rgb, [f32; 3], updates_lobes)),)*
-            "alpha_cutoff" => Some(field_entry!($material, alpha_mode, AlphaMode, false)),
-            _ => None,
-        }
-    }};
+/// One row of the generated field table: the property `$field` of
+/// `$material`, read and written as its descriptor kind. `alpha_cutoff` is
+/// the payload of `AlphaMode::Cutoff`, so it lives in the `alpha_mode` field.
+macro_rules! builtin_field {
+    ($material:ty, alpha_cutoff, float, $activates:literal) => {
+        (
+            "alpha_cutoff",
+            field_entry!($material, alpha_mode, AlphaMode, $activates),
+        )
+    };
+    ($material:ty, $field:ident, float, $activates:literal) => {
+        (stringify!($field), field_entry!($material, $field, f32, $activates))
+    };
+    ($material:ty, $field:ident, vec3, $activates:literal) => {
+        (
+            stringify!($field),
+            field_entry!($material, $field, [f32; 3], $activates),
+        )
+    };
+    ($material:ty, $field:ident, color, $activates:literal) => {
+        (stringify!($field), field_entry!($material, $field, Color, $activates))
+    };
 }
+
+include!("../../../../bindings/output/builtin_material_fields.rs");
 
 /// Resolve a named built-in material field for engine animation or tweening.
 pub fn resolve(material: &dyn Material, name: &str) -> Option<BuiltinMaterialField> {
-    if material.as_any().is::<UnlitMaterial>() {
-        match_fields!(UnlitMaterial, name; floats [uv_rotation]; rgba [base_color]; rgb []; lobes [])
-    } else if material.as_any().is::<LitMaterial>() {
-        match_fields!(LitMaterial, name; floats [shininess]; rgba [base_color]; rgb []; lobes [])
-    } else if material.as_any().is::<PbrMaterial>() {
-        match_fields!(PbrMaterial, name;
-        floats [metallic, roughness, normal_scale, occlusion_strength, emissive_strength, uv_rotation,
-            clearcoat, clearcoat_roughness, sheen_roughness, ior, specular, transmission, thickness,
-            attenuation_distance, anisotropy_strength, anisotropy_rotation];
-        rgba [base_color];
-        rgb [emissive_color, sheen_color, specular_color, attenuation_color];
-        lobes [
-            "clearcoat", "sheen_color", "ior", "specular", "specular_color", "transmission",
-            "anisotropy_strength"
-        ])
-    } else if material.as_any().is::<StylizedMaterial>() {
-        match_fields!(StylizedMaterial, name;
-            floats [
-                shadow_strength, shadow_threshold, shadow_softness, matcap_strength, rim_strength,
-                rim_width, outline_width
-            ];
-            rgba [base_color, shade_color, rim_color, outline_color];
-            rgb [];
-            lobes [])
-    } else {
-        None
-    }
+    material_fields(material)
+        .iter()
+        .find(|(field, _)| *field == name)
+        .map(|&(_, field)| field)
 }
 
 /// Recompute PBR extension lobe flags from the current parameter and texture state.
@@ -224,3 +209,7 @@ pub fn refresh_pbr_lobe_flags(material: &mut PbrMaterial) {
     .fold(0, |flags, (enabled, bit)| flags | if enabled { bit } else { 0 });
     material.lobe_flags = (material.lobe_flags & !MATERIAL_LOBE_FLAGS) | flags;
 }
+
+#[cfg(test)]
+#[path = "../tests/engine/builtin_fields/mod.rs"]
+mod tests;

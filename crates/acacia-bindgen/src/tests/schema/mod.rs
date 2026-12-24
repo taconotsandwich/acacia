@@ -141,6 +141,7 @@ fn round_trip_serialize() {
         functions: vec![],
         managed_components: vec![],
         material_slots: vec![],
+        material_properties: vec![],
     };
     let serialized = toml::to_string(&file).unwrap();
     let deserialized: ApiFile = toml::from_str(&serialized).unwrap();
@@ -160,6 +161,48 @@ fn parse_managed_component() {
     assert_eq!(file.managed_components.len(), 1);
     assert_eq!(file.managed_components[0].id, 19);
     assert_eq!(file.managed_components[0].name, "Rigidbody3D");
+}
+
+#[test]
+fn parse_material_properties() {
+    let toml_str = r#"
+        [[material_properties]]
+        material = "Pbr"
+        properties = [
+            { name = "base_color", kind = "color" },
+            { name = "sheen_color", kind = "vec3", activates = true },
+            { name = "metallic", kind = "float" },
+        ]
+    "#;
+    let file: ApiFile = toml::from_str(toml_str).unwrap();
+    let [entry] = file.material_properties.as_slice() else {
+        panic!("one entry: {:?}", file.material_properties);
+    };
+    assert_eq!(entry.material, "Pbr");
+    let properties: Vec<_> = entry
+        .properties
+        .iter()
+        .map(|property| (property.name.as_str(), property.kind, property.activates))
+        .collect();
+    assert_eq!(
+        properties,
+        [
+            ("base_color", MaterialPropertyKind::Color, false),
+            ("sheen_color", MaterialPropertyKind::Vec3, true),
+            ("metallic", MaterialPropertyKind::Float, false),
+        ]
+    );
+}
+
+#[test]
+fn material_properties_reject_unknown_attributes_and_kinds() {
+    for property in [
+        r#"{ name = "tiling", kind = "vec2" }"#,
+        r#"{ name = "metallic", kind = "float", slot = 1 }"#,
+    ] {
+        let toml_str = format!("[[material_properties]]\nmaterial = \"Pbr\"\nproperties = [{property}]\n");
+        assert!(toml::from_str::<ApiFile>(&toml_str).is_err(), "{property}");
+    }
 }
 
 #[test]

@@ -25,8 +25,9 @@ mod checkout;
 pub use api_sources::{API_SOURCE_DIRS, ApiDescriptor};
 pub use loader::{ApiModel, LoadError};
 pub use schema::{
-    ApiFile, FfiCallMode, FfiTargets, FieldDesc, FnPointer, FunctionDesc, ManagedComponentDesc, MaterialSlot,
-    MaterialSlotField, MaterialSlotKind, ParamDesc, TypeDef, TypeKind, WebBorrow, parse_asset_ref, parse_fn_pointer,
+    ApiFile, FfiCallMode, FfiTargets, FieldDesc, FnPointer, FunctionDesc, ManagedComponentDesc, MaterialProperties,
+    MaterialProperty, MaterialPropertyKind, MaterialSlot, MaterialSlotField, MaterialSlotKind, ParamDesc, TypeDef,
+    TypeKind, WebBorrow, parse_asset_ref, parse_fn_pointer,
 };
 
 pub const WEB_MANAGED_ABI_VERSION: i32 = 0;
