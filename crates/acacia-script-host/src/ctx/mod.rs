@@ -13,8 +13,9 @@
 //!   `insert`/`remove`: runtime component-attach is forbidden (prototypes only).
 //! - **Resources** ([`resources`]): generic
 //!   [`resource`](ScriptCtx::resource) / [`resource_mut`](ScriptCtx::resource_mut),
+//!   and [`resources_mut`](ScriptCtx::resources_mut) for several at once,
 //!   resolved through the host's resource-name seam (see [`ResourceIds`]). Input,
-//!   audio, time, ... are plain resources reached through these two generics;
+//!   audio, time, ... are plain resources reached through these generics;
 //!   there are no domain service methods.
 //! - **Events** ([`events`]): [`Events::read`], a typed read of one engine
 //!   event stream - collisions, triggers, and whatever else the host exposes -
@@ -97,6 +98,7 @@ pub use persistence::{
     register_persistence_seam,
 };
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
+pub use resources::ResourceSet;
 pub use world::World;
 
 /// Context passed by reference into every lifecycle callback.
@@ -488,7 +490,13 @@ impl<'w> ScriptCtx<'w> {
     /// same host seam as [`resource_ref`](Self::resource_ref), and handed back as
     /// [`write_resource`]'s exclusive guard, which holds `T`'s slot for the whole
     /// write.
-    fn resource_mut_ref<T: Resource>(&mut self) -> Option<BorrowMut<'_, T>> {
+    ///
+    /// Takes `&self` so one lend can hold several of these guards at once; the
+    /// public lends ([`resource_mut`](Self::resource_mut) and
+    /// [`resources_mut`](Self::resources_mut)) take `&mut self`, which keeps a
+    /// write a `&mut ScriptCtx` call. Two guards of one type overlap in its
+    /// slot, and the slot's cell refuses the second with its designed panic.
+    fn resource_mut_ref<T: Resource>(&self) -> Option<BorrowMut<'_, T>> {
         let accessor = self.seams().resources().resolve::<T>()?;
         if let CtxWorld::Declared(view) = self.world {
             view.require_resource_write(accessor.type_id(), resource_name::<T>());

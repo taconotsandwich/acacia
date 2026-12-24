@@ -1,5 +1,6 @@
 //! Cross-crate engine plumbing for constructing [`ScriptCtx`](crate::ctx::ScriptCtx)
-//! outside `acacia-script-host`.
+//! outside `acacia-script-host`, and the seal of
+//! [`ResourceSet`](crate::ctx::ResourceSet).
 
 use core::any::Any;
 
@@ -54,6 +55,18 @@ pub fn script_ctx_with_unscaled_timing<'w>(
     unscaled_elapsed: f64,
 ) -> ScriptCtx<'w> {
     ctx.with_unscaled_timing(unscaled_delta_time, unscaled_elapsed)
+}
+
+/// Seal supertrait for [`ResourceSet`](crate::ctx::ResourceSet), holding the
+/// lend of each resource in the set so game crates cannot implement it.
+pub trait ResourceSetSeal {
+    /// What [`ScriptCtx::resources_mut`] hands back: the exclusive guard of
+    /// each resource in the set, `None` for one the host does not expose or
+    /// the world does not hold.
+    type Guards<'a>;
+
+    /// Lend every resource in the set for writing, through `ctx`.
+    fn lend<'a>(ctx: &'a mut ScriptCtx<'_>) -> Self::Guards<'a>;
 }
 
 /// Bind the host's loader handle for `asset` into `slot`, an
