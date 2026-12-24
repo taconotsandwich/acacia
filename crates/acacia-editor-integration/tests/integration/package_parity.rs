@@ -9,6 +9,8 @@
 ))]
 mod scaffolded_settings;
 
+mod attached_components;
+
 use std::path::Path;
 
 use acacia_app::App;

@@ -54,7 +54,10 @@ fn complete_value(ty: &FieldType, value: &Value) -> Value {
     }
 }
 
-pub(super) fn materialize_script_path(
+/// Give every field `segments` passes through in `table` a value where it
+/// stores none: the default its descriptor among `fields` declares, or else the
+/// zero of its type. The value the path leads to can then be edited in place.
+pub(super) fn materialize_field_path(
     table: &mut Table,
     fields: &[FieldDescriptor],
     segments: &[FieldPathSeg],
@@ -65,7 +68,7 @@ pub(super) fn materialize_script_path(
     let field = fields
         .iter()
         .find(|field| field.name == *root)
-        .ok_or_else(|| format!("unknown script field '{root}'"))?;
+        .ok_or_else(|| format!("unknown field '{root}'"))?;
     let value = table.entry(root.clone()).or_insert_with(|| script_field_default(field));
     materialize_value_path(value, &field.ty, tail)
 }
@@ -80,7 +83,7 @@ fn materialize_value_path(value: &mut Value, ty: &FieldType, segments: &[FieldPa
             let field = fields
                 .iter()
                 .find(|field| field.name == *key)
-                .ok_or_else(|| format!("unknown script field '{key}'"))?;
+                .ok_or_else(|| format!("unknown field '{key}'"))?;
             let table = value
                 .as_table_mut()
                 .ok_or_else(|| format!("expected a table at '{key}'"))?;

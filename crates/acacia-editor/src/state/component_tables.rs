@@ -32,23 +32,19 @@ pub fn normalize_active_components(components: &mut acacia_binary::Table, active
     }
 }
 
+/// The table a component stores at its defaults. A field that declares no
+/// default is one the component leaves unset, so it is left out: the zero of
+/// its type would be a value of its own, as a mass override of 0 is.
 pub(super) fn component_default_table(descriptor: &ComponentDescriptor) -> acacia_binary::Table {
-    let mut table = acacia_binary::Table::new();
-    for field in &descriptor.fields {
-        if !field.visibility.serializable {
-            continue;
-        }
-
-        let value = field
-            .default_value
-            .as_ref()
-            .and_then(|value| descriptor_value_to_toml(&value.0))
-            .or_else(|| field_type_default_value(&field.ty));
-        if let Some(value) = value {
-            table.insert(field.name.clone(), value);
-        }
-    }
-    table
+    descriptor
+        .fields
+        .iter()
+        .filter(|field| field.visibility.serializable)
+        .filter_map(|field| {
+            let default = descriptor_value_to_toml(&field.default_value.as_ref()?.0)?;
+            Some((field.name.clone(), default))
+        })
+        .collect()
 }
 
 /// Build the initial TOML table written when a script is attached, seeded from
@@ -135,66 +131,6 @@ fn toml_null_marker() -> acacia_binary::Value {
     let mut marker = acacia_binary::Table::new();
     marker.insert("__acacia_null".to_owned(), acacia_binary::Value::Boolean(true));
     acacia_binary::Value::Table(marker)
-}
-
-fn field_type_default_value(ty: &FieldType) -> Option<acacia_binary::Value> {
-    match ty {
-        FieldType::Bool => Some(acacia_binary::Value::Boolean(false)),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => Some(acacia_binary::Value::Integer(0)),
-        FieldType::F32 | FieldType::F64 => Some(acacia_binary::Value::Float(0.0)),
-        FieldType::String => Some(acacia_binary::Value::String(String::new())),
-        FieldType::Vec2 => Some(acacia_binary::Value::Array(vec![
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-        ])),
-        FieldType::Vec3 => Some(acacia_binary::Value::Array(vec![
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-        ])),
-        FieldType::Vec4 => Some(acacia_binary::Value::Array(vec![
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-        ])),
-        FieldType::Quat => Some(acacia_binary::Value::Array(vec![
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(1.0),
-        ])),
-        FieldType::Color => Some(acacia_binary::Value::Array(vec![
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(0.0),
-            acacia_binary::Value::Float(1.0),
-        ])),
-        FieldType::Enum { variants, values } => Some(enum_member_value(variants, values, 0)),
-        FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
-            Some(acacia_binary::Value::String(String::new()))
-        }
-        FieldType::Reference { .. } => Some(acacia_binary::Value::Integer(0)),
-        FieldType::Table { fields } => {
-            let mut table = acacia_binary::Table::new();
-            for field in fields {
-                if !field.visibility.serializable {
-                    continue;
-                }
-                let value = field
-                    .default_value
-                    .as_ref()
-                    .and_then(|value| descriptor_value_to_toml(&value.0))
-                    .or_else(|| field_type_default_value(&field.ty));
-                if let Some(value) = value {
-                    table.insert(field.name.clone(), value);
-                }
-            }
-            Some(acacia_binary::Value::Table(table))
-        }
-        FieldType::Array { .. } => Some(acacia_binary::Value::Array(Vec::new())),
-        FieldType::Bytes | FieldType::Custom { .. } => None,
-    }
 }
 
 #[cfg(test)]

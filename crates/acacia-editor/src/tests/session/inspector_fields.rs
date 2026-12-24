@@ -75,6 +75,65 @@ fn channels_use_current_values_and_stale_edits_cannot_overwrite_a_new_value() {
     assert_eq!(position(&session), [4.0, 5.0, 6.0]);
 }
 
+/// A field that declares no default shows no channels until it is set, so the
+/// ones not typed start where the type does: at zero, a colour opaque and a
+/// quaternion at no rotation.
+#[test]
+fn one_channel_typed_into_an_unset_field_sets_the_whole_value() {
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
+    let cases = [
+        ("uv", FieldType::Vec2, vec![0.0, 7.0]),
+        ("size", FieldType::Vec3, vec![0.0, 7.0, 0.0]),
+        ("bounds", FieldType::Vec4, vec![0.0, 7.0, 0.0, 0.0]),
+        ("tint", FieldType::Color, vec![0.0, 7.0, 0.0, 1.0]),
+        ("facing", FieldType::Quat, vec![0.0, 7.0, 0.0, 1.0]),
+    ];
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Unset").unwrap(),
+        "Unset",
+        "Unset",
+        ComponentCategory::Custom("test".into()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    for (field, ty, _) in &cases {
+        descriptor
+            .fields
+            .push(acacia_api_desc::field_descriptor!(*field, *field, ty.clone()));
+    }
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+    manifest.components.push(descriptor);
+    let mut session = session("/tmp/inspector-unset-channels");
+    session.set_component_manifest(manifest);
+    assert!(session.attach_component_to_node("a", "Unset").is_success());
+
+    for (field, _, expected) in cases {
+        let snapshot = session.snapshot();
+        let row = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
+            .rows
+            .into_iter()
+            .find(|row| row.field_key == field)
+            .unwrap();
+        assert_eq!(row.value_y, "", "{field}");
+        let edited = session.edit_inspector_field(&row.stamp, InspectorFieldEdit::Channel { index: 1, value: "7" });
+        assert!(edited.is_success(), "{field}: {}", edited.message);
+        let node = session
+            .snapshot()
+            .nodes
+            .iter()
+            .find(|node| node.id == "a")
+            .cloned()
+            .unwrap();
+        let stored: Vec<f64> = node.components["Unset"][field]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|channel| channel.as_float().unwrap())
+            .collect();
+        assert_eq!(stored, expected, "{field}");
+    }
+}
+
 #[test]
 fn locked_inspector_commits_to_its_displayed_target() {
     let mut session = session("/tmp/inspector-locked");

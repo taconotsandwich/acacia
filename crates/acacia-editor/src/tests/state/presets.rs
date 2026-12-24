@@ -115,9 +115,9 @@ fn create_preset_node_rejects_unknown_component_without_mutating() {
 
 #[test]
 fn create_primitive_mesh_node_seeds_the_mesh_field_and_stays_a_single_undo_step() {
-    // Finding E9's mesh-primitive track: `component_default_table` always
-    // defaults an AssetRef field to empty, so a bare MeshFilter+
-    // MeshRenderer preset would create an invisible mesh. The field-seed
+    // Finding E9's mesh-primitive track: a MeshFilter at its defaults
+    // references no mesh, so a bare MeshFilter+MeshRenderer preset would
+    // create an invisible mesh. The field-seed
     // path must land the given asset id on the filter's `Mesh` field, while
     // still landing as ONE undoable command (create + component-attach +
     // field-seed all in the same step).
