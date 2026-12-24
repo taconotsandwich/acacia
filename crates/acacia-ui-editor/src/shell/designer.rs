@@ -290,7 +290,7 @@ fn present_preview_document(
         component.set_reference_resolution(reference_resolution);
         let loaded_doc = handle.get().expect("the handle was loaded above");
         let replaced = world
-            .resource_scope::<UIDocumentStore, _>(|world, store| match store.get_mut(canvas) {
+            .resource_scope::<UIDocumentStore, _>(|world, mut store| match store.get_mut(canvas) {
                 Some(state) if switched => Some(state.document_instance()),
                 Some(state) => {
                     replace_canvas_state_document(world, state, &loaded_doc);

@@ -337,7 +337,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
         component.set_document_id(handle.clone());
         if revision {
             let doc = handle.get().expect("the handle was loaded above");
-            world.resource_scope::<UIDocumentStore, _>(|world, store| {
+            world.resource_scope::<UIDocumentStore, _>(|world, mut store| {
                 if let Some(state) = store.get_mut(canvas) {
                     replace_canvas_state_document(world, state, &doc);
                 }

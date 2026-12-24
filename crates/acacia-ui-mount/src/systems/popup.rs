@@ -18,8 +18,8 @@ use super::{UIActionSource, push_ui_event};
 /// Open and close the popups the document says are open or closed.
 pub fn ui_popup_state_system(world: &mut World) {
     if world.resources().contains::<acacia_events::EngineEventQueue>() {
-        world.resource_scope::<acacia_events::EngineEventQueue, _>(|world, queue| {
-            let mut stream = UIActionSink::new(queue);
+        world.resource_scope::<acacia_events::EngineEventQueue, _>(|world, mut queue| {
+            let mut stream = UIActionSink::new(&mut queue);
             UIDocumentStore::for_each_instance_mut(world, |world, canvas, state| {
                 reconcile(world, state, Some(&mut stream), canvas);
             });

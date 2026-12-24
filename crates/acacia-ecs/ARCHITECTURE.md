@@ -55,13 +55,13 @@ Package: `acacia-core`. Zone: runtime.
   and yields each row's `Activity`. A `&mut T` term and every typed mutable lookup (`get_component_mut`,
   a view, `for_each_component_mut`) yield `MutRef`: the row is marked changed on its first write, or
   when `into_inner` hands out the plain reference.
-- `Res`, `ResMut`: a system's resources. `ResMut` marks its resource changed as `MutRef` does a row;
-  `is_changed` compares with the system's last run. `&mut World` access marks when it is taken.
+- `Res`, `ResMut`: a system's resources. `ResMut` marks its resource changed as `MutRef` does a row,
+  and so does `resource_scope`; `&mut World` access marks when taken. `is_changed`: since the last run.
 - `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems. Systems run on any worker or,
   through `add_schedule_thread_system`, on the schedule thread; `add_exclusive_system` takes the
   whole world.
-- `ReadyExecutor`: retained DAG scheduler with `ReadyRoute::Caller` and
-  `ReadyRoute::Worker` lanes and reused per-run scratch storage.
+- `ReadyExecutor`: retained DAG scheduler with `ReadyRoute::Caller` and `ReadyRoute::Worker` lanes
+  and reused per-run scratch storage.
 - `FixedTimestep`: fixed step (`DEFAULT_FIXED_DELTA_SECS`), iteration cap,
   accumulator and `in_fixed_update` flag.
 - `NodeGuardHooks`: what `acacia-node` installs: node dimension lookups and

@@ -109,7 +109,7 @@ fn tick(world: &mut World) {
 }
 
 fn attach(world: &mut World, frame: &ThumbnailFrame, available: bool) {
-    world.resource_scope::<UIDocumentStore, _>(|world, store| {
+    world.resource_scope::<UIDocumentStore, _>(|world, mut store| {
         let Some(document) = store.get_mut(frame.target.canvas) else {
             return;
         };

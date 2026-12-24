@@ -129,7 +129,7 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
     }
     // The image the pipeline attaches takes the default's place.
     app.world
-        .resource_scope::<UIDocumentStore, _>(|world, store| {
+        .resource_scope::<UIDocumentStore, _>(|world, mut store| {
             store
                 .get_mut(entity)
                 .unwrap()

@@ -11,9 +11,9 @@ fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
     let (mut world, entity, _demand, viewport) = tall();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     world
-        .resource_scope::<acacia_events::EngineEventQueue, _>(|world, queue| {
+        .resource_scope::<acacia_events::EngineEventQueue, _>(|world, mut queue| {
             crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
-                let mut stream = crate::action_events::UIActionSink::new(queue);
+                let mut stream = crate::action_events::UIActionSink::new(&mut queue);
                 let element = state
                     .element_handle(world, "viewport")
                     .expect("the page authors the viewport");

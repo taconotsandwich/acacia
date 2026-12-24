@@ -57,7 +57,7 @@ fn focused(app: &App, entity: Entity) -> Option<Entity> {
 
 fn focus(app: &mut App, entity: Entity, element: Entity) {
     app.world
-        .resource_scope::<UIDocumentStore, _>(|world, store| {
+        .resource_scope::<UIDocumentStore, _>(|world, mut store| {
             acacia_ui_mount::try_presentation_focus(world, store.get_mut(entity).unwrap(), None, entity, element)
                 .unwrap();
         })

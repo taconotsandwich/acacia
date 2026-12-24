@@ -172,9 +172,9 @@ fn with_gpu<T>(
     resolve: impl FnOnce(&mut World, &GpuDevice, &mut TextureStore) -> Result<T, TextureResolveError>,
 ) -> Result<T, TextureResolveError> {
     world
-        .resource_scope::<TextureStore, _>(|world, textures| {
+        .resource_scope::<TextureStore, _>(|world, mut textures| {
             world
-                .resource_scope::<GpuDevice, _>(|world, gpu| resolve(world, gpu, textures))
+                .resource_scope::<GpuDevice, _>(|world, gpu| resolve(world, &gpu, &mut textures))
                 .unwrap_or(Err(TextureResolveError::MissingResource("GpuDevice")))
         })
         .unwrap_or(Err(TextureResolveError::MissingResource("TextureStore")))

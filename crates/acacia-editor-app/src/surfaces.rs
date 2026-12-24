@@ -215,7 +215,7 @@ fn attach(
     images: &[SurfaceKind],
 ) -> Vec<(SurfaceKind, UIDynamicSourceId)> {
     world
-        .resource_scope::<UIDocumentStore, _>(|world, store| {
+        .resource_scope::<UIDocumentStore, _>(|world, mut store| {
             let mut active = Vec::new();
             for (target, id, _) in bindings {
                 let Some(document) = store.get_mut(target.canvas) else {

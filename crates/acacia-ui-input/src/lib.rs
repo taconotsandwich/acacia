@@ -87,7 +87,7 @@ pub(crate) fn canvas_key(entity: Entity) -> u64 {
 
 pub(crate) fn with_optional_resource<R: acacia_ecs::Resource, T>(
     world: &mut World,
-    f: impl FnOnce(&mut World, Option<&mut R>) -> T,
+    f: impl FnOnce(&mut World, Option<acacia_ecs::MutRef<'_, R>>) -> T,
 ) -> T {
     if world.resources().contains::<R>() {
         world

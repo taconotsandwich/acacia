@@ -14,7 +14,7 @@ use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 /// Update all mounted `<kbd acacia-input-action>` nodes directly from [`Input`].
 pub fn ui_input_prompt_sync_system(world: &mut World) {
     world.resource_scope::<Input, _>(|world, input| {
-        let state = InputState::of(input);
+        let state = InputState::of(&input);
         UIDocumentStore::for_each_instance_mut(world, |world, _entity, instance| {
             sync_canvas_prompts(world, instance, state);
         });
@@ -28,7 +28,7 @@ pub fn sync_instance_prompts(world: &mut World, state: &mut MountedUIInstance) {
         return;
     }
     world.resource_scope::<Input, _>(|world, input| {
-        sync_canvas_prompts(world, state, InputState::of(input));
+        sync_canvas_prompts(world, state, InputState::of(&input));
     });
 }
 

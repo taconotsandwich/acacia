@@ -207,7 +207,7 @@ pub(super) fn check_target_conflicts(
 pub fn seek(world: &mut World, lease: &Arc<PreviewLease>, time: f64) -> Result<(), TweenError> {
     crate::error::validate_time(time)?;
     world
-        .resource_scope::<Previews, _>(|world, previews| {
+        .resource_scope::<Previews, _>(|world, mut previews| {
             let entry = previews
                 .0
                 .iter_mut()
@@ -234,7 +234,7 @@ pub fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<(), Tween
         return Ok(());
     }
     let result = world
-        .resource_scope::<Previews, _>(|world, previews| {
+        .resource_scope::<Previews, _>(|world, mut previews| {
             let index = previews
                 .0
                 .iter()
@@ -258,7 +258,7 @@ pub(super) fn collect_abandoned(world: &mut World) {
     {
         return;
     }
-    world.resource_scope::<Previews, _>(|world, previews| {
+    world.resource_scope::<Previews, _>(|world, mut previews| {
         previews.0.retain_mut(|entry| {
             if !entry.lease.abandoned.load(Ordering::Acquire) {
                 return true;
@@ -273,7 +273,7 @@ pub(super) fn collect_abandoned(world: &mut World) {
 }
 
 pub(super) fn restore_all(world: &mut World) {
-    world.resource_scope::<Previews, _>(|world, previews| {
+    world.resource_scope::<Previews, _>(|world, mut previews| {
         for mut entry in previews.0.drain(..) {
             entry.restore_values(world);
             entry.release_outputs(world);

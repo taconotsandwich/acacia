@@ -275,9 +275,9 @@ fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_frame_context_system(&mut world);
     world
-        .resource_scope::<acacia_events::EngineEventQueue, _>(|world, queue| {
+        .resource_scope::<acacia_events::EngineEventQueue, _>(|world, mut queue| {
             crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
-                let mut stream = crate::action_events::UIActionSink::new(queue);
+                let mut stream = crate::action_events::UIActionSink::new(&mut queue);
                 let el = state.element_handle(world, "viewport").unwrap();
                 let started = crate::presentation::try_presentation_set_scroll_offset(
                     world,

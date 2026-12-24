@@ -40,7 +40,7 @@ impl UIMotionHost for TweenUIMotionHost {
         reduced_motion: bool,
         candidates: &[UITransitionCandidate],
     ) {
-        world.resource_scope::<Tween, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, mut runtime| {
             runtime.ui_tracks.reconcile_transitions(
                 world,
                 canvas,
@@ -61,7 +61,7 @@ impl UIMotionHost for TweenUIMotionHost {
         reduced_motion: bool,
         inputs: &[UIKeyframeTrackInput],
     ) {
-        world.resource_scope::<Tween, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, mut runtime| {
             runtime.ui_tracks.reconcile_animations(
                 world,
                 canvas,
@@ -74,7 +74,7 @@ impl UIMotionHost for TweenUIMotionHost {
     }
 
     fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[Entity]) {
-        world.resource_scope::<Tween, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, mut runtime| {
             runtime
                 .ui_tracks
                 .flush_restyled(world, canvas, TweenClock::Clock(clock), elements);

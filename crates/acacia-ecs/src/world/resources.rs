@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "std")]
+use crate::query::mark_on_write::MutRef;
 
 impl World {
     // ------------------------------------------------------------------
@@ -46,12 +48,15 @@ impl World {
 
     /// Temporarily remove a resource so the closure can access it and the
     /// world exclusively. Preserve its box and cloning metadata, including
-    /// when the closure unwinds. The closure must not insert another `R`.
+    /// when the closure unwinds. The closure must not insert another `R`. The
+    /// resource counts as changed when the closure has written it.
     #[cfg(feature = "std")]
-    pub fn resource_scope<R: Resource, T>(&mut self, run: impl FnOnce(&mut Self, &mut R) -> T) -> Option<T> {
+    pub fn resource_scope<R: Resource, T>(&mut self, run: impl FnOnce(&mut Self, MutRef<'_, R>) -> T) -> Option<T> {
         let mut slot = self.resources.take_slot::<R>()?;
-        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| run(self, slot.value_mut::<R>())));
-        let replaced = self.resources.restore_slot(slot);
+        let mut written = false;
+        let resource = MutRef::scoped(slot.value_mut::<R>(), &mut written);
+        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| run(self, resource)));
+        let replaced = self.resources.restore_slot(slot, written);
         match result {
             Ok(value) => {
                 assert!(!replaced, "resource_scope must not insert its scoped resource type");

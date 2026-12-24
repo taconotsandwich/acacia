@@ -18,7 +18,7 @@ fn scoped_resource_preserves_allocation_and_clone_metadata() {
     let (_, allocations) = allocations_during(|| {
         for _ in 0..100 {
             world
-                .resource_scope::<Counter, _>(|world, counter| {
+                .resource_scope::<Counter, _>(|world, mut counter| {
                     assert!(world.get_resource::<Counter>().is_none());
                     counter.0 += 1;
                 })
@@ -36,7 +36,7 @@ fn panic_restores_the_original_resource() {
     let mut world = World::new();
     world.insert_resource(Counter(0));
     let result = catch_unwind(AssertUnwindSafe(|| {
-        world.resource_scope::<Counter, _>(|_, counter| {
+        world.resource_scope::<Counter, _>(|_, mut counter| {
             counter.0 = 42;
             panic!("callback failed");
         });
@@ -64,7 +64,7 @@ fn absent_resource_does_not_run_the_scope() {
 }
 
 #[test]
-fn a_scope_counts_as_a_change_of_its_resource_only() {
+fn a_scope_that_writes_changes_its_resource_only() {
     #[derive(Clone)]
     struct Other;
     impl Resource for Other {}
@@ -78,8 +78,29 @@ fn a_scope_counts_as_a_change_of_its_resource_only() {
         (counter, other)
     };
     let before = changed_at(&world);
-    world.resource_scope::<Counter, _>(|_, counter| counter.0 = 1).unwrap();
+    let read = world.resource_scope::<Counter, _>(|_, counter| counter.0).unwrap();
+    assert_eq!(read, 0);
+    assert_eq!(changed_at(&world), before);
+    world
+        .resource_scope::<Counter, _>(|_, mut counter| counter.0 = 1)
+        .unwrap();
     let after = changed_at(&world);
     assert!(after.0 > before.0);
     assert_eq!(after.1, before.1);
+}
+
+#[test]
+fn a_write_before_a_panic_still_counts() {
+    let mut world = World::new();
+    world.insert_resource(Counter(0));
+    let changed_at = |world: &World| world.resources().borrow_with_change::<Counter>().unwrap().1;
+    let before = changed_at(&world);
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        world.resource_scope::<Counter, _>(|_, mut counter| {
+            counter.0 = 1;
+            panic!("callback failed");
+        });
+    }));
+    assert!(result.is_err());
+    assert!(changed_at(&world) > before);
 }

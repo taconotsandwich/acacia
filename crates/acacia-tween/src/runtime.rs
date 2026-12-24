@@ -448,7 +448,8 @@ pub(crate) fn kill_all(world: &mut World, entity: acacia_core::Entity) {
     if entity == acacia_core::Entity::PLACEHOLDER {
         return;
     }
-    world.resource_scope::<Tween, _>(|world, runtime| {
+    world.resource_scope::<Tween, _>(|world, mut runtime| {
+        let runtime = &mut *runtime;
         runtime.ordered.clear();
         for (id, playback) in runtime.playbacks.iter_mut() {
             if playback.nodes.iter().any(|node| {
@@ -484,7 +485,8 @@ pub(crate) fn active_count(world: &World) -> u32 {
 }
 
 fn retire_session(world: &mut World) {
-    world.resource_scope::<Tween, _>(|world, runtime| {
+    world.resource_scope::<Tween, _>(|world, mut runtime| {
+        let runtime = &mut *runtime;
         runtime.discard_requests();
         runtime.session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         runtime.scheduled_diagnostics = diagnostics::empty();
@@ -557,8 +559,9 @@ fn with_outputs<R>(
     write: impl FnOnce(&mut World, &mut crate::output::queue::OutputQueue) -> R,
 ) -> R {
     let mut write = Some(write);
-    let scoped = world
-        .resource_scope::<Tween, _>(|world, runtime| (write.take().expect("runs once"))(world, &mut runtime.outputs));
+    let scoped = world.resource_scope::<Tween, _>(|world, mut runtime| {
+        (write.take().expect("runs once"))(world, &mut runtime.outputs)
+    });
     match (scoped, write) {
         (Some(result), _) => result,
         (None, Some(write)) => {

@@ -56,11 +56,11 @@ pub(crate) fn with_gesture_recognizer<R>(
 ) -> Option<R> {
     if world.resources().contains::<Input>() {
         world.resource_scope::<Input, _>(|world, input| {
-            let mut rec = InputState::of(input).gestures.lock().expect("gesture recognizer lock");
+            let mut rec = InputState::of(&input).gestures.lock().expect("gesture recognizer lock");
             f(world, &mut rec)
         })
     } else if world.resources().contains::<FallbackUIInputState>() {
-        world.resource_scope::<FallbackUIInputState, _>(|world, fallback| f(world, &mut fallback.gestures))
+        world.resource_scope::<FallbackUIInputState, _>(|world, mut fallback| f(world, &mut fallback.gestures))
     } else {
         None
     }

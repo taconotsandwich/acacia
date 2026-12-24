@@ -105,7 +105,7 @@ fn run_inner(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdat
 }
 
 fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) {
-    world.resource_scope::<Tween, _>(|world, runtime| {
+    world.resource_scope::<Tween, _>(|world, mut runtime| {
         #[cfg(feature = "ui")]
         if phase == TweenUpdatePhase::LateUpdate && !runtime.ui_tracks.is_empty() {
             runtime.ui_tracks.advance_clock(world, clock, delta);
@@ -113,6 +113,7 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
         let Some(domain) = runtime.domain_order.domain_if_present(clock, phase) else {
             return;
         };
+        let runtime = &mut *runtime;
         {
             measure_stage!(Ordering);
             runtime.domain_order.copy(clock, phase, &mut runtime.ordered);
@@ -167,7 +168,7 @@ pub(crate) fn maintain(world: &mut World) {
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_maintenance");
     super::preview::collect_abandoned(world);
-    world.resource_scope::<Tween, _>(|world, runtime| {
+    world.resource_scope::<Tween, _>(|world, mut runtime| {
         // Admission reserves terminal and release notifications independently
         // of marker demand. Maintenance consumes those reservations even when
         // the requested timeline step cannot fit in the remaining queue.

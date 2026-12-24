@@ -30,7 +30,7 @@ pub(super) fn apply_runtime_ui_snapshots(
         if world.get_resource::<acacia_ui_mount::UIDocumentStore>().is_none() {
             return Err(acacia_editor_host::world_view::WorldViewError::MissingUIDocumentStore);
         }
-        world.resource_scope::<acacia_ui_mount::UIDocumentStore, _>(|world, store| {
+        world.resource_scope::<acacia_ui_mount::UIDocumentStore, _>(|world, mut store| {
             for (entity, snapshot) in resolved {
                 let restored = match store.get_mut(entity) {
                     Some(state) => {

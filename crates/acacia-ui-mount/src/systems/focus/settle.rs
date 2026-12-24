@@ -74,8 +74,8 @@ pub fn settle(world: &mut World) {
             .find(|&&(_, on, _)| on == window)
             .map_or(UIActionModifiers::EMPTY, |&(_, _, modifiers)| modifiers)
     };
-    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, stream_queue| {
-        let mut stream = stream_queue.map(UIActionSink::new);
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut stream_queue| {
+        let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
         for &(entity, _, modifiers) in &canvases {
             UIDocumentStore::with_instance_mut(world, entity, |world, state| {
                 settle_state(world, state, stream.as_mut(), entity, modifiers);
@@ -165,8 +165,8 @@ pub fn settle_owners(world: &mut World, order: &[(WindowId, Vec<Entity>)], took:
         .iter()
         .map(|(window, _)| window_modifiers_for(world, *window))
         .collect();
-    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, stream_queue| {
-        let mut stream = stream_queue.map(UIActionSink::new);
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut stream_queue| {
+        let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
         for ((window, canvases), modifiers) in order.iter().zip(modifiers_list) {
             let holder = took
                 .iter()

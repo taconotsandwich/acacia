@@ -533,12 +533,12 @@ fn capture_and_blur_window_focus(
 }
 
 fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity) {
-    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+    with_optional_resource::<EngineEventQueue, _>(world, |world, mut queue| {
         UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
             let Some(previous) = seat_focus(world, state, None, UIFocusModality::Programmatic) else {
                 return;
             };
-            let mut stream = queue.map(UIActionSink::new);
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
             push_focus_change(
                 world,
@@ -556,7 +556,7 @@ fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity) {
 }
 
 fn restore_saved_focus(world: &mut World, window: WindowId, saved: SavedFocus) {
-    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+    with_optional_resource::<EngineEventQueue, _>(world, |world, mut queue| {
         UIDocumentStore::with_instance_mut(world, saved.canvas, |world, state| {
             let Ok(node) = state.resolve(world, saved.element) else {
                 return;
@@ -572,7 +572,7 @@ fn restore_saved_focus(world: &mut World, window: WindowId, saved: SavedFocus) {
             let Some(previous) = seat_focus(world, state, Some(node), UIFocusModality::Programmatic) else {
                 return;
             };
-            let mut stream = queue.map(UIActionSink::new);
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             flush_field_commit(
                 world,
                 state,
@@ -611,7 +611,7 @@ fn find_default_focus(world: &World, state: &MountedUIInstance) -> Option<Entity
 }
 
 fn seat_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bool {
-    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+    with_optional_resource::<EngineEventQueue, _>(world, |world, mut queue| {
         UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
             if let Some(current) = state.focused_node {
                 let views = UIWorldViews::new(world);
@@ -625,7 +625,7 @@ fn seat_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bo
             let Some(previous) = seat_focus(world, state, Some(target), UIFocusModality::Programmatic) else {
                 return false;
             };
-            let mut stream = queue.map(UIActionSink::new);
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
             push_focus_change(
                 world,
@@ -651,7 +651,7 @@ fn commit_draft_to_field(
     target_canvas: Entity,
     target_element: Entity,
 ) {
-    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+    with_optional_resource::<EngineEventQueue, _>(world, |world, mut queue| {
         UIDocumentStore::with_instance_mut(world, target_canvas, |world, state| {
             let Ok(control) = state.resolve(world, target_element) else {
                 return;
@@ -681,7 +681,7 @@ fn commit_draft_to_field(
             }
 
             let final_text = state.direct_text_content(world, control).unwrap_or(committed);
-            let mut stream = queue.map(UIActionSink::new);
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             if let Some(sink) = stream.as_mut() {
                 let source = UIActionSource::new(world, state, control);
                 acacia_ui_mount::systems::push_text_input(

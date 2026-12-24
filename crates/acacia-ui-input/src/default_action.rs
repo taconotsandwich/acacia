@@ -149,16 +149,16 @@ fn run_pending_default(world: &mut World, canvas: Entity, event: u64, canceled: 
         return;
     }
     let context = (*ui_frame_context(world)).clone();
-    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-        with_optional_resource::<acacia_window::WindowMenus, _>(world, |world, menus| {
-            let mut stream = queue.map(UIActionSink::new);
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut queue| {
+        with_optional_resource::<acacia_window::WindowMenus, _>(world, |world, mut menus| {
+            let mut stream = queue.as_deref_mut().map(UIActionSink::new);
             UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
                 let Some(position) = state.held_defaults.iter().position(|held| held.event == event) else {
                     return;
                 };
                 let held = state.held_defaults.remove(position);
                 let runtime_viewport = screen_camera_viewport_for_state(state, &context);
-                let mut select_host = menus.map(|menus| select::SelectMenuHost {
+                let mut select_host = menus.as_deref_mut().map(|menus| select::SelectMenuHost {
                     menus,
                     context: &context,
                     runtime_viewport,

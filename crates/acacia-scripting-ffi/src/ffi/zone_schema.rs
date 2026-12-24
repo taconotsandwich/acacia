@@ -89,7 +89,7 @@ pub(crate) fn status(result: Result<(), ZoneError>) -> StatusCode {
 fn run(call: impl FnOnce(&World, &mut ZoneHost) -> Result<(), ZoneError>) -> StatusCode {
     let result = write_world(|world| {
         world
-            .resource_scope::<ZoneHost, _>(|world, host| call(world, host))
+            .resource_scope::<ZoneHost, _>(|world, mut host| call(world, &mut host))
             .unwrap_or_else(|| {
                 Err(error(
                     ZoneErrorCode::UnavailableContent,

@@ -361,7 +361,7 @@ impl Fixture {
         let source = self
             .app
             .world
-            .resource_scope::<UIDocumentStore, _>(|world, store| {
+            .resource_scope::<UIDocumentStore, _>(|world, mut store| {
                 let document = store.get_mut(self.canvas).unwrap();
                 acacia_ui_mount::set_presentation_text(world, document, element, value).unwrap();
                 let node = document.resolve(world, element).unwrap();

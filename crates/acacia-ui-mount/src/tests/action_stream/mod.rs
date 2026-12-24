@@ -400,9 +400,9 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules_via_code_list
     // Bubbling click: Capture(outer) -> Capture(middle) -> Target(inner) -> Bubble(middle) -> Bubble(outer),
     // and ONE EngineEventQueue record at target.
     world
-        .resource_scope::<EngineEventQueue, _>(|world, queue| {
+        .resource_scope::<EngineEventQueue, _>(|world, mut queue| {
             let store = world.resource::<crate::UIDocumentStore>();
-            let mut sink = crate::action_events::UIActionSink::new(queue);
+            let mut sink = crate::action_events::UIActionSink::new(&mut queue);
             assert!(sink.push_node(
                 world,
                 store.get(canvas).unwrap(),
@@ -438,9 +438,9 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules_via_code_list
     log.lock().unwrap().clear();
     world.resource_mut::<EngineEventQueue>().begin_frame();
     world
-        .resource_scope::<EngineEventQueue, _>(|world, queue| {
+        .resource_scope::<EngineEventQueue, _>(|world, mut queue| {
             let store = world.resource::<crate::UIDocumentStore>();
-            let mut sink = crate::action_events::UIActionSink::new(queue);
+            let mut sink = crate::action_events::UIActionSink::new(&mut queue);
             assert!(sink.push_node(
                 world,
                 store.get(canvas).unwrap(),
@@ -518,10 +518,10 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
     world.insert_resource(store);
     world.insert_resource(EngineEventQueue::new());
     world
-        .resource_scope::<EngineEventQueue, _>(|world, queue| {
+        .resource_scope::<EngineEventQueue, _>(|world, mut queue| {
             let store = world.resource::<crate::UIDocumentStore>();
             let state = store.get(canvas).unwrap();
-            let mut sink = crate::action_events::UIActionSink::new(queue);
+            let mut sink = crate::action_events::UIActionSink::new(&mut queue);
             crate::systems::focus::push_focus_change(
                 world,
                 state,

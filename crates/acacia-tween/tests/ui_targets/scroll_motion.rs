@@ -64,8 +64,8 @@ fn smooth_programmatic_scroll_runs_on_tween_ui_motion_host() {
     let canvas = harness.canvas;
     let started = harness
         .world_mut()
-        .resource_scope::<acacia_events::EngineEventQueue, _>(|world, queue| {
-            let mut stream = acacia_ui_mount::action_events::UIActionSink::new(queue);
+        .resource_scope::<acacia_events::EngineEventQueue, _>(|world, mut queue| {
+            let mut stream = acacia_ui_mount::action_events::UIActionSink::new(&mut queue);
             UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
                 acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
                     world,

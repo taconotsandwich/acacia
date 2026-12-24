@@ -210,10 +210,13 @@ impl Resources {
         self.take(&TypeId::of::<R>())
     }
 
-    /// Return whether another resource occupied the scoped resource's key.
+    /// Put a scoped resource back, marked changed when the scope has
+    /// `written` it. Return whether another resource occupied its key.
     #[cfg(feature = "std")]
-    pub(crate) fn restore_slot(&mut self, mut slot: ResourceSlot) -> bool {
-        *slot.changed.get_mut() = self.clock.next_exclusive().value();
+    pub(crate) fn restore_slot(&mut self, mut slot: ResourceSlot, written: bool) -> bool {
+        if written {
+            *slot.changed.get_mut() = self.clock.next_exclusive().value();
+        }
         self.put(slot)
     }
 

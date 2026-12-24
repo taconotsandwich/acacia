@@ -39,7 +39,7 @@ pub use viewport::{canvas_viewport_size, screen_space_rect};
 
 pub(crate) fn with_optional_resource<R: Resource, T>(
     world: &mut World,
-    f: impl FnOnce(&mut World, Option<&mut R>) -> T,
+    f: impl FnOnce(&mut World, Option<acacia_ecs::MutRef<'_, R>>) -> T,
 ) -> T {
     if world.resources().contains::<R>() {
         world
@@ -126,10 +126,10 @@ pub fn ui_layout_system(world: &mut World) {
                     }
                 }
 
-                if let Some(font_system) = font_system {
-                    reshape_text_at_final_widths(world, state, font_system);
-                    reshape_control_display_text(world, state, font_system);
-                    reshape_generated_content(world, state, font_system);
+                if let Some(mut font_system) = font_system {
+                    reshape_text_at_final_widths(world, state, &mut font_system);
+                    reshape_control_display_text(world, state, &mut font_system);
+                    reshape_generated_content(world, state, &mut font_system);
                     sweep_measure_cache(state);
                     false
                 } else {
@@ -139,8 +139,8 @@ pub fn ui_layout_system(world: &mut World) {
 
             super::scroll::sync_root_viewport_overflow(world, state, canvas_w, canvas_h);
 
-            with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-                let mut stream = queue.map(crate::action_events::UIActionSink::new);
+            with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut queue| {
+                let mut stream = queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
                 super::scroll::anchor::restore(world, state, stream.as_mut(), entity, &anchors);
             });
 

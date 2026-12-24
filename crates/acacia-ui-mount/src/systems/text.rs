@@ -238,8 +238,8 @@ pub fn ui_text_shaping_system(world: &mut World) {
         return;
     }
     let frame_context = crate::systems::ui_frame_context(world).clone();
-    world.resource_scope::<FontSystem, _>(|world, font_system| {
-        world.resource_scope::<GlyphAtlas, _>(|world, atlas| {
+    world.resource_scope::<FontSystem, _>(|world, mut font_system| {
+        world.resource_scope::<GlyphAtlas, _>(|world, mut atlas| {
             UIDocumentStore::for_each_instance_mut(world, |world, _entity, state| {
                 let render_mode = state.render_mode;
                 let target_scale = frame_context.window_scale(state.target_window);
@@ -294,7 +294,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
                         }
                         shaped.stroke_width = stroke_width;
                         shaped.sdf = use_sdf;
-                        populate_glyph_uvs(shaped, font_system, atlas, target_scale);
+                        populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
                         text_state.atlas_key.clone_from(&text_state.measure_key);
                     }
                 }
@@ -313,11 +313,11 @@ pub fn ui_text_shaping_system(world: &mut World) {
                     }
                     shaped.stroke_width = stroke_width;
                     shaped.sdf = use_sdf;
-                    populate_glyph_uvs(shaped, font_system, atlas, target_scale);
+                    populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
                     derived.atlas_key.clone_from(&derived.shape_key);
                 }
             });
-            refresh_document_glyph_uvs(world, font_system, atlas);
+            refresh_document_glyph_uvs(world, &mut font_system, &mut atlas);
         });
     });
 }

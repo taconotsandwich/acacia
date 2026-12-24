@@ -45,12 +45,12 @@ pub fn ui_paint_system(world: &mut World) {
 
     if world.resources().contains::<acacia_text::GlyphAtlas>() {
         world
-            .resource_scope::<acacia_text::GlyphAtlas, _>(|world, atlas| {
+            .resource_scope::<acacia_text::GlyphAtlas, _>(|world, mut atlas| {
                 if world.resources().contains::<acacia_text::FontSystem>() {
                     world
-                        .resource_scope::<acacia_text::FontSystem, _>(|world, fonts| {
-                            super::draw::shape_draw_lists(world, fonts, atlas);
-                            acacia_ui_mount::systems::text::refresh_document_glyph_uvs(world, fonts, atlas);
+                        .resource_scope::<acacia_text::FontSystem, _>(|world, mut fonts| {
+                            super::draw::shape_draw_lists(world, &mut fonts, &mut atlas);
+                            acacia_ui_mount::systems::text::refresh_document_glyph_uvs(world, &mut fonts, &mut atlas);
                         })
                         .expect("FontSystem presence checked");
                 }
@@ -60,19 +60,19 @@ pub fn ui_paint_system(world: &mut World) {
     if world.resources().contains::<acacia_loader::AssetServer>() {
         world
             .resource_scope::<acacia_loader::AssetServer, _>(|world, server| {
-                super::vector::resolve_vector_images(world, server);
+                super::vector::resolve_vector_images(world, &server);
             })
             .expect("AssetServer presence checked");
     }
     if world.resources().contains::<acacia_ui_paint::UIImageCoverage>() {
         world
-            .resource_scope::<acacia_ui_paint::UIImageCoverage, _>(|world, coverage| {
+            .resource_scope::<acacia_ui_paint::UIImageCoverage, _>(|world, mut coverage| {
                 let resources = world.resources();
                 if let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() {
                     acacia_ui_mount::systems::geometry::coverage::share_coverage(
                         world,
                         store.iter_mut().map(|(_, state)| state),
-                        coverage,
+                        &mut coverage,
                     );
                 }
             })

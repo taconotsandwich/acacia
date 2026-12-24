@@ -92,7 +92,7 @@ pub fn with_canvas_mut<R>(
     f: impl FnOnce(&mut World, &mut MountedUIInstance) -> R,
 ) -> R {
     world
-        .resource_scope::<UIDocumentStore, _>(|world, store| {
+        .resource_scope::<UIDocumentStore, _>(|world, mut store| {
             let state = store.get_mut(entity).expect("canvas must be mounted");
             f(world, state)
         })

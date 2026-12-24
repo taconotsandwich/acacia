@@ -244,8 +244,10 @@ fn apply_pending_text_edits(
     if !world.resources().contains::<UIDocumentStore>() {
         return;
     }
-    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-        let mut stream = queue.map(acacia_ui_mount::action_events::UIActionSink::new);
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, mut queue| {
+        let mut stream = queue
+            .as_deref_mut()
+            .map(acacia_ui_mount::action_events::UIActionSink::new);
         with_optional_resource::<acacia_window::WindowInputFrames, _>(world, |world, mut input_frames| {
             with_optional_resource::<acacia_window::WindowCommands, _>(world, |world, mut window_commands| {
                 for &(window_id, command) in edits {
