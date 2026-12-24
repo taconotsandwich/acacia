@@ -3,154 +3,21 @@ use super::declaration_differential::{
 };
 use super::*;
 use crate::test_support::managed_editor::build_fixture_assembly;
-use acacia_project::native_plugins::play_image::image_root;
-use fixture::build_rust_project_metadata as rebuild;
-
-fn project_manifest(has_plugin: bool) -> String {
-    let mut manifest = String::from(
-        "[project]\nname = \"declarations\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
-    );
-    if has_plugin {
-        manifest.push_str("[native_plugins]\nfixture = { path = \"plugin\", importers = false }\n");
-    }
-    manifest
-}
-
-fn fixture() -> tempfile::TempDir {
-    let project = tempfile::tempdir().unwrap();
-    let plugin = project.path().join("plugin");
-    std::fs::create_dir_all(plugin.join("src")).unwrap();
-    std::fs::write(project.path().join("acacia.toml"), project_manifest(true)).unwrap();
-    let facade = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia");
-    std::fs::write(
-        plugin.join("Cargo.toml"),
-        format!(
-            concat!(
-                "[package]\nname = \"declaration-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
-                "[dependencies]\n",
-                "acacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
-            ),
-            facade.canonicalize().unwrap().to_str().unwrap(),
-        ),
-    )
-    .unwrap();
-    acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();
-    std::fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/managed_editor/rust_fixture_plugin.rs"),
-        plugin.join("src/declarations.rs"),
-    )
-    .unwrap();
-    std::fs::write(
-        plugin.join("src/lib.rs"),
-        "use acacia::__private::script as script_api;\n\ninclude!(\"declarations.rs\");\n",
-    )
-    .unwrap();
-    project
-}
-
-fn load(project: &Path) -> ManagedEditorDeclarations {
-    load_project_startup_declarations(
-        project,
-        None,
-        None,
-        None,
-        &Default::default(),
-        &|| Ok(()),
-        &crate::managed_editor::NativeLibraries::new,
-    )
-    .unwrap()
-    .document
-}
-
-#[test]
-fn an_unbuilt_project_does_not_resolve_its_native_build_graph_for_declarations() {
-    let project = tempfile::tempdir().unwrap();
-    std::fs::write(project.path().join("acacia.toml"), project_manifest(true)).unwrap();
-    // A new checkout can have no downloaded plugin sources or Rust toolchain.
-    // Until an image is published there is no declaration artifact to inspect.
-    assert_eq!(load(project.path()), ManagedEditorDeclarations::default());
-}
-
-#[test]
-fn project_artifact_rebuild_replaces_declarations_and_failed_rebuild_preserves_them() {
-    let project = fixture();
-    assert_eq!(load(project.path()), ManagedEditorDeclarations::default());
-    rebuild(project.path()).unwrap();
-    let first = load(project.path());
-    assert_eq!(first, rust_fixture::declarations());
-    let source = project.path().join("plugin/src/declarations.rs");
-    let changed = std::fs::read_to_string(&source)
-        .unwrap()
-        .replace("Fixture Notes", "Rebuilt Notes")
-        .replace("FixtureCameraFollowEditor", "RebuiltCameraFollowEditor");
-    std::fs::write(&source, changed).unwrap();
-    rebuild(project.path()).unwrap();
-    let second = load(project.path());
-    assert_eq!(second.windows[0].title, "Rebuilt Notes");
-    assert_eq!(
-        second.component_editors[0].editor_type,
-        "AcaciaEditorHostFixture.RebuiltCameraFollowEditor"
-    );
-    assert_eq!(first.windows[0].title, "Fixture Notes");
-
-    std::fs::write(&source, "this is not valid Rust").unwrap();
-    assert!(rebuild(project.path()).is_err());
-    assert_eq!(load(project.path()), second);
-
-    std::fs::write(&source, "").unwrap();
-    rebuild(project.path()).unwrap();
-    let empty = load(project.path());
-    assert_eq!(empty, ManagedEditorDeclarations::default());
-}
-
-#[test]
-fn removed_plugins_and_other_projects_do_not_reuse_a_previous_declaration_set() {
-    let project = fixture();
-    let other = tempfile::tempdir().unwrap();
-    std::fs::write(other.path().join("acacia.toml"), project_manifest(false)).unwrap();
-    // Even a stale publication pointer is irrelevant once no Rust plugin is
-    // declared. The project loader must select by the current project graph.
-    let root = image_root(project.path());
-    std::fs::create_dir_all(&root).unwrap();
-    std::fs::write(root.join("current.json"), "stale previous image").unwrap();
-    assert!(
-        load_project_startup_declarations(
-            project.path(),
-            None,
-            None,
-            None,
-            &Default::default(),
-            &|| Ok(()),
-            &crate::managed_editor::NativeLibraries::new,
-        )
-        .is_err()
-    );
-    std::fs::write(project.path().join("acacia.toml"), project_manifest(false)).unwrap();
-    assert_eq!(load(project.path()), ManagedEditorDeclarations::default());
-    assert_eq!(load(other.path()), ManagedEditorDeclarations::default());
-}
-
-#[test]
-fn an_invalid_artifact_is_refused_after_a_valid_one() {
-    let directory = tempfile::tempdir().unwrap();
-    let artifact = directory.path().join("editor-declarations.json");
-    std::fs::write(&artifact, rust_fixture::document_json()).unwrap();
-    let producer = RustDeclarationProducer::new(artifact.clone());
-    let current = producer.startup_declarations(None, None, &[], &|_| Ok(())).unwrap();
-    assert_eq!(current, rust_fixture::declarations());
-    std::fs::write(artifact, "invalid json").unwrap();
-    assert!(producer.startup_declarations(None, None, &[], &|_| Ok(())).is_err());
-}
 
 #[test]
 fn failed_project_reload_preserves_the_active_document_and_registrations() {
     crate::initialize_editor_registry();
-    let project = fixture();
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"declarations\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("declarations", project.path().display().to_string(), "ready");
     let mut session = acacia_editor::session::EditorSession::from_state(state);
     let current = rust_fixture::declarations();
-    // This fixture supplies metadata without a Rust runtime image.
+    // The fixture supplies declarations without any code behind them.
     apply_startup_component_editors(
         &mut session,
         &LoadedEditorDeclarations::from_provider(current.clone(), ExtensionProvider::CoreClr),
@@ -162,9 +29,7 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
         editors,
         ["script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D"]
     );
-    let root = image_root(project.path());
-    std::fs::create_dir_all(&root).unwrap();
-    std::fs::write(root.join("current.json"), "invalid publication").unwrap();
+    std::fs::write(project.path().join("acacia.toml"), "not a project manifest").unwrap();
 
     let services = crate::editor_services::fixture::services_for_session(session);
     *services.managed_editor().borrow_mut() = current;

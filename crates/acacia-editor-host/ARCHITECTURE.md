@@ -2,8 +2,8 @@
 
 The frontend-neutral editor runtime around an `EditorSession`: its services and
 background workers, the session thread and control socket that let other
-processes drive it, the render coordinator behind its viewports, and the
-managed and Rust editor code it loads.
+processes drive it, the render coordinator behind its viewports, the C# editor
+code it loads and the package editors linked into it.
 
 Package: `acacia-editor`. Zone: tooling.
 
@@ -20,8 +20,8 @@ Package: `acacia-editor`. Zone: tooling.
   background jobs (`BackgroundWorkCoordinator`), Play entry, build gates, Game
   View presentation, per-frame input, World View scheduling
   (`RenderCoordinator`, `WorldView`), thumbnails and model previews.
-- Loads managed and Rust editor code (`managed_editor`, `RustEditor`, matching
-  SDK plugins, `LinkedPackageEditor`), delivers hooks and `EditorEvent`s, and
+- Loads C# editor code (`managed_editor`), runs the linked package editors
+  (`RustEditor`, `LinkedPackageEditor`), delivers hooks and `EditorEvent`s, and
   keeps every long call, whoever started it, as a run job (`agentic`).
 
 ## Layout
@@ -80,8 +80,8 @@ Package: `acacia-editor`. Zone: tooling.
    open project twice. No lighting package, no light bake.
 6. The play child opens no devices, so the editor reads the devices a package
    names and forwards them only while Play runs.
-7. A Rust editor hook keeps a token, not the editor, calls it only on the
-   session thread that bound it, and fails once its code unloads.
+7. Rust editor code is only the linked package editors (`ExtensionProvider::Linked`): a project's editor code is C#.
+   A Rust editor hook keeps a token, calls it only on its session thread, and fails once its code unloads.
 8. Every Play entry checks both compiled halves, C# and Rust, of each role the chosen plan starts: feature-specific
    images and a server's too. A refused start builds every role whose image is missing, in one job. A script build
    during Play covers the roles that run (`BuildRoles::in_use`), and no game reloads before all of it has ended.
@@ -135,7 +135,7 @@ Package: `acacia-editor`. Zone: tooling.
 - `src/tests/`: session thread, route snapshots, control, builds, declaration
   reload, managed editor (`acacia-paths`), render ticks, capture, import
   watcher, play gates, presentation, profiler metrics, world views, gizmos,
-  light handle, overlays, settings, Rust extensions, file selection.
+  light handle, overlays, settings, linked package editors, file selection.
 - `tests/integration/editor_ui_play_imports.rs`: UI reload into Play.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
@@ -146,5 +146,4 @@ Package: `acacia-editor`. Zone: tooling.
 - `SessionThread::spawn_services` with `EditorServices`: `prepare_editor` and
   `EditorServices::new` in the windowed editor, `EditorServices::headless`
   (subscribed to `logs::console_tracing_layer`) in the headless host.
-- `SessionThread::spawn` for a bare session (internal replay);
-  `start_control` for the live socket.
+- `SessionThread::spawn` for a bare session (internal replay); `start_control` for the live socket.

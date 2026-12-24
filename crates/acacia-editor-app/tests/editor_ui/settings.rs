@@ -12,9 +12,6 @@ use acacia_editor_host::managed_editor::{
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_ui_mount::UICanvasMount;
 
-#[path = "settings/failure.rs"]
-mod failure;
-
 /// The settings target's section titles, in the order the Inspector lists them.
 fn section_titles(thread: &SessionThread) -> Vec<String> {
     fields::panel(thread)
@@ -113,7 +110,7 @@ fn settings_page_appears_under_its_path_and_search_matches_keywords() {
                         ],
                         ..Default::default()
                     },
-                    ExtensionProvider::Rust,
+                    ExtensionProvider::Linked,
                 ))
                 .unwrap()
         })
@@ -265,12 +262,12 @@ struct PagesEditor {
     entity: acacia_core::Entity,
     /// The file the pages log their callbacks to.
     marker: std::path::PathBuf,
-    assembly: Option<std::path::PathBuf>,
+    assembly: std::path::PathBuf,
 }
 
 /// The pages' editor with the plugin loaded, the grid size saved as 24 and
 /// the Inspector on Project Settings.
-fn pages_editor(rust: bool) -> PagesEditor {
+fn pages_editor() -> PagesEditor {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -295,25 +292,15 @@ fn pages_editor(rust: bool) -> PagesEditor {
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
     let marker = build.path().join("pages.log");
-    let source = (if rust { include_str!("settings/pages.rs") } else { PAGES })
-        .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
-    let assembly = if rust {
-        super::rust_plugins::build(project.path(), &source);
-        None
-    } else {
-        Some(build_fixture_assembly(
-            &managed_editor_dir(),
-            build.path(),
-            &[("Pages.cs", &source)],
-        ))
-    };
+    let source = PAGES.replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
+    let assembly = build_fixture_assembly(&managed_editor_dir(), build.path(), &[("Pages.cs", &source)]);
     let mut editor = EditorState::default();
     editor.set_project("Pages", project.path().display().to_string(), "Loaded");
     let mut session = EditorSession::from_state(editor);
     session.set_settings_categories(vec![grid_category()]);
     assert!(session.set_project_setting("grid/size", "24").is_success());
     let (mut app, thread, entity) = service_fixture_with(session);
-    reload(&thread, assembly.as_deref());
+    reload(&thread, &assembly);
     thread
         .handle()
         .with_session(|session| assert!(session.select_project_settings().is_success()))
@@ -330,13 +317,13 @@ fn pages_editor(rust: bool) -> PagesEditor {
     }
 }
 
-fn reload(thread: &SessionThread, assembly: Option<&std::path::Path>) {
-    let assembly = assembly.map(std::path::Path::to_path_buf);
+fn reload(thread: &SessionThread, assembly: &std::path::Path) {
+    let assembly = assembly.to_path_buf();
     thread
         .handle()
         .with_services(move |services| {
             services
-                .reload_extensions(assembly.as_deref())
+                .reload_extensions(Some(&assembly))
                 .map(|_| ())
                 .map_err(|error| error.to_string())
         })
@@ -412,15 +399,6 @@ fn grid_size(thread: &SessionThread) -> String {
 /// each deactivate the page first.
 #[test]
 fn settings_page_gui_builds_when_selected_and_deactivates_when_left() {
-    settings_gui(false);
-}
-
-#[test]
-fn rust_settings_page_gui_builds_when_selected_and_deactivates_when_left() {
-    settings_gui(true);
-}
-
-fn settings_gui(rust: bool) {
     let _turn = managed_session_turn();
     let PagesEditor {
         _dirs,
@@ -430,7 +408,7 @@ fn settings_gui(rust: bool) {
         entity,
         marker,
         assembly,
-    } = pages_editor(rust);
+    } = pages_editor();
     let titles = section_titles(&thread);
     assert_eq!(titles[titles.len() - 2..], ["Preferences/Other", "Project/Acme"]);
     assert_eq!(drain(&marker), "", "listing the pages runs none of their code");
@@ -549,7 +527,7 @@ fn settings_gui(rust: bool) {
     assert_eq!(drain(&marker), "other:create\n", "coming back shows it again");
     assert!(page_area(&app, entity).0);
 
-    reload(&thread, assembly.as_deref());
+    reload(&thread, &assembly);
     assert_eq!(
         drain(&marker),
         "other:deactivate\nunloading\nother:create\n",

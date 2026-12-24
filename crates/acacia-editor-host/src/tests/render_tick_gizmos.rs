@@ -203,7 +203,7 @@ fn rust_gizmo_drawers_reach_the_viewport_drawing_backend() {
     let batches = install(
         &render,
         &[drawer(TURRET, "editor::tools", "draw_range", true, true)],
-        &[ExtensionProvider::Rust],
+        &[ExtensionProvider::Linked],
         &[],
     );
     let dock = DockState::new();
@@ -270,7 +270,7 @@ fn both_providers_draw_and_a_drawer_error_is_reported_once() {
             drawer(TURRET, "Game.Tools", "DrawRange", true, true),
             drawer(TURRET, "game::tools", "draw_reach", true, true),
         ],
-        &[ExtensionProvider::CoreClr, ExtensionProvider::Rust],
+        &[ExtensionProvider::CoreClr, ExtensionProvider::Linked],
         &["Gizmo drawer 'Game.Tools.DrawRange' failed"],
     );
     let dock = DockState::new();
@@ -302,7 +302,7 @@ fn gizmo_world_transform_composes_parent_scale_and_bounds_cyclic_parents() {
     let batches = Rc::new(RefCell::new(Vec::new()));
     let mut gizmos = ExtensionGizmos::new(
         &[drawer(TURRET, "Game.Tools", "DrawRange", true, true)],
-        &[ExtensionProvider::Rust],
+        &[ExtensionProvider::Linked],
         Box::new(Recording {
             batches: Rc::clone(&batches),
             errors: Vec::new(),

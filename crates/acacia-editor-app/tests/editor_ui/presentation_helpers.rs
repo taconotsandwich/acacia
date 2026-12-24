@@ -1,8 +1,8 @@
-//! The presentation helpers of a CoreClr window and a Rust window do the same
-//! thing to the same document: both windows run the same writes in response to
-//! the same clicks, and the same assertions read the mounted document back.
+//! The presentation helpers of a C# window change its document: the window
+//! runs its writes in response to clicks, and the assertions read the mounted
+//! document back.
 
-use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_window};
+use super::window_fixture::{WindowEditor, WindowPlugin, open_plugin_window};
 use super::*;
 use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
 use acacia_ui_mount::{
@@ -15,19 +15,7 @@ const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     document_path: "assets/editor/Probe.html",
     document: include_str!("presentation_helpers/Probe.html"),
     managed_source: include_str!("presentation_helpers/probe_window.cs"),
-    rust_source: include_str!("presentation_helpers/probe_window.rs"),
-    rust_dependencies: &[],
 };
-
-#[test]
-fn managed_window_presentation_helpers_change_the_mounted_document() {
-    presentation_helpers(Backend::CoreClr);
-}
-
-#[test]
-fn rust_window_presentation_helpers_change_the_mounted_document() {
-    presentation_helpers(Backend::Rust);
-}
 
 fn rows(editor: &WindowEditor) -> Vec<(UISelectionKey, String)> {
     let label = UICollectionFieldId::from_name("label");
@@ -54,9 +42,10 @@ fn text(key: &str, label: &str) -> (UISelectionKey, String) {
     (UISelectionKey::Text(key.into()), label.into())
 }
 
-fn presentation_helpers(backend: Backend) {
+#[test]
+fn managed_window_presentation_helpers_change_the_mounted_document() {
     let _turn = managed_session_turn();
-    let mut editor = open_plugin_window(backend, &PLUGIN, "probe-apply");
+    let mut editor = open_plugin_window(&PLUGIN, "probe-apply");
     let note = editor.element("probe-note");
     let title = editor.element("probe-title");
     let detail = editor.element("probe-detail");

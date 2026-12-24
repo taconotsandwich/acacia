@@ -203,12 +203,11 @@ impl EditorServices {
             return Err(super::ExtensionServiceError::AgenticPending);
         }
         self.add_native_commands(&mut loaded);
-        let rust_image = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
         self.retire_rust_editor_for_reload()?;
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
-        let rust = self.installed_rust_editors(rust_image.as_ref(), &loaded.linked_plugins);
+        let rust = self.installed_rust_editors(&loaded.linked_plugins);
         let result = apply_startup_component_editors(&mut self.session.borrow_mut(), &loaded, &rust);
         if !result.is_success() {
             return Err(super::ExtensionServiceError::ComponentEditors(result.message));
@@ -253,7 +252,7 @@ impl EditorServices {
             ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
-        self.replace_rust_editor(rust_image, &loaded.linked_plugins, loaded.window_state);
+        self.replace_rust_editor(&loaded.linked_plugins, loaded.window_state);
         self.install_extension_hooks();
         self.install_asset_preview_providers();
         self.connect_extension_events();

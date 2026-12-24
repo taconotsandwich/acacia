@@ -588,7 +588,7 @@ fn a_tick_opens_the_windows_of_mounted_extension_panels() {
                     }],
                     ..Default::default()
                 },
-                ExtensionProvider::Rust,
+                ExtensionProvider::Linked,
             ))
             .unwrap();
         services.dock().borrow_mut().open_or_select_panel("rust.window");

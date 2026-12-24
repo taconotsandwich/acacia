@@ -127,7 +127,7 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
                         }],
                         ..Default::default()
                     },
-                    ExtensionProvider::Rust,
+                    ExtensionProvider::Linked,
                 ))
                 .unwrap();
             EditorDeclarationSnapshot::from_services(services)

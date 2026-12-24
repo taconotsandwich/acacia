@@ -18,7 +18,7 @@ struct Entry {
     payload: Vec<u8>,
 }
 
-/// The saved windows of one Rust `provider` (`Rust` or `Linked`).
+/// The saved windows of the Rust `provider`, `Linked`.
 pub(crate) fn read(location: &EditorWindowStateLocation, provider: &str) -> Result<(Value, Vec<String>), String> {
     let mut windows = vec![];
     let mut failures = vec![];
@@ -199,7 +199,7 @@ fn write_entries(location: &EditorWindowStateLocation, entries: &[Entry]) -> Res
 }
 
 fn validate(entry: &Entry) -> Result<(), String> {
-    if !matches!(entry.provider.as_str(), "CoreClr" | "Rust" | "Linked") {
+    if !matches!(entry.provider.as_str(), "CoreClr" | "Linked") {
         return Err("Unknown window state provider".into());
     }
     for value in [&entry.id, &entry.declaration, &entry.type_name] {

@@ -7,14 +7,21 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
     let project = tempfile::tempdir().unwrap();
     write(
         &project.path().join("acacia.toml"),
-        "[project]\nname = \"recoverable\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nbroken = { path = \"missing-plugin\", importers = false }\n",
+        "[project]\nname = \"recoverable\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     );
-    let images = acacia_project::native_plugins::play_image::image_root(project.path());
-    std::fs::create_dir_all(&images).unwrap();
-    write(&images.join("current.json"), "invalid previous publication");
 
     let prepared = crate::startup::prepare_editor(project.path(), false, None, &|_| {}).unwrap();
     assert!(prepared.failure.is_none());
+    // Two script projects and no `entry_assembly` leave the project's editor
+    // assembly unresolved, so its extensions cannot load.
+    let scripts = project.path().join("assets/scripts/csharp");
+    std::fs::create_dir_all(&scripts).unwrap();
+    for name in ["First", "Second"] {
+        write(
+            &scripts.join(format!("{name}.csproj")),
+            "<Project Sdk=\"Acacia.Sdk\" />",
+        );
+    }
     let services = crate::editor_services::fixture::services_for_session(prepared.session);
     services.initialize_extensions(false, &|_| {}).unwrap();
     assert!(

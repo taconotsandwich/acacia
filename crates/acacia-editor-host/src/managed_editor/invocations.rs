@@ -8,8 +8,6 @@ use super::ManagedEditorDeclarations;
 pub enum ExtensionProvider {
     /// The managed editor session.
     CoreClr,
-    /// The project's separately compiled Rust editor image.
-    Rust,
     /// The package editor crates linked into the editor.
     Linked,
     /// The native plugins running in the editor process, for their commands.
@@ -17,14 +15,10 @@ pub enum ExtensionProvider {
 }
 
 impl ExtensionProvider {
-    /// The Rust providers, package editors before the project's image.
-    pub const RUST: [Self; 2] = [Self::Linked, Self::Rust];
-
     /// The provider name the window state file records.
     pub(crate) fn state_name(self) -> &'static str {
         match self {
             Self::CoreClr => "CoreClr",
-            Self::Rust => "Rust",
             Self::Linked => "Linked",
             Self::Native => "Native",
         }
@@ -63,7 +57,6 @@ pub struct ExtensionInvocations {
 pub struct LoadedEditorDeclarations {
     pub document: ManagedEditorDeclarations,
     pub invocations: ExtensionInvocations,
-    pub rust_image: Option<acacia_project::native_plugins::editor_image::EditorImage>,
     /// The linked package editor plugins the session runs.
     pub linked_plugins: BTreeSet<String>,
     pub(crate) window_state: Option<super::WindowStateRead>,
@@ -119,7 +112,6 @@ impl LoadedEditorDeclarations {
         Self {
             document,
             invocations,
-            rust_image: None,
             linked_plugins: BTreeSet::new(),
             window_state: None,
         }
@@ -132,9 +124,6 @@ impl LoadedEditorDeclarations {
         let own_editors = self.document.component_editors.clone();
         let own_drawers = self.document.field_drawers.clone();
         self.document.append(other.document, producer, other_producer)?;
-        if other.rust_image.is_some() {
-            self.rust_image = other.rust_image;
-        }
         self.linked_plugins.extend(other.linked_plugins);
         if other.window_state.is_some() {
             self.window_state = other.window_state;

@@ -161,7 +161,6 @@ fn finish_field(
 
 mod activity;
 mod component_guis;
-mod curve_controls;
 mod dock;
 mod dock_gestures;
 mod dock_view;
@@ -195,7 +194,6 @@ mod extension_shortcuts;
 
 mod modal;
 
-mod rust_plugins;
 mod viewport;
 mod viewport_chrome;
 mod viewport_overlays;

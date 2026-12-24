@@ -9,18 +9,10 @@ use acacia_editor_host::managed_editor::fixture;
 mod project;
 
 #[test]
-fn rust_drawer_draws_a_rust_field_through_its_attribute_key() {
-    draw(true);
-}
-#[test]
-fn csharp_drawer_draws_a_rust_field_through_the_same_attribute_key() {
-    draw(false);
-}
-
-fn draw(rust: bool) {
+fn csharp_drawer_draws_a_rust_field_through_its_attribute_key() {
     crate::initialize_editor_registry();
     let _turn = managed_session_turn();
-    let dirs = project::build(rust);
+    let dirs = project::build();
     let project = dirs[0].path();
     let mut state = EditorState::default();
     state.set_project("Native drawer", project.display().to_string(), "Loaded");
@@ -31,16 +23,14 @@ fn draw(rust: bool) {
     let result = session.attach_script_to_node("turret", "drawer_game::Turret");
     assert!(result.is_success(), "{result:?}");
     let (mut app, thread, entity) = service_fixture_with(session);
-    let assembly = (!rust).then(|| {
-        dirs[1]
-            .path()
-            .join(format!("bin/Debug/net10.0/{}.dll", fixture::FIXTURE_ASSEMBLY))
-    });
+    let assembly = dirs[1]
+        .path()
+        .join(format!("bin/Debug/net10.0/{}.dll", fixture::FIXTURE_ASSEMBLY));
     thread
         .handle()
         .with_services(move |services| {
             services
-                .reload_extensions(assembly.as_deref())
+                .reload_extensions(Some(&assembly))
                 .map(|_| ())
                 .map_err(|error| error.to_string())?;
             services.sync_component_editor_guis();

@@ -33,7 +33,7 @@ const FILL: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 
 /// An editor on a project whose C# editor plugin declares the stats overlay,
 /// with the plugin's extensions loaded, a world open and nothing selected.
-fn stats_editor(rust: bool) -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
+fn stats_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -57,16 +57,11 @@ fn stats_editor(rust: bool) -> ([tempfile::TempDir; 2], App, SessionThread, acac
     imports.import_all().unwrap();
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let assembly = if rust {
-        super::rust_plugins::build(project.path(), include_str!("viewport_overlays/stats_overlay.rs"));
-        None
-    } else {
-        Some(build_fixture_assembly(
-            &managed_editor_dir(),
-            build.path(),
-            &[("StatsOverlay.cs", STATS_OVERLAY)],
-        ))
-    };
+    let assembly = build_fixture_assembly(
+        &managed_editor_dir(),
+        build.path(),
+        &[("StatsOverlay.cs", STATS_OVERLAY)],
+    );
     let mut editor = EditorState::default();
     editor.set_project("Stats", project.path().display().to_string(), "Loaded");
     let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
@@ -74,7 +69,7 @@ fn stats_editor(rust: bool) -> ([tempfile::TempDir; 2], App, SessionThread, acac
         .handle()
         .with_services(move |services| {
             services
-                .reload_extensions(assembly.as_deref())
+                .reload_extensions(Some(&assembly))
                 .map(|_| ())
                 .map_err(|error| error.to_string())
         })
@@ -202,17 +197,8 @@ fn checked_in_menu(app: &App) -> Option<bool> {
 /// from Window > Overlays keeps it hidden whatever `Visible` reads.
 #[test]
 fn declared_overlay_shows_in_the_viewport_and_hides_when_not_visible() {
-    overlay_behavior(false);
-}
-
-#[test]
-fn rust_overlay_shows_in_the_viewport_and_handles_actions() {
-    overlay_behavior(true);
-}
-
-fn overlay_behavior(rust: bool) {
     let _turn = managed_session_turn();
-    let (_dirs, mut app, thread, entity) = stats_editor(rust);
+    let (_dirs, mut app, thread, entity) = stats_editor();
     let overlays = app.world.resource::<EditorAuthoring>().declarations.overlays.clone();
     let stats = overlays
         .iter()
@@ -294,20 +280,6 @@ fn overlay_behavior(rust: bool) {
     run_until_idle(&mut app);
     carry_declarations(&mut app, &thread);
     assert!(!panel(&app, entity).0, "Window > Overlays hides it");
-    if rust {
-        assert_eq!(
-            thread
-                .handle()
-                .read()
-                .snapshot
-                .console_entries
-                .iter()
-                .filter(|entry| entry.message.contains("fixture overlay GUI failed"))
-                .count(),
-            1,
-            "a failed overlay is reported once while successful panels remain live"
-        );
-    }
     assert_eq!(checked_in_menu(&app), Some(false));
     change(&mut app, &thread, |session| session.create_node());
     assert!(
@@ -366,17 +338,8 @@ fn near(a: &[f32], b: &[f32]) -> bool {
 /// hidden panel draws nothing.
 #[test]
 fn overlay_panel_content_draws_inside_its_box() {
-    overlay_paint(false);
-}
-
-#[test]
-fn rust_overlay_panel_content_draws_inside_its_box() {
-    overlay_paint(true);
-}
-
-fn overlay_paint(rust: bool) {
     let _turn = managed_session_turn();
-    let (_dirs, mut app, thread, entity) = stats_editor(rust);
+    let (_dirs, mut app, thread, entity) = stats_editor();
     assert!(fills(&app, FILL).is_empty(), "a hidden panel draws none of its content");
     change(&mut app, &thread, |session| session.create_node());
     let (shown, content) = panel(&app, entity);

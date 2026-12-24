@@ -3,30 +3,8 @@ use crate::managed_editor::ExtensionProvider;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_editor_rs::native::{GuiTarget, HostRequest, PresentationOperation};
 
-/// The project's Rust editor image calls the host through this exchange.
-///
-/// # Safety
-///
-/// The contract of the managed bridge's dispatch: a non-null `request` must
-/// point to `length` readable bytes, and a non-null `output` to `capacity`
-/// writable bytes, both valid for the call and not overlapping. A negative
-/// size, or a null pointer with a nonzero size, is refused with -1 before
-/// either buffer is touched.
-pub(crate) unsafe extern "C" fn dispatch(request: *const u8, length: i32, output: *mut u8, capacity: i32) -> i32 {
-    RESPONSE.with(|response| {
-        // SAFETY: the caller upholds this function's `# Safety` contract,
-        // which is the one `exchange` requires; `exchange` itself refuses bad
-        // sizes and null pointers, and catches panics.
-        unsafe {
-            response.exchange::<HostRequest>(request, length, output, capacity, |request| {
-                execute(request, ExtensionProvider::Rust)
-            })
-        }
-    })
-}
-
 /// The linked package editors call the host here, in process: the request
-/// and its result stay values, read as an image reads its exchanged response.
+/// and its result stay values.
 pub(crate) fn linked_dispatch(request: HostRequest) -> Result<serde_json::Value, String> {
     in_process(request, ExtensionProvider::Linked)
 }

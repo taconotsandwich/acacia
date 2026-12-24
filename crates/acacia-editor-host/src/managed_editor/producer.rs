@@ -12,10 +12,9 @@ pub type NativeLibraries = BTreeMap<String, String>;
 /// Source of the editor's startup declarations for one open project.
 ///
 /// [`CoreClrDeclarationProducer`] asks the managed editor for the declarations
-/// of the C# editor code; [`super::RustDeclarationProducer`] reads the
-/// declaration artifact that a project's linked Play image exports. Whatever a
-/// producer loads is decoded by the one shared path in
-/// [`super::declarations`], so every producer's declarations parse identically.
+/// of the C# editor code. Whatever a producer loads is decoded by the one
+/// shared path in [`super::declarations`], so every producer's declarations
+/// parse identically.
 pub trait DeclarationProducer {
     /// Load (or reload) the startup declarations. `extra_plugin_assembly` is the
     /// open project's compiled script assembly, when it already exists, so a

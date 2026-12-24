@@ -22,7 +22,7 @@ const TURRET_MARKUP: &str = include_str!("component_guis/Turret.html");
 /// An editor on a project whose C# code declares the turret script and its
 /// editor, with the code's extensions loaded and the Inspector showing the
 /// one node that carries the script.
-fn turret_editor(rust: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
+fn turret_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -46,34 +46,16 @@ fn turret_editor(rust: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, Sess
     imports.import_all().unwrap();
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let assembly = if rust {
-        super::rust_plugins::build(
-            project.path(),
-            if drawer {
-                include_str!("component_guis/turret_drawer.rs")
-            } else {
-                include_str!("component_guis/turret_editor.rs")
-            },
-        );
-        None
-    } else {
-        Some(build_fixture_assembly(
-            &managed_editor_dir(),
-            build.path(),
-            &[("TurretEditor.cs", TURRET_EDITOR)],
-        ))
-    };
+    let assembly = build_fixture_assembly(
+        &managed_editor_dir(),
+        build.path(),
+        &[("TurretEditor.cs", TURRET_EDITOR)],
+    );
     let mut editor = EditorState::default();
     editor.set_project("Turret", project.path().display().to_string(), "Loaded");
     let mut behavior = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, NodeDimension::General).unwrap();
     let mut count = acacia_api_desc::FieldDescriptor::new("Count", acacia_api_desc::FieldType::I32);
     count.default_value = Some(acacia_api_desc::DescriptorValue(0.into()));
-    if drawer {
-        count.attributes.push(acacia_api_desc::FieldAttribute {
-            name: "script://GameAssembly/Game.RangeSliderAttribute".into(),
-            arguments: serde_json::json!({"min": 1}),
-        });
-    }
     behavior.descriptor.fields.push(count);
     editor.set_script_behavior_manifest(vec![behavior], None);
     editor.set_nodes(vec![Node::new("turret", "Turret")]);
@@ -86,7 +68,7 @@ fn turret_editor(rust: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, Sess
         .handle()
         .with_services(move |services| {
             services
-                .reload_extensions(assembly.as_deref())
+                .reload_extensions(Some(&assembly))
                 .map(|_| ())
                 .map_err(|error| error.to_string())
         })
@@ -109,32 +91,13 @@ fn turret_editor(rust: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, Sess
 /// click on its Fire button runs the editor's handler, whose change shows.
 #[test]
 fn component_editor_document_shows_in_its_section_and_click_reaches_handler() {
-    component_gui(false, false);
-}
-
-#[test]
-fn rust_component_editor_document_shows_in_its_section_and_click_reaches_handler() {
-    component_gui(true, false);
-}
-
-#[test]
-fn rust_field_drawer_uses_attribute_arguments_and_undoable_field_handles() {
-    component_gui(true, true);
-}
-
-fn component_gui(rust: bool, drawer: bool) {
     let _turn = managed_session_turn();
-    let (_dirs, mut app, thread, entity) = turret_editor(rust, drawer);
+    let (_dirs, mut app, thread, entity) = turret_editor();
     let section = ComponentEditorSection {
         node_id: "turret".into(),
         node_ids: vec!["turret".into()],
         component_type: "script://GameAssembly/Game.Turret".into(),
-        field: drawer.then(|| acacia_editor::session::DrawnField {
-            path: "Count".into(),
-            label: "Count".into(),
-            attribute: "script://GameAssembly/Game.RangeSliderAttribute".into(),
-            arguments: serde_json::json!({"min": 1}),
-        }),
+        field: None,
     };
     let rows = fields::panel(&thread).rows;
     let gui = rows
@@ -152,30 +115,6 @@ fn component_gui(rust: bool, drawer: bool) {
     );
 
     click_document(&mut app, entity, &gui);
-    if rust {
-        thread
-            .handle()
-            .with_services(|services| {
-                let mut session = services.session().borrow_mut();
-                let count = |session: &EditorSession| {
-                    session
-                        .snapshot()
-                        .nodes
-                        .iter()
-                        .find(|node| node.id == "turret")
-                        .unwrap()
-                        .scripts["Game.Turret"]
-                        .get("Count")
-                        .unwrap()
-                        .as_integer()
-                        .unwrap()
-                };
-                assert_eq!(count(&session), 1);
-                assert!(session.undo().is_success());
-                assert_eq!(count(&session), 0);
-            })
-            .unwrap();
-    }
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
