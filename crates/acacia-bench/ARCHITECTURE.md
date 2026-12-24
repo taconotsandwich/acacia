@@ -16,14 +16,15 @@ Package: none. Zone: dev.
   workloads, preparation, execution under each `Runner`, host quiet
   qualification, provenance, durable storage, retention and comparison.
 - Never hides a measured value: a noisy host makes relative timing
-  inconclusive, while absolute limits and workload failures always fail.
+  inconclusive, while absolute limits and workload failures always fail,
+  and every command that judges a sample prints the values it judged.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `RegistryError`, `TargetValidationError`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`, `CargoRegistryError`), `Cases` (`CasesError`), `Metric` (`MetricError`) and `MetricTable` |
-| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run` and `compare` commands and help |
+| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run`, `show` and `compare` commands and help |
 | `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/registry/rust_discovery.rs`, `src/bench/registry/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
 | `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/prepare/profile.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; engine-profile scoping; capability probes |
 | `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate |
@@ -47,9 +48,13 @@ Package: none. Zone: dev.
 `check` validates the whole registry and source coverage. `build` and
 `run` open the worktree's namespace, reserve it and drop prepared
 manifests of removed targets; `build` prepares inputs, and `run` also
-measures the requested repeats and saves the latest run. `compare` reads
-the latest current-source run against a named baseline and, with
-`--set-baseline` and a reason, promotes its conclusive samples.
+measures the requested repeats, saves the latest run and prints a `VALUE`
+line per sample: its median, extremes and repeat count. `show` prints the
+saved latest run of the worktree again without building or measuring.
+`compare` reads the latest current-source run against a named baseline,
+ends each verdict with the reference and current medians and the change
+between them and, with `--set-baseline` and a reason, promotes its
+conclusive samples.
 
 ## Invariants and decisions
 
@@ -104,7 +109,8 @@ the latest current-source run against a named baseline and, with
 - `tests/integration/`: command help, `--engine-profile` scoping and
   cross-profile baseline refusal, separate processes sharing inputs
   without pruning an active namespace, and the `all` set against
-  baselines with noisy timing limits, with
+  baselines with noisy timing limits and the values `run`, `show` and
+  `compare` print, with
   `tests/fixtures/command-workload.py` as a command workload.
 - Steps: `fast.dev-tests-bench`. No breadth step
   (`NAMED_STEP_PACKAGES`).
@@ -112,6 +118,6 @@ the latest current-source run against a named baseline and, with
 ## Entry points
 
 - The `acacia-bench` binary behind `just bench`: `list`, `check`,
-  `build`, `run`, `compare`.
+  `build`, `run`, `show`, `compare`.
 - Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`,
   `registry::BENCHMARK_MANIFEST_SCHEMA`.

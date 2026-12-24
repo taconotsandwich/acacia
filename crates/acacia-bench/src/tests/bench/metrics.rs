@@ -316,3 +316,66 @@ fn paired_higher_is_better_time_metric_distinguishes_pass_from_regression() {
         Verdict::Regression
     );
 }
+
+#[test]
+fn a_value_line_reports_the_median_the_extremes_and_the_repeat_count() {
+    let metric = crate::test_support::metric("instructions");
+    assert_eq!(
+        value_line(&sample(metric.clone(), vec![30.0, 10.0, 50.0, 20.0, 40.0])).as_deref(),
+        Some("VALUE case (instructions) median=30 min=10 max=50 n=5")
+    );
+    assert_eq!(
+        value_line(&sample(metric.clone(), vec![7.5])).as_deref(),
+        Some("VALUE case (instructions) median=7.5 min=7.5 max=7.5 n=1")
+    );
+    assert_eq!(value_line(&sample(metric, Vec::new())), None);
+}
+
+#[test]
+fn movement_reports_the_reference_median_and_the_signed_change() {
+    let metric = crate::test_support::metric("instructions");
+    let current = sample(metric.clone(), vec![110.0, 130.0, 120.0]);
+    assert_eq!(movement(None, &current), " current=120");
+    assert_eq!(
+        movement(Some(&sample(metric.clone(), Vec::new())), &current),
+        " current=120"
+    );
+    assert_eq!(
+        movement(Some(&sample(metric.clone(), vec![100.0, 90.0, 110.0])), &current),
+        " baseline=100 current=120 change=+20.00%"
+    );
+    assert_eq!(
+        movement(Some(&sample(metric.clone(), vec![150.0])), &current),
+        " baseline=150 current=120 change=-20.00%"
+    );
+    assert_eq!(
+        movement(Some(&sample(metric.clone(), vec![0.0])), &current),
+        " baseline=0 current=120"
+    );
+    assert_eq!(movement(Some(&current), &sample(metric, Vec::new())), "");
+}
+
+#[test]
+fn movement_scales_the_reference_to_the_current_metric() {
+    let nanoseconds = crate::test_support::metric("nanoseconds");
+    let mut definition = nanoseconds.definition().unwrap().clone();
+    definition.scale = 1000.0;
+    definition.unit = "us".into();
+    let microseconds = nanoseconds
+        .resolve(&std::collections::BTreeMap::from([(nanoseconds.clone(), definition)]))
+        .unwrap();
+    assert_eq!(
+        movement(
+            Some(&sample(nanoseconds.clone(), vec![2000.0])),
+            &sample(microseconds.clone(), vec![3.0])
+        ),
+        " baseline=2 current=3 change=+50.00%"
+    );
+    assert_eq!(
+        movement(
+            Some(&sample(microseconds, vec![2.0])),
+            &sample(nanoseconds, vec![3000.0])
+        ),
+        " baseline=2000 current=3000 change=+50.00%"
+    );
+}

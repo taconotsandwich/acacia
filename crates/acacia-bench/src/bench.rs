@@ -29,9 +29,9 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         print_help();
         return Ok(false);
     }
-    if !["list", "check", "build", "run", "compare"].contains(&action) {
+    if !["list", "check", "build", "run", "show", "compare"].contains(&action) {
         return Err(format!(
-            "unknown benchmark command '{action}'; expected list, check, build, run or compare"
+            "unknown benchmark command '{action}'; expected list, check, build, run, show or compare"
         ));
     }
     let gate_value = match env::var("ACACIA_BENCH_GATE") {
@@ -83,6 +83,12 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
             prepare::build(&root, &selection, &options.set, options.engine_profile.as_deref())?;
         }
         "run" => return runner::run(&root, &selection, &options),
+        "show" => {
+            let home = storage::namespace::Namespace::open(&storage::home()?, &root, "show")?.directory;
+            for line in storage::latest_run_lines(&home, &options.set)? {
+                println!("{line}");
+            }
+        }
         "compare" => {
             let name = options.baseline.as_deref().ok_or("compare requires --baseline NAME")?;
             return storage::compare_run(
@@ -112,8 +118,11 @@ fn print_help() {
     println!("  list [SET|TARGET]     List case IDs, owning targets, runners and capabilities.");
     println!("  check                Validate the entire registry and source coverage; no set argument.");
     println!("  build [SET|TARGET]    Prepare/cache binaries, samples and fixtures without measuring.");
-    println!("  run [SET|TARGET]      Prepare current inputs, measure repeats and save the latest run.");
-    println!("  compare [SET|TARGET]  Compare the latest current-source run with a named baseline.");
+    println!("  run [SET|TARGET]      Prepare current inputs, measure repeats, save the latest run");
+    println!("                       and print each case's median, extremes and repeat count.");
+    println!("  show [SET|TARGET]     Print the saved values of this worktree's latest run again.");
+    println!("  compare [SET|TARGET]  Compare the latest current-source run with a named baseline;");
+    println!("                       each verdict shows the baseline and current medians and the change.");
     println!("  help                 Show this help; COMMAND --help shows the same reference.");
     println!();
     println!("Build and run options:");

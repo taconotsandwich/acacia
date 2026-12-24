@@ -327,27 +327,28 @@ pub(super) fn compare_run(
         .map(|current| Ok((current, sample_verdict(current, &run, &baseline, name)?)))
         .collect::<Result<Vec<_>, String>>()?;
     for (current, verdict) in comparisons {
+        let moved = super::metrics::movement(compared_reference(current, &run, &baseline, name), current);
         match verdict {
             Verdict::Failed(reason) => {
                 workload_failed = true;
                 failed = true;
                 println!("FAILED {} ({:?}): {reason}", current.id, current.metric);
             }
-            Verdict::Pass => println!("PASS {} ({:?})", current.id, current.metric),
+            Verdict::Pass => println!("PASS {} ({:?}){moved}", current.id, current.metric),
             Verdict::Regression => {
                 if super::metrics::absolute(current)? == Some(Verdict::Regression)
                     || gate.includes(current.metric.clone(), os)?
                 {
                     failed = true;
-                    println!("REGRESSION {} ({:?})", current.id, current.metric);
+                    println!("REGRESSION {} ({:?}){moved}", current.id, current.metric);
                 } else {
                     advisory += 1;
-                    println!("ADVISORY REGRESSION {} ({:?})", current.id, current.metric);
+                    println!("ADVISORY REGRESSION {} ({:?}){moved}", current.id, current.metric);
                 }
             }
             Verdict::Inconclusive(reason) => {
                 inconclusive += 1;
-                println!("INCONCLUSIVE {} ({:?}): {reason}", current.id, current.metric);
+                println!("INCONCLUSIVE {} ({:?}){moved}: {reason}", current.id, current.metric);
             }
         }
     }
@@ -458,6 +459,48 @@ fn sample_verdict(current: &Sample, run: &Run, baseline: &Baseline, name: &str) 
             .ok_or_else(|| format!("{} ({:?}) absent from baseline", current.id, current.metric))?;
         super::metrics::compare(previous, current)?
     })
+}
+
+/// The sample a verdict on `current` is judged against: the reference run
+/// beside it for a paired metric, the baseline's stored sample otherwise.
+fn compared_reference<'a>(current: &Sample, run: &'a Run, baseline: &'a Baseline, name: &str) -> Option<&'a Sample> {
+    if current.metric.paired() {
+        paired_reference(current, run, name)
+    } else {
+        baseline
+            .run
+            .samples
+            .iter()
+            .find(|sample| sample.id == current.id && sample.metric == current.metric)
+    }
+}
+
+/// The lines `show` prints for the latest run of `selection` in the
+/// namespace `home`: where it is stored, each measured value, then every
+/// sample that failed or is inconclusive and every absent target.
+pub(super) fn latest_run_lines(home: &Path, selection: &str) -> Result<Vec<String>, String> {
+    let path = home.join("runs").join(format!("{selection}.json"));
+    if !path.is_file() {
+        return Err(format!(
+            "no run of {selection} is saved for this worktree; run it first"
+        ));
+    }
+    let run: Run = read(&path)?;
+    let mut lines = vec![format!("RESULT {}", path.display())];
+    lines.extend(run.samples.iter().filter_map(super::metrics::value_line));
+    for sample in &run.samples {
+        if let Some(reason) = &sample.failed {
+            lines.push(format!("FAILED {} ({:?}): {reason}", sample.id, sample.metric));
+        } else if let Some(reason) = &sample.inconclusive {
+            lines.push(format!("INCONCLUSIVE {} ({:?}): {reason}", sample.id, sample.metric));
+        }
+    }
+    lines.extend(
+        run.absent
+            .iter()
+            .map(|(sample, reason)| format!("ABSENT {sample}: {reason}")),
+    );
+    Ok(lines)
 }
 
 fn paired_reference<'a>(current: &Sample, run: &'a Run, name: &str) -> Option<&'a Sample> {
