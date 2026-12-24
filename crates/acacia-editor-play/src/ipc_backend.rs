@@ -20,7 +20,7 @@
 //! reaped by the call it left waiting, which is what keeps a wedged engine from
 //! taking the editor's UI thread down with it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
 #[cfg(all(test, unix))]
 use std::io::{Read, Write};
@@ -82,6 +82,9 @@ pub struct IpcPlayBackend {
     /// to write a request, so the pipes live behind a cell. Nothing reenters a
     /// call, so the borrow is never contended.
     channel: RefCell<Channel>,
+    /// The session the child reported since it last entered Play. The child
+    /// keeps one from entering to leaving, so it is asked for once.
+    session: Cell<Option<PlaySessionId>>,
     /// The channel the child takes frame slot memory over, when this platform
     /// has one and the child was spawned with it.
     frames: Option<FrameHandleSender>,
@@ -130,6 +133,7 @@ impl IpcPlayBackend {
         }
         Ok(Self {
             channel: RefCell::new(channel),
+            session: Cell::new(None),
             frames,
             stderr: ChildStderr::default(),
             timeout,
@@ -159,6 +163,7 @@ impl IpcPlayBackend {
     ) -> Self {
         Self {
             channel: RefCell::new(Channel::new(LineChannel::over_transport(answers, requests, timeout))),
+            session: Cell::new(None),
             frames: None,
             stderr: ChildStderr::default(),
             timeout,
@@ -274,6 +279,7 @@ impl PlayModeBackend for IpcPlayBackend {
     }
 
     fn enter(&mut self, start: PlaySessionStart<'_>) -> Result<PlayStepResult, PlayError> {
+        self.session.set(None);
         let answer = self.call(Request::Enter {
             world: start.world.clone(),
             project_root: start.project_root.to_path_buf(),
@@ -304,6 +310,7 @@ impl PlayModeBackend for IpcPlayBackend {
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
+        self.session.set(None);
         self.ack(Request::Exit)
     }
 
@@ -580,8 +587,16 @@ impl InspectionTransport for IpcPlayBackend {
     /// The child's session, `None` when it cannot be reached -- see
     /// [`is_active`](Self::is_active).
     fn session(&self) -> Option<PlaySessionId> {
+        if let Some(session) = self.session.get()
+            && self.takes_requests()
+        {
+            return Some(session);
+        }
         let failure = match self.call(Request::InspectionSession) {
-            Ok(Response::InspectionSession(session)) => return session,
+            Ok(Response::InspectionSession(session)) => {
+                self.session.set(session);
+                return session;
+            }
             Ok(other) => mismatch("InspectionSession", &other),
             Err(error) => error,
         };

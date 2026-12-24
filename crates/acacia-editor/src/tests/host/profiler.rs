@@ -384,6 +384,37 @@ fn a_trace_has_every_frame_the_game_held_when_it_was_asked() {
 }
 
 #[test]
+fn snapshots_show_one_inspected_game_until_the_session_follows_it() {
+    let mut session = EditorSession::default();
+    let game = Arc::new(Mutex::new(InspectedApp::new(&[])));
+    let first = game.lock().unwrap().session;
+    session.connect_remote_inspection_transport("127.0.0.1:45123", MockRemoteTransport(Arc::clone(&game)));
+    assert_eq!(session.shown_inspection_session(), first, "connecting publishes");
+    assert!(!session.follow_inspection_session());
+
+    let second = Some(PlaySessionId::fresh());
+    game.lock().unwrap().session = second;
+    assert_eq!(
+        session.active_inspection_session(),
+        second,
+        "a request names the game there is"
+    );
+    assert_eq!(session.shown_inspection_session(), first);
+    assert!(session.follow_inspection_session());
+    assert_eq!(session.shown_inspection_session(), second);
+    assert!(!session.follow_inspection_session());
+
+    game.lock().unwrap().session = None;
+    session.publish_snapshot();
+    assert_eq!(
+        session.shown_inspection_session(),
+        None,
+        "a publish shows what there is"
+    );
+    assert!(!session.follow_inspection_session());
+}
+
+#[test]
 fn a_game_without_frames_gives_an_empty_trace() {
     let mut session = EditorSession::default();
     let game = Arc::new(Mutex::new(InspectedApp::new(&[])));
