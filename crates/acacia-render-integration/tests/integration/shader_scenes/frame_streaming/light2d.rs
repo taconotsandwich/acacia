@@ -5,7 +5,7 @@ use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_light2d::{PointLight2D, ShadowCaster};
 use acacia_render::{CameraClearMode, FrameTarget};
 use acacia_render2d::Camera2D;
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
 use super::{counting_device, frame_writes};
 use crate::shader_scenes::mixed_camera_jobs::{mixed_app, pixel, render};
@@ -38,10 +38,9 @@ fn spawn_light(app: &mut App, x: f32) -> acacia_ecs::Entity {
     app.world.add_component(
         light,
         PointLight2D::default()
-            .with_color(Vec3::ONE)
             .with_intensity(50.0)
-            .with_radius(24.0)
-            .with_falloff(1.0),
+            .and_then(|light| light.with_radius(24.0))
+            .unwrap(),
     );
     app.world.add_component(
         light,

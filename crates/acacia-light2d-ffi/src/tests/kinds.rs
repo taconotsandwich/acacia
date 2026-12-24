@@ -4,8 +4,8 @@ use super::*;
 fn each_kind_reads_and_writes_only_its_own_component() {
     let mut world = setup_world();
     let entity = world.spawn();
-    world.add_component(entity, PointLight2D::default().with_intensity(4.0));
-    world.add_component(entity, DirectionalLight2D::default().with_intensity(2.0));
+    world.add_component(entity, PointLight2D::default().with_intensity(4.0).unwrap());
+    world.add_component(entity, DirectionalLight2D::default().with_intensity(2.0).unwrap());
     enter_world(&mut world, |scope| {
         let mut directional_data = directional(entity.into());
         assert_eq!(directional_data.intensity, 2.0);

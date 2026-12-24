@@ -435,6 +435,13 @@ typedef uint8_t acacia_atmosphere_light;
 #define ACACIA_ATMOSPHERE_LIGHT_PRIMARY 1
 #define ACACIA_ATMOSPHERE_LIGHT_SECONDARY 2
 
+typedef uint8_t acacia_light2_d_error;
+#define ACACIA_LIGHT2_D_ERROR_COLOR_OUT_OF_RANGE 0
+#define ACACIA_LIGHT2_D_ERROR_INTENSITY_OUT_OF_RANGE 1
+#define ACACIA_LIGHT2_D_ERROR_RADIUS_OUT_OF_RANGE 2
+#define ACACIA_LIGHT2_D_ERROR_FALLOFF_OUT_OF_RANGE 3
+#define ACACIA_LIGHT2_D_ERROR_DIRECTION_OUT_OF_RANGE 4
+
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
     ACACIA_LINE_ALIGNMENT_TRANSFORM_Z = 1,
@@ -4433,6 +4440,7 @@ acacia_status_code acacia_disc_light_get(acacia_entity entity, acacia_disc_light
 acacia_status_code acacia_disc_light_set(acacia_entity entity, const acacia_disc_light* data);
 acacia_status_code acacia_disc_light_get_luminance(acacia_entity entity, float* out);
 acacia_status_code acacia_disc_light_get_range(acacia_entity entity, float* out);
+uint8_t acacia_light2d_last_error(void);
 acacia_status_code acacia_point_light2d_get(acacia_entity entity, acacia_point_light2_d* out);
 acacia_status_code acacia_point_light2d_set(acacia_entity entity, const acacia_point_light2_d* data);
 acacia_status_code acacia_directional_light2d_get(acacia_entity entity, acacia_directional_light2_d* out);

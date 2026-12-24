@@ -1,6 +1,22 @@
 package = "acacia-lighting2d"
 
 [[types]]
+name = "Light2DError"
+namespace = "Acacia.Engine.Lighting2D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "light2d"
+public = true
+variants = [
+    "ColorOutOfRange",
+    "IntensityOutOfRange",
+    "RadiusOutOfRange",
+    "FalloffOutOfRange",
+    "DirectionOutOfRange",
+]
+
+[[types]]
 name = "PointLight2D"
 kind = "struct"
 generate_ffi = true
@@ -42,6 +58,12 @@ fields = [
     { name = "color_b", type = "f32" },
     { name = "intensity", type = "f32" },
 ]
+
+[[functions]]
+name = "acacia_light2d_last_error"
+returns = "u8"
+params = []
+doc = "The Light2DError the last 2D light set on this thread was refused for, or 255 when there is none."
 
 [[functions]]
 name = "acacia_point_light2d_get"

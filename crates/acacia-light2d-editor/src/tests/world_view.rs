@@ -108,13 +108,13 @@ impl Scene {
     fn point(&mut self, id: &str, position: Vec2, radius: f32) {
         let entity = self.node(id, position);
         self.world
-            .add_component(entity, PointLight2D::default().with_radius(radius));
+            .add_component(entity, PointLight2D::default().with_radius(radius).unwrap());
     }
 
     fn directional(&mut self, id: &str, position: Vec2, direction: Vec2) {
         let entity = self.node(id, position);
         self.world
-            .add_component(entity, DirectionalLight2D::default().with_direction(direction));
+            .add_component(entity, DirectionalLight2D::default().with_direction(direction).unwrap());
     }
 
     /// The lines the guides draw with `selection` in `view_mode` while the

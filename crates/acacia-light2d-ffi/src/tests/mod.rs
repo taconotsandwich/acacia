@@ -16,6 +16,7 @@ use super::*;
 
 mod buffers;
 mod kinds;
+mod last_error;
 
 fn setup_world() -> World {
     crate::register();
@@ -127,7 +128,7 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                     color_g: 2.0,
                     ..point_data
                 },
-                "2D light color green must be finite and in 0..=1",
+                "2D light color channels must be finite and in 0..=1",
             ),
             (
                 FfiPointLight2D {
@@ -165,14 +166,14 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                     direction_y: 0.0,
                     ..directional_data
                 },
-                "2D directional light direction must not be zero",
+                "2D directional light direction must be finite and not zero",
             ),
             (
                 FfiDirectionalLight2D {
                     direction_y: f32::INFINITY,
                     ..directional_data
                 },
-                "2D directional light direction must be finite",
+                "2D directional light direction must be finite and not zero",
             ),
         ] {
             assert_eq!(
@@ -189,7 +190,7 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
             acacia_ambient_light_set(entity.into(), Some(&ambient_data)),
             StatusCode::InvalidArgument
         );
-        assert_eq!(peek_last_error(), "2D light color blue must be finite and in 0..=1");
+        assert_eq!(peek_last_error(), "2D light color channels must be finite and in 0..=1");
         assert_eq!(
             acacia_ambient_light_set(entity.into(), None),
             StatusCode::InvalidArgument
@@ -219,7 +220,7 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
 fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
     let mut world = setup_world();
     let entity = world.spawn();
-    world.add_component(entity, PointLight2D::default().with_intensity(1.0));
+    world.add_component(entity, PointLight2D::default().with_intensity(1.0).unwrap());
     enter_world(&mut world, |scope| {
         let written = FfiPointLight2D {
             color_r: 0.25,

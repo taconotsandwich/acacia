@@ -1,10 +1,12 @@
+use core::cell::Cell;
+
 use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D};
+use acacia_core::Color;
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_light2d::engine::{self, Light2DWriteError};
-use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D};
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_light2d::{AmbientLight, DirectionalLight2D, Light2DError, PointLight2D};
+use acacia_scripting_core::checked_write::{read_component, write_component_with_status};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 
 const POINT_OVERLAY: &str = "acacia.light2d.point";
 const POINT_MISSING: &str = "entity has no PointLight2D component";
@@ -13,30 +15,34 @@ const DIRECTIONAL_MISSING: &str = "entity has no DirectionalLight2D component";
 const AMBIENT_OVERLAY: &str = "acacia.light2d.ambient";
 const AMBIENT_MISSING: &str = "entity has no AmbientLight component";
 
-fn decode_point(data: &FfiPointLight2D) -> PointLight2D {
+thread_local! {
+    static REFUSED: Cell<Option<Light2DError>> = const { Cell::new(None) };
+}
+
+fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, Light2DError> {
     PointLight2D::default()
-        .with_color(Vec3::new(data.color_r, data.color_g, data.color_b))
-        .with_intensity(data.intensity)
-        .with_radius(data.radius)
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_intensity(data.intensity)?
+        .with_radius(data.radius)?
         .with_falloff(data.falloff)
 }
 
 pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
     let color = light.color();
     FfiPointLight2D {
-        color_r: color.x,
-        color_g: color.y,
-        color_b: color.z,
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
         intensity: light.intensity(),
         radius: light.radius(),
         falloff: light.falloff(),
     }
 }
 
-fn decode_directional(data: &FfiDirectionalLight2D) -> DirectionalLight2D {
+fn decode_directional(data: &FfiDirectionalLight2D) -> Result<DirectionalLight2D, Light2DError> {
     DirectionalLight2D::default()
-        .with_color(Vec3::new(data.color_r, data.color_g, data.color_b))
-        .with_intensity(data.intensity)
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_intensity(data.intensity)?
         .with_direction(Vec2::new(data.direction_x, data.direction_y))
 }
 
@@ -44,27 +50,27 @@ pub(crate) fn encode_directional(light: &DirectionalLight2D) -> FfiDirectionalLi
     let color = light.color();
     let direction = light.direction();
     FfiDirectionalLight2D {
-        color_r: color.x,
-        color_g: color.y,
-        color_b: color.z,
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
         intensity: light.intensity(),
         direction_x: direction.x,
         direction_y: direction.y,
     }
 }
 
-fn decode_ambient(data: &FfiAmbientLight) -> AmbientLight {
+fn decode_ambient(data: &FfiAmbientLight) -> Result<AmbientLight, Light2DError> {
     AmbientLight::default()
-        .with_color(Vec3::new(data.color_r, data.color_g, data.color_b))
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
         .with_intensity(data.intensity)
 }
 
 pub(crate) fn encode_ambient(light: &AmbientLight) -> FfiAmbientLight {
     let color = light.color();
     FfiAmbientLight {
-        color_r: color.x,
-        color_g: color.y,
-        color_b: color.z,
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
         intensity: light.intensity(),
     }
 }
@@ -93,32 +99,44 @@ where
     }
 }
 
-/// Replace the entity's existing component `C` with the decoded `data`
-/// through `check` and `apply`. A missing component fails with
-/// `ComponentNotFound` and nothing is added.
+/// Replace the entity's existing component `C` with what `decode` makes of
+/// `data`. A missing component fails with `ComponentNotFound` and nothing is
+/// added. A refused value is kept for [`acacia_light2d_last_error`].
 fn set_light<C, T>(
     entity: FfiEntity,
     data: In<'_, T>,
     overlay_key: &'static str,
     missing: &str,
-    decode: impl FnOnce(&T) -> C,
-    check: impl FnOnce(&C, C) -> Result<C, Light2DWriteError>,
-    apply: impl Fn(&mut C, C) + Send + Sync + 'static,
+    decode: impl FnOnce(&T) -> Result<C, Light2DError>,
 ) -> StatusCode
 where
-    C: acacia_ecs::Component + Clone,
+    C: acacia_ecs::Component + Clone + Send + Sync + 'static,
 {
-    let next = match required(data) {
-        Ok(data) => decode(data),
+    REFUSED.set(None);
+    let data = match required(data) {
+        Ok(data) => data,
         Err(err) => return report("data", err),
     };
-    write_component(
-        acacia_core::Entity::from(entity),
+    write_component_with_status(
+        entity.into(),
         overlay_key,
         missing,
-        |current| check(current, next),
-        apply,
+        |_: &C| decode(data),
+        |target, next| *target = next,
+        |error| {
+            REFUSED.set(Some(*error));
+            StatusCode::InvalidArgument
+        },
     )
+}
+
+/// The `Light2DError` for which the last light set on this thread was refused.
+/// 255 when that set succeeded or failed for another reason. Reading it does
+/// not clear it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_light2d_last_error() -> u8 {
+    acacia_ffi_abi::guard_or(|| 255, || REFUSED.get().map_or(255, |error| error as u8))
 }
 
 /// Read the entity's [`PointLight2D`] into `out`.
@@ -132,17 +150,7 @@ pub extern "C" fn acacia_point_light2d_get(entity: FfiEntity, out: Out<'_, FfiPo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_point_light2d_set(entity: FfiEntity, data: In<'_, FfiPointLight2D>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        set_light(
-            entity,
-            data,
-            POINT_OVERLAY,
-            POINT_MISSING,
-            decode_point,
-            engine::check_replace_point_light_2d,
-            engine::apply_replace_point_light_2d,
-        )
-    })
+    acacia_ffi_abi::guard(|| set_light(entity, data, POINT_OVERLAY, POINT_MISSING, decode_point))
 }
 
 /// Read the entity's [`DirectionalLight2D`] into `out`.
@@ -171,8 +179,6 @@ pub extern "C" fn acacia_directional_light2d_set(entity: FfiEntity, data: In<'_,
             DIRECTIONAL_OVERLAY,
             DIRECTIONAL_MISSING,
             decode_directional,
-            engine::check_replace_directional_light_2d,
-            engine::apply_replace_directional_light_2d,
         )
     })
 }
@@ -188,15 +194,5 @@ pub extern "C" fn acacia_ambient_light_get(entity: FfiEntity, out: Out<'_, FfiAm
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ambient_light_set(entity: FfiEntity, data: In<'_, FfiAmbientLight>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        set_light(
-            entity,
-            data,
-            AMBIENT_OVERLAY,
-            AMBIENT_MISSING,
-            decode_ambient,
-            engine::check_replace_ambient_light,
-            engine::apply_replace_ambient_light,
-        )
-    })
+    acacia_ffi_abi::guard(|| set_light(entity, data, AMBIENT_OVERLAY, AMBIENT_MISSING, decode_ambient))
 }

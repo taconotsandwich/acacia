@@ -1,7 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cloth;
 using Acacia.Engine.Compute;
-using Acacia.Engine.Lighting2D;
 using Acacia.Engine.Lighting3D;
 using Acacia.Engine.Post;
 using Acacia.Engine.Rendering;
@@ -368,20 +367,6 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => spot.Color = new Color(1f, 1f, 1.01f));
         Assert.Throws<ArgumentOutOfRangeException>(() => spot.InnerAngle = float.PositiveInfinity);
         Assert.Throws<ArgumentOutOfRangeException>(() => spot.OuterAngle = -0.01f);
-    }
-
-    [Fact]
-    public void Light2D_RejectsInvalidValuesBeforeNativeCall()
-    {
-        var ambient = new AmbientLight(TestEntity(14));
-        var directional = new DirectionalLight2D(TestEntity(15));
-        var point = new PointLight2D(TestEntity(16));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => ambient.ColorG = 2.0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => ambient.Intensity = float.PositiveInfinity);
-        Assert.Throws<ArgumentOutOfRangeException>(() => directional.DirectionX = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => point.Radius = -1.0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => point.Falloff = 0.0f);
     }
 
     [Fact]

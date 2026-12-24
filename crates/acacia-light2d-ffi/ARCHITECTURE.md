@@ -13,6 +13,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
   its own record, and `acacia_shadow_caster_get`,
   `acacia_shadow_caster_set` and `acacia_shadow_caster_clear` for
   `ShadowCaster` vertices.
+- Exports `acacia_light2d_last_error`: the `Light2DError` for which the
+  last light set on the thread was refused, or 255.
 - Registers the deferred `Lighting2dCommand` and the component probe for
   the four components.
 - Owns the descriptor `api/lighting2d.toml`, from which `acacia-bindgen`
@@ -40,10 +42,12 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. A light set writes through `checked_write::write_component` with the
-   `acacia_light2d::engine` check and apply of its kind: colour channels
-   in `0..=1`, a non-negative intensity, a positive point radius and
-   falloff, and a finite, non-zero direction.
+1. A light set builds the next light with the checked `with_*` builders of
+   its kind and assigns it through
+   `checked_write::write_component_with_status`. This crate holds no rule:
+   a refused value fails with `InvalidArgument` and is kept per thread,
+   until the next light set, as the `Light2DError` that crosses by
+   position in the order of `api/lighting2d.toml`.
 2. A set replaces a component the entity already has. On an entity
    without it, the set fails with `ComponentNotFound` and adds nothing,
    immediately or deferred.
@@ -63,7 +67,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - `src/tests/` drives the exports inside `enter_world`: light and caster
   round trips, one kind beside another, sets without the component,
-  validation, deferred overlays, null buffers and the probe.
+  refused values and their last error, deferred overlays, null buffers
+  and the probe.
 - Steps: `breadth.acacia-light2d-ffi`; `fast.bindgen-consistency`
   checks the bindings generated from `api/lighting2d.toml`.
 

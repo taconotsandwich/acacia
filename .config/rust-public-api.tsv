@@ -5977,33 +5977,34 @@ acacia-input-core	Acacia.Engine	variant_field	InputValue::Custom	schema_hash		sc
 acacia-input-core	Acacia.Engine	variant_field	InputValue::Custom	type_id		script
 acacia-input-core	Acacia.Engine	variant_field	InputValue::Pose	position		script
 acacia-input-core	Acacia.Engine	variant_field	InputValue::Pose	rotation		script
+acacia-light2d	Acacia.Engine	enum	Light2DError			script
 acacia-light2d	Acacia.Engine	method	AmbientLight	color	self	script
 acacia-light2d	Acacia.Engine	method	AmbientLight	intensity	self	script
-acacia-light2d	Acacia.Engine	method	AmbientLight	set_color	self	script
-acacia-light2d	Acacia.Engine	method	AmbientLight	set_intensity	self	script
-acacia-light2d	Acacia.Engine	method	AmbientLight	with_color	self	script
-acacia-light2d	Acacia.Engine	method	AmbientLight	with_intensity	self	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	set_color	self|fallible	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	set_intensity	self|fallible	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	with_color	self|fallible	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	with_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	color	self	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	direction	self	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	intensity	self	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_color	self	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_direction	self	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_intensity	self	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_color	self	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_direction	self	script
-acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_intensity	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_color	self|fallible	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_direction	self|fallible	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_intensity	self|fallible	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_color	self|fallible	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_direction	self|fallible	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	color	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	falloff	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	intensity	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	radius	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	set_color	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	set_falloff	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	set_intensity	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	set_radius	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	with_color	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	with_falloff	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	with_intensity	self	script
-acacia-light2d	Acacia.Engine	method	PointLight2D	with_radius	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_color	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_falloff	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_intensity	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_radius	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_color	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_falloff	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_intensity	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_radius	self|fallible	script
 acacia-light2d	Acacia.Engine	method	ShadowCaster	clear	self	script
 acacia-light2d	Acacia.Engine	method	ShadowCaster	set_shape	self	script
 acacia-light2d	Acacia.Engine	method	ShadowCaster	shape	self	script
@@ -6012,6 +6013,11 @@ acacia-light2d	Acacia.Engine	struct	AmbientLight			script
 acacia-light2d	Acacia.Engine	struct	DirectionalLight2D			script
 acacia-light2d	Acacia.Engine	struct	PointLight2D			script
 acacia-light2d	Acacia.Engine	struct	ShadowCaster			script
+acacia-light2d	Acacia.Engine	variant	Light2DError	ColorOutOfRange	unit	script
+acacia-light2d	Acacia.Engine	variant	Light2DError	DirectionOutOfRange	unit	script
+acacia-light2d	Acacia.Engine	variant	Light2DError	FalloffOutOfRange	unit	script
+acacia-light2d	Acacia.Engine	variant	Light2DError	IntensityOutOfRange	unit	script
+acacia-light2d	Acacia.Engine	variant	Light2DError	RadiusOutOfRange	unit	script
 acacia-light3d	Acacia.Engine	enum	AtmosphereLight			script
 acacia-light3d	Acacia.Engine	enum	ProbeVolumeMode			script
 acacia-light3d	Acacia.Engine	enum	ReflectionProbeInfluence			script
