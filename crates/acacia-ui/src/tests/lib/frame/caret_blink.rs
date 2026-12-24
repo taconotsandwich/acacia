@@ -5,6 +5,8 @@
 // nothing focused asks for none. No caret is drawn over selected text, and a
 // window without focus draws none at all; neither asks for a frame.
 
+use std::time::{Duration, Instant};
+
 use super::*;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
 
@@ -18,12 +20,57 @@ const IN_FIELD: [f32; 2] = [10.0, 10.0];
 const ON_HOLDER: [f32; 2] = [10.0, 34.0];
 const AWAY: [f32; 2] = [100.0, 150.0];
 
-/// What one frame did: whether the field painted a caret, and when it asked
-/// the host for the next frame, in whole milliseconds from its own start.
-#[derive(Debug, PartialEq)]
+/// How long the caret stays shown, and then hidden, in milliseconds.
+const HALF_BLINK: u64 = 500;
+
+/// The wait a frame asked the host for. The host keeps the deadline on the
+/// wall clock, which runs on between the request and the look at it, so the
+/// wait is known to lie between the time then left and that time with all
+/// that passed around the request added.
+#[derive(Debug)]
+struct Asked {
+    least: Duration,
+    most: Duration,
+}
+
+impl Asked {
+    const AT_ONCE: Self = Self {
+        least: Duration::ZERO,
+        most: Duration::ZERO,
+    };
+
+    /// The wait `demand` holds, asked for after `before`.
+    fn since(before: Instant, demand: &acacia_app::FrameDemand) -> Option<Self> {
+        demand.time_until_timed_update().map(|left| Self {
+            least: left,
+            most: left + before.elapsed(),
+        })
+    }
+
+    fn is_for(&self, ms: u64) -> bool {
+        (self.least..=self.most).contains(&Duration::from_millis(ms))
+    }
+}
+
+/// What one frame did: whether the field painted a caret, and the wait it
+/// asked the host for before the next frame.
+#[derive(Debug)]
 struct Ran {
     caret: bool,
-    next: Option<u64>,
+    next: Option<Asked>,
+}
+
+impl Ran {
+    #[track_caller]
+    fn assert_shows_caret_for(&self, ms: u64, why: &str) {
+        let asked = self.next.as_ref().is_some_and(|next| next.is_for(ms));
+        assert!(self.caret && asked, "{why}: a caret for {ms} ms, got {self:?}");
+    }
+
+    #[track_caller]
+    fn assert_shows_none_and_rests(&self, why: &str) {
+        assert!(!self.caret && self.next.is_none(), "{why}: got {self:?}");
+    }
 }
 
 /// The canvas on a clock that starts at zero, with the field's node.
@@ -44,7 +91,7 @@ fn frame(
     drive: impl FnOnce(&mut World),
 ) -> Ran {
     acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
-        .advance_before_schedule(std::time::Duration::from_millis(ms));
+        .advance_before_schedule(Duration::from_millis(ms));
     let demand = acacia_app::FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,
         acacia_app::FrameRenderMode::OnDemand,
@@ -55,16 +102,24 @@ fn frame(
     drive(world);
     step_ui_input(world);
     ui_style_resolution_system(world);
+    let before = Instant::now();
     ui_motion_frame_system(world);
+    let blink = Asked::since(before, &demand);
     ui_layout_system(world);
     ui_text_shaping_system(world);
     ui_paint_system(world);
-    let next = if demand.has_update_work() {
-        Some(0)
+    let next = if demand.has_untimed_update_work() {
+        Some(Asked::AT_ONCE)
     } else {
-        demand
-            .time_until_timed_update()
-            .map(|wait| (wait.as_secs_f64() * 1000.0).round() as u64)
+        // The host keeps the earliest request, so a later system that asks
+        // for an earlier frame leaves less than the blink asked for.
+        Asked::since(before, &demand).map(|end| match blink {
+            Some(blink) => Asked {
+                least: blink.least,
+                most: blink.most.min(end.most),
+            },
+            None => end,
+        })
     };
     let caret = canvas(world, entity).geometry_cache.get(input).is_some_and(|geometry| {
         geometry
@@ -104,21 +159,22 @@ fn focus_field(world: &mut World, entity: acacia_core::Entity, input: acacia_cor
     frame(world, entity, input, 16, pointer(IN_FIELD, &[]))
 }
 
-/// Let the host run every frame asked for until `until` ms have passed since
-/// `start`, and say when each ran and whether it painted a caret.
+/// Let the host run every frame asked for from `start` until `until`, in ms
+/// since the blink began, and say when each ran and whether it painted a
+/// caret. Each has to be asked for on the blink's next change.
 fn run_host(
     world: &mut World,
     entity: acacia_core::Entity,
     input: acacia_core::Entity,
     start: u64,
-    mut next: Option<u64>,
+    mut next: Option<Asked>,
     until: u64,
 ) -> Vec<(u64, bool)> {
     let mut now = start;
     let mut ran = Vec::new();
-    while let Some(wait) = next {
-        // A frame asked for at once comes at the next display refresh.
-        let wait = wait.max(16);
+    while let Some(asked) = next {
+        let wait = HALF_BLINK - now % HALF_BLINK;
+        assert!(asked.is_for(wait), "{wait} ms are left at {now} ms, got {asked:?}");
         if now + wait > until {
             break;
         }
@@ -134,13 +190,9 @@ fn run_host(
 fn a_focused_field_asks_for_one_frame_each_half_second_and_blinks_its_caret() {
     let (mut world, entity, input) = field_canvas();
     let released = focus_field(&mut world, entity, input);
-    assert_eq!(
-        released,
-        Ran {
-            caret: true,
-            next: Some(484)
-        },
-        "a release that moves nothing leaves the blink where the press started it"
+    released.assert_shows_caret_for(
+        484,
+        "a release that moves nothing leaves the blink where the press started it",
     );
     assert_eq!(
         run_host(&mut world, entity, input, 16, released.next, 3000),
@@ -163,14 +215,7 @@ fn moving_the_caret_shows_it_at_once_and_restarts_the_blink() {
     let ran = run_host(&mut world, entity, input, 16, released.next, 500);
     assert_eq!(ran, vec![(500, false)]);
     let moved = frame(&mut world, entity, input, 100, keys(&["End"]));
-    assert_eq!(
-        moved,
-        Ran {
-            caret: true,
-            next: Some(500)
-        },
-        "a moved caret shows for a whole half second"
-    );
+    moved.assert_shows_caret_for(HALF_BLINK, "a moved caret shows for a whole half second");
 }
 
 #[test]
@@ -178,8 +223,8 @@ fn a_canvas_with_nothing_focused_asks_for_no_frame() {
     let (mut world, entity, input) = field_canvas();
     let pressed = frame(&mut world, entity, input, 0, pointer(AWAY, &["LeftButton"]));
     let released = frame(&mut world, entity, input, 16, pointer(AWAY, &[]));
-    assert_eq!(pressed.next, None, "a press on nothing asks for no frame");
-    assert_eq!(released.next, None, "nothing focused, nothing blinks");
+    assert!(pressed.next.is_none(), "a press on nothing asks for no frame");
+    assert!(released.next.is_none(), "nothing focused, nothing blinks");
 
     let released = focus_field(&mut world, entity, input);
     assert!(released.next.is_some(), "a focused caret blinks");
@@ -190,20 +235,9 @@ fn a_canvas_with_nothing_focused_asks_for_no_frame() {
         Some(node_index(&world, entity, "#holder")),
         "a press on an element that holds focus takes it from the field"
     );
-    assert_eq!(
-        (pressed, away),
-        (
-            Ran {
-                caret: false,
-                next: None
-            },
-            Ran {
-                caret: false,
-                next: None
-            }
-        ),
-        "a field that lost focus draws no caret, and nothing asks for a frame"
-    );
+    for ran in [pressed, away] {
+        ran.assert_shows_none_and_rests("a field that lost focus draws no caret, and nothing asks for a frame");
+    }
 }
 
 #[test]
@@ -215,31 +249,13 @@ fn selected_text_draws_no_caret_and_asks_for_no_frame() {
         !canvas(&world, entity).selection(&world).is_empty(),
         "shift and End select to the end"
     );
-    assert_eq!(
-        selected,
-        Ran {
-            caret: false,
-            next: None
-        },
-        "a selection shows no caret, so nothing blinks"
-    );
+    selected.assert_shows_none_and_rests("a selection shows no caret, so nothing blinks");
     let released = frame(&mut world, entity, input, 100, keys(&[]));
-    assert_eq!(
-        released,
-        Ran {
-            caret: false,
-            next: None
-        },
-        "the selection outlasts the keys that made it"
-    );
+    released.assert_shows_none_and_rests("the selection outlasts the keys that made it");
     let collapsed = frame(&mut world, entity, input, 100, keys(&["End"]));
-    assert_eq!(
-        collapsed,
-        Ran {
-            caret: true,
-            next: Some(500)
-        },
-        "collapsing the selection brings the caret back for a whole half second"
+    collapsed.assert_shows_caret_for(
+        HALF_BLINK,
+        "collapsing the selection brings the caret back for a whole half second",
     );
 }
 
@@ -248,21 +264,10 @@ fn a_window_without_focus_draws_no_caret_and_asks_for_no_frame() {
     let (mut world, entity, input) = field_canvas();
     focus_field(&mut world, entity, input);
     let lost = frame(&mut world, entity, input, 100, window_focus(false));
-    assert_eq!(
-        lost,
-        Ran {
-            caret: false,
-            next: None
-        },
-        "a window in the background shows no caret and keeps no blink going"
-    );
+    lost.assert_shows_none_and_rests("a window in the background shows no caret and keeps no blink going");
     let back = frame(&mut world, entity, input, 1000, window_focus(true));
-    assert_eq!(
-        back,
-        Ran {
-            caret: true,
-            next: Some(500)
-        },
-        "a window brought back shows its caret for a whole half second"
+    back.assert_shows_caret_for(
+        HALF_BLINK,
+        "a window brought back shows its caret for a whole half second",
     );
 }
