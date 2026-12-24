@@ -12,6 +12,7 @@ use crate::root_motion::RootMotionDelta;
 use crate::skeleton::BoneTransform;
 
 mod deformation_bounds;
+mod idle_changes;
 
 fn make_app() -> App {
     let mut app = App::new();

@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 use acacia_mesh::MeshVertexAttributes;
 use acacia_render3d::{Camera3D, MeshFilter, SkinnedMeshRenderer, VisibilityBitset3D};
 
-fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> {
+pub(super) fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
