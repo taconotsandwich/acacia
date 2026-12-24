@@ -158,6 +158,8 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
             return;
         }
         self.before_cameras_ran = true;
+        #[cfg(feature = "profiler")]
+        let _scope = acacia_profiler::scope::ScopeGuard::new_static("render.before_cameras");
         let steps = self
             .world
             .get_resource::<RenderOutputPreparers>()
@@ -178,6 +180,8 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
         let Some(camera) = self.planned_cameras.get(index) else {
             return false;
         };
+        #[cfg(feature = "profiler")]
+        let _scope = acacia_profiler::scope::ScopeGuard::new_static("render.camera");
         let output = camera.output.clone();
         let render = camera.render;
         match render {

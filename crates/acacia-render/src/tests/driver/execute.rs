@@ -2,34 +2,11 @@ use acacia_app::ProfilerConfigRes;
 use acacia_profiler::{ProfilerConfig, ProfilerDetailLevel};
 
 use super::*;
-
-static PROFILER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-struct ScopeEnabledGuard {
-    _lock: std::sync::MutexGuard<'static, ()>,
-    prev: bool,
-}
-
-impl ScopeEnabledGuard {
-    fn enable() -> Self {
-        let lock = PROFILER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let prev = acacia_profiler::scope::is_enabled();
-        acacia_profiler::scope::reset_thread_state();
-        acacia_profiler::scope::set_enabled(true);
-        Self { _lock: lock, prev }
-    }
-}
-
-impl Drop for ScopeEnabledGuard {
-    fn drop(&mut self) {
-        acacia_profiler::scope::reset_thread_state();
-        acacia_profiler::scope::set_enabled(self.prev);
-    }
-}
+use crate::driver::tests::cpu_spans::ScopeRecording;
 
 #[test]
 fn emits_pso_gauges_only_when_detailed_profiling_is_active() {
-    let _guard = ScopeEnabledGuard::enable();
+    let _guard = ScopeRecording::set(true);
     let pipelines = PipelineCache::new();
     let mut world = World::new();
 

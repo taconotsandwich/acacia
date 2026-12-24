@@ -186,7 +186,11 @@ impl<'a> RenderFrame<'a> {
         world.remove_resource::<crate::CurrentRenderZones>();
         world.remove_resource::<CurrentRenderCameraOutput>();
         world.remove_resource::<crate::camera_overrides::CurrentCameraRenderOverrides>();
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.frame_passes");
         run_frame_passes(world, frame_target, target_settings);
+        #[cfg(feature = "profiler")]
+        drop(stage);
         Self {
             graph,
             frame_target,
@@ -351,6 +355,10 @@ impl RenderFrame<'_> {
 
     /// Render and copy this output, returning whether both submissions succeeded.
     pub fn render_output(&mut self, world: &mut World, output: RenderOutputDescriptor) -> bool {
+        #[cfg(feature = "profiler")]
+        let _scope = acacia_profiler::scope::ScopeGuard::new_static("render.output");
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.output.setup");
         self.last_output_succeeded = false;
         let _pipelines = acacia_gpu::PipelineCache::rendering();
         if let Err(errors) = with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
@@ -443,7 +451,11 @@ impl RenderFrame<'_> {
         // Whether a feature samples motion can depend on the output's zones.
         let motion_vectors = !output.capture && pipeline.reads_motion(world);
         world.resource_mut::<CurrentRenderCameraOutput>().motion_vectors = motion_vectors;
+        #[cfg(feature = "profiler")]
+        drop(stage);
 
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.output.prepare");
         let preparers: Vec<PrepareRenderOutput> = world
             .get_resource::<RenderOutputPreparers>()
             .map(|preparers| {
@@ -460,6 +472,8 @@ impl RenderFrame<'_> {
         for prepare in preparers {
             prepare(world);
         }
+        #[cfg(feature = "profiler")]
+        drop(stage);
 
         let once_per_frame = match &self.once_per_frame {
             OncePerFrame::Every => true,
@@ -482,6 +496,8 @@ impl RenderFrame<'_> {
                 script_camera.clone(),
             ),
         );
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.output.build_graph");
         let graph = &mut *self.graph;
         let world_ref: &World = world;
         let mut warm_plans = Vec::new();
@@ -506,10 +522,18 @@ impl RenderFrame<'_> {
                 .get(self.frame_target.output_resource())
                 .is_some_and(|id| !self.graph.resources[id.0 as usize].writers.is_empty());
         let capture_source = output.capture.then(|| crate::capture::keep_capture_source(self.graph));
+        #[cfg(feature = "profiler")]
+        drop(stage);
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.output.warm");
         if let Err(error) = pipeline.warm_built(world, self.graph, warm_plans) {
             tracing::warn!(%error, "render graph pipeline preparation failed");
         }
+        #[cfg(feature = "profiler")]
+        drop(stage);
         let mut succeeded = true;
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.output.execute");
         match execute::graph(self.graph, world) {
             Ok(()) if writes_frame => self.frame_target.record_rendered(),
             Ok(()) => {}
@@ -519,6 +543,10 @@ impl RenderFrame<'_> {
                 self.frame_target.record_render_failure(Box::new(error));
             }
         }
+        #[cfg(feature = "profiler")]
+        drop(stage);
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.output.finish");
         let kept = self.graph.take_kept_textures();
         let kept = if let Some(source) = capture_source {
             let (kept, result) = crate::capture::finish_capture(world, kept, output_texture, viewport, source);
@@ -532,6 +560,8 @@ impl RenderFrame<'_> {
             kept
         };
         keep_view_history(world, view, kept, output.capture);
+        #[cfg(feature = "profiler")]
+        drop(stage);
         crate::pipeline_events::emit_render_pipeline_event(
             world,
             &crate::pipeline_events::RenderPipelineEvent::camera_event(
@@ -772,6 +802,8 @@ fn render_admitted_frame_owned<P>(
     render: impl FnOnce(&mut World, RenderFrame<'_>, P),
 ) {
     world.remove_resource::<crate::FrameRenderViews>();
+    #[cfg(feature = "profiler")]
+    let stage = acacia_profiler::scope::ScopeGuard::new_static("render.prepare");
     let plan = match prepare(world) {
         Ok(plan) => plan,
         Err(error) => {
@@ -779,6 +811,8 @@ fn render_admitted_frame_owned<P>(
             return;
         }
     };
+    #[cfg(feature = "profiler")]
+    drop(stage);
     let mut graph = world.remove_resource::<RhiRenderGraph>().unwrap();
     {
         let frame = RenderFrame::begin(world, &mut graph, frame_target, target_settings);
@@ -797,6 +831,8 @@ fn render_admitted_frame_owned<P>(
         );
     }
     world.insert_resource(graph);
+    #[cfg(feature = "profiler")]
+    let _scope = acacia_profiler::scope::ScopeGuard::new_static("render.screen_capture");
     // After every output, so a capture copies the frame as finally composed.
     crate::screen_capture::capture_screen(world, frame_target);
 }

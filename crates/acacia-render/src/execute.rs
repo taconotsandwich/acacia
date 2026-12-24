@@ -147,9 +147,13 @@ impl RhiRenderGraph {
             pool.release(texture);
         }
 
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.graph.compile");
         // 1. Compile the graph, reusing the structural plan when the rebuilt
         // graph matches the previous frame.
         let compiled = self.compile_cached()?;
+        #[cfg(feature = "profiler")]
+        drop(stage);
         let depth_resolve = world.get_resource::<DepthResolveGpu>();
         if let (Some(resolve), None) = (compiled.depth_resolves.first(), &depth_resolve) {
             let name = self.resources[resolve.depth.0 as usize].name.clone();
@@ -157,9 +161,13 @@ impl RhiRenderGraph {
         }
         let depth_resolve = depth_resolve.as_deref();
 
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.graph.allocate");
         // 2. Allocate physical resources
         let mut allocations =
             ResourceAllocations::allocate(&compiled, self, pool, buffer_pool, textures, buffers, gpu)?;
+        #[cfg(feature = "profiler")]
+        drop(stage);
 
         // 3. Assign profiling slots in stable topological order.
         let timed_pass_count = timestamp_pool
@@ -175,6 +183,8 @@ impl RhiRenderGraph {
             );
         }
 
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.graph.record");
         // 4. Record pass packets on the engine-owned Rayon pool. A dependent
         // pass starts immediately after its own prerequisites finish, while
         // results remain indexed by stable topological order for submission.
@@ -209,7 +219,11 @@ impl RhiRenderGraph {
                 )
             },
         );
+        #[cfg(feature = "profiler")]
+        drop(stage);
 
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.graph.submit");
         // Bracket each timed packet on this thread in stable graph order; worker
         // callbacks stay parallel.
         let packets = recording_executor
@@ -229,12 +243,18 @@ impl RhiRenderGraph {
                 .flatten()
             });
         let submission = gpu.submit_ordered(packets);
+        #[cfg(feature = "profiler")]
+        drop(stage);
         self.recording_executor = recording_executor;
 
+        #[cfg(feature = "profiler")]
+        let stage = acacia_profiler::scope::ScopeGuard::new_static("render.graph.release");
         // 7. Keep what the graph keeps for its view's next frame once it is
         // submitted, and return the other graph-owned resources even when
         // submission reports an error.
         if submission.is_ok() {
+            #[cfg(feature = "profiler")]
+            acacia_profiler::scope::counter_static("render.graphs", 1);
             let mut kept_textures = Vec::with_capacity(self.kept.len() + self.kept_aliases.len());
             for name in &self.kept {
                 if let Some(&id) = self.resource_names.get(name)
@@ -251,6 +271,8 @@ impl RhiRenderGraph {
             self.kept_textures = kept_textures;
         }
         allocations.release_all(pool, buffer_pool);
+        #[cfg(feature = "profiler")]
+        drop(stage);
 
         Ok(Some(submission.map_err(crate::engine::render_graph_error_from_gpu)?))
     }
