@@ -64,6 +64,9 @@ impl<T> HandleTable<T> {
                     generation: 1,
                     value: None,
                 });
+                // The free list has room for every slot, so a removal takes
+                // no memory: it runs where an owner drops, in a frame too.
+                self.free.reserve(self.slots.len());
                 index
             }
         };
@@ -98,6 +101,7 @@ impl<T> HandleTable<T> {
 
     /// Takes the object behind `id` out of the table, or returns `None` when
     /// `id` is not live. Every id for the slot is stale afterwards.
+    /// Never allocates.
     pub fn remove(&mut self, id: u64) -> Option<T> {
         let (index, generation) = unpack(id);
         let slot = self.slots.get_mut(index as usize)?;

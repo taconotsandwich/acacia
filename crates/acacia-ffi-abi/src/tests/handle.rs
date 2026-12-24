@@ -49,6 +49,26 @@ fn a_reused_slot_gets_a_new_id_and_the_old_one_stays_stale() {
     assert_eq!(table.get(new), Some(&2));
 }
 
+/// A removal runs where an owner drops, in the middle of a frame too.
+#[test]
+fn removing_objects_takes_no_memory() {
+    for by_id in [true, false] {
+        let mut table = HandleTable::new();
+        let ids: [u64; 40] = core::array::from_fn(|value| table.insert(value).expect("a free slot"));
+        let reserved = table.free.capacity();
+        if by_id {
+            for id in ids {
+                table.remove(id).expect("a live id");
+            }
+        } else {
+            table.retain(|_| false);
+        }
+        assert!(table.is_empty());
+        assert_eq!(table.free.len(), ids.len());
+        assert_eq!(table.free.capacity(), reserved, "by id: {by_id}");
+    }
+}
+
 #[test]
 fn an_id_with_the_wrong_generation_is_refused() {
     let mut table = HandleTable::new();

@@ -61,7 +61,8 @@ Package: none. Zone: runtime.
 3. `HandleTable` generations start at 1, so 0 is never a live id;
    removal bumps the generation, so a stale, repeated or forged id finds
    nothing, and a slot whose generation reaches the maximum is retired
-   instead of reused.
+   instead of reused. A new slot reserves its place in the free list, so
+   removal never allocates.
 4. Every `unsafe` block carries a safety comment
    (`clippy::undocumented_unsafe_blocks` warns), and missing docs warn.
 
