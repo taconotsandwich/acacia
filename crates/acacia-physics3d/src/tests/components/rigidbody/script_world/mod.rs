@@ -9,6 +9,8 @@ use crate::resources::{ForceBuffer3D, ForceEntry3D, PhysicsWorld3D};
 
 use crate::test_support::{Body, TestBackend};
 
+mod declared;
+
 /// Give `harness` a physics world whose backend has built the bodies in
 /// `built`, and the force buffer.
 fn add_physics(harness: &mut ScriptHarness, built: &[(Entity, Body)]) {

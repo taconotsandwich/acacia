@@ -106,6 +106,9 @@ Package: `acacia-physics3d`. Zone: runtime.
 12. A query's `QueryTriggerMode3D::UseGlobal` resolves in one place, `engine::resolve_query_filter_3d`, which the C
     ABI and `Physics3D` both call. Without a `PhysicsWorld3D` a `Physics3D` query answers no hit, no overlap or
     `false`, as the C ABI answers C#.
+13. `Physics3D` and `Rigidbody3D` implement `CallAccess` with what their calls reach, so a declared script names
+    them in `call_read` (the calls taking `&ScriptCtx`) or `call_write` (all of them), and the physics resources
+    stay out of `script`: a script reaches the world only through the calls.
 
 ## Dependencies
 
@@ -132,7 +135,8 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 - Unit tests under `src/tests/` (components, events, node descriptors, queries, settings, debug, world, character,
   step, writeback, publish) run without a real backend; the rigidbody script calls and `Physics3D` run in a
-  `ScriptHarness` over the `test_support` backend, which keeps hand-built bodies and records the queries it is asked.
+  `ScriptHarness` over the `test_support` backend, which keeps hand-built bodies and records the queries it is asked,
+  and from declared scripts written with `#[script]` of the `acacia-script-rs` dev-dependency.
   Backend-driven tests live in `acacia-physics3d-rapier`.
 - Steps: `physics.3d-api`, `isolation.editor-runtime-3d-check`,
   `tilemap.tilemap3d-physics`, `tilemap.tilemap3d-collision`,

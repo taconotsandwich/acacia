@@ -3,11 +3,12 @@
 //!
 //! Each function reaches the world only through the `ScriptCtx` by-name
 //! resource API, never through a type id of the calling image, so it holds in
-//! a script plugin as in the host. A declared-access script declares what a
-//! function reads in `resource_read` and what it writes in `resource_write`:
-//! the queries read `PhysicsWorld3D` and `PhysicsSettings3D`, gravity reads or
-//! writes `PhysicsSettings3D`, and the debug switches read or write
-//! `PhysicsDebugConfig`.
+//! a script plugin as in the host. A declared-access script declares
+//! `call_read(Physics3D)` to call the functions that take `&ScriptCtx`, and
+//! `call_write(Physics3D)` to call the setters too: [`CallAccess`] says what
+//! they reach. The queries read `PhysicsWorld3D` and `PhysicsSettings3D`,
+//! gravity reads or writes `PhysicsSettings3D`, and the debug switches read or
+//! write `PhysicsDebugConfig`.
 //!
 //! A query resolves its filter's [`QueryTriggerMode3D::UseGlobal`] with
 //! [`resolve_query_filter_3d`], the rule the C ABI applies. With no
@@ -16,7 +17,9 @@
 //!
 //! [`QueryTriggerMode3D::UseGlobal`]: crate::QueryTriggerMode3D::UseGlobal
 
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 use glam::{Quat, Vec3};
 
 use crate::engine::resolve_query_filter_3d;
@@ -28,6 +31,18 @@ use crate::{
 /// The 3D physics world as a script reaches it: gravity, debug drawing and
 /// the scene queries.
 pub struct Physics3D;
+
+impl CallAccess for Physics3D {
+    const READ: &'static [LayoutClaim] = &[
+        layout_claim::<PhysicsWorld3D>("PhysicsWorld3D", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<PhysicsSettings3D>("PhysicsSettings3D", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<PhysicsDebugConfig>("PhysicsDebugConfig", CLAIM_AXIS_RESOURCE_READ),
+    ];
+    const WRITE: &'static [LayoutClaim] = &[
+        layout_claim::<PhysicsSettings3D>("PhysicsSettings3D", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<PhysicsDebugConfig>("PhysicsDebugConfig", CLAIM_AXIS_RESOURCE_WRITE),
+    ];
+}
 
 impl Physics3D {
     /// The gravity of the 3D physics world, or `None` when there are no

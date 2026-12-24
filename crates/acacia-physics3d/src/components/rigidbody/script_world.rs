@@ -5,19 +5,38 @@
 //! a body the physics world has not built yet keeps its velocities, kinematic
 //! targets and sleep for the step that builds it.
 //!
-//! A declared script declares `read` for [`Rigidbody3D`] and, for a body
-//! call, `resource_read` or `resource_write` for [`PhysicsWorld3D`]; a force
-//! call declares `resource_write` for [`ForceBuffer3D`] instead.
+//! A declared script declares `call_read(Rigidbody3D)` to call the functions
+//! that take `&ScriptCtx`, and `call_write(Rigidbody3D)` to call the setters,
+//! forces and moves too: [`CallAccess`] says what they reach. Every call reads
+//! the [`Rigidbody3D`] of the node, a body call reads or writes
+//! [`PhysicsWorld3D`], a force call writes [`ForceBuffer3D`], and
+//! [`center_of_mass`](Rigidbody3D::center_of_mass) reads [`Transform3D`].
 
 use acacia_core::Entity;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_physics_core::RigidbodyError;
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::registry::records::{
+    CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim,
+};
 use glam::{Quat, Vec3};
 
 use super::Rigidbody3D;
 use crate::engine;
 use crate::resources::{ForceBuffer3D, PhysicsWorld3D};
+
+impl CallAccess for Rigidbody3D {
+    const READ: &'static [LayoutClaim] = &[
+        layout_claim::<Rigidbody3D>("Rigidbody3D", CLAIM_AXIS_COMPONENT_READ),
+        layout_claim::<Transform3D>("Transform3D", CLAIM_AXIS_COMPONENT_READ),
+        layout_claim::<PhysicsWorld3D>("PhysicsWorld3D", CLAIM_AXIS_RESOURCE_READ),
+    ];
+    const WRITE: &'static [LayoutClaim] = &[
+        layout_claim::<PhysicsWorld3D>("PhysicsWorld3D", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<ForceBuffer3D>("ForceBuffer3D", CLAIM_AXIS_RESOURCE_WRITE),
+    ];
+}
 
 impl Rigidbody3D {
     /// The linear velocity of the body of `entity`. Before the body is built
@@ -132,8 +151,7 @@ impl Rigidbody3D {
     }
 
     /// The world-space center of mass of the body of `entity`: before the
-    /// body is built, the local position of the node. A declared script also
-    /// declares `read` for `Transform3D`.
+    /// body is built, the local position of the node.
     pub fn center_of_mass(ctx: &ScriptCtx<'_>, entity: Entity) -> Result<Vec3, RigidbodyError> {
         let center = read_body(ctx, entity, |physics| physics.center_of_mass(entity))?;
         Ok(center.unwrap_or_else(|| engine::unbuilt_center_of_mass(ctx.get_on::<Transform3D>(entity).as_deref())))
