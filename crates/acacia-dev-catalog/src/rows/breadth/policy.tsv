@@ -10,6 +10,8 @@ explicit	breadth.acacia-core.fresh-ids	acacia-core no_std fresh ID tests	acacia-
 explicit	breadth.acacia-dylib.hot-reload	acacia-dylib.hot-reload breadth tests	acacia-dylib	test|-p|acacia-dylib|--features|hot-reload|--test|integration|--|test_reload	test:integration	600	none	none
 explicit	breadth.acacia-editor-app.lib	Editor application plugin tests	acacia-editor-app	test|-p|acacia-editor-app|--features|import-worker-fixtures|--lib	lib	1800	import-worker	gpu-adapter
 explicit	breadth.acacia-editor-app.viewport	Editor viewport render tests	acacia-editor-app	test|-p|acacia-editor-app|--features|import-worker-fixtures|--test|integration	test:integration	1800	import-worker	gpu-adapter
+explicit	breadth.acacia-editor-host	Editor host unit breadth tests	acacia-editor-host	test|-p|acacia-editor-host|--features|import-worker-fixtures,test-support|--lib	lib	1800	import-worker-play-child	gpu-adapter
+explicit	breadth.acacia-editor-host.doc	Editor host doctests	acacia-editor-host	test|-p|acacia-editor-host|--features|import-worker-fixtures,test-support|--doc	doc:acacia_editor_host	1800	none	none
 explicit	breadth.acacia-editor-integration	acacia-editor-integration breadth tests	acacia-editor-integration	test|-p|acacia-editor-integration|--lib	lib	600	none	none
 explicit	breadth.acacia-editor-integration.core-vertical	acacia-editor-integration.core-vertical breadth tests	acacia-editor-integration	test|-p|acacia-editor-integration|--features|acacia-audio,acacia-input,acacia-physics3d,acacia-rendering3d|--test|integration|--|core_vertical::	test:integration	600	none	none
 explicit	breadth.acacia-editor-integration.headless	acacia-editor-integration headless breadth tests	acacia-editor-integration	test|-p|acacia-editor-integration|--features|acacia-editor,acacia-audio,acacia-input,acacia-rendering,acacia-rendering3d,acacia-physics2d,acacia-physics3d,acacia-tweening,package-parity,acacia-animation2d,acacia-animation3d,acacia-persistence,acacia-tilemap,acacia-video|--test|integration|--|audio_play::|editor_physics3d::|editor_rendering_dimensions::|editor_section_enable::|editor_tweening::|runtime_configuration::|runtime_hydration::|ui_video_source::	test:integration	600	none	none
@@ -102,7 +104,6 @@ default	-	-	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|r
 default	-	-	acacia-core	-	-	300	none	none
 default	-	-	acacia-derive	-	-	300	none	none
 default	-	-	acacia-editor-cli	test|-p|acacia-editor-cli|--features|import-worker-fixtures	-	600	import-worker-play-child	none
-default	-	-	acacia-editor-host	test|-p|acacia-editor-host|--features|import-worker-fixtures,test-support	-	1800	import-worker-play-child	gpu-adapter
 default	-	-	acacia-editor-shaders	test|-p|acacia-editor-shaders|--features|acacia-rendering	-	600	none	none
 default	-	-	acacia-engine-identity	test|-p|acacia-engine-identity|--features|capture	-	600	none	none
 default	-	-	acacia-environment	test|-p|acacia-environment|--features|authoring,runtime-render	-	600	none	none

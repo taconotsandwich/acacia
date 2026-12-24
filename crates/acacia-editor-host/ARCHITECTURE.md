@@ -137,7 +137,7 @@ Package: `acacia-editor`. Zone: tooling.
   watcher, play gates, presentation, profiler metrics, world views, gizmos,
   light handle, overlays, settings, Rust extensions, file selection.
 - `tests/integration/editor_ui_play_imports.rs`: UI reload into Play.
-- Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
+- Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`, `editor.host-play-imports`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
   `isolation.editor-host-ui-lint`, `formal.reachability.benchmark-workloads`.
 
