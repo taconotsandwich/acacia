@@ -66,6 +66,8 @@ pub struct EditorServices {
     pub(crate) agentic_atomic: Cell<bool>,
     pub(crate) offscreen_renderers: std::cell::OnceCell<Result<(), String>>,
     session: Rc<RefCell<EditorSession>>,
+    /// What the session publishes, read without building a snapshot.
+    snapshots: acacia_editor::state::SnapshotHandle,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     project_windows: Rc<ProjectWindowCoordinator>,
     dock: Rc<RefCell<DockState>>,
@@ -194,6 +196,7 @@ impl EditorServices {
         let dock = Rc::new(RefCell::new(inputs.dock));
         let editor_events = Rc::new(EditorEvents::default());
         let play_presentation = PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
+        let snapshots = inputs.session.borrow().snapshot_handle();
         let services = Self {
             agentic_board: Default::default(),
             #[cfg(test)]
@@ -204,6 +207,7 @@ impl EditorServices {
             agentic_atomic: Cell::new(false),
             offscreen_renderers: std::cell::OnceCell::new(),
             session: inputs.session,
+            snapshots,
             managed_editor: inputs.managed_editor,
             project_windows,
             dock,
@@ -266,7 +270,12 @@ impl EditorServices {
             self.refresh_settings_page();
         }
         self.sync_settings_page();
-        self.agentic_board.sample(&self.session.borrow().snapshot());
+        self.agentic_board.sample(&self.published());
+    }
+
+    /// The snapshot the session last published, with its version.
+    pub(crate) fn published(&self) -> acacia_editor::state::PublishedSnapshot {
+        self.snapshots.read()
     }
 
     /// Deliver where no `Rc` is at hand to refresh the managed windows

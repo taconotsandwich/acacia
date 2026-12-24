@@ -1,7 +1,7 @@
 use super::samples::Samples;
 use acacia_editor::{
     session::{EditorJobStatus, ScriptReloadState},
-    state::EditorPanelSnapshot,
+    state::{EditorPanelSnapshot, PublishedSnapshot},
 };
 use acacia_editor_protocol::{agentic::SessionTarget, jobs::board::JobBoard};
 use serde_json::{Value, json};
@@ -88,11 +88,15 @@ impl Board {
         self.samples.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Tell the events what changed in the session since the last look, and
-    /// answer the revision the world is at.
-    pub(crate) fn sample(&self, snapshot: &EditorPanelSnapshot) -> u64 {
+    /// Tell the events what the session published since the last look, and
+    /// answer the revision the world is at. A look at the publish it last saw
+    /// compares nothing: that snapshot is the one the events were told from.
+    pub(crate) fn sample(&self, published: &PublishedSnapshot) -> u64 {
         let mut samples = self.samples();
-        samples.take(snapshot, &mut self.jobs.events());
+        if samples.version != published.version {
+            samples.version = published.version;
+            samples.take(&published.snapshot, &mut self.jobs.events());
+        }
         samples.world_revision
     }
 

@@ -17,8 +17,9 @@ pub(crate) fn atomic_refusal(operation: &str) -> Option<String> {
 /// What stops a run that named the revision its edit is based on, once.
 pub(super) fn revision_conflict(services: &EditorServices, run: &mut Run) -> Option<RouteError> {
     let expected = run.expect_revision.take()?;
-    let snapshot = services.session().borrow().snapshot();
-    let current = services.agentic_board.sample(&snapshot);
+    // The revision counts what the session holds now, published or not.
+    services.session().borrow().publish_snapshot();
+    let current = services.agentic_board.sample(&services.published());
     (current != expected).then(|| {
         RouteError::new(
             "conflict",
