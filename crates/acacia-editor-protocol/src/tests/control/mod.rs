@@ -253,3 +253,30 @@ fn write_response_returns_false_immediately_on_broken_pipe() {
         }
     }
 }
+
+#[test]
+fn the_server_serves_connections_after_a_failed_accept() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("retry.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let mut failed = false;
+    let accept = move || {
+        if !std::mem::replace(&mut failed, true) {
+            return Err(std::io::Error::other("no descriptor left"));
+        }
+        listener.accept().map(|(stream, _)| stream)
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    let serving = std::thread::spawn({
+        let stop = Arc::clone(&stop);
+        let echo = |line: &str, _: &AtomicBool| line.to_owned();
+        move || serve(accept, stop, ControlLimits::default(), Arc::new(echo))
+    });
+
+    let mut stream = connect(&socket);
+    assert_eq!(exchange(&mut stream, "after"), "after\n");
+    drop(stream);
+    stop.store(true, Ordering::SeqCst);
+    serving.join().unwrap();
+}

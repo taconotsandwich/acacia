@@ -576,3 +576,30 @@ fn client_refuses_a_later_server_hello_with_an_unsupported_version() {
         Err(err) if err.kind() == io::ErrorKind::WouldBlock
     ));
 }
+
+#[test]
+fn the_server_serves_connections_after_a_failed_accept() {
+    let session = PlaySessionId::fresh();
+    let token = InspectToken::generate();
+    let (registry, _) = registry_with_fixture();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let local_addr = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let mut failed = false;
+    let server = RemoteInspectionServer::serving(
+        RemoteInspectConfig::new(local_addr, token.clone()),
+        session,
+        registry,
+        local_addr,
+        move || {
+            if !std::mem::replace(&mut failed, true) {
+                return Err(io::Error::other("no descriptor left"));
+            }
+            listener.accept().map(|(stream, _)| stream)
+        },
+    );
+
+    let client = RemoteInspectionClient::connect(server.endpoint(), token);
+    assert_eq!(client.wait_connected(Duration::from_secs(3)), Ok(session));
+    server.shutdown();
+}
