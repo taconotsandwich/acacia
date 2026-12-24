@@ -2075,7 +2075,6 @@ dependencies = [
  "acacia-binary",
  "acacia-console",
  "acacia-core",
- "acacia-curve",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-host",

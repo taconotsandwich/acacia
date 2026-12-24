@@ -150,8 +150,6 @@ tempfile = { workspace = true }
 uuid = { workspace = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
-acacia-curve = { path = "../acacia-curve", default-features = false }
-acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-profiler = { path = "../acacia-profiler" }
