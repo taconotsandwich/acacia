@@ -646,8 +646,10 @@ fn pump_connected(
             last_ping_sent.is_some_and(|sent| now.saturating_duration_since(sent) >= options.stall_timeout);
         if stalled_by_request || stalled_by_ping {
             shared.set_status_only(ConnectionStatus::Stalled);
-        } else if now.saturating_duration_since(last_activity) >= options.keepalive_interval && last_ping_sent.is_none()
-        {
+        }
+        // Pings go on while a request waits: on a link that died without a
+        // close, nothing fails until something is written.
+        if now.saturating_duration_since(last_activity) >= options.keepalive_interval && last_ping_sent.is_none() {
             let seq = ping_seq;
             ping_seq = ping_seq.wrapping_add(1);
             if let Err(err) = stream.send(&WireMessage::Ping { seq }) {
