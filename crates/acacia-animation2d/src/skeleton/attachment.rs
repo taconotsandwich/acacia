@@ -8,8 +8,8 @@ use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 use super::types::{
-    MAX_ATTACHMENT_INDICES_2D, MAX_ATTACHMENT_VERTICES_2D, MAX_BONE_INFLUENCES_PER_VERTEX_2D, MAX_SEQUENCE_FRAMES_2D,
-    SkeletonValidationError, is_valid_unit_color,
+    MAX_ATTACHMENT_INDICES_2D, MAX_ATTACHMENT_VERTICES_2D, MAX_BONE_INFLUENCES_PER_VERTEX_2D, MAX_CLIPPING_VERTICES_2D,
+    MAX_SEQUENCE_FRAMES_2D, SkeletonValidationError, is_valid_unit_color,
 };
 
 /// Canonical `(slot, entry_name)` address inside a [`super::Skin2D`].
@@ -292,6 +292,9 @@ impl Attachment2D {
                 let vcount = clip.vertices.validate(bone_count).map_err(bad)?;
                 if vcount < 3 {
                     return Err(bad("clipping polygon must have at least 3 vertices"));
+                }
+                if vcount > MAX_CLIPPING_VERTICES_2D {
+                    return Err(bad("clipping polygon exceeds MAX_CLIPPING_VERTICES_2D"));
                 }
                 if let Some(end_slot) = clip.end_slot
                     && end_slot >= slot_count

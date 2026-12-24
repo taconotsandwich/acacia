@@ -284,23 +284,41 @@ fn check_constraint_name<'a>(names: &mut BTreeSet<&'a str>, name: &'a str) -> Re
     Ok(())
 }
 
-fn validate_constraint_bone_list(name: &str, list: &[u16], bone_count: u16) -> Result<(), SkeletonValidationError> {
-    if list.is_empty() || list.len() > usize::from(bone_count) {
+fn validate_constraint_bone_list(
+    bones: &[BoneData2D],
+    name: &str,
+    list: &[u16],
+) -> Result<(), SkeletonValidationError> {
+    let bone_count = bones.len() as u16;
+    if list.is_empty() || list.len() > bones.len() {
         return Err(SkeletonValidationError::InvalidConstraintBoneList(name.to_owned()));
     }
-    let mut seen = vec![false; usize::from(bone_count)];
-    for &b in list {
+    let mut pos_in_list = vec![None; bones.len()];
+    for (pos, &b) in list.iter().enumerate() {
         if b >= bone_count {
             return Err(SkeletonValidationError::ConstraintTargetOutOfRange {
                 name: name.to_owned(),
                 index: b,
             });
         }
-        let slot = &mut seen[usize::from(b)];
-        if *slot {
+        let slot = &mut pos_in_list[usize::from(b)];
+        if slot.is_some() {
             return Err(SkeletonValidationError::InvalidConstraintBoneList(name.to_owned()));
         }
-        *slot = true;
+        *slot = Some(pos);
+    }
+    // Refuse lists where an ancestor appears after one of its descendants: solving
+    // the ancestor later would displace the already-solved descendant off its target.
+    for (pos, &b) in list.iter().enumerate() {
+        let mut ancestor = bones[usize::from(b)].parent;
+        while let Some(p) = ancestor {
+            if let Some(ancestor_pos) = pos_in_list[usize::from(p)]
+                && ancestor_pos > pos
+            {
+                return Err(SkeletonValidationError::InvalidConstraintBoneList(name.to_owned()));
+            }
+            ancestor = bones[usize::from(p)].parent;
+        }
     }
     Ok(())
 }
@@ -355,7 +373,7 @@ fn validate_constraints(
                 index: c.target,
             });
         }
-        validate_constraint_bone_list(&c.name, &c.bones, bone_count)?;
+        validate_constraint_bone_list(bones, &c.name, &c.bones)?;
         let mixes = [
             c.mix_rotate,
             c.mix_x,
@@ -377,7 +395,7 @@ fn validate_constraints(
                 index: c.target_slot,
             });
         }
-        validate_constraint_bone_list(&c.name, &c.bones, bone_count)?;
+        validate_constraint_bone_list(bones, &c.name, &c.bones)?;
         let scalars = [c.offset_rotation, c.position, c.spacing, c.mix_rotate, c.mix_x, c.mix_y];
         if scalars.into_iter().any(|v| !v.is_finite()) {
             return Err(SkeletonValidationError::InvalidConstraintParameter(c.name.clone()));
@@ -401,14 +419,13 @@ fn validate_constraints(
             c.gravity,
             c.mix,
             c.limit,
-            c.fps,
             c.x,
             c.y,
             c.rotate,
             c.scale_x,
             c.shear_x,
         ];
-        if c.fps <= 0.0 || c.limit < 0.0 || scalars.into_iter().any(|v| !v.is_finite()) {
+        if c.limit < 0.0 || scalars.into_iter().any(|v| !v.is_finite()) {
             return Err(SkeletonValidationError::InvalidConstraintParameter(c.name.clone()));
         }
     }
