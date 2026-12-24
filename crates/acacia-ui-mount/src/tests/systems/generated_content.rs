@@ -121,6 +121,51 @@ fn a_derived_box_has_its_glyphs_placed_in_the_atlas() {
     );
 }
 
+/// A derived box has no element of its own to carry a mark, so the paint its
+/// text needs once a layout pass shapes it again is asked for on its owner.
+#[test]
+fn a_derived_text_shaped_again_marks_its_owner_for_paint() {
+    // The box is sized against the viewport and its owner is not, so a resize
+    // shapes the box's text for another width and leaves the owner's own box
+    // where it was.
+    let doc = r#"<!DOCTYPE html><html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#panel { width: 40px; height: 40px; font-size: 16px; }
+#panel::before { content: "AB AB AB AB AB AB"; position: absolute; left: 0; top: 0; width: 50%; }
+</style></head><body><div id="panel"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 300, 300);
+    let panel = node_index(&world, entity, "#panel");
+    let shaped_for = |world: &World| {
+        canvas(world, entity)
+            .generated
+            .get(panel, acacia_ui_style::PseudoElement::Before)
+            .expect("the rule derives a box")
+            .shape_key
+            .clone()
+            .expect("layout shaped what the box holds")
+    };
+    let waits_for_paint = |world: &World| {
+        let state = canvas(world, entity);
+        UIWorldViews::new(world)
+            .tree(&state)
+            .dirty(panel)
+            .contains(DirtyFlags::PAINT_DIRTY)
+    };
+    let before = shaped_for(&world);
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.clear_dirty(world, panel, DirtyFlags::PAINT_DIRTY);
+    });
+    assert!(!waits_for_paint(&world));
+
+    world.resource_mut::<acacia_window::WindowState>().width = 200;
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+
+    assert!(shaped_for(&world) != before, "the resize shapes the text for another width");
+    assert!(waits_for_paint(&world));
+}
+
 #[test]
 fn pseudo_elements_participate_in_z_index_stacking_oof_hoisting_and_hit_testing() {
     let html = r#"

@@ -527,7 +527,14 @@ fn generated_shape_key(
     ))
 }
 
-pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_system: &mut FontSystem) {
+/// Shape again the text of every derived box that holds other text or has
+/// another width than it was shaped for, and mark its owner for paint: a
+/// derived box has no element of its own to carry the mark.
+pub(super) fn reshape_generated_content(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    font_system: &mut FontSystem,
+) {
     let MountedUIInstance {
         generated,
         layout_tree,
@@ -537,12 +544,14 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
         device_ratio,
         ..
     } = state;
+    let mut reshaped: Vec<Entity> = Vec::new();
     for (&(owner, _slot), derived) in generated.iter_mut() {
         let box_width = layout_tree.content_box(derived.taffy_node).0;
         let key = generated_shape_key(font_metrics, *device_ratio, owner, derived, box_width);
         if derived.shape_key == key {
             continue;
         }
+        reshaped.push(owner);
         let shaped = key.as_ref().map(|key| {
             measure_uses.insert(key.clone());
             measure_cache.get(key).cloned().unwrap_or_else(|| {
@@ -563,5 +572,8 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
         derived.shaped = shaped;
         derived.shape_key = key;
         derived.atlas_key = None;
+    }
+    for owner in reshaped {
+        state.mark_local(world, owner, DirtyFlags::PAINT_DIRTY);
     }
 }

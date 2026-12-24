@@ -19,21 +19,21 @@ use acacia_ui_mount::action_events::dispatch::dispatch_next;
 use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
 /// A host with one bordered, padded panel.
-const HOST_DOC: &str = r#"<!DOCTYPE html><html><head><style>
+pub(super) const HOST_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { position: absolute; left: 80px; top: 60px; width: 400px; height: 300px;
   box-sizing: border-box; padding: 10px; border-width: 2px; border-style: solid; border-color: #000000; }
 </style></head><body><div id="panel"></div></body></html>"#;
 
 /// A mounted document that fills its viewport in red.
-const CHILD_DOC: &str = r#"<!DOCTYPE html><html><head><style>
+pub(super) const CHILD_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #fill { width: 100%; height: 100%; background-color: #ff0000; }
 </style></head><body><div id="fill"></div></body></html>"#;
 
-const FILL: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+pub(super) const FILL: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 
-fn overlay(markup: &str) -> UICanvas {
+pub(super) fn overlay(markup: &str) -> UICanvas {
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(acacia_loader::engine::handle_set_loaded(
@@ -67,7 +67,7 @@ fn window() -> WindowState {
 
 /// A world with a primary window, a document store and the draw lists paint
 /// fills.
-fn paint_world() -> World {
+pub(super) fn paint_world() -> World {
     let mut world = World::new();
     world.register_component::<UICanvas>("UICanvas");
     world.register_component::<UICanvasMount>("UICanvasMount");
@@ -84,7 +84,7 @@ fn paint_world() -> World {
 
 /// Mount a `CHILD_DOC` canvas at `#panel` of the `HOST_DOC` canvas `host`,
 /// once a frame has mounted the host's document.
-fn mount_child(world: &mut World, host: Entity) -> Entity {
+pub(super) fn mount_child(world: &mut World, host: Entity) -> Entity {
     let panel = world
         .resource::<UIDocumentStore>()
         .get(host)

@@ -18,6 +18,7 @@ pub(crate) mod draw_list;
 mod inline_generated;
 mod inline_spans;
 pub(crate) mod retained_collections;
+mod settled_frame;
 pub(crate) mod vector_image;
 pub(crate) mod vector_path;
 mod writable_text;
