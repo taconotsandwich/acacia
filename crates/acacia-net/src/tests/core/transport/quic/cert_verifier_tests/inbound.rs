@@ -169,15 +169,17 @@ fn a_peer_parks_no_more_than_a_stream_window_behind_each_frame_that_waits() {
         "the peer's frames fill its inbound budget",
     );
 
-    // The peer goes on sending until the window of every waiting stream is
-    // full: wait until the server has let it send nothing for a while.
+    // The frames that have their reservation arrive whole. Then the peer goes
+    // on sending until the window of every waiting stream is full: wait until
+    // the server has let it send nothing for a while.
+    let read = taken * FRAME_BYTES;
     let deadline = Instant::now() + WAIT;
     let mut sent = accepted.load(Ordering::Relaxed);
     let mut quiet_since = Instant::now();
-    while quiet_since.elapsed() < Duration::from_secs(1) {
+    while sent < read || quiet_since.elapsed() < Duration::from_secs(1) {
         assert!(
             Instant::now() < deadline,
-            "the peer never stopped sending: {sent} bytes"
+            "the peer sent {sent} of {read} reserved bytes, or never stopped sending"
         );
         std::thread::sleep(Duration::from_millis(20));
         let now = accepted.load(Ordering::Relaxed);
@@ -186,10 +188,9 @@ fn a_peer_parks_no_more_than_a_stream_window_behind_each_frame_that_waits() {
             quiet_since = Instant::now();
         }
     }
-    let read = taken * FRAME_BYTES;
     let parked = taken * STREAM_RECEIVE_WINDOW as usize;
     assert!(
-        (read..=read + parked).contains(&sent),
+        sent <= read + parked,
         "the peer sent {sent} bytes: {read} are read, and {parked} may wait unread"
     );
 }
