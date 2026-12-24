@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
-use acacia_asset::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettings, RuntimeRole};
+use acacia_asset::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettings};
 use acacia_core::AssetId;
 use acacia_import::{ImportOptions, ProjectImportService};
 
@@ -60,30 +60,26 @@ pub struct StagedModel {
     pub staged_dependencies: Vec<StagedDependency>,
 }
 
-pub fn cmd_import_source(
+/// Stage the external model at `source_path` and its local dependencies into
+/// the project, then import them for `platform` in `role` through the service
+/// `open` opens for the project and its target, which hosts the importers the
+/// project's assets bind. `open` runs once the model is staged.
+pub fn cmd_import_source<E: From<ImportCliError>>(
     project_dir: &Path,
     source_path: &Path,
     platform: &str,
     role: acacia_asset::ImportRole,
     publish_baseline: bool,
-) -> Result<ImportModelReport, ImportCliError> {
-    let target = ImportTarget::for_role(platform, role)?;
-    let report = import_model_for_target(project_dir, source_path, &target, role.runtime_role())?;
+    open: impl FnOnce(&Path, &ImportTarget) -> Result<ProjectImportService, E>,
+) -> Result<ImportModelReport, E> {
+    let target = ImportTarget::for_role(platform, role).map_err(ImportCliError::from)?;
+    let staged = stage_external_model(project_dir, source_path)?;
+    let import_service = open(project_dir, &target)?;
+    let report = import_staged_model(project_dir, staged, &import_service)?;
     if publish_baseline {
-        acacia_asset::ProjectImportStore::publish_baseline(project_dir)?;
+        acacia_asset::ProjectImportStore::publish_baseline(project_dir).map_err(ImportCliError::from)?;
     }
     Ok(report)
-}
-
-fn import_model_for_target(
-    project_dir: &Path,
-    source_path: &Path,
-    target: &ImportTarget,
-    role: RuntimeRole,
-) -> Result<ImportModelReport, ImportCliError> {
-    let staged = stage_external_model(project_dir, source_path)?;
-    let import_service = ProjectImportService::open(project_dir, role, target)?;
-    import_staged_model(project_dir, staged, &import_service)
 }
 
 #[cfg(feature = "import-worker-fixtures")]

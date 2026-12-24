@@ -206,6 +206,68 @@ fn waits_do_not_inherit_their_producers_dotnet_need() {
     assert!(!row.needs().contains(&"dotnet"));
 }
 
+/// A row of acacia-cli's tests in `target`, of the whole package or not.
+fn acacia_cli_row(package_wide: bool, target: CargoTestTarget) -> Row {
+    Row {
+        id: "breadth.acacia-cli.alpha",
+        name: "acacia-cli alpha breadth tests",
+        args: vec!["test", "-p", "acacia-cli"],
+        timeout: 600,
+        host: Host::LinuxX86_64,
+        tiers: &["dev-only-host"],
+        env: Vec::new(),
+        workspace_env: Vec::new(),
+        waits: &[],
+        kind: RowKind::Libtest(Libtest {
+            package_wide,
+            suites: vec![Suite {
+                package: "acacia-cli",
+                target,
+                lib_runner: None,
+            }],
+            capability: Capability::None,
+        }),
+    }
+}
+
+#[test]
+fn a_row_holds_the_bin_lane_of_a_package_whose_bins_its_tests_can_build() {
+    assert_eq!(
+        acacia_cli_row(false, CargoTestTarget::IntegrationTest("integration")).resources(),
+        ["acacia-cli-bin"]
+    );
+    assert_eq!(
+        acacia_cli_row(false, CargoTestTarget::Bin("acacia")).resources(),
+        ["acacia-cli-bin"]
+    );
+    assert_eq!(
+        acacia_cli_row(true, CargoTestTarget::Lib).resources(),
+        ["acacia-cli-bin"],
+        "a package-wide run builds every target"
+    );
+    assert_eq!(
+        acacia_cli_row(false, CargoTestTarget::Lib).resources(),
+        Vec::<&str>::new(),
+        "testing the lib alone builds no bin"
+    );
+}
+
+#[test]
+fn the_cli_import_row_needs_dotnet_and_no_bin_lane() {
+    let (breadth, _) = workspace_rows();
+    let row = breadth
+        .iter()
+        .find(|row| row.id == "breadth.acacia-cli.import")
+        .expect("breadth.acacia-cli.import row");
+    assert_eq!(row.waits, ["import.fixture-worker"]);
+    assert!(row.needs().contains(&"dotnet"));
+    assert_eq!(row.resources(), ["dotnet-output"]);
+    assert!(
+        row.workspace_env
+            .contains(&("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER))
+    );
+}
+
 #[test]
 fn non_managed_breadth_rows_do_not_declare_dotnet() {
     let (breadth, _) = workspace_rows();

@@ -100,6 +100,17 @@ pub struct Libtest {
     pub capability: Capability,
 }
 
+impl Libtest {
+    /// Whether the tests can build the bins of `package`: a package-wide run
+    /// builds every target, while cargo builds none of a package's bins to
+    /// test its lib alone.
+    fn builds_bins_of(&self, package: &str) -> bool {
+        self.suites
+            .iter()
+            .any(|suite| suite.package == package && (self.package_wide || suite.target != CargoTestTarget::Lib))
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Suite {
     pub package: &'static str,
@@ -247,8 +258,8 @@ impl Row {
     /// Steps that share a resource never run at once. Single-lane feature
     /// checks share one source snapshot and cache; with multiple lanes they
     /// claim a free lane at runtime, bounded by run-steps --jobs. A row that
-    /// tests a package in `BIN_LANES` rebuilds the binary another step's tests
-    /// run.
+    /// builds the bins of a package in `BIN_LANES` rebuilds the binary another
+    /// step's tests run.
     pub fn resources(&self) -> Vec<&'static str> {
         match &self.kind {
             RowKind::Libtest(libtest) => {
@@ -256,7 +267,7 @@ impl Row {
                 resources.extend(
                     BIN_LANES
                         .iter()
-                        .filter(|(package, _)| libtest.suites.iter().any(|suite| suite.package == *package))
+                        .filter(|(package, _)| libtest.builds_bins_of(package))
                         .map(|&(_, lane)| lane),
                 );
                 resources.extend(

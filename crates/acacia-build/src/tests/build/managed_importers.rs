@@ -107,3 +107,25 @@ fn a_strict_build_whose_assets_bind_no_managed_importer_needs_no_editor_assembly
 
     imported.unwrap_or_else(|error| panic!("the build did not import: {error}"));
 }
+
+#[test]
+fn a_standalone_import_hosts_the_projects_managed_importers() {
+    let (_directory, root, id) = project_with_a_managed_importer();
+    fixture_import_worker_path();
+    let target = acacia_asset::ImportTarget::standard("linux", ImportRole::Client).unwrap();
+
+    let service = open_import_service(&root, &target, None, &std::sync::Arc::default())
+        .unwrap_or_else(|error| panic!("the standalone import could not open its import service: {error}"));
+    let output = service.import_all_report().map(|_| {
+        let transaction = service.begin().unwrap();
+        let output = transaction
+            .output_path(id)
+            .unwrap()
+            .expect("the import published an output");
+        std::fs::read_to_string(output).unwrap()
+    });
+    service.shutdown().unwrap();
+
+    let output = output.unwrap_or_else(|error| panic!("the import did not run the managed importer: {error}"));
+    assert_eq!(output, "table input imported");
+}

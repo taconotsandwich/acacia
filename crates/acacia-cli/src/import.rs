@@ -70,7 +70,9 @@ pub fn default_target() -> String {
     ImportTarget::editor().platform().to_string()
 }
 
-/// The import route.
+/// The import route. With no editor open it imports in this process, through
+/// the import service the build opens, which hosts the project's C# importers
+/// when its assets bind one.
 pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
     let project = call.required_project()?;
     let arguments: ImportArguments = serde_json::from_value(call.arguments.clone())?;
@@ -79,33 +81,30 @@ pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
     let publish_baseline = arguments.publish_baseline.unwrap_or_default();
     call.ensure_running()?;
     let force = arguments.force.unwrap_or_default();
+    let cache_retry = arguments.import_cache_retry;
+    let open = |project: &Path, target: &ImportTarget| {
+        acacia_build::build::open_import_service(project, target, cache_retry, &call.cancellation)
+            .map_err(CliError::from)
+    };
     let value = match (arguments.source, arguments.paths) {
-        (Some(source), None) if !force => {
-            serde_json::to_value(cmd_import_source(project, &source, &target, role, publish_baseline)?)?
-        }
+        (Some(source), None) if !force => serde_json::to_value(cmd_import_source(
+            project,
+            &source,
+            &target,
+            role,
+            publish_baseline,
+            open,
+        )?)?,
         (None, Some(paths)) if !paths.is_empty() => {
-            let ids = cmd_import_paths(
-                project,
-                &target,
-                role,
-                &paths,
-                force,
-                arguments.import_cache_retry,
-                &call.cancellation,
-            )?;
+            let ids = cmd_import_paths(project, &target, role, &paths, force, &call.cancellation, open)?;
             if publish_baseline {
                 cmd_publish_baseline(project)?;
             }
             json!({"assetIds": ids.iter().map(ToString::to_string).collect::<Vec<_>>()})
         }
-        (None, None) if !force => serde_json::to_value(cmd_import_report(
-            project,
-            &target,
-            role,
-            publish_baseline,
-            arguments.import_cache_retry,
-            &call.cancellation,
-        )?)?,
+        (None, None) if !force => {
+            serde_json::to_value(cmd_import_report(project, &target, role, publish_baseline, open)?)?
+        }
         _ => return Err(CliError::ImportSelection),
     };
     Ok(RouteReport { value, failure: None })
