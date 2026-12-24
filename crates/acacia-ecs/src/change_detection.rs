@@ -142,6 +142,10 @@ pub(crate) struct ComponentChangeTrackers {
     changed: Vec<AtomicU64>,
     chunk_added_max: Vec<AtomicU64>,
     chunk_changed_max: Vec<AtomicU64>,
+    /// No chunk's maximum is past these, so a scan leaves a settled column
+    /// after one read.
+    added_max: AtomicU64,
+    changed_max: AtomicU64,
     activity: ActivityBits,
 }
 
@@ -152,6 +156,8 @@ impl ComponentChangeTrackers {
             changed: Vec::new(),
             chunk_added_max: Vec::new(),
             chunk_changed_max: Vec::new(),
+            added_max: AtomicU64::new(0),
+            changed_max: AtomicU64::new(0),
             activity: ActivityBits::default(),
         }
     }
@@ -185,6 +191,10 @@ impl ComponentChangeTrackers {
         self.changed.push(AtomicU64::new(change.changed.0));
         self.chunk_added_max[chunk].fetch_max(change.added.0, Ordering::Release);
         self.chunk_changed_max[chunk].fetch_max(change.changed.0, Ordering::Release);
+        let added_max = self.added_max.get_mut();
+        *added_max = (*added_max).max(change.added.0);
+        let changed_max = self.changed_max.get_mut();
+        *changed_max = (*changed_max).max(change.changed.0);
     }
 
     pub(crate) fn get(&self, row: usize) -> RowChange {
@@ -214,11 +224,15 @@ impl ComponentChangeTrackers {
     pub(crate) fn mark_changed(&self, row: usize, cursor: ChangeCursor) {
         self.changed[row].store(cursor.0, Ordering::Release);
         // A mutable walk marks every row of a chunk with one cursor; only the
-        // first needs the read-modify-write. Readers of this column run after
-        // the writer by schedule order, not by this atomic.
+        // first needs the read-modify-write, and only the first chunk's first
+        // that of the column. Readers of this column run after the writer by
+        // schedule order, not by these atomics.
         let chunk_max = &self.chunk_changed_max[row / CHANGE_CHUNK_ROWS];
         if chunk_max.load(Ordering::Relaxed) < cursor.0 {
             chunk_max.fetch_max(cursor.0, Ordering::Release);
+            if self.changed_max.load(Ordering::Relaxed) < cursor.0 {
+                self.changed_max.fetch_max(cursor.0, Ordering::Release);
+            }
         }
     }
 
@@ -238,11 +252,22 @@ impl ComponentChangeTrackers {
     }
 
     pub(crate) fn candidate_chunks(&self, read: ChangeRead) -> ComponentChangeChunkIter<'_> {
+        let settled = !self.added_may_match(read) && !self.changed_may_match(read);
         ComponentChangeChunkIter {
             trackers: self,
             after: read.after().0,
-            next_chunk: 0,
+            next_chunk: if settled { self.chunk_added_max.len() } else { 0 },
         }
+    }
+
+    /// Whether any row can have been added inside `read`.
+    pub(crate) fn added_may_match(&self, read: ChangeRead) -> bool {
+        self.added_max.load(Ordering::Acquire) > read.after().0
+    }
+
+    /// Whether any row can have been changed inside `read`.
+    pub(crate) fn changed_may_match(&self, read: ChangeRead) -> bool {
+        self.changed_max.load(Ordering::Acquire) > read.after().0
     }
 
     pub(crate) fn added_chunk_may_match(&self, chunk: usize, read: ChangeRead) -> bool {
@@ -279,6 +304,8 @@ impl ComponentChangeTrackers {
                 .iter()
                 .map(|value| AtomicU64::new(value.load(Ordering::Relaxed)))
                 .collect(),
+            added_max: AtomicU64::new(self.added_max.load(Ordering::Relaxed)),
+            changed_max: AtomicU64::new(self.changed_max.load(Ordering::Relaxed)),
             activity: self.activity.clone(),
         }
     }
