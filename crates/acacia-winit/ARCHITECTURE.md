@@ -27,8 +27,8 @@ Package: `acacia-window`. Zone: runtime.
 | `event_loop`, `event_loop::runner` | `WinitError`, `AcaciaEvent`, `AcaciaApp`; `run`, `run_android`, `run_web` build the loop and prepare the app |
 | `event_loop::handler`, `event_loop::lifecycle`, `event_loop::windows`, `event_loop::app_state` | Platform events, suspend and resume, native window creation and removal, window state updates |
 | `event_loop::frame`, `acquisition`, `surface_work`, `frame_timing` | One redraw: surface frames, render, present, surface recovery, frame pacing |
-| `window_input` | `FrameSteps` and `run_frame_steps`; gameplay input and text replay; which window captures text and raw motion |
-| `event_loop::input` | `WinitInputProvider`, `WinitInputQueue`, `KEY_CODES`, touch slots |
+| `window_input` | `FrameSteps` and `run_frame_steps`; gameplay input and text replay; which window captures text and raw motion; on Android and iOS, whose input method is the soft keyboard, it shows exactly while a window captures, and `WindowState`'s `native_touch_osk_active` says so for the engine UI's keyboard |
+| `event_loop::input` | `WinitInputProvider`, `WinitInputQueue`, `KEY_CODES`, touch slots; a key with no physical code that means Enter or types a line break, as a soft keyboard's return key does, is `Keyboard/Enter` |
 | `pointer`, `event_loop::pointer` | `pointer_capabilities` of the target platform; cursor grab, icon and image |
 | `key_labels` | Key labels from the platform layout (macOS; Linux X11, Wayland, xkb) |
 | `menu`, `clipboard`, `monitor`, `pointer_conventions` | Native menus and context menus; `DesktopClipboard`; monitor pixels per inch; the user's double-click limits (macOS, Windows, X11 XSETTINGS, KDE `kdeglobals`, GNOME's settings portal, Android `ViewConfiguration`), read at start, on resume and when a window gains focus; a thread follows the portal's changes; the web, whose browser keeps them from the page, has the common default |
@@ -77,9 +77,6 @@ event loop or window.
    mouse motion goes only to the focused window holding its cursor.
    The backend attaches key-produced text to its key press, including
    when the physical key is unidentified, and marks IME commits separately.
-   On Android and iOS the input method is the soft keyboard, so it shows
-   exactly while a window captures, and `WindowState`'s
-   `native_touch_osk_active` says so for the engine UI's keyboard.
 4. A close request marks the window and reports the event; if
    `WindowCloseRequests` defers it, the window stays. Otherwise closing
    the primary window exits the loop and a secondary is removed.

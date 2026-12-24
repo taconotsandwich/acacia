@@ -229,3 +229,29 @@ fn every_winit_key_code_has_a_w3c_control_name() {
     let codes: Vec<_> = WINIT_KEY_CODES.iter().map(|&key| w3c_code(key)).collect();
     assert_eq!(names, codes, "the keyboard declares every key in winit order");
 }
+
+#[test]
+fn a_key_with_no_physical_code_is_enter_only_when_it_means_enter() {
+    use winit::keyboard::{Key, NamedKey, NativeKey, NativeKeyCode, PhysicalKey};
+    let unidentified = PhysicalKey::Unidentified(NativeKeyCode::Unidentified);
+    let name = |logical: Key| key_control_name(unidentified, &logical);
+    assert_eq!(
+        name(Key::Character("\n".into())),
+        "Enter",
+        "the return key of iOS's soft keyboard"
+    );
+    assert_eq!(name(Key::Character("\r".into())), "Enter");
+    assert_eq!(
+        name(Key::Named(NamedKey::Enter)),
+        "Enter",
+        "a mobile browser's return key"
+    );
+    assert_eq!(name(Key::Character("a".into())), "Unidentified");
+    assert_eq!(name(Key::Named(NamedKey::Escape)), "Unidentified");
+    assert_eq!(name(Key::Unidentified(NativeKey::Unidentified)), "Unidentified");
+    assert_eq!(
+        key_control_name(PhysicalKey::Code(KeyCode::KeyA), &Key::Character("\n".into())),
+        "KeyA",
+        "a physical code names the key whatever it types"
+    );
+}

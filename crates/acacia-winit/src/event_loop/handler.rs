@@ -12,14 +12,13 @@ use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, Ime, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
-use winit::keyboard::PhysicalKey;
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::WindowExtWebSys;
 use winit::window::WindowId as WinitWindowId;
 
 use super::app_state::report_application_lifecycle;
 use super::input::{
-    ALTGR_REPORTS_CTRL_ALT, is_command_chord, keycode_to_control_name, pointer_left_window_event, wheel_window_event,
+    ALTGR_REPORTS_CTRL_ALT, is_command_chord, key_control_name, pointer_left_window_event, wheel_window_event,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use super::input::{TouchKind, allocate_touch_slot, emit_touch_control_events, touch_window_events};
@@ -334,11 +333,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
 
             WindowEvent::KeyboardInput { event, .. } => {
                 let modifiers = self.keyboard_modifiers.get(&id).copied().unwrap_or_default();
-                let name = match event.physical_key {
-                    PhysicalKey::Code(code) => keycode_to_control_name(code),
-                    _ => "Unknown",
-                };
-                let name = if name == "Unknown" { "Unidentified" } else { name };
+                let name = key_control_name(event.physical_key, &event.logical_key);
                 // Command chords may carry printable text, but it belongs to the command.
                 if event.state == ElementState::Pressed
                     && !is_command_chord(modifiers, ALTGR_REPORTS_CTRL_ALT)

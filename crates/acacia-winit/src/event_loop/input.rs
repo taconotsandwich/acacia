@@ -10,7 +10,7 @@ use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
 use acacia_input_core::types::{InputControlBindingKind, InputValue};
 use acacia_window::{PointerButton, PointerId, PointerKind, WindowEventKind, WindowWheelPhase, WindowWheelUnit};
 use winit::event::{MouseScrollDelta, TouchPhase};
-use winit::keyboard::{KeyCode, ModifiersState};
+use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 
 /// Every key winit reports, at the position of its name in [`KEY_NAMES`].
 pub(super) const KEY_CODES: [KeyCode; KEY_NAMES.len()] = [
@@ -641,6 +641,21 @@ pub(super) fn keycode_to_control_name(key: KeyCode) -> &'static str {
         .iter()
         .position(|code| *code == key)
         .map_or("Unknown", |index| KEY_NAMES[index])
+}
+
+/// The keyboard control a key event names: its physical key's, else Enter
+/// for a key with no physical code that means Enter or types a line break,
+/// as the return key of a soft keyboard on iOS or in a mobile browser does.
+pub(super) fn key_control_name(physical: PhysicalKey, logical: &Key) -> &'static str {
+    let name = match physical {
+        PhysicalKey::Code(code) => keycode_to_control_name(code),
+        PhysicalKey::Unidentified(_) => match logical {
+            Key::Named(NamedKey::Enter) => "Enter",
+            Key::Character(text) if text == "\n" || text == "\r" => "Enter",
+            _ => "Unknown",
+        },
+    };
+    if name == "Unknown" { "Unidentified" } else { name }
 }
 
 #[cfg(test)]
