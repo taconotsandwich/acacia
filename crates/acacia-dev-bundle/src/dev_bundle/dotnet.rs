@@ -225,11 +225,15 @@ pub(super) fn build_dotnet(
     )
 }
 
+/// Copies the managed assemblies and tools `artifacts` take into the managed
+/// directory `bundle_dir`, with `test_runtime`, the engine library built for
+/// tests, beside `Acacia.Testing`.
 pub(super) fn copy_dotnet_bundle(
     root: &Path,
     bundle_dir: &Path,
     managed: ManagedBuild<'_>,
     artifacts: &[BundleArtifact],
+    test_runtime: &Path,
 ) -> Result<(), BundleError> {
     let copy_engine =
         artifacts.contains(&BundleArtifact::ManagedEngine) || artifacts.contains(&BundleArtifact::ManagedEditor);
@@ -262,6 +266,7 @@ pub(super) fn copy_dotnet_bundle(
         engine_dir.join("Acacia.Engine.dll"),
         testing_dir.join("Acacia.Testing.dll"),
         source_generator_dir.join("Acacia.SourceGenerator.dll"),
+        test_runtime.to_path_buf(),
     ];
     for file in files {
         copy_file_to_dir(&file, bundle_dir)?;

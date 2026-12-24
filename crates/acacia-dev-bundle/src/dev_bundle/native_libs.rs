@@ -4,9 +4,10 @@
 //! A staged bundle links its tools into the cargo output, where they find the
 //! pinned libraries through the development environment. A bundle copy, which a
 //! package, an install or a slot makes, holds real files and runs on its own:
-//! the libraries sit in [`Bundle::native_libs_dir`] and every tool finds them
-//! by a run path inside the bundle. On macOS the copy's install names and run
-//! paths are rewritten and signed again; on Linux the tools already carry a
+//! the libraries sit in [`Bundle::native_libs_dir`] and every tool, and the
+//! engine library built for tests ([`Bundle::test_runtime_library`]), finds
+//! them by a run path inside the bundle. On macOS the copy's install names and run
+//! paths are rewritten and signed again; on Linux these files already carry a
 //! relative run path, so the libraries are only copied.
 
 #[path = "native_libs/check.rs"]
@@ -54,11 +55,12 @@ fn format_of(path: &Path) -> Result<Format, NativeLibsError> {
     })
 }
 
-/// Copies what the tools of `bundle` load from the pinned native prefix into
-/// it. `bundle` must be a copy: its tools are real files, never links into the
-/// build output. Afterwards nothing the bundle loads may come from outside it
-/// but the operating system's libraries. A bundle whose tools load nothing
-/// from the prefix is left as it is.
+/// Copies what the tools of `bundle`, and the engine library built for tests,
+/// load from the pinned native prefix into it. `bundle` must be a copy: its
+/// tools are real files, never links into the build output. Afterwards nothing
+/// the bundle loads may come from outside it but the operating system's
+/// libraries. A bundle whose files load nothing from the prefix is left as it
+/// is.
 pub(crate) fn finish_native_libs(root: &Path, bundle: &Bundle) -> Result<(), NativeLibsError> {
     let search = pinned_library_dirs(env::var_os("LD_LIBRARY_PATH").as_deref());
     finish_native_libs_with(bundle, &search, |edit| rewrite_macho(root, edit))?;
@@ -77,8 +79,11 @@ fn finish_native_libs_with(
 ) -> Result<(), NativeLibsError> {
     let mut macho_tools = Vec::new();
     let mut elf_tools = Vec::new();
-    for tool in Tool::ALL {
-        let path = bundle.tool(tool);
+    let loaders = Tool::ALL
+        .into_iter()
+        .map(|tool| (bundle.tool(tool), bundle.native_rpath(tool)))
+        .chain([(bundle.test_runtime_library(), bundle.test_runtime_rpath().to_owned())]);
+    for (path, rpath) in loaders {
         let Ok(metadata) = fs::symlink_metadata(&path) else {
             continue;
         };
@@ -86,7 +91,7 @@ fn finish_native_libs_with(
             return Err(NativeLibsError::ToolIsSymlink { path });
         }
         match format_of(&path)? {
-            Format::Macho => macho_tools.push((path, bundle.native_rpath(tool))),
+            Format::Macho => macho_tools.push((path, rpath)),
             Format::Elf => elf_tools.push(path),
             Format::Other => {}
         }

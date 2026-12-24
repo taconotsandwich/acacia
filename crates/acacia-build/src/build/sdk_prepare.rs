@@ -38,6 +38,9 @@ pub struct SdkPrepareOutput {
     pub engine_assembly: PathBuf,
     pub editor_assembly: Option<PathBuf>,
     pub testing_assembly: Option<PathBuf>,
+    /// The engine library built for tests that the engine's install ships,
+    /// which a test assembly's tests load in place of a player's.
+    pub test_runtime: Option<PathBuf>,
     pub package_defines: String,
     pub entry_project: Option<PathBuf>,
     pub provider_layouts: Vec<PathBuf>,
@@ -107,25 +110,19 @@ pub(super) fn prepare_sdk_from(
     };
     let (engine_assembly, editor_assembly, testing_assembly) =
         prepare_assemblies(&request, source, engine_source_root, engine_output_root)?;
+    let test_runtime = options.test_assembly.then(|| shipped_test_runtime(source)).flatten();
 
-    write_state_files(
-        &options.state_dir,
-        &engine_assembly,
-        editor_assembly.as_deref(),
-        testing_assembly.as_deref(),
-        &package_defines,
-        entry_project.as_deref(),
-        &provider_layouts,
-    )?;
-
-    Ok(SdkPrepareOutput {
+    let output = SdkPrepareOutput {
         engine_assembly,
         editor_assembly,
         testing_assembly,
+        test_runtime,
         package_defines,
         entry_project,
         provider_layouts,
-    })
+    };
+    write_state_files(&options.state_dir, &output)?;
+    Ok(output)
 }
 
 /// The engine assemblies one managed build compiles against: the engine
@@ -167,6 +164,17 @@ pub(super) fn prepare_assemblies(
         ManagedToolSource::Checkout => None,
     };
     build_engine_assemblies(request, engine_source_root, &engine_output_root()?, shipped)
+}
+
+/// The engine library built for tests that `source` ships beside its
+/// prebuilt assemblies. A checkout ships none.
+fn shipped_test_runtime(source: &ManagedToolSource) -> Option<PathBuf> {
+    let dir = match source {
+        ManagedToolSource::EngineDir(dir) | ManagedToolSource::Install(dir) => dir,
+        ManagedToolSource::Checkout => return None,
+    };
+    let library = dir.join(acacia_paths::install::test_runtime_library_name());
+    library.is_file().then_some(library)
 }
 
 fn resolve_prebuilt_assemblies(
@@ -377,37 +385,35 @@ fn collect_acaciadata_files(dir: &Path, out: &mut BTreeSet<PathBuf>) -> Result<(
     Ok(())
 }
 
-fn write_state_files(
-    state_dir: &Path,
-    engine_assembly: &Path,
-    editor_assembly: Option<&Path>,
-    testing_assembly: Option<&Path>,
-    package_defines: &str,
-    entry_project: Option<&Path>,
-    provider_layouts: &[PathBuf],
-) -> Result<(), BuildError> {
+/// Write the MSBuild state files that describe `output` into `state_dir`.
+fn write_state_files(state_dir: &Path, output: &SdkPrepareOutput) -> Result<(), BuildError> {
     std::fs::create_dir_all(state_dir)?;
     write_single_line(
         &state_dir.join("engine-assembly.txt"),
-        &engine_assembly.to_string_lossy(),
+        &output.engine_assembly.to_string_lossy(),
     )?;
     write_optional_line(
         &state_dir.join("editor-assembly.txt"),
-        editor_assembly.map(|path| path.to_string_lossy()),
+        output.editor_assembly.as_deref().map(Path::to_string_lossy),
     )?;
     write_optional_line(
         &state_dir.join("testing-assembly.txt"),
-        testing_assembly.map(|path| path.to_string_lossy()),
+        output.testing_assembly.as_deref().map(Path::to_string_lossy),
+    )?;
+    write_optional_line(
+        &state_dir.join("test-runtime.txt"),
+        output.test_runtime.as_deref().map(Path::to_string_lossy),
     )?;
     write_optional_line(
         &state_dir.join("package-defines.txt"),
-        (!package_defines.is_empty()).then_some(std::borrow::Cow::Borrowed(package_defines)),
+        (!output.package_defines.is_empty()).then_some(std::borrow::Cow::Borrowed(output.package_defines.as_str())),
     )?;
     write_optional_line(
         &state_dir.join("entry-project.txt"),
-        entry_project.map(|path| path.to_string_lossy()),
+        output.entry_project.as_deref().map(Path::to_string_lossy),
     )?;
-    let layouts_content = provider_layouts
+    let layouts_content = output
+        .provider_layouts
         .iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect::<Vec<_>>()

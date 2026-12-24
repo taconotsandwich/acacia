@@ -104,9 +104,11 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
     let engine_dll = engine_dir.join("Acacia.Engine.dll");
     let editor_dll = engine_dir.join("Acacia.Editor.dll");
     let testing_dll = engine_dir.join("Acacia.Testing.dll");
+    let test_runtime = engine_dir.join(acacia_paths::install::test_runtime_library_name());
     std::fs::write(&engine_dll, b"engine").unwrap();
     std::fs::write(&editor_dll, b"editor").unwrap();
     std::fs::write(&testing_dll, b"testing").unwrap();
+    std::fs::write(&test_runtime, b"test runtime").unwrap();
 
     // Project mode with acacia.toml
     let project_dir = dir.path().join("game");
@@ -164,6 +166,11 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
         std::fs::read_to_string(state_dir.join("testing-assembly.txt")).unwrap().trim(),
         testing_dll.display().to_string()
     );
+    assert_eq!(output.test_runtime.as_deref(), Some(test_runtime.as_path()));
+    assert_eq!(
+        std::fs::read_to_string(state_dir.join("test-runtime.txt")).unwrap().trim(),
+        test_runtime.display().to_string()
+    );
     assert!(output.package_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS"));
 
     // Standalone mode (package library without acacia.toml)
@@ -190,10 +197,12 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
     assert_eq!(standalone_out.engine_assembly, engine_dll);
     assert!(standalone_out.editor_assembly.is_none());
     assert!(standalone_out.testing_assembly.is_none());
+    assert!(standalone_out.test_runtime.is_none());
     assert!(standalone_out.entry_project.is_none());
     assert!(standalone_out.package_defines.is_empty());
     assert!(!standalone_state.join("editor-assembly.txt").exists());
     assert!(!standalone_state.join("testing-assembly.txt").exists());
+    assert!(!standalone_state.join("test-runtime.txt").exists());
 }
 
 #[test]
@@ -554,11 +563,13 @@ fn an_install_prepares_the_engine_of_the_role_and_package_set_beside_the_assembl
     let dir = tempfile::tempdir().unwrap();
     let tree = dir.path().join("tree");
     let snapshot = fake_engine_snapshot(&tree);
-    let bundled = acacia_paths::install::Bundle::prefix(tree).dotnet_dir();
+    let bundle = acacia_paths::install::Bundle::prefix(tree);
+    let bundled = bundle.dotnet_dir();
     std::fs::create_dir_all(&bundled).unwrap();
     std::fs::write(bundled.join("Acacia.Engine.dll"), b"the bundle's editor engine").unwrap();
     std::fs::write(bundled.join("Acacia.Editor.dll"), b"the bundle's editor").unwrap();
     std::fs::write(bundled.join("Acacia.Testing.dll"), b"the bundle's test API").unwrap();
+    std::fs::write(bundle.test_runtime_library(), b"the bundle's test runtime").unwrap();
     let project_dir = dir.path().join("game");
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
@@ -606,6 +617,7 @@ fn an_install_prepares_the_engine_of_the_role_and_package_set_beside_the_assembl
     );
     assert_eq!(player.editor_assembly, None);
     assert_eq!(player.testing_assembly, Some(bundled.join("Acacia.Testing.dll")));
+    assert_eq!(player.test_runtime, Some(bundle.test_runtime_library()));
 
     // The editor compiles against the editor engine of the same package set
     // and role, not the bundle's.

@@ -366,6 +366,62 @@ fn a_macos_copy_takes_the_libraries_and_licenses_and_each_tool_is_rewritten() {
 }
 
 #[test]
+fn a_macos_copy_points_the_test_runtime_at_the_libraries_it_loads() {
+    let temp = tempfile::tempdir().unwrap();
+    let native = prefix(temp.path(), "native");
+    let (bundle, avutil) = staged_app(temp.path(), &native);
+    let avutil = avutil.display().to_string();
+    write(
+        &bundle.test_runtime_library(),
+        &macho(MH_DYLIB, Some("@rpath/libacacia_runtime.dylib"), &[&avutil], &[]),
+    );
+    let mut rewritten = Vec::new();
+
+    finish_native_libs_with(&bundle, &[], |edit| {
+        rewritten.push(edit.tool_args());
+        Ok(())
+    })
+    .unwrap();
+
+    let test_runtime = bundle.test_runtime_library().display().to_string();
+    let edit = rewritten
+        .iter()
+        .find(|args| args.last() == Some(&test_runtime))
+        .expect("the test runtime is rewritten");
+    assert_eq!(
+        *edit,
+        [
+            "-change",
+            avutil.as_str(),
+            "@rpath/libavutil.60.dylib",
+            "-add_rpath",
+            "@loader_path/../../Frameworks",
+            test_runtime.as_str(),
+        ]
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_linux_copy_takes_the_shared_objects_the_test_runtime_loads() {
+    let temp = tempfile::tempdir().unwrap();
+    let native = prefix(temp.path(), "native");
+    let held = "libacacia_fixture.so.1";
+    write(&native.join("lib").join(held), &elf64_with_needed(&["libc.so.6"]));
+    let bundle = Bundle::prefix(temp.path().join("copy/tree"));
+    write(&bundle.tool(Tool::Cli), &elf64_with_needed(&["libc.so.6"]));
+    write(&bundle.test_runtime_library(), &elf64_with_needed(&[held, "libc.so.6"]));
+
+    finish_native_libs_with(&bundle, &[native.join("lib")], |_| {
+        panic!("an ELF library is never edited")
+    })
+    .unwrap();
+
+    assert!(bundle.native_libs_dir().join(held).is_file());
+    assert!(bundle.resources_dir().join("licenses/native/SOURCES.txt").is_file());
+}
+
+#[test]
 fn a_library_without_its_licenses_is_not_bundled() {
     let temp = tempfile::tempdir().unwrap();
     let native = prefix(temp.path(), "native");

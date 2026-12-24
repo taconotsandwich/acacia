@@ -322,6 +322,31 @@ public sealed class ScriptHarnessTests
         Assert.False(ScriptRuntime.ScriptHarnessInstalled);
     }
 
+    [Fact]
+    public void The_Constructor_Resolves_The_Engine_To_The_Test_Runtime_The_Runtime_Configuration_Names()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        const string setting = "Acacia.Testing.TestRuntimeLibrary";
+        string? runtime = NativeFfiFixture.SelectedPath;
+        Assert.NotNull(runtime);
+        using (new ScriptHarness())
+            Assert.False(NativeLibraryResolver.TryGetPluginPath("acacia_ffi", out _));
+
+        AppContext.SetData(setting, runtime);
+        try
+        {
+            using var harness = new ScriptHarness();
+            Assert.True(NativeLibraryResolver.TryGetPluginPath("acacia_ffi", out string? registered));
+            Assert.Equal(runtime, registered);
+        }
+        finally
+        {
+            AppContext.SetData(setting, null);
+            NativeLibraryResolver.UnregisterPluginLibrary("acacia_ffi");
+        }
+    }
+
     private static void RegisterLifecycleScript(ushort declaredBits) =>
         Register<ScriptHarnessLifecycleScript>(EveryLifecycleCallback, declaredBits);
 

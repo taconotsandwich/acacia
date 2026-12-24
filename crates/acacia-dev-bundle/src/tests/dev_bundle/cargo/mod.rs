@@ -44,6 +44,33 @@ fn import_worker_build_is_exact_and_feature_scoped() {
 }
 
 #[test]
+fn test_runtime_build_takes_the_selection_and_the_test_fixtures() {
+    assert_eq!(
+        test_runtime_cargo_args(true, &["scripting".to_string(), "acacia-ui".to_string()]),
+        vec![
+            "build",
+            "-p",
+            "acacia-runtime-cdylib",
+            "--lib",
+            "--release",
+            "--features",
+            "acacia-runtime/scripting,acacia-runtime/acacia-ui,acacia-runtime/test-fixtures",
+        ]
+    );
+    assert_eq!(
+        test_runtime_cargo_args(false, &[]),
+        vec![
+            "build",
+            "-p",
+            "acacia-runtime-cdylib",
+            "--lib",
+            "--features",
+            "acacia-runtime/test-fixtures",
+        ]
+    );
+}
+
+#[test]
 fn import_worker_cargo_args_deduplicates_features_keeping_import_worker_first() {
     assert_eq!(
         import_worker_cargo_args(

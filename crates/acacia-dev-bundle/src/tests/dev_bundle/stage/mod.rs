@@ -48,6 +48,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
                 config: "Debug",
                 defines: "",
             },
+            test_runtime: Path::new("libacacia_runtime.so"),
             manifest_path: &manifest_path,
             artifacts: &[],
         },
@@ -113,6 +114,7 @@ fn missing_play_child_preserves_the_previous_bundle() {
                     config: "Debug",
                     defines: "",
                 },
+                test_runtime: Path::new("libacacia_runtime.so"),
                 manifest_path: &root.join("manifest.json"),
                 artifacts: &[],
             },
@@ -177,6 +179,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
                 config: "Debug",
                 defines: "",
             },
+            test_runtime: Path::new("libacacia_runtime.so"),
             manifest_path: &manifest,
             artifacts: &[],
         };
@@ -235,16 +238,19 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     std::fs::write(stale_resources.join("editor-package-build.json"), b"STALE-MANIFEST").unwrap();
 
     stage_cli_bundle(
-        root,
         &bundle_dir,
-        &cli_bin,
-        &import_worker_bin,
-        ManagedBuild {
-            config: "Debug",
-            defines: "",
+        CliBundleStage {
+            identity: &identity,
+            root,
+            cli_bin: &cli_bin,
+            import_worker_bin: &import_worker_bin,
+            managed: ManagedBuild {
+                config: "Debug",
+                defines: "",
+            },
+            test_runtime: Path::new("libacacia_runtime.so"),
+            artifacts: &[BundleArtifact::Cli],
         },
-        &[BundleArtifact::Cli],
-        &identity,
     )
     .unwrap();
 
@@ -301,6 +307,7 @@ fn staged_bundles_are_found_again_from_every_tool() {
             config: "Debug",
             defines: "",
         },
+        test_runtime: Path::new("libacacia_runtime.so"),
         manifest_path: &manifest,
         artifacts: &[],
     };
@@ -310,16 +317,19 @@ fn staged_bundles_are_found_again_from_every_tool() {
     stage_linux_acacia_bundle(&tree, stage).unwrap();
     let cli_tree = root.join("cli");
     stage_cli_bundle(
-        root,
         &cli_tree,
-        &tool,
-        &tool,
-        ManagedBuild {
-            config: "Debug",
-            defines: "",
+        CliBundleStage {
+            identity: &identity,
+            root,
+            cli_bin: &tool,
+            import_worker_bin: &tool,
+            managed: ManagedBuild {
+                config: "Debug",
+                defines: "",
+            },
+            test_runtime: Path::new("libacacia_runtime.so"),
+            artifacts: &[BundleArtifact::Cli],
         },
-        &[BundleArtifact::Cli],
-        &identity,
     )
     .unwrap();
 
@@ -353,16 +363,19 @@ fn stage_cli(root: &Path, identity: &acacia_engine_identity::EngineBuildIdentity
     std::fs::write(&tool, b"TOOL").unwrap();
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
     stage_cli_bundle(
-        root,
         &bundle_dir,
-        &tool,
-        &tool,
-        ManagedBuild {
-            config: "Debug",
-            defines: "",
+        CliBundleStage {
+            identity,
+            root,
+            cli_bin: &tool,
+            import_worker_bin: &tool,
+            managed: ManagedBuild {
+                config: "Debug",
+                defines: "",
+            },
+            test_runtime: Path::new("libacacia_runtime.so"),
+            artifacts: &[BundleArtifact::Cli],
         },
-        &[BundleArtifact::Cli],
-        identity,
     )?;
     Ok(bundle_dir)
 }

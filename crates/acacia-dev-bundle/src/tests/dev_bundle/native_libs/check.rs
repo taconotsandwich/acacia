@@ -160,13 +160,61 @@ fn bundled_libraries_need_their_license_folder_and_every_named_archive() {
 fn run_paths_resolve_against_the_loading_file_or_the_tool() {
     let dir = Path::new("/A/lib");
     let tool = Path::new("/A/bin");
-    assert_eq!(expand("$ORIGIN/../lib", tool, tool), Some(PathBuf::from("/A/lib")));
-    assert_eq!(expand("@loader_path", dir, tool), Some(PathBuf::from("/A/lib")));
     assert_eq!(
-        expand("@executable_path/../lib", dir, tool),
+        expand("$ORIGIN/../lib", tool, Some(tool)),
         Some(PathBuf::from("/A/lib"))
     );
-    assert_eq!(expand("/abs", dir, tool), None);
+    assert_eq!(expand("@loader_path", dir, Some(tool)), Some(PathBuf::from("/A/lib")));
+    assert_eq!(
+        expand("@executable_path/../lib", dir, Some(tool)),
+        Some(PathBuf::from("/A/lib"))
+    );
+    assert_eq!(expand("/abs", dir, Some(tool)), None);
+    assert_eq!(expand("@executable_path/../lib", dir, None), None);
+    assert_eq!(expand("@loader_path/..", dir, None), Some(PathBuf::from("/A")));
+}
+
+#[test]
+fn the_test_runtime_loads_the_bundled_libraries_from_where_it_sits() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = app(temp.path());
+    bundled_dylib(&bundle);
+    licensed(&bundle, "ffmpeg-9.0.2.tar.xz");
+    write(
+        &bundle.test_runtime_library(),
+        &macho(
+            MH_DYLIB,
+            Some("@rpath/libacacia_runtime.dylib"),
+            &["/usr/lib/libSystem.B.dylib", "@rpath/libavutil.60.dylib"],
+            &[bundle.test_runtime_rpath()],
+        ),
+    );
+
+    assert_eq!(problems(&bundle), Vec::<String>::new());
+}
+
+#[test]
+fn the_test_runtime_may_not_name_the_executable_or_load_what_the_bundle_lacks() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = app(temp.path());
+    write(
+        &bundle.test_runtime_library(),
+        &macho(
+            MH_DYLIB,
+            Some("/opt/build/libacacia_runtime.dylib"),
+            &["@rpath/libavutil.60.dylib"],
+            &["@executable_path/../Frameworks"],
+        ),
+    );
+
+    let found = problems(&bundle);
+
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(
+        found[0].contains("run path @executable_path/../Frameworks, which is not relative to the bundle"),
+        "{found:?}"
+    );
+    assert!(found[1].contains("loads @rpath/libavutil.60.dylib"), "{found:?}");
 }
 
 #[cfg(target_os = "linux")]

@@ -95,6 +95,7 @@ fn stage_signable_app(root: &Path) -> PathBuf {
                 config: "Debug",
                 defines: "",
             },
+            test_runtime: Path::new("libacacia_runtime.so"),
             manifest_path: &manifest_path,
             artifacts: &[],
         },
@@ -294,7 +295,10 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
 
-    use super::super::{dotnet::ManagedBuild, stage::stage_cli_bundle};
+    use super::super::{
+        dotnet::ManagedBuild,
+        stage::{CliBundleStage, stage_cli_bundle},
+    };
     use acacia_engine_packages::BundleArtifact;
 
     let temp = tempfile::tempdir().unwrap();
@@ -311,16 +315,19 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
     std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
     stage_cli_bundle(
-        root,
         &bundle_dir,
-        &cli_bin,
-        &import_worker_bin,
-        ManagedBuild {
-            config: "Debug",
-            defines: "",
+        CliBundleStage {
+            identity: &identity,
+            root,
+            cli_bin: &cli_bin,
+            import_worker_bin: &import_worker_bin,
+            managed: ManagedBuild {
+                config: "Debug",
+                defines: "",
+            },
+            test_runtime: Path::new("libacacia_runtime.so"),
+            artifacts: &[BundleArtifact::Cli],
         },
-        &[BundleArtifact::Cli],
-        &identity,
     )
     .unwrap();
     // The staged CLI is a symlink, the invariant the packaging step resolves.

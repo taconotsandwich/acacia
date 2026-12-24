@@ -1,6 +1,7 @@
-//! Checks a finished bundle copy: nothing a tool or a bundled library loads
-//! may come from outside the bundle except the operating system's own
-//! libraries, and no run-path entry may leave the bundle.
+//! Checks a finished bundle copy: nothing a tool, the engine library built
+//! for tests or a bundled library loads may come from outside the bundle
+//! except the operating system's own libraries, and no run-path entry may
+//! leave the bundle.
 
 use std::{
     fs,
@@ -25,12 +26,25 @@ const LINUX_OS_LIBRARIES: &[&str] = &[
     "libudev.so.1",
 ];
 
-/// The files whose loads are judged: every tool, and every library the bundle
-/// carries beside them.
-fn judged_files(bundle: &Bundle) -> Result<Vec<(PathBuf, Option<Tool>)>, NativeLibsError> {
-    let mut files: Vec<(PathBuf, Option<Tool>)> = Tool::ALL
+/// What a judged file is, which says where `@executable_path` points from it
+/// and which install name it must carry.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Judged {
+    Tool(Tool),
+    /// The engine library built for tests. A test host outside the bundle
+    /// loads it by its path, so no run path of it may name the executable.
+    TestRuntime,
+    /// A library the bundle carries in its native libraries directory.
+    Library,
+}
+
+/// The files whose loads are judged: every tool, the engine library built for
+/// tests, and every library the bundle carries beside them.
+fn judged_files(bundle: &Bundle) -> Result<Vec<(PathBuf, Judged)>, NativeLibsError> {
+    let mut files: Vec<(PathBuf, Judged)> = Tool::ALL
         .into_iter()
-        .map(|tool| (bundle.tool(tool), Some(tool)))
+        .map(|tool| (bundle.tool(tool), Judged::Tool(tool)))
+        .chain([(bundle.test_runtime_library(), Judged::TestRuntime)])
         .filter(|(path, _)| path.is_file())
         .collect();
     let libs = bundle.native_libs_dir();
@@ -46,7 +60,7 @@ fn judged_files(bundle: &Bundle) -> Result<Vec<(PathBuf, Option<Tool>)>, NativeL
             .map(|entry| entry.path())
             .collect();
         names.sort();
-        files.extend(names.into_iter().map(|path| (path, None)));
+        files.extend(names.into_iter().map(|path| (path, Judged::Library)));
     }
     Ok(files)
 }
@@ -68,12 +82,13 @@ fn normalized(path: &Path) -> PathBuf {
 }
 
 /// Where a run-path `entry` points for the file in `dir`, or `None` when it
-/// is not relative to the loading file or the tool.
-fn expand(entry: &str, dir: &Path, tool_dir: &Path) -> Option<PathBuf> {
+/// is not relative to the loading file or to `tool_dir`, the tool's directory
+/// when the executable that loads the file is a tool of the bundle.
+fn expand(entry: &str, dir: &Path, tool_dir: Option<&Path>) -> Option<PathBuf> {
     let (head, rest) = entry.split_once('/').unwrap_or((entry, ""));
     let base = match head {
         "$ORIGIN" | "@loader_path" => dir,
-        "@executable_path" => tool_dir,
+        "@executable_path" => tool_dir?,
         _ => return None,
     };
     Some(normalized(&base.join(rest)))
@@ -135,13 +150,17 @@ pub(super) fn native_lib_problems(bundle: &Bundle) -> Result<Vec<String>, Native
     let judged = judged_files(bundle)?;
     // A prefix keeps its managed assemblies in `lib/dotnet`, beside the
     // native libraries: only a library file asks for the license folder.
-    let carries_libraries = judged.iter().any(|(_, tool)| tool.is_none());
-    for (path, tool) in judged {
+    let carries_libraries = judged.iter().any(|(_, role)| *role == Judged::Library);
+    for (path, role) in judged {
         let Some(loads) = read_loads(&path)? else {
             continue;
         };
         let dir = path.parent().unwrap_or(&path);
-        let tool_dir = tool.map_or(libs_dir.as_path(), |_| dir);
+        let tool_dir = match role {
+            Judged::Tool(_) => Some(dir),
+            Judged::Library => Some(libs_dir.as_path()),
+            Judged::TestRuntime => None,
+        };
         let name = path.strip_prefix(root).unwrap_or(&path).display().to_string();
         let mut searched = Vec::new();
         for entry in &loads.run_paths {
@@ -158,7 +177,7 @@ pub(super) fn native_lib_problems(bundle: &Bundle) -> Result<Vec<String>, Native
         }
         if loads.macho {
             let own = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
-            if tool.is_none() && loads.id.as_deref() != Some(&format!("@rpath/{own}")) {
+            if role == Judged::Library && loads.id.as_deref() != Some(&format!("@rpath/{own}")) {
                 problems.push(format!("{name} has install name {:?}, not @rpath/{own}", loads.id));
             }
         }
@@ -177,7 +196,7 @@ pub(super) fn native_lib_problems(bundle: &Bundle) -> Result<Vec<String>, Native
                 )
             };
             match (resolved, is_os) {
-                (Some(_), _) if tool == Some(Tool::PlayChild) => {
+                (Some(_), _) if role == Judged::Tool(Tool::PlayChild) => {
                     problems.push(format!(
                         "{name} loads {dep}, and the play child loads no bundled library"
                     ));

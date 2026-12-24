@@ -122,6 +122,50 @@ fn a_tools_native_rpath_reaches_the_native_libs_dir() {
 }
 
 #[test]
+fn the_test_runtime_sits_beside_the_managed_assemblies() {
+    let name = test_runtime_library_name();
+    assert_eq!(name, format!("{DLL_PREFIX}acacia_runtime{DLL_SUFFIX}"));
+    let app = Bundle::macos(PathBuf::from("/A/acacia.app/Contents"));
+    assert_eq!(
+        app.test_runtime_library(),
+        Path::new("/A/acacia.app/Contents/lib/dotnet").join(&name)
+    );
+    assert_eq!(app.test_runtime_rpath(), "@loader_path/../../Frameworks");
+    let tree = Bundle::prefix(PathBuf::from("/A/tree"));
+    assert_eq!(tree.test_runtime_library(), Path::new("/A/tree/lib/dotnet").join(&name));
+    let origin = if cfg!(target_vendor = "apple") {
+        "@loader_path/.."
+    } else {
+        "$ORIGIN/.."
+    };
+    assert_eq!(tree.test_runtime_rpath(), origin);
+}
+
+#[test]
+fn prefix_library_rpath_selects_loader_syntax() {
+    assert_eq!(Bundle::prefix_library_rpath(true), "@loader_path/..");
+    assert_eq!(Bundle::prefix_library_rpath(false), "$ORIGIN/..");
+}
+
+#[test]
+fn the_test_runtime_rpath_reaches_the_native_libs_dir() {
+    let (_temp, root) = canonical_tempdir();
+    for bundle in [
+        Bundle::macos(root.join("acacia.app/Contents")),
+        Bundle::prefix(root.join("tree")),
+    ] {
+        let mut resolved = bundle.test_runtime_library().parent().unwrap().to_path_buf();
+        for part in bundle.test_runtime_rpath().split_once('/').unwrap().1.split('/') {
+            match part {
+                ".." => assert!(resolved.pop()),
+                part => resolved.push(part),
+            }
+        }
+        assert_eq!(resolved, bundle.native_libs_dir(), "{bundle:?}");
+    }
+}
+
+#[test]
 fn host_layouts_use_host_executable_names() {
     let layouts = [
         InstallLayout::Bundle(Bundle::prefix(PathBuf::from("/A/tree"))),

@@ -33,11 +33,16 @@ namespace Acacia.Testing;
 /// </para>
 /// <para>
 /// Only an engine library built for tests carries the harness. A player's library has none,
-/// and the constructor throws <see cref="EntryPointNotFoundException"/> there.
+/// and the constructor throws <see cref="EntryPointNotFoundException"/> there. An install
+/// ships one, and a test assembly the Acacia SDK builds names it in its runtime
+/// configuration as <c>Acacia.Testing.TestRuntimeLibrary</c>; the constructor then resolves
+/// the engine's exports to it.
 /// </para>
 /// </remarks>
 public sealed class ScriptHarness : IDisposable
 {
+    private const string TestRuntimeLibrarySetting = "Acacia.Testing.TestRuntimeLibrary";
+
     private readonly object _gate = new();
     private readonly Dictionary<ulong, AttachedScript> _scripts = new();
     private readonly List<Exception> _faults = new();
@@ -51,6 +56,8 @@ public sealed class ScriptHarness : IDisposable
     /// <exception cref="InvalidOperationException">The game's registration failed.</exception>
     public unsafe ScriptHarness()
     {
+        if (AppContext.GetData(TestRuntimeLibrarySetting) is string { Length: > 0 } testRuntime)
+            NativeLibraryResolver.RegisterPluginLibrary("acacia_ffi", testRuntime);
         delegate* unmanaged<nint, uint, uint> dispatch = &ScriptBridge.DispatchPacket;
         _handle = NativeMethods.acacia_script_harness_install((nint)dispatch);
         if (_handle == 0)

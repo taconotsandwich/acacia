@@ -1,3 +1,5 @@
+use acacia_paths::install::test_runtime_library_name;
+
 use super::*;
 
 #[test]
@@ -107,6 +109,9 @@ fn a_selection_bundle_takes_the_engine_and_editor_its_build_wrote_apart() {
         write_outputs(root, output_root, "Debug", build);
     }
     write_tools(root);
+    let test_runtime_path = format!("target/release/{}", test_runtime_library_name());
+    write_file(root, &test_runtime_path, "test runtime");
+    let test_runtime = root.join(test_runtime_path);
 
     let bundle_dir = root.join("bundle");
     for (defines, build) in [("", "whole"), (selection, "selection")] {
@@ -114,7 +119,14 @@ fn a_selection_bundle_takes_the_engine_and_editor_its_build_wrote_apart() {
             config: "Debug",
             defines,
         };
-        copy_dotnet_bundle(root, &bundle_dir, managed, &[BundleArtifact::ManagedEditor]).unwrap();
+        copy_dotnet_bundle(
+            root,
+            &bundle_dir,
+            managed,
+            &[BundleArtifact::ManagedEditor],
+            &test_runtime,
+        )
+        .unwrap();
         let read = |name: &str| std::fs::read_to_string(bundle_dir.join(name)).unwrap();
         for name in [
             "Acacia.Engine.dll",
@@ -126,6 +138,7 @@ fn a_selection_bundle_takes_the_engine_and_editor_its_build_wrote_apart() {
         }
         assert_eq!(read("Acacia.SourceGenerator.dll"), "generator");
         assert_eq!(read("Acacia.Weaver.dll"), "weaver");
+        assert_eq!(read(&test_runtime_library_name()), "test runtime");
         let nupkg_name = acacia_scripting_build::acacia_sdk_nupkg_name(acacia_engine_identity::ENGINE_VERSION);
         assert_eq!(
             std::fs::read_to_string(bundle_dir.join("nuget").join(nupkg_name)).unwrap(),
@@ -148,8 +161,18 @@ fn an_engine_only_bundle_takes_the_player_engine_not_the_whole_engines_editor_bu
     write_outputs(root, &player_root, "Debug", "player build");
     write_tools(root);
 
+    let test_runtime = root.join("test-runtime");
+    std::fs::write(&test_runtime, "test runtime").unwrap();
+
     let bundle_dir = root.join("bundle");
-    copy_dotnet_bundle(root, &bundle_dir, whole, &[BundleArtifact::ManagedEngine]).unwrap();
+    copy_dotnet_bundle(
+        root,
+        &bundle_dir,
+        whole,
+        &[BundleArtifact::ManagedEngine],
+        &test_runtime,
+    )
+    .unwrap();
     assert_eq!(
         std::fs::read_to_string(bundle_dir.join("Acacia.Engine.dll")).unwrap(),
         "player build"
@@ -393,7 +416,7 @@ mod launcher {
         for error in [
             build_dotnet(&fake_dotnet(&log, 0), root, SELECTION, &artifacts).unwrap_err(),
             clean_dotnet(&fake_dotnet(&log, 0), root, SELECTION, &artifacts).unwrap_err(),
-            copy_dotnet_bundle(root, &bundle_dir, SELECTION, &artifacts).unwrap_err(),
+            copy_dotnet_bundle(root, &bundle_dir, SELECTION, &artifacts, &root.join("test-runtime")).unwrap_err(),
         ] {
             assert!(
                 matches!(

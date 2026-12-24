@@ -48,6 +48,31 @@ pub(super) fn play_child_cargo_args(release: bool, play_child_features: &[String
     args
 }
 
+/// The engine library built for tests: the runtime's default features, as
+/// every test build of it takes them, with the selection's runtime features
+/// and `test-fixtures`, which no player build carries. A bundle ships it
+/// beside `Acacia.Testing`.
+pub(super) fn test_runtime_cargo_args(release: bool, runtime_features: &[String]) -> Vec<String> {
+    let mut args = vec![
+        "build".to_string(),
+        "-p".to_string(),
+        "acacia-runtime-cdylib".to_string(),
+        "--lib".to_string(),
+    ];
+    if release {
+        args.push("--release".to_string());
+    }
+    let features = runtime_features
+        .iter()
+        .map(String::as_str)
+        .chain(["test-fixtures"])
+        .map(|feature| format!("acacia-runtime/{feature}"))
+        .collect::<Vec<_>>();
+    args.push("--features".to_string());
+    args.push(features.join(","));
+    args
+}
+
 /// Builds the binaries `plan` stages from the engine at `root`, writing to
 /// [`cargo_target_dir`].
 pub(super) fn build_bundle_bins(
@@ -69,6 +94,10 @@ pub(super) fn build_bundle_bins(
     if requires_import_worker(artifacts) {
         let worker_args = import_worker_cargo_args(release, &plan.import_features);
         run_engine_cargo(root, output, &worker_args, identity)?;
+    }
+    if super::requires_dotnet(artifacts) {
+        let test_runtime_args = test_runtime_cargo_args(release, &plan.runtime_features);
+        run_engine_cargo(root, output, &test_runtime_args, identity)?;
     }
     Ok(())
 }

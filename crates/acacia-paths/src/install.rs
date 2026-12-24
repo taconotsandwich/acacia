@@ -10,7 +10,7 @@
 //! Every tool finds the others through this one table, and the stager writes
 //! the bundles from it, so a lookup cannot drift from what was staged.
 
-use std::env::consts::EXE_SUFFIX;
+use std::env::consts::{DLL_PREFIX, DLL_SUFFIX, EXE_SUFFIX};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -25,6 +25,12 @@ pub const INSTALL_IDENTITY_FILE: &str = "engine-build.json";
 
 /// The editor's helper app, relative to the outer bundle's `Contents`.
 pub const MACOS_EDITOR_HELPER_APP: &str = "Library/Helpers/Acacia Editor.app";
+
+/// The file name of the engine library built for tests on this host, as
+/// cargo names the `acacia-runtime-cdylib` library.
+pub fn test_runtime_library_name() -> String {
+    format!("{DLL_PREFIX}acacia_runtime{DLL_SUFFIX}")
+}
 
 /// An executable that ships with the engine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,6 +115,27 @@ impl Bundle {
     /// The local NuGet package source holding `Acacia.Sdk.<version>.nupkg`.
     pub fn dotnet_sdk_source_dir(&self) -> PathBuf {
         self.dotnet_dir().join("nuget")
+    }
+
+    /// The engine library built for tests, which a game's tests load under
+    /// `dotnet test` in place of a player's: it carries the script harness
+    /// `Acacia.Testing` drives. It sits beside `Acacia.Testing.dll`.
+    pub fn test_runtime_library(&self) -> PathBuf {
+        self.dotnet_dir().join(test_runtime_library_name())
+    }
+
+    /// The run-path entry that lets [`Bundle::test_runtime_library`] find
+    /// [`Bundle::native_libs_dir`] from where it sits, relative to the
+    /// library itself.
+    pub fn test_runtime_rpath(&self) -> &'static str {
+        match self.kind {
+            BundleKind::MacOs => "@loader_path/../../Frameworks",
+            BundleKind::Prefix => Self::prefix_library_rpath(cfg!(target_vendor = "apple")),
+        }
+    }
+
+    fn prefix_library_rpath(apple_loader: bool) -> &'static str {
+        if apple_loader { "@loader_path/.." } else { "$ORIGIN/.." }
     }
 
     /// The engine source snapshot: every tracked file of the engine checkout

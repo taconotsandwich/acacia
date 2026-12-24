@@ -87,6 +87,8 @@ pub(super) struct AcaciaBundleStage<'a> {
     pub(super) cli_bin: &'a Path,
     pub(super) import_worker_bin: &'a Path,
     pub(super) managed: ManagedBuild<'a>,
+    /// The engine library built for tests, shipped beside `Acacia.Testing`.
+    pub(super) test_runtime: &'a Path,
     pub(super) manifest_path: &'a Path,
     pub(super) artifacts: &'a [BundleArtifact],
 }
@@ -103,6 +105,7 @@ pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage
         cli_bin,
         import_worker_bin,
         managed,
+        test_runtime,
         manifest_path,
         artifacts,
     } = stage;
@@ -144,7 +147,7 @@ pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage
     stage_tool_link(&bundle, Tool::PlayChild, play_child_bin)?;
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
-    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
+    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts, test_runtime)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     stage_engine_source(root, &bundle, identity)?;
@@ -169,6 +172,7 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
         cli_bin,
         import_worker_bin,
         managed,
+        test_runtime,
         manifest_path,
         artifacts,
     } = stage;
@@ -199,21 +203,36 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
     // starts the editor beside it, so it is a file of the bundle.
     stage_tool_copy(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
-    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
+    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts, test_runtime)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     stage_engine_source(root, &bundle, identity)
 }
 
-pub(super) fn stage_cli_bundle(
-    root: &Path,
-    bundle_dir: &Path,
-    cli_bin: &Path,
-    import_worker_bin: &Path,
-    managed: ManagedBuild<'_>,
-    artifacts: &[BundleArtifact],
-    identity: &EngineBuildIdentity,
-) -> Result<(), BundleError> {
+/// What a headless bundle stages: the CLI and import worker, without the
+/// launcher, editor or Play child of an [`AcaciaBundleStage`].
+#[derive(Clone, Copy)]
+pub(super) struct CliBundleStage<'a> {
+    pub(super) identity: &'a EngineBuildIdentity,
+    pub(super) root: &'a Path,
+    pub(super) cli_bin: &'a Path,
+    pub(super) import_worker_bin: &'a Path,
+    pub(super) managed: ManagedBuild<'a>,
+    /// The engine library built for tests, shipped beside `Acacia.Testing`.
+    pub(super) test_runtime: &'a Path,
+    pub(super) artifacts: &'a [BundleArtifact],
+}
+
+pub(super) fn stage_cli_bundle(bundle_dir: &Path, stage: CliBundleStage<'_>) -> Result<(), BundleError> {
+    let CliBundleStage {
+        identity,
+        root,
+        cli_bin,
+        import_worker_bin,
+        managed,
+        test_runtime,
+        artifacts,
+    } = stage;
     require_binary("CLI", cli_bin)?;
     require_binary("import worker", import_worker_bin)?;
     remove_dir_if_exists(bundle_dir)?;
@@ -226,7 +245,7 @@ pub(super) fn stage_cli_bundle(
     })?;
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
-    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
+    copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts, test_runtime)?;
     stage_engine_source(root, &bundle, identity)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     Ok(())

@@ -163,6 +163,10 @@
                        Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)testing-assembly.txt')">
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedTestingAssembly" />
     </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(_AcaciaSdkStateDir)test-runtime.txt"
+                       Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)test-runtime.txt')">
+      <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedTestRuntimeLibrary" />
+    </ReadLinesFromFile>
     <ReadLinesFromFile File="$(_AcaciaSdkStateDir)package-defines.txt"
                        Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)package-defines.txt')">
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedPackageDefines" />
@@ -180,6 +184,7 @@
       <AcaciaEngineAssembly Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')">$(_AcaciaPreparedEngineAssembly)</AcaciaEngineAssembly>
       <AcaciaEditorAssembly Condition="'$(AcaciaEditorAssembly)' == ''">$(_AcaciaPreparedEditorAssembly)</AcaciaEditorAssembly>
       <AcaciaTestingAssembly Condition="'$(AcaciaTestingAssembly)' == ''">$(_AcaciaPreparedTestingAssembly)</AcaciaTestingAssembly>
+      <AcaciaTestRuntimeLibrary Condition="'$(AcaciaTestRuntimeLibrary)' == ''">$(_AcaciaPreparedTestRuntimeLibrary)</AcaciaTestRuntimeLibrary>
       <AcaciaEnginePackageDefines Condition="'$(AcaciaEnginePackageDefines)' == ''">$(_AcaciaPreparedPackageDefines)</AcaciaEnginePackageDefines>
       <AcaciaEntryProject Condition="'$(AcaciaEntryProject)' == ''">$(_AcaciaPreparedEntryProject)</AcaciaEntryProject>
     </PropertyGroup>
@@ -221,6 +226,11 @@
         <HintPath>$(AcaciaEditorAssembly)</HintPath>
         <Private>$(_AcaciaEditorReferencePrivate)</Private>
       </Reference>
+      <!-- The engine library built for tests, which Acacia.Testing loads for
+           the engine's exports in place of a player's. -->
+      <RuntimeHostConfigurationOption Include="Acacia.Testing.TestRuntimeLibrary"
+                                      Value="$(AcaciaTestRuntimeLibrary)"
+                                      Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestRuntimeLibrary)' != '' And Exists('$(AcaciaTestRuntimeLibrary)')" />
       <Reference Remove="Acacia.Testing" Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestingAssembly)' != '' And Exists('$(AcaciaTestingAssembly)')" />
       <Reference Include="Acacia.Testing" Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestingAssembly)' != '' And Exists('$(AcaciaTestingAssembly)')">
         <HintPath>$(AcaciaTestingAssembly)</HintPath>
