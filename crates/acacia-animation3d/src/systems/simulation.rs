@@ -1,4 +1,5 @@
 use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_core::{AssetId, AssetState};
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
@@ -173,20 +174,13 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             clear_root_motion(&mut root_motion);
             continue;
         }
-        let clock_state = time.clock(animator.clock);
-        let dt = if FIXED {
-            match fixed_step {
-                Some(step) => {
-                    if clock_state.is_none_or(|state| state.paused || state.scale == 0.0) {
-                        0.0
-                    } else {
-                        step
-                    }
-                }
-                None => clock_state.map_or(0.0, |state| state.delta_secs),
-            }
-        } else {
-            clock_state.map_or(0.0, |state| state.delta_secs)
+        // A fixed step is game time; the animator's clock takes what that
+        // step is on it, and a frame what the clock moved by.
+        let dt = match fixed_step {
+            Some(step) => TimeState::of(&time)
+                .fixed_step_secs(animator.clock, step)
+                .unwrap_or(0.0) as f32,
+            None => time.clock(animator.clock).map_or(0.0, |state| state.delta_secs),
         };
         let interval = interval.unwrap_or(1);
         if interval > 1

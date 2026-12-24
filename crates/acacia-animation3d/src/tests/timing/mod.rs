@@ -517,10 +517,11 @@ fn fixed_animator_presents_rest_pose_before_the_first_tick() {
     );
 }
 
-#[test]
-fn frame_animators_respect_game_real_and_custom_clocks() {
+/// An animator on the game clock, one on the real clock and one on a custom
+/// clock that runs at twice real time, each updated in `mode`.
+fn animators_on_three_clocks(mode: AnimationUpdateMode) -> (App, [Entity; 3], acacia_core::ClockId) {
     let cutscene = acacia_core::ClockId::new("cutscene").unwrap();
-    let (mut app, game_e) = scene(AnimationUpdateMode::Frame);
+    let (mut app, game_e) = scene(mode);
     let skeleton = app.world.get::<SkeletonRef>(game_e).unwrap().skeleton.clone();
     let graph = app
         .world
@@ -532,7 +533,7 @@ fn frame_animators_respect_game_real_and_custom_clocks() {
 
     let mut spawn_with_clock = |clock: acacia_core::ClockId| -> Entity {
         let mut animator = Animator3D::from_graph_handle(graph.clone());
-        animator.update_mode = AnimationUpdateMode::Frame;
+        animator.update_mode = mode;
         animator.root_motion_mode = RootMotionMode::Transform;
         animator.clock = clock;
         let e = app.world.spawn();
@@ -552,13 +553,16 @@ fn frame_animators_respect_game_real_and_custom_clocks() {
 
     let real_e = spawn_with_clock(acacia_core::ClockId::REAL);
     let cutscene_e = spawn_with_clock(cutscene);
+    let time = app.world.resource_mut::<Time>();
+    time.add_clock(cutscene).unwrap();
+    time.set_clock_scale(cutscene, 2.0).unwrap();
+    (app, [game_e, real_e, cutscene_e], cutscene)
+}
 
-    {
-        let time = app.world.resource_mut::<Time>();
-        time.add_clock(cutscene).unwrap();
-        time.set_clock_scale(cutscene, 2.0).unwrap();
-        time.set_scale(0.0).unwrap();
-    }
+#[test]
+fn frame_animators_respect_game_real_and_custom_clocks() {
+    let (mut app, [game_e, real_e, cutscene_e], cutscene) = animators_on_three_clocks(AnimationUpdateMode::Frame);
+    app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
 
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
 
@@ -575,4 +579,28 @@ fn frame_animators_respect_game_real_and_custom_clocks() {
     close(cursor(&app, game_e), 0.0);
     close(cursor(&app, real_e), 0.5);
     close(cursor(&app, cutscene_e), 0.5);
+}
+
+#[test]
+fn fixed_animators_respect_game_real_and_custom_clocks() {
+    let (mut app, [game_e, real_e, cutscene_e], cutscene) = animators_on_three_clocks(AnimationUpdateMode::Fixed);
+    app.world.resource_mut::<Time>().set_scale(0.5).unwrap();
+
+    // Half a second at half speed is a quarter second of game time: two
+    // fixed steps of a tenth, each of which stands for a fifth of real time.
+    tick(&mut app, 0.5, FrameExecution::UpdateOnly);
+
+    close(cursor(&app, game_e), 0.2);
+    close(cursor(&app, real_e), 0.4);
+    close(cursor(&app, cutscene_e), 0.8);
+
+    app.world
+        .resource_mut::<Time>()
+        .set_clock_paused(cutscene, true)
+        .unwrap();
+    tick(&mut app, 0.4, FrameExecution::UpdateOnly);
+
+    close(cursor(&app, game_e), 0.4);
+    close(cursor(&app, real_e), 0.8);
+    close(cursor(&app, cutscene_e), 0.8);
 }
