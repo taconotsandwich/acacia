@@ -4840,6 +4840,7 @@ dependencies = [
  "acacia-ui-authoring",
  "acacia-vfx",
  "image",
+ "quick-xml 0.42.0",
  "serde",
  "tempfile",
 ]

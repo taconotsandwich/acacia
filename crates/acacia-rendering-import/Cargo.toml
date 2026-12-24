@@ -22,6 +22,7 @@ acacia-text = { path = "../acacia-text", default-features = false }
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 image = { workspace = true, features = ["webp", "tiff"] }
+quick-xml = "=0.42.0"
 serde.workspace = true
 
 [dev-dependencies]
