@@ -1,6 +1,6 @@
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_ecs::world::World;
-use acacia_ecs::{ChangeReader, IncludeInactive};
+use acacia_ecs::{Active, ChangeReader, Changed, IncludeInactive};
 use criterion::{BatchSize, Criterion};
 
 use super::helpers::{Position, Velocity, world_with_positions, world_with_positions_and_velocities};
@@ -146,10 +146,35 @@ fn bench_dynamic_change_scan_unrelated_rows(
     group.finish();
 }
 
+/// What a system reading `Changed` pays in a frame that changed nothing.
+fn bench_settled_change_scan(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
+    let mut group = c.benchmark_group("settled_change_scan");
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("ecs.settled-change-scan.64", 64_u32),
+            ("ecs.settled-change-scan.10000", 10_000_u32),
+            ("ecs.settled-change-scan.1000000", 1_000_000_u32),
+        ],
+        |b, &rows| {
+            let world = world_with_positions(rows, sample_bias);
+            let settled = ChangeReader::from_cursor(world.change_cursor());
+            b.iter(|| {
+                let mut reader = settled;
+                world.query_each_tracked::<&Position, Active, Changed<Position>>(&mut reader, |position| {
+                    std::hint::black_box(position);
+                });
+            });
+        },
+    );
+    group.finish();
+}
+
 pub(crate) fn run(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     bench_archetype_iteration(c, sample_bias);
     bench_change_reader_count(c, sample_bias);
     bench_change_mutable_rows(c, sample_bias);
     bench_change_high_water_churn(c, sample_bias);
     bench_dynamic_change_scan_unrelated_rows(c, sample_bias);
+    bench_settled_change_scan(c, sample_bias);
 }
