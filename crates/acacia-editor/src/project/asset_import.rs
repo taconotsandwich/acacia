@@ -260,6 +260,7 @@ pub(crate) fn import_project_asset_sources(
             generation_sha256,
             outcomes,
             compiled_diagnostics,
+            ..
         } => (generation_sha256, outcomes, compiled_diagnostics),
         ImportBatchCompletion::Cancelled => {
             unreachable!("a fresh selected import cancellation token cannot be cancelled")

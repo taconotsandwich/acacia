@@ -556,6 +556,51 @@ fn cancelling_from_published_callback_still_returns_published() {
         .is_some());
 }
 
+/// A published batch names the generation it was built on, the store's
+/// head when it began.
+#[test]
+fn a_published_batch_reports_the_generation_it_was_built_on() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project.path().canonicalize().expect("canonical project");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create assets");
+    let service = fixture_service_with_packages(&project_root, [], WorkerPoolConfig::default());
+    let publish = |name: &str| {
+        let source = asset_dir.join(name);
+        std::fs::write(&source, name).expect("write source");
+        let completion = service
+            .import_files_with_progress(
+                std::slice::from_ref(&source),
+                ImportOptions::default(),
+                &ImportBatchCancellation::new(),
+                |_| {},
+            )
+            .expect("import source");
+        let ImportBatchCompletion::Published {
+            generation_sha256,
+            base_generation_sha256,
+            ..
+        } = completion
+        else {
+            panic!("the batch publishes");
+        };
+        (generation_sha256, base_generation_sha256)
+    };
+
+    let head = || {
+        ProjectImportStore::open(&project_root)
+            .ok()
+            .and_then(|store| store.generation_sha256().cloned())
+    };
+    let before = head();
+    let (first, first_base) = publish("first.txt");
+    assert_eq!(first_base, before);
+    assert_ne!(Some(&first), before.as_ref());
+    let (second, second_base) = publish("second.txt");
+    assert_eq!(second_base, Some(first));
+    assert_eq!(head(), Some(second));
+}
+
 fn fixture_service_with_packages(
     project_root: &Path,
     packages: impl IntoIterator<Item = &'static str>,

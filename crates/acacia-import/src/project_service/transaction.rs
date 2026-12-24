@@ -104,12 +104,14 @@ impl ProjectImportTransaction<'_> {
     ) -> Result<
         (
             Sha256Digest,
+            Option<Sha256Digest>,
             Vec<ImportOutcome>,
             Vec<CompiledAssetDiagnostic>,
             ImportReport,
         ),
         ImportFailure,
     > {
+        let base = self.base_generation_sha256().cloned();
         let generation = self
             .coordinator_mut()
             .save_state_with_cancellation(Some(cancellation))?;
@@ -121,7 +123,7 @@ impl ProjectImportTransaction<'_> {
         } else {
             Vec::new()
         };
-        Ok((generation, outcomes, compiled_diagnostics, report))
+        Ok((generation, base, outcomes, compiled_diagnostics, report))
     }
 
     pub(crate) fn is_asset_dir(&self, path: &Path) -> bool {

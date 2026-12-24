@@ -36,6 +36,7 @@ impl super::ImportWatcher {
             let outcome = transaction.import_file(&path).unwrap();
             entered_tx.send(()).unwrap();
             let _ = release_rx.recv();
+            let base_generation_sha256 = transaction.base_generation_sha256().cloned();
             let generation_sha256 = transaction.commit().unwrap();
             let dependency_index = service
                 .dependency_index_for_generation(&generation_sha256)
@@ -45,6 +46,7 @@ impl super::ImportWatcher {
                 completion: ImportBatchCompletion::Published {
                     outcomes: vec![outcome],
                     generation_sha256,
+                    base_generation_sha256,
                     compiled_diagnostics: Vec::new(),
                 },
                 dependency_index: Some(dependency_index),

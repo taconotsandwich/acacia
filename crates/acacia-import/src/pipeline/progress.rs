@@ -99,6 +99,10 @@ pub enum ImportBatchCompletion {
     Published {
         outcomes: Vec<ImportOutcome>,
         generation_sha256: Sha256Digest,
+        /// The generation the batch was built on, when its publisher knows
+        /// it: the store's head when its transaction began. `None` for the
+        /// first publish of a store.
+        base_generation_sha256: Option<Sha256Digest>,
         compiled_diagnostics: Vec<CompiledAssetDiagnostic>,
     },
     Cancelled,

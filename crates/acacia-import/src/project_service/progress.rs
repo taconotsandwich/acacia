@@ -114,7 +114,7 @@ impl ProjectImportService {
         if reporter.is_cancelled() {
             return Ok((ImportBatchCompletion::Cancelled, None));
         }
-        let (generation_sha256, outcomes, compiled_diagnostics, report) =
+        let (generation_sha256, base_generation_sha256, outcomes, compiled_diagnostics, report) =
             match transaction.commit_batch(outcomes, cancellation) {
                 Ok(committed) => committed,
                 Err(failure) if cancellation.is_cancelled() || failure.kind() == ImportFailureKind::Canceled => {
@@ -131,6 +131,7 @@ impl ProjectImportService {
             ImportBatchCompletion::Published {
                 outcomes,
                 generation_sha256,
+                base_generation_sha256,
                 compiled_diagnostics,
             },
             Some(report),

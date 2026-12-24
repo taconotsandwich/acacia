@@ -330,6 +330,7 @@ impl ImportWatcher {
                                 outcomes,
                                 generation_sha256,
                                 compiled_diagnostics,
+                                ..
                             },
                             Some(dependency_index),
                         ) => {

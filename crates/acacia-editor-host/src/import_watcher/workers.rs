@@ -132,6 +132,10 @@ pub(super) fn spawn_failed_load_retry(
                         completion: ImportBatchCompletion::Published {
                             outcomes,
                             generation_sha256,
+                            // A failed-load retry does not report the
+                            // generation it began from. It records no undo
+                            // step, so nothing reads it.
+                            base_generation_sha256: None,
                             compiled_diagnostics: Vec::new(),
                         },
                         dependency_index: Some(dependency_index),
