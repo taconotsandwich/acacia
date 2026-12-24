@@ -295,7 +295,7 @@ impl AcaciaApp {
             crate::window_input::SOFT_KEYBOARD,
         );
         let ime_purpose = match self.window_text_input_purpose(id) {
-            acacia_window::TextInputPurpose::Password => winit::window::ImePurpose::Password,
+            acacia_input_core::raw::TextInputPurpose::Password => winit::window::ImePurpose::Password,
             _ => winit::window::ImePurpose::Normal,
         };
         let Some(window) = self.windows.get(&id) else {
@@ -326,7 +326,7 @@ impl AcaciaApp {
         window_text_input_enabled_in_world(&self.app.world, id)
     }
 
-    fn window_text_input_purpose(&self, id: AcaciaWindowId) -> acacia_window::TextInputPurpose {
+    fn window_text_input_purpose(&self, id: AcaciaWindowId) -> acacia_input_core::raw::TextInputPurpose {
         self.app
             .world
             .get_resource::<Windows>()

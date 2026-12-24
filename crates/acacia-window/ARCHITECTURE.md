@@ -27,7 +27,7 @@ Package: `acacia-window`. Zone: runtime.
 | `src/lib.rs` | `WindowId`, `WindowTheme`, `WindowDescriptor`, `WindowState`, `WindowSafeArea`, `Windows`, `WindowEvent`, `WindowEventKind`, `WindowEvents`, `CurrentRenderWindow`, `IS_HEADLESS_BUILD` |
 | `commands` | `WindowCommand` and the `WindowCommands` queue, with per-window helpers such as `create_for` |
 | `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed` |
-| `text`, `text_claims` | `WindowTextEvent` and `WindowComposition`; `TextInputClaims` between UI fields and the game |
+| `text`, `text_claims` | `WindowTextEvent` and `WindowComposition`; `TextInputClaims` between UI fields and the game, each claim asking for an `acacia-input-core` `TextInputPurpose` |
 | `cursor` | `CursorIcon`, `PointerCapabilities` checks, and the bridge from `acacia-input-core`'s `CursorState` to window commands |
 | `clipboard` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult` |
 | `accessibility` | `WindowAccessibility`: trees (including text runs, text selection, dialog modality and table cell slots and spans) producers publish, the updates and action requests a backend takes |

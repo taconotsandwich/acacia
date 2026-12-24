@@ -23,7 +23,7 @@ use acacia_events::EngineEventQueue;
 use acacia_input::Input;
 use acacia_input::engine::InputState;
 use acacia_input::ui_bridge::InputDeviceKind;
-use acacia_input_core::raw::TextInputEvent;
+use acacia_input_core::raw::{TextInputEvent, TextInputPurpose};
 use acacia_loader::Handle;
 use acacia_text::{TextEditKeys, TextFieldOp};
 use acacia_ui_api::{UIActionModifiers, UIFocusDirection};
@@ -41,7 +41,7 @@ use acacia_ui_mount::systems::focus::{
     UIFocusModality, flush_field_commit, is_focusable, may_take, order::focus_step, push_focus_change, seat_focus,
 };
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
-use acacia_window::{PRIMARY_WINDOW_ID, TextInputPurpose, WindowId, WindowState, Windows};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
 
 use super::with_optional_resource;
 

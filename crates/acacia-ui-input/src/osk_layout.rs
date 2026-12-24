@@ -1,12 +1,12 @@
 //! Programmatic `NodeAsset` construction for the built-in modal on-screen
 //! keyboard layouts, requiring no HTML parser or compiler in the player.
 
+use acacia_input_core::raw::TextInputPurpose;
 use acacia_node::NodeAsset;
 use acacia_ui_api::merge_authoring_fragments;
 use acacia_ui_core::node_document::{
     UI_NODE_NAMESPACE, UIElementNode, UINode, UINodeDocument, UINodeKind, UISourceLocation, UIStyleEntry,
 };
-use acacia_window::TextInputPurpose;
 use uuid::Uuid;
 
 const OSK_STYLE: &str = r#"

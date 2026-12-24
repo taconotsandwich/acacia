@@ -14,12 +14,12 @@ use acacia_input::gesture::{
     SurfacePointerSample, SurfaceTap,
 };
 use acacia_input::ui_bridge::InputDeviceKind;
+use acacia_input_core::raw::TextInputPurpose;
 use acacia_ui_api::{UIPointerButton, UIPointerButtons, UIPointerFacts};
 use acacia_ui_mount::systems::push_scroll;
 use acacia_ui_mount::systems::window_hit::{
     UICanvasTarget, UIModalReach, UIPointerSample, UIWindowPointing, canvas_target_at,
 };
-use acacia_window::TextInputPurpose;
 
 use super::frame_builder::{pointer_kind_to_feed, pointer_type_from_feed};
 

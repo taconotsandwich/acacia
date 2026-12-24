@@ -1,6 +1,7 @@
 #[test]
 fn html_input_attributes_map_to_window_text_input_purpose() {
-    use acacia_window::{TextInputPurpose, WindowCommand, WindowCommands};
+    use acacia_input_core::raw::TextInputPurpose;
+    use acacia_window::{WindowCommand, WindowCommands};
 
     let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 400px; display: flex; flex-direction: column; }
@@ -64,7 +65,8 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider};
     use acacia_input::types::InputControlBindingKind;
     use acacia_input::{InputDeviceId, InputValue, QueuedInputEvent, engine::InputState};
-    use acacia_window::{TextInputPurpose, WindowEvent, WindowEventKind, WindowInputFrames};
+    use acacia_input_core::raw::TextInputPurpose;
+    use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
 
     struct PadProvider {
         devices: Vec<InputDeviceDescription>,

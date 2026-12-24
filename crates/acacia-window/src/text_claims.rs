@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use acacia_core::Rect;
 use acacia_ecs::{Resource, World};
+use acacia_input_core::raw::TextInputPurpose;
 
 use crate::{WindowCommands, WindowId, WindowState, Windows};
 
@@ -19,21 +20,6 @@ pub enum TextInputOwner {
     UI,
     /// The game, while a script holds a text input session.
     Game,
-}
-
-/// Semantic purpose of an active text input field.
-#[repr(u8)]
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TextInputPurpose {
-    #[default]
-    Text = 0,
-    Number = 1,
-    Decimal = 2,
-    Email = 3,
-    Url = 4,
-    Password = 5,
-    Search = 6,
-    Phone = 7,
 }
 
 /// One owner's claim on a window's text input.

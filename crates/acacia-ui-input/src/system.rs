@@ -3,8 +3,8 @@ use acacia_input::engine::InputState;
 use acacia_input::ui_bridge::UIWindowContextClaim;
 use acacia_input_core::cursor::CursorRequest;
 use acacia_input_core::pointer::PointerCapabilities;
+use acacia_input_core::raw::TextInputPurpose;
 use acacia_ui_mount::{UITextEditCommand, UITextEditQueue};
-use acacia_window::TextInputPurpose;
 
 use super::frame_builder::{FallbackUIInputState, build_window_frames};
 use super::routing::route_window;

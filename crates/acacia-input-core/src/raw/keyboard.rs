@@ -20,6 +20,22 @@ pub struct TextComposition {
     pub selection: Option<(usize, usize)>,
 }
 
+/// The kind of text a text field or text session asks for. It picks the
+/// layout of a soft or on-screen keyboard, and a password's is shown hidden.
+#[repr(u8)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TextInputPurpose {
+    #[default]
+    Text = 0,
+    Number = 1,
+    Decimal = 2,
+    Email = 3,
+    Url = 4,
+    Password = 5,
+    Search = 6,
+    Phone = 7,
+}
+
 #[derive(Clone)]
 pub struct KeyboardState {
     pub down_this_frame: HashSet<ControlId>,
