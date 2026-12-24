@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
-use acacia_ecs::{IntoSystem, PhaseExecutor, Res, Resource, World};
+use acacia_ecs::schedule::IntoSystemConfig;
+use acacia_ecs::{IntoSystem, PhaseExecutor, Res, Resource, World, resource_changed, resource_exists};
 use criterion::{Criterion, criterion_main};
 
 mod scale_nodes;
@@ -154,6 +155,32 @@ fn bench_declared_systems_without_barriers(
     group.finish();
 }
 
+/// The system of `declared.1` under a condition that holds in every run, and
+/// under one that has held once.
+fn bench_conditional_system(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
+    let mut group = c.benchmark_group("phase_executor_conditional_system");
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("ecs.phase-executor.run-if.runs", false),
+            ("ecs.phase-executor.run-if.skips", true),
+        ],
+        |b, &skips| {
+            let (mut executor, mut world) = initialized_executor(sample_bias, |executor| {
+                let config = if skips {
+                    declared_work.run_if(resource_changed::<ScheduleWorkload>())
+                } else {
+                    declared_work.run_if(resource_exists::<ScheduleWorkload>())
+                };
+                executor.add_system(config.into_boxed_system());
+            });
+            executor.run(&mut world);
+            b.iter(|| executor.run(&mut world));
+        },
+    );
+    group.finish();
+}
+
 fn bench_schedule_thread_systems(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("phase_executor_schedule_thread_systems");
     criterion_parameterized_cases!(
@@ -240,6 +267,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         .expect("core sample must be valid before ECS schedule benchmarks run");
     let sample_bias = u32::try_from(samples.workload_seed("sample-core").unwrap() % 997).unwrap();
     bench_declared_systems_without_barriers(c, sample_bias);
+    bench_conditional_system(c, sample_bias);
     bench_schedule_thread_systems(c, sample_bias);
     bench_serialized_declared_systems(c, sample_bias);
     bench_world_barriers(c, sample_bias);
