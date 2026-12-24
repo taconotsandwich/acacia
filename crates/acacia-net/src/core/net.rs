@@ -277,6 +277,8 @@ pub struct NetSession {
     pub(crate) state: Arc<Mutex<NetState>>,
     pub(crate) runtime: NetRuntimeHandle,
     pub(crate) owner: Arc<RuntimeOwner>,
+    #[cfg(feature = "replication")]
+    pub(crate) replication: Option<crate::replication::native_transport::SessionStartLink>,
 }
 
 impl Resource for NetSession {}

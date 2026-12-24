@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use acacia_app::App;
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
@@ -9,7 +11,7 @@ use super::{
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
-use crate::core::net::{NetSession, SessionGeneration, SessionRole, SessionState};
+use crate::core::net::{NetSession, SessionGeneration, SessionRole, SessionState, SessionStatus};
 use crate::core::runtime::{RawInboxEntry, RawInboxQueue};
 
 const RECEIVE_SET: &str = "net_replication_transport_receive";
@@ -22,11 +24,59 @@ pub(crate) fn message_type_id() -> MessageTypeId {
 #[derive(Default)]
 struct NativeReplicationTransport {
     inbox: Option<RawInboxQueue>,
+    link: Arc<Mutex<SessionLink>>,
+}
+
+impl Resource for NativeReplicationTransport {}
+
+/// The native session that drives the world's bridge.
+#[derive(Default)]
+struct SessionLink {
+    /// The session's generation, and the one its start gave the bridge.
     owned: Option<(SessionGeneration, u64)>,
     pending: Option<RawInboxEntry>,
 }
 
-impl Resource for NativeReplicationTransport {}
+impl SessionLink {
+    fn follow(&mut self, session: SessionStatus, bridge: &ReplicationBridgeSession) -> Result<(), NetError> {
+        if self
+            .owned
+            .is_none_or(|(generation, _)| generation != session.generation)
+        {
+            let generation = bridge.restart(session.role).map_err(bridge_error)?;
+            self.owned = Some((session.generation, generation));
+            self.pending = None;
+        }
+        Ok(())
+    }
+
+    fn lost(&self, bridge: &ReplicationBridgeSession) -> bool {
+        self.owned
+            .is_some_and(|(_, generation)| generation != bridge.status().generation)
+    }
+
+    fn is_taken(&self, bridge: &ReplicationBridgeSession) -> bool {
+        self.owned.is_none() && bridge.status().role != SessionRole::Offline
+    }
+}
+
+/// Gives the bridge the role of a session as it starts, so a script acts with
+/// that role from the call that started it.
+pub(crate) struct SessionStartLink {
+    bridge: ReplicationBridgeSession,
+    link: Arc<Mutex<SessionLink>>,
+}
+
+impl SessionStartLink {
+    /// Leaves a bridge that something else drives, and one that refuses the
+    /// session: the transport's next step meets the same and reports it.
+    pub(crate) fn started(&self, session: SessionStatus) {
+        let mut link = self.link.lock().unwrap();
+        if session.role != SessionRole::Offline && !link.lost(&self.bridge) && !link.is_taken(&self.bridge) {
+            let _ = link.follow(session, &self.bridge);
+        }
+    }
+}
 
 pub(crate) fn install(app: &mut App) {
     app.add_resource(NativeReplicationTransport::default());
@@ -49,7 +99,11 @@ pub(crate) fn attach(world: &mut World) {
     let Some(mut transport) = world.remove_resource::<NativeReplicationTransport>() else {
         return;
     };
-    if let Some(net) = world.get_resource::<NetSession>()
+    let bridge = world
+        .get_resource::<ReplicationBridgeSession>()
+        .map(|bridge| bridge.clone());
+    if let Some(net) = world.get_resource_mut::<NetSession>()
+        && let Some(bridge) = bridge
         && transport.inbox.is_none()
     {
         let id = message_type_id();
@@ -60,6 +114,10 @@ pub(crate) fn attach(world: &mut World) {
             .expect("script replication has one transport consumer");
         inbox.lock().unwrap().lossless = true;
         transport.inbox = Some(inbox);
+        net.replication = Some(SessionStartLink {
+            bridge,
+            link: transport.link.clone(),
+        });
     }
     world.insert_resource(transport);
 }
@@ -87,14 +145,10 @@ fn bridge_error(error: ReplicationBridgeError) -> NetError {
 
 impl NativeReplicationTransport {
     fn synchronize(&mut self, net: &NetSession, bridge: &ReplicationBridgeSession) -> Result<bool, NetError> {
+        let mut link = self.link.lock().unwrap();
         let status = net.status();
-        let current = bridge.status();
-        if self
-            .owned
-            .is_some_and(|(_, generation)| generation != current.generation)
-        {
-            self.owned = None;
-            self.pending = None;
+        if link.lost(bridge) {
+            *link = SessionLink::default();
             net.stop()?;
             return Err(NetError::Transport(
                 "world replication transport changed during a native session".into(),
@@ -106,9 +160,9 @@ impl NativeReplicationTransport {
             status.role
         };
         if role == SessionRole::Offline {
-            if self.owned.take().is_some() {
+            if link.owned.take().is_some() {
                 bridge.restart(role).map_err(bridge_error)?;
-                self.pending = None;
+                link.pending = None;
                 if let Some(inbox) = &self.inbox {
                     let mut inbox = inbox.lock().unwrap();
                     while inbox.pop_front().is_some() {}
@@ -116,17 +170,13 @@ impl NativeReplicationTransport {
             }
             return Ok(false);
         }
-        if self.owned.is_none() && current.role != SessionRole::Offline {
+        if link.is_taken(bridge) {
             net.stop()?;
             return Err(NetError::Transport(
                 "world replication already has an active transport".into(),
             ));
         }
-        if self.owned.is_none_or(|(generation, _)| generation != status.generation) {
-            let generation = bridge.restart(role).map_err(bridge_error)?;
-            self.owned = Some((status.generation, generation));
-            self.pending = None;
-        }
+        link.follow(status, bridge)?;
         let connected = net.connections();
         for peer in bridge.peers() {
             if !connected.contains(&peer) {
@@ -169,10 +219,11 @@ impl NativeReplicationTransport {
         let Some(inbox) = &self.inbox else {
             return Ok(());
         };
+        let mut link = self.link.lock().unwrap();
         let count =
-            (inbox.lock().unwrap().len() + usize::from(self.pending.is_some())).min(MAX_REPLICATION_BRIDGE_BATCHES);
+            (inbox.lock().unwrap().len() + usize::from(link.pending.is_some())).min(MAX_REPLICATION_BRIDGE_BATCHES);
         for _ in 0..count {
-            let entry = self.pending.take().or_else(|| inbox.lock().unwrap().pop_front());
+            let entry = link.pending.take().or_else(|| inbox.lock().unwrap().pop_front());
             let Some((peer, channel, payload)) = entry else {
                 break;
             };
@@ -191,7 +242,7 @@ impl NativeReplicationTransport {
                     | ReplicationBridgeError::PeerQueueCapacity
                     | ReplicationBridgeError::PeerByteCapacity,
                 ) => {
-                    self.pending = Some((peer, channel, payload));
+                    link.pending = Some((peer, channel, payload));
                     break;
                 }
                 Err(ReplicationBridgeError::UnknownPeer | ReplicationBridgeError::DisconnectPending) => {}
