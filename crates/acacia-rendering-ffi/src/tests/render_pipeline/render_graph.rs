@@ -104,9 +104,7 @@ fn render_graph_context_and_resource_exports_round_trip() {
 
         let mut vp_out = [0.0_f32; 16];
         let mut prev_out = [0.0_f32; 16];
-        let mat_status =
-            // SAFETY: both arrays hold 16 writable floats.
-            unsafe { acacia_render_graph_context_get_matrices(vp_out.as_mut_ptr(), prev_out.as_mut_ptr()) };
+        let mat_status = acacia_render_graph_context_get_matrices(Out::from(&mut vp_out), Out::from(&mut prev_out));
         assert_eq!(mat_status, StatusCode::Ok);
         assert_eq!(Mat4::from_cols_array(&vp_out), view_proj);
         assert_eq!(Mat4::from_cols_array(&prev_out), prev_vp);
@@ -115,20 +113,17 @@ fn render_graph_context_and_resource_exports_round_trip() {
             (0, 0, 0, 0, 0, 0, 0);
         let mut out_viewport = [0.0_f32; 4];
         let mut out_renderer = [0_u8; 16];
-        // SAFETY: viewport (4 floats) and renderer (16 bytes) are writable.
-        let cam_status = unsafe {
-            acacia_render_graph_context_get_camera(
-                Out::from(&mut out_entity),
-                Out::from(&mut out_kind),
-                Out::from(&mut out_w),
-                Out::from(&mut out_h),
-                Out::from(&mut out_mask),
-                Out::from(&mut out_clear),
-                Out::from(&mut out_cam_flags),
-                out_viewport.as_mut_ptr(),
-                out_renderer.as_mut_ptr(),
-            )
-        };
+        let cam_status = acacia_render_graph_context_get_camera(
+            Out::from(&mut out_entity),
+            Out::from(&mut out_kind),
+            Out::from(&mut out_w),
+            Out::from(&mut out_h),
+            Out::from(&mut out_mask),
+            Out::from(&mut out_clear),
+            Out::from(&mut out_cam_flags),
+            Out::from(&mut out_viewport),
+            Out::from(&mut out_renderer),
+        );
         assert_eq!(cam_status, StatusCode::Ok);
         assert_eq!(out_entity, 42_u64 | (7_u64 << 32));
         assert_eq!(out_kind, 0);
@@ -234,6 +229,10 @@ fn render_graph_context_and_resource_exports_round_trip() {
             assert_eq!(
                 acacia_raster_pass_set_global_matrix(b"u_mat".as_ptr(), 5, mat.as_ptr()),
                 StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_raster_pass_set_global_matrix(b"u_mat".as_ptr(), 5, mat.as_ptr().wrapping_byte_add(1)),
+                StatusCode::InvalidArgument
             );
             assert_eq!(
                 acacia_raster_pass_set_global_texture(b"u_tex".as_ptr(), 5, color),

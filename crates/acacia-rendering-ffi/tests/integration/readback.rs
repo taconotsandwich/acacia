@@ -402,20 +402,17 @@ fn frame_cull_and_pipeline_events_c_abi_round_trip() {
             let mut flags = 0_u8;
             let mut vp = [0.0_f32; 4];
             let mut renderer = [0_u8; 16];
-            // SAFETY: all local buffers are valid writable storage.
-            let status = unsafe {
-                acacia_render_pipeline_event_get_camera(
-                    Out::from(&mut entity),
-                    Out::from(&mut cam_kind),
-                    Out::from(&mut w),
-                    Out::from(&mut h),
-                    Out::from(&mut mask),
-                    Out::from(&mut clear),
-                    Out::from(&mut flags),
-                    vp.as_mut_ptr(),
-                    renderer.as_mut_ptr(),
-                )
-            };
+            let status = acacia_render_pipeline_event_get_camera(
+                Out::from(&mut entity),
+                Out::from(&mut cam_kind),
+                Out::from(&mut w),
+                Out::from(&mut h),
+                Out::from(&mut mask),
+                Out::from(&mut clear),
+                Out::from(&mut flags),
+                Out::from(&mut vp),
+                Out::from(&mut renderer),
+            );
             assert_eq!(status, StatusCode::Ok);
             Some(entity as u32)
         } else {

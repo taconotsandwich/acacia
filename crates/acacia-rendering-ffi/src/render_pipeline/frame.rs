@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use acacia_core::Entity;
-use acacia_ffi_abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out, out_slice, slice, write_iter};
 use acacia_render::engine::{begin_frame_script_graph, finish_frame_script_graph};
 use acacia_render::{AcaciaRenderPipelineFrame, CullingParams, frame_render_camera_by_address};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -254,31 +254,24 @@ pub unsafe extern "C" fn acacia_render_pipeline_frame_cull(
     out_count: Out<'_, i32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if view_matrix_ptr.is_null() {
-            return report("view_matrix_ptr", ArgError::Null { len: Some(16) });
-        }
-        if projection_matrix_ptr.is_null() {
-            return report("projection_matrix_ptr", ArgError::Null { len: Some(16) });
-        }
+        // SAFETY: caller guarantees `view_matrix_ptr` points to 16 readable floats.
+        let view = match unsafe { slice(view_matrix_ptr, 16) } {
+            Ok(floats) => Mat4::from_cols_slice(floats),
+            Err(err) => return report("view_matrix_ptr", err),
+        };
+        // SAFETY: caller guarantees `projection_matrix_ptr` points to 16 readable floats.
+        let projection = match unsafe { slice(projection_matrix_ptr, 16) } {
+            Ok(floats) => Mat4::from_cols_slice(floats),
+            Err(err) => return report("projection_matrix_ptr", err),
+        };
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
-        if capacity < 0 {
-            return report(
-                "out_entities_ptr",
-                ArgError::NegativeLength {
-                    len: i64::from(capacity),
-                },
-            );
-        }
-        if capacity > 0 && out_entities_ptr.is_null() {
-            return report(
-                "out_entities_ptr",
-                ArgError::Null {
-                    len: Some(capacity as usize),
-                },
-            );
-        }
+        // SAFETY: caller guarantees `out_entities_ptr` points to `capacity` writable `u64`s.
+        let out_entities = match unsafe { out_slice(out_entities_ptr, capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_entities_ptr", err),
+        };
         let parsed_kind = match has_kind {
             0 => None,
             1 => match parse_kind(kind) {
@@ -290,10 +283,6 @@ pub unsafe extern "C" fn acacia_render_pipeline_frame_cull(
                 return StatusCode::InvalidArgument;
             }
         };
-        // SAFETY: caller guarantees `view_matrix_ptr` points to 16 readable floats.
-        let view = Mat4::from_cols_slice(unsafe { std::slice::from_raw_parts(view_matrix_ptr, 16) });
-        // SAFETY: caller guarantees `projection_matrix_ptr` points to 16 readable floats.
-        let projection = Mat4::from_cols_slice(unsafe { std::slice::from_raw_parts(projection_matrix_ptr, 16) });
         if !view.is_finite() {
             set_last_error("view_matrix contains non-finite values");
             return StatusCode::InvalidArgument;
@@ -319,14 +308,12 @@ pub unsafe extern "C" fn acacia_render_pipeline_frame_cull(
                 return StatusCode::InternalError;
             };
             out_count.write(total_i32);
-            let to_copy = (capacity as usize).min(entities.len());
-            if to_copy > 0 {
-                // SAFETY: `capacity > 0` checked non-null and caller guarantees `capacity` writable `u64`s.
-                let out_slice = unsafe { std::slice::from_raw_parts_mut(out_entities_ptr, to_copy) };
-                for (dst, entity) in out_slice.iter_mut().zip(entities.iter().take(to_copy)) {
-                    *dst = u64::from(entity.index()) | (u64::from(entity.generation()) << 32);
-                }
-            }
+            write_iter(
+                out_entities,
+                entities
+                    .iter()
+                    .map(|entity| u64::from(entity.index()) | (u64::from(entity.generation()) << 32)),
+            );
             StatusCode::Ok
         })
         .unwrap_or_else(|| {
