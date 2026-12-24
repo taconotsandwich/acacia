@@ -180,6 +180,9 @@
       <div id="field-gui" class="field-gui" acacia-bind-hidden="!$item.component-gui" style="--gui-h: 0" acacia-bind-style="--gui-h: $item.gui-height"></div>
     </div>
   </template>
+  <template name="hierarchy-game-option">
+    <option id="hierarchy-game-option" class="field-enum-option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>
+  </template>
   <template name="field-enum-option">
     <option id="field-enum-option" class="field-enum-option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>
   </template>
@@ -293,12 +296,13 @@
               <div class="hierarchy-search"></div>
               <input id="hierarchy-filter" tabindex="1" placeholder="Filter nodes (name, s:script)" acacia-bind-value="hierarchy-filter">
             </div>
-            <div id="hierarchy-roles" class="segmented role-modes" interestfor="hierarchy-roles-tip">
-              <label class="segmented-item"><input id="hierarchy-role-any" type="radio" name="hierarchy-role" value="any" class="segmented-radio" acacia-bind-checked="hierarchy-role-any" acacia-bind-disabled="!hierarchy-role-enabled" acacia-focusable="false"><span>Both</span></label>
-              <label class="segmented-item"><input id="hierarchy-role-server" type="radio" name="hierarchy-role" value="server" class="segmented-radio" acacia-bind-checked="hierarchy-role-server" acacia-bind-disabled="!hierarchy-role-enabled" acacia-focusable="false"><span>Server</span></label>
-              <label class="segmented-item"><input id="hierarchy-role-client" type="radio" name="hierarchy-role" value="client" class="segmented-radio" acacia-bind-checked="hierarchy-role-client" acacia-bind-disabled="!hierarchy-role-enabled" acacia-focusable="false"><span>Client</span></label>
+            <div id="hierarchy-roles" class="segmented role-modes" acacia-bind-hidden="hierarchy-games" interestfor="hierarchy-roles-tip">
+              <label class="segmented-item"><input id="hierarchy-role-any" type="radio" name="hierarchy-role" value="any" class="segmented-radio" acacia-bind-checked="hierarchy-role-any" acacia-focusable="false"><span>Both</span></label>
+              <label class="segmented-item"><input id="hierarchy-role-server" type="radio" name="hierarchy-role" value="server" class="segmented-radio" acacia-bind-checked="hierarchy-role-server" acacia-focusable="false"><span>Server</span></label>
+              <label class="segmented-item"><input id="hierarchy-role-client" type="radio" name="hierarchy-role" value="client" class="segmented-radio" acacia-bind-checked="hierarchy-role-client" acacia-focusable="false"><span>Client</span></label>
               <editor-tooltip text="Dims what a server or a client would not load." variant="reason-tip" id="hierarchy-roles-tip"></editor-tooltip>
             </div>
+            <div id="hierarchy-games" class="hierarchy-games" acacia-bind-hidden="!hierarchy-games"><select id="hierarchy-game" class="select" acacia-items="hierarchy-game-options" acacia-item-template="hierarchy-game-option" aria-label="Show the world of" interestfor="hierarchy-game-tip"></select><editor-tooltip text="Show the world of one game" id="hierarchy-game-tip"></editor-tooltip></div>
           </div>
           <label id="hierarchy-cue" class="hierarchy-cue" acacia-bind-hidden="!hierarchy-has-mark" acacia-bind-text="hierarchy-mark"></label>
           <acacia-list-view id="hierarchy" acacia-items="nodes" acacia-item-template="node-row" acacia-overscan="3" acacia-bind-class="hierarchy-drag" acacia-contextmenu="hierarchy-menu"></acacia-list-view>
@@ -403,6 +407,7 @@
         <editor-graph-panel></editor-graph-panel>
         <editor-build-panel></editor-build-panel>
         <div id="inspector-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: inspector-panel-x; --y: inspector-panel-y; --w: inspector-panel-w; --h: inspector-panel-h">
+          <label id="inspector-game" class="hierarchy-cue" acacia-bind-hidden="!inspector-game-shown" acacia-bind-text="inspector-game"></label>
           <div class="inspector-target" acacia-bind-class="inspector-target-class">
             <input id="inspector-enabled" type="checkbox" acacia-focusable="false" acacia-bind-hidden="!inspector-enabled-visible" acacia-bind-disabled="!inspector-enabled-editable" acacia-bind-checked="inspector-enabled" interestfor="inspector-enabled-tip">
             <editor-bound-tooltip text="inspector-enabled-tooltip" style="position-area: bottom span-right;" id="inspector-enabled-tip"></editor-bound-tooltip>

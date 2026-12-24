@@ -44,6 +44,13 @@ pub(super) fn choose_plan(session: &mut EditorSession, request: &EditorHostReque
     }
 }
 
+pub(super) fn focus(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let Some(name) = request.arguments.get("name").and_then(EditorHostValue::as_str) else {
+        return invalid("Focus requires a 'name' string argument (the name of a running game).");
+    };
+    command_result(session.focus_play_game(name))
+}
+
 pub(super) fn pause(session: &mut EditorSession) -> EditorHostResponse {
     command_result(session.pause_play_mode())
 }

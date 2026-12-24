@@ -1,4 +1,4 @@
-use crate::state::{EditorState, Node};
+use crate::state::{AssetEntry, EditorState, Node};
 use uuid::Uuid;
 
 #[test]
@@ -51,4 +51,55 @@ fn forgetting_a_runtime_active_node_keeps_the_authored_nodes_its_restore_selects
     assert!(state.undo().is_some());
     assert_eq!(state.selected_node_ids(), std::slice::from_ref(&kept));
     assert_eq!(state.snapshot().selected_node_id, kept, "the first node kept is active");
+}
+
+#[test]
+fn the_nodes_the_next_game_holds_stay_selected_and_the_history_forgets_the_others() {
+    let [authored, shared, gone] = [0; 3].map(|_| Uuid::new_v4().to_string());
+    let node = |id: &String| Node::new(id.clone(), "Node");
+    let mut state = EditorState::default();
+    state.set_nodes(vec![node(&authored)]);
+    let first = [node(&shared), node(&gone), node(&authored)];
+    assert!(state.select_running_nodes(&[gone.clone(), shared.clone()], &first));
+    state.select_node(&authored);
+    state.set_inspector_locked(true);
+    state.undo().unwrap();
+    assert_eq!(state.selected_node_ids(), [gone.clone(), shared.clone()]);
+
+    state.keep_selection_in(&[node(&shared), node(&authored)]);
+    assert_eq!(state.selected_node_ids(), std::slice::from_ref(&shared));
+    assert!(state.inspector_locked());
+    state.redo().unwrap();
+    state.undo().unwrap();
+    assert_eq!(
+        state.selected_node_ids(),
+        std::slice::from_ref(&shared),
+        "the history restores what the game holds"
+    );
+
+    state.keep_selection_in(&[node(&shared)]);
+    assert!(
+        !state.inspector_locked(),
+        "a node of the open world leaves the lock too"
+    );
+    state.keep_selection_in(&[]);
+    assert!(state.selected_node_ids().is_empty());
+    assert_eq!(state.snapshot().viewport_status, "Selection cleared.");
+    let entries = state.snapshot().console_entries;
+    assert!(
+        entries.iter().all(|entry| !entry.message.contains("no longer exists")),
+        "{entries:?}"
+    );
+}
+
+#[test]
+fn an_asset_stays_selected_whatever_world_the_panels_show() {
+    let mut state = EditorState::default();
+    state.set_assets(vec![AssetEntry::new("door", "door", "Texture2D", "assets/door.png")]);
+    state.select_asset("door");
+    assert!(!state.targets_node());
+
+    state.keep_selection_in(&[]);
+
+    assert_eq!(state.snapshot().selected_asset_id, "door");
 }

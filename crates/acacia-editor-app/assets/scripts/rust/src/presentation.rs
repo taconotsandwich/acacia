@@ -89,7 +89,7 @@ fn play_status(label: &str, snapshot: &EditorPanelSnapshot) -> String {
     let waiting: Vec<_> = snapshot
         .play_instances
         .iter()
-        .filter(|game| !game.waits_for.is_empty())
+        .filter(|game| game.is_waiting())
         .map(|game| game.name.as_str())
         .collect();
     let counted = match waiting.len() {

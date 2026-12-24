@@ -154,6 +154,10 @@ impl PlayModeBackend for LogPlayBackend {
         Err(crate::play::PlayError::NotActive)
     }
 
+    fn new_instance(&self) -> Option<Box<dyn PlayModeBackend + Send>> {
+        Some(Box::new(Self::new(self.step_logs.clone())))
+    }
+
     fn is_active(&self) -> bool {
         self.active
     }

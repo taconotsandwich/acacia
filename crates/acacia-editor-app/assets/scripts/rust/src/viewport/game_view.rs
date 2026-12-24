@@ -1,11 +1,12 @@
 use acacia_core::Entity;
-use acacia_editor::{play::PlayCursor, state::EditorPanelSnapshot};
+use acacia_editor::{play::PlayCursor, session::SessionPlayError, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::UIEvent;
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::{
     combo::ComboList,
+    play_games,
     presentation::{flag, rect, text},
     ui_event,
 };
@@ -30,6 +31,9 @@ pub(crate) struct GameView {
     /// What held the keyboard when Play gave it to the frame, until Play
     /// ends.
     before_play: Option<Option<Entity>>,
+    /// Whether the frame is to take the keyboard for the game it shows since
+    /// a person chose it.
+    takes_keyboard: bool,
 }
 
 impl GameView {
@@ -72,6 +76,10 @@ impl GameView {
                         .unwrap_or(Err(crate::actions::ShellActionError::ViewportServicesUnavailable)),
                 );
             }
+            ("game-tab", "command") => {
+                let game = ui_event::item_text_key(event)?.to_owned();
+                return Some(self.show(|| play_games::focus(session, game)));
+            }
             ("game-stats", _) => {
                 self.stats = ui_event::boolean(event)?;
             }
@@ -80,7 +88,27 @@ impl GameView {
         Some(Ok(()))
     }
 
-    /// Publish the toolbar and what the frame shows.
+    /// Show the running game `direction` leads to.
+    pub fn show_beside(
+        &mut self,
+        session: &SessionHandle,
+        direction: play_games::Direction,
+    ) -> Result<(), crate::actions::ShellActionError> {
+        self.show(|| play_games::focus_beside(session, direction))
+    }
+
+    /// Show the game `focus` gives the focus, and give its frame the
+    /// keyboard, as entering Play does.
+    fn show(
+        &mut self,
+        focus: impl FnOnce() -> Result<(), crate::actions::ShellActionError>,
+    ) -> Result<(), crate::actions::ShellActionError> {
+        focus()?;
+        self.takes_keyboard = true;
+        Ok(())
+    }
+
+    /// Publish the toolbar, the games' tabs and what the frame shows.
     /// `camera` is the status the Game View camera last reported, empty
     /// until it renders. `cursor` is the one the game asks for while the Game
     /// View has the keyboard: the toolbar tells how to free it while the game
@@ -114,30 +142,37 @@ impl GameView {
         rows.publish(doc, "game-profiles", options);
         let label = usize::try_from(index).ok().and_then(|index| labels.get(index));
         text(doc, "game-profile-label", label.map_or("", String::as_str));
+        publish_tabs(doc, snapshot, rows);
         let playing = snapshot.play_session_state.is_active();
-        text(doc, "game-key-claims", if playing { "*" } else { "" });
+        // A game without a window shows no frame and hears nothing of the
+        // Game View, so the frame of the game before it is not shown for it.
+        let windowless = play_games::focused(snapshot).is_some_and(|game| !game.has_window());
+        let no_picture = windowless.then(|| SessionPlayError::GameHasNoPicture.to_string());
+        let camera = no_picture.as_deref().unwrap_or(camera);
+        text(doc, "game-key-claims", if playing && !windowless { "*" } else { "" });
         let status = match (camera.is_empty(), playing) {
             (false, _) => camera,
             (true, true) => "Play preview waiting for a frame",
             (true, false) => "Edit preview waiting for a frame",
         };
         text(doc, "game-camera-status", status);
-        flag(doc, "game-empty-shown", camera.is_empty());
+        text(doc, "game-surface-class", if windowless { "hidden" } else { "" });
+        flag(doc, "game-empty-shown", camera.is_empty() || windowless);
         text(
             doc,
             "game-empty",
-            if playing {
+            no_picture.as_deref().unwrap_or(if playing {
                 "Waiting for a game frame."
             } else {
                 "No game frame yet. Enter Play or build runtime assets."
-            },
+            }),
         );
         flag(doc, "game-stats", self.stats);
         text(doc, "game-stats-status", camera);
         text(
             doc,
             "game-stats-input",
-            if playing {
+            if playing && !windowless {
                 "Runtime input active"
             } else {
                 "Runtime input idle"
@@ -154,18 +189,20 @@ impl GameView {
     }
 
     /// Give the frame the keyboard once Play shows it, as Unity's Game View
-    /// takes focus on entering Play, so the game starts focused. Once Play
-    /// ends the keyboard goes back to what held it before, unless a press
-    /// during Play took it from the frame.
+    /// takes focus on entering Play, so the game starts focused, and once
+    /// more when a person chooses another game there. Once Play ends the
+    /// keyboard goes back to what held it before, unless a press during Play
+    /// took it from the frame.
     pub fn focus_play(&mut self, doc: &Document<'_>, focused: Option<Entity>, playing: bool, live: bool) {
+        let chosen = std::mem::take(&mut self.takes_keyboard);
         let Some(frame_el) = doc.get_element_by_id("game-input") else {
             return;
         };
         let frame = frame_el.entity();
         if playing {
             // A frame not yet laid out would lose the keyboard as it took it.
-            if live && self.before_play.is_none() {
-                self.before_play = Some(focused);
+            if live && (chosen || self.before_play.is_none()) {
+                self.before_play.get_or_insert(focused);
                 let _ = frame_el.focus();
             }
         } else if let Some(before) = self.before_play.take()
@@ -236,6 +273,34 @@ impl GameView {
         };
         text(doc, "game-input-class", &class);
     }
+}
+
+/// Publish one tab for each game with a window while Play has several games,
+/// in the order of their plan. Only a tab of a game that runs shows it.
+fn publish_tabs(doc: &Document<'_>, snapshot: &EditorPanelSnapshot, rows: &mut UICollectionRows) {
+    let focused = play_games::focused(snapshot).map(|game| game.name.as_str());
+    let tabs: Vec<_> = snapshot
+        .play_instances
+        .iter()
+        .filter(|game| play_games::several(snapshot) && game.has_window())
+        .map(|game| {
+            let absence = play_games::absence(game);
+            UICollectionRow::new(game.name.as_str())
+                .text("name", &game.name)
+                .text("state", absence)
+                .text(
+                    "class",
+                    if focused == Some(game.name.as_str()) {
+                        "current"
+                    } else {
+                        ""
+                    },
+                )
+                .flag("absent", !absence.is_empty())
+        })
+        .collect();
+    flag(doc, "game-tabs-shown", !tabs.is_empty());
+    rows.publish(doc, "game-tabs", tabs);
 }
 
 /// The CSS shape the pointer takes over the frame for the game's `icon`, or

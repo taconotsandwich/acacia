@@ -11,7 +11,7 @@ use acacia_ui_mount::dom::{Document, UICollectionRows};
 use acacia_ui_mount::engine::show_popover_at;
 
 use crate::{
-    actions,
+    actions, play_games,
     presentation::{flag, text},
     ui_event,
 };
@@ -162,6 +162,10 @@ impl Inspector {
                     || options::component_picker_needs_build(snapshot)),
         };
         let state = format!("State: {}", target.asset_state);
+        // An asset and the settings are the project's, not one game's.
+        let of_a_game = play_games::several(snapshot) && (node || !target.has_selection);
+        let game = play_games::focused(snapshot).filter(|_| of_a_game);
+        let game_label = game.map_or(String::new(), |game| format!("Game: {}", game.name));
         // A published binding rewrites its field: an edited one keeps what was typed.
         let (mut title, mut labels) = (target.name.as_str(), target.asset_labels.as_str());
         match self
@@ -230,6 +234,7 @@ impl Inspector {
             ("inspector-labels", labels),
             ("inspector-path", target.asset_path.as_str()),
             ("inspector-state-text", state.as_str()),
+            ("inspector-game", game_label.as_str()),
             (
                 "inspector-type",
                 if target.data_type.is_empty() {
@@ -251,6 +256,7 @@ impl Inspector {
             ("inspector-has-selection", target.has_selection),
             ("inspector-empty", !target.has_selection),
             ("inspector-asset", cx.asset),
+            ("inspector-game-shown", game.is_some()),
             ("inspector-overrides", overrides),
             ("inspector-has-error", !field_error.is_empty()),
             ("inspector-name-readonly", readonly),

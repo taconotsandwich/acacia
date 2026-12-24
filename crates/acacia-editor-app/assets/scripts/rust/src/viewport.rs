@@ -35,10 +35,9 @@ pub(crate) fn listen_for_game_keys(ctx: &ScriptCtx<'_>, doc: &Document<'_>, elem
 fn prevent_game_key_default(_: &mut EditorShell, event: &mut UIEvent, ctx: &mut ScriptCtx<'_>) {
     // Keep editor navigation from taking focus before the Game View routes
     // the physical key to the game.
-    if ctx
-        .resource::<SessionHandle>()
-        .is_some_and(|session| session.read().snapshot.play_session_state.is_active())
-    {
+    if ctx.resource::<SessionHandle>().is_some_and(|session| {
+        crate::play_games::focused(&session.read().snapshot).is_some_and(|game| game.has_window())
+    }) {
         event.prevent_default();
     }
 }
@@ -81,6 +80,8 @@ pub(crate) struct Viewport {
     hovered: Option<(View, u64, Entity)>,
     cursor: cursor::GameCursor,
     world_keys: std::collections::BTreeSet<String>,
+    /// The index of the game the window's text input is claimed for.
+    composes_for: Option<usize>,
     pub game: game_view::GameView,
     pub tools: declared::DeclaredTools,
 }

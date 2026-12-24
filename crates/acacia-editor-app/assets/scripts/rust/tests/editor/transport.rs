@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 
 #[path = "transport/backend.rs"]
 mod backend;
-pub(super) use backend::Backend;
+pub(super) use backend::{Backend, Stage};
 
 pub(super) fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
     let store = app.world.resource::<UIDocumentStore>();

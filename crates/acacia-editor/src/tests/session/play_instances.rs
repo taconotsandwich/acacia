@@ -9,6 +9,7 @@ use acacia_project::play_plan::InstanceView;
 use acacia_scripting_core::ScriptReloadMode;
 
 use crate::play::frame_handles::SharedTextureMemory;
+use crate::play::frame_ring::FrameRing;
 use crate::play::{
     FrameDescriptor, LiveNodeEdit, NavBakeParams, PlayCursor, PlayError, PlayGamepadValue, PlayLog, PlaySessionState,
     PlayTextInput, PlayViewport, PlayWorldView,
@@ -20,6 +21,8 @@ use super::PlayInstanceStatus;
 
 #[path = "play_instances/console.rs"]
 mod console;
+#[path = "play_instances/focus.rs"]
+mod focus;
 #[path = "play_instances/games.rs"]
 mod games;
 #[path = "play_instances/headless.rs"]
@@ -748,6 +751,30 @@ fn a_paused_game_takes_the_focus() {
 
     assert_eq!(play.session.focused_play_instance(), Some(1));
     assert_eq!(play.states(), [Paused, Paused]);
+}
+
+#[test]
+fn a_paused_game_that_takes_the_focus_draws_a_frame_to_show() {
+    let mut play = Play::running([Game::presenting(), Game::presenting(), Game::default()]);
+    play.session.set_play_viewport(viewport(640, 480)).unwrap();
+    play.calls();
+    play.session.focus_play_instance(1).unwrap();
+    assert!(
+        play.calls_to("set_present").is_empty(),
+        "a running game draws its next frame"
+    );
+
+    play.session.pause_play_mode().unwrap();
+    let ring = |play: &Play| play.session.play_frames().map(FrameRing::generation);
+    play.session.focus_play_instance(0).unwrap();
+    let first = ring(&play);
+    assert_eq!(play.calls_to("set_present"), ["0 set_present 640x480"]);
+
+    play.session.focus_play_instance(2).unwrap();
+    assert!(play.calls_to("set_present").is_empty(), "it shows no frames");
+    play.session.focus_play_instance(0).unwrap();
+    assert_eq!(play.calls_to("set_present"), ["0 set_present 640x480"]);
+    assert!(ring(&play) > first, "the frame comes in a ring of its own");
 }
 
 #[test]

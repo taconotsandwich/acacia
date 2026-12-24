@@ -79,14 +79,14 @@ Package: `acacia-editor`. Zone: tooling.
    the project switches or Play starts or stops. Preview ids are never reused.
 8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play, each `PlayInstance` one
    game and its backend, started from a `GameStart` and told what not to load. Every game pauses,
-   steps, reloads and stops; input and edits of what it loads go to the focused one. A game's
-   `ConsoleEntry` names it. A headless game, as every server is, hears nothing of the Game View and
-   has no picture (`SessionPlayError::GameHasNoPicture`). A server takes no input, and a navmesh
-   bakes in a client beside it. Play ends with an essential game or the last. `play_published_values`
-   holds the newest values a game published until Play ends; they can be secrets, so nothing logs or
-   shows them. Play builds run outside IPC deadlines and include feature-specific images for projects
-   without Rust scripts. Loads a game or editor code (`EditorState::report_failed_load`) reports as
-   failed reach the host's import service through `take_failed_loads`.
+   steps, reloads and stops; input and edits of what it loads go to the focused one. A game that
+   loses the focus lets go of its keys and its composition; nodes the next one holds stay selected.
+   A headless game, as every server is, hears nothing of the Game View and has no picture. A navmesh
+   bakes in a client beside a server. Play ends with an essential game or the last. A game's
+   `ConsoleEntry` names it. `play_published_values` holds the newest values of a game until Play
+   ends; they can be secrets, so nothing logs or shows them. Play builds run outside IPC deadlines,
+   with feature-specific images for projects without Rust scripts. Failed loads of a game or editor
+   code (`EditorState::report_failed_load`) reach the host through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or packed local NuGet
    source) with the source generator and weaver of `acacia_paths::ManagedToolSource`, which only a
    checkout builds, against the engine built for the project's package set (a server's scripts: for

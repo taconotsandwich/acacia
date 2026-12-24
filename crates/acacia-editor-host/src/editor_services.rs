@@ -468,15 +468,9 @@ impl EditorServices {
             return;
         }
         self.set_game_view_focus(false);
-        let position = self.viewport_input.borrow_mut().release_game_input();
-        let Some([x, y]) = position else {
-            return;
-        };
-        let mut session = self.session.borrow_mut();
-        if session.play_session_state().is_active() {
-            let _ = session.send_play_input(&[]);
-            let _ = session.send_play_pointer(x, y, &[]);
-        }
+        self.viewport_input
+            .borrow_mut()
+            .leave_game(&mut self.session.borrow_mut());
     }
     /// The Game View is the play window, so it is focused exactly while it
     /// holds the editor's input.

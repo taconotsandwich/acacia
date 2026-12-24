@@ -60,6 +60,8 @@ expression: value
       "isWorldDirty": false,
       "nodeDiagnostics": [],
       "nodes": [],
+      "playFocus": null,
+      "playInstances": [],
       "projectName": "No Project",
       "projectPath": "",
       "redoLabel": "",

@@ -1,5 +1,7 @@
 use crate::{
     host::values::object,
+    presentation::play::play_session_state_label,
+    session::{PlayAwaitedValue, PlayInstanceStatus},
     state::{
         AssetEntry, ConsoleEntry, EditorDiagnostic, EditorDiagnosticScope, EditorPanelSnapshot, InspectorField, Node,
         console_entries_with_diagnostics,
@@ -81,6 +83,39 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
         ("canRedo", snapshot.can_redo.into()),
         ("undoLabel", snapshot.undo_label.clone().into()),
         ("redoLabel", snapshot.redo_label.clone().into()),
+        (
+            "playInstances",
+            EditorHostValue::List(snapshot.play_instances.iter().map(play_instance_value).collect()),
+        ),
+        (
+            "playFocus",
+            snapshot
+                .play_focus
+                .map_or(EditorHostValue::Null, |index| (index as u64).into()),
+        ),
+    ])
+}
+
+fn play_instance_value(game: &PlayInstanceStatus) -> EditorHostValue {
+    object([
+        ("name", game.name.clone().into()),
+        ("role", game.role.as_str().into()),
+        ("state", play_session_state_label(game.state).into()),
+        ("frame", game.frame.into()),
+        ("view", game.view.as_str().into()),
+        (
+            "waitsFor",
+            EditorHostValue::List(game.waits_for.iter().map(play_awaited_value).collect()),
+        ),
+    ])
+}
+
+/// Names the value a game waits for. The value itself can be a secret and
+/// stays in the session.
+fn play_awaited_value(awaited: &PlayAwaitedValue) -> EditorHostValue {
+    object([
+        ("instance", awaited.instance.clone().into()),
+        ("key", awaited.key.clone().into()),
     ])
 }
 

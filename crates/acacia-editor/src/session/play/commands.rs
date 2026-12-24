@@ -143,14 +143,28 @@ impl EditorSession {
         outcome
     }
 
+    /// Give the running game `name` the focus, as
+    /// [`focus_play_instance`](Self::focus_play_instance) does by its place.
+    pub fn focus_play_game(&mut self, name: &str) -> Result<EditorCommandResult, SessionPlayError> {
+        self.focus_play_instance(self.play.running_game(name)?)?;
+        Ok(project_command(&format!("Focused the game '{name}'.")))
+    }
+
     /// Show the focused game once it is another one than `shown`, the game
-    /// the panels showed. A node selected in that game's world is not in
-    /// this one's.
+    /// the panels showed. What is selected stays so where this game's world
+    /// holds it.
     fn show_focused_game(&mut self, shown: usize) {
-        if self.play.focused_index() != shown {
-            self.workspace.state.forget_running_nodes();
-            self.publish_snapshot();
+        if self.play.focused_index() == shown {
+            return;
         }
+        if self.play_session_state().is_active() && self.workspace.state.targets_node() {
+            let world = self.read_running_nodes();
+            self.workspace.state.keep_selection_in(&world);
+            self.reconcile_presentation_selection();
+        } else {
+            self.workspace.state.forget_running_nodes();
+        }
+        self.publish_snapshot();
     }
 
     pub fn play_snapshot(&self) -> Result<acacia_node::NodeFile, SessionPlayError> {

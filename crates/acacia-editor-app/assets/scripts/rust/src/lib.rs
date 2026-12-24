@@ -54,6 +54,7 @@ mod native_context;
 mod notifications;
 pub mod panels;
 pub mod platform;
+mod play_games;
 mod play_plans;
 pub mod presentation;
 pub mod profiler;
@@ -484,9 +485,9 @@ impl Update for EditorShell {
         if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
             self.viewport.hold_cursor(&session, &mut commands);
         }
-        let game_text = self
-            .viewport
-            .game_text_input(&session, &doc, cx.resource::<Windows>().as_deref());
+        let game_text =
+            self.viewport
+                .game_text_input(&session, &doc, cx.resource::<Windows>().as_deref(), &mut self.follow_up);
         if let Some(mut text) = cx.resource_mut::<GameTextInput>() {
             text.set(game_text);
         }

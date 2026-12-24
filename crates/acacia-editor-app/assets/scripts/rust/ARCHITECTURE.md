@@ -19,6 +19,9 @@ Package: `acacia-editor`. Zone: tooling.
   log, build, profiler, notifications, menus and project panels. The
   hierarchy's role switch dims what a server or a client would not load.
   The Console tells the games of Play apart once there are several.
+- Shows one game of Play in every panel, the one the session has focused. Tabs over the Game View,
+  the Hierarchy's picker (in place of the role switch during Play) and two shortcuts move that
+  focus; the Inspector names the game a node is of.
 - Offers the plans Play can start, and the numbers of a chosen preset, in
   the menu beside Play, hidden while "Client" is all a project offers.
 - Presents the top bar: the project switcher (recent projects, create,
@@ -54,6 +57,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `command_palette` | `CommandPalette` and the `PaletteTarget` it runs |
 | `asset_browser`, `asset_actions`, `asset_drag`, `asset_preview`, `asset_structure` | Asset panels and their actions |
 | `viewport` | Viewport and Game View pointer, keyboard, text input, toolbar and overlays |
+| `play_games` | The running games of Play: which has the focus, which is next to it, and moving there |
 | `menus`, `play_plans`, `native_context`, `shell_keys`, `key_claims`, `extension_keys` | Menus and the project switcher, the menu of Play's plans (`PlanMenu`), context menus and key routing |
 | `panels`, `shell_packages`, `managed_windows`, `ui_designer` | Package panels, managed editor documents, the UI designer canvas |
 | `authoring`, `workflow`, `surfaces`, `thumbnails`, `platform`, `profiler`, `game_text` | The resources shared with the editor app |
@@ -85,35 +89,31 @@ Package: `acacia-editor`. Zone: tooling.
 4. Keys are taken in a fixed order: a menu shortcut, then an open popup,
    then the editor's shortcut scope, then the focused panel. Declared
    chords claim their keys first.
-5. An editor field has the keyboard only while the UI claims the window's
-   text input; a focused Game View may claim it for the game and sends
-   key-produced text with its press. During Play, its key listener cancels
-   editor UI defaults so navigation cannot steal focus from the game.
+5. An editor field has the keyboard only while the UI claims the window's text input; a focused Game
+   View may claim it for the game and sends key-produced text with its press. During Play, its key
+   listener cancels editor UI defaults so navigation cannot steal focus from the game. The two
+   chords that show another game never reach one. Between two games nothing claims the text input for
+   a frame, which ends what a person composes.
 6. A command that changed nothing is not reported as a failure.
 7. No unsafe code: the crate forbids it.
-8. Menu commands wait while the command palette, a dialog, the project
-   creation form or the component picker is open. New Project and the
-   command palette open as unanchored modal `<dialog closedby="any">`
-   popups with styled `::backdrop` so Escape and outside clicks dismiss
-   them through the engine, and a frame whose modal dialog or picker was
-   open at the start of the frame does not forward keys to the editor's
-   shortcut scope.
+8. Menu commands wait while the command palette, a dialog, the project creation form or the
+   component picker is open. New Project and the command palette open as unanchored modal
+   `<dialog closedby="any">` popups with styled `::backdrop` so Escape and outside clicks dismiss
+   them through the engine, and a frame whose modal dialog or picker was open at the start of the
+   frame does not forward keys to the editor's shortcut scope.
 9. A click that closes a menu by clicking away does nothing else, unless
    it lands on a menu bar trigger.
-10. Continuous presentation values — dock and panel geometry, popup sizes,
-    color swatch channels, component-GUI heights, profiler bars and span
-    indents, asset browser/preview geometry, tree depths (`--depth`) and
-    inspector foldout depths (`--foldout-depth`) — are published as numeric
-    bindings or collection fields bound with `acacia-bind-style`; range
-    inputs and task `<progress>` elements bind their numeric values
-    directly with `acacia-bind-value`; finite states and pointer
+10. Continuous presentation values — dock and panel geometry, popup sizes, color swatch channels,
+    component-GUI heights, profiler bars and span indents, asset browser/preview geometry, tree
+    depths (`--depth`) and inspector foldout depths (`--foldout-depth`) — are published as numeric
+    bindings or collection fields bound with `acacia-bind-style`; range inputs and task `<progress>`
+    elements bind their numeric values directly with `acacia-bind-value`; finite states and pointer
     cursors use classes.
 11. `AssetDrag` checks each drag source tile directly against the live
     `Document` and cancels a drag whose source element is gone or hidden.
-12. A canvas of a document editor code presents leaves a switch to another
-    document to the canvas sync, which unmounts the old one and mounts the
-    new one; a new revision of its document replaces it in place, as a hot
-    reload does.
+12. A canvas of a document editor code presents leaves a switch to another document to the canvas
+    sync, which unmounts the old one and mounts the new one; a new revision of its document replaces
+    it in place, as a hot reload does.
 
 ## Dependencies
 

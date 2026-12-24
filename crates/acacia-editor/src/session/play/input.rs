@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::play::{PlayError, PlayGamepadValue, PlayInput, PlayInputMirror, PlayInputQuery, PlayInputState};
+use crate::play::{
+    PlayComposition, PlayError, PlayGamepadValue, PlayInput, PlayInputMirror, PlayInputQuery, PlayInputState,
+};
 use crate::session::EditorSession;
 
 use super::GameViewSetup;
@@ -37,8 +39,9 @@ impl PlayInputView {
     }
 }
 
-/// The keys, buttons and sticks a game holds, as the editor sent them. A key
-/// or button stays down until the editor says otherwise.
+/// The keys, buttons and sticks a game holds, and the text it composes, as the
+/// editor sent them. A key or button stays down, and a composition open,
+/// until the editor says otherwise.
 #[derive(Debug, Default)]
 pub(super) struct HeldInput {
     keys: bool,
@@ -47,6 +50,7 @@ pub(super) struct HeldInput {
     /// The gamepad controls away from their rest, by pad and name, with what
     /// puts each back.
     gamepads: BTreeMap<(u32, String), PlayGamepadValue>,
+    composing: bool,
 }
 
 impl HeldInput {
@@ -67,17 +71,19 @@ impl HeldInput {
                     self.gamepads.insert(control, rest);
                 }
             }
+            PlayInput::Composition(step) => self.composing = *step != PlayComposition::Ended,
             PlayInput::KeyLabels(_)
             | PlayInput::Text(_)
             | PlayInput::Scroll { .. }
             | PlayInput::MouseMotion { .. }
-            | PlayInput::Composition(_)
             | PlayInput::FreeCursor => {}
         }
     }
 
-    /// The input that lets go of everything held.
+    /// The input that ends an open composition and lets go of everything
+    /// held.
     fn releases(&self) -> Vec<PlayInput> {
+        let composition = self.composing.then_some(PlayInput::Composition(PlayComposition::Ended));
         let keys = self.keys.then(|| PlayInput::Keys(Vec::new()));
         let pointer = self.pointer.map(|(x, y)| PlayInput::Pointer {
             x,
@@ -89,7 +95,12 @@ impl HeldInput {
             control: control.clone(),
             value: *rest,
         });
-        keys.into_iter().chain(pointer).chain(gamepads).collect()
+        composition
+            .into_iter()
+            .chain(keys)
+            .chain(pointer)
+            .chain(gamepads)
+            .collect()
     }
 }
 
@@ -185,8 +196,8 @@ impl PlayInstance {
             .map_err(|error| SessionPlayError::SendInputFailed(Box::new(error)))
     }
 
-    /// Let go of every key, button and stick the game holds, and say whether
-    /// one of them did not take it.
+    /// Let go of every key, button and stick the game holds, end the text it
+    /// composes, and say whether the game did not take one of them.
     pub(super) fn release_held_input(&mut self) -> Result<(), SessionPlayError> {
         let mut outcome = Ok(());
         for release in self.held.releases() {
