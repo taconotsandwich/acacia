@@ -1,49 +1,11 @@
-use super::{Compilation, PipelineCache};
-use crate::test_helpers::backend::Fixture;
+use super::PipelineCache;
+use crate::test_helpers::{CompilerBlock, backend::Fixture};
 use crate::{GpuError, api};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, ColorTargetState, ColorWrites, ObjectHandle, ShaderEntryPointId, ShaderHandle,
     ShaderStage, TextureFormat,
 };
-use std::{collections::BTreeMap, sync::Arc, sync::mpsc, time::Duration};
-
-struct CompilerBlock {
-    release: Option<mpsc::Sender<()>>,
-}
-
-impl CompilerBlock {
-    fn new() -> Self {
-        let entry = Arc::new(Compilation::new());
-        let (started, running) = mpsc::channel();
-        let (release, released) = mpsc::channel();
-        entry.enqueue(move || {
-            let _ = started.send(());
-            let _ = released.recv();
-            Ok(())
-        });
-        let blocked = Self { release: Some(release) };
-        running
-            .recv_timeout(Duration::from_secs(30))
-            .expect("compiler blocker must start");
-        blocked
-    }
-
-    fn release(mut self) {
-        self.unblock();
-    }
-
-    fn unblock(&mut self) {
-        if let Some(release) = self.release.take() {
-            let _ = release.send(());
-        }
-    }
-}
-
-impl Drop for CompilerBlock {
-    fn drop(&mut self) {
-        self.unblock();
-    }
-}
+use std::collections::BTreeMap;
 
 fn shader(fixture: &Fixture, index: u32, stage: ShaderStage) -> api::ShaderModule {
     api::ShaderModule::new(

@@ -538,11 +538,13 @@ mod async_pipelines {
             VfxRenderResources::new(&gpu_async, &shaders, settings.hdr_format, settings.depth_format, 1).unwrap();
         let emitter_layout = gpu_emitter_bind_group_layout(&gpu_async).unwrap();
 
+        let compiler = acacia_gpu_test_support::CompilerBlock::new();
         {
             let _rendering = acacia_gpu::PipelineCache::rendering();
             resources.ensure_gpu_pipelines(&gpu_async, &shaders, &emitter_layout);
         }
         assert!(matches!(resources.gpu_pipelines, GpuPipelinesState::Unbuilt));
+        compiler.release();
 
         resources.ensure_gpu_pipelines(&gpu, &shaders, &emitter_layout);
         assert!(matches!(resources.gpu_pipelines, GpuPipelinesState::Built(_)));
@@ -570,12 +572,14 @@ mod async_pipelines {
         let mut world = World::new();
         world.insert_resource(ShaderVariantCache::new(shaders));
 
+        let compiler = acacia_gpu_test_support::CompilerBlock::new();
         let pending = {
             let _rendering = acacia_gpu::PipelineCache::rendering();
             take_gpu_state(&mut world, &gpu_async, true)
         };
         assert!(pending.is_none());
         assert!(world.get_resource::<GpuParticlesUnavailable>().is_none());
+        compiler.release();
 
         let ready = take_gpu_state(&mut world, &gpu, true);
         assert!(ready.is_some());

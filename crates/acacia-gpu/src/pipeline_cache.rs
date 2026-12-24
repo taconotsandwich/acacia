@@ -1,6 +1,6 @@
 mod request;
 mod shader;
-mod worker;
+pub(crate) mod worker;
 pub use request::RenderPipelineRequest;
 use request::{ComputeKey, ComputeRequest, RenderKey, ShaderIdentity};
 use worker::Compilation;

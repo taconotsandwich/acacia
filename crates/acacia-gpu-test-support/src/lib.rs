@@ -7,6 +7,8 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_rhi::DeviceClass;
 
 pub use acacia_gpu::adapter::GpuAdapterPolicyParseError;
+#[cfg(not(target_arch = "wasm32"))]
+pub use acacia_gpu::test_helpers::CompilerBlock;
 pub use acacia_gpu::test_helpers::{
     GPU_TEST_ADAPTER_ENV, GpuFacts, GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure, GpuProbeFailureClass,
     GpuRequirement, GpuRequirementParseError, REQUIRE_GPU_ENV, classify_probe, gpu_requirement,

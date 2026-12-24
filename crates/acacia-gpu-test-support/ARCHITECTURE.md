@@ -11,7 +11,7 @@ Package: `acacia-rendering`. Zone: tooling.
 - Re-exports the probe vocabulary `acacia-gpu` owns in its hidden
   `test_helpers` module (`GpuRequirement`, `GpuProbeFailure`,
   `classify_probe`, `gpu_test_graphics_config`, ...), so the parsers and
-  rules live in one place.
+  rules live in one place, and its `CompilerBlock`.
 - Adds `GpuTestHarness` for crates that probe with their own closure, and
   helpers that resolve a single probe or GPU action.
 - Holds no rendering and no test cases for other crates.
@@ -35,7 +35,8 @@ Package: `acacia-rendering`. Zone: tooling.
    skips, `1` panics, any other value panics while parsing. A successful
    probe always runs.
 2. Test devices wait for pipelines, so results never depend on the
-   background compiler's timing.
+   background compiler's timing. A test of the pending state takes a
+   `CompilerBlock` and a device clone that does not wait.
 3. Every probe prints a `GpuFacts` or `GpuProbeFailure` evidence line to
    stderr, so a skipped test says why.
 4. Each harness's master device is dropped by the process-exit hook of
