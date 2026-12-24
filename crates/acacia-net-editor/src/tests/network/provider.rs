@@ -114,7 +114,8 @@ fn a_game_takes_the_values_its_launch_keys_take_and_says_why_it_refuses_others()
         (LinkField::Loss, "99.5", "0 ms ± 0 ms, 99.5 % loss", "100"),
     ] {
         let server = ListeningServer::new();
-        assert_eq!(server.apply(field, taken), (link.to_owned(), None));
+        let link = format!("Simulates {link}");
+        assert_eq!(server.apply(field, taken), (link.clone(), None));
 
         let (simulated, refusal) = server.apply(field, refused);
 

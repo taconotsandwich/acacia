@@ -73,6 +73,25 @@ html, body {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.net-lines {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.net-line {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+.net-game .net-quiet {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.net-quiet:empty {
+  display: none;
+}
 .net-mark {
   width: 8px;
   color: var(--danger);
@@ -150,13 +169,19 @@ html, body {
   <template name="network-game-row">
     <button id="network-game" class="net-row net-game" acacia-item-key="$key" acacia-bind-class="$item.class" command="--network-game" acacia-focusable="false">
       <label class="net-mark" acacia-bind-text="$item.mark"></label>
-      <label class="net-wide" acacia-bind-text="$item.name"></label>
-      <label class="net-narrow" acacia-bind-text="$item.role"></label>
-      <label class="net-wide" acacia-bind-text="$item.state"></label>
-      <label class="net-number" acacia-bind-text="$item.peers"></label>
-      <label class="net-number" acacia-bind-text="$item.received"></label>
-      <label class="net-number" acacia-bind-text="$item.sent"></label>
-      <label class="net-wide" acacia-bind-text="$item.link"></label>
+      <div class="net-lines">
+        <div class="net-line">
+          <label class="net-wide" acacia-bind-text="$item.name"></label>
+          <label class="net-narrow" acacia-bind-text="$item.role"></label>
+          <label class="net-wide" acacia-bind-text="$item.state"></label>
+        </div>
+        <div class="net-line net-quiet">
+          <label class="net-narrow" acacia-bind-text="$item.peers"></label>
+          <label class="net-wide" acacia-bind-text="$item.received"></label>
+          <label class="net-wide" acacia-bind-text="$item.sent"></label>
+        </div>
+        <label class="net-quiet" acacia-bind-text="$item.link"></label>
+      </div>
     </button>
   </template>
   <template name="network-connection-row">
@@ -190,13 +215,18 @@ html, body {
     <div class="net-list" acacia-bind-hidden="network_games_hidden">
       <div class="net-row net-head">
         <label class="net-mark"></label>
-        <label class="net-wide">Game</label>
-        <label class="net-narrow">Role</label>
-        <label class="net-wide">State</label>
-        <label class="net-number">Peers</label>
-        <label class="net-number">Received</label>
-        <label class="net-number">Sent</label>
-        <label class="net-wide">Simulated link</label>
+        <div class="net-lines">
+          <div class="net-line">
+            <label class="net-wide">Game</label>
+            <label class="net-narrow">Role</label>
+            <label class="net-wide">State</label>
+          </div>
+          <div class="net-line">
+            <label class="net-narrow">Peers</label>
+            <label class="net-wide">Received</label>
+            <label class="net-wide">Sent</label>
+          </div>
+        </div>
       </div>
       <div id="network-games" acacia-items="network-games" acacia-item-template="network-game-row"></div>
     </div>

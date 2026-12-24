@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use acacia_editor_protocol::routes::api;
-use acacia_net::inspection::{NetInspection, NetLinkConditionsSnapshot, NetStatsSnapshot};
+use acacia_net::inspection::{NetInspection, NetStatsSnapshot};
 
 use super::*;
 use crate::network::play::{FakeGame, FakePlay, routes, server_and_client, session};
@@ -226,7 +226,7 @@ fn each_running_game_has_a_row() {
                 peers: "1".to_owned(),
                 received: "-".to_owned(),
                 sent: "-".to_owned(),
-                link: "not simulated".to_owned(),
+                link: String::new(),
                 chosen: true,
                 trouble: false,
             },
@@ -237,7 +237,7 @@ fn each_running_game_has_a_row() {
                 peers: "0".to_owned(),
                 received: "-".to_owned(),
                 sent: "-".to_owned(),
-                link: "50 ms ± 20 ms, 2 % loss".to_owned(),
+                link: "Simulates 50 ms ± 20 ms, 2 % loss".to_owned(),
                 chosen: false,
                 trouble: true,
             },
@@ -290,7 +290,7 @@ fn a_game_without_a_session_says_why() {
                 peers: "-".to_owned(),
                 received: "-".to_owned(),
                 sent: "-".to_owned(),
-                link: "-".to_owned(),
+                link: String::new(),
                 chosen: true,
                 trouble: false,
             }]
@@ -486,10 +486,10 @@ fn a_change_goes_to_the_chosen_game() {
     );
     assert_eq!(
         fixture.row("client").link,
-        "40 ms ± 0 ms, 2.5 % loss",
+        "Simulates 40 ms ± 0 ms, 2.5 % loss",
         "without another capture"
     );
-    assert_eq!(fixture.row("server").link, "not simulated");
+    assert_eq!(fixture.row("server").link, "");
 }
 
 #[test]

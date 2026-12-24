@@ -3,7 +3,8 @@
 use std::time::Instant;
 
 use acacia_net::inspection::{
-    NetConnectionSnapshot, NetSessionRoleSnapshot, NetSessionStateSnapshot, NetTransportKindSnapshot,
+    NetConnectionSnapshot, NetLinkConditionsSnapshot, NetSessionRoleSnapshot, NetSessionStateSnapshot,
+    NetTransportKindSnapshot,
 };
 
 use super::counters::{Counter, counted};
@@ -55,6 +56,7 @@ pub(super) struct GameRow {
     pub(super) peers: String,
     pub(super) received: String,
     pub(super) sent: String,
+    /// What the game simulates, empty for nothing.
     pub(super) link: String,
     pub(super) chosen: bool,
     pub(super) trouble: bool,
@@ -297,7 +299,7 @@ impl Game {
             peers: NOTHING.to_owned(),
             received: NOTHING.to_owned(),
             sent: NOTHING.to_owned(),
-            link: NOTHING.to_owned(),
+            link: String::new(),
             chosen,
             trouble: false,
         };
@@ -306,7 +308,9 @@ impl Game {
                 row.role = role(inspection.session_role);
                 row.state = state(inspection.session_state).to_owned();
                 row.peers = inspection.connected_peers.to_string();
-                row.link = describe(&inspection.link_conditions);
+                if inspection.link_conditions != NetLinkConditionsSnapshot::default() {
+                    row.link = format!("Simulates {}", describe(&inspection.link_conditions));
+                }
                 row.trouble = counted(inspection).iter().any(|counter| counter.trouble);
             }
             Err(missing) => row.state = missing,
