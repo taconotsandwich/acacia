@@ -135,6 +135,9 @@ pub(super) fn check_tasks(catalog: &BehaviorTaskCatalog, graph: &GraphDocument, 
             format!("cannot read {}: {reason}", path.display()),
         ));
     }
+    for problem in catalog.problems() {
+        out.push(GraphDiagnostic::error("behavior.task_catalog_problem", problem.clone()));
+    }
     for node in &graph.nodes {
         let Some(id) = node.kind.key.as_str().strip_prefix(Keys::TASK_KIND_PREFIX) else {
             continue;

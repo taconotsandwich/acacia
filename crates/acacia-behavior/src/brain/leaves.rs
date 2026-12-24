@@ -6,8 +6,8 @@ use std::fmt;
 use acacia_script_host::ctx::ScriptCtx;
 
 use super::AgentBrain;
-use super::error::BehaviorTaskTypeError;
 use super::task::BehaviorTaskRegistry;
+use crate::typed_task::BehaviorTaskTypeError;
 use crate::{LayerStatus, LeafKind};
 
 /// The state a brain's leaves work on, and the leaves themselves.

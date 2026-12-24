@@ -3,9 +3,8 @@
 //! fields a task type declares, and the reader its decode function asks.
 
 use acacia_core::{Asset, AssetId, AssetRef};
-use acacia_script_host::ctx::{Assets, ScriptCtx};
 
-use super::error::{BehaviorBindingProblem, BehaviorBindingProblemKind};
+use super::{AssetTypeLookup, BehaviorBindingProblem, BehaviorBindingProblemKind};
 
 /// The kind of a configuration field, by the managed `BehaviorTaskFieldKind` name.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -47,13 +46,13 @@ impl ConfigValue {
 
 /// A node's configuration: its fields in strictly ascending byte order.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct TaskConfig {
+pub(crate) struct TaskConfig {
     values: Vec<(String, ConfigValue)>,
 }
 
 impl TaskConfig {
     /// The configuration `bytes` encode, or `None` when they break the format.
-    pub(super) fn decode(bytes: &[u8]) -> Option<Self> {
+    pub(crate) fn decode(bytes: &[u8]) -> Option<Self> {
         let mut reader = Bytes(bytes);
         let count = reader.u32()?;
         if count as usize > bytes.len() {
@@ -199,7 +198,7 @@ impl BehaviorTaskField {
         )
     }
 
-    pub(super) fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
@@ -208,7 +207,7 @@ impl BehaviorTaskField {
         &self,
         leaf: &str,
         config: &TaskConfig,
-        cx: &ScriptCtx<'_>,
+        asset_type: AssetTypeLookup<'_>,
         problems: &mut Vec<BehaviorBindingProblem>,
     ) {
         let problem = |kind, detail: String| {
@@ -240,7 +239,7 @@ impl BehaviorTaskField {
                 }
             }
             ConfigValue::AssetRef(asset) => {
-                let reason = match Assets::get_catalog_type(cx, *asset) {
+                let reason = match asset_type(*asset) {
                     Ok(type_name) if type_name == self.asset_type => return,
                     Ok(_) => String::from("."),
                     Err(error) => format!(": {error}"),
@@ -255,6 +254,55 @@ impl BehaviorTaskField {
     }
 }
 
+/// A field in the terms of the task manifest, which the editor's catalog
+/// reads engine task types through as it reads the managed ones.
+#[cfg(feature = "graph-authoring")]
+impl BehaviorTaskField {
+    /// The kind, by the manifest's name for it.
+    pub(crate) fn manifest_kind(&self) -> &'static str {
+        match self.kind {
+            FieldKind::Bool => "bool",
+            FieldKind::Int => "int",
+            FieldKind::Float => "float",
+            FieldKind::String => "string",
+            FieldKind::Choice => "choice",
+            FieldKind::AssetRef => "assetRef",
+            FieldKind::Identifier => "identifier",
+        }
+    }
+
+    /// The value a new node starts with, as manifest JSON. A required field
+    /// has none: a node must set it.
+    pub(crate) fn manifest_default(&self) -> Option<serde_json::Value> {
+        if self.required {
+            return None;
+        }
+        Some(match self.default.as_ref()? {
+            ConfigValue::Bool(value) => (*value).into(),
+            ConfigValue::Int(value) => (*value).into(),
+            // The shortest decimal that reads back as the `f32`, so a default
+            // of 0.1 starts as 0.1 rather than its widened bits.
+            ConfigValue::Float(value) => value.to_string().parse::<f64>().ok()?.into(),
+            ConfigValue::String(text) | ConfigValue::Choice(text) => text.clone().into(),
+            ConfigValue::AssetRef(_) => return None,
+            ConfigValue::Identifier(value) => (*value).into(),
+        })
+    }
+
+    pub(crate) fn required(&self) -> bool {
+        self.required
+    }
+
+    pub(crate) fn members(&self) -> &[String] {
+        &self.members
+    }
+
+    /// The catalog type an asset field references; `None` for other kinds.
+    pub(crate) fn asset_type(&self) -> Option<&'static str> {
+        (self.kind == FieldKind::AssetRef).then_some(self.asset_type)
+    }
+}
+
 /// The configuration of the node a task type binds to, for the type's decode
 /// function. The binding checked every value against the type's fields first,
 /// so a read names a declared field and gets its kind.
@@ -264,7 +312,7 @@ pub struct BehaviorTaskConfigReader<'a> {
 }
 
 impl<'a> BehaviorTaskConfigReader<'a> {
-    pub(super) fn new(config: &'a TaskConfig, fields: &'a [BehaviorTaskField]) -> Self {
+    pub(crate) fn new(config: &'a TaskConfig, fields: &'a [BehaviorTaskField]) -> Self {
         Self { config, fields }
     }
 

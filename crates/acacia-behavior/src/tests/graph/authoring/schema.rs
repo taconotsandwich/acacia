@@ -254,6 +254,23 @@ fn absent_and_broken_manifests_name_their_reason_on_the_node() {
 }
 
 #[test]
+fn a_task_the_catalog_left_out_is_reported_on_the_document() {
+    let (author, _) = typed_graph();
+    let engine_row = r#"{"leaves":[],"tasks":[{"id":"acacia.test.play","fullName":"Acacia.Play",
+        "name":"Play","category":null,"tooltip":null,"fields":[]}]}"#;
+    let catalog = load_current_manifest(engine_row).with_native_tasks(&[]);
+
+    let diagnostics = validate(catalog, &author.document);
+
+    let problem = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "behavior.task_catalog_problem")
+        .expect("the left-out row is reported");
+    assert_eq!(problem.severity, DiagnosticSeverity::Error);
+    assert!(problem.message.contains("'acacia.test.play'"), "{}", problem.message);
+}
+
+#[test]
 fn a_known_task_passes_and_stale_values_are_reported_on_their_property() {
     let (mut author, task) = typed_graph();
     let clean = validate(load_current_manifest(MANIFEST), &author.document);

@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use acacia_core::AssetRef;
 
+use crate::typed_task::{BehaviorBindingProblem, BehaviorTaskTypeError};
 use crate::{BehaviorGraph, VmError};
 
 /// Why a graph cannot bind to a brain: a leaf the graph calls is missing, or a
@@ -59,57 +60,6 @@ impl BehaviorContractError {
             details.join(" ")
         )
     }
-}
-
-/// Why one leaf of a graph cannot bind.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum BehaviorBindingProblemKind {
-    /// A condition, task or action the graph names is not bound by the brain.
-    MissingLeaf,
-    /// A typed task node names a task type the brain did not register.
-    MissingTaskType,
-    /// A required configuration field has no value.
-    MissingRequiredValue,
-    /// A configuration value does not have the field's kind, or names no member of its choice.
-    IncompatibleValue,
-    /// A configuration value names a field the task type does not declare.
-    UnknownField,
-    /// A configuration value references an asset that does not resolve to the field's type.
-    UnresolvedAsset,
-}
-
-/// One reason a graph cannot bind, reported before the graph runs.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct BehaviorBindingProblem {
-    pub(crate) kind: BehaviorBindingProblemKind,
-    /// The leaf the graph requires.
-    pub(crate) leaf: String,
-    /// The configuration field at fault, or `None` for the leaf itself.
-    pub(crate) field: Option<String>,
-    pub(crate) message: String,
-}
-
-impl BehaviorBindingProblem {
-    pub(super) fn new(kind: BehaviorBindingProblemKind, leaf: &str, field: Option<&str>, message: String) -> Self {
-        Self {
-            kind,
-            leaf: leaf.to_string(),
-            field: field.map(str::to_string),
-            message,
-        }
-    }
-}
-
-/// Why a task type cannot be declared or registered.
-#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
-#[non_exhaustive]
-pub enum BehaviorTaskTypeError {
-    #[error("'{0}' is not a valid task type identifier")]
-    InvalidId(String),
-    #[error("task type '{task}' declares field '{field}' twice")]
-    DuplicateField { task: String, field: String },
-    #[error("task type '{0}' is already registered")]
-    DuplicateTaskType(String),
 }
 
 /// Why a brain could not carry out an operation.

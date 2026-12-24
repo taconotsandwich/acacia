@@ -5,6 +5,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 
+#[cfg(test)]
+#[path = "tests/blackboard.rs"]
+mod tests;
+
 /// The name and type of one [`Blackboard`] entry. Declare each key once, as a
 /// `const`, so every leaf that reads or writes the entry agrees on both.
 pub struct BlackboardKey<T> {

@@ -9,10 +9,12 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_script_host::ctx::ScriptCtx;
 
-use super::blackboard::Blackboard;
-use super::config::{BehaviorTaskConfigReader, BehaviorTaskField, TaskConfig};
-use super::error::{BehaviorBindingProblem, BehaviorBindingProblemKind, BehaviorTaskTypeError};
 use super::events::FeedbackKind;
+use crate::blackboard::Blackboard;
+use crate::typed_task::{
+    AssetTypeLookup, BehaviorBindingProblem, BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError,
+    TaskConfig, check_config, check_declaration,
+};
 use crate::{ExecutionId, ExitCause, LayerStatus};
 
 /// A reusable leaf any graph can place as a typed task node. Each activation
@@ -151,17 +153,7 @@ impl BehaviorTaskType {
     }
 
     fn declare(id: &str, fields: &[BehaviorTaskField], bind: Bind) -> Result<Self, BehaviorTaskTypeError> {
-        if !is_valid_id(id) {
-            return Err(BehaviorTaskTypeError::InvalidId(id.to_string()));
-        }
-        for (index, field) in fields.iter().enumerate() {
-            if fields[..index].iter().any(|other| other.name() == field.name()) {
-                return Err(BehaviorTaskTypeError::DuplicateField {
-                    task: id.to_string(),
-                    field: field.name().to_string(),
-                });
-            }
-        }
+        check_declaration(id, fields)?;
         Ok(Self {
             id: id.to_string(),
             fields: fields.to_vec(),
@@ -174,25 +166,11 @@ impl BehaviorTaskType {
     pub(super) fn bind(
         &self,
         config: &TaskConfig,
-        cx: &ScriptCtx<'_>,
+        asset_type: AssetTypeLookup<'_>,
         problems: &mut Vec<BehaviorBindingProblem>,
     ) -> Option<TaskFactory> {
-        let before = problems.len();
-        for name in config.names() {
-            if !self.fields.iter().any(|field| field.name() == name) {
-                let message = format!("Task type '{}' has no field '{name}'.", self.id);
-                problems.push(BehaviorBindingProblem::new(
-                    BehaviorBindingProblemKind::UnknownField,
-                    &self.id,
-                    Some(name),
-                    message,
-                ));
-            }
-        }
-        for field in &self.fields {
-            field.validate(&self.id, config, cx, problems);
-        }
-        (problems.len() == before).then(|| (self.bind)(&BehaviorTaskConfigReader::new(config, &self.fields)))
+        check_config(&self.id, &self.fields, config, asset_type, problems)
+            .then(|| (self.bind)(&BehaviorTaskConfigReader::new(config, &self.fields)))
     }
 }
 
@@ -225,61 +203,5 @@ impl BehaviorTaskRegistry {
 
     pub(super) fn get(&self, id: &str) -> Option<&BehaviorTaskType> {
         self.types.get(id)
-    }
-}
-
-/// The identifier rule the managed task registry applies: ASCII letters,
-/// digits, `_`, `.` and `-`, not starting with `.` or `-`.
-fn is_valid_id(id: &str) -> bool {
-    !id.is_empty()
-        && !id.starts_with(['.', '-'])
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-'))
-}
-
-/// The live task instances of one execution, keyed by activation. The VM never
-/// reuses an id, so an id not seen before is a new activation.
-#[derive(Default)]
-pub(super) struct TaskActivations {
-    active: Vec<(ExecutionId, Box<dyn BehaviorTask>)>,
-}
-
-impl TaskActivations {
-    /// Ticks the activation, creating and entering it first when it is new.
-    pub(super) fn tick(&mut self, factory: &TaskFactory, context: &mut BehaviorTaskContext<'_, '_>) -> LayerStatus {
-        let index = match self.index_of(context.execution) {
-            Some(index) => index,
-            None => {
-                // Live before `enter` runs, so an `enter` that panics is still followed by its exit.
-                self.active.push((context.execution, factory()));
-                let index = self.active.len() - 1;
-                self.active[index].1.enter(context);
-                index
-            }
-        };
-        self.active[index].1.tick(context)
-    }
-
-    pub(super) fn exit(&mut self, context: &mut BehaviorTaskContext<'_, '_>, cause: ExitCause) {
-        if let Some(index) = self.index_of(context.execution) {
-            let (_, mut task) = self.active.remove(index);
-            task.exit(context, cause);
-        }
-    }
-
-    pub(super) fn feedback(&mut self, context: &mut BehaviorTaskContext<'_, '_>, kind: FeedbackKind, value: u64) {
-        if let Some(index) = self.index_of(context.execution) {
-            self.active[index].1.feedback(context, kind, value);
-        }
-    }
-
-    /// Takes the latest live activation, to end what no exit from the VM will report.
-    pub(super) fn pop(&mut self) -> Option<(ExecutionId, Box<dyn BehaviorTask>)> {
-        self.active.pop()
-    }
-
-    fn index_of(&self, execution: ExecutionId) -> Option<usize> {
-        self.active.iter().position(|(id, _)| *id == execution)
     }
 }

@@ -1,11 +1,12 @@
-use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, BehaviorVm};
+use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, BehaviorVm, ExitCause};
 use acacia_core::ComponentTypeId;
 use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use super::access::{invalid_handle, owner, validate_live_owner, with_bound_world_mut};
+use super::access::{invalid_handle, owner, runtime_set, validate_live_owner, with_bound_world_mut};
 use super::input::parse_graph;
+use super::tasks::{bind_tasks, task_world};
 
 /// # Safety
 ///
@@ -36,9 +37,10 @@ pub unsafe extern "C" fn acacia_behavior_create(
             Err(status) => return status,
         };
         let owner = owner(entity, script_type_id, attachment_identity);
-        let instance = BehaviorInstance::new(owner, BehaviorVm::new(graph));
         let result = with_bound_world_mut(|world| {
             validate_live_owner(world, owner)?;
+            let tasks = bind_tasks(world, &graph)?;
+            let instance = BehaviorInstance::new(owner, BehaviorVm::new(graph)).with_tasks(tasks);
             if let Some(set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) {
                 return Ok(set.insert(instance));
             }
@@ -79,7 +81,8 @@ pub extern "C" fn acacia_behavior_destroy(
             validate_live_owner(world, owner)?;
             let id = BehaviorInstanceId::from_bits(handle);
             let remove_component = {
-                let Some(set) = world.get_component_mut::<BehaviorRuntimeSet>(owner.entity) else {
+                let mut row = runtime_set(world, owner.entity);
+                let Some(set) = row.as_mut().and_then(|row| row.typed_mut::<BehaviorRuntimeSet>()) else {
                     return Err(invalid_handle("behavior instance handle is stale"));
                 };
                 let Some(instance) = set.get(id) else {
@@ -88,9 +91,10 @@ pub extern "C" fn acacia_behavior_destroy(
                 if instance.owner() != owner {
                     return Err(invalid_handle("behavior instance owner does not match"));
                 }
-                if set.remove(id).is_none() {
+                let Some(mut instance) = set.remove(id) else {
                     return Err(invalid_handle("behavior instance handle is stale"));
-                }
+                };
+                instance.end_tasks(&task_world(world), ExitCause::Cancelled);
                 set.is_empty()
             };
             if remove_component {

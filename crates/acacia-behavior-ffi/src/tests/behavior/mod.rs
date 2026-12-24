@@ -1,6 +1,7 @@
 mod clock;
 mod detach;
 mod lifecycle;
+mod native;
 
 use crate::ffi_types::FfiBehaviorState;
 use crate::ffi_types::FfiBehaviorYield;

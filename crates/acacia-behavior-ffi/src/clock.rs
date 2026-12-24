@@ -52,9 +52,14 @@ pub extern "C" fn acacia_behavior_step(
             Ok(clock) => clock,
             Err(status) => return status,
         };
-        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-            vm.begin_step(clock, step, delta_time)
-        })
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            |instance| instance.vm_mut().begin_step(clock, step, delta_time),
+        )
     })
 }
 
@@ -77,8 +82,10 @@ pub extern "C" fn acacia_behavior_configure_clock(
         };
         let owner = owner(entity, script_type_id, attachment_identity);
         let tick_phase = owner.tick_phase(tick_interval);
-        match with_instance_mut(owner, handle, |vm| {
-            vm.configure_clock(clock, tick_interval, tick_phase, pause_policy)
+        match with_instance_mut(owner, handle, |instance, _| {
+            instance
+                .vm_mut()
+                .configure_clock(clock, tick_interval, tick_phase, pause_policy)
                 .map_err(map_vm_error)
         }) {
             Ok(()) => StatusCode::Ok,
@@ -106,8 +113,11 @@ pub extern "C" fn acacia_behavior_post_feedback(
             return report("out_result", ArgError::Null { len: None });
         }
         let owner = owner(entity, script_type_id, attachment_identity);
-        let posted = with_instance_mut(owner, handle, |vm| {
-            Ok(vm.post_feedback(ExecutionId::from_bits(execution), BehaviorOutcome { kind, value }))
+        let posted = with_instance_mut(owner, handle, |instance, _| {
+            let outcome = BehaviorOutcome { kind, value };
+            Ok(instance
+                .vm_mut()
+                .post_feedback(ExecutionId::from_bits(execution), outcome))
         });
         match posted {
             Ok(posted) => {

@@ -20,16 +20,14 @@ inspection = [
     "acacia-binary/typed-payload-encoding",
     "dep:acacia-inspection",
     "dep:serde",
-    "dep:uuid",
 ]
-# `AgentBrain` and its leaves, tasks, blackboard and events for Rust scripts,
+# `AgentBrain` and its leaves, tasks and events for Rust scripts,
 # which drive the VM directly through the script host's lifecycle callbacks.
 native-scripts = [
     "dep:acacia-binary",
     "dep:acacia-script-host",
     "dep:acacia-tree",
     "dep:base64",
-    "dep:uuid",
 ]
 
 [dependencies]
@@ -45,7 +43,7 @@ base64 = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
-uuid = { workspace = true, optional = true }
+uuid.workspace = true
 
 [dev-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
