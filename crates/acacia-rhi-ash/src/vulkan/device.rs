@@ -13,7 +13,7 @@ use super::{
     adapter::project_adapter_info,
     allocation::{DeviceAllocator, MemoryStatistics},
     barriers::BarrierStateStore,
-    bindings::{NativeBindGroup, NativeBindGroupLayout},
+    bindings::{DescriptorAllocator, NativeBindGroup, NativeBindGroupLayout},
     device_setup::{EnabledFeatures, device_extensions, enabled_features, select_queue_family},
     features::{dynamic_rendering_available, separate_depth_stencil_layouts_available},
     instance::{VulkanError, VulkanInstance},
@@ -50,6 +50,7 @@ pub(crate) struct VulkanDevice {
     pub(super) query_sets: Mutex<Table<Arc<NativeQuerySet>>>,
     pub(super) staging: StagingPool,
     pub(super) command_pools: CommandPoolRing,
+    pub(super) descriptor_pools: Arc<DescriptorAllocator>,
     adapter: AdapterInfo,
     enabled_features: GraphicsFeatures,
     timestamp_valid_bits: u32,
@@ -322,6 +323,7 @@ impl VulkanDevice {
             query_sets: Mutex::new(Table::new(ObjectKind::QuerySet, 10)),
             staging: StagingPool::default(),
             command_pools: CommandPoolRing::default(),
+            descriptor_pools: Arc::new(DescriptorAllocator::default()),
             adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
             timestamp_valid_bits: queue_properties[queue_family_index as usize].timestamp_valid_bits,
@@ -509,6 +511,7 @@ impl Drop for VulkanDevice {
         }
         self.retire_all_submissions();
         self.command_pools.clear();
+        self.descriptor_pools.shutdown(&self.owner);
     }
 }
 

@@ -30,7 +30,7 @@ Package: none. Zone: runtime.
 | `vulkan::allocation`, `memory`, `resources`, `image`, `mappings` | `DeviceAllocator` over `gpu-allocator`, allocations placed by `MemoryIntent`, buffers, textures, views and samplers, RHI-to-Vulkan enum mappings |
 | `vulkan::staging`, `direct_writes`, `readback`, `transfer`, `transfer_layout` | The staging pool, host writes applied in place, buffer readback, copy recording and buffer-image layouts |
 | `vulkan::shaders`, `shader_reflection`, `shader_interfaces` | Module creation and the checks before it; the reflection baked into the ABI (`bake_ash_shader_reflection` with `authoring`) |
-| `vulkan::bindings`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Descriptor sets, pipeline layouts, compute and graphics pipelines and their validation against the reflection |
+| `vulkan::bindings`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Shared per-frame descriptor pools, pipeline layouts, compute and graphics pipelines and reflection validation |
 | `vulkan::pipeline_cache`, `pipeline_feedback` | The on-disk Vulkan pipeline cache; creation-feedback rows for `ACACIA_PIPELINE_PROFILE` |
 | `vulkan::barriers` | Lowers an `AccessPlan` to barrier batches over tracked buffer ranges and image subresource layouts; presentation and shared-image ownership transfers |
 | `vulkan::recording`, `render`, `render_attachments`, `pass_state`, `queries`, `resolver` | Records one submission's transfer, compute and dynamic-rendering commands; query pools; the `ValidationResolver` over the device tables |
