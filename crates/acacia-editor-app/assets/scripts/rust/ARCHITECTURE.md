@@ -118,10 +118,10 @@ Package: `acacia-editor`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-host`, `acacia-editor`, `acacia-editor-protocol`,
-  `acacia-editor-theme`, `acacia-editor-shaders`, `acacia-script-rs`,
-  `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-api`,
-  `acacia-ui-controls`, `acacia-window`, `acacia-app`, `acacia-curve`,
-  `acacia-profiler`, `linkme`, `thiserror`.
+  `acacia-editor-theme`, `acacia-script-rs`, `acacia-ui-mount`,
+  `acacia-ui-style`, `acacia-ui-api`, `acacia-ui-controls`,
+  `acacia-window`, `acacia-app`, `acacia-profiler`, `linkme`,
+  `thiserror`.
 - Dependents: `acacia-editor-app`, the package editor crates that add
   shell panels (`acacia-graph-editor`, `acacia-ui-editor`,
   `acacia-timeline-editor`, `acacia-animation3d-editor`,
@@ -129,22 +129,15 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `tests/integration.rs` with `tests/editor/`: the shell driven through a test host, panel by panel.
 - `src/tests/play_presets.rs`: a preset's numbers, in the library's tests because a registered
-  preset shows in every test of its process.
-- The editor driver these tests share routes menu shortcuts with Control as the primary modifier on
-  every host; `tests/macos_menu_bar.rs` routes Cmd+K as the macOS menu bar does and checks the
-  palette dialog's open state. Only `ui-mac.editor-menu-bar` runs it.
-- `examples/editor_perf/`: the editor-perf harness; its checks in
-  `examples/editor_perf/tests.rs` run as the `editor_perf` test. Orbit
-  starts and releases a viewport drag while the settled UI counters stay at zero.
-- Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`,
-  `breadth.acacia-editor-ui.integration`, `fast.editor-ui-tests`,
-  `ui-mac.editor-menu-bar`, `gpu.editor-perf`,
-  `formal.reachability.benchmark-workloads`.
+  preset shows in every test of its process. It includes the editor driver of `acacia-editor-app`
+  (`crates/acacia-editor-app/src/tests/editor_driver.rs`) by path.
+- The shell driven panel by panel in the editor, the editor-perf harness and the UI spikes are
+  tests and examples of `acacia-editor-app` (`crates/acacia-editor-app/tests/editor_ui/`), which
+  depends on this crate.
+- Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`, `fast.editor-ui-tests`.
 
 ## Entry points
 
 - `acacia_editor_ui::EditorShell`, named in the editor world's node
   scripts.
-- The `editor-perf` and `ui-spikes` examples.

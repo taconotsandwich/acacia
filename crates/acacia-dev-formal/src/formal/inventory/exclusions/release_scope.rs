@@ -107,18 +107,18 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-boot-linkcheck library `acacia_boot_linkcheck` unit tests are excluded from correctness evidence because the library has none; the no-std tier's bare_link and desktop_probe integration tests and the linux tier's qemu_boot tests build and run its firmware artifacts.",
     },
     ExclusionRow {
+        package: "acacia-editor-app",
+        target: "editor-perf",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-editor-app example `editor-perf` is excluded from libtest correctness evidence because the benchmark registry owns its frame and phase measurements; gpu.editor-perf executes untimed scenario and report correctness through the shared `editor_perf` test target, while Cargo test does not execute this example main.",
+    },
+    ExclusionRow {
         package: "acacia-editor-cli",
         target: "acacia-editor-routes",
         target_kind: "bin",
         target_class: "binary",
         rationale: "acacia-editor-cli binary `acacia-editor-routes` is excluded from libtest correctness evidence because it only writes or, with --check, compares dotnet/Acacia/Editor/RouteIds.g.cs; Cargo test does not execute this bin's main.",
-    },
-    ExclusionRow {
-        package: "acacia-editor-ui",
-        target: "editor-perf",
-        target_kind: "example",
-        target_class: "example",
-        rationale: "acacia-editor-ui example `editor-perf` is excluded from libtest correctness evidence because the benchmark registry owns its frame and phase measurements; gpu.editor-perf executes untimed scenario and report correctness through the shared `editor_perf` test target, while Cargo test does not execute this example main.",
     },
     ExclusionRow {
         package: "acacia-net",

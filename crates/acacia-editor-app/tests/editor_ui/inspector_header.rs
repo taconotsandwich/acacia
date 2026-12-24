@@ -20,7 +20,7 @@ pub(super) fn header_session(root: &std::path::Path) -> acacia_editor::session::
     use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     acacia_editor::session::EditorSession::create_project(root, None).unwrap();
     std::fs::create_dir_all(root.join("assets/icons")).unwrap();
-    std::fs::write(root.join(ICON), include_bytes!("../../../../ui/icons/flag.png")).unwrap();
+    std::fs::write(root.join(ICON), include_bytes!("../../assets/ui/icons/flag.png")).unwrap();
     let (_, mut session) = acacia_editor_host::project_init::open_project(root).unwrap();
     let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Health").unwrap(),

@@ -172,7 +172,7 @@ fn write_rust_plugin(project: &std::path::Path, plugin: &WindowPlugin<'_>) {
     acacia_project::cargo_workspace::write_default(project, &["editor"]).unwrap();
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
-        .nth(4)
+        .nth(1)
         .unwrap();
     let mut manifest = String::from(
         "[package]\nname = \"rust-window-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\n",

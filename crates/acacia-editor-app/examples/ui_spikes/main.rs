@@ -20,7 +20,7 @@
 use crate::support;
 #[cfg(not(test))]
 #[allow(dead_code)]
-#[path = "../../../../../src/tests/editor_driver.rs"]
+#[path = "../../src/tests/editor_driver.rs"]
 mod support;
 
 #[cfg_attr(test, allow(dead_code))]

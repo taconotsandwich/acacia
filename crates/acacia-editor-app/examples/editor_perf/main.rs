@@ -9,7 +9,7 @@ mod measure;
 mod report;
 mod rig;
 mod scenarios;
-#[path = "../../../../../src/tests/editor_driver.rs"]
+#[path = "../../src/tests/editor_driver.rs"]
 #[allow(dead_code)]
 mod support;
 

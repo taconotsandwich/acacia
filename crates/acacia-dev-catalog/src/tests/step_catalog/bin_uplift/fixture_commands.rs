@@ -230,10 +230,11 @@ fn ui_breadth_waits_for_the_worker_and_managed_editor_its_tests_read() {
     use crate::step_catalog::EnvValue;
 
     let steps = live_catalog_steps();
-    for ui in steps
-        .iter()
-        .filter(|step| step.id == "breadth.acacia-editor-ui" || step.id.starts_with("breadth.acacia-editor-ui."))
-    {
+    for ui in steps.iter().filter(|step| {
+        step.id == "breadth.acacia-editor-ui"
+            || step.id.starts_with("breadth.acacia-editor-ui.")
+            || step.id == "breadth.acacia-editor-app.editor-ui"
+    }) {
         for producer in ["import.fixture-worker", "editor.managed-declarations"] {
             assert!(ui.dependencies.iter().any(|id| id == producer));
         }

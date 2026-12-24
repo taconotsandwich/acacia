@@ -8,7 +8,7 @@ mod report;
 mod rig;
 #[allow(dead_code)]
 mod scenarios;
-#[path = "../../../../../src/tests/editor_driver.rs"]
+#[path = "../../src/tests/editor_driver.rs"]
 #[allow(dead_code)]
 mod support;
 
