@@ -29,10 +29,11 @@ pub enum GraphicsError {
     InvalidBrightness { brightness: f32 },
 }
 
-/// The graphics options every camera of the frame draws with. A render
+/// The graphics options the cameras of the frame draw with. A render
 /// scale or sample count left `None` is the one the render pipeline
 /// settings and the quality level the cameras draw at give; one that is set
 /// replaces it, at every quality level, from the start of the next frame.
+/// None of them reaches the whole output: each setter says what it leaves.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Graphics {
     render_scale: Option<f32>,
@@ -59,9 +60,12 @@ impl Graphics {
         self.render_scale
     }
 
-    /// Draw the cameras at `render_scale` times their outputs' size, or at
-    /// the scale the render pipeline settings choose for `None`. Refuses a
-    /// scale that is not finite or not above zero.
+    /// Draw the cameras' viewport-sized targets at `render_scale` times
+    /// their outputs' size, or at the scale the render pipeline settings
+    /// choose for `None`; a renderer's composite brings them to the output's
+    /// size. Targets sized to the output, the output among them, keep its
+    /// size, and scene captures draw at `1`.
+    /// Refuses a scale that is not finite or not above zero.
     pub fn set_render_scale(&mut self, render_scale: Option<f32>) -> Result<(), GraphicsError> {
         let render_scale = check_set_render_scale(self, render_scale)?;
         apply_set_render_scale(self, render_scale);
@@ -75,21 +79,29 @@ impl Graphics {
     }
 
     /// Draw the cameras with `msaa_sample_count` samples a pixel, or with
-    /// the count the render pipeline settings choose for `None`.
+    /// the count the render pipeline settings choose for `None`. Only the
+    /// targets a pass draws together with the graph's depth take the
+    /// samples: passes without depth, such as a 2D renderer's sprites and
+    /// the screen overlay UI, draw single-sampled.
     pub fn set_msaa_sample_count(&mut self, msaa_sample_count: Option<MsaaSampleCount>) {
         apply_set_msaa_sample_count(self, msaa_sample_count);
     }
 
-    /// The power the frame's displayed colours are raised to the inverse of:
-    /// `1` shows them as drawn.
+    /// The power the composite raises each colour it shows to the inverse
+    /// of: `1` shows them as drawn.
     pub fn brightness(&self) -> f32 {
         self.brightness
     }
 
-    /// Show the frame brighter or darker: the composite raises each
-    /// displayed colour to the power `1 / brightness`, so black and white
-    /// stay and the mid-tones lift above `1` and fall below it. Refuses a
-    /// brightness that is not finite or not above zero.
+    /// Show what the composite draws brighter or darker: `acacia-post`'s
+    /// composite raises each colour it blits to an output to the power
+    /// `1 / brightness`, so black and white stay and the mid-tones lift
+    /// above `1` and fall below it. It does not reach what draws into the
+    /// output without that blit: a renderer without the composite (lit 2D
+    /// among them), the screen overlay UI a renderer without depth draws
+    /// after it, and blits with a material or a tint; a world without
+    /// `acacia-post` has no composite. Refuses a brightness that is not
+    /// finite or not above zero.
     pub fn set_brightness(&mut self, brightness: f32) -> Result<(), GraphicsError> {
         let brightness = check_set_brightness(self, brightness)?;
         apply_set_brightness(self, brightness);

@@ -12,8 +12,10 @@ public static class Graphics
     internal static GraphicsRuntimeInfo RuntimeInfo => GraphicsRuntimeInfoJson.Load();
 
     /// <summary>
-    /// The scale of the cameras' render targets against their outputs, or <c>null</c> when the render pipeline
-    /// settings and the quality level choose it. A set scale holds at every quality level from the next frame.
+    /// The scale of the cameras' viewport-sized render targets against their outputs, or <c>null</c> when the
+    /// render pipeline settings and the quality level choose it. A set scale holds at every quality level from
+    /// the next frame. A renderer's composite brings the scaled targets to the output's size; targets sized to the
+    /// output, the output among them, keep its size, and scene captures draw at 1.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The scale is not finite or not above zero.</exception>
     public static float? RenderScale
@@ -48,6 +50,8 @@ public static class Graphics
     /// <summary>
     /// How many samples multisample anti-aliasing takes of each pixel, or <c>null</c> when the render pipeline
     /// settings and the quality level choose it. A set count holds at every quality level from the next frame.
+    /// Only the targets a pass draws together with depth take the samples: passes without depth, such as a 2D
+    /// renderer's sprites and the screen overlay UI, draw single-sampled.
     /// </summary>
     public static MsaaSampleCount? MsaaSampleCount
     {
@@ -75,10 +79,11 @@ public static class Graphics
     }
 
     /// <summary>
-    /// How bright the frame is shown: the composite raises each colour it shows to the power
-    /// <c>1 / Brightness</c>, so black and white stay and the mid-tones lift above 1 and fall below it. 1 shows
-    /// the frame as drawn. A renderer that draws straight to the screen, without the post composite, shows it as
-    /// drawn.
+    /// How bright the post composite shows what it draws: it raises each colour it blits to an output to the
+    /// power <c>1 / Brightness</c>, so black and white stay and the mid-tones lift above 1 and fall below it. 1
+    /// shows it as drawn. It does not reach what draws into the output without that blit: a renderer without the
+    /// composite (lit 2D among them), the screen overlay UI a renderer without depth draws after it, and blits
+    /// with a material or a tint; a game without the post package has no composite.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The brightness is not finite or not above zero.</exception>
     public static float Brightness

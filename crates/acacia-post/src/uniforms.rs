@@ -31,7 +31,7 @@ pub(crate) struct CompositeParamsGpu {
 }
 
 impl CompositeParamsGpu {
-    /// The parameters that show the frame at `brightness`.
+    /// The parameters that draw the composite at `brightness`.
     pub(crate) fn for_brightness(brightness: f32) -> Self {
         Self {
             exponent: brightness.recip(),

@@ -34,8 +34,10 @@ pub enum AntiAliasingMode {
 /// menu, over the mode of each renderer's anti-aliasing feature. A mode left
 /// `None` is the renderer's; one that is set replaces it for every camera
 /// from the next frame drawn, under each camera's own overrides. It reaches
-/// only renderers that hold the anti-aliasing feature. The engine saves
-/// none of it.
+/// only renderers whose anti-aliasing feature authors a mode other than
+/// `None`, since an inactive feature draws no pass, and it smooths only
+/// their `ldr` target before the composite: nothing a pass draws into the
+/// output itself is smoothed. The engine saves none of it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AntiAliasing {
     mode: Option<AntiAliasingMode>,

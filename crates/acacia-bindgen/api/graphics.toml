@@ -37,13 +37,13 @@ doc = "Draw the cameras with 1, 2, 4 or 8 samples a pixel, or with the render pi
 name = "acacia_graphics_get_brightness"
 returns = "StatusCode"
 params = [{ name = "out", type = "*mut f32" }]
-doc = "Read the brightness the frame is shown at; 1 shows it as drawn."
+doc = "Read the brightness the composite shows what it draws at; 1 shows it as drawn."
 
 [[functions]]
 name = "acacia_graphics_set_brightness"
 returns = "StatusCode"
 params = [{ name = "brightness", type = "f32" }]
-doc = "Show the frame at brightness: each shown colour is raised to the power 1 / brightness."
+doc = "Show what the composite draws at brightness: each colour it blits is raised to the power 1 / brightness."
 
 [[functions]]
 name = "acacia_anti_aliasing_get_mode"

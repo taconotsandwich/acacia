@@ -16,9 +16,10 @@ pub enum ShadowsError {
     InvalidCascadeCount { cascade_count: u32 },
 }
 
-/// The shadow options every 3D camera of the frame draws with. An option
-/// left `None` is the renderer's setting; one that is set replaces it,
-/// from the start of the next frame, under each camera's own overrides.
+/// The shadow options the 3D cameras draw with whose renderer has the
+/// shadow feature on; 2D lights and renderers without it are untouched. An
+/// option left `None` is the renderer's setting; one that is set replaces
+/// it, from the start of the next frame, under each camera's own overrides.
 /// A quality fills only the settings the renderer leaves unset, as the
 /// renderer's own quality does.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
