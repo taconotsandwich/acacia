@@ -24,7 +24,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `lib.rs` | `ProcessContainment` (`spawn`, `request_stop`, `terminate`, `is_empty`, `host_guarantee`), `write_executable`, `ProcessSpawnError` and `ProcessSpawnStage`, `ProcessContainmentGuarantee`, `process_is_running`, `child_has_exited`, `wait_error_means_reaped`, bounded abort and reap |
-| `unix`, `windows` | The platform halves: a separate process group with group signals through `rustix`; a suspended start, a job object with kill on close, then resume through `windows-sys` |
+| `unix`, `windows` | The platform halves: a separate process group with group signals through `rustix`, and the writer of an executable file; a suspended start, a job object with kill on close, then resume through `windows-sys` |
 | `command` | `run_captured`, `check_cancellation`, `lock_file`, `lock_file_shared`, `ProcessRunError` and `ProcessRunErrorKind` |
 | `capture` | `BoundedPipeCapture`, `BoundedPipeOutput`, `PipeCaptureError`: reader threads capped at `MAX_CAPTURE_BYTES_PER_STREAM`, `display_output` previews |
 | `line_channel` | `LineChannel`, `LineChannelError`, `LineChannelCleanup`, `LineChannelCleanupError`: request and answer frames over a child's standard streams, a TCP socket or any reader and writer, capped at `MAX_LINE_FRAME_BYTES`; `tcp` and `transport` hold the socket and worker thread halves, `stderr` the reader of a child's standard error (`StderrLines`, `MAX_STDERR_LINES`, `MAX_STDERR_LINE_BYTES`) |
@@ -79,11 +79,12 @@ abort the whole tree, reap the root and finish the readers.
    lines nobody takes push the oldest out, and `StderrLines` counts those.
 6. `process_is_running` counts a permission error as running, so a
    caller never discards a session it cannot inspect.
-7. `ProcessContainment::spawn` holds a process-wide gate shared while it
-   forks and execs; `write_executable` holds it exclusively while it
-   writes, syncs and closes the file. No child that has yet to exec holds
-   the file open for writing, so running it cannot fail with `ETXTBSY`.
-   The gate is private, so no caller can deadlock it by spawning inside.
+7. On Unix `write_executable` has a `tee` process write the file and waits
+   for its end; this process never opens the file for writing. A child that
+   has yet to exec holds copies of this process's descriptors only, so
+   running the file cannot fail with `ETXTBSY`, however other children of
+   this process are started. The file is written beside its path and renamed
+   there once it is complete, so a failed write leaves the path as it was.
 8. Child processes inherit the active trace path and epoch unless the
    command sets them, so every process writes into one trace; the root
    owner merges the JSONL sidecar into Chrome trace JSON under a file
