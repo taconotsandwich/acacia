@@ -49,6 +49,7 @@ mod setting;
 mod skin;
 pub mod slot_map;
 mod sphere;
+mod texture_ref;
 mod triangle;
 #[cfg(feature = "std")]
 mod worker_pool;
@@ -103,6 +104,7 @@ pub use setting::{
 pub use skin::{SkinInfluence, SkinInfluences, SkinInfluencesError};
 pub use slot_map::SlotTable;
 pub use sphere::Sphere;
+pub use texture_ref::{TextureKind, TextureRef};
 pub use triangle::Triangle;
 #[cfg(feature = "std")]
 pub use worker_pool::{JobHandle, JobPanicked, WorkerPool};

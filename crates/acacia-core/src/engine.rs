@@ -1,12 +1,53 @@
 //! Cross-crate engine helpers for `acacia-core` types.
 //!
-//! Holds raw FFI/wire conversions and backend constructors that engine crates
-//! need without exposing them on the game-facing `script` surface.
+//! Holds raw FFI/wire conversions, backend constructors and the texture asset
+//! seal that engine crates need without exposing them on the game-facing
+//! `script` surface.
 
 use crate::playback::{PlaybackOwner, PlaybackStop};
 use crate::{
-    AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, SaveTask, SaveTaskHandle, TextureWrapMode,
+    Asset, AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, SaveTask, SaveTaskHandle,
+    TextureKind, TextureRef, TextureWrapMode,
 };
+
+/// The asset types a typed asset reference may turn into a [`TextureRef`],
+/// and the kind each names. Only `acacia_image::Texture` (`Asset`) and
+/// acacia-render's `RenderTextureAsset` (`RenderAsset`) implement it; games
+/// cannot name it, so they cannot turn another asset's id into a texture.
+pub trait TextureAssetType: Asset {
+    /// The kind of texture this asset type names: `Asset` or `RenderAsset`.
+    const KIND: TextureKind;
+}
+
+/// What a [`TextureRef`] holds, for the host crates that resolve it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TextureRefParts {
+    /// No texture.
+    #[default]
+    Nil,
+    /// An imported texture asset.
+    Asset(AssetId),
+    /// An authored render texture asset.
+    RenderAsset(AssetId),
+    /// The generational handle bits of a `RuntimeTextureRegistry` entry.
+    Runtime(u64),
+    /// The generational handle bits of a `RenderTextureRegistry` entry.
+    Render(u64),
+}
+
+/// Split a [`TextureRef`] into what it names.
+#[inline]
+pub const fn texture_ref_parts(texture: TextureRef) -> TextureRefParts {
+    texture.parts()
+}
+
+/// Build the [`TextureRef`] that names `parts`. The C ABI decoder builds
+/// asset kinds from ids C# already typed, and the GPU owners build runtime
+/// and render kinds from their handles.
+#[inline]
+pub const fn texture_ref_from_parts(parts: TextureRefParts) -> TextureRef {
+    TextureRef::from_parts(parts)
+}
 
 /// Reconstruct an [`AssetId`] from its raw big-endian UUID bytes.
 #[inline]

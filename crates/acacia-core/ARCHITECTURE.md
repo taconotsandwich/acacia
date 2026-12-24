@@ -32,6 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `asset_id` | `AssetId`, typed `AssetRef<T>`, the `Resource` and `Asset` traits, `AssetTypeId` |
 | `asset_resolution` | `resolve_asset_reference`: the assigned asset if available, else the project default, else built-in |
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |
+| `texture_ref` | `TextureRef`, a `Copy`, non-owning name for one whole texture: nil, an imported or render texture asset id, or runtime or render texture handle bits, with no `serde`; `TextureKind`; `From<AssetRef<T>>` for the `engine::TextureAssetType` seal |
 | `acacia_math` | Scalar helpers, in radians: clamped `lerp`, `inverse_lerp` and `remap`, `smooth_step`, `smooth_damp`, the angle helpers, `ping_pong`, `approximately`. What `glam::FloatExt` or `f32` already does has no copy |
 | `rect`, `aabb3d`, `rect_int`, `bounds_int`, `frustum`, `ray`, `ray2d` | Float and integer bounds; `Frustum`, `Plane`, `Ray` and `Ray2D`. `Ray` intersects boxes, oriented boxes, planes, spheres and triangles, `Ray2D` rects, circles and segments; `acacia-collections` and editor picking use `Ray::intersect_aabb`. `Rect` is the one 2D float bound: origin and size, empty when a side is negative. `Plane` holds `normal.dot(p) + d = 0`, the convention of its C# twin `System.Numerics.Plane` |
 | `sphere`, `capsule`, `oriented_box`, `triangle`, `circle` | Solid shapes with containment and closest points; `Triangle` also has its normal and area, `OrientedBox` its corners |
@@ -51,7 +52,7 @@ Package: `acacia-core`. Zone: runtime.
 | `persistence` | `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig` and `RawAutoSaveConfig` with their start, completion and failure callbacks (`AutoSaveFailedCallback`), `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
-| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `save_task_from_handle`) |
+| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `save_task_from_handle`); `TextureRefParts` with `texture_ref_parts` and `texture_ref_from_parts`; the `TextureAssetType` seal |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -138,8 +139,7 @@ into `Started` and `Ended` events.
 
 - Unit tests in `src/tests/`, with `proptest` for `asset_id` and `entity`. `src/tests/seeded_random.rs`
   and `src/tests/noise.rs` replay `testdata/mathematics/random.tsv` and `noise.tsv`, which the C#
-  `RandomTests` and `NoiseTests` replay too.
-  `tests/integration/main.rs` holds the fresh-id tests; the sequence and seed tests compile only without `std`.
+  `RandomTests` and `NoiseTests` replay too. `tests/integration/main.rs` holds the fresh-id tests; the sequence and seed tests compile only without `std`.
 - `breadth.acacia-core` runs the default build; `breadth.acacia-core.fresh-ids`
   runs the integration tests with `--no-default-features`.
 - Named steps run single `playback` tests by name: `animation.playback.retained-results.core`, `animation.identity.stale-completion.passed-over`, `animation.identity.invalidated-handle.foreign`, and `animation.inspection.{playback,history}.*`; renaming breaks them.
@@ -147,4 +147,4 @@ into `Started` and `Ended` events.
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Random`, `Noise`, the solid shapes, `Ray2D`, and `Geometry2D` and `Geometry3D`. `hash` and `random` are engine-only: no script item names them.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), texture (`TextureRef`, `TextureKind`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Random`, `Noise`, the solid shapes, `Ray2D`, and `Geometry2D` and `Geometry3D`. `hash` and `random` are engine-only: no script item names them.

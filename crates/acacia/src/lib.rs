@@ -290,7 +290,7 @@ pub mod post {
 #[cfg(feature = "acacia-rendering")]
 pub mod rendering {
     pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings};
-    pub use acacia_core::script::TextureWrapMode;
+    pub use acacia_core::script::{TextureKind, TextureRef, TextureWrapMode};
     pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, TextureFilterMode, TextureFormat};
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
