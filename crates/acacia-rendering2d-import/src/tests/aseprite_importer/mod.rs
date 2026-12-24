@@ -666,3 +666,51 @@ fn large_off_canvas_tilemap_cel_clips_to_canvas_in_bounded_work() {
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache).ok();
 }
+
+#[test]
+fn rejects_slices_mode_when_slices_times_frames_exceeds_emitted_sprite_cap() {
+    let dir = make_temp_dir();
+    let cache = make_temp_dir();
+
+    let settings = ImporterSettings::new([
+        ("import_mode", Value::String("slices".to_string())),
+        ("compression", Value::String("none".to_string())),
+    ])
+    .unwrap();
+
+    for (slice_count, frame_count, expected_emitted) in [(2_049usize, 2usize, 4_098usize), (4_096, 4_096, 16_777_216)] {
+        let ase_path = dir.join(format!("many_{slice_count}x{frame_count}.aseprite"));
+        let mut first_chunks = Vec::with_capacity(1 + slice_count);
+        first_chunks.push(layer_chunk(1, 0, 0, 0, 255, "Base", None));
+        for idx in 0..slice_count {
+            first_chunks.push(slice_chunk(&format!("s{idx}"), 0, [0, 0, 1, 1], None, None));
+        }
+        let mut frames = Vec::with_capacity(frame_count);
+        frames.push(build_frame(100, &first_chunks));
+        let empty_frame = build_frame(100, &[]);
+        for _ in 1..frame_count {
+            frames.push(empty_frame.clone());
+        }
+        fs::write(&ase_path, build_aseprite_file(1, 1, 32, 0, &frames)).expect("write many slices aseprite");
+
+        let ctx = acacia_import_test_support::requests::execute_request_for(
+            AssetId::new(),
+            ase_path.to_string_lossy().to_string(),
+            cache.to_string_lossy().to_string(),
+            dir.to_string_lossy().to_string(),
+            settings.clone(),
+            ImportTarget::default(),
+        );
+        let err = AsepriteImporter
+            .execute(&ctx, &mut ())
+            .expect_err("slices x frames above emitted sprite cap must fail");
+        let msg = err.to_string();
+        assert!(
+            msg.contains(&format!("emits {expected_emitted} slice sprites, exceeding limit 4096")),
+            "unexpected error for {slice_count}x{frame_count}: {msg}"
+        );
+    }
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache).ok();
+}
