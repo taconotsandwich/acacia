@@ -467,14 +467,16 @@ fn relay_test_command(mode: &str, release: &std::path::Path) -> Command {
     command
 }
 
-/// Reads lines until one is `wanted`; panics when the stream ends first.
+/// Reads lines until one ends with `wanted`; panics when the stream ends
+/// first. With one test thread libtest writes a test's name before its body
+/// runs and leaves the line open, so the body's first line follows the name.
 fn read_until(lines: &mut impl std::io::BufRead, wanted: &str) {
     let mut line = String::new();
     loop {
         line.clear();
         let read = lines.read_line(&mut line).unwrap();
         assert_ne!(read, 0, "the stream ended before `{wanted}`");
-        if line.trim_end() == wanted {
+        if line.trim_end().ends_with(wanted) {
             return;
         }
     }
@@ -523,6 +525,7 @@ fn relayed_output_is_passed_on_while_the_helper_runs() {
     let directory = tempfile::tempdir().unwrap();
     let release = directory.path().join("release");
     let mut relayer = relay_test_command("relayer", &release)
+        .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
