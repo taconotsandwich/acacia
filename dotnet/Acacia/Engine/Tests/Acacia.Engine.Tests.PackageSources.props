@@ -517,6 +517,7 @@
     <Compile Include="DataAssetTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="CursorTests.cs" />
     <Compile Include="TextInputSessionTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">

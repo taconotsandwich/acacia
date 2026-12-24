@@ -2219,6 +2219,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
     <Compile Include="Window/FfiTypes.g.cs" />
     <Compile Include="Window/Cursor.cs" />
+    <Compile Include="Window/CursorIcon.cs" />
     <Compile Include="Window/CursorLockMode.cs" />
     <Compile Include="Window/CursorMode.cs" />
     <Compile Include="Window/PresentMode.cs" />
