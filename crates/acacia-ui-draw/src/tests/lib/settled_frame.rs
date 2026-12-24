@@ -1,13 +1,15 @@
 //! What a paint draws from beyond the paint flags its elements carry, pinned
 //! across paints: each test runs frames until one leaves nothing to do,
-//! changes one such input, and reads the paint that follows.
+//! changes one such input, and reads the paint that follows. A frame that
+//! changes none of them keeps the batches the last paint built.
 
-use super::canvas_mount::{CHILD_DOC, FILL, overlay, paint_world};
+use super::canvas_mount::{CHILD_DOC, FILL, HOST_DOC, mount_child, overlay, paint_world};
 use super::*;
 use acacia_core::{Color, Entity};
 use acacia_ui_mount::UIComputedStyle;
 use acacia_ui_mount::canvas::UICanvas;
 use acacia_ui_mount::canvas_state::UIDebugHighlight;
+use acacia_ui_mount::components::UILayoutState;
 
 /// One box, filled in red.
 const BOX_DOC: &str = r#"<!DOCTYPE html><html><head><style>
@@ -256,4 +258,87 @@ fn a_derived_text_shaped_a_frame_after_its_mark_is_drawn_by_that_frame() {
     frame(&mut world);
 
     assert_eq!(glyphs(&world), 3);
+}
+
+/// Where the frame's batches are held. A paint builds its batches while the
+/// last ones are still held, so it never leaves them at the address they had.
+fn batches_at(world: &World) -> usize {
+    world.resource::<UIDrawList>().batches.as_ptr().addr()
+}
+
+#[test]
+fn a_frame_that_changes_nothing_keeps_the_batches_the_last_paint_built() {
+    let (mut world, canvas) = input_canvas(BOX_DOC, 200, 300);
+    settle_with(&mut world, frame);
+    let built = batches_at(&world);
+    let span = |world: &World| {
+        let entry = entry(world, canvas);
+        (entry.view_index, entry.view_count, entry.batch_start, entry.batch_count)
+    };
+    let drawn = span(&world);
+
+    frame(&mut world);
+
+    assert_eq!(batches_at(&world), built);
+    assert_eq!(span(&world), drawn, "the entry still names what the canvas drew");
+    assert_eq!(fill_alpha(&world), 1.0);
+}
+
+#[test]
+fn a_mark_on_an_element_is_painted_whichever_way_it_was_made() {
+    let (mut world, canvas) = input_canvas(BOX_DOC, 200, 300);
+    let node = node_index(&world, canvas, "#box");
+    let flag = |world: &mut World, flags: DirtyFlags| {
+        world
+            .get_component_mut::<UILayoutState>(node)
+            .expect("the element is laid out")
+            .dirty
+            .insert(flags);
+    };
+
+    // A flag written past the element's own mark, as a scrollbar's hover is.
+    settle_with(&mut world, frame);
+    let built = batches_at(&world);
+    flag(&mut world, DirtyFlags::PAINT_DIRTY);
+    frame(&mut world);
+    assert_ne!(batches_at(&world), built);
+
+    // A mark the frame's semantic pass has read: the canvas's revision moved.
+    settle_with(&mut world, frame);
+    let built = batches_at(&world);
+    flag(&mut world, DirtyFlags::SEMANTICS_DIRTY);
+    frame(&mut world);
+    assert_ne!(batches_at(&world), built);
+
+    // A mark made after that pass, which the paint finds on the element.
+    settle_with(&mut world, frame);
+    let built = batches_at(&world);
+    flag(&mut world, DirtyFlags::SEMANTICS_DIRTY);
+    ui_paint_system(&mut world);
+    assert_ne!(batches_at(&world), built);
+}
+
+#[test]
+fn a_frame_that_changes_nothing_leaves_a_mounted_canvas_where_it_was_drawn() {
+    let mut world = paint_world();
+    let host = world.spawn();
+    world.add_component(host, overlay(HOST_DOC));
+    synced_frame(&mut world);
+    let child = mount_child(&mut world, host);
+    settle_with(&mut world, synced_frame);
+    let layers = |world: &World| {
+        world
+            .resource::<UIDocumentStore>()
+            .get(child)
+            .and_then(|state| state.mount)
+            .and_then(|mount| mount.layers)
+    };
+    let built = batches_at(&world);
+    let drawn_in = layers(&world);
+    assert!(drawn_in.is_some(), "the host drew the mounted canvas");
+
+    synced_frame(&mut world);
+
+    assert_eq!(batches_at(&world), built);
+    assert_eq!(layers(&world), drawn_in);
 }

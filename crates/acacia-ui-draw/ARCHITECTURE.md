@@ -45,20 +45,27 @@ Package: `acacia-ui`. Zone: runtime.
 - `ui_paint_system`: the one public system.
 - `DrawListBuilder` (crate private): the walk's open clip path, layer
   path and the transforms a canvas asked for.
+- `Painted` (crate private resource): what the last paint drew from
+  (`DrawnFrom`) and what it left.
 
 ## Flow
 
 1. Shape script draw lists, place the glyphs of lists and documents again
    when the atlas moved or emptied them, resolve vector images
-   and share `-acacia-hit-test-alpha` coverage.
-2. Split the store's canvases into the ones a window holds and the
+   and share `-acacia-hit-test-alpha` coverage. Each marks the element
+   whose picture it changed.
+2. When nothing the last paint drew from moved (invariant 10), keep
+   `UIDrawList`, write each window canvas's entry from the canvas and
+   the span it drew, sort the entry lists and stop.
+3. Split the store's canvases into the ones a window holds and the
    placed mounted canvases (`Mounts::split`), then walk each window
    canvas through `DrawListBuilder`, opening a surface layer for camera
    and world canvases. A host's walk draws each mounted canvas at its
    element.
-3. Push one `UICanvasDrawEntry` per canvas into the list for its render
+4. Push one `UICanvasDrawEntry` per canvas into the list for its render
    mode, append world text, and replace `UIDrawList` with the result.
-4. Sort each entry list by sort layer, then sort order.
+5. Sort each entry list by sort layer, then sort order, clear
+   `PAINT_DIRTY` on every element walked and keep what was drawn from.
 
 ## Invariants and decisions
 
@@ -97,6 +104,13 @@ Package: `acacia-ui`. Zone: runtime.
    `NodeGeometry::background_layers`, each resolving its own origin,
    size, position, repeat and `background-clip`; `background-color`
    clips to the bottom-most layer's `background-clip`.
+10. A paint keeps the last paint's batches only when each of these is
+    as that paint read it: every canvas's `UIPlacementMark`, mount place
+    and popup viewport, the editor's highlight, the opacities the
+    compositor carries and the batch count of `UIDrawList`; and no
+    element it walked carries `PAINT_DIRTY` or `SEMANTICS_DIRTY`.
+    Whatever else reaches the picture marks an element. The draw list
+    is one structure, so one canvas that changed repaints them all.
 
 ## Dependencies
 

@@ -1,4 +1,13 @@
 use super::*;
+use acacia_ecs::{ComponentView, Resource};
+use acacia_ui_mount::UIComputedStyle;
+use acacia_ui_mount::canvas::{RenderMode, UICanvasMount};
+use acacia_ui_mount::components::UILayoutState;
+use acacia_ui_mount::mounted::MountedUIInstance;
+use acacia_ui_mount::presentation::{UIPlacementMark, presentation_placement_mark};
+use acacia_ui_mount::systems::UIFrameContext;
+use acacia_ui_mount::systems::mount::MountPlacement;
+
 // ---------------------------------------------------------------------------
 // Paint: depth-first traversal with borders and overflow clipping
 // ---------------------------------------------------------------------------
@@ -14,6 +23,9 @@ pub fn ui_paint_system(world: &mut World) {
     if !world.resources().contains::<acacia_ui_paint::UIImageCoverage>() {
         world.insert_resource(acacia_ui_paint::UIImageCoverage::default());
     }
+    if !world.resources().contains::<Painted>() {
+        world.insert_resource(Painted::default());
+    }
     if !world.resources().contains::<UIDocumentStore>() {
         let resources = world.resources();
         if let Some(mut list) = resources.borrow_mut::<UIOverlayDrawList>() {
@@ -24,6 +36,9 @@ pub fn ui_paint_system(world: &mut World) {
         }
         if let Some(mut list) = resources.borrow_mut::<UIWorldSpaceDrawList>() {
             list.entries.clear();
+        }
+        if let Some(mut painted) = resources.borrow_mut::<Painted>() {
+            *painted = Painted::default();
         }
         return;
     }
@@ -64,154 +79,317 @@ pub fn ui_paint_system(world: &mut World) {
             .expect("UIImageCoverage presence checked");
     }
 
-    let painted_roots = {
-        let frame_context = ui_frame_context(world);
-        let resources = world.resources();
-        let mut overlay_list = resources.borrow_mut::<UIOverlayDrawList>();
-        let mut camera_list = resources.borrow_mut::<UIScreenCameraDrawList>();
-        let mut world_list = resources.borrow_mut::<UIWorldSpaceDrawList>();
-        if let Some(list) = overlay_list.as_deref_mut() {
-            list.entries.clear();
-        }
-        if let Some(list) = camera_list.as_deref_mut() {
-            list.entries.clear();
-        }
-        if let Some(list) = world_list.as_deref_mut() {
-            list.entries.clear();
-        }
-        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-            return;
-        };
-        let views = UIWorldViews::new(world);
-
-        // A mounted canvas is never drawn as an entry of its own over a whole
-        // window: it belongs inside its host's paint, at its element, and one that
-        // has no place there is drawn nowhere. The walk of the canvases the
-        // windows hold borrows the placed ones from the store beside them.
-        let (mut mounts, windows) = super::mount::Mounts::split(&mut store);
-        let mut overlay_builder = DrawListBuilder::new();
-        // Every canvas is drawn through a view of its own, built from the size it
-        // was measured against. Canvases on different windows are measured against
-        // different surfaces, so none of them can share one.
-        let mut next_view_index = 0u32;
-        let mut painted_roots = Vec::with_capacity(windows.len());
-
-        for (entity, state) in windows {
-            painted_roots.push(state.root());
-            overlay_builder.begin_canvas(acacia_ui_paint::UIDrawEntryId {
-                entity,
-                view_index: next_view_index,
-            });
-            let batch_start = overlay_builder.batch_len();
-            let surface = state.render_mode != acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay;
-            if surface {
-                overlay_builder.push_layer(0.0, Vec::new());
-            }
-
-            super::mount::paint_canvas(
-                &views,
-                entity,
-                state,
-                &mut mounts,
-                &mut overlay_builder,
-                &mut painted_roots,
-            );
-            overlay_builder.flush();
-            // Editor-only: append the selection outline into this canvas's batch
-            // range so the GPU renderer replays it under the same per-mode transform
-            // as the canvas content. A preview world mounts exactly one canvas, and
-            // shipped games never carry the resource, so this stays a no-op for them.
-            if let Some((rect, color, thickness)) = selection_highlight {
-                overlay_builder.clip_to_root();
-                overlay_builder.set_transform(None);
-                push_selection_highlight(&mut overlay_builder, rect, color, thickness);
-                overlay_builder.flush();
-            }
-            if surface {
-                overlay_builder.pop_layer();
-            }
-            let batch_count = overlay_builder.batch_len() - batch_start;
-            let layout_size = state.last_layout_size.unwrap_or_else(|| match state.render_mode {
-                acacia_ui_mount::canvas::RenderMode::WorldSpace => [
-                    (state.world_size[0] * state.pixels_per_unit).max(1.0),
-                    (state.world_size[1] * state.pixels_per_unit).max(1.0),
-                ],
-                acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay
-                | acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera => state.reference_resolution,
-            });
-            // A canvas whose batches ask to be drawn through a transform needs a
-            // view matrix per transform, so a canvas owns a block of views rather
-            // than one: its own, then one for each distinct transform it asked for.
-            let view_count = overlay_builder.canvas_view_count();
-            let view_index = next_view_index;
-            next_view_index = next_view_index.saturating_add(view_count);
-
-            let entry = UICanvasDrawEntry {
-                entity,
-                target_window: state.target_window,
-                sort_layer: state.sort_layer,
-                sort_order: state.sort_order,
-                target_camera: state.target_camera,
-                world_placement: state.world_placement,
-                view_index,
-                view_count,
-                layout_size,
-                screen_rect: canvas_screen_rect(state, &frame_context),
-                pixels_per_unit: state.pixels_per_unit,
-                world_size: state.world_size,
-                depth_test: state.depth_test,
-                face_camera: state.face_camera,
-                batch_start,
-                batch_count,
-            };
-            match state.render_mode {
-                acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay => {
-                    if let Some(list) = overlay_list.as_deref_mut() {
-                        list.entries.push(entry);
-                    }
-                }
-                acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera => {
-                    if let Some(list) = camera_list.as_deref_mut() {
-                        list.entries.push(entry);
-                    }
-                }
-                acacia_ui_mount::canvas::RenderMode::WorldSpace => {
-                    if let Some(list) = world_list.as_deref_mut() {
-                        list.entries.push(UICanvasDrawEntry {
-                            target_camera: None,
-                            ..entry
-                        });
-                    }
-                }
-            }
-        }
-
-        let draw_list = overlay_builder.finish();
-        if let Some(mut existing) = resources.borrow_mut::<UIDrawList>() {
-            *existing = draw_list;
-        }
-
-        if let Some(list) = overlay_list.as_deref_mut() {
-            list.entries.sort_by_key(|entry| (entry.sort_layer, entry.sort_order));
-        }
-        if let Some(list) = camera_list.as_deref_mut() {
-            list.entries.sort_by_key(|entry| (entry.sort_layer, entry.sort_order));
-        }
-        if let Some(list) = world_list.as_deref_mut() {
-            list.entries.sort_by_key(|entry| (entry.sort_layer, entry.sort_order));
-        }
-        painted_roots
+    let frame_context = ui_frame_context(world);
+    let resources = world.resources();
+    let mut overlay_list = resources.borrow_mut::<UIOverlayDrawList>();
+    let mut camera_list = resources.borrow_mut::<UIScreenCameraDrawList>();
+    let mut world_list = resources.borrow_mut::<UIWorldSpaceDrawList>();
+    let mut entries = EntryLists {
+        overlay: overlay_list.as_deref_mut().map(|list| &mut list.entries),
+        camera: camera_list.as_deref_mut().map(|list| &mut list.entries),
+        world: world_list.as_deref_mut().map(|list| &mut list.entries),
     };
+    entries.clear();
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
+        return;
+    };
+    let mut painted = resources
+        .borrow_mut::<Painted>()
+        .expect("the paint keeps what it last drew from");
+    let mut draw_list = resources.borrow_mut::<UIDrawList>();
 
-    let mut layouts = world.component_view_mut::<acacia_ui_mount::components::UILayoutState>();
+    // A frame that changed nothing the last paint drew from would draw the
+    // same batches, so they stay where they are. Each canvas's entry is still
+    // written from the canvas, whose own settings mark no element.
+    let drawn_from = DrawnFrom::read(world, &store, selection_highlight);
+    let batches_kept = draw_list
+        .as_deref()
+        .is_none_or(|list| list.batches.len() == painted.batches);
+    if batches_kept && painted.drawn_from.as_ref() == Some(&drawn_from) && painted.settled(world) {
+        let windows = store.iter().filter(|(_, state)| state.mount.is_none());
+        for ((&entity, state), &span) in windows.zip(&painted.spans) {
+            entries.push(state.render_mode, canvas_entry(entity, state, &frame_context, span));
+        }
+        entries.sort();
+        return;
+    }
+
+    let views = UIWorldViews::new(world);
+
+    // A mounted canvas is never drawn as an entry of its own over a whole
+    // window: it belongs inside its host's paint, at its element, and one that
+    // has no place there is drawn nowhere. The walk of the canvases the
+    // windows hold borrows the placed ones from the store beside them.
+    let (mut mounts, windows) = super::mount::Mounts::split(&mut store);
+    let mut overlay_builder = DrawListBuilder::new();
+    // Every canvas is drawn through a view of its own, built from the size it
+    // was measured against. Canvases on different windows are measured against
+    // different surfaces, so none of them can share one.
+    let mut next_view_index = 0u32;
+    let mut painted_roots = Vec::with_capacity(windows.len());
+    let mut spans = Vec::with_capacity(windows.len());
+
+    for (entity, state) in windows {
+        painted_roots.push(state.root());
+        overlay_builder.begin_canvas(acacia_ui_paint::UIDrawEntryId {
+            entity,
+            view_index: next_view_index,
+        });
+        let batch_start = overlay_builder.batch_len();
+        let surface = state.render_mode != RenderMode::ScreenSpaceOverlay;
+        if surface {
+            overlay_builder.push_layer(0.0, Vec::new());
+        }
+
+        super::mount::paint_canvas(
+            &views,
+            entity,
+            state,
+            &mut mounts,
+            &mut overlay_builder,
+            &mut painted_roots,
+        );
+        overlay_builder.flush();
+        // Editor-only: append the selection outline into this canvas's batch
+        // range so the GPU renderer replays it under the same per-mode transform
+        // as the canvas content. A preview world mounts exactly one canvas, and
+        // shipped games never carry the resource, so this stays a no-op for them.
+        if let Some((rect, color, thickness)) = selection_highlight {
+            overlay_builder.clip_to_root();
+            overlay_builder.set_transform(None);
+            push_selection_highlight(&mut overlay_builder, rect, color, thickness);
+            overlay_builder.flush();
+        }
+        if surface {
+            overlay_builder.pop_layer();
+        }
+        // A canvas whose batches ask to be drawn through a transform needs a
+        // view matrix per transform, so a canvas owns a block of views rather
+        // than one: its own, then one for each distinct transform it asked for.
+        let span = Span {
+            view_index: next_view_index,
+            view_count: overlay_builder.canvas_view_count(),
+            batch_start,
+            batch_count: overlay_builder.batch_len() - batch_start,
+        };
+        next_view_index = next_view_index.saturating_add(span.view_count);
+        entries.push(state.render_mode, canvas_entry(entity, state, &frame_context, span));
+        spans.push(span);
+    }
+    drop(mounts);
+    drop(views);
+    entries.sort();
+
+    let list = overlay_builder.finish();
+    painted.batches = list.batches.len();
+    if let Some(existing) = draw_list.as_deref_mut() {
+        *existing = list;
+    }
+
+    // The elements show what this paint drew: none of them waits for a paint,
+    // and the opacities read here are the ones it drew with.
+    let mut carried = Vec::new();
+    {
+        let mut layouts = world.component_view_mut::<UILayoutState>();
+        let styles = world.component_view::<UIComputedStyle>();
+        all_painted(world, &painted_roots, |node| {
+            if let Some(layout) = layouts.get_mut(node) {
+                layout.dirty.remove(DirtyFlags::PAINT_DIRTY);
+            }
+            carried.extend(carried_opacity(&styles, node));
+            true
+        });
+    }
+    painted.drawn_from = Some(drawn_from);
+    painted.spans = spans;
+    painted.roots = painted_roots;
+    painted.carried = carried;
+}
+
+/// The views a window canvas owns and the batches it drew, in the frame's
+/// draw list.
+#[derive(Clone, Copy)]
+struct Span {
+    view_index: u32,
+    view_count: u32,
+    batch_start: usize,
+    batch_count: usize,
+}
+
+/// The entry of the window canvas `entity`, which drew `span`.
+fn canvas_entry(
+    entity: Entity,
+    state: &MountedUIInstance,
+    frame_context: &UIFrameContext,
+    span: Span,
+) -> UICanvasDrawEntry {
+    let layout_size = state.last_layout_size.unwrap_or_else(|| match state.render_mode {
+        RenderMode::WorldSpace => [
+            (state.world_size[0] * state.pixels_per_unit).max(1.0),
+            (state.world_size[1] * state.pixels_per_unit).max(1.0),
+        ],
+        RenderMode::ScreenSpaceOverlay | RenderMode::ScreenSpaceCamera => state.reference_resolution,
+    });
+    UICanvasDrawEntry {
+        entity,
+        target_window: state.target_window,
+        sort_layer: state.sort_layer,
+        sort_order: state.sort_order,
+        // A world canvas is placed by its own transform, not by a camera.
+        target_camera: match state.render_mode {
+            RenderMode::WorldSpace => None,
+            RenderMode::ScreenSpaceOverlay | RenderMode::ScreenSpaceCamera => state.target_camera,
+        },
+        world_placement: state.world_placement,
+        view_index: span.view_index,
+        view_count: span.view_count,
+        layout_size,
+        screen_rect: canvas_screen_rect(state, frame_context),
+        pixels_per_unit: state.pixels_per_unit,
+        world_size: state.world_size,
+        depth_test: state.depth_test,
+        face_camera: state.face_camera,
+        batch_start: span.batch_start,
+        batch_count: span.batch_count,
+    }
+}
+
+/// The frame's entry lists, one per render mode, each absent when the world
+/// holds no list for its mode.
+struct EntryLists<'a> {
+    overlay: Option<&'a mut Vec<UICanvasDrawEntry>>,
+    camera: Option<&'a mut Vec<UICanvasDrawEntry>>,
+    world: Option<&'a mut Vec<UICanvasDrawEntry>>,
+}
+
+impl EntryLists<'_> {
+    fn each(&mut self) -> impl Iterator<Item = &mut Vec<UICanvasDrawEntry>> {
+        [&mut self.overlay, &mut self.camera, &mut self.world]
+            .into_iter()
+            .filter_map(|list| list.as_deref_mut())
+    }
+
+    fn clear(&mut self) {
+        self.each().for_each(Vec::clear);
+    }
+
+    fn push(&mut self, mode: RenderMode, entry: UICanvasDrawEntry) {
+        let list = match mode {
+            RenderMode::ScreenSpaceOverlay => &mut self.overlay,
+            RenderMode::ScreenSpaceCamera => &mut self.camera,
+            RenderMode::WorldSpace => &mut self.world,
+        };
+        if let Some(list) = list {
+            list.push(entry);
+        }
+    }
+
+    fn sort(&mut self) {
+        self.each()
+            .for_each(|list| list.sort_by_key(|entry| (entry.sort_layer, entry.sort_order)));
+    }
+}
+
+/// What the last paint left, kept so that a frame which changes nothing it
+/// drew from keeps its batches.
+#[derive(Default)]
+struct Painted {
+    /// `None` until a paint has drawn.
+    drawn_from: Option<DrawnFrom>,
+    /// The span of each window canvas, in the order the store holds them.
+    spans: Vec<Span>,
+    /// The root of every canvas it walked.
+    roots: Vec<Entity>,
+    /// The opacity the compositor carried for each element that had one, in
+    /// the order [`all_painted`] visits them.
+    carried: Vec<(Entity, u32)>,
+    /// How many batches it left in the draw list.
+    batches: usize,
+}
+
+impl Resource for Painted {}
+
+impl Painted {
+    /// Whether every element the paint walked is as it drew it: none waits
+    /// for a paint, none was marked since its canvas's semantic tree was
+    /// derived, and the compositor carries the opacities it drew with.
+    ///
+    /// A mark made before the tree was derived moved the canvas's revision,
+    /// which [`DrawnFrom`] holds.
+    fn settled(&self, world: &World) -> bool {
+        let layouts = world.component_view::<UILayoutState>();
+        let styles = world.component_view::<UIComputedStyle>();
+        let mut carried = self.carried.iter();
+        let unmarked = all_painted(world, &self.roots, |node| {
+            let marked = layouts.get(node).is_some_and(|layout| {
+                layout
+                    .dirty
+                    .intersects(DirtyFlags::PAINT_DIRTY | DirtyFlags::SEMANTICS_DIRTY)
+            });
+            !marked && carried_opacity(&styles, node).is_none_or(|now| carried.next() == Some(&now))
+        });
+        unmarked && carried.next().is_none()
+    }
+}
+
+/// The opacity the compositor carries for `node`, when it carries one. A
+/// moving opacity is written there without a mark on the element.
+fn carried_opacity(styles: &ComponentView<'_, UIComputedStyle>, node: Entity) -> Option<(Entity, u32)> {
+    let opacity = styles.get(node)?.compositor_opacity?;
+    Some((node, opacity.to_bits()))
+}
+
+/// Visit every node under `roots` until `visit` refuses one, and say whether
+/// it refused none.
+fn all_painted(world: &World, roots: &[Entity], mut visit: impl FnMut(Entity) -> bool) -> bool {
     let children = world.component_view::<acacia_ecs::Children>();
-    let mut stack = painted_roots;
+    let mut stack = roots.to_vec();
     while let Some(node) = stack.pop() {
-        if let Some(layout) = layouts.get_mut(node) {
-            layout.dirty.remove(DirtyFlags::PAINT_DIRTY);
+        if !visit(node) {
+            return false;
         }
         if let Some(kids) = children.get(node) {
             stack.extend(kids.0.iter().copied());
         }
+    }
+    true
+}
+
+/// What a paint draws from that no mark on an element says: the canvases
+/// there are, what each one's elements last settled on, and the outline the
+/// editor asks for.
+#[derive(PartialEq)]
+struct DrawnFrom {
+    highlight: Option<([f32; 4], Color, f32)>,
+    canvases: Vec<CanvasDrawnFrom>,
+}
+
+#[derive(PartialEq)]
+struct CanvasDrawnFrom {
+    canvas: Entity,
+    /// Moves when an element of the canvas was marked before its semantic
+    /// tree was derived, a box of it came out different, the canvas sits
+    /// elsewhere on its window or it mounts another document.
+    mark: UIPlacementMark,
+    /// A camera or world canvas is drawn into a surface of its own.
+    surface: bool,
+    /// The element the canvas is mounted at, and where that element is.
+    mount: Option<(UICanvasMount, Option<MountPlacement>)>,
+    popup_viewport: [f32; 4],
+}
+
+impl DrawnFrom {
+    fn read(world: &World, store: &UIDocumentStore, highlight: Option<([f32; 4], Color, f32)>) -> Self {
+        let canvases = store
+            .iter()
+            .map(|(&canvas, state)| CanvasDrawnFrom {
+                canvas,
+                mark: presentation_placement_mark(world, state),
+                surface: state.render_mode != RenderMode::ScreenSpaceOverlay,
+                mount: state.mount.map(|mount| (mount.target, mount.placement)),
+                popup_viewport: state.popup_viewport(),
+            })
+            .collect();
+        Self { highlight, canvases }
     }
 }
