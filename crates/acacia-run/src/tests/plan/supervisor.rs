@@ -576,9 +576,10 @@ fn a_smoke_run_names_what_waits_and_what_has_exited_at_its_end() {
         Some(smoke),
     );
     let error = finished.outcome.unwrap_err();
-    let RunError::PlanSmokeNotRunning { waiting, exits } = &error else {
+    let RunError::PlanSmokeNotRunning { waiting, failed, exits } = &error else {
         panic!("{error}");
     };
+    assert!(failed.is_empty());
     assert_eq!(waiting, &["client"]);
     assert_eq!(exit_codes(exits), [("other", Some(0))]);
     assert_eq!(
@@ -597,10 +598,10 @@ fn a_smoke_run_fails_at_once_when_its_plan_ends() {
     let started = Instant::now();
     let finished = games.run(&[("name = 'solo'", "exit 0")], Some(RUN_LIMIT));
     let error = finished.outcome.unwrap_err();
-    let RunError::PlanSmokeNotRunning { waiting, exits } = &error else {
+    let RunError::PlanSmokeNotRunning { waiting, failed, exits } = &error else {
         panic!("{error}");
     };
-    assert!(waiting.is_empty());
+    assert!(waiting.is_empty() && failed.is_empty());
     assert_eq!(exit_codes(exits), [("solo", Some(0))]);
     assert!(started.elapsed() < RUN_LIMIT);
 }
@@ -821,8 +822,8 @@ fn a_smoke_run_counts_a_page_as_running_once_it_was_opened() {
         assert!(started.elapsed() < RUN_LIMIT);
         match finished.outcome {
             Ok(()) => assert!(passes),
-            Err(RunError::PlanSmokeNotRunning { waiting, exits }) => {
-                assert!(!passes && exits.is_empty());
+            Err(RunError::PlanSmokeNotRunning { waiting, failed, exits }) => {
+                assert!(!passes && failed.is_empty() && exits.is_empty());
                 assert_eq!(waiting, ["browser"]);
             }
             Err(error) => panic!("{error}"),

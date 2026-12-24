@@ -65,7 +65,8 @@ Package: none. Zone: tooling.
 
 With a `PageConsole`, the page loads `/__acacia/console.js` ahead of its own
 modules. The script wraps the console methods and posts what they are given,
-in order, to `/__acacia/console/<name>`, where it waits to be taken.
+in order, to `/__acacia/console/<name>`, where it waits to be taken. It posts
+the text of `#acacia-error` there too, in which a game that fails shows why.
 
 ## Invariants and decisions
 

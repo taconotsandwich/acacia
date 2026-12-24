@@ -121,6 +121,8 @@ struct Instance<'a> {
     query: String,
     /// Whether the run has told that it lost console lines of its page.
     lost_lines: bool,
+    /// Whether its page shows why its game failed.
+    failed: bool,
 }
 
 impl Instance<'_> {
@@ -262,6 +264,7 @@ impl<'plan, 'output> Supervisor<'plan, 'output> {
                     open_streams: 0,
                     query: String::new(),
                     lost_lines: false,
+                    failed: false,
                 })
                 .collect(),
             replaced,
@@ -476,8 +479,9 @@ impl<'plan, 'output> Supervisor<'plan, 'output> {
             for line in written.lines {
                 let stream = match line.level {
                     PageConsoleLevel::Info => Stream::Stdout,
-                    PageConsoleLevel::Warning | PageConsoleLevel::Error => Stream::Stderr,
+                    PageConsoleLevel::Warning | PageConsoleLevel::Error | PageConsoleLevel::Failure => Stream::Stderr,
                 };
+                self.instances[index].failed |= line.level == PageConsoleLevel::Failure;
                 // A stack trace names the address of the page for a script in
                 // the page itself.
                 let message = line.message.replace(&self.instances[index].query, "");
@@ -584,6 +588,7 @@ impl<'plan, 'output> Supervisor<'plan, 'output> {
     }
 
     /// The outcome of a smoke run, which wants every instance to run at its end.
+    /// A page stays when its game fails, so what it shows tells of that.
     fn smoke_outcome(&self) -> Result<(), RunError> {
         let exits: Vec<InstanceExit> = self.exits().collect();
         let waiting: Vec<String> = self
@@ -591,10 +596,16 @@ impl<'plan, 'output> Supervisor<'plan, 'output> {
             .iter()
             .map(|instance| instance.name().to_owned())
             .collect();
-        if exits.is_empty() && waiting.is_empty() {
+        let failed: Vec<String> = self
+            .instances
+            .iter()
+            .filter(|instance| instance.failed)
+            .map(|instance| instance.name().to_owned())
+            .collect();
+        if exits.is_empty() && waiting.is_empty() && failed.is_empty() {
             Ok(())
         } else {
-            Err(RunError::PlanSmokeNotRunning { waiting, exits })
+            Err(RunError::PlanSmokeNotRunning { waiting, failed, exits })
         }
     }
 

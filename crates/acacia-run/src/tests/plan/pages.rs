@@ -248,11 +248,56 @@ fn a_smoke_run_wants_every_headless_browser_to_run_at_its_end() {
     assert!(started.elapsed() < RUN_LIMIT);
 
     let error = games.run(&[(HEADLESS, "exit 0")], Some(RUN_LIMIT)).outcome.unwrap_err();
-    let RunError::PlanSmokeNotRunning { waiting, exits } = &error else {
+    let RunError::PlanSmokeNotRunning { waiting, failed, exits } = &error else {
         panic!("{error}");
     };
-    assert!(waiting.is_empty());
+    assert!(waiting.is_empty() && failed.is_empty());
     assert_eq!(exit_codes(exits), [("browser", Some(0))]);
+}
+
+#[test]
+fn a_smoke_run_fails_for_every_page_that_shows_an_error() {
+    let games = Games::new();
+    let smoke = Duration::from_secs(3);
+    let headless = |name: &str| format!("name = '{name}'\ntarget = 'web'\nview = 'headless'");
+    let stays = |name: &str| format!("{}{SLEEP}", opening_as(name));
+    let started = Instant::now();
+    let finished = games.run_beside(
+        &[
+            (BROWSER, &opening_as("browser")),
+            (&headless("bot"), &stays("bot")),
+            (&headless("fine"), &stays("fine")),
+        ],
+        Some(smoke),
+        || {
+            let shown = [("failure", "Error: no WebGPU\\n    at start"), ("info", "after")];
+            write_console(&games.address("browser"), "browser", &shown);
+            write_console(&games.address("bot"), "bot", &[("failure", "lost")]);
+            write_console(&games.address("fine"), "fine", &[("error", "only written")]);
+            false
+        },
+    );
+    let error = finished.outcome.unwrap_err();
+    let RunError::PlanSmokeNotRunning { waiting, failed, exits } = &error else {
+        panic!("{error}");
+    };
+    assert!(waiting.is_empty() && exits.is_empty());
+    assert_eq!(failed, &["browser", "bot"]);
+    assert_eq!(
+        error.to_string(),
+        "not every instance of the plan ran for the smoke duration: 'browser' shows an error in its page, \
+         'bot' shows an error in its page"
+    );
+    assert!(started.elapsed() >= smoke);
+    assert!(started.elapsed() < RUN_LIMIT);
+    assert_eq!(finished.stdout, "[browser] after\n");
+    for line in [
+        "[browser] Error: no WebGPU\n[browser]     at start\n",
+        "[bot] lost\n",
+        "[fine] only written\n",
+    ] {
+        assert!(finished.stderr.contains(line), "{}", finished.stderr);
+    }
 }
 
 #[test]
