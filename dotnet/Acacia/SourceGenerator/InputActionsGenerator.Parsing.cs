@@ -315,18 +315,7 @@ namespace Acacia.SourceGenerator
                     "InvertVector2",
                     "ScaleVector2",
                 }
-                : new[]
-                {
-                    "Hold",
-                    "Tap",
-                    "SlowTap",
-                    "MultiTap",
-                    "Press",
-                    "Threshold",
-                    "Chorded",
-                    "Combo",
-                    "Pulse",
-                };
+                : new[] { "Hold", "Tap", "SlowTap", "MultiTap", "Press", "Threshold", "Chorded", "Combo", "Pulse" };
             if (!names.Contains(name, StringComparer.Ordinal))
                 throw new FormatException($"unknown {(processor ? "processor" : "interaction")} '{operation}'");
         }
