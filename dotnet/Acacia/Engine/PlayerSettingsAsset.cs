@@ -52,4 +52,23 @@ public class PlayerSettingsAsset : AcaciaDataAsset
     /// <summary>Default cursor lock mode.</summary>
     public CursorLockMode DefaultCursorLockMode = CursorLockMode.None;
 #endif
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>
+    /// How many times its initial size UI text starts at where the player's system setting is not followed or not
+    /// reported.
+    /// </summary>
+    public float DefaultTextScale = 1f;
+
+    /// <summary>Whether UI text follows the text size the player set for every app.</summary>
+    public bool FollowSystemTextScale = true;
+
+    /// <summary>
+    /// Whether UI motion starts reduced where the player's system setting is not followed or not reported.
+    /// </summary>
+    public bool DefaultReducedMotion;
+
+    /// <summary>Whether UI motion follows the player's system-wide reduced-motion setting.</summary>
+    public bool FollowSystemReducedMotion = true;
+#endif
 }
