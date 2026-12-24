@@ -64,9 +64,8 @@ Package: `acacia-networking`. Zone: runtime.
 1. `EarlyUpdate`: `net_drain` pumps the driver, fills the inboxes and sends
    `NetEvent`s. `net_interest` and `net_validate` follow it to take disconnects,
    and `net_publish_bound` to publish a server's bound endpoints as launch values.
-2. `EarlyUpdate`: `net_replication_transport_receive` feeds the bridge, then
-   `net_replication_apply` applies the batches, dispatches script RPCs,
-   replays predicted ones and writes the interpolated fields.
+2. `EarlyUpdate`: `net_replication_transport_receive` feeds the bridge, then `net_replication_apply`
+   applies the batches, dispatches script RPCs, replays predicted ones and interpolates fields.
 3. `LateUpdate`: `net_validate` (after the late updates of scripts) and `net_interest` run
    before `net_replication_emit`, which `net_replication_transport_send` follows.
 4. `net_flush` ends `LateUpdate` and pumps the driver: this frame's sends go out.
@@ -75,8 +74,9 @@ Package: `acacia-networking`. Zone: runtime.
 
 1. Order comes from named sets and `configure_set_order` edges, not from
    plugin add order. An edge to a set that nothing installed is dropped.
-2. One `NetSession` per World: a second `NetPlugin` panics. Its status and
-   bound endpoints share one lock, so a reader never mixes two generations.
+2. One `NetSession` per World: a second `NetPlugin` panics. Its status and bound endpoints
+   share one lock, so a reader never mixes two generations. A start gives the replication
+   bridge its role at once: a script has the session's authority in that same frame.
 3. The driver is inert until a start builds an endpoint; `NetPlugin` opens
    no socket, no launch key starts a session, and an unconfigured transport
    fails closed. `same_thread` pumps the driver inside `net_drain`.

@@ -27,6 +27,15 @@ impl NetSession {
             state: Arc::new(Mutex::new(NetState::default())),
             runtime,
             owner,
+            #[cfg(feature = "replication")]
+            replication: None,
+        }
+    }
+
+    fn started(&self) {
+        #[cfg(feature = "replication")]
+        if let Some(replication) = &self.replication {
+            replication.started(self.status());
         }
     }
 
@@ -70,6 +79,8 @@ impl NetSession {
         state.connections.clear();
         state.pending_dials.clear();
         state.pending_dials.insert(addr, conn);
+        drop(state);
+        self.started();
         Ok(conn)
     }
 
@@ -93,6 +104,8 @@ impl NetSession {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.connections.clear();
         state.pending_dials.clear();
+        drop(state);
+        self.started();
         Ok(())
     }
 
@@ -136,6 +149,8 @@ impl NetSession {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.connections.clear();
         state.pending_dials.clear();
+        drop(state);
+        self.started();
         Ok(())
     }
 
@@ -200,7 +215,10 @@ impl NetSession {
             loop {
                 self.owner.pump();
                 match receipt.try_recv() {
-                    Ok(Ok(())) => return Ok(()),
+                    Ok(Ok(())) => {
+                        self.started();
+                        return Ok(());
+                    }
                     Ok(Err(error)) => return Err(NetError::Transport(error)),
                     Err(flume::TryRecvError::Disconnected) => {
                         return Err(NetError::Transport(
