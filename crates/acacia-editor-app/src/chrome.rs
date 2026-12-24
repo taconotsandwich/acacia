@@ -9,9 +9,6 @@ struct DocumentChrome {
     /// The main window's scale factor when its minimum size was last set.
     min_size_scale: Option<f64>,
 }
-
-/// The smallest the editor's main window can be made, in logical pixels.
-const MIN_LOGICAL_SIZE: [u32; 2] = [1100, 720];
 impl Resource for DocumentChrome {}
 
 pub fn install(app: &mut acacia_app::App) {
@@ -34,6 +31,9 @@ pub fn install(app: &mut acacia_app::App) {
 }
 
 const DEFAULT_UNTITLED_WORLD_PATH: &str = "assets/worlds/untitled.acacia";
+
+/// The smallest the editor's main window can be made, in logical pixels.
+const MIN_LOGICAL_SIZE: [u32; 2] = [1100, 720];
 
 fn window_title(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> String {
     let project = snapshot.project_name.trim();
