@@ -37,11 +37,11 @@ mod source;
 use inspect::read_video_stream;
 pub(crate) use inspect::{inspect, inspect_profile};
 pub(crate) use source::FfmpegSource;
-pub(crate) use source::init_ffmpeg;
 
-// Its own group because it is the one item here the crate publishes: `lib.rs`
-// re-exports it, which `pub(crate)` would refuse.
+// Their own group because they are the items here the crate publishes: `lib.rs`
+// re-exports them, which `pub(crate)` would refuse.
 pub use inspect::{SourceInspection, SourceVideoProfile};
+pub use source::init_ffmpeg;
 
 /// Frame rate assumed when the container reports none (avoids a zero divide).
 /// The engine's own fallback, so the two backends do not time an untimed clip

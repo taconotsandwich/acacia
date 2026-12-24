@@ -22,7 +22,7 @@ use ffmpeg_next as ff;
 
 mod decoder;
 
-pub use decoder::{FfmpegDecoder, SourceInspection, SourceVideoProfile};
+pub use decoder::{FfmpegDecoder, SourceInspection, SourceVideoProfile, init_ffmpeg};
 
 use decoder::FfmpegSource;
 

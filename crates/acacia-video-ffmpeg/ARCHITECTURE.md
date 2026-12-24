@@ -98,6 +98,10 @@ interrupt are checked between packets.
    libavcodec's default, outside the engine's `DecodeBudget`.
 9. A zero-byte source is `VideoError::Empty` on every entry point, byte
    or path.
+10. `init_ffmpeg` runs before any decoder, encoder or probe opens, the
+    fixture generator's too, and refuses an FFmpeg library whose major
+    version is not the one the bindings were generated from: they read its
+    structures at fixed offsets.
 
 ## Dependencies
 

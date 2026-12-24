@@ -116,13 +116,48 @@ fn read_to_end(source: &dyn VideoSource) -> Result<Vec<u8>, VideoError> {
     Ok(bytes)
 }
 
-pub(crate) fn init_ffmpeg() -> Result<(), VideoError> {
+/// Ready FFmpeg for use, once per process. Every path that opens a decoder, an
+/// encoder or a probe comes through here first, so none of them runs against
+/// an FFmpeg the bindings do not describe.
+pub fn init_ffmpeg() -> Result<(), VideoError> {
     FFMPEG_INIT
         .get_or_init(|| {
+            for (library, loaded, bound) in [
+                ("libavutil", ff::util::version(), ff::ffi::LIBAVUTIL_VERSION_MAJOR),
+                ("libavcodec", ff::codec::version(), ff::ffi::LIBAVCODEC_VERSION_MAJOR),
+                ("libavformat", ff::format::version(), ff::ffi::LIBAVFORMAT_VERSION_MAJOR),
+                (
+                    "libswresample",
+                    ff::software::resampling::version(),
+                    ff::ffi::LIBSWRESAMPLE_VERSION_MAJOR,
+                ),
+                (
+                    "libswscale",
+                    ff::software::scaling::version(),
+                    ff::ffi::LIBSWSCALE_VERSION_MAJOR,
+                ),
+            ] {
+                require_bound_major(library, loaded, bound)?;
+            }
             ff::init().map_err(|error| format!("ffmpeg init: {error}"))?;
             ff::util::log::set_level(ff::util::log::Level::Error);
             Ok(())
         })
         .clone()
         .map_err(VideoError::Decode)
+}
+
+/// Refuse a loaded `library` whose major version is not the one the bindings
+/// were generated from. The bindings read FFmpeg's structures at fixed
+/// offsets, and a major version moves those: a stream's width would be read
+/// out of some other field. `loaded` is the packed version the library
+/// reports, its major above the low sixteen bits.
+pub(super) fn require_bound_major(library: &str, loaded: u32, bound: i32) -> Result<(), String> {
+    let loaded = loaded >> 16;
+    if u32::try_from(bound) == Ok(loaded) {
+        return Ok(());
+    }
+    Err(format!(
+        "this program loaded {library} {loaded}, but its FFmpeg bindings are for {library} {bound}"
+    ))
 }
