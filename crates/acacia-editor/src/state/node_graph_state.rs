@@ -52,6 +52,12 @@ impl EditorState {
         &self.expanded_nodes
     }
 
+    /// The list behind [`Self::expanded_nodes`], shared: comparing it with
+    /// a later one costs nothing while no edit came between them.
+    pub(crate) fn shared_nodes(&self) -> Revised<Vec<Node>> {
+        self.expanded_nodes.clone()
+    }
+
     /// Changes whenever [`Self::expanded_nodes`] may have: with an edit of
     /// the world, a node asset it places, or the component manifest.
     pub(crate) fn expanded_revision(&self) -> u64 {
