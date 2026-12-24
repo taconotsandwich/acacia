@@ -1,6 +1,8 @@
 using System.IO.Hashing;
 using System.Text;
+using Acacia.Editor.Testing;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Zones;
 using Acacia.Testing;
 using Xunit;
 
@@ -384,6 +386,42 @@ public sealed class ScriptHarnessTests
         harness.Dispose();
         Assert.Throws<ObjectDisposedException>(() => harness.InsertResource("tags", new Dictionary<string, object>()));
     }
+
+    [Fact]
+    public void AddComponent_Adds_An_Engine_Component_At_Its_Defaults_As_The_Editor_Does()
+    {
+        if (!AuthoringIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        Node node = World.CreateNode(NodeDimension.D2);
+        Assert.Null(node.Get<Zone2D>());
+
+        Zone2D zone = harness.AddComponent<Zone2D>(node);
+
+        Assert.Equal((0, 1f), (zone.Priority, zone.Weight));
+        Assert.NotNull(node.Get<Zone2D>());
+    }
+
+    [Fact]
+    public void AddComponent_Refuses_A_Script_A_Dead_Node_And_A_Disposed_Harness()
+    {
+        if (!AuthoringIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        Node node = World.CreateNode(NodeDimension.D2);
+
+        var script = Assert.Throws<ArgumentException>(() => harness.AddComponent<ScriptHarnessLifecycleScript>(node));
+        Assert.Contains("Attach", script.Message);
+        harness.Destroy(node);
+        var dead = Assert.Throws<InvalidOperationException>(() => harness.AddComponent<Zone2D>(node));
+        Assert.Contains(nameof(StatusCode.EntityDead), dead.Message);
+        harness.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => harness.AddComponent<Zone2D>(node));
+    }
+
+    private static bool AuthoringIsAvailable() =>
+        HarnessIsAvailable()
+        && NativeFfiFixture.IsAvailable("script harness authoring", "acacia_script_harness_add_component");
 
     private static void RegisterLifecycleScript(ushort declaredBits) =>
         Register<ScriptHarnessLifecycleScript>(EveryLifecycleCallback, declaredBits);

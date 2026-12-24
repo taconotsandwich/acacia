@@ -289,6 +289,8 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
         &["acacia_test_world_load_zone_profile"],
         #[cfg(feature = "test-fixtures")]
         SCRIPT_HARNESS_EXPORTS,
+        #[cfg(all(feature = "test-fixtures", feature = "authoring"))]
+        SCRIPT_HARNESS_AUTHORING_EXPORTS,
         #[cfg(feature = "acacia-audio")]
         &["acacia_audio_play"],
         #[cfg(feature = "acacia-rendering2d")]
@@ -366,6 +368,11 @@ const SCRIPT_HARNESS_EXPORTS: &[&str] = &[
     "acacia_script_harness_insert_resource",
 ];
 
+/// The script harness export only an editor-side build with `authoring`
+/// carries: it adds a component as the editor's Add Component does.
+#[cfg(all(feature = "scripting", target_os = "linux"))]
+const SCRIPT_HARNESS_AUTHORING_EXPORTS: &[&str] = &["acacia_script_harness_add_component"];
+
 /// A build without `test-fixtures`, as every player is, retains the managed
 /// imports and exports none of the script harness.
 #[cfg(all(feature = "scripting", not(feature = "test-fixtures"), target_os = "linux"))]
@@ -374,6 +381,7 @@ fn a_build_without_test_fixtures_exports_no_script_harness_symbol() {
     crate::retain_managed_pinvoke_exports();
     let exported = SCRIPT_HARNESS_EXPORTS
         .iter()
+        .chain(SCRIPT_HARNESS_AUTHORING_EXPORTS)
         .filter(|symbol| main_program_exports(symbol))
         .collect::<Vec<_>>();
     assert!(
@@ -381,6 +389,28 @@ fn a_build_without_test_fixtures_exports_no_script_harness_symbol() {
         "a build without test-fixtures must not export the script harness: {exported:?}"
     );
     assert!(main_program_exports("acacia_script_exchange"));
+}
+
+/// The test library an install ships builds with `test-fixtures` and without
+/// `authoring`: it exports the script harness but not its editor-only export.
+#[cfg(all(
+    feature = "scripting",
+    feature = "test-fixtures",
+    not(feature = "authoring"),
+    target_os = "linux"
+))]
+#[test]
+fn a_test_fixtures_build_without_authoring_exports_no_authoring_harness_symbol() {
+    crate::retain_managed_pinvoke_exports();
+    let exported = SCRIPT_HARNESS_AUTHORING_EXPORTS
+        .iter()
+        .filter(|symbol| main_program_exports(symbol))
+        .collect::<Vec<_>>();
+    assert!(
+        exported.is_empty(),
+        "a build without authoring must not export the harness's authoring: {exported:?}"
+    );
+    assert!(main_program_exports("acacia_script_harness_install"));
 }
 
 #[cfg(all(feature = "scripting", target_os = "linux"))]

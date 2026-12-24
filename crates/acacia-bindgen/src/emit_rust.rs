@@ -184,7 +184,12 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
         return FfiRetentionFeatures::Feature("internal-terrain-authoring".to_string());
     }
     // The script harness drives C# script tests; only a build for those tests
-    // links it, so a player carries none of its exports.
+    // links it, so a player carries none of its exports. Adding a component is
+    // authoring, which lives only in the editor, so that export also needs the
+    // editor-only `authoring` feature.
+    if function.name == "acacia_script_harness_add_component" {
+        return FfiRetentionFeatures::All(vec!["test-fixtures".to_string(), "authoring".to_string()]);
+    }
     if function.name.starts_with("acacia_script_harness_") {
         return FfiRetentionFeatures::Feature("test-fixtures".to_string());
     }

@@ -88,7 +88,7 @@ output names. It never writes. `--plugin-api` writes one plugin's
 4. `ffi_retain.rs` names every export by its C symbol rather than a Rust
    path, so it cannot drift from the module tree. Managed imports resolve
    `acacia_ffi` against the host program image, so every export must
-   survive dead-code elimination. Each entry carries the cfg of the runtime feature that builds its export: its package, or a name rule (`acacia_script_harness_*` needs `test-fixtures`).
+   survive dead-code elimination. Each entry carries the cfg of the runtime feature that builds its export: its package, or a name rule (`acacia_script_harness_*` needs `test-fixtures`; `acacia_script_harness_add_component` also `authoring`).
 5. A type in one package module may not reference a type of another
    package module (`InvalidRustOwner`).
 6. Managed components sharing a first C# base agree on whether they are

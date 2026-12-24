@@ -4942,6 +4942,7 @@ acacia_status_code acacia_script_harness_late_update(uint64_t handle);
 acacia_status_code acacia_script_harness_application_signal(uint64_t handle, uint16_t callback_bit);
 acacia_status_code acacia_script_harness_destroy(uint64_t handle, acacia_entity node);
 acacia_status_code acacia_script_harness_insert_resource(uint64_t handle, const uint8_t* name, int32_t name_len, const uint8_t* table, int32_t table_len);
+acacia_status_code acacia_script_harness_add_component(uint64_t handle, acacia_entity node, uint32_t kind);
 acacia_status_code acacia_spline2d_validate(const acacia_ffi_spline_point2_d* points, uint32_t count);
 acacia_status_code acacia_spline2d_length(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, float* out_length);
 acacia_status_code acacia_spline2d_sample(const acacia_ffi_spline_point2_d* points, uint32_t count, uint8_t closed, float at, uint8_t by_distance, acacia_ffi_spline_sample2_d* out_sample);

@@ -245,7 +245,7 @@ public sealed class ScriptHarness : IDisposable
         }
     }
 
-    private ulong Handle
+    internal ulong Handle
     {
         get
         {
@@ -282,7 +282,7 @@ public sealed class ScriptHarness : IDisposable
     }
 
     /// <summary>Throw when the native call failed or a script callback threw during it.</summary>
-    private void Finish(StatusCode status, string operation)
+    internal void Finish(StatusCode status, string operation)
     {
         Exception[] faults;
         lock (_gate)

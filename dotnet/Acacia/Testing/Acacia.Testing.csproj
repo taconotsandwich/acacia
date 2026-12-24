@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Acacia.Testing.Tests" />
+    <InternalsVisibleTo Include="Acacia.Editor.Testing" />
     <Compile Include="../Shared/LifecycleCallback.cs" Link="LifecycleCallback.cs" />
     <Compile Include="../Shared/LifecycleCallbackContract.cs" Link="LifecycleCallbackContract.cs" />
     <ProjectReference Include="../Engine/Acacia.Engine.csproj" Condition="'$(AcaciaTestingEngineDll)' == ''" />

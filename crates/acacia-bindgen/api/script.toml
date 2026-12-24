@@ -397,3 +397,14 @@ params = [
     { name = "table_len", type = "i32" },
 ]
 doc = "Replace the settings resource a settings key names in a script harness world with one read from a binary value table of its fields."
+
+[[functions]]
+name = "acacia_script_harness_add_component"
+targets = "native"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "node", type = "Entity" },
+    { name = "kind", type = "u32" },
+]
+doc = "Add the engine component a managed component kind names to a node of a script harness, every field at its default, as the editor adds a component it authors. Only a library built for tests with authoring carries it."
