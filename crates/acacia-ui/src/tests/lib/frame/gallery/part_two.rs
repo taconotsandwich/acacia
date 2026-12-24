@@ -313,22 +313,31 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     })
     .unwrap();
     app.update();
+    assert_eq!(
+        app.world.resource::<WindowState>().text_input_purpose,
+        TextInputPurpose::Email,
+        "the window takes text for the focused field"
+    );
 
-    // Focus claim reports Email purpose & gamepad UI/Submit opens modal OSK with env(keyboard-inset-bottom).
+    // Gamepad UI/Submit opens the modal keyboard for that kind of text, and the
+    // window takes none for the field while the keyboard types into it.
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(2),
         control_path: "Gamepad/South".into(),
         value: InputValue::Bool(true),
     });
     app.update();
+    {
+        let keyboard = app.world.resource::<acacia_ui_input::UIOnScreenKeyboard>();
+        assert!(keyboard.is_open_on(PRIMARY_WINDOW_ID));
+        assert_eq!(
+            keyboard.active_purpose(PRIMARY_WINDOW_ID),
+            Some(TextInputPurpose::Email)
+        );
+    }
     assert_eq!(
         app.world.resource::<WindowState>().text_input_purpose,
-        TextInputPurpose::Email
-    );
-    assert!(
-        app.world
-            .resource::<acacia_ui_input::UIOnScreenKeyboard>()
-            .is_open_on(PRIMARY_WINDOW_ID)
+        TextInputPurpose::Text
     );
 
     // Next frame update computes #hud padding-bottom from env(keyboard-inset-bottom).
