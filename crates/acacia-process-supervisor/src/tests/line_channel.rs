@@ -330,3 +330,20 @@ fn socket_operations_wait_for_readiness_until_the_channel_deadline() {
     channel.close(None).unwrap();
     peer.join().unwrap();
 }
+
+#[test]
+#[cfg(unix)]
+fn a_channel_takes_requests_until_a_call_fails() {
+    let mut command = Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg("IFS= read -r request; echo answer; IFS= read -r request; exit 3");
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(5)).unwrap();
+    assert!(channel.takes_requests());
+    channel.exchange("request\n".to_owned()).unwrap();
+    assert!(channel.takes_requests());
+
+    channel.exchange("request\n".to_owned()).unwrap_err();
+
+    assert!(!channel.takes_requests());
+}

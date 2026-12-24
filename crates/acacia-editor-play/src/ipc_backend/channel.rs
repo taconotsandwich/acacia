@@ -30,6 +30,10 @@ impl Channel {
         self.transport.child_id()
     }
 
+    pub(super) fn takes_requests(&self) -> bool {
+        self.transport.takes_requests()
+    }
+
     /// The standard error lines read since the last call, and whether the child
     /// has ended, so that no more follow.
     pub(super) fn take_stderr_lines(&mut self) -> (StderrLines, bool) {
@@ -53,9 +57,10 @@ impl Channel {
             }
         };
         if let Response::Invalid(message) = &envelope.response {
-            return Err(PlayError::backend(format!(
-                "the play child rejected a request frame: {message}"
-            )));
+            return Err(PlayError::backend(match envelope.id {
+                Some(_) => format!("the play child has no answer to give: {message}"),
+                None => format!("the play child rejected a request frame: {message}"),
+            }));
         }
         if envelope.id != Some(id) {
             let reason = match envelope.id {

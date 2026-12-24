@@ -177,8 +177,9 @@ pub enum Request {
 ///
 /// The fallible methods share a variant per result type rather than one per
 /// method: the request id, not the variant, is what pairs an answer with its
-/// call. `Invalid` is the child reporting that a frame was not a request at all,
-/// which no trait method can produce.
+/// call. `Invalid` is what no trait method can produce: without an id, the child
+/// reports that a frame was not a request at all; with one, that the answer to
+/// that call cannot travel.
 #[derive(Debug, Deserialize, Serialize)]
 pub enum Response {
     /// Answer to the methods that return no value on success:
@@ -210,7 +211,8 @@ pub enum Response {
     /// Answer to the infallible predicates `is_active` and `scripts_loaded`.
     Flag(bool),
     ShutdownAck,
-    /// The frame could not be read as a request; the loop stays open.
+    /// The frame could not be read as a request, or its answer cannot travel;
+    /// the loop stays open.
     Invalid(String),
 }
 

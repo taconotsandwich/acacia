@@ -245,18 +245,17 @@ fn update_with(world: &mut World, mut start_launcher: impl FnMut()) {
                 });
                 present_document_update(world, &session, update, &mut start_launcher)
             }
-            PlatformRequest::ExportTrace => {
-                session
-                    .with_services(|services| services.prepare_trace_export())
-                    .map(|trace| {
-                        PendingDialog::file(
-                            DialogKind::Trace(trace),
-                            world,
-                            rfd::AsyncFileDialog::new().set_file_name("profile.json"),
-                            FileAction::Save,
-                        )
-                    })
-            }
+            PlatformRequest::ExportTrace => session
+                .with_services(|services| services.prepare_trace_export())
+                .flatten()
+                .map(|trace| {
+                    PendingDialog::file(
+                        DialogKind::Trace(trace),
+                        world,
+                        rfd::AsyncFileDialog::new().set_file_name("profile.json"),
+                        FileAction::Save,
+                    )
+                }),
         };
     }
     world.resource_mut::<EditorPlatform>().dialog_open = pending.is_some();

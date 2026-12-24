@@ -273,14 +273,10 @@ fn render_tick_switches_profiler_sources_across_viewport_play_and_remote() {
     assert_eq!(remote_profiler.snapshot.selected_frame.unwrap().frame_number, 333);
 }
 
-#[test]
-fn live_services_dispatch_editor_profiler_routes_on_viewport() {
-    crate::initialize_editor_registry();
-    let mut state = acacia_editor::state::EditorState::default();
-    state.new_world("assets/worlds/main.acacia");
-    let session = EditorSession::from_state(state);
+/// The services of `session`, whose Scene view has profiled frame 42.
+fn services_of(session: EditorSession) -> EditorServices {
     let (_, logs) = acacia_console::LogCollector::channel();
-    let services = EditorServices::new(EditorServiceInputs {
+    EditorServices::new(EditorServiceInputs {
         session: Rc::new(RefCell::new(session)),
         managed_editor: Default::default(),
         dock: DockState::new(),
@@ -292,7 +288,53 @@ fn live_services_dispatch_editor_profiler_routes_on_viewport() {
         }),
         logs,
     })
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn a_profile_play_cannot_give_is_not_exported_and_the_console_says_why() {
+    crate::initialize_editor_registry();
+    let play_world = Arc::new(Mutex::new(InspectedTarget::new(77)));
+    let mut state = acacia_editor::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let services = services_of(EditorSession::from_state(state));
+    {
+        let mut session = services.session().borrow_mut();
+        session.install_play_backend(PlayBackend(play_world)).unwrap();
+        session.enter_play_mode().unwrap();
+    }
+    services.set_profiler_target(ProfilerTarget::PlayMode);
+    let errors = |services: &EditorServices| -> Vec<String> {
+        let snapshot = services.session().borrow().snapshot();
+        snapshot
+            .console_entries
+            .iter()
+            .filter(|entry| entry.message.contains("Failed to export the profile"))
+            .map(|entry| entry.message.clone())
+            .collect()
+    };
+    assert!(
+        services.prepare_trace_export().is_some(),
+        "a running game has a profile"
+    );
+    assert_eq!(errors(&services), [""; 0]);
+
+    services.session().borrow_mut().exit_play_mode().unwrap();
+    services.set_profiler_target(ProfilerTarget::PlayMode);
+
+    assert!(services.prepare_trace_export().is_none(), "no game runs");
+    let errors = errors(&services);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("no play session is running"), "{errors:?}");
+    services.shutdown();
+}
+
+#[test]
+fn live_services_dispatch_editor_profiler_routes_on_viewport() {
+    crate::initialize_editor_registry();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let services = services_of(EditorSession::from_state(state));
     let host = acacia_editor::host::EditorHost::new();
     let metrics = EditorSurfaceMetrics {
         world: None,

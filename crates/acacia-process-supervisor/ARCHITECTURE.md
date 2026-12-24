@@ -45,7 +45,8 @@ Package: none. Zone: runtime.
   with serde.
 - `LineChannel`: one request at a time with `exchange`, fire and forget
   with `send_oneway`; any failure retires the channel and every later
-  call returns the remembered reason. `spawn` leaves a child the caller's
+  call returns the remembered reason, which `takes_requests` tells without
+  a call. `spawn` leaves a child the caller's
   standard error; `spawn_reading_stderr` passes it on there line by line
   and keeps the lines for `take_stderr_lines`. Its reader ends with the
   child, also when a descendant holds the pipe open, and the last lines

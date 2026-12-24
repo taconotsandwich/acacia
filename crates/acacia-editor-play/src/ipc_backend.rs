@@ -175,6 +175,12 @@ impl IpcPlayBackend {
         self.channel.borrow().child_id()
     }
 
+    /// Whether the child can still be asked something. One that is lost
+    /// answers every call with how it was lost.
+    pub(crate) fn takes_requests(&self) -> bool {
+        self.channel.borrow().takes_requests()
+    }
+
     /// Retire the child and report the status it exited with.
     ///
     /// Dropping the backend does exactly this and discards the status; a caller
@@ -216,6 +222,28 @@ impl IpcPlayBackend {
             Response::Ack(result) => result,
             other => Err(mismatch("Ack", &other)),
         }
+    }
+
+    /// Forward a request to the inspection provider of `domain`.
+    ///
+    /// A child that exits or passes its deadline with the request open takes
+    /// the session with it, and that is the request's answer. A child that has
+    /// no answer to give goes on with its session.
+    fn inspection(&self, domain: String, request: Request) -> InspectionReply {
+        let failure = match self.call(request) {
+            Ok(Response::Inspection(reply)) => return reply,
+            Ok(other) => mismatch("Inspection", &other),
+            Err(error) if self.takes_requests() => {
+                return Err(InspectionUnavailable::ProviderFailed {
+                    domain,
+                    detail: error.to_string(),
+                });
+            }
+            Err(error) => error,
+        };
+        Err(InspectionUnavailable::SessionEnded {
+            detail: failure.to_string(),
+        })
     }
 
     /// Forward one of the trait's infallible predicates.
@@ -561,28 +589,11 @@ impl InspectionTransport for IpcPlayBackend {
         None
     }
 
-    /// A child that exits or passes its deadline with the request open takes
-    /// the session with it, and that is the request's answer.
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
-        let failure = match self.call(Request::Inspect { request }) {
-            Ok(Response::Inspection(reply)) => return reply,
-            Ok(other) => mismatch("Inspection", &other),
-            Err(error) => error,
-        };
-        Err(InspectionUnavailable::SessionEnded {
-            detail: failure.to_string(),
-        })
+        self.inspection(request.domain.clone(), Request::Inspect { request })
     }
 
-    /// Answered like [`capture`](Self::capture), and for the same reason.
     fn command(&mut self, request: InspectionRequest) -> InspectionReply {
-        let failure = match self.call(Request::InspectionCommand { request }) {
-            Ok(Response::Inspection(reply)) => return reply,
-            Ok(other) => mismatch("Inspection", &other),
-            Err(error) => error,
-        };
-        Err(InspectionUnavailable::SessionEnded {
-            detail: failure.to_string(),
-        })
+        self.inspection(request.domain.clone(), Request::InspectionCommand { request })
     }
 }

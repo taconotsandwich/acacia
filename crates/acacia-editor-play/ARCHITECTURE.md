@@ -65,7 +65,9 @@ Package: `acacia-editor`. Zone: tooling.
   gives the game the launch values and unloaded components it had. It holds a lease on the project's
   Play image while the child runs it, so publishing newer images never
   prunes it. It runs the program of the game's role, which a reload compares
-  and starts again.
+  and starts again. A child that is lost during its game stays to answer how
+  it was lost; what the host sets for the view from then on is for the next
+  child, and a frame or a bake starts a new one.
 
 `PlayInput::KeyText` carries a press and its text together across IPC.
 
@@ -85,6 +87,9 @@ Package: `acacia-editor`. Zone: tooling.
    is killed and reaped and the failure is kept for the calls that
    follow. Dropping the proxy retires its child, so no child outlives its
    host. A navmesh bake runs in a child of its own with a longer deadline.
+   An answer that cannot travel, as one too long for a line, comes back as
+   `Response::Invalid` with the call's id: that call fails and the game goes
+   on.
 5. A client uses a project image when linked Rust scripts or the effective
    runtime switches require one. Projects without linked Rust scripts
    and with the default selection use the prebuilt child. A server never

@@ -21,6 +21,7 @@ use acacia_asset::RuntimeRole;
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
+use acacia_process_supervisor::MAX_LINE_FRAME_BYTES;
 
 use crate::play_loop::PlayLoop;
 
@@ -126,21 +127,28 @@ fn serve_frame(
 
 /// Write one answer as a framed line and flush it.
 ///
-/// A response that cannot be encoded -- a world the node-file serializer rejects
-/// is the realistic case -- is reported as an unencodable answer rather than
-/// dropping the connection, so the host learns which call failed and the session
-/// stays alive.
+/// The host takes a line longer than [`MAX_LINE_FRAME_BYTES`] for the end of the
+/// child, so an answer that needs one, as a profile of many frames does, is
+/// refused in its place. So is one that cannot be encoded, as a world the
+/// node-file serializer rejects. The host learns which call failed, and the
+/// game goes on.
 fn write_frame(writer: &mut impl Write, answer: &ResponseEnvelope) -> io::Result<()> {
-    let frame = match ipc::encode(answer) {
-        Ok(frame) => frame,
-        Err(error) => {
-            let fallback = ResponseEnvelope {
-                id: answer.id,
-                response: Response::Invalid(format!("response could not be encoded: {error}")),
-            };
-            ipc::encode(&fallback).map_err(io::Error::other)?
-        }
+    let refusal = match ipc::encode(answer) {
+        Ok(frame) if frame.len() <= MAX_LINE_FRAME_BYTES => return write_line(writer, &frame),
+        Ok(frame) => format!(
+            "the answer takes {} bytes and one line holds {MAX_LINE_FRAME_BYTES}; ask for less at once",
+            frame.len()
+        ),
+        Err(error) => format!("the answer could not be encoded: {error}"),
     };
+    let refused = ResponseEnvelope {
+        id: answer.id,
+        response: Response::Invalid(refusal),
+    };
+    write_line(writer, &ipc::encode(&refused).map_err(io::Error::other)?)
+}
+
+fn write_line(writer: &mut impl Write, frame: &str) -> io::Result<()> {
     writer.write_all(frame.as_bytes())?;
     writer.flush()
 }

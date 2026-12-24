@@ -15,6 +15,7 @@ use acacia_editor_play::{
     PlaySessionStart, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
     RenderedFrame, ScriptReloadResult,
 };
+use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailable};
 use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_core::ScriptReloadMode;
 
@@ -27,6 +28,8 @@ pub struct RecordingBackend {
     /// Refuse every input after recording it, as a session without scripts does.
     pub refuse_input: bool,
     pub frame_rate: Option<u32>,
+    /// Why every inspection is refused.
+    pub refusal: String,
 }
 
 impl RecordingBackend {
@@ -229,6 +232,13 @@ impl PlayModeBackend for RecordingBackend {
             descriptor.height()
         ));
         Ok(())
+    }
+
+    fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
+        Err(InspectionUnavailable::ProviderFailed {
+            domain: request.domain,
+            detail: self.refusal.clone(),
+        })
     }
 
     fn target_frame_rate(&self) -> Option<u32> {
