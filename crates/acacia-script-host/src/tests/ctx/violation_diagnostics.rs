@@ -77,7 +77,8 @@ fn undeclared_component_read_names_the_component_and_fix_verbatim() {
     let expected = format!(
         "declared Rust script `test_game::Mover` tried to read component `Velocity` in \
          Update on {entity:?}, but its `#[script(access(..))]` does not declare it; add \
-         `read(Velocity)` to the access list on `test_game::Mover`"
+         `read(Velocity)` to the access list on `test_game::Mover`, or, when a script call \
+         reached it, the call's type to `call_read(..)` or `call_write(..)`"
     );
     let msg = caught_message(|| {
         let _ = ctx.get_on::<Velocity>(entity);
@@ -111,7 +112,8 @@ fn undeclared_component_write_names_the_write_clause_verbatim() {
     let expected = format!(
         "declared Rust script `test_game::Mover` tried to write component `Position` in \
          Update on {entity:?}, but its `#[script(access(..))]` does not declare it; add \
-         `write(Position)` to the access list on `test_game::Mover`"
+         `write(Position)` to the access list on `test_game::Mover`, or, when a script call \
+         reached it, the call's type to `call_read(..)` or `call_write(..)`"
     );
     let msg = caught_message(|| {
         let _ = ctx.get_on_mut::<Position>(entity);

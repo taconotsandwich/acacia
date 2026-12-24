@@ -57,11 +57,15 @@ use crate::mask::Callback;
 // passes `crate = ::acacia_script_host::export::linkme` to linkme's element
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::registry::records::{
-    AccessList, AccessName, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus,
-    CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk, FieldAttribute, FieldMeta,
-    InspectorArgument, InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation,
-    ScriptRecord,
+    AccessList, AccessName, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ,
+    CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
+    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldMeta, InspectorArgument, InspectorAttribute,
+    InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation, ScriptRecord,
 };
+
+// What `call_read(..)` and `call_write(..)` expand through: the call types'
+// claims and the merge that folds them into the record's access lists.
+pub use crate::access::{AccessDeclaration, CallAccess, layout_claim};
 pub use ::linkme;
 #[cfg(feature = "plugin")]
 pub use acacia_script_manifest::editor::EditorWindowInstances;
@@ -280,20 +284,6 @@ pub fn leak_field_defaults(entries: Vec<(String, Value)>) -> &'static [u8] {
     let table: Table = entries.into_iter().collect();
     let bytes = encode_table(&table).expect("a `#[field]` default must fit the payload's u32 length prefixes");
     Vec::leak(bytes)
-}
-
-/// Build one [`LayoutClaim`] for the declared name `name` on `axis` (one of the
-/// `CLAIM_AXIS_*` constants), recording `T`'s size and alignment **in the
-/// calling compilation graph** - which is the whole point: the derive expands
-/// this in the plugin, so the claim carries the plugin's layout for the host to
-/// verify against its own.
-pub const fn layout_claim<T>(name: &'static str, axis: usize) -> LayoutClaim {
-    LayoutClaim {
-        name: access_name(name),
-        axis,
-        size: core::mem::size_of::<T>(),
-        align: core::mem::align_of::<T>(),
-    }
 }
 
 /// The empty authored-field metadata array (a script with no `#[field]`s).

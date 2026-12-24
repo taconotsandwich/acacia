@@ -10,7 +10,8 @@
 //! uses), and every validation error is exercised.
 //!
 //! The event-read axis and the event allowlist's own behaviour live in
-//! [`events`], over the same fixtures.
+//! [`events`], over the same fixtures, and the call types a declaration folds
+//! into its lists in [`calls`].
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
@@ -27,6 +28,7 @@ use crate::registry::NativeScriptRegistry;
 use crate::registry::records::{AccessList, AccessName, ScriptPresentation, ScriptRecord};
 use crate::storage::register_script_components;
 
+mod calls;
 mod claims;
 mod events;
 

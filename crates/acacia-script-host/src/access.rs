@@ -41,6 +41,14 @@
 //!   Only reads exist - a script observes engine events, it does not publish
 //!   them - so there is one `event_read(..)` list and no write axis.
 //!
+//! # Call types
+//!
+//! A script that uses a call type such as `Physics3D` names the call type in
+//! `call_read(..)` or `call_write(..)` instead of the engine data behind it.
+//! The call type publishes that data through [`CallAccess`], and the derive
+//! folds it into the name lists above through [`AccessDeclaration`] (see
+//! `calls`), so nothing in this module resolves a call type itself.
+//!
 //! # Why the registry carries ids, not just names
 //!
 //! A declared name has to become the *same* id the scheduler's conflict graph
@@ -85,10 +93,12 @@ use acacia_ecs::{Access, ComponentRegistry, ComponentTypeId, World};
 
 use crate::registry::NativeScriptRegistry;
 
+mod calls;
 mod components;
 mod events;
 mod resources;
 
+pub use calls::{AccessDeclaration, CallAccess, layout_claim};
 pub use components::read_component;
 pub(crate) use events::send_event;
 pub use events::{EventAccessRegistry, EventAccessor, event_name, read_event_stream};

@@ -46,7 +46,8 @@ impl DeclaredView<'_> {
     /// Raise the one designed declared-access violation diagnostic for `op`.
     /// Naming the script, callback, entity, exact operation, the undeclared
     /// component/resource, and the precise `#[script(access(..))]` clause that
-    /// would permit it. This is a `panic!`, caught per-callback by
+    /// would permit it, or, when a script call reached it, the call axes that
+    /// declare the call's type. This is a `panic!`, caught per-callback by
     /// [`invoke_callback_declared`](crate::invoke) exactly like any script panic.
     pub(super) fn violation(&self, op: Violation<'_>) -> ! {
         let script = self.script_name();
@@ -56,7 +57,8 @@ impl DeclaredView<'_> {
         panic!(
             "declared Rust script `{script}` tried to {attempt} in {callback} on {entity:?}, but \
              its `#[script(access(..))]` does not declare it; add `{clause}` to the access list \
-             on `{script}`",
+             on `{script}`, or, when a script call reached it, the call's type to \
+             `call_read(..)` or `call_write(..)`",
         );
     }
 
