@@ -107,6 +107,7 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
 14. `acacia_node_load` uses the shared `load_registered_node_file`.
 15. No launch value export puts a value, which can be a secret, in an error.
 16. A zone query buffer capacity the allocator refuses is `InvalidArgument` with the zone error.
+17. A node spawn applies the world's `NodeLoadPolicy` at the call, so Play refuses what a build does.
 
 ## Dependencies
 
