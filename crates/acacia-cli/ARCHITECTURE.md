@@ -139,7 +139,7 @@ Package: none. Zone: tooling.
   `android.cli-export`, `ios.cli-export`, `android.cli-export-device`, `linux.cli-export`,
   `linux.editor-hierarchy`, `formal.reachability.benchmark-workloads`, `net.server-base-images`,
   `net.image-publish`, `net.server-images`, `net.kubernetes`, `net.impairment`,
-  `gpu.acacia-cli-fixture`.
+  `gpu.acacia-cli-fixture`, `breadth.acacia-cli.import` (the `import` route tests, with C#).
 
 ## Entry points
 
