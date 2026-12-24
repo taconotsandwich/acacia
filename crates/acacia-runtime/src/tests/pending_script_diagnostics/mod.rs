@@ -302,7 +302,7 @@ fn changed_or_cleared_diagnostic_reports_again() {
         app.run_once();
         app.update();
 
-        let pending = app
+        let mut pending = app
             .world
             .get_component_mut::<acacia_script_fields::PendingScriptFields>(entity)
             .expect("pending fields must remain retryable");
