@@ -9,15 +9,13 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the wire-safe protocol types: `PlaySessionId`,
-  `InspectionRequest`, `InspectionSnapshot`, `InspectionRecord`,
-  `InspectionIdentity`, `GraphRevision`, `InspectionUnavailable` and the
-  `InspectionReply` result.
+- Owns the wire-safe protocol types: `PlaySessionId`, `InspectionRequest`,
+  `InspectionSnapshot`, `InspectionRecord`, `InspectionIdentity`,
+  `GraphRevision`, `InspectionUnavailable` and the `InspectionReply` result.
 - Owns the `InspectionProvider` contract and the record helpers
   `identity`, `summary_record` and `history_record`.
-- Owns `InspectionRegistry` and the per-world `InspectionProviders`
-  resource that `register_provider` fills; every target registers the same
-  way.
+- Owns `InspectionRegistry` and the per-world `InspectionProviders` resource
+  that `register_provider` fills; every target registers the same way.
 - Owns the `InspectionTransport` port and `capture_scoped` and
   `command_scoped`.
 - With `wire` and `remote`: the authenticated TCP and WebSocket protocol,
@@ -103,14 +101,16 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
    address, so remote inspection is inert unless configured.
 8. The crate forbids `unsafe` code. Providers live in the world they
    inspect, so two apps in one process never see each other's domains.
+9. The client pings a quiet connection, one ping at a time, also while a
+   request waits: a dead link fails only once something is written. A
+   request stays `Stalled` until it is answered or the connection ends.
 
 ## Dependencies
 
 - Workspace: `acacia-app`, `acacia-binary`, `acacia-core`, `acacia-ecs`;
-  `acacia-profiler` with `profiler`. External: `serde`,
-  `thiserror`, `uuid`; `postcard`, `sha2` and `zeroize` with `wire`;
-  `tungstenite` with `remote` off `wasm32`; `serde_json` with
-  `profiler`.
+  `acacia-profiler` with `profiler`. External: `serde`, `thiserror`, `uuid`;
+  `postcard`, `sha2` and `zeroize` with `wire`; `tungstenite` with `remote`
+  off `wasm32`; `serde_json` with `profiler`.
 - Dependents: domain crates that link providers (animation, behavior,
   physics, audio event, UI, `acacia-loader`, `acacia-net`), the play
   and run crates (`acacia-runtime`, `acacia-run`, `acacia-play-child`,
@@ -133,8 +133,9 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
   and command through a transport, and the default transport.
 - `src/tests/remote.rs` (with `remote`): token parsing and verification,
   frame reassembly and limits, TCP and WebSocket round trips, rejected
-  tokens and stale sessions, a stalled peer, a failed accept, and a later
-  `ServerHello` that changes the session, repeats it or is refused.
+  tokens and stale sessions, a stalled peer, a failed accept, pings that
+  go on while a request waits, and a later `ServerHello` that changes the
+  session, repeats it or is refused.
 - `src/tests/profiler_provider.rs` (with `profiler`): the profiler plugin and
   provider end to end.
 - `breadth.acacia-inspection` runs the default features, so the remote

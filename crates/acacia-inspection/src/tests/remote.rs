@@ -524,6 +524,56 @@ fn a_request_in_flight_when_the_session_changes_ends_with_an_error() {
 }
 
 #[test]
+fn a_request_left_waiting_past_the_stall_timeout_keeps_the_pings_going() {
+    let session = PlaySessionId::fresh();
+    let stall = Duration::from_millis(60);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let options = quiet_options()
+        .with_stall_timeout(stall)
+        .with_keepalive_interval(Duration::from_millis(15));
+    let client = connect_quiet(&listener, options);
+    let mut peer = FakePeer::accept(&listener, session);
+    assert_eq!(client.wait_connected(WAIT), Ok(session));
+    let pending = client.try_capture(fixture_capture(session)).expect("enqueues capture");
+    let (seq, request) = loop {
+        match peer.read() {
+            WireMessage::Ping { seq } => peer.send(&WireMessage::Pong { seq }),
+            WireMessage::Capture { seq, request } => break (seq, request),
+            other => panic!("expected a ping or the capture, got {other:?}"),
+        }
+    };
+    let captured_at = Instant::now();
+
+    // A dead link fails only once something is written, so the client goes on
+    // pinging while the request waits.
+    let mut late_pings = 0;
+    while late_pings < 3 {
+        match peer.read() {
+            WireMessage::Ping { seq } => {
+                if captured_at.elapsed() > stall * 2 {
+                    late_pings += 1;
+                }
+                peer.send(&WireMessage::Pong { seq });
+            }
+            other => panic!("expected a ping, got {other:?}"),
+        }
+    }
+    wait_for_status(&client, ConnectionStatus::Stalled, WAIT);
+
+    peer.send(&WireMessage::Reply {
+        seq,
+        reply: snapshot_of(session, request),
+    });
+    assert_eq!(
+        pending
+            .recv_timeout(WAIT)
+            .expect("the waiting request is answered")
+            .session,
+        session
+    );
+}
+
+#[test]
 fn a_repeated_server_hello_for_the_same_session_keeps_requests_in_flight() {
     let session = PlaySessionId::fresh();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
