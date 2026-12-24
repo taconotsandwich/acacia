@@ -246,6 +246,7 @@ struct Spatial {
 
 impl Spatial {
     fn open(prepare: impl FnOnce(&mut EditorSession)) -> Self {
+        crate::initialize_editor_registry();
         let _managed_editor = managed_editor_dir();
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
@@ -272,7 +273,6 @@ impl Spatial {
     }
 
     fn start(project: tempfile::TempDir, mut session: EditorSession, prepare: impl FnOnce(&mut EditorSession)) -> Self {
-        crate::initialize_editor_registry();
         session.set_component_manifest(audio_manifest());
         assert!(session.new_world(None).is_success());
         prepare(&mut session);

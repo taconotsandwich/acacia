@@ -42,6 +42,7 @@ fn primitive_session() -> (tempfile::TempDir, EditorSession, usize) {
 
 #[test]
 fn create_primitive_mesh_asset_writes_mesh_and_imports() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
