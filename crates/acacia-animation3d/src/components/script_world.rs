@@ -37,6 +37,8 @@ impl CallAccess for Animator3D {
         layout_claim::<SkeletonRef>("SkeletonRef", CLAIM_AXIS_COMPONENT_READ),
         layout_claim::<AnimationCheckpoints>("AnimationCheckpoints", CLAIM_AXIS_RESOURCE_READ),
         #[cfg(feature = "physics")]
+        layout_claim::<crate::ragdoll::RagdollMapping>("RagdollMapping", CLAIM_AXIS_COMPONENT_READ),
+        #[cfg(feature = "physics")]
         layout_claim::<crate::ragdoll::RagdollControl>("RagdollControl", CLAIM_AXIS_COMPONENT_READ),
     ];
     const WRITE: &'static [LayoutClaim] = &[
@@ -184,10 +186,12 @@ impl Animator3D {
 #[cfg(feature = "physics")]
 impl Animator3D {
     /// Where the ragdoll of `entity` is between animation and simulation, or
-    /// `None` when the node has no configured ragdoll.
+    /// `None` when the node has no `RagdollMapping`.
     pub fn get_ragdoll_state(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<crate::ragdoll::RagdollState> {
-        ctx.get_on::<crate::ragdoll::RagdollControl>(entity)
-            .map(|control| engine::ragdoll::state(&control))
+        engine::ragdoll::state(
+            ctx.get_on::<crate::ragdoll::RagdollMapping>(entity).as_deref(),
+            ctx.get_on::<crate::ragdoll::RagdollControl>(entity).as_deref(),
+        )
     }
 
     /// Hand the ragdoll bodies of `entity` the animated pose and velocity,
@@ -230,10 +234,10 @@ fn transition_ragdoll(
     simulate: bool,
     seconds: f32,
 ) -> Result<(), crate::ragdoll::RagdollTransitionError> {
-    use crate::ragdoll::RagdollControl;
+    use crate::ragdoll::{RagdollControl, RagdollMapping};
     let seconds = engine::ragdoll::check_transition(
         ctx.get_on::<Animator3D>(entity).as_deref(),
-        ctx.get_on::<RagdollControl>(entity).as_deref(),
+        ctx.get_on::<RagdollMapping>(entity).as_deref(),
         seconds,
     )?;
     if let Some(control) = ctx.get_on_mut::<RagdollControl>(entity) {

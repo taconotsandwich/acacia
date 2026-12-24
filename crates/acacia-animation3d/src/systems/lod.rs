@@ -234,7 +234,7 @@ impl AnimationBindingCache {
         }
         if let Some(ragdoll) = source.ragdoll {
             key.entity_bones
-                .extend(ragdoll.bones.iter().map(|bone| bone.bone_index));
+                .extend(ragdoll.bones().iter().map(|bone| bone.bone_index));
         }
         key.entity_bones.retain(|&bone| bone < skeleton.bone_count);
         key.entity_bones.sort_unstable();

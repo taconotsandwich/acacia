@@ -312,30 +312,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Configure rigid-body bindings and the recovery root on a fixed animator.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_configure_ragdoll")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator3d_configure_ragdoll_native(Entity entity, uint root_bone, IntPtr bones, int count);
-
-    internal static StatusCode acacia_animator3d_configure_ragdoll(Entity entity, uint root_bone, IntPtr bones, int count)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animator3d_configure_ragdoll_native(entity, root_bone, bones, count);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animator3d_configure_ragdoll_native(entity, root_bone, bones, count);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_configure_ragdoll", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Request ragdoll entry (1) or recovery (0) on the next fixed tick.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_ragdoll_transition")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

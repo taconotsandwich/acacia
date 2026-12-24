@@ -21,11 +21,6 @@ pub enum AnimationCommand {
         entity: Entity,
         candidates: Option<usize>,
     },
-    ConfigureRagdoll {
-        entity: Entity,
-        root: u16,
-        mapping: acacia_animation3d::ragdoll::RagdollMapping,
-    },
     TransitionRagdoll {
         entity: Entity,
         simulate: bool,

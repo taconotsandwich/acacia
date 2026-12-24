@@ -12,11 +12,10 @@ use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::eval::PhysicsWorld3D;
 use crate::skeleton::BoneTransform;
 use crate::skinning::{SkinningData, compute_skinning_matrices_into};
-use crate::update_mode::AnimationUpdateMode;
 
 use super::evaluation_cache::AnimationEvaluationCache;
 use super::socket_attachments::global_transform_to_mat4;
-use crate::ragdoll::{RagdollBodyTarget, RagdollMapping, blend_physics_pose_into};
+use crate::ragdoll::{RagdollBodyTarget, RagdollControl, RagdollMapping, blend_physics_pose_into};
 use acacia_physics3d::Rigidbody3D;
 use glam::Quat;
 use std::collections::BTreeMap;
@@ -51,14 +50,14 @@ type PhysicsControllerQuery<'w> = Query<
         &'static PoseOutput,
         &'static RagdollMapping,
         &'static WorldTransform3D,
-        &'static Animator3D,
-        Option<&'static crate::ragdoll::RagdollControl>,
+        &'static RagdollControl,
     ),
     Active,
 >;
 
 /// Runs after PhysicsSync3D has created/updated bodies, before PhysicsStep3D.
 /// Using next-kinematic targets preserves solver velocity/contact semantics.
+/// Drives only the controllers `animation_prepare_ragdolls` planned this tick.
 pub(crate) fn animation_drive_physics(
     controllers: PhysicsControllerQuery<'_>,
     bodies: Query<(Entity, &Rigidbody3D), Active>,
@@ -80,19 +79,15 @@ pub(crate) fn animation_drive_physics(
     cache.body_targets.clear();
     let mut seen = HashSet::new();
     let mut reports = HashSet::new();
-    for (entity, skeleton_ref, pose, mapping, global, animator, control) in controllers.iter() {
-        if control.is_some() && !cache.controlled_ready.contains(&entity) {
-            continue;
-        }
-        if animator.update_mode != AnimationUpdateMode::Fixed {
-            reports.insert((entity, "ragdoll coupling requires Fixed animation update mode".into()));
+    for (entity, skeleton_ref, pose, mapping, global, control) in controllers.iter() {
+        if !cache.controlled_ready.contains(&entity) {
             continue;
         }
         let Some(skeleton) = skeleton_ref.skeleton.get() else {
             continue;
         };
         if let Some(binding) = mapping
-            .bones
+            .bones()
             .iter()
             .find(|binding| !cache.body_types.contains_key(&binding.body))
         {
@@ -122,10 +117,8 @@ pub(crate) fn animation_drive_physics(
             continue;
         }
         scratch.animated.clone_from(&pose.local_transforms);
-        if let Some(control) = control {
-            for target in &mut scratch.targets {
-                target.binding.physics_weight *= control.weight();
-            }
+        for target in &mut scratch.targets {
+            target.binding.physics_weight *= control.weight();
         }
         scratch.ready = true;
         // Publish after validation, never partially drive an invalid mapping.

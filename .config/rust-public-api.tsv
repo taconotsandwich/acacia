@@ -187,7 +187,7 @@ acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Recovering	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Simulated	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	Duration	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	MissingAnimator	unit	script
-acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	Unconfigured	unit	script
+acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	MissingMapping	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollTransitionError	UpdateMode	unit	script
 acacia-animation3d	Acacia.Engine	variant	RootMotionMode	None	unit	script
 acacia-animation3d	Acacia.Engine	variant	RootMotionMode	Physics	unit	script

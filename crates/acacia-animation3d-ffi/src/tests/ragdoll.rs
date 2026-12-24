@@ -1,20 +1,12 @@
 use super::*;
-use acacia_animation3d::{AnimationUpdateMode, ParameterLayout, engine};
+use acacia_animation3d::{AnimationUpdateMode, ParameterLayout};
 use acacia_core::AssetId;
-#[cfg(feature = "physics3d")]
-use acacia_core::BodyType;
-use acacia_loader::Handle;
-#[cfg(feature = "physics3d")]
-use acacia_physics3d::Rigidbody3D;
-use acacia_scripting_core::FfiQuat;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 #[cfg(feature = "physics3d")]
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
-use glam::Mat4;
-#[cfg(feature = "physics3d")]
-use glam::Vec3;
 
 #[cfg(feature = "physics3d")]
 struct ContextGuard;
@@ -28,101 +20,70 @@ impl Drop for ContextGuard {
     }
 }
 
-#[cfg(feature = "physics3d")]
-fn scene() -> (World, Entity, Entity, FfiRagdollBoneBinding) {
+/// A controller ticking on `mode`, with an authored mapping and the control
+/// the engine adds beside it.
+fn scene(mode: AnimationUpdateMode) -> (World, Entity) {
     let mut world = World::new();
     let entity = world.spawn();
     let mut animator = engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default());
-    animator.set_update_mode(AnimationUpdateMode::Fixed);
+    animator.set_update_mode(mode);
     world.insert(entity, animator);
-    let skeleton = Handle::new(AssetId::new());
-    acacia_loader::engine::handle_set_loading(&skeleton);
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &skeleton,
-        engine::skeleton_new(
-            vec!["root".into()],
-            vec![-1],
-            vec![BoneTransform::IDENTITY],
-            vec![Mat4::IDENTITY]
-        )
-    ));
-    world.insert(entity, SkeletonRef { skeleton });
-    let body = world.spawn();
-    world.insert(body, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
-    let binding = FfiRagdollBoneBinding {
-        bone_index: 0,
-        body: body.into(),
-        offset_position: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
-        offset_rotation: FfiQuat {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-            w: 1.0,
-        },
-        physics_weight: 1.0,
-    };
-    (world, entity, body, binding)
+    world.insert(entity, RagdollMapping::default());
+    world.insert(entity, RagdollControl::default());
+    (world, entity)
+}
+
+/// The state export's phase, weight and root motion ownership of `entity`.
+///
+/// # Safety
+/// A world must be bound.
+unsafe fn read_state(entity: Entity) -> (StatusCode, (u8, f32, u8)) {
+    let (mut phase, mut weight, mut owns) = (255, -1.0, 255);
+    // SAFETY: the three outputs are live locals.
+    let status = unsafe { acacia_animator3d_ragdoll_state(entity.into(), &mut phase, &mut weight, &mut owns) };
+    (status, (phase, weight, owns))
 }
 
 #[cfg(feature = "physics3d")]
 #[test]
-fn configured_state_and_transition_are_available_through_the_native_boundary() {
+fn state_and_transition_are_available_through_the_native_boundary() {
     crate::register();
     let _guard = ContextGuard;
-    let (mut world, entity, _, binding) = scene();
-    // SAFETY: `binding` and every output are live locals.
+    let (mut world, entity) = scene(AnimationUpdateMode::Fixed);
+    // SAFETY: a world is bound for the closure.
     enter_world(&mut world, |_| unsafe {
-        assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
-            StatusCode::Ok
-        );
-        let (mut phase, mut weight, mut owns) = (255, -1.0, 255);
-        assert_eq!(
-            acacia_animator3d_ragdoll_state(entity.into(), &mut phase, &mut weight, &mut owns),
-            StatusCode::Ok
-        );
-        assert_eq!((phase, weight, owns), (0, 0.0, 0));
+        assert_eq!(read_state(entity), (StatusCode::Ok, (0, 0.0, 0)));
         assert_eq!(
             acacia_animator3d_ragdoll_transition(entity.into(), 1, 0.5),
             StatusCode::Ok
         );
+        assert_eq!(read_state(entity), (StatusCode::Ok, (1, 0.0, 0)));
         assert_eq!(
-            acacia_animator3d_ragdoll_state(entity.into(), &mut phase, &mut weight, &mut owns),
+            acacia_animator3d_ragdoll_transition(entity.into(), 0, 0.5),
             StatusCode::Ok
         );
-        assert_eq!(phase, 1);
-        assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(read_state(entity), (StatusCode::Ok, (0, 0.0, 0)));
     })
     .expect("no world is bound");
 }
 
 #[cfg(feature = "physics3d")]
 #[test]
-fn configure_then_enter_in_one_deferred_buffer_copies_bindings_and_keeps_order() {
+fn an_update_mode_write_then_enter_in_one_deferred_buffer_keeps_order() {
     crate::register();
     let _guard = ContextGuard;
-    let (mut world, entity, body, mut binding) = scene();
-    world
-        .get_component_mut::<Animator3D>(entity)
-        .unwrap()
-        .set_update_mode(AnimationUpdateMode::Frame);
-    // SAFETY: `binding` is a live local.
+    let (mut world, entity) = scene(AnimationUpdateMode::Frame);
+    // SAFETY: a world is bound for the closure.
     enter_world(&mut world, |_| unsafe {
         assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
+            acacia_animator3d_ragdoll_transition(entity.into(), 1, 0.25),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), RagdollTransitionError::UpdateMode.to_string());
         begin_script_overlay();
         enter_deferred();
         assert_eq!(
             super::super::acacia_animator3d_set_update_mode(entity.into(), 1),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
             StatusCode::Ok
         );
         assert_eq!(
@@ -131,61 +92,75 @@ fn configure_then_enter_in_one_deferred_buffer_copies_bindings_and_keeps_order()
         );
     })
     .expect("no world is bound");
-    binding.physics_weight = 0.0;
-    assert!(world.get::<RagdollMapping>(entity).is_none());
+    assert_eq!(
+        world.get::<RagdollControl>(entity).unwrap().phase(),
+        RagdollPhase::Animated
+    );
     let commands = acacia_scripting_ffi::domain_commands::take_domain_commands();
-    assert_eq!(commands.len(), 2);
+    assert_eq!(commands.len(), 1);
     exit_deferred();
     end_script_overlay();
     flush_core_commands(&mut world);
     acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, commands);
-    assert_eq!(world.get::<RagdollMapping>(entity).unwrap().bones[0].body, body);
-    assert_eq!(
-        world.get::<RagdollMapping>(entity).unwrap().bones[0].physics_weight,
-        1.0
-    );
     assert_eq!(
         world.get::<RagdollControl>(entity).unwrap().phase(),
         RagdollPhase::Entering
     );
-    assert_eq!(binding.physics_weight, 0.0);
 }
 
 #[cfg(feature = "physics3d")]
 #[test]
-fn invalid_configuration_and_dead_deferred_bodies_publish_no_partial_mapping() {
+fn a_node_without_a_mapping_and_malformed_requests_are_refused() {
     crate::register();
     let _guard = ContextGuard;
-    let (mut world, entity, body, mut binding) = scene();
-    // SAFETY: each pointer is a live local or a null the export rejects before use.
+    let (mut world, entity) = scene(AnimationUpdateMode::Fixed);
+    let unmapped = world.spawn();
+    let mut animator = engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default());
+    animator.set_update_mode(AnimationUpdateMode::Fixed);
+    world.insert(unmapped, animator);
+    let left = world.spawn();
+    let mut animator = engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default());
+    animator.set_update_mode(AnimationUpdateMode::Fixed);
+    world.insert(left, animator);
+    world.insert(left, RagdollControl::default());
+    let bare = world.spawn();
+    world.insert(bare, RagdollMapping::default());
+    world.insert(bare, RagdollControl::default());
+    let dead = world.spawn();
+    world.despawn(dead);
+    // SAFETY: a world is bound for the closure, and each pointer is a live
+    // local or a null the export rejects before use.
     enter_world(&mut world, |_| unsafe {
         assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, std::ptr::null(), 1),
-            StatusCode::InvalidArgument
+            acacia_animator3d_ragdoll_transition(unmapped.into(), 1, 0.5),
+            StatusCode::ComponentNotFound
         );
+        assert_eq!(peek_last_error(), RagdollTransitionError::MissingMapping.to_string());
+        assert_eq!(read_state(unmapped).0, StatusCode::ComponentNotFound);
+        assert_eq!(peek_last_error(), "entity has no RagdollMapping");
         assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 1, &binding, 1),
-            StatusCode::InvalidArgument
+            acacia_animator3d_ragdoll_transition(left.into(), 1, 0.5),
+            StatusCode::ComponentNotFound
         );
-        binding.physics_weight = f32::NAN;
+        assert_eq!(peek_last_error(), RagdollTransitionError::MissingMapping.to_string());
+        assert_eq!(read_state(left).0, StatusCode::ComponentNotFound);
+        assert_eq!(peek_last_error(), "entity has no RagdollMapping");
         assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
-            StatusCode::InvalidArgument
+            acacia_animator3d_ragdoll_transition(bare.into(), 1, 0.5),
+            StatusCode::ComponentNotFound
         );
-        binding.physics_weight = 1.0;
-        let duplicates = [binding, binding];
+        assert_eq!(peek_last_error(), RagdollTransitionError::MissingAnimator.to_string());
         assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, duplicates.as_ptr(), 2),
-            StatusCode::InvalidArgument
+            acacia_animator3d_ragdoll_transition(dead.into(), 1, 0.5),
+            StatusCode::EntityDead
         );
-        assert_eq!(
-            acacia_animator3d_ragdoll_transition(entity.into(), 2, 0.1),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_animator3d_ragdoll_transition(entity.into(), 1, f32::INFINITY),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(read_state(dead).0, StatusCode::EntityDead);
+        for (simulate, seconds) in [(2, 0.1), (1, f32::INFINITY), (1, -0.5)] {
+            assert_eq!(
+                acacia_animator3d_ragdoll_transition(entity.into(), simulate, seconds),
+                StatusCode::InvalidArgument
+            );
+        }
         assert_eq!(
             acacia_animator3d_ragdoll_state(
                 entity.into(),
@@ -195,106 +170,44 @@ fn invalid_configuration_and_dead_deferred_bodies_publish_no_partial_mapping() {
             ),
             StatusCode::InvalidArgument
         );
+        assert_eq!(read_state(entity), (StatusCode::Ok, (0, 0.0, 0)));
+        begin_script_overlay();
+        enter_deferred();
+        assert_eq!(
+            acacia_animator3d_ragdoll_transition(unmapped.into(), 1, 0.5),
+            StatusCode::Ok
+        );
+        exit_deferred();
+        end_script_overlay();
     })
     .expect("no world is bound");
-    assert!(world.get::<RagdollMapping>(entity).is_none());
-    let configure = |world: &mut World, binding: &FfiRagdollBoneBinding| {
-        // SAFETY: `binding` is a live reference.
-        enter_world(world, |_| unsafe {
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, binding, 1)
-        })
-        .expect("no world is bound")
-    };
-    let other = world.spawn();
-    world.insert(
-        other,
-        RagdollMapping {
-            bones: vec![RagdollBoneBinding {
-                bone_index: 0,
-                body,
-                body_from_bone: BoneTransform::IDENTITY,
-                physics_weight: 1.0,
-            }],
-        },
-    );
-    assert_eq!(configure(&mut world, &binding), StatusCode::ReferenceOwnerMismatch);
-    world.set_active(other, false);
-    assert_eq!(configure(&mut world, &binding), StatusCode::ReferenceOwnerMismatch);
-    assert!(world.despawn(other));
-    enter_deferred();
-    assert_eq!(configure(&mut world, &binding), StatusCode::Ok);
     let commands = acacia_scripting_ffi::domain_commands::take_domain_commands();
-    exit_deferred();
-    assert!(world.despawn(body));
     acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, commands);
-    assert!(world.get::<RagdollMapping>(entity).is_none());
+    assert!(world.get::<RagdollControl>(unmapped).is_none());
+    assert_eq!(
+        world.get::<RagdollControl>(left).unwrap().phase(),
+        RagdollPhase::Animated
+    );
 }
 
+#[cfg(not(feature = "physics3d"))]
 #[test]
-fn dead_entity_and_mapping_root_and_weight_rules_are_enforced_through_ffi() {
-    let mut world = World::new();
-    let dead = world.spawn();
-    world.despawn(dead);
-
-    let entity = world.spawn();
-    let mut animator = engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default());
-    animator.set_update_mode(AnimationUpdateMode::Fixed);
-    world.insert(entity, animator);
-
-    let skeleton = Handle::new(AssetId::new());
-    acacia_loader::engine::handle_set_loading(&skeleton);
-    assert!(acacia_loader::engine::handle_set_loaded(
-        &skeleton,
-        engine::skeleton_new(
-            vec!["root".into(), "child".into()],
-            vec![-1, 0],
-            vec![BoneTransform::IDENTITY, BoneTransform::IDENTITY],
-            vec![Mat4::IDENTITY, Mat4::IDENTITY],
-        )
-    ));
-    world.insert(entity, SkeletonRef { skeleton });
-
-    let body = world.spawn();
-    let mut binding = FfiRagdollBoneBinding {
-        bone_index: 1,
-        body: body.into(),
-        offset_position: glam::Vec3::ZERO,
-        offset_rotation: FfiQuat {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-            w: 1.0,
-        },
-        physics_weight: 1.0,
-    };
-
-    // SAFETY: `binding` is a live local matching `count = 1`.
+fn without_physics_every_transition_is_refused_and_the_state_still_reads() {
+    let (mut world, entity) = scene(AnimationUpdateMode::Fixed);
+    // SAFETY: a world is bound for the closure.
     enter_world(&mut world, |_| unsafe {
-        assert_eq!(
-            acacia_animator3d_configure_ragdoll(dead.into(), 0, &binding, 1),
-            StatusCode::EntityDead
-        );
-        assert_eq!(
-            acacia_animator3d_ragdoll_transition(dead.into(), 1, 0.5),
-            StatusCode::EntityDead
-        );
-
-        assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
-            StatusCode::InvalidArgument
-        );
-
-        binding.bone_index = 0;
-        binding.physics_weight = 0.0;
-        assert_eq!(
-            acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
-            StatusCode::InvalidArgument
-        );
-
-        binding.physics_weight = 1.0;
-        let status = acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1);
-        assert_ne!(status, StatusCode::InvalidArgument);
-        assert_ne!(status, StatusCode::EntityDead);
+        for simulate in [1, 0] {
+            assert_eq!(
+                acacia_animator3d_ragdoll_transition(entity.into(), simulate, 0.5),
+                StatusCode::MissingRequiredComponent
+            );
+            assert_eq!(peek_last_error(), "ragdoll requires the acacia-physics3d package");
+        }
+        assert_eq!(read_state(entity), (StatusCode::Ok, (0, 0.0, 0)));
     })
     .expect("no world is bound");
+    assert_eq!(
+        world.get::<RagdollControl>(entity).unwrap().phase(),
+        RagdollPhase::Animated
+    );
 }

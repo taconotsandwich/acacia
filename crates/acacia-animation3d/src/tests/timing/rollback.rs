@@ -137,9 +137,9 @@ fn changed_world_bindings_reject_restore_without_partial_changes() {
 fn world_snapshot_validates_and_restores_ragdoll_control() {
     for entering in [false, true] {
         let (mut app, entity) = scene(AnimationUpdateMode::Frame);
-        let mut control = crate::ragdoll::RagdollControl::new(0);
+        let mut control = crate::ragdoll::RagdollControl::default();
         if entering {
-            control.enter(0.5).unwrap();
+            control.begin_transition(true, 0.5);
         }
         app.world.insert(entity, control.clone());
         let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
@@ -148,8 +148,7 @@ fn world_snapshot_validates_and_restores_ragdoll_control() {
         app.world
             .get_mut::<crate::ragdoll::RagdollControl>(entity)
             .unwrap()
-            .enter(1.0)
-            .ok();
+            .begin_transition(true, 1.0);
         saved.restore(&mut app.world).unwrap();
         assert_eq!(
             &*app.world.get::<crate::ragdoll::RagdollControl>(entity).unwrap(),

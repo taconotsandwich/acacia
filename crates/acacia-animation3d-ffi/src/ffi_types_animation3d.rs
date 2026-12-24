@@ -48,16 +48,6 @@ impl FfiRagdollPhase {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiRagdollBoneBinding {
-    pub body: FfiEntity,
-    pub bone_index: u32,
-    pub offset_position: Vec3,
-    pub offset_rotation: FfiQuat,
-    pub physics_weight: f32,
-}
-
-#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiRootMotionMode(pub u8);
 

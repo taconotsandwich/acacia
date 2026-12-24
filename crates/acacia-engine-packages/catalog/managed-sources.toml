@@ -675,7 +675,6 @@ files = [
   "Animation3D/MotionQuerySnapshot.cs",
   "Animation3D/Animator3D.Lod.cs",
   "Animation3D/Animator3D.Ragdoll.cs",
-  "Animation3D/RagdollBoneBinding.cs",
   "Animation3D/RagdollState.cs",
   "Animation3D/Animator3D.Timing.cs",
   "Animation3D/Animator3D.cs",

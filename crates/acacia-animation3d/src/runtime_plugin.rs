@@ -78,9 +78,15 @@ impl Plugin for AnimationRuntimePlugin {
         app.world
             .register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
         app.world.register_component::<MorphTargetRef>("MorphTargetRef");
-        app.world.register_component::<RagdollMapping>("RagdollMapping");
+        let ragdoll_type = app.world.register_component::<RagdollMapping>("RagdollMapping");
         app.world
             .register_component::<crate::ragdoll::RagdollControl>("RagdollControl");
+        assert!(app.world.component_registry_mut().add_required::<crate::ragdoll::RagdollControl>(
+            ragdoll_type,
+            "RagdollControl",
+            RemovalPolicy::Prevent,
+        ));
+        app.world.component_registry_mut().rebuild_required_by();
         app.world.register_component::<AnimatorDebug3D>("AnimatorDebug3D");
 
         if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {

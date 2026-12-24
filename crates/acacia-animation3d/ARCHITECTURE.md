@@ -28,11 +28,11 @@ Package: `acacia-animation3d`. Zone: runtime.
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraphLoader`), `node` (`GraphNode`, `AnimationGraph`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
 | `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D`; `AnimationUpdateMode`, `AnimationLodMode` |
 | `montage`, `sync`, `tags`, `root_motion`, `socket` | Montages, sections and `SlotReplacement`; sync markers; `AnimationTagEvent`; `RootMotionDelta`; `SocketAttachmentCache` |
-| `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries` (answered on an `acacia_core::WorkerPool`), `RetargetMap`, `RagdollMapping`, `RagdollControl` and `RagdollState` |
+| `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries` (answered on an `acacia_core::WorkerPool`), `RetargetMap`; `RagdollMapping`, authored bone, body and weight rows with a recovery root, each body's frame in its bone's space worked out on the first prepare from where the body sits against the rest pose; `RagdollControl`, the runtime state `AnimationRuntimePlugin` requires beside each mapping; `RagdollState` |
 | `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationSnapshot`, `checkpoints`, `benchmarks`; canonical checkpoint encoding |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
-| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition checks |
+| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition check and state read, both keyed on the authored mapping |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -124,10 +124,10 @@ Package: `acacia-animation3d`. Zone: runtime.
   coupling, foot placement and `PhysicsWorld3D` (with `acacia-physics3d`).
 - `native-scripts`: `runtime` and the `ScriptCtx` calls of `Animator3D`, its ragdoll ones also with `physics` (with
   `script` of `acacia`).
-- `authoring`: asset encoding, clip compression and motion-database builder
-  (importers, editor host). `graph-authoring`: `graph::authoring`
-  (`AnimationGraphCompiler`, `AnimationGraphSchema`). `benchmarks`:
-  `systems::benchmarks` workloads.
+- `authoring`: asset encoding, clip compression, the motion-database builder
+  and the `RagdollMapping` builders (importers, editor host). `graph-authoring`:
+  `graph::authoring` (`AnimationGraphCompiler`, `AnimationGraphSchema`).
+  `benchmarks`: `systems::benchmarks` workloads.
 
 ## Testing
 

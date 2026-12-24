@@ -3,7 +3,7 @@ use acacia_script_host::test_harness::ScriptHarness;
 
 use super::animator;
 use crate::components::Animator3D;
-use crate::ragdoll::{RagdollControl, RagdollPhase, RagdollState, RagdollTransitionError};
+use crate::ragdoll::{RagdollControl, RagdollMapping, RagdollPhase, RagdollState, RagdollTransitionError};
 use crate::update_mode::AnimationUpdateMode;
 
 fn fixed_animator() -> Animator3D {
@@ -12,10 +12,12 @@ fn fixed_animator() -> Animator3D {
     animator
 }
 
+/// A node with an authored mapping and the control the engine adds beside it.
 fn ragdoll(harness: &mut ScriptHarness) -> Entity {
     let node = harness.spawn();
     harness.add_component(node, fixed_animator());
-    harness.add_component(node, RagdollControl::new(0));
+    harness.add_component(node, RagdollMapping::default());
+    harness.add_component(node, RagdollControl::default());
     node
 }
 
@@ -46,7 +48,7 @@ fn recovering_blends_a_simulated_ragdoll_back_to_the_graph() {
     let node = ragdoll(&mut harness);
 
     let (recovered, state) = harness.ctx(node, |ctx| {
-        Animator3D::enter_ragdoll(ctx, node, 0.0).expect("the ragdoll is configured");
+        Animator3D::enter_ragdoll(ctx, node, 0.0).expect("the node has a ragdoll");
         ctx.get_on_mut::<RagdollControl>(node)
             .expect("the node has a ragdoll")
             .advance(0.1);
@@ -68,24 +70,30 @@ fn recovering_blends_a_simulated_ragdoll_back_to_the_graph() {
 #[test]
 fn a_transition_names_what_stops_it_and_changes_nothing() {
     let mut harness = ScriptHarness::new();
-    let configured = ragdoll(&mut harness);
+    let mapped = ragdoll(&mut harness);
     let variable = harness.spawn();
     harness.add_component(variable, animator());
-    harness.add_component(variable, RagdollControl::new(0));
-    let unconfigured = harness.spawn();
-    harness.add_component(unconfigured, fixed_animator());
+    harness.add_component(variable, RagdollMapping::default());
+    harness.add_component(variable, RagdollControl::default());
+    let unmapped = harness.spawn();
+    harness.add_component(unmapped, fixed_animator());
+    let left = harness.spawn();
+    harness.add_component(left, fixed_animator());
+    harness.add_component(left, RagdollControl::default());
     let bare = harness.spawn();
-    harness.add_component(bare, RagdollControl::new(0));
+    harness.add_component(bare, RagdollMapping::default());
+    harness.add_component(bare, RagdollControl::default());
 
-    let (refused, states) = harness.ctx(configured, |ctx| {
+    let (refused, states) = harness.ctx(mapped, |ctx| {
         let refused = [
             Animator3D::enter_ragdoll(ctx, bare, 0.5),
             Animator3D::enter_ragdoll(ctx, variable, 0.5),
-            Animator3D::recover_from_ragdoll(ctx, unconfigured, 0.5),
-            Animator3D::enter_ragdoll(ctx, configured, f32::NAN),
-            Animator3D::recover_from_ragdoll(ctx, configured, -1.0),
+            Animator3D::recover_from_ragdoll(ctx, unmapped, 0.5),
+            Animator3D::enter_ragdoll(ctx, left, 0.5),
+            Animator3D::enter_ragdoll(ctx, mapped, f32::NAN),
+            Animator3D::recover_from_ragdoll(ctx, mapped, -1.0),
         ];
-        let states = [configured, variable, unconfigured]
+        let states = [mapped, variable, unmapped, left]
             .map(|node| Animator3D::get_ragdoll_state(ctx, node).map(|state| state.phase));
         (refused, states)
     });
@@ -95,13 +103,14 @@ fn a_transition_names_what_stops_it_and_changes_nothing() {
         [
             Err(RagdollTransitionError::MissingAnimator),
             Err(RagdollTransitionError::UpdateMode),
-            Err(RagdollTransitionError::Unconfigured),
+            Err(RagdollTransitionError::MissingMapping),
+            Err(RagdollTransitionError::MissingMapping),
             Err(RagdollTransitionError::Duration),
             Err(RagdollTransitionError::Duration),
         ]
     );
     assert_eq!(
         states,
-        [Some(RagdollPhase::Animated), Some(RagdollPhase::Animated), None]
+        [Some(RagdollPhase::Animated), Some(RagdollPhase::Animated), None, None]
     );
 }

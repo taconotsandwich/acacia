@@ -255,10 +255,7 @@ impl AnimationSnapshot {
             || self.physics_pose.as_deref().is_some_and(|pose| !valid_pose(pose))
             || (self.presentation.initialized
                 && (!valid_pose(&self.presentation.current) || !valid_pose(&self.presentation.previous)))
-            || self
-                .ragdoll
-                .as_ref()
-                .is_some_and(|control| !control.valid_state() || control.root_bone() as usize >= count)
+            || self.ragdoll.as_ref().is_some_and(|control| !control.valid_state())
             || self
                 .root_motion
                 .is_some_and(|delta| !delta.translation.is_finite() || !unit_rotation(delta.rotation))

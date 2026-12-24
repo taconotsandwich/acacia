@@ -640,7 +640,6 @@
     <Compile Include="Animation3D/MotionQuerySnapshot.cs" />
     <Compile Include="Animation3D/Animator3D.Lod.cs" />
     <Compile Include="Animation3D/Animator3D.Ragdoll.cs" />
-    <Compile Include="Animation3D/RagdollBoneBinding.cs" />
     <Compile Include="Animation3D/RagdollState.cs" />
     <Compile Include="Animation3D/Animator3D.Timing.cs" />
     <Compile Include="Animation3D/Animator3D.cs" />

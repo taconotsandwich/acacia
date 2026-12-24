@@ -47,10 +47,19 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     }
     let mut entities = Vec::new();
     world.query_each::<(Entity, &RagdollMapping, &Animator3D), Active, ()>(|(entity, _, _)| entities.push(entity));
+    // A mapping's first use reads where its bodies sit now, not where the last
+    // propagation left them.
+    if entities.iter().any(|&entity| {
+        world
+            .get_component::<RagdollMapping>(entity)
+            .is_some_and(|mapping| !mapping.has_body_offsets())
+    }) {
+        world.propagate_transforms_3d();
+    }
     let mut owners = HashMap::<Entity, usize>::new();
     for &entity in &entities {
         if let Some(mapping) = world.get_component::<RagdollMapping>(entity) {
-            for binding in &mapping.bones {
+            for binding in mapping.bones() {
                 *owners.entry(binding.body).or_default() += 1;
             }
         }
@@ -65,9 +74,10 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
             .get_component::<Animator3D>(entity)
             .is_some_and(|a| a.update_mode == AnimationUpdateMode::Fixed);
         if !fixed {
+            reports.insert((entity, "ragdoll coupling requires Fixed animation update mode".into()));
             continue;
         }
-        match plan(world, entity, control, &owners, dt) {
+        match derive_body_offsets(world, entity).and_then(|()| plan(world, entity, control, &owners, dt)) {
             Ok(plan) => plans.push(plan),
             Err(error) => {
                 reports.insert((entity, error.to_string()));
@@ -118,6 +128,39 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     cache.control_reports = reports;
 }
 
+/// Work out the body frames of a mapping on its first use, from where the
+/// authored bodies sit against the skeleton's rest pose. Bodies are still at
+/// their authored placement: nothing drives them before their mapping plans.
+fn derive_body_offsets(world: &mut World, entity: Entity) -> Result<(), RagdollError> {
+    let offsets = {
+        let mapping = world.get_component::<RagdollMapping>(entity).unwrap();
+        if mapping.has_body_offsets() {
+            return Ok(());
+        }
+        let skeleton = controller_skeleton(world, entity)?;
+        let global = world
+            .get_component::<WorldTransform3D>(entity)
+            .ok_or_else(|| RagdollError::Transform("missing controller transform".into()))?;
+        mapping.rest_body_offsets(&skeleton, global_transform_to_mat4(*global), |body| {
+            world
+                .get_component::<WorldTransform3D>(body)
+                .map(|body| global_transform_to_mat4(*body))
+        })?
+    };
+    world
+        .get_component_mut::<RagdollMapping>(entity)
+        .unwrap()
+        .set_body_offsets(offsets);
+    Ok(())
+}
+
+fn controller_skeleton(world: &World, entity: Entity) -> Result<Arc<Skeleton>, RagdollError> {
+    world
+        .get_component::<SkeletonRef>(entity)
+        .and_then(|reference| reference.skeleton.get())
+        .ok_or_else(|| RagdollError::Transform("missing controller skeleton".into()))
+}
+
 fn plan(
     world: &World,
     entity: Entity,
@@ -125,19 +168,8 @@ fn plan(
     owners: &HashMap<Entity, usize>,
     dt: f32,
 ) -> Result<ControlPlan, RagdollError> {
-    let skeleton = world
-        .get_component::<SkeletonRef>(entity)
-        .and_then(|reference| reference.skeleton.get())
-        .ok_or_else(|| RagdollError::Transform("missing controller skeleton".into()))?;
+    let skeleton = controller_skeleton(world, entity)?;
     let mapping = world.get_component::<RagdollMapping>(entity).unwrap();
-    mapping.validate(&skeleton)?;
-    if !mapping
-        .bones
-        .iter()
-        .any(|binding| binding.bone_index == control.root_bone() && binding.physics_weight > 0.0)
-    {
-        return Err(RagdollError::Root(control.root_bone()));
-    }
     if world.get_component::<Rigidbody3D>(entity).is_some() {
         return Err(RagdollError::Body(entity));
     }
@@ -158,7 +190,7 @@ fn plan(
         && let Some(scratch) = world.resource::<AnimationPhysicsCache>().entries.get(&entity)
         && scratch.animated.len() == skeleton.bone_count as usize
     {
-        let root = control.root_bone();
+        let root = mapping.recovery_root_bone();
         let visible = compute_model_space_bone(&skeleton, &pose.local_transforms, root);
         let animated = compute_model_space_bone(&skeleton, &scratch.animated, root);
         shift = matrix.transform_vector3(visible.w_axis.truncate() - animated.w_axis.truncate());

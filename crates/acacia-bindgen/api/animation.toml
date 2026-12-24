@@ -91,32 +91,6 @@ rust_module = "animation3d"
 public = true
 variants = ["Animated", "Entering", "Simulated", "Recovering"]
 
-[[types]]
-name = "RagdollBoneBinding"
-namespace = "Acacia.Engine.Animation3D"
-csharp_name = "FfiRagdollBoneBinding"
-kind = "struct"
-generate_ffi = true
-rust_module = "animation3d"
-fields = [
-    { name = "body", type = "Entity" },
-    { name = "bone_index", type = "u32" },
-    { name = "offset_position", type = "Vec3" },
-    { name = "offset_rotation", type = "Quat" },
-    { name = "physics_weight", type = "f32" },
-]
-
-[[functions]]
-name = "acacia_animator3d_configure_ragdoll"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "root_bone", type = "u32" },
-    { name = "bones", type = "*const RagdollBoneBinding" },
-    { name = "count", type = "i32" },
-]
-doc = "Configure rigid-body bindings and the recovery root on a fixed animator."
-
 [[functions]]
 name = "acacia_animator3d_ragdoll_transition"
 returns = "StatusCode"
