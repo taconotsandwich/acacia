@@ -77,6 +77,10 @@ impl LogCollectorReceiver {
     /// Wake `waker` when entries wait to be drained, so its owner can sleep
     /// instead of draining on a timer. It is woken once for what waits, and
     /// again after a drain for the entries that drain left or that came since.
+    ///
+    /// A wake can arrive while the owner drains. The owner drains again for
+    /// it, as for any wake: an entry sent during that drain may be the one it
+    /// tells of, and nothing wakes the owner for that entry a second time.
     pub fn set_waker(&self, waker: Waker) {
         *self.listener.waker.lock().unwrap_or_else(PoisonError::into_inner) = Some(waker);
         self.listener.forget();
