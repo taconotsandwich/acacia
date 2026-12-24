@@ -19,8 +19,8 @@ physics-3d = ["acacia-audio-event/physics-3d", "dimension-3d"]
 wav = ["acacia-audio-device/wav", "acacia-audio-event/wav", "acacia-audio-mixer/wav", "acacia-audio-pcm/wav", "acacia-audio-analysis/wav", "acacia-audio-voice/wav", "acacia-audio-source-graph/wav", "acacia-audio-mixer-control/wav", "acacia-audio-io/wav", "acacia-audio-midi/wav", "acacia-audio-core/wav", "acacia-audio-bank/wav", "acacia-audio-codec/wav"]
 convolution = ["acacia-audio-device/convolution", "acacia-audio-event/convolution", "acacia-audio-mixer/convolution", "acacia-audio-voice/convolution", "acacia-audio-effects/convolution", "acacia-audio-source-graph/convolution", "acacia-audio-mixer-control/convolution", "acacia-audio-event-model/convolution"]
 analysis = ["acacia-audio-device/analysis", "acacia-audio-event/analysis", "acacia-audio-mixer/analysis", "acacia-audio-analysis/analysis", "acacia-audio-mixer-control/analysis"]
-dimension-2d = ["acacia-audio?/dimension-2d", "acacia-audio-device/dimension-2d", "acacia-audio-event/dimension-2d", "acacia-audio-mixer/dimension-2d", "acacia-audio-spatial/dimension-2d"]
-dimension-3d = ["acacia-audio?/dimension-3d", "acacia-audio-device/dimension-3d", "acacia-audio-event/dimension-3d", "acacia-audio-mixer/dimension-3d", "acacia-audio-spatial/dimension-3d"]
+dimension-2d = ["acacia-audio?/dimension-2d", "acacia-audio-device/dimension-2d", "acacia-audio-event/dimension-2d", "acacia-audio-mixer/dimension-2d", "acacia-audio-spatial/dimension-2d", "acacia-scripting-core/dimension-2d"]
+dimension-3d = ["acacia-audio?/dimension-3d", "acacia-audio-device/dimension-3d", "acacia-audio-event/dimension-3d", "acacia-audio-mixer/dimension-3d", "acacia-audio-spatial/dimension-3d", "acacia-scripting-core/dimension-3d"]
 
 [dependencies]
 acacia-audio = { path = "../acacia-audio", default-features = false, optional = true }

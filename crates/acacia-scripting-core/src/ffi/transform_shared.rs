@@ -1,6 +1,5 @@
-use std::collections::HashSet;
-
 use acacia_core::Entity;
+use acacia_ecs::engine::WorldPlacedComponents;
 use acacia_ecs::world::World;
 use acacia_ecs::{Component, hierarchy::Parent};
 
@@ -16,8 +15,8 @@ use acacia_ffi_abi::{ArgError, Out, out_slice, query_out_slice, slice};
 
 /// Upper bound on the ancestor walk. The chain is normally a handful of nodes;
 /// this only exists so a transient overlay-induced cycle or a pathologically
-/// deep hierarchy stops the overlay recompute instead of looping forever. It is
-/// generous relative to any real scene hierarchy.
+/// deep hierarchy reads the stored world transform instead of looping forever.
+/// It is generous relative to any real scene hierarchy.
 const MAX_ANCESTOR_WALK: usize = 4096;
 
 /// Shared dimension-parameterized contract for local/global transform FFI and
@@ -32,6 +31,9 @@ pub(super) trait TransformOverlayOps: Sized {
     const MISSING_GLOBAL: &'static str;
     const DIMENSION: u8;
 
+    /// Whether the local transform or parent of `entity` changed since world
+    /// transforms were last propagated.
+    fn changed(world: &World, entity: Entity) -> bool;
     fn overlay_or_parent_empty() -> bool;
     fn overlay_get(entity: Entity) -> Option<Self::Pending>;
     fn apply_pending(local: &mut Self::Local, pending: &Self::Pending);
@@ -45,14 +47,18 @@ pub(super) trait TransformOverlayOps: Sized {
     fn set_transform_command(entity: Entity, ffi: Self::FfiTransform) -> CoreCommand;
 }
 
+/// The parent whose world transform places `entity`, read through the pending
+/// writes when `overlaid`.
 #[inline]
-fn overlaid_parent<O: TransformOverlayOps>(world: &World, entity: Entity) -> Option<Entity> {
-    script_commands::overlay_get_parent(entity)
+fn parent_of<O: TransformOverlayOps>(world: &World, entity: Entity, overlaid: bool) -> Option<Entity> {
+    overlaid
+        .then(|| script_commands::overlay_get_parent(entity))
+        .flatten()
         .unwrap_or_else(|| world.get_component::<Parent>(entity).map(|p| p.0))
         .filter(|&parent| {
             world.get_component::<O::Local>(parent).is_some()
                 || world.get_component::<O::Global>(parent).is_some()
-                || O::overlay_get(parent).is_some()
+                || (overlaid && O::overlay_get(parent).is_some())
         })
 }
 
@@ -61,61 +67,70 @@ fn entity_is_overlay_dirty<O: TransformOverlayOps>(entity: Entity) -> bool {
     O::overlay_get(entity).is_some() || script_commands::overlay_get_parent(entity).is_some()
 }
 
+/// The local transform of `entity`, with its pending writes when `overlaid`.
 #[inline]
-fn overlaid_local<O: TransformOverlayOps>(world: &World, entity: Entity) -> O::Local {
+fn local_of<O: TransformOverlayOps>(world: &World, entity: Entity, overlaid: bool) -> O::Local {
     let mut local = world
         .get_component::<O::Local>(entity)
         .map(|value| *value)
         .unwrap_or_else(O::local_identity);
-    if let Some(pending) = O::overlay_get(entity) {
+    if let Some(pending) = overlaid.then(|| O::overlay_get(entity)).flatten() {
         O::apply_pending(&mut local, &pending);
     }
     local
 }
 
-/// Read-through world transform reflecting this script's own and any ancestor's
-/// same-frame pending transform/reparent writes, composed via
-/// [`TransformOverlayOps::combine_global_local`].
+/// The number of parents between `entity` and its highest ancestor, itself
+/// included, whose stored world transform is behind: a write to it is pending
+/// in this callback, or was applied since world transforms were last
+/// propagated. `None` when every stored transform on the way up is current.
 ///
-/// Returns `None` when not in deferred mode, when neither `entity` nor any
-/// ancestor is overlay-dirty, or when `entity` has no live global component.
-pub(super) fn overlaid_global_transform<O: TransformOverlayOps>(world: &World, entity: Entity) -> Option<O::Global> {
-    if !script_commands::is_deferred() || O::overlay_or_parent_empty() {
-        return None;
-    }
-    let _ = world.get_component::<O::Global>(entity)?;
-
-    let mut chain: Vec<Entity> = Vec::new();
-    let mut visited: HashSet<Entity> = HashSet::new();
-    let mut highest_dirty: Option<usize> = None;
-
-    let mut cursor = Some(entity);
-    while let Some(e) = cursor {
-        if chain.len() >= MAX_ANCESTOR_WALK || !visited.insert(e) {
-            return None;
+/// The walk ends at a node its local transform does not place, whose stored
+/// world transform is the only one it has.
+fn highest_behind<O: TransformOverlayOps>(world: &World, entity: Entity, overlaid: bool) -> Option<usize> {
+    let placed = world.get_resource::<WorldPlacedComponents>();
+    let mut highest = None;
+    let mut node = entity;
+    for depth in 0..MAX_ANCESTOR_WALK {
+        let has_local = world.get_component::<O::Local>(node).is_some() || (overlaid && O::overlay_get(node).is_some());
+        if !has_local || placed.as_ref().is_some_and(|placed| placed.place(world, node)) {
+            return highest;
         }
-        if entity_is_overlay_dirty::<O>(e) {
-            highest_dirty = Some(chain.len());
+        if (overlaid && entity_is_overlay_dirty::<O>(node)) || O::changed(world, node) {
+            highest = Some(depth);
         }
-        chain.push(e);
-        cursor = overlaid_parent::<O>(world, e);
+        match parent_of::<O>(world, node, overlaid) {
+            Some(parent) => node = parent,
+            None => return highest,
+        }
     }
+    None
+}
 
-    let highest_dirty = highest_dirty?;
-
-    let base = match overlaid_parent::<O>(world, chain[highest_dirty]) {
-        Some(p) => world
-            .get_component::<O::Global>(p)
-            .map(|value| *value)
-            .unwrap_or_else(O::global_identity),
-        None => O::global_identity(),
+/// The world transform of `entity` as of now, or `None` when it has none.
+///
+/// Propagation stores world transforms once a frame. This composes the ones
+/// that changed since then from their local transforms, and with a callback
+/// running, from the callback's own pending writes and reparents too.
+pub(super) fn world_transform<O: TransformOverlayOps>(world: &World, entity: Entity) -> Option<O::Global> {
+    let stored = *world.get_component::<O::Global>(entity)?;
+    let overlaid = script_commands::is_deferred() && !O::overlay_or_parent_empty();
+    let Some(highest) = highest_behind::<O>(world, entity, overlaid) else {
+        return Some(stored);
     };
 
-    let mut global = base;
-    for &e in chain[..=highest_dirty].iter().rev() {
-        global = O::combine_global_local(&global, &overlaid_local::<O>(world, e));
+    let mut chain = Vec::with_capacity(highest + 1);
+    let mut above = Some(entity);
+    while let Some(node) = above.filter(|_| chain.len() <= highest) {
+        chain.push(node);
+        above = parent_of::<O>(world, node, overlaid);
     }
-    Some(global)
+    let base = above
+        .and_then(|parent| world.get_component::<O::Global>(parent).map(|value| *value))
+        .unwrap_or_else(O::global_identity);
+    Some(chain.iter().rev().fold(base, |parent, &node| {
+        O::combine_global_local(&parent, &local_of::<O>(world, node, overlaid))
+    }))
 }
 
 /// Reads an entity's local transform, overlaid with any deferred writes from
@@ -136,19 +151,13 @@ pub(super) fn read_local<O: TransformOverlayOps>(entity: FfiEntity) -> Result<O:
     })
 }
 
-/// Reads an entity's world-space transform using same-frame overlay read-through.
+/// Reads an entity's world-space transform as of now.
 pub(super) fn read_global<O: TransformOverlayOps>(entity: FfiEntity) -> Result<O::Global, StatusCode> {
     access::with_alive_entity(Entity::from(entity), |world, e| {
-        if let Some(gt) = overlaid_global_transform::<O>(world, e) {
-            return Ok(gt);
-        }
-        match world.get_component::<O::Global>(e) {
-            Some(gt) => Ok(*gt),
-            None => {
-                set_last_error(O::MISSING_GLOBAL);
-                Err(StatusCode::ComponentNotFound)
-            }
-        }
+        world_transform::<O>(world, e).ok_or_else(|| {
+            set_last_error(O::MISSING_GLOBAL);
+            StatusCode::ComponentNotFound
+        })
     })
 }
 

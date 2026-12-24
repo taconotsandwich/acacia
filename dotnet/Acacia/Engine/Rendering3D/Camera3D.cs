@@ -703,6 +703,7 @@ public sealed partial class Camera3D : Component3D
         RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
         RuntimeReferenceGuards.RequirePositive(viewportHeight, nameof(viewportHeight));
         EnsureAlive();
+        TransformFrameCache.CommitPendingWrites();
         unsafe
         {
             var ffiWorldPoint = new Vec3
@@ -743,6 +744,7 @@ public sealed partial class Camera3D : Component3D
         RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
         RuntimeReferenceGuards.RequirePositive(viewportHeight, nameof(viewportHeight));
         EnsureAlive();
+        TransformFrameCache.CommitPendingWrites();
         unsafe
         {
             var ffiScreenPoint = new Vec3
@@ -777,6 +779,7 @@ public sealed partial class Camera3D : Component3D
         RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
         RuntimeReferenceGuards.RequirePositive(viewportHeight, nameof(viewportHeight));
         EnsureAlive();
+        TransformFrameCache.CommitPendingWrites();
         unsafe
         {
             Vec3 origin;

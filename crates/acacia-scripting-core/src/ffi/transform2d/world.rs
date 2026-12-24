@@ -1,11 +1,20 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 
-use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
+use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, world_transform, write_checked_out};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
 use acacia_ffi_abi::Out;
 
 use super::{Transform2dOps, ffi_vec2};
+
+/// The world transform of `entity` as of now: the writes applied since world
+/// transforms were last propagated and the running callback's pending ones
+/// included. `None` when it has none.
+pub fn world_transform_2d(world: &World, entity: Entity) -> Option<WorldTransform2D> {
+    world_transform::<Transform2dOps>(world, entity)
+}
 
 fn global_transform_2d(entity: FfiEntity) -> Result<WorldTransform2D, StatusCode> {
     read_global::<Transform2dOps>(entity)

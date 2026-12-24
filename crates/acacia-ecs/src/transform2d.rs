@@ -229,7 +229,7 @@ impl World {
 }
 
 /// The 2D transform pair, for the propagation shared with 3D.
-struct Space2D;
+pub(crate) struct Space2D;
 
 impl TransformSpace for Space2D {
     type Local = Transform2D;

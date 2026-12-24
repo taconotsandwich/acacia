@@ -1,6 +1,7 @@
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::ffi::transform3d::world::world_transform_3d;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
 /// Build the world-space ray through a screen point (pixels, top-left origin):
@@ -79,8 +80,8 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
                     return StatusCode::ComponentNotFound;
                 }
             };
-            let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
-                Some(t) => *t,
+            let gt = match world_transform_3d(world, e) {
+                Some(t) => t,
                 None => {
                     set_last_error("entity has no WorldTransform3D");
                     return StatusCode::ComponentNotFound;
@@ -156,8 +157,8 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
                     return StatusCode::ComponentNotFound;
                 }
             };
-            let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
-                Some(t) => *t,
+            let gt = match world_transform_3d(world, e) {
+                Some(t) => t,
                 None => {
                     set_last_error("entity has no WorldTransform3D");
                     return StatusCode::ComponentNotFound;
@@ -229,8 +230,8 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
                     return StatusCode::ComponentNotFound;
                 }
             };
-            let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
-                Some(t) => *t,
+            let gt = match world_transform_3d(world, e) {
+                Some(t) => t,
                 None => {
                     set_last_error("entity has no WorldTransform3D");
                     return StatusCode::ComponentNotFound;

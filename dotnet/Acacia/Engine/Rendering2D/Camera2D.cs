@@ -293,6 +293,7 @@ public sealed partial class Camera2D : Component2D
     {
         RuntimeReferenceGuards.RequireFinite(worldPoint, nameof(worldPoint));
         EntityGuards.EnsureAlive(Entity);
+        TransformFrameCache.CommitPendingWrites();
         unsafe
         {
             var nativeWorldPoint = new Vec2 { X = worldPoint.X, Y = worldPoint.Y };
@@ -312,6 +313,7 @@ public sealed partial class Camera2D : Component2D
     {
         RuntimeReferenceGuards.RequireFinite(screenPoint, nameof(screenPoint));
         EntityGuards.EnsureAlive(Entity);
+        TransformFrameCache.CommitPendingWrites();
         unsafe
         {
             var nativeScreenPoint = new Vec2 { X = screenPoint.X, Y = screenPoint.Y };

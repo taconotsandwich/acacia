@@ -1,11 +1,20 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ecs::transform3d::WorldTransform3D;
 
-use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
+use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, world_transform, write_checked_out};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
 use acacia_ffi_abi::Out;
 
 use super::Transform3dOps;
+
+/// The world transform of `entity` as of now: the writes applied since world
+/// transforms were last propagated and the running callback's pending ones
+/// included. `None` when it has none.
+pub fn world_transform_3d(world: &World, entity: Entity) -> Option<WorldTransform3D> {
+    world_transform::<Transform3dOps>(world, entity)
+}
 
 fn global_transform_3d(entity: FfiEntity) -> Result<WorldTransform3D, StatusCode> {
     read_global::<Transform3dOps>(entity)

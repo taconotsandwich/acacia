@@ -17,6 +17,10 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+#[cfg(feature = "dimension-2d")]
+use acacia_scripting_core::ffi::transform2d::world::world_transform_2d;
+#[cfg(feature = "dimension-3d")]
+use acacia_scripting_core::ffi::transform3d::world::world_transform_3d;
 use acacia_scripting_core::script_commands;
 use glam::Vec3;
 
@@ -60,15 +64,11 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
     const DOMAIN: AudioSourceDomain = AudioSourceDomain::Source3D;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
-        world
-            .get_component::<acacia_ecs::WorldTransform3D>(entity)
-            .map_or(Vec3::ZERO, |transform| transform.position())
+        world_transform_3d(world, entity).map_or(Vec3::ZERO, |transform| transform.position())
     }
 
     fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
-        world
-            .get_component::<acacia_ecs::WorldTransform3D>(entity)
-            .map_or(glam::Quat::IDENTITY, |transform| transform.rotation())
+        world_transform_3d(world, entity).map_or(glam::Quat::IDENTITY, |transform| transform.rotation())
     }
 
     fn placement(entity: acacia_core::Entity) -> AudioPlacement {
@@ -90,19 +90,15 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
     const DOMAIN: AudioSourceDomain = AudioSourceDomain::Source2D;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
-        world
-            .get_component::<acacia_ecs::WorldTransform2D>(entity)
-            .map_or(Vec3::ZERO, |transform| {
-                Vec3::new(transform.position().x, transform.position().y, 0.0)
-            })
+        world_transform_2d(world, entity).map_or(Vec3::ZERO, |transform| {
+            Vec3::new(transform.position().x, transform.position().y, 0.0)
+        })
     }
 
     fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
-        world
-            .get_component::<acacia_ecs::WorldTransform2D>(entity)
-            .map_or(glam::Quat::IDENTITY, |transform| {
-                glam::Quat::from_rotation_z(transform.rotation())
-            })
+        world_transform_2d(world, entity).map_or(glam::Quat::IDENTITY, |transform| {
+            glam::Quat::from_rotation_z(transform.rotation())
+        })
     }
 
     fn placement(entity: acacia_core::Entity) -> AudioPlacement {

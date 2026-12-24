@@ -171,3 +171,41 @@ fn ffi_world_coordinates_need_a_global_transform() {
     })
     .expect("no world is bound");
 }
+
+/// A tilemap whose parent moved since propagation converts cells from where
+/// the parent is now.
+#[test]
+fn ffi_world_coordinates_follow_a_parent_moved_since_propagation() {
+    use acacia_ecs::{Children, Parent, Transform3D};
+
+    let mut world = setup_world();
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    let at = |x, y| Transform3D::identity().with_local_position(Vec3::new(x, y, 0.0));
+    enter_world(&mut world, |_| {
+        let entity = spawn_tilemap(loaded_tileset(), &[]);
+        with_world_mut(|w| {
+            let parent = w.spawn();
+            w.add_component(parent, at(1.0, 0.0));
+            w.add_component(entity.into(), at(0.0, 2.0));
+            w.set_parent(entity.into(), parent);
+            w.propagate_transforms_3d();
+            *w.get_component_mut::<Transform3D>(parent).expect("transform present") = at(8.0, 0.0);
+        });
+
+        let mut out = Slot::new(ffi(Vec3::ZERO));
+        assert_eq!(
+            acacia_tilemap3d_tile_to_world(entity, 0, 0, 0, out.out()),
+            StatusCode::Ok
+        );
+        assert_eq!(vec3(out.get()), Vec3::new(8.5, 2.5, 0.5));
+        let mut cell = Slot::new([i32::MIN; 3]);
+        assert_eq!(
+            acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::new(9.5, 4.5, 3.5)), cell.out()),
+            StatusCode::Ok
+        );
+        assert_eq!(cell.get(), [1, 2, 3]);
+    })
+    .expect("no world is bound");
+}

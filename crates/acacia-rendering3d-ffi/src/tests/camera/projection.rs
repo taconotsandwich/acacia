@@ -355,6 +355,49 @@ fn screen_to_world_rejects_nearly_parallel_grazing_ray() {
     .expect("no world is bound");
 }
 
+/// A camera whose rig moved since propagation projects from where the rig is
+/// now.
+#[test]
+fn projection_follows_a_rig_moved_since_propagation() {
+    use acacia_ecs::{Children, Parent, Transform3D};
+    use glam::Vec3;
+
+    let mut world = posed_camera_world();
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    let at = |x, y| Transform3D::identity().with_local_position(Vec3::new(x, y, 0.0));
+    let rig = world.spawn();
+    world.add_component(rig, at(1.0, 0.0));
+    let camera = world.spawn();
+    world.add_component(camera, at(0.0, 2.0));
+    world.add_component(camera, camera_from_ffi(ortho_camera(1)).unwrap());
+    world.set_parent(camera, rig);
+    world.propagate_transforms_3d();
+    let entity = FfiEntity::from(camera);
+    let project = |world: &mut World| {
+        enter_world(world, |_| {
+            let screen = world_to_screen(entity, Vec3::new(6.0, 3.0, 5.0).into());
+            let point = screen_to_world(entity, screen);
+            let (origin, _) = screen_point_to_ray(entity, 800.0, 450.0);
+            [screen, point, origin].map(|value| Vec3::new(value.x, value.y, value.z))
+        })
+        .expect("no world is bound")
+    };
+    let before = project(&mut world);
+
+    *world.get_component_mut::<Transform3D>(rig).unwrap() = at(5.0, 0.0);
+
+    let moved = project(&mut world);
+    assert!((moved[1] - Vec3::new(6.0, 3.0, 5.0)).length() < 1e-3, "{moved:?}");
+    assert!((moved[2] - Vec3::new(5.0, 2.0, moved[2].z)).length() < 1e-3, "{moved:?}");
+    world.propagate_transforms_3d();
+    let propagated = project(&mut world);
+    assert_eq!(moved, propagated);
+    assert_ne!(moved[0], before[0]);
+    assert_ne!(moved[2], before[2]);
+}
+
 // --- Deferred read-through overlay (read-your-writes) ---
 
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};

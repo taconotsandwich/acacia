@@ -606,6 +606,7 @@ public sealed partial class AudioEventInstance : IDisposable
         AudioGuards.RequirePlacement(placement, nameof(placement));
         ThrowIfReleased();
         FfiAudioPlacement ffi = placement.ToFfi();
+        TransformFrameCache.CommitPendingWrites();
         AudioInterop.Check(
             NativeMethods.acacia_audio_event_set_placement(Id, (IntPtr)(&ffi)),
             "Audio event placement change failed"

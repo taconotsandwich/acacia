@@ -339,6 +339,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioGuards.RequirePlacement(placement, nameof(placement));
         ThrowIfInvalid();
         FfiAudioPlacement ffi = placement.ToFfi();
+        TransformFrameCache.CommitPendingWrites();
         AudioInterop.Check(
             NativeMethods.acacia_audio_voice_set_placement(Id.NativeValue, (IntPtr)(&ffi)),
             "Audio voice placement change failed"

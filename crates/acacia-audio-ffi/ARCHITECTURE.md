@@ -115,7 +115,8 @@ or `invalid`, which set the last error and return the status.
 - `wav`, `convolution`, `analysis`: forwarded to the audio crates;
   turned on by `audio-wav`, `audio-convolution` and `audio-analysis` of
   `acacia-runtime`. `vorbis`: forwarded to the codec and event crates.
-- `dimension-2d`, `dimension-3d`: the listener and source entry points;
+- `dimension-2d`, `dimension-3d`: the listener and source entry points
+  and the world poses of `acacia-scripting-core` that they place voices at;
   `physics-2d`, `physics-3d`: event geometry rays, with their dimension.
 - `test-fixtures`: `acacia_test_tween_audio_voice` for the managed
   suite; turned on by the matching `acacia-runtime` feature.

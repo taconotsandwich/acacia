@@ -1,5 +1,6 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_core::AssetId;
+use acacia_ecs::engine::WorldPlacedComponents;
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_node::NodePlugin;
 use glam::{Quat, Vec3};
@@ -79,4 +80,29 @@ fn a_disabled_animator_reports_no_root_motion() {
         "a disabled animator must not keep reporting its last root motion"
     );
     assert_eq!(delta.rotation, Quat::IDENTITY);
+}
+
+/// The socket systems place a socket's node on its bone, so its stored world
+/// transform is its pose whatever its local transform says.
+#[test]
+fn socket_nodes_are_placed_by_their_socket() {
+    let mut app = make_app();
+    let skeleton_entity = app.world.spawn();
+    let socket = app.world.spawn();
+    app.world.add_component(
+        socket,
+        SocketAttachment {
+            skeleton_entity,
+            bone_index: 0,
+            local_offset: BoneTransform {
+                translation: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        },
+    );
+
+    let placed = app.world.resource::<WorldPlacedComponents>();
+    assert!(placed.place(&app.world, socket));
+    assert!(!placed.place(&app.world, skeleton_entity));
 }

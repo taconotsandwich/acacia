@@ -46,9 +46,10 @@ Package: `acacia-tilemap3d`. Zone: runtime.
    `acacia_tilemap::engine::tilemap3d` check/apply hooks so deferred reads
    observe queued writes. A queued edit whose entity or component is gone at
    the flush is dropped.
-4. Coordinates and raycasts read the committed component and its
-   `WorldTransform3D`, through the same math as the renderer and the
-   chunk colliders.
+4. Coordinates and raycasts read the committed component and its world
+   pose, through the same math as the renderer and the chunk colliders.
+   The pose comes from `world_transform_3d` in `acacia-scripting-core`, so
+   it shows moves made since propagation.
 5. A refused cell edit sets the reason as the last error: bounds grown
    past `i32` are `InvalidArgument`, a fill whose chunks cannot be
    allocated is `InternalError`, as in `acacia-tilemap2d-ffi`.

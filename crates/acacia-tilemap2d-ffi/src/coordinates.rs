@@ -1,8 +1,8 @@
 use acacia_ecs::World;
-use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::transform2d::world::world_transform_2d;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use acacia_tilemap::{Tilemap2D, TilemapProjection};
 use glam::{IVec2, Vec2};
@@ -18,7 +18,7 @@ struct MapFrame {
 }
 
 fn map_frame(world: &World, e: acacia_core::Entity, tilemap: &Tilemap2D) -> Result<MapFrame, StatusCode> {
-    let Some(transform) = world.get_component::<WorldTransform2D>(e) else {
+    let Some(transform) = world_transform_2d(world, e) else {
         set_last_error("entity has no WorldTransform2D");
         return Err(StatusCode::MissingRequiredComponent);
     };

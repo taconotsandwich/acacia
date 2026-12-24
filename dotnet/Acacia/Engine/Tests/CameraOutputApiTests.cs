@@ -53,6 +53,23 @@ public class CameraOutputApiTests
     }
 
     [Fact]
+    public void ScreenProjectionsCommitPendingTransformWrites()
+    {
+        Entity entity = FakeEntity(1);
+        var camera2D = new Camera2D(entity);
+        var camera3D = new Camera3D(entity);
+
+        PendingTransformWrites.AssertCommittedBy(
+            entity,
+            () => camera2D.WorldToScreenPoint(Vector2.One),
+            () => camera2D.ScreenToWorldPoint(Vector2.One),
+            () => camera3D.WorldToScreenPoint(Vector3.One, 16f, 9f),
+            () => camera3D.ScreenToWorldPoint(Vector3.One, 16f, 9f),
+            () => camera3D.ScreenPointToRay(Vector2.One, 16f, 9f)
+        );
+    }
+
+    [Fact]
     public void Camera2D_RejectsInvalidValuesBeforeFfi()
     {
         var camera = new Camera2D(FakeEntity(1));

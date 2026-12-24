@@ -2,11 +2,12 @@ use super::*;
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_ecs::{Children, WorldTransform3D};
 use acacia_node::NodeDimension;
+use acacia_script_cs::systems::script_late_update;
 use glam::{Quat, Vec2, Vec3};
 
 /// A callback reads the world poses its own earlier writes and reparents
-/// produce, and a node it creates or clones at a pose under a parent lands at
-/// that pose.
+/// produce, a later phase of the frame reads the same poses, and a node the
+/// callback creates or clones at a pose under a parent lands at that pose.
 #[test]
 fn a_callback_reads_and_places_world_poses_through_its_own_writes() {
     let (assembly, _) = build_and_get_paths();
@@ -25,6 +26,10 @@ fn a_callback_reads_and_places_world_poses_through_its_own_writes() {
     // exactly this signature, and the shared runtime stays loaded.
     let read: unsafe extern "C" fn(*mut f32, i32) -> i32 =
         unsafe { runtime.get_function_pointer(&assembly, helper, "ReadWorldPoseProbe") }.unwrap();
+    // SAFETY: `ReadLateWorldPoseProbe` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, and the shared runtime stays loaded.
+    let read_late: unsafe extern "C" fn(*mut f32, i32) -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly, helper, "ReadLateWorldPoseProbe") }.unwrap();
 
     let node_3d = |world: &mut World, position: Vec3| {
         let node = acacia_node::create_node(world, NodeDimension::D3);
@@ -58,7 +63,7 @@ fn a_callback_reads_and_places_world_poses_through_its_own_writes() {
     let handle = create();
     assert_ne!(handle, 0);
     let tid = managed_script_type_id("ScriptTestAssembly.WorldPoseProbeScript");
-    let mask = CallbackMask(CallbackMask::CB_UPDATE);
+    let mask = CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_LATE);
     register_script_type(&mut world, tid, "WorldPoseProbeScript", mask);
     attach_script_slot(&mut world, entity, tid, handle, mask, true, true);
     bind_script_attachments(&mut world, [(entity, tid)]);
@@ -81,6 +86,20 @@ fn a_callback_reads_and_places_world_poses_through_its_own_writes() {
         [3.0, 14.0, 5.0],
         "world position after a reparent that kept the local pose"
     );
+
+    script_late_update(&mut world, 0.016);
+
+    let mut late = [0.0f32; 12];
+    // SAFETY: `read_late` was resolved above with its exact signature and writes
+    // at most `late.len()` floats to `late`, which outlives the call.
+    let count = unsafe { read_late(late.as_mut_ptr(), late.len() as i32) };
+    assert_eq!(count, 12, "the late update must finish");
+    assert_eq!(
+        late[..9],
+        observed,
+        "the late update must read the poses the update left, before propagation"
+    );
+    assert_eq!(late[9..], [7.0, 8.0, 0.0], "a 2D node placed in the update");
 
     world.propagate_transforms_3d();
     world.propagate_transforms_2d();

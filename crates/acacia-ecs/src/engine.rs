@@ -1,11 +1,20 @@
 //! Cross-crate engine helpers and seal supertraits for `acacia-ecs`.
 
+use alloc::vec::Vec;
+
+use acacia_core::{ComponentTypeId, Entity};
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
 use glam::{Quat, Vec3};
 
-use crate::{ActivityPolicy, CollisionFilter, Tags, World};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::transform_propagation::changed_since_propagation;
+#[cfg(feature = "dimension-2d")]
+use crate::transform2d::Space2D;
+#[cfg(feature = "dimension-3d")]
+use crate::transform3d::Space3D;
+use crate::{ActivityPolicy, CollisionFilter, Component, Resource, Tags, World};
 #[cfg(feature = "dimension-2d")]
 use crate::{Transform2D, WorldTransform2D};
 #[cfg(feature = "dimension-3d")]
@@ -47,6 +56,49 @@ pub const fn world_transform_3d(position: Vec3, rotation: Quat, scale: Vec3) -> 
     WorldTransform3D::from_parts(position, rotation, scale)
 }
 
+/// Whether `entity`'s local transform or parent changed since world transforms
+/// were last propagated. The stored [`WorldTransform2D`] of such a node and of
+/// its descendants does not show the change yet.
+#[cfg(feature = "dimension-2d")]
+pub fn transform_2d_changed(world: &World, entity: Entity) -> bool {
+    changed_since_propagation::<Space2D>(world, entity)
+}
+
+/// Whether `entity`'s local transform or parent changed since world transforms
+/// were last propagated. The stored [`WorldTransform3D`] of such a node and of
+/// its descendants does not show the change yet.
+#[cfg(feature = "dimension-3d")]
+pub fn transform_3d_changed(world: &World, entity: Entity) -> bool {
+    changed_since_propagation::<Space3D>(world, entity)
+}
+
+/// The component types whose own system writes the world transform of each node
+/// that has one, as a bone socket does. The local transform of such a node
+/// does not say where it is.
+#[derive(Default)]
+pub struct WorldPlacedComponents(Vec<ComponentTypeId>);
+
+impl Resource for WorldPlacedComponents {}
+
+impl WorldPlacedComponents {
+    /// Record that `C`'s system places the nodes that have a `C`.
+    pub fn register<C: Component>(world: &mut World) {
+        if world.get_resource::<Self>().is_none() {
+            world.insert_resource(Self::default());
+        }
+        let types = &mut world.resource_mut::<Self>().0;
+        let id = ComponentTypeId::of::<C>();
+        if !types.contains(&id) {
+            types.push(id);
+        }
+    }
+
+    /// Whether `entity` has one of these components.
+    pub fn place(&self, world: &World, entity: Entity) -> bool {
+        self.0.iter().any(|&id| world.has_component_by_id(entity, id))
+    }
+}
+
 /// Byte offset of `position` inside [`Transform2D`] for physical ownership tracking.
 #[cfg(feature = "dimension-2d")]
 pub const TRANSFORM_2D_POSITION_OFFSET: usize = core::mem::offset_of!(Transform2D, position);
@@ -70,3 +122,7 @@ pub const TRANSFORM_3D_ROTATION_OFFSET: usize = core::mem::offset_of!(Transform3
 /// Byte offset of `scale` inside [`Transform3D`] for physical ownership tracking.
 #[cfg(feature = "dimension-3d")]
 pub const TRANSFORM_3D_SCALE_OFFSET: usize = core::mem::offset_of!(Transform3D, scale);
+
+#[cfg(test)]
+#[path = "tests/engine.rs"]
+mod tests;

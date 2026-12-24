@@ -27,6 +27,10 @@ public sealed class AudioPlayOptionsTests
     }
 
     [Fact]
+    public void PlaybackScopeCommitsPendingTransformWrites() =>
+        PendingTransformWrites.AssertCommittedBy(new Entity(1), () => new AudioPlayScope(default).Dispose());
+
+    [Fact]
     public void PlaybackScopeOwnsMarkersAndPresetsThroughTheNativeCall()
     {
         float[] markers = [0.5f, 0.25f];

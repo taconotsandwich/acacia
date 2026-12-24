@@ -87,3 +87,35 @@ fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
     );
     assert_eq!(zoom, 1.0);
 }
+
+/// A camera whose rig moved since propagation projects from where the rig is
+/// now.
+#[test]
+fn projection_follows_a_rig_moved_since_propagation() {
+    use acacia_ecs::{Children, Parent, Transform2D, WorldTransform2D};
+
+    crate::register();
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.insert_resource(ScreenSize::new(1600, 1200));
+    world.insert_resource(PixelsPerUnit(100.0));
+    let at = |x, y| Transform2D::identity().with_local_position(glam::Vec2::new(x, y));
+    let rig = world.spawn();
+    world.add_component(rig, at(1.0, 0.0));
+    let camera = world.spawn();
+    world.add_component(camera, at(0.0, 2.0));
+    world.add_component(camera, Camera2D::default());
+    world.set_parent(camera, rig);
+    world.propagate_transforms_2d();
+
+    *world.get_component_mut::<Transform2D>(rig).unwrap() = at(5.0, 0.0);
+
+    let center = camera2d_screen_to_world(&world, camera, FfiVec2 { x: 800.0, y: 600.0 }).unwrap();
+    assert_eq!((center.x, center.y), (5.0, 2.0));
+    let screen = camera2d_world_to_screen(&world, camera, FfiVec2 { x: 5.0, y: 2.0 }).unwrap();
+    assert_eq!((screen.x, screen.y), (800.0, 600.0));
+}

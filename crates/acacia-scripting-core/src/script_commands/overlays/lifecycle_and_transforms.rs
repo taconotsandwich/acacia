@@ -83,12 +83,10 @@ pub fn overlay_get(entity: Entity) -> Option<PendingTransform3D> {
 
 /// `true` when no pending 3D transform *or* parent writes exist this frame.
 ///
-/// The world-space read-through walks the ancestor chain merging both the
-/// transform overlay (translation/rotation/scale) and the parent overlay
-/// (pending reparents change the chain shape). When both are empty the walk
-/// cannot find any dirty ancestor, so the getters can skip it entirely and
-/// return the live `WorldTransform3D`. This is the cheap guard for the
-/// hot, no-writes-anywhere frame.
+/// A world-space read walks the ancestor chain merging both the transform
+/// overlay (translation/rotation/scale) and the parent overlay (pending
+/// reparents change the chain shape). When both are empty the walk reads the
+/// live components alone and looks up neither overlay for any ancestor.
 #[cfg(feature = "dimension-3d")]
 pub fn transform_or_parent_overlay_is_empty() -> bool {
     OVERLAY.with(|o| o.borrow().is_empty()) && PARENT_OVERLAY.with(|o| o.borrow().is_empty())
@@ -134,9 +132,8 @@ pub fn overlay_get_2d(entity: Entity) -> Option<PendingTransform2D> {
 /// world-space read-through walks the ancestor chain merging both the 2D
 /// transform overlay (translation/rotation/scale) and the parent overlay
 /// (pending reparents change the chain shape; 2D hierarchy uses the same
-/// `Parent`/`Children` components as 3D). When both are empty the walk cannot
-/// find any dirty ancestor, so the getters can skip it and return the live
-/// `WorldTransform2D`. This is the cheap guard for the hot, no-2D-writes frame.
+/// `Parent`/`Children` components as 3D). When both are empty the walk reads
+/// the live components alone and looks up neither overlay for any ancestor.
 ///
 /// A pending *3D* transform overlay cannot affect a 2D descendant's
 /// `WorldTransform2D` — 2D propagation only composes `Transform2D` chains

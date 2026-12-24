@@ -10,6 +10,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::{
     no_world_status, with_component_or_report, write_world as with_world_mut,
 };
+use acacia_scripting_core::ffi::transform3d::world::world_transform_3d;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use acacia_tilemap::tilemap3d::{
@@ -163,13 +164,10 @@ pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap3D, cell: I
 }
 
 pub(super) fn global_transform(world: &World, e: acacia_core::Entity) -> Result<WorldTransform3D, StatusCode> {
-    world
-        .get_component::<WorldTransform3D>(e)
-        .map(|transform| *transform)
-        .ok_or_else(|| {
-            set_last_error("entity has no WorldTransform3D");
-            StatusCode::MissingRequiredComponent
-        })
+    world_transform_3d(world, e).ok_or_else(|| {
+        set_last_error("entity has no WorldTransform3D");
+        StatusCode::MissingRequiredComponent
+    })
 }
 
 pub(super) fn ffi_vec3(v: Vec3) -> FfiVec3 {

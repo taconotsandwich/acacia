@@ -430,3 +430,71 @@ fn a_disabled_source_refuses_to_play_in_both_domains() {
     })
     .expect("no world is bound");
 }
+
+/// A source, or a voice attached to a node, whose parent moved since
+/// propagation is heard from where the parent is now.
+#[test]
+fn sources_and_attached_voices_start_where_a_moved_parent_carried_them() {
+    use acacia_audio_ffi::acacia_audio_voice_set_placement;
+    use acacia_audio_ffi::device::placement::{PLACEMENT_ATTACHED_2D, PLACEMENT_ATTACHED_3D};
+    use acacia_audio_ffi::ffi_types::FfiAudioPlacement;
+    use acacia_ecs::{Children, Parent, Transform2D, Transform3D};
+    use std::f32::consts::FRAC_PI_2;
+
+    let (mut world, rx) = source_world();
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    let at_2d = |x, y| Transform2D::identity().with_local_position(Vec2::new(x, y));
+    let at_3d = |x, y| Transform3D::identity().with_local_position(Vec3::new(x, y, 0.0));
+    let [parent_2d, source_2d, parent_3d, source_3d] = std::array::from_fn(|_| world.spawn());
+    world.add_component(parent_2d, at_2d(1.0, 0.0));
+    world.add_component(source_2d, at_2d(0.0, 2.0));
+    world.add_component(source_2d, AudioSource2D::default());
+    world.set_parent(source_2d, parent_2d);
+    world.add_component(parent_3d, at_3d(1.0, 0.0));
+    world.add_component(source_3d, at_3d(0.0, 2.0));
+    world.add_component(source_3d, AudioSource3D::default());
+    world.set_parent(source_3d, parent_3d);
+    world.propagate_transforms_2d();
+    world.propagate_transforms_3d();
+    *world.get_component_mut::<Transform2D>(parent_2d).unwrap() = at_2d(8.0, 0.0).with_local_rotation(FRAC_PI_2);
+    let turn = glam::Quat::from_rotation_z(FRAC_PI_2);
+    *world.get_component_mut::<Transform3D>(parent_3d).unwrap() = at_3d(8.0, 0.0).with_local_rotation(turn);
+
+    enter_world(&mut world, |_| {
+        let heard_at = Vec3::new(6.0, 0.0, 0.0);
+        let sources = [
+            (source_2d, PLACEMENT_ATTACHED_2D, play2d as fn(FfiEntity, u64) -> _),
+            (source_3d, PLACEMENT_ATTACHED_3D, play3d),
+        ];
+        for (source, kind, play) in sources {
+            let entity = FfiEntity::from(source);
+            let voice = play(entity, make_audio_handle()).unwrap();
+            let AudioCommand::PlayVoice { start, .. } = rx.try_recv().unwrap() else {
+                panic!("a source play starts a voice")
+            };
+            let position = start.spatial.unwrap().position;
+            assert!((position - heard_at).length() < 1e-5, "{position}");
+
+            let attached = FfiAudioPlacement {
+                entity,
+                kind,
+                ..Default::default()
+            };
+            assert_eq!(acacia_audio_voice_set_placement(voice, Some(&attached)), StatusCode::Ok);
+            let AudioCommand::SetVoicePosition {
+                position,
+                source_rotation: Some(rotation),
+                ..
+            } = rx.try_recv().unwrap()
+            else {
+                panic!("attaching a voice moves it")
+            };
+            assert!((position - heard_at).length() < 1e-5, "{position}");
+            assert!(rotation.abs_diff_eq(turn, 1e-5), "{rotation}");
+        }
+    })
+    .expect("no world is bound");
+}

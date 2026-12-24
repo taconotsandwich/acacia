@@ -468,3 +468,33 @@ fn a_children_list_places_a_child_whose_parent_disagrees() {
     assert!(approx_eq(x(&world, named), 1200.0));
     assert!(approx_eq(x(&world, child), 18.0));
 }
+
+/// A node counts as changed from the write or reparent that moves it until the
+/// propagation that stores its world transform. Its children do not: their own
+/// local transforms and parents stayed as they were.
+#[test]
+fn a_moved_node_is_changed_until_propagation_stores_its_world_transform() {
+    let mut world = setup_world();
+    let parent = world.spawn();
+    world.add_component(parent, at(Vec3::new(10.0, 0.0, 0.0)));
+    let child = world.spawn();
+    world.add_component(child, at(Vec3::new(5.0, 0.0, 0.0)));
+    world.set_parent(child, parent);
+    let changed = |world: &World| [parent, child].map(|node| crate::engine::transform_3d_changed(world, node));
+    assert_eq!(changed(&world), [true, true]);
+    world.propagate_transforms_3d();
+    assert_eq!(changed(&world), [false, false]);
+
+    world.get_component_mut::<Transform3D>(parent).unwrap().position = Vec3::new(20.0, 0.0, 0.0);
+    assert_eq!(changed(&world), [true, false]);
+    world.propagate_transforms_3d();
+    assert_eq!(changed(&world), [false, false]);
+
+    world.remove_parent(child);
+    assert_eq!(changed(&world), [false, true]);
+    world.propagate_transforms_3d();
+    world.set_parent(child, parent);
+    assert_eq!(changed(&world), [false, true]);
+    world.propagate_transforms_3d();
+    assert_eq!(changed(&world), [false, false]);
+}
