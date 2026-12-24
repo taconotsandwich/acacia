@@ -156,11 +156,10 @@ impl RuntimePlayBackend {
             node_file.nodes.iter().any(|node| !node.scripts.is_empty())
         };
         if authored_scripts && !keep_scripts {
-            return Err(PlayError::backend(format!(
-                "world contains authored scripts but compiled scripts are not available for the {} at {}; run Build Scripts before entering play",
-                self.role.as_str(),
-                scripts_dir.display()
-            )));
+            return Err(PlayError::ScriptsNotBuilt {
+                role: self.role,
+                scripts_dir,
+            });
         }
 
         let mut app = OwnedApp::new(acacia_app::App::new());

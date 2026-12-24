@@ -21,7 +21,7 @@ const REQUEST_ID: u64 = 41;
 
 /// Each error the trait can report, as a constructor so a case can build a fresh
 /// instance for the wire and another to compare against.
-const ERROR_CASES: [fn() -> PlayError; 8] = [
+const ERROR_CASES: [fn() -> PlayError; 9] = [
     || PlayError::NotActive,
     || PlayError::AlreadyActive,
     || PlayError::NativePluginNotBuilt {
@@ -35,6 +35,10 @@ const ERROR_CASES: [fn() -> PlayError; 8] = [
         project_root: PathBuf::from("/game"),
         role: RuntimeRole::Server,
         reason: "project Play image is missing".to_owned(),
+    },
+    || PlayError::ScriptsNotBuilt {
+        role: RuntimeRole::Server,
+        scripts_dir: PathBuf::from("/game/builds/server/debug/scripts"),
     },
     || PlayError::WrongRole {
         game: RuntimeRole::Server,
@@ -141,6 +145,13 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
             (decoded_root, decoded_role, decoded_reason),
             (project_root, role, reason)
         ),
+        (
+            PlayError::ScriptsNotBuilt {
+                role: decoded_role,
+                scripts_dir: decoded_dir,
+            },
+            PlayError::ScriptsNotBuilt { role, scripts_dir },
+        ) => assert_eq!((decoded_role, decoded_dir), (role, scripts_dir)),
         (
             PlayError::WrongRole {
                 game: decoded_game,
