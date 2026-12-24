@@ -69,22 +69,23 @@ fn a_peer_that_fills_its_inbound_budget_leaves_the_shared_one_to_others() {
 }
 
 #[test]
-fn a_frame_body_that_misses_its_deadline_closes_the_connection() {
+fn a_frame_body_that_stalls_closes_the_connection_however_long_the_frame() {
     let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server(&development.server_identity());
     let address = server.local_addr().expect("server address");
     let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
 
-    let declared = 1024;
+    let sent = [0; 10];
     let close = runtime.block_on(async {
         let mut send = connection.open_uni().await.expect("frame stream");
-        send.write_all(&(declared as u32).to_be_bytes())
+        send.write_all(&(MAX_FRAME_BYTES as u32).to_be_bytes())
             .await
             .expect("frame length");
-        send.write_all(&[0; 10]).await.expect("the start of the body");
-        // The stream stays open, so only the deadline ends the wait.
+        send.write_all(&sent).await.expect("the start of the body");
+        // The stream stays open, so only the deadline ends the wait: the one
+        // of the bytes that arrived, not of the frame's whole length.
         let close = tokio::time::timeout(
-            frame_body_deadline(declared) + Duration::from_secs(5),
+            frame_body_deadline(sent.len()) + Duration::from_secs(5),
             connection.closed(),
         )
         .await

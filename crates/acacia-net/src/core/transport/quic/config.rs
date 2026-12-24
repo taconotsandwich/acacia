@@ -24,13 +24,14 @@ pub const INBOUND_QUEUE_BYTE_BUDGET: usize = 64 * 1024 * 1024;
 /// rest of the shared budget to other peers.
 pub const INBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES;
 
-/// Time a stream frame's body may take to arrive once its bytes are
-/// reserved, before `len / FRAME_BODY_MIN_BYTES_PER_SECOND` is added.
+/// How far behind `FRAME_BODY_MIN_BYTES_PER_SECOND` a stream frame's body
+/// may fall, counted from the reservation of its bytes.
 pub(super) const FRAME_BODY_DEADLINE_BASE: Duration = Duration::from_secs(5);
 
-/// Slowest link a frame body is waited for: 2 Mbit/s. A maximum-size frame
-/// gets 64 seconds on top of `FRAME_BODY_DEADLINE_BASE`.
-pub(super) const FRAME_BODY_MIN_BYTES_PER_SECOND: usize = 256 * 1024;
+/// Slowest link a frame body is waited for: 512 kbit/s. A peer is held to
+/// it at every byte of the body, so a maximum-size frame may take 256
+/// seconds on top of `FRAME_BODY_DEADLINE_BASE` only while it keeps arriving.
+pub(super) const FRAME_BODY_MIN_BYTES_PER_SECOND: usize = 64 * 1024;
 
 /// Application close code and reason for a peer whose frame body missed its
 /// deadline. The whole connection closes: a reliable stream that lost a

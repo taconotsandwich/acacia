@@ -1,3 +1,5 @@
+use tokio::io::{AsyncRead, AsyncReadExt};
+
 use super::*;
 
 impl Drop for QuicTransport {
@@ -355,9 +357,9 @@ async fn read_stream(
     // cap causes us to drop the stream before allocating the declared body.
     // Once the length is validated, reserve from the connection's and the
     // transport's byte budgets before allocating or reading the body; waiting
-    // here propagates QUIC stream flow control to the peer. The body then has
-    // `frame_body_deadline` to arrive, so a peer cannot hold its reservation
-    // by sending slowly.
+    // here propagates QUIC stream flow control to the peer. The body is then
+    // held to `frame_body_deadline` as it arrives, so a peer cannot hold its
+    // reservation by stalling or by sending slowly.
     loop {
         let mut length_prefix = [0u8; 4];
         match recv.read_exact(&mut length_prefix).await {
@@ -389,13 +391,13 @@ async fn read_stream(
             }
         };
         let mut payload = vec![0u8; len];
-        match tokio::time::timeout(frame_body_deadline(len), recv.read_exact(&mut payload)).await {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => {
+        match read_frame_body(&mut recv, &mut payload).await {
+            Ok(()) => {}
+            Err(FrameBodyError::Read(error)) => {
                 tracing::trace!("frame body read error: {error}");
                 return;
             }
-            Err(_) => {
+            Err(FrameBodyError::Late) => {
                 tracing::warn!(
                     target: "acacia_net",
                     conn = conn_id,
@@ -424,10 +426,43 @@ async fn read_stream(
     }
 }
 
-/// Time a stream frame body of `len` bytes may take to arrive once its
-/// bytes are reserved.
-pub(super) fn frame_body_deadline(len: usize) -> Duration {
-    let link_millis = len as u64 * 1000 / FRAME_BODY_MIN_BYTES_PER_SECOND as u64;
+/// Why a stream frame's body did not arrive whole.
+#[derive(Debug)]
+pub(super) enum FrameBodyError {
+    /// The peer fell behind `frame_body_deadline`.
+    Late,
+    /// The stream ended or failed first.
+    Read(std::io::Error),
+}
+
+/// Reads a stream frame's body into `payload`. The peer is held to
+/// `frame_body_deadline` at every byte, not only at the last: its next bytes
+/// are due by the deadline of those that have arrived, so a peer that stalls
+/// gives its reservation up without the wait a whole frame is allowed. Each
+/// read is polled before its deadline, so bytes that were already there when
+/// a busy runtime gave the reader its turn late are never counted as late.
+pub(super) async fn read_frame_body(
+    recv: &mut (impl AsyncRead + Unpin),
+    payload: &mut [u8],
+) -> Result<(), FrameBodyError> {
+    let reserved_at = tokio::time::Instant::now();
+    let mut received = 0;
+    while received < payload.len() {
+        let due = reserved_at + frame_body_deadline(received);
+        match tokio::time::timeout_at(due, recv.read(&mut payload[received..])).await {
+            Ok(Ok(0)) => return Err(FrameBodyError::Read(std::io::ErrorKind::UnexpectedEof.into())),
+            Ok(Ok(read)) => received += read,
+            Ok(Err(error)) => return Err(FrameBodyError::Read(error)),
+            Err(_) => return Err(FrameBodyError::Late),
+        }
+    }
+    Ok(())
+}
+
+/// Time, from the reservation of a stream frame's bytes, by which a peer that
+/// has sent `received` bytes of the body must have sent more.
+pub(super) fn frame_body_deadline(received: usize) -> Duration {
+    let link_millis = received as u64 * 1000 / FRAME_BODY_MIN_BYTES_PER_SECOND as u64;
     FRAME_BODY_DEADLINE_BASE + Duration::from_millis(link_millis)
 }
 

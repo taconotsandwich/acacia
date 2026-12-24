@@ -127,7 +127,7 @@ use config::{
 };
 use driver::drive_connection;
 #[cfg(test)]
-use driver::frame_body_deadline;
+use driver::{FrameBodyError, frame_body_deadline, read_frame_body};
 use inbound::{
     InboundReservation, LastWarn, QueuedInboundEvent, take_warning_slot, try_send_received, try_send_received_reserved,
     wait_for_shutdown,
