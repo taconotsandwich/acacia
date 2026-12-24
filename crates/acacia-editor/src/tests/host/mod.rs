@@ -62,6 +62,8 @@ mod asset_bytes;
 mod asset_fields;
 #[path = "asset_import.rs"]
 mod asset_import;
+#[path = "asset_labels.rs"]
+mod asset_labels;
 #[path = "asset_move.rs"]
 mod asset_move;
 #[path = "descriptors.rs"]

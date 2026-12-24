@@ -226,7 +226,10 @@ fn every_asset_edit_is_a_step_while_another_asset_cannot_be_read() {
 
     type Edited = Result<AssetFilesystemOperation, EditorProjectError>;
     type Edit = fn(&ProjectImportService, &mut EditorState, &str) -> Edited;
-    let edits: [(&str, Edit); 7] = [
+    let edits: [(&str, Edit); 8] = [
+        ("labels", |service, state, id| {
+            set_project_asset_labels_journaled(service, state, id, vec!["hero".to_owned()])
+        }),
         ("reimport", |service, state, id| {
             reimport_project_asset(service, state, id).map(|(operation, _)| operation)
         }),
@@ -324,29 +327,6 @@ fn node_asset_edits_are_steps_while_another_asset_cannot_be_read() {
         project.undo(operation);
     }
     assert!(!project.project_dir.join(&path).exists());
-}
-
-#[cfg(unix)]
-#[test]
-fn labels_stay_undoable_while_another_asset_cannot_be_read() {
-    let mut project = RegisteredSource::beside_an_unreadable_asset("assets/custom/player.txt", "player");
-    let labels = |state: &EditorState, id: &str| {
-        let asset = state.assets().iter().find(|asset| asset.id == id).unwrap();
-        asset.labels.clone()
-    };
-
-    set_project_asset_labels(
-        &project.service,
-        &mut project.state,
-        &project.id,
-        vec!["hero".to_owned()],
-    )
-    .unwrap();
-
-    project.assert_listed("labels");
-    assert_eq!(labels(&project.state, &project.id), ["hero"]);
-    project.state.undo().expect("the labels are a step");
-    assert!(labels(&project.state, &project.id).is_empty());
 }
 
 /// What was created is there and listed, so creating it again names it as

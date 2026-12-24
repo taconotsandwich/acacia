@@ -72,26 +72,19 @@ impl EditorSession {
         }
     }
 
+    /// Replace the labels of an asset as one journaled undo step.
     pub fn set_asset_labels(&mut self, asset_id: &str, labels: Vec<String>) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset label update failed", "assets", error);
-            }
-        };
-        match project::set_project_asset_labels(&service, &mut self.workspace.state, asset_id, labels) {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Updated labels for asset {asset_id}."),
-                "assets",
-                vec![
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => self.report_project_error("Asset label update failed", "assets", err),
-        }
+        let outcome = self
+            .edit_context()
+            .project(|service, state| project::set_project_asset_labels_journaled(service, state, asset_id, labels));
+        self.commit_asset_operation(
+            outcome,
+            &ASSET_META_REFRESH_HINTS,
+            format!("Updated labels for asset {asset_id}."),
+            format!("Asset {asset_id} already has those labels."),
+            "Asset label update failed",
+            |_| {},
+        )
     }
 
     /// Edit one importer setting, package field, typed data field, or material
