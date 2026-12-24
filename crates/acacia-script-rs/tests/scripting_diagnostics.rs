@@ -21,6 +21,7 @@ fn scripting_diagnostics() {
     cases.compile_fail("tests/fixtures/scripting/fail/inspector_attribute_tuple.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/options_trait_bound.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/resource_trait_bound.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_call_type_not_call_access.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_conflicting_orders.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_empty_access.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_generics.rs");

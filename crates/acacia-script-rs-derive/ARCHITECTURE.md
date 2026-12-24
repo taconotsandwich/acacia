@@ -18,7 +18,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `parse` (`data_args`, `field_args`, `presentation`) | `#[script]` and `#[data]` arguments, the struct and its `#[field]` markers |
-| `emit` (`fields`, `record`) | The record builder: field deserialization, metadata and defaults; callback probes, access axes, layout claims |
+| `emit` (`fields`, `record`) | The record builder: field deserialization, metadata and defaults; callback probes, access lists, layout claims |
 | `serializable`, `options`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; `#[options]` schema registration; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
 | `editor`, `editor_types`, `editor_panels`, `editor_windows`, `editor_window_state` | The code and play-mode hooks, `menu_item`, `shortcut`, `draw_gizmo`; `overlay`, `settings_page`, `editor_window` and its window field capture |
 | `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `graph_live_adapter`, `graph_node_preview_provider`, `asset_preview_provider`, `build_processor`, `asset_postprocessor`, `asset_importer` |
@@ -50,7 +50,14 @@ Package: `acacia-core`. Zone: runtime.
    the crate gives `acacia`, when it is the facade or names it in a
    `[dependencies]` table, since a game names only the facade; the direct
    path otherwise (engine crates, their tests and `trybuild` projects, tools).
-6. Arguments are checked by `acacia_script_manifest::editor`, by
+6. `access(..)` call types (`call_read`, `call_write`) expand to their
+   `CallAccess` claims, folded into the written lists by an
+   `AccessDeclaration` in `const` evaluation: the record holds names and
+   claims alone, the same shape as for names written out, so the host
+   resolves both one way. `call_read` takes a type's `READ`, `call_write`
+   its `READ` and `WRITE`; a type that is not a call type fails at the
+   attribute.
+7. Arguments are checked by `acacia_script_manifest::editor`, by
    `is_absolute_http_url` and `EditorIcons::name` from `acacia-api-desc`,
    and route names by `acacia_scripting_tools::validate_script_route_name`.
 

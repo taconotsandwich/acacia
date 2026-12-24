@@ -463,10 +463,28 @@ impl core::fmt::Display for SpritePlayError {
 
 impl core::error::Error for SpritePlayError {}
 
+/// What the script calls of [`Animator2D`] reach: the node's animator, read
+/// by the calls taking `&ScriptCtx` and written by those taking
+/// `&mut ScriptCtx`. A declared script names `Animator2D` in `call_read` or
+/// `call_write`; clips are reached through asset handles, which take no
+/// declaration.
+#[cfg(feature = "native-scripts")]
+impl acacia_script_host::access::CallAccess for Animator2D {
+    const READ: &'static [acacia_script_host::registry::records::LayoutClaim] =
+        &[acacia_script_host::access::layout_claim::<Animator2D>(
+            "Animator2D",
+            acacia_script_host::registry::records::CLAIM_AXIS_COMPONENT_READ,
+        )];
+    const WRITE: &'static [acacia_script_host::registry::records::LayoutClaim] =
+        &[acacia_script_host::access::layout_claim::<Animator2D>(
+            "Animator2D",
+            acacia_script_host::registry::records::CLAIM_AXIS_COMPONENT_WRITE,
+        )];
+}
+
 #[cfg(feature = "native-scripts")]
 impl Animator2D {
     /// The animator on `entity`, or `None` when the node is dead or has none.
-    /// A declared script declares `write` for [`Animator2D`].
     pub fn of<'a>(
         ctx: &'a mut acacia_script_host::ctx::ScriptCtx<'_>,
         entity: acacia_ecs::Entity,
@@ -475,8 +493,7 @@ impl Animator2D {
     }
 
     /// Play `clip` on the animator of `entity` from its first frame. An owned
-    /// playback it replaces reads `Interrupted`. A declared script declares
-    /// `write` for [`Animator2D`].
+    /// playback it replaces reads `Interrupted`.
     pub fn play(
         ctx: &mut acacia_script_host::ctx::ScriptCtx<'_>,
         entity: acacia_ecs::Entity,
@@ -492,8 +509,7 @@ impl Animator2D {
 
     /// Play `clip` on the animator of `entity` from its first frame and return
     /// the handle that reads how it ended. `speed` stays on the animator
-    /// afterwards. A clip the host cannot bind reads `TargetLost`. A declared
-    /// script declares `write` for [`Animator2D`].
+    /// afterwards. A clip the host cannot bind reads `TargetLost`.
     pub fn play_owned(
         ctx: &mut acacia_script_host::ctx::ScriptCtx<'_>,
         entity: acacia_ecs::Entity,
@@ -522,8 +538,7 @@ impl Animator2D {
 
     /// Index of the frame the animator of `entity` shows, or `None` when the
     /// node has no animator or its clip has not loaded. The clip is read
-    /// through the host's asset table. A declared script declares `read` for
-    /// [`Animator2D`].
+    /// through the host's asset table.
     pub fn current_frame(ctx: &acacia_script_host::ctx::ScriptCtx<'_>, entity: acacia_ecs::Entity) -> Option<usize> {
         let (clip, time) = bound_clip(ctx, entity)?;
         clip.asset(|clip| clip.frame_at(time)).ok()
@@ -531,8 +546,7 @@ impl Animator2D {
 
     /// Playback progress in `[0, 1]` of the animator of `entity`, or `None`
     /// when the node has no animator, its clip has not loaded or the clip has
-    /// no duration. The clip is read through the host's asset table. A
-    /// declared script declares `read` for [`Animator2D`].
+    /// no duration. The clip is read through the host's asset table.
     pub fn progress(ctx: &acacia_script_host::ctx::ScriptCtx<'_>, entity: acacia_ecs::Entity) -> Option<f32> {
         let (clip, time) = bound_clip(ctx, entity)?;
         clip.asset(|clip| clip.timing().progress(time)).ok().flatten()

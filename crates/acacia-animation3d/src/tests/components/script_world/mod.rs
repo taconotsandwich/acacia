@@ -11,6 +11,7 @@ use crate::root_motion::RootMotionDelta;
 use crate::skeleton::{BoneIndex, BoneTransform, Skeleton, SkeletonLoader};
 use crate::systems::{AnimationCheckpointError, AnimationCheckpoints};
 
+mod declared;
 mod montage;
 #[cfg(feature = "physics")]
 mod ragdoll;

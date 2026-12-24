@@ -5,21 +5,41 @@
 //! once; a body the physics world has not built yet keeps its velocities for
 //! the step that builds it.
 //!
-//! A declared script declares `read` for [`Rigidbody2D`] and, for a body
-//! call, `resource_read` or `resource_write` for [`PhysicsWorlds2D`]; a force
-//! call declares `resource_write` for [`ForceBuffer2D`] instead.
+//! A declared script declares `call_read(Rigidbody2D)` to call the functions
+//! that take `&ScriptCtx`, and `call_write(Rigidbody2D)` to call
+//! [`of`](Rigidbody2D::of), the setters and forces too: [`CallAccess`] says
+//! what they reach. Every call reads the [`Rigidbody2D`] of the node and `of`
+//! writes it, a body call reads or writes [`PhysicsWorlds2D`], and a force
+//! call writes [`ForceBuffer2D`].
 
 use acacia_core::Entity;
 use acacia_physics_core::RigidbodyError;
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::registry::records::{
+    CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+    LayoutClaim,
+};
 use glam::Vec2;
 
 use super::{Rigidbody2D, WorldId2D};
 use crate::resources::{ForceBuffer2D, PhysicsWorld2D, PhysicsWorlds2D};
 
+impl CallAccess for Rigidbody2D {
+    const READ: &'static [LayoutClaim] = &[
+        layout_claim::<Rigidbody2D>("Rigidbody2D", CLAIM_AXIS_COMPONENT_READ),
+        layout_claim::<PhysicsWorlds2D>("PhysicsWorlds2D", CLAIM_AXIS_RESOURCE_READ),
+    ];
+    const WRITE: &'static [LayoutClaim] = &[
+        layout_claim::<Rigidbody2D>("Rigidbody2D", CLAIM_AXIS_COMPONENT_WRITE),
+        layout_claim::<PhysicsWorlds2D>("PhysicsWorlds2D", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<ForceBuffer2D>("ForceBuffer2D", CLAIM_AXIS_RESOURCE_WRITE),
+    ];
+}
+
 impl Rigidbody2D {
     /// The rigidbody on `entity`, or `None` when the node is dead or has
-    /// none. A declared script declares `write` for [`Rigidbody2D`].
+    /// none.
     pub fn of<'a>(ctx: &'a mut ScriptCtx<'_>, entity: Entity) -> Option<&'a mut Self> {
         ctx.get_on_mut::<Self>(entity)
     }

@@ -25,7 +25,7 @@ Package: `acacia-core`. Zone: runtime.
 | `callbacks`, `mask`, `identity` | The fourteen traits; `Callback` to `CallbackMask` bits; `ScriptName` (`<crate>::<TypeIdent>`) and its `ScriptTypeId` |
 | `export` (`src/export.rs`), `fields`, `field_access` | Macro support, re-exported by `acacia-script-rs::__private`: `SCRIPT_RECORD_BUILDERS`, `DATA_RECORD_BUILDERS`, `OPTIONS_SCHEMA_BUILDERS`, the `Probe` callback probes, `make_record`; `FieldValue`, `FieldElement`, `DeserializeFields`, `field_deserialize_thunk`; generated `ScriptFieldAccess` |
 | `registry` | `NativeScriptRegistry`, `NativeDataRegistry` (each `DataTypeEntry` names the `header` its data assets carry as their catalog type), `ForeignClaims`; `ScriptRecord`, the thunk types in `src/registry/records.rs`, with `SCRIPT_ABI_REVISION` from `acacia-script-manifest`; `src/registry/linked.rs`, the staging core every path shares |
-| `storage`, `access` | `register_script_components`; `resolve_script_access`, declared names to an `Access`; the `ResourceAccessRegistry` and `EventAccessRegistry` allowlists |
+| `storage`, `access` | `register_script_components`; `resolve_script_access`, declared names to an `Access`; the `ResourceAccessRegistry` and `EventAccessRegistry` allowlists; `CallAccess`, the claims a script call type's calls reach, and `AccessDeclaration`, the `const` merge that folds `call_read` and `call_write` into the record's lists |
 | `ctx` | `ScriptCtx` and `ScriptSeams`: components, resources, events (`Events` reads a stream and, from exclusive callbacks only, sends into the same ECS queue), hierarchy, `World` (node asset spawns and `create_node`; roots, name, absolute path and tag searches over the nodes acacia-node marks, found by the marker's registered name), commands (`CommandSeam`: `reparent` by `ReparentMode`, `teleport_3d`, node creation), assets (`AssetSeam`; `Assets` catalog queries and label and group loads into an `AssetGroupHandle`), `Application` over `AppExit` and `FrameDemand`, `Debug` lines through `DebugSeam` to the log path managed `Debug` reaches, saves and options (`PersistenceSeam` finds the world's `PersistenceStore` once; the `SaveSystem`, `Options` and `PersistenceRegistry` handles hold that store, not the world, and work on any thread: `_async` calls keep the store worker's start order, the others run on the caller, `on_changed` handlers on the saving thread, and a handle that found no store answers every call `Unavailable` or `NotConfigured`; `Options` reads never write, its saves return the write's `SaveTask<()>`, and every call is bounded on `OptionsType`); `DeclaredView` and `Violation` gate declared scripts |
 | `attach`, `lifecycle`, `transitions` | `attach_pending_native_scripts` and `#[script(requires(..))]`; `NativeScriptStates`; `OnEnable` and `OnDisable` at the barrier that lands a toggle |
 | `runners`, `application`, `schedule`, `invoke` | The fixed, update (fused `Start`) and late runners and the application-signal runner; their phases and node keys; `invoke_callback`, the one dispatch primitive |
@@ -95,9 +95,9 @@ Package: `acacia-core`. Zone: runtime.
    happen once each, in that order.
 7. A script never inserts or removes a component at runtime; structural
    commands ride the managed queue in `acacia_scripting_core::script_commands`.
-8. A declared script reaches only what it declared, else a `Violation`
-   diagnostic; declared and exclusive runs end in the same world state.
-   Manifest rendering is canonical: equal manifests are equal bytes.
+8. A declared script reaches only what it names or a call type's
+   `CallAccess` claims, else a `Violation`; declared and exclusive runs
+   end in the same world state. Equal manifests are equal bytes.
 9. `ScriptHarness` runs the host's own passes and nodes, adding none; each
    frame pass first resolves the declared scripts attached since the last,
    so an undeclared reach raises the game's `Violation`. `insert_resource`

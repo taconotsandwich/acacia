@@ -41,6 +41,8 @@ acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-2d"] 
 # edge turns `native-scripts` on for test builds.
 acacia-physics2d = { path = ".", features = ["native-scripts"] }
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+# The declared-access tests declare their scripts with `#[script]`.
+acacia-script-rs = { path = "../acacia-script-rs" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 uuid = { workspace = true, features = ["v4"] }
 serde_json.workspace = true

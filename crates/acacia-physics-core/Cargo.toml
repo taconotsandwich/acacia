@@ -42,6 +42,8 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 # edge turns `native-scripts` on for test builds.
 acacia-physics-core = { path = ".", features = ["native-scripts"] }
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+# The declared-access tests declare their scripts with `#[script]`.
+acacia-script-rs = { path = "../acacia-script-rs" }
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse"] }
 

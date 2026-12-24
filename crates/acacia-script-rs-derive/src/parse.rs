@@ -20,8 +20,8 @@ use presentation::PresentationArgs;
 
 /// The declared-access axes, parsed from
 /// `access(read(..), write(..), resource_read(..), resource_write(..),
-/// event_read(..))`. Names are recorded verbatim as they were written
-/// (resolution is host-side).
+/// event_read(..), call_read(..), call_write(..))`. Names are recorded
+/// verbatim as they were written (resolution is host-side).
 ///
 /// The component axes carry names only: a component name may be a *sibling
 /// script's* name (e.g. `test_game::Alpha`), which is not a resolvable type
@@ -29,6 +29,10 @@ use presentation::PresentationArgs;
 /// resource/event axes' grammar requires an in-scope type, so those retain the
 /// written [`Path`] alongside the name and the derive emits a layout claim per
 /// entry.
+///
+/// The call axes name script call types, which carry no name of their own:
+/// each is an in-scope type whose `CallAccess` claims the derive folds into
+/// the other axes.
 #[derive(Default)]
 pub struct AccessLists {
     pub component_reads: Vec<String>,
@@ -38,6 +42,10 @@ pub struct AccessLists {
     /// Event streams the script reads. There is no `event_write` axis: a script
     /// publishes with `Events::send` only from world-exclusive callbacks.
     pub event_reads: Vec<ClaimedName>,
+    /// Call types whose reads the script uses.
+    pub call_reads: Vec<Type>,
+    /// Call types whose reads and writes the script uses.
+    pub call_writes: Vec<Type>,
 }
 
 /// One resource/event access entry: the name as written (the cross-boundary
@@ -346,7 +354,7 @@ fn parse_execution_order(list: &syn::MetaList) -> syn::Result<i32> {
 }
 
 /// Parse `access(read(..), write(..), resource_read(..), resource_write(..),
-/// event_read(..))`.
+/// event_read(..), call_read(..), call_write(..))`.
 fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
     let mut access = AccessLists::default();
     let entries = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(tokens)?;
@@ -354,8 +362,8 @@ fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
         let Meta::List(list) = entry else {
             return Err(syn::Error::new_spanned(
                 entry,
-                "expected `read(..)`, `write(..)`, `resource_read(..)`, `resource_write(..)` or \
-                 `event_read(..)`",
+                "expected `read(..)`, `write(..)`, `resource_read(..)`, `resource_write(..)`, \
+                 `event_read(..)`, `call_read(..)` or `call_write(..)`",
             ));
         };
         if list.path.is_ident("read") || list.path.is_ident("write") {
@@ -394,27 +402,48 @@ fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
                     })
                 })
                 .collect::<syn::Result<_>>()?;
+        } else if list.path.is_ident("call_read") || list.path.is_ident("call_write") {
+            let slot = if list.path.is_ident("call_read") {
+                &mut access.call_reads
+            } else {
+                &mut access.call_writes
+            };
+            if !slot.is_empty() {
+                return Err(syn::Error::new_spanned(&list.path, "duplicate access axis"));
+            }
+            *slot = parse_type_list(&list)?;
         } else {
             return Err(syn::Error::new_spanned(
                 &list.path,
                 "unknown access axis; expected `read`, `write`, `resource_read`, \
-                 `resource_write` or `event_read`",
+                 `resource_write`, `event_read`, `call_read` or `call_write`",
             ));
         }
     }
     Ok(access)
 }
 
+/// The message for an access axis that names nothing.
+const EMPTY_AXIS: &str = "access axis must name at least one component, resource, event or call type";
+
 /// Parse a comma-separated list of plain paths (component/resource/event names).
 fn parse_path_list(list: &syn::MetaList) -> syn::Result<Vec<Path>> {
     let paths = Punctuated::<Path, Token![,]>::parse_terminated.parse2(list.tokens.clone())?;
     if paths.is_empty() {
-        return Err(syn::Error::new_spanned(
-            &list.path,
-            "access axis must name at least one component, resource or event",
-        ));
+        return Err(syn::Error::new_spanned(&list.path, EMPTY_AXIS));
     }
     Ok(paths.into_iter().collect())
+}
+
+/// Parse a comma-separated list of call types. A call type may carry generic
+/// arguments (`CharacterController<Vec3>`), since it is named only as a type;
+/// one named twice merges once, as a repeated name does.
+fn parse_type_list(list: &syn::MetaList) -> syn::Result<Vec<Type>> {
+    let types = Punctuated::<Type, Token![,]>::parse_terminated.parse2(list.tokens.clone())?;
+    if types.is_empty() {
+        return Err(syn::Error::new_spanned(&list.path, EMPTY_AXIS));
+    }
+    Ok(types.into_iter().collect())
 }
 
 /// Render a plain path as a `::`-joined string, rejecting generic arguments.

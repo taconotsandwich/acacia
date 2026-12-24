@@ -86,6 +86,10 @@ Package: `acacia-physics`. Zone: runtime.
    motion that is not finite, a dead node, no buffer. Each dimension's
    buffer is its own type because a script names a resource by its bare
    type name, which the shared buffer would give both.
+10. `CharacterController<Vec2>` and `CharacterController<Vec3>` implement
+    `CallAccess`: `move_by` writes the motion buffer of the dimension, so a
+    declared script names the controller in `call_write`, and the buffers
+    stay out of `script`.
 
 ## Dependencies
 
@@ -115,7 +119,8 @@ Package: `acacia-physics`. Zone: runtime.
   drives the provider with both readers; `src/tests/clone.rs` clones
   joints and controllers with their entity references;
   `src/tests/character/script_world.rs` runs the script call in a
-  `ScriptHarness`.
+  `ScriptHarness`, from declared scripts too, written with `#[script]` of
+  the `acacia-script-rs` dev-dependency.
 - Steps: `breadth.acacia-physics-core`.
 
 ## Entry points

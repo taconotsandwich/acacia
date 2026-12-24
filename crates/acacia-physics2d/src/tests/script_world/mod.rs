@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::test_harness::ScriptHarness;
 use glam::Vec2;
 
@@ -8,6 +9,8 @@ use crate::{
     ColliderShape2D, PhysicsHit2D, PhysicsLayerMask, PhysicsOverlap2D, PhysicsQueryFilter2D, PhysicsSettings2D,
     PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
 };
+
+mod declared;
 
 /// The world the queries run in, which is not the default world.
 const WORLD: u32 = 2;
@@ -175,30 +178,33 @@ type Answers = (
 
 /// Ask every query of world `world_id` from `node`'s script context.
 fn ask_every_query(harness: &mut ScriptHarness, node: Entity, world_id: u32) -> Answers {
+    harness.ctx(node, |ctx| answers(ctx, world_id))
+}
+
+/// What every query of world `world_id` answers `ctx`.
+fn answers(ctx: &ScriptCtx<'_>, world_id: u32) -> Answers {
     let filter = filter();
     let shape = ColliderShape2D::Circle { radius: 0.4 };
-    harness.ctx(node, |ctx| {
-        (
-            [
-                Physics2D::raycast(ctx, world_id, ORIGIN, DIRECTION, 12.0, filter),
-                Physics2D::circle_cast(ctx, world_id, ORIGIN, 0.5, DIRECTION, 4.0, filter),
-                Physics2D::box_cast(ctx, world_id, ORIGIN, Vec2::ONE, ANGLE, DIRECTION, 6.0, filter),
-                Physics2D::shape_cast(ctx, world_id, &shape, ORIGIN, ANGLE, DIRECTION, 7.0, filter),
-            ],
-            Physics2D::raycast_all(ctx, world_id, ORIGIN, DIRECTION, 30.0, filter),
-            [
-                Physics2D::check_circle(ctx, world_id, ORIGIN, 1.5, filter),
-                Physics2D::check_box(ctx, world_id, ORIGIN, Vec2::ONE, ANGLE, filter),
-                Physics2D::check_point(ctx, world_id, ORIGIN, filter),
-            ],
-            [
-                Physics2D::overlap_circle(ctx, world_id, ORIGIN, 1.5, filter),
-                Physics2D::overlap_box(ctx, world_id, ORIGIN, Vec2::ONE, ANGLE, filter),
-                Physics2D::point_inside(ctx, world_id, ORIGIN, filter),
-            ],
-            Physics2D::depenetration(ctx, world_id, &shape, ORIGIN, ANGLE, 0.05, filter),
-        )
-    })
+    (
+        [
+            Physics2D::raycast(ctx, world_id, ORIGIN, DIRECTION, 12.0, filter),
+            Physics2D::circle_cast(ctx, world_id, ORIGIN, 0.5, DIRECTION, 4.0, filter),
+            Physics2D::box_cast(ctx, world_id, ORIGIN, Vec2::ONE, ANGLE, DIRECTION, 6.0, filter),
+            Physics2D::shape_cast(ctx, world_id, &shape, ORIGIN, ANGLE, DIRECTION, 7.0, filter),
+        ],
+        Physics2D::raycast_all(ctx, world_id, ORIGIN, DIRECTION, 30.0, filter),
+        [
+            Physics2D::check_circle(ctx, world_id, ORIGIN, 1.5, filter),
+            Physics2D::check_box(ctx, world_id, ORIGIN, Vec2::ONE, ANGLE, filter),
+            Physics2D::check_point(ctx, world_id, ORIGIN, filter),
+        ],
+        [
+            Physics2D::overlap_circle(ctx, world_id, ORIGIN, 1.5, filter),
+            Physics2D::overlap_box(ctx, world_id, ORIGIN, Vec2::ONE, ANGLE, filter),
+            Physics2D::point_inside(ctx, world_id, ORIGIN, filter),
+        ],
+        Physics2D::depenetration(ctx, world_id, &shape, ORIGIN, ANGLE, 0.05, filter),
+    )
 }
 
 /// What every query answers when there is no world to ask.

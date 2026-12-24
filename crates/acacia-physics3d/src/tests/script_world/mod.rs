@@ -10,6 +10,8 @@ use crate::{
     PhysicsLayerMask, PhysicsOverlap3D, PhysicsQueryFilter3D, PhysicsSettings3D, PhysicsWorld3D, QueryTriggerMode3D,
 };
 
+mod declared;
+
 const ORIGIN: Vec3 = Vec3::new(1.0, 2.0, 3.0);
 const DIRECTION: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 
@@ -227,43 +229,51 @@ fn use_global_collides_with_triggers_without_settings() {
     assert_eq!(resolved_use_global(None), filter(QueryTriggerMode3D::Collide));
 }
 
+/// What every query answers: the casts, `raycast_all`, the checks, the
+/// overlaps and the depenetration, in that order.
+type Answers = (
+    [Option<PhysicsHit3D>; 5],
+    Vec<PhysicsHit3D>,
+    [bool; 4],
+    [Vec<PhysicsOverlap3D>; 4],
+    Option<Vec3>,
+);
+
+/// Ask every query with `filter` from `ctx`.
+fn ask_every_query(ctx: &ScriptCtx<'_>, filter: PhysicsQueryFilter3D) -> Answers {
+    let shape = ColliderShape3D::Sphere { radius: 0.4 };
+    (
+        [
+            Physics3D::raycast(ctx, ORIGIN, DIRECTION, 12.0, filter),
+            Physics3D::sphere_cast(ctx, ORIGIN, 0.5, DIRECTION, 4.0, filter),
+            Physics3D::capsule_cast(ctx, ORIGIN, 0.75, 0.25, rotation(), DIRECTION, 5.0, filter),
+            Physics3D::box_cast(ctx, ORIGIN, Vec3::ONE, rotation(), DIRECTION, 6.0, filter),
+            Physics3D::shape_cast(ctx, &shape, ORIGIN, rotation(), DIRECTION, 7.0, filter),
+        ],
+        Physics3D::raycast_all(ctx, ORIGIN, DIRECTION, 30.0, filter),
+        [
+            Physics3D::check_sphere(ctx, ORIGIN, 1.5, filter),
+            Physics3D::check_capsule(ctx, ORIGIN, 0.75, 0.25, rotation(), filter),
+            Physics3D::check_box(ctx, ORIGIN, Vec3::ONE, rotation(), filter),
+            Physics3D::check_point(ctx, ORIGIN, filter),
+        ],
+        [
+            Physics3D::overlap_sphere(ctx, ORIGIN, 1.5, filter),
+            Physics3D::overlap_capsule(ctx, ORIGIN, 0.75, 0.25, rotation(), filter),
+            Physics3D::overlap_box(ctx, ORIGIN, Vec3::ONE, rotation(), filter),
+            Physics3D::point_inside(ctx, ORIGIN, filter),
+        ],
+        Physics3D::depenetration(ctx, &shape, ORIGIN, rotation(), 0.05, filter),
+    )
+}
+
 #[test]
 fn without_a_physics_world_queries_find_nothing() {
     let mut harness = ScriptHarness::new();
     harness.insert_resource(settings(true));
     let node = harness.spawn();
-    let filter = filter(QueryTriggerMode3D::UseGlobal);
-    let shape = ColliderShape3D::Sphere { radius: 0.4 };
-    let (hits, all, checks, overlaps, push) = harness.ctx(node, |ctx| {
-        (
-            [
-                Physics3D::raycast(ctx, ORIGIN, DIRECTION, 12.0, filter),
-                Physics3D::sphere_cast(ctx, ORIGIN, 0.5, DIRECTION, 4.0, filter),
-                Physics3D::capsule_cast(ctx, ORIGIN, 0.75, 0.25, rotation(), DIRECTION, 5.0, filter),
-                Physics3D::box_cast(ctx, ORIGIN, Vec3::ONE, rotation(), DIRECTION, 6.0, filter),
-                Physics3D::shape_cast(ctx, &shape, ORIGIN, rotation(), DIRECTION, 7.0, filter),
-            ],
-            Physics3D::raycast_all(ctx, ORIGIN, DIRECTION, 30.0, filter),
-            [
-                Physics3D::check_sphere(ctx, ORIGIN, 1.5, filter),
-                Physics3D::check_capsule(ctx, ORIGIN, 0.75, 0.25, rotation(), filter),
-                Physics3D::check_box(ctx, ORIGIN, Vec3::ONE, rotation(), filter),
-                Physics3D::check_point(ctx, ORIGIN, filter),
-            ],
-            [
-                Physics3D::overlap_sphere(ctx, ORIGIN, 1.5, filter),
-                Physics3D::overlap_capsule(ctx, ORIGIN, 0.75, 0.25, rotation(), filter),
-                Physics3D::overlap_box(ctx, ORIGIN, Vec3::ONE, rotation(), filter),
-                Physics3D::point_inside(ctx, ORIGIN, filter),
-            ],
-            Physics3D::depenetration(ctx, &shape, ORIGIN, rotation(), 0.05, filter),
-        )
-    });
-    assert_eq!(hits, [None; 5]);
-    assert_eq!(all, Vec::<PhysicsHit3D>::new());
-    assert_eq!(checks, [false; 4]);
-    assert_eq!(overlaps, <[Vec<PhysicsOverlap3D>; 4]>::default());
-    assert_eq!(push, None);
+    let answers = harness.ctx(node, |ctx| ask_every_query(ctx, filter(QueryTriggerMode3D::UseGlobal)));
+    assert_eq!(answers, ([None; 5], Vec::new(), [false; 4], Default::default(), None));
 }
 
 #[test]

@@ -23,10 +23,14 @@
 //!   unimplemented callback is `None` with its mask bit clear).
 //! - Accepts declared-access grammar
 //!   `#[script(access(read(A, B), write(C), resource_read(D), resource_write(E),
-//!   event_read(F)))]` and emits the name lists into the record (host-side
-//!   resolution happens at registration; all-empty is today's default: an
-//!   *exclusive* script). `event_read` has no `event_write` counterpart - a
-//!   script publishes with `Events::send` only from world-exclusive callbacks.
+//!   event_read(F), call_read(G), call_write(H)))]` and emits the name lists
+//!   into the record (host-side resolution happens at registration; all-empty
+//!   is the default: an *exclusive* script). `event_read` has no
+//!   `event_write` counterpart - a script publishes with `Events::send` only
+//!   from world-exclusive callbacks. `call_read` and `call_write` name script
+//!   call types, such as `Physics3D`, whose `CallAccess` claims the expansion
+//!   folds into the lists in `const` evaluation, so the record holds names
+//!   alone.
 //! - Accepts `#[script(requires(A, B))]`, the scripts and engine components the
 //!   script needs on its entity, and records each type's component name.
 //!   Attaching the script adds whichever of them the entity lacks, with their

@@ -1,10 +1,59 @@
 use acacia_core::Entity;
 use acacia_script_host::test_harness::ScriptHarness;
+use acacia_script_rs::script::{ScriptCtx, Update, script};
 use glam::{Vec2, Vec3};
 
 use crate::character::{
     CharacterController, CharacterControllerError, CharacterMotionBuffer2D, CharacterMotionBuffer3D,
 };
+
+/// Moves its node in both dimensions, declaring both controllers writable.
+#[script(access(call_write(CharacterController<Vec2>, CharacterController<Vec3>)))]
+#[derive(Clone, Default)]
+struct CharacterMover {
+    moved: Option<[Result<(), CharacterControllerError>; 2]>,
+}
+
+impl Update for CharacterMover {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        let node = cx.entity();
+        self.moved = Some([
+            CharacterController::<Vec2>::move_by(cx, node, Vec2::X),
+            CharacterController::<Vec3>::move_by(cx, node, Vec3::Y),
+        ]);
+    }
+}
+
+/// Moves its node in 3D, declaring the 3D controller for reading alone. Its
+/// reads claim nothing, and a declaration that reaches nothing is refused, so
+/// the script also names the node's children.
+#[script(access(read(Children), call_read(CharacterController<Vec3>)))]
+#[derive(Clone, Default)]
+struct ReadOnlyCharacterMover {
+    moved: Option<Result<(), CharacterControllerError>>,
+}
+
+impl Update for ReadOnlyCharacterMover {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        let node = cx.entity();
+        self.moved = Some(CharacterController::<Vec3>::move_by(cx, node, Vec3::Y));
+    }
+}
+
+/// Moves its node in 3D, declaring the 2D controller writable but not the 3D
+/// one.
+#[script(access(call_write(CharacterController<Vec2>)))]
+#[derive(Clone, Default)]
+struct OtherDimensionMover {
+    moved: Option<Result<(), CharacterControllerError>>,
+}
+
+impl Update for OtherDimensionMover {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        let node = cx.entity();
+        self.moved = Some(CharacterController::<Vec3>::move_by(cx, node, Vec3::Y));
+    }
+}
 
 /// The motions a buffer holds, in the order they came, or `None` without the
 /// buffer.
@@ -105,4 +154,35 @@ fn an_app_without_the_buffer_of_the_dimension_refuses_the_move() {
 
     assert_eq!(moved, (Err(CharacterControllerError::MissingMotionBuffer), Ok(())));
     assert_eq!(queued(&mut harness, node), (None, Some(vec![(node, Vec3::X)])));
+}
+
+#[test]
+fn a_script_declaring_both_controllers_writable_queues_a_move_in_each() {
+    let (mut harness, node) = with_buffers();
+    harness.attach(node, CharacterMover::default());
+
+    harness.update();
+
+    let moved = harness.script::<CharacterMover, _>(node, |mover, _| mover.moved);
+    assert_eq!(moved, Some([Ok(()); 2]));
+    assert_eq!(
+        queued(&mut harness, node),
+        (Some(vec![(node, Vec2::X)]), Some(vec![(node, Vec3::Y)]))
+    );
+}
+
+#[test]
+#[should_panic(expected = "`acacia_physics_core::ReadOnlyCharacterMover::update` faulted in Update on ")]
+fn a_move_from_a_script_declaring_the_controller_for_reading_faults() {
+    let (mut harness, node) = with_buffers();
+    harness.attach(node, ReadOnlyCharacterMover::default());
+    harness.update();
+}
+
+#[test]
+#[should_panic(expected = "`acacia_physics_core::OtherDimensionMover::update` faulted in Update on ")]
+fn a_move_from_a_script_declaring_the_other_dimensions_controller_faults() {
+    let (mut harness, node) = with_buffers();
+    harness.attach(node, OtherDimensionMover::default());
+    harness.update();
 }

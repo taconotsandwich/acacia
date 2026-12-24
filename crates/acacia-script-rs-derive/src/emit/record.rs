@@ -1,8 +1,9 @@
 //! Emitters for the script record's dispatch and access tables: lifecycle
-//! callback probes, declared-access axes and layout claims.
+//! callback probes, declared-access lists and layout claims.
 
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, quote_spanned};
+use syn::spanned::Spanned;
 
 use crate::parse::ScriptInput;
 use crate::paths::SCRIPT_API;
@@ -59,37 +60,85 @@ pub(super) fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
     (imports, slots)
 }
 
-/// Build one declared-access axis: a backing `static [AccessName; N]` (empty
-/// axes emit no static) and the `AccessList` expression the builder passes in.
-pub(super) fn access_axis(name: &str, names: &[String]) -> (TokenStream, TokenStream) {
-    if names.is_empty() {
-        return (quote!(), quote!(#SCRIPT_API::EMPTY_ACCESS));
-    }
-    let array = format_ident!("{name}");
-    let count = names.len();
-    let entries = names.iter().map(|n| quote!(#SCRIPT_API::access_name(#n)));
-    let decl = quote! {
-        static #array: [#SCRIPT_API::AccessName; #count] = [ #(#entries),* ];
+/// The declared-access tables: an `AccessDeclaration` of what the script
+/// writes in `access(..)`, then one `static` per record list and one for the
+/// layout claims, each sized and filled by that declaration once the call
+/// types' claims are folded in. Returns the statics and the five list
+/// expressions the builder passes to `make_record`, in record order.
+pub(super) fn access_tables(input: &ScriptInput) -> (TokenStream, TokenStream) {
+    let access = &input.access;
+    let script_api = SCRIPT_API;
+    let names = |list: &[String]| quote!(&[ #(#list),* ]);
+    let claimed = |list: &[crate::parse::ClaimedName]| {
+        let list: Vec<&String> = list.iter().map(|claimed| &claimed.name).collect();
+        quote!(&[ #(#list),* ])
     };
-    let expr = quote!(#SCRIPT_API::access_list(&#array));
-    (decl, expr)
+    let lists = [
+        names(&access.component_reads),
+        names(&access.component_writes),
+        claimed(&access.resource_reads),
+        claimed(&access.resource_writes),
+        claimed(&access.event_reads),
+    ];
+    let claims = written_claims(input);
+    // A call type is named through its `CallAccess` impl, spanned at the type
+    // so a type that is not a call type is reported where it is written.
+    let call = |ty: &syn::Type, form: &str| {
+        let form = format_ident!("{form}");
+        quote_spanned!(ty.span()=> <#ty as #script_api::CallAccess>::#form)
+    };
+    let reads = access
+        .call_reads
+        .iter()
+        .chain(&access.call_writes)
+        .map(|ty| call(ty, "READ"));
+    let writes = access.call_writes.iter().map(|ty| call(ty, "WRITE"));
+    let axes = [
+        ("__ACACIA_CR", "CLAIM_AXIS_COMPONENT_READ"),
+        ("__ACACIA_CW", "CLAIM_AXIS_COMPONENT_WRITE"),
+        ("__ACACIA_RR", "CLAIM_AXIS_RESOURCE_READ"),
+        ("__ACACIA_RW", "CLAIM_AXIS_RESOURCE_WRITE"),
+        ("__ACACIA_ER", "CLAIM_AXIS_EVENT_READ"),
+    ];
+    let statics = axes.iter().map(|(array, axis)| {
+        let (array, axis) = (format_ident!("{array}"), format_ident!("{axis}"));
+        quote! {
+            static #array: [#script_api::AccessName;
+                __ACACIA_ACCESS.list_len(#script_api::#axis)] =
+                __ACACIA_ACCESS.list(#script_api::#axis);
+        }
+    });
+    let lists_expr = axes.iter().map(|(array, _)| {
+        let array = format_ident!("{array}");
+        quote!(#script_api::access_list(&#array))
+    });
+    let decl = quote! {
+        const __ACACIA_ACCESS: #script_api::AccessDeclaration = #script_api::AccessDeclaration {
+            lists: [ #(#lists),* ],
+            claims: &[ #(#claims),* ],
+            reads: &[ #(#reads),* ],
+            writes: &[ #(#writes),* ],
+        };
+        #(#statics)*
+        static __ACACIA_CLAIMS: [#script_api::LayoutClaim; __ACACIA_ACCESS.claims_len()] =
+            __ACACIA_ACCESS.claims();
+    };
+    (decl, quote!([ #(#lists_expr),* ]))
 }
 
-/// Build the layout-claim table: one `LayoutClaim` per resource/event access
-/// entry, sized and aligned from the written path *in this compilation graph*,
-/// so the host can compare against its own layout at access resolution. The
-/// component axes carry no claims - a declared component name may be a sibling
+/// One `LayoutClaim` per written resource/event access entry, sized and
+/// aligned from the written path *in this compilation graph*, so the host can
+/// compare against its own layout at access resolution. The component axes
+/// carry no written claims - a declared component name may be a sibling
 /// script's *name*, which is not a resolvable type path from the script's
-/// crate. Returns the backing static (empty when there are no claims) and the
-/// record-mutation statements for the builder.
-pub(super) fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
+/// crate.
+fn written_claims(input: &ScriptInput) -> Vec<TokenStream> {
     let axes = [
         (&input.access.resource_reads, quote!(CLAIM_AXIS_RESOURCE_READ)),
         (&input.access.resource_writes, quote!(CLAIM_AXIS_RESOURCE_WRITE)),
         (&input.access.event_reads, quote!(CLAIM_AXIS_EVENT_READ)),
     ];
-    let entries: Vec<TokenStream> = axes
-        .iter()
+    axes.iter()
         .flat_map(|(list, axis)| {
             list.iter().map(move |claimed| {
                 let name = &claimed.name;
@@ -102,17 +151,5 @@ pub(super) fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
                 }
             })
         })
-        .collect();
-    if entries.is_empty() {
-        return (quote!(), quote!());
-    }
-    let count = entries.len();
-    let decl = quote! {
-        static __ACACIA_CLAIMS: [#SCRIPT_API::LayoutClaim; #count] =
-            [ #(#entries),* ];
-    };
-    let assign = quote! {
-        __acacia_record.layout_claims = &__ACACIA_CLAIMS;
-    };
-    (decl, assign)
+        .collect()
 }

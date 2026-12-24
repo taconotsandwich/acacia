@@ -3,10 +3,23 @@
 //! or montage asset.
 //! Each runs the engine code the C ABI export behind its C# twin runs, and
 //! reaches the world only through the script context and asset handles.
+//!
+//! A declared script declares `call_read(Animator3D)` to call the functions
+//! that take `&ScriptCtx`, and `call_write(Animator3D)` to call those that
+//! take `&mut ScriptCtx` too: [`CallAccess`] says what they reach. The reads
+//! reach the [`Animator3D`], [`RootMotionDelta`] and [`SkeletonRef`] of a
+//! node, and [`AnimationCheckpoints`] for a checkpoint; the writes reach the
+//! [`Animator3D`]. With `physics`, the ragdoll calls read and write the
+//! node's [`RagdollControl`](crate::ragdoll::RagdollControl) too. Assets are
+//! reached through handles, which take no declaration.
 
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetRef, Entity};
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
+use acacia_script_host::registry::records::{
+    CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_RESOURCE_READ, LayoutClaim,
+};
 use glam::{Quat, Vec3};
 
 use super::{Animator3D, GraphInstanceError, SkeletonRef};
@@ -17,17 +30,31 @@ use crate::root_motion::RootMotionDelta;
 use crate::skeleton::{BoneIndex, Skeleton};
 use crate::systems::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
 
+impl CallAccess for Animator3D {
+    const READ: &'static [LayoutClaim] = &[
+        layout_claim::<Animator3D>("Animator3D", CLAIM_AXIS_COMPONENT_READ),
+        layout_claim::<RootMotionDelta>("RootMotionDelta", CLAIM_AXIS_COMPONENT_READ),
+        layout_claim::<SkeletonRef>("SkeletonRef", CLAIM_AXIS_COMPONENT_READ),
+        layout_claim::<AnimationCheckpoints>("AnimationCheckpoints", CLAIM_AXIS_RESOURCE_READ),
+        #[cfg(feature = "physics")]
+        layout_claim::<crate::ragdoll::RagdollControl>("RagdollControl", CLAIM_AXIS_COMPONENT_READ),
+    ];
+    const WRITE: &'static [LayoutClaim] = &[
+        layout_claim::<Animator3D>("Animator3D", CLAIM_AXIS_COMPONENT_WRITE),
+        #[cfg(feature = "physics")]
+        layout_claim::<crate::ragdoll::RagdollControl>("RagdollControl", CLAIM_AXIS_COMPONENT_WRITE),
+    ];
+}
+
 impl Animator3D {
     /// The animator on `entity`, or `None` when the node is dead or has none.
-    /// A declared script declares `write` for [`Animator3D`].
     pub fn of<'a>(ctx: &'a mut ScriptCtx<'_>, entity: Entity) -> Option<&'a mut Self> {
         ctx.get_on_mut::<Self>(entity)
     }
 
     /// Bind `graph` to the animator of `entity` and reset its runtime graph
     /// state, so the graph starts from its defaults. The graph is resolved
-    /// through the host's asset table and need not be loaded first. A
-    /// declared script declares `write` for [`Animator3D`].
+    /// through the host's asset table and need not be loaded first.
     pub fn set_graph_instance(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
@@ -51,9 +78,7 @@ impl Animator3D {
     }
 
     /// Queue a checkpoint of the animator of `entity`, captured at the end of
-    /// this update; poll [`AnimationCheckpoint::is_ready`] for it. A
-    /// declared script declares `read` for [`Animator3D`] and `resource_read`
-    /// for `AnimationCheckpoints`.
+    /// this update; poll [`AnimationCheckpoint::is_ready`] for it.
     pub fn capture_checkpoint(
         ctx: &ScriptCtx<'_>,
         entity: Entity,
@@ -135,8 +160,7 @@ impl Animator3D {
     /// Jump the montage `handle` plays on `entity` to `section`. It stays
     /// active and completes when the sections it now follows end. A dead
     /// node, a node without an animator and a montage asset that is no longer
-    /// loaded hold no active montage. A declared script declares `write` for
-    /// [`Animator3D`].
+    /// loaded hold no active montage.
     pub fn jump_to_montage_section(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
@@ -167,8 +191,7 @@ impl Animator3D {
     }
 
     /// Hand the ragdoll bodies of `entity` the animated pose and velocity,
-    /// then blend to them over `blend_seconds` of fixed ticks. A declared
-    /// script declares `write` for [`RagdollControl`](crate::ragdoll::RagdollControl).
+    /// then blend to them over `blend_seconds` of fixed ticks.
     pub fn enter_ragdoll(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
@@ -178,9 +201,7 @@ impl Animator3D {
     }
 
     /// Blend `entity` back to its running graph over `blend_seconds`, keeping
-    /// where the ragdoll left it rather than its old root position. A
-    /// declared script declares `write` for
-    /// [`RagdollControl`](crate::ragdoll::RagdollControl).
+    /// where the ragdoll left it rather than its old root position.
     pub fn recover_from_ragdoll(
         ctx: &mut ScriptCtx<'_>,
         entity: Entity,
