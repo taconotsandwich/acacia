@@ -72,9 +72,8 @@ fn collect_handles_two_call_contract_reports_total_and_truncates() {
         // Count-only probe: null buffer, zero capacity.
         let mut count = -1i32;
         assert_eq!(
-            // SAFETY: the `# Safety` contract allows a null `out_handles`, which is never written
-            // with capacity 0, and `out_count` is `&mut count`, a live, aligned i32 local.
-            unsafe { acacia_script_collect_handles(entity, std::ptr::null_mut(), 0, &mut count) },
+            // SAFETY: the `# Safety` contract allows a null `out_handles`.
+            unsafe { acacia_script_collect_handles(entity, std::ptr::null_mut(), 0, Out::from(&mut count)) },
             StatusCode::Ok
         );
         assert_eq!(count, 2, "the count probe reports the true total");
@@ -84,9 +83,8 @@ fn collect_handles_two_call_contract_reports_total_and_truncates() {
         let mut filled = 0i32;
         assert_eq!(
             // SAFETY: `buf` is a live one-element u64 array on this frame and its length 1 is
-            // passed as `capacity`, and `out_count` is `&mut filled`, a live, aligned i32 local, so
-            // the export writes at most one handle into owned storage.
-            unsafe { acacia_script_collect_handles(entity, buf.as_mut_ptr(), 1, &mut filled) },
+            // passed as `capacity`, so the export writes at most one handle into owned storage.
+            unsafe { acacia_script_collect_handles(entity, buf.as_mut_ptr(), 1, Out::from(&mut filled)) },
             StatusCode::Ok
         );
         assert_eq!(filled, 2, "out_count is the total even when capacity is smaller");
@@ -94,6 +92,14 @@ fn collect_handles_two_call_contract_reports_total_and_truncates() {
             buf[0], GC_B.0,
             "the first dispatch-order handle is the one written into the short buffer"
         );
+
+        let misaligned = buf.as_mut_ptr().wrapping_byte_add(1);
+        assert_eq!(
+            // SAFETY: the export refuses a misaligned `out_handles` before it writes to it.
+            unsafe { acacia_script_collect_handles(entity, misaligned, 1, Out::from(&mut filled)) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(filled, 0, "a refused buffer leaves a zeroed count");
     })
     .expect("no world is bound");
 }
@@ -162,10 +168,8 @@ fn collect_handles_after_despawn_reports_entity_dead() {
 
         let mut count = 9i32;
         let status =
-            // SAFETY: `out_handles` is null, which the `# Safety` contract allows and capacity 0
-            // never writes, and `out_count` is `&mut count`, a live, aligned i32 local that the
-            // export zeroes before the dead-entity check.
-            unsafe { acacia_script_collect_handles(entity, std::ptr::null_mut(), 0, &mut count) };
+            // SAFETY: the `# Safety` contract allows a null `out_handles`.
+            unsafe { acacia_script_collect_handles(entity, std::ptr::null_mut(), 0, Out::from(&mut count)) };
         assert_eq!(status, StatusCode::EntityDead);
         assert_eq!(count, 0, "a dead entity yields no handles and a zeroed count");
     })
@@ -178,10 +182,8 @@ fn collect_handles_off_thread_reports_internal_error() {
     // script thread. The contract is empty + non-Ok, never a crash.
     let mut count = 7i32;
     let status =
-        // SAFETY: `out_handles` is null, which the `# Safety` contract allows, and `out_count` is
-        // `&mut count`, a live, aligned i32 local; with no world bound the export only zeroes the
-        // count.
-        unsafe { acacia_script_collect_handles(FfiEntity(1), std::ptr::null_mut(), 0, &mut count) };
+        // SAFETY: the `# Safety` contract allows a null `out_handles`.
+        unsafe { acacia_script_collect_handles(FfiEntity(1), std::ptr::null_mut(), 0, Out::from(&mut count)) };
     assert_eq!(status, StatusCode::InternalError);
     assert_eq!(count, 0, "out_count is zeroed even on the no-world path");
 }
@@ -190,11 +192,9 @@ fn collect_handles_off_thread_reports_internal_error() {
 fn collect_handles_null_out_count_reports_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        // SAFETY: the `# Safety` contract explicitly allows a null `out_count` (and a null
-        // `out_handles`); the export rejects the null count with `InvalidArgument` before touching
-        // any memory.
         let status =
-            unsafe { acacia_script_collect_handles(FfiEntity(1), std::ptr::null_mut(), 0, std::ptr::null_mut()) };
+            // SAFETY: the `# Safety` contract allows a null `out_handles`.
+            unsafe { acacia_script_collect_handles(FfiEntity(1), std::ptr::null_mut(), 0, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -209,9 +209,8 @@ fn collect_handles_no_script_type_map_is_empty_success() {
         let entity = acacia_entity_create();
         let mut count = 3i32;
         let status =
-            // SAFETY: `out_handles` is null, which the `# Safety` contract allows and capacity 0
-            // never writes, and `out_count` is `&mut count`, a live, aligned i32 local.
-            unsafe { acacia_script_collect_handles(entity, std::ptr::null_mut(), 0, &mut count) };
+            // SAFETY: the `# Safety` contract allows a null `out_handles`.
+            unsafe { acacia_script_collect_handles(entity, std::ptr::null_mut(), 0, Out::from(&mut count)) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(count, 0);
     })

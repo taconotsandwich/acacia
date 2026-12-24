@@ -1,3 +1,4 @@
+use acacia_ffi_abi::{copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::script_quarantine::ScriptQuarantine;
@@ -36,22 +37,20 @@ pub extern "C" fn acacia_script_quarantine_count() -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_quarantine_get_name(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
     acacia_ffi_abi::guard(|| {
-        if index < 0 || buf_len < 0 {
+        if index < 0 {
             return 0;
         }
+        // SAFETY: the `# Safety` contract gives a non-null `out_buf` `buf_len` writable bytes.
+        let Ok(out) = (unsafe { query_out_slice(out_buf, buf_len) }) else {
+            return 0;
+        };
         let written = read_resource_optional::<ScriptQuarantine, _>(|quarantine| {
             let Some((name, _)) = quarantine.iter().nth(index as usize) else {
                 return 0;
             };
-            let bytes = name.as_bytes();
-            if out_buf.is_null() || (buf_len as usize) < bytes.len() {
-                return -(bytes.len() as i32);
-            }
-            // SAFETY: out_buf was verified non-null with room for bytes.len().
-            unsafe {
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-            }
-            bytes.len() as i32
+            let copied = copy_exact(out, name.as_bytes());
+            let len = copied.required as i32;
+            if copied.is_complete() { len } else { -len }
         });
         match written {
             Some(written) => written.unwrap_or(0),

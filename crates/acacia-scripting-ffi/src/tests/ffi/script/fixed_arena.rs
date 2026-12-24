@@ -19,8 +19,7 @@ struct SlotView {
 
 fn page_address(page: u16) -> Result<*mut u8, StatusCode> {
     let mut raw = 0u64;
-    // SAFETY: `raw` is a writable local `u64`.
-    let status = unsafe { acacia_script_fixed_arena_page_address(page, &mut raw) };
+    let status = acacia_script_fixed_arena_page_address(page, Out::from(&mut raw));
     if status != StatusCode::Ok {
         return Err(status);
     }
@@ -47,18 +46,15 @@ fn lookup(entity: FfiEntity, attachment_identity: u64) -> SlotView {
         len: 0,
         generation: 0,
     };
-    // SAFETY: every output points at a writable field of the local `view`.
-    view.status = unsafe {
-        acacia_script_fixed_arena_slot_lookup(
-            entity,
-            TYPE_ID,
-            attachment_identity,
-            &mut view.page,
-            &mut view.word_offset,
-            &mut view.len,
-            &mut view.generation,
-        )
-    };
+    view.status = acacia_script_fixed_arena_slot_lookup(
+        entity,
+        TYPE_ID,
+        attachment_identity,
+        Out::from(&mut view.page),
+        Out::from(&mut view.word_offset),
+        Out::from(&mut view.len),
+        Out::from(&mut view.generation),
+    );
     view
 }
 
@@ -123,9 +119,10 @@ fn lookup_and_page_address_reject_invalid_inputs() {
         let bare = acacia_entity_create();
         assert_eq!(lookup(bare, identity).status, StatusCode::ScriptNotFound);
         assert_eq!(page_address(u16::MAX), Err(StatusCode::InvalidArgument));
-        // SAFETY: null output pointer is rejected before dereferencing.
-        let null_page_status = unsafe { acacia_script_fixed_arena_page_address(0, std::ptr::null_mut()) };
-        assert_eq!(null_page_status, StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_script_fixed_arena_page_address(0, Out::null()),
+            StatusCode::InvalidArgument
+        );
     })
     .expect("no world is bound");
 }
