@@ -36,9 +36,9 @@ Package: `acacia-tilemap`. Zone: tooling.
    rotation and scale, and hits only an occupied cell, so an empty cell
    of a higher layer falls through to what draws beneath it.
 2. `world_to_cell` maps a point to a cell through
-   `TilemapProjection::cell_from_local`, the inverse the renderer and collider
-   placement use, for both projections. It lives in `geometry`, apart
-   from the picker.
+   `Tilemap2D::local_to_tile`, the inverse the renderer and collider
+   placement use, for every projection and stagger. It lives in
+   `geometry`, apart from the picker.
 3. Hits order by `encode_tilemap_sort_key` with atlas index 0, since
    picking has no frame's atlas table.
 4. Output counters sample `TilemapPreparedFrame` after the render plugins
@@ -65,8 +65,9 @@ Package: `acacia-tilemap`. Zone: tooling.
 ## Testing
 
 - `src/tests/world_view/geometry.rs`: `world_to_cell` round trips every
-  cell centre for both projections, resolves isometric diamond edges and
-  signed cells, and rejects out-of-bounds and degenerate input.
+  cell centre for every projection and stagger, resolves isometric diamond
+  and hexagon edges and signed cells, and rejects out-of-bounds and
+  degenerate input.
 - `src/tests/world_view/stats.rs`: the output counters count each
   prepared tilemap's visible cells and the occupied cells of its range,
   and no occupied cells for an entity without a `Tilemap2D`.

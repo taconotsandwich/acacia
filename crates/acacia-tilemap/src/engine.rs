@@ -8,7 +8,7 @@ pub mod tilemap2d {
     #[cfg(feature = "tilemap2d")]
     use acacia_render2d::TextureAtlas;
     #[cfg(feature = "tilemap2d")]
-    use glam::UVec2;
+    use glam::{IVec2, UVec2, Vec2};
 
     use crate::{TileData2D, TileData2DDecodeError};
     #[cfg(feature = "tilemap2d")]
@@ -35,6 +35,18 @@ pub mod tilemap2d {
     #[cfg(feature = "tilemap2d")]
     pub fn tilemap_2d_apply_tile_data(tilemap: &mut Tilemap2D, data: &TileData2D) {
         tilemap.replace_tile_data(data);
+    }
+
+    /// The tilemap-local corners of `cell`'s outline, counter-clockwise: a
+    /// rectangle, a diamond or a hexagon by the projection.
+    #[cfg(feature = "tilemap2d")]
+    pub fn tilemap_2d_tile_outline(
+        tilemap: &Tilemap2D,
+        cell: IVec2,
+        tileset: &Tileset2D,
+        pixels_per_unit: f32,
+    ) -> Vec<Vec2> {
+        tilemap.grid(tileset.tile_size(), pixels_per_unit).outline(cell)
     }
 
     #[cfg(feature = "tilemap2d")]
@@ -139,8 +151,10 @@ pub mod tilemap3d {
     use acacia_ecs::transform3d::WorldTransform3D;
     use glam::{IVec3, Vec3};
 
+    use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
     use crate::tilemap3d::{
-        CellHit, Chunk3D, TileData3D, TileData3DDecodeError, TileDef3D, Tilemap3D, Tilemap3DSettingError, Tileset3D,
+        CellHit, Chunk3D, TileData3D, TileData3DDecodeError, TileDef3D, Tilemap3D, Tilemap3DSettingError,
+        TilemapCellLayout, Tileset3D,
     };
 
     pub fn tilemap_3d_revision(tilemap: &Tilemap3D) -> u64 {
@@ -241,5 +255,52 @@ pub mod tilemap3d {
 
     pub fn apply_tilemap_3d_casts_shadows(tilemap: &mut Tilemap3D, casts_shadows: bool) {
         tilemap.set_casts_shadows(casts_shadows);
+    }
+
+    pub fn check_tilemap_3d_cell_layout(
+        _tilemap: &Tilemap3D,
+        cell_layout: TilemapCellLayout,
+    ) -> Result<TilemapCellLayout, Tilemap3DSettingError> {
+        Ok(cell_layout)
+    }
+
+    pub fn apply_tilemap_3d_cell_layout(tilemap: &mut Tilemap3D, cell_layout: TilemapCellLayout) {
+        tilemap.set_cell_layout(cell_layout);
+    }
+
+    pub fn check_tilemap_3d_stagger_axis(
+        _tilemap: &Tilemap3D,
+        stagger_axis: TilemapStaggerAxis,
+    ) -> Result<TilemapStaggerAxis, Tilemap3DSettingError> {
+        Ok(stagger_axis)
+    }
+
+    pub fn apply_tilemap_3d_stagger_axis(tilemap: &mut Tilemap3D, stagger_axis: TilemapStaggerAxis) {
+        tilemap.set_stagger_axis(stagger_axis);
+    }
+
+    pub fn check_tilemap_3d_stagger_index(
+        _tilemap: &Tilemap3D,
+        stagger_index: TilemapStaggerIndex,
+    ) -> Result<TilemapStaggerIndex, Tilemap3DSettingError> {
+        Ok(stagger_index)
+    }
+
+    pub fn apply_tilemap_3d_stagger_index(tilemap: &mut Tilemap3D, stagger_index: TilemapStaggerIndex) {
+        tilemap.set_stagger_index(stagger_index);
+    }
+
+    pub fn check_tilemap_3d_hex_side_length(
+        _tilemap: &Tilemap3D,
+        hex_side_length: f32,
+    ) -> Result<f32, Tilemap3DSettingError> {
+        Tilemap3DSettingError::check_hex_side_length(hex_side_length)?;
+        Ok(hex_side_length)
+    }
+
+    pub fn apply_tilemap_3d_hex_side_length(tilemap: &mut Tilemap3D, hex_side_length: f32) {
+        tilemap
+            .set_hex_side_length(hex_side_length)
+            .expect("validated hex_side_length must apply");
     }
 }

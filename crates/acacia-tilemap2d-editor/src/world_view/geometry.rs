@@ -1,34 +1,29 @@
-//! Where the World View's 2D picking finds a tilemap's cells.
+//! Where the World View finds a tilemap's cells: the 2D hit test.
 
-use acacia_core::RectInt;
-use acacia_tilemap::{Tilemap2D, TilemapProjection};
-use glam::{IVec2, UVec2, Vec2};
+use acacia_tilemap::{Tilemap2D, Tileset2D};
+use glam::{IVec2, Vec2};
 
-/// Map a world-space point to the grid cell inside `bounds` that owns it, for
-/// either tilemap projection. This is the single inverse of the render path's
-/// cell-to-world placement, shared by every world-to-cell consumer.
+/// Whether `tileset`'s tiles have a size at `ppu`.
+fn has_size(tileset: &Tileset2D, ppu: f32) -> bool {
+    let size = tileset.tile_size();
+    size.x != 0 && size.y != 0 && ppu > 0.0
+}
+
+/// Map a world-space point to the cell of `tilemap`'s bounds that owns it,
+/// for every projection and stagger, through the tilemap's own local to
+/// cell inverse: the math the renderer and collider placement use.
 pub(super) fn world_to_cell(
     world_pt: Vec2,
     origin: Vec2,
-    bounds: RectInt,
-    tile_size_px: UVec2,
+    tilemap: &Tilemap2D,
+    tileset: &Tileset2D,
     ppu: f32,
-    projection: TilemapProjection,
 ) -> Option<IVec2> {
-    if bounds.is_empty() || tile_size_px.x == 0 || tile_size_px.y == 0 {
+    let bounds = tilemap.cell_bounds();
+    if bounds.is_empty() || !has_size(tileset, ppu) {
         return None;
     }
-    let tw = tile_size_px.x as f32 / ppu;
-    let th = tile_size_px.y as f32 / ppu;
-    if tw <= 0.0 || th <= 0.0 {
-        return None;
-    }
-    let local = world_pt - origin;
-
-    // Delegate to the shared projection inverse (`TilemapProjection::cell_from_local`)
-    // so the editor picker uses the exact cell-to-world math the tilemap
-    // renderer and collider placement use.
-    let cell = projection.cell_from_local(local, Vec2::new(tw, th));
+    let cell = tilemap.local_to_tile(world_pt - origin, tileset, ppu);
     bounds.contains(cell).then_some(cell)
 }
 
@@ -39,17 +34,10 @@ pub(super) fn tilemap_world_hit(
     world_pt: Vec2,
     origin: Vec2,
     tilemap: &Tilemap2D,
-    tile_size_px: UVec2,
+    tileset: &Tileset2D,
     ppu: f32,
 ) -> bool {
-    match world_to_cell(
-        world_pt,
-        origin,
-        tilemap.cell_bounds(),
-        tile_size_px,
-        ppu,
-        tilemap.projection(),
-    ) {
+    match world_to_cell(world_pt, origin, tilemap, tileset, ppu) {
         Some(cell) => !tilemap.get_tile(cell).is_empty(),
         None => false,
     }

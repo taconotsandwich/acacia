@@ -109,6 +109,69 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
 }
 
 #[test]
+fn every_layout_setting_redraws_the_cached_tilemap() {
+    use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
+    use crate::tilemap::TilemapProjection;
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.insert_resource(ScreenSize::new(200, 100));
+    world.insert_resource(PixelsPerUnit(16.0));
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, WorldTransform2D::default());
+    let tilemap = world.spawn();
+    world.add_component(
+        tilemap,
+        Tilemap2D::with_tiles(
+            loaded_tileset(),
+            Handle::new(AssetId::new()),
+            bounds(0, 0, 4, 4),
+            0,
+            0,
+            vec![cell(0); 16],
+        )
+        .unwrap()
+        .with_projection(TilemapProjection::Hexagonal)
+        .with_hex_side_length(8),
+    );
+    world.add_component(tilemap, WorldTransform2D::default());
+    let prepared = |world: &mut World| {
+        prepare_tilemap_frame_system(world);
+        world.resource::<TilemapPreparedFrame>().tilemaps[0].clone()
+    };
+
+    /// A layout setting and the write that changes it.
+    type Change = (&'static str, fn(&mut Tilemap2D));
+
+    let mut before = prepared(&mut world);
+    let changes: [Change; 4] = [
+        ("the hex side length", |tilemap| tilemap.set_hex_side_length(16)),
+        ("the stagger index", |tilemap| {
+            tilemap.set_stagger_index(TilemapStaggerIndex::Even)
+        }),
+        ("the stagger axis", |tilemap| {
+            tilemap.set_stagger_axis(TilemapStaggerAxis::X)
+        }),
+        ("the projection", |tilemap| {
+            tilemap.set_projection(TilemapProjection::Staggered)
+        }),
+    ];
+    for (setting, change) in changes {
+        change(&mut world.get_component_mut::<Tilemap2D>(tilemap).unwrap());
+        let redrawn = prepared(&mut world);
+        world.resource_mut::<TilemapFramePrepCache>().clear();
+        let fresh = prepared(&mut world);
+
+        assert_ne!(redrawn.info, before.info, "{setting} moves the drawn cells");
+        assert_eq!(redrawn.info, fresh.info, "{setting}: the cached frame is the fresh one");
+        before = redrawn;
+    }
+}
+
+#[test]
 fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     struct TestAtlasLoader;
 

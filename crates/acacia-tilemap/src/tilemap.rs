@@ -18,6 +18,7 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
 
+use crate::grid::{GridKind, GridLayout, Stagger, TilemapStaggerAxis, TilemapStaggerIndex};
 use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError2D};
 use crate::tileset::Tileset2D;
 
@@ -56,79 +57,21 @@ use dirty_marks::{DirtyInvalidation, DirtyMarks};
 /// in a +Y-up world), matching the flare/Tiled iso convention. Cells overlap
 /// vertically, so the renderer emits them back-to-front (lower `gx + gy`
 /// first) via CPU-side sorting.
-/// Visible-range culling expands the orthogonal bbox by ±1 cell to cover
-/// diamond overlap.
+///
+/// `Staggered` lays diamonds in offset rows or columns, and `Hexagonal`
+/// lays hexagons the same way: [`Tilemap2D::stagger_axis`] picks rows or
+/// columns, [`Tilemap2D::stagger_index`] which of them shift by half a cell,
+/// and [`Tilemap2D::hex_side_length`] the hexagon's flat side, as Tiled
+/// stores them. Cell `(0, 0)`'s centre is the origin and rows grow
+/// down-screen; the renderer draws back-to-front.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum TilemapProjection {
     #[default]
     Orthogonal,
     Isometric,
-}
-
-impl TilemapProjection {
-    /// Tilemap-local world position of `cell`'s centre.
-    ///
-    /// Orthogonal: the tilemap origin is cell `(0, 0)`'s *min corner*, so the
-    /// centre is `(cell + 0.5) * tile_world_size`. Isometric: the origin is
-    /// cell `(0, 0)`'s *centre* and the grid maps through
-    /// [`iso_grid_to_local`]. Pure math — `cell` may lie outside the grid.
-    pub fn cell_centre_local(self, cell: IVec2, tile_world_size: Vec2) -> Vec2 {
-        let g = Vec2::new(cell.x as f32, cell.y as f32);
-        match self {
-            TilemapProjection::Orthogonal => (g + Vec2::splat(0.5)) * tile_world_size,
-            TilemapProjection::Isometric => iso_grid_to_local(g, tile_world_size),
-        }
-    }
-
-    /// Tilemap-local offset from cell `(0, 0)` to `cell`. Both projections
-    /// are linear in the cell, so this is the offset between any two cells
-    /// `cell` apart.
-    #[cfg(any(feature = "render", feature = "physics-2d"))]
-    pub(crate) fn cell_offset_local(self, cell: IVec2, tile_world_size: Vec2) -> Vec2 {
-        let g = cell.as_vec2();
-        match self {
-            TilemapProjection::Orthogonal => g * tile_world_size,
-            TilemapProjection::Isometric => iso_grid_to_local(g, tile_world_size),
-        }
-    }
-
-    /// Cell containing the tilemap-local point `local`. Inverse of
-    /// [`Self::cell_centre_local`] in the sense that a cell's centre always
-    /// maps back to that cell.
-    ///
-    /// Orthogonal cells own their min edges (`floor`); isometric cells are
-    /// the diamonds centred on integer grid coordinates (`round`, so points
-    /// exactly on a diamond edge resolve half-away-from-zero). Pure math —
-    /// the result may lie outside the grid.
-    pub fn cell_from_local(self, local: Vec2, tile_world_size: Vec2) -> IVec2 {
-        let g = match self {
-            TilemapProjection::Orthogonal => (local / tile_world_size).floor(),
-            TilemapProjection::Isometric => iso_local_to_grid(local, tile_world_size).round(),
-        };
-        IVec2::new(g.x as i32, g.y as i32)
-    }
-}
-
-/// Map continuous grid coordinates to tilemap-local world units for an
-/// isometric layer. Cell `(gx, gy)`'s diamond is the image of the centred
-/// unit square `[gx-½, gx+½] × [gy-½, gy+½]` under this map; matches the
-/// shader's quad-placement formula (rows grow toward the viewer, down-screen
-/// in a +Y-up world).
-pub fn iso_grid_to_local(g: Vec2, tile_world_size: Vec2) -> Vec2 {
-    Vec2::new(
-        (g.x - g.y) * tile_world_size.x * 0.5,
-        -(g.x + g.y) * tile_world_size.y * 0.5,
-    )
-}
-
-/// Inverse of [`iso_grid_to_local`]: continuous grid coordinates of a
-/// tilemap-local point. `tile_world_size` must be non-zero on both axes.
-pub fn iso_local_to_grid(local: Vec2, tile_world_size: Vec2) -> Vec2 {
-    Vec2::new(
-        local.x / tile_world_size.x - local.y / tile_world_size.y,
-        -local.y / tile_world_size.y - local.x / tile_world_size.x,
-    )
+    Staggered,
+    Hexagonal,
 }
 
 /// Tilemap2D layer component. One entity per visual layer.
@@ -149,13 +92,19 @@ pub struct Tilemap2D {
     cells: TileData2D,
     sort_layer: u8,
     sort_order: i16,
-    /// World-space projection mode (orthogonal grid vs. isometric diamond).
-    /// Programmatic constructors initialize it to `Orthogonal`.
+    /// World-space projection mode. Programmatic constructors initialize it
+    /// to `Orthogonal`.
     projection: TilemapProjection,
     /// The colors a cell's tint indexes, see [`Self::tint_palette`].
     tint_palette: Vec<Color>,
     /// The layer color every tile multiplies by, see [`Self::color`].
     color: Color,
+    /// The stagger settings of `Staggered` and `Hexagonal` projections; the
+    /// other projections keep and ignore them.
+    stagger_axis: TilemapStaggerAxis,
+    stagger_index: TilemapStaggerIndex,
+    /// A hexagon's flat side along the stagger axis, in tileset pixels.
+    hex_side_length: u32,
     /// Runtime content revision. Mutating tile data or render-affecting
     /// tilemap metadata through Tilemap2D methods increments this so render
     /// upload code can skip unchanged buffers without scanning tile payloads.
@@ -192,6 +141,9 @@ impl Tilemap2D {
             projection: TilemapProjection::Orthogonal,
             tint_palette: Vec::new(),
             color: Color::WHITE,
+            stagger_axis: TilemapStaggerAxis::default(),
+            stagger_index: TilemapStaggerIndex::default(),
+            hex_side_length: 0,
             revision: 1,
             #[cfg(feature = "physics-2d")]
             collision_dirty: DirtyMarks::all(1),
@@ -221,6 +173,9 @@ impl Tilemap2D {
             projection: TilemapProjection::Orthogonal,
             tint_palette: Vec::new(),
             color: Color::WHITE,
+            stagger_axis: TilemapStaggerAxis::default(),
+            stagger_index: TilemapStaggerIndex::default(),
+            hex_side_length: 0,
             revision: 1,
             #[cfg(feature = "physics-2d")]
             collision_dirty: DirtyMarks::all(1),
@@ -298,10 +253,126 @@ impl Tilemap2D {
     pub fn set_projection(&mut self, projection: TilemapProjection) {
         if self.projection != projection {
             self.projection = projection;
-            self.bump_revision();
-            #[cfg(feature = "physics-2d")]
-            self.collision_dirty.mark_all(self.revision);
+            self.layout_changed();
         }
+    }
+
+    /// The axis whose lines alternate in a `Staggered` or `Hexagonal`
+    /// projection.
+    pub fn stagger_axis(&self) -> TilemapStaggerAxis {
+        self.stagger_axis
+    }
+
+    pub fn set_stagger_axis(&mut self, stagger_axis: TilemapStaggerAxis) {
+        if self.stagger_axis != stagger_axis {
+            self.stagger_axis = stagger_axis;
+            self.layout_changed();
+        }
+    }
+
+    pub fn with_stagger_axis(mut self, stagger_axis: TilemapStaggerAxis) -> Self {
+        self.set_stagger_axis(stagger_axis);
+        self
+    }
+
+    /// Which lines of a `Staggered` or `Hexagonal` projection shift.
+    pub fn stagger_index(&self) -> TilemapStaggerIndex {
+        self.stagger_index
+    }
+
+    pub fn set_stagger_index(&mut self, stagger_index: TilemapStaggerIndex) {
+        if self.stagger_index != stagger_index {
+            self.stagger_index = stagger_index;
+            self.layout_changed();
+        }
+    }
+
+    pub fn with_stagger_index(mut self, stagger_index: TilemapStaggerIndex) -> Self {
+        self.set_stagger_index(stagger_index);
+        self
+    }
+
+    /// The length in tileset pixels of a hexagon's flat side, measured
+    /// along the stagger axis, as Tiled's `hexsidelength`. Zero draws
+    /// diamonds; a length past the tile's extent on that axis counts as that
+    /// extent. Only the `Hexagonal` projection reads it.
+    pub fn hex_side_length(&self) -> u32 {
+        self.hex_side_length
+    }
+
+    pub fn set_hex_side_length(&mut self, hex_side_length: u32) {
+        if self.hex_side_length != hex_side_length {
+            self.hex_side_length = hex_side_length;
+            self.layout_changed();
+        }
+    }
+
+    pub fn with_hex_side_length(mut self, hex_side_length: u32) -> Self {
+        self.set_hex_side_length(hex_side_length);
+        self
+    }
+
+    /// Tilemap-local centre of `cell`, as the renderer and the colliders
+    /// place it. `tileset` is the tilemap's loaded [`Self::tileset`], whose
+    /// tile size sizes the cells. `pixels_per_unit` must be positive and is
+    /// the world's [`PixelsPerUnit`](acacia_render2d::PixelsPerUnit)
+    /// resource, or [`DEFAULT_PIXELS_PER_UNIT`](acacia_render2d::DEFAULT_PIXELS_PER_UNIT)
+    /// when the world has none; a script reads it from the world. Orthogonal
+    /// tilemaps put cell `(0, 0)`'s min corner at the origin, every other
+    /// projection its centre. Pure math: any cell maps, inside the bounds or
+    /// not.
+    pub fn tile_to_local(&self, cell: IVec2, tileset: &Tileset2D, pixels_per_unit: f32) -> Vec2 {
+        self.grid(tileset.tile_size(), pixels_per_unit).center(cell)
+    }
+
+    /// The cell holding the tilemap-local point `local`, with `tileset` and
+    /// `pixels_per_unit` as [`Self::tile_to_local`] takes them; a cell's
+    /// centre maps back to that cell. Orthogonal cells own their min edges
+    /// and isometric diamonds resolve a point on an edge half away from
+    /// zero; staggered and hexagonal cells take the cell whose outline holds
+    /// the point. Pure math: the cell may lie outside the bounds.
+    pub fn local_to_tile(&self, local: Vec2, tileset: &Tileset2D, pixels_per_unit: f32) -> IVec2 {
+        self.grid(tileset.tile_size(), pixels_per_unit).cell_at(local)
+    }
+
+    /// The cells around `cell`: first the ones sharing an edge with it, then
+    /// the ones sharing only a corner, each group counter-clockwise from the
+    /// +X direction. Orthogonal, isometric and staggered cells have four of
+    /// each; hexagons have six edge neighbours and no others.
+    pub fn neighbors(&self, cell: IVec2) -> impl Iterator<Item = IVec2> + use<> {
+        let (cells, count) = self.grid_kind().neighbors(cell);
+        cells.into_iter().take(count)
+    }
+
+    /// The cell shape and arrangement of the projection.
+    pub(crate) fn grid_kind(&self) -> GridKind {
+        let stagger = Stagger {
+            axis: self.stagger_axis,
+            index: self.stagger_index,
+        };
+        match self.projection {
+            TilemapProjection::Orthogonal => GridKind::Square,
+            TilemapProjection::Isometric => GridKind::Isometric,
+            TilemapProjection::Staggered => GridKind::Staggered(stagger),
+            TilemapProjection::Hexagonal => GridKind::Hexagonal(stagger),
+        }
+    }
+
+    /// The layout of the cells with tiles `tile_size` pixels big at
+    /// `pixels_per_unit`.
+    pub(crate) fn grid(&self, tile_size: glam::UVec2, pixels_per_unit: f32) -> GridLayout {
+        GridLayout::new(
+            self.grid_kind(),
+            tile_size.as_vec2() / pixels_per_unit,
+            self.hex_side_length as f32 / pixels_per_unit,
+        )
+    }
+
+    /// Bookkeeping after the projection or stagger moved every cell.
+    fn layout_changed(&mut self) {
+        self.bump_revision();
+        #[cfg(feature = "physics-2d")]
+        self.collision_dirty.mark_all(self.revision);
     }
 
     pub fn set_tileset(&mut self, tileset: Handle<Tileset2D>) {

@@ -1,46 +1,74 @@
+use acacia_core::{AssetId, RectInt};
+use acacia_loader::Handle;
+use acacia_tilemap::engine::tilemap2d::new_tileset_2d;
+use acacia_tilemap::{TileCell2D, TilemapProjection, TilemapStaggerAxis, TilemapStaggerIndex};
+use glam::UVec2;
+
 use super::*;
 
-// --- Pure-math `world_to_cell` round-trip + diamond hit-test --------------
-// These exercise the shared mapping helper directly (no renderer/camera),
-// covering both projections, negative origins, and fractional cell sizes.
+// `world_to_cell` round trips and edge cases, through the tilemap's own
+// cell math with no renderer or camera, on every projection, with negative
+// origins and fractional cell sizes.
 
-/// Forward iso placement (`origin + ((gx − gy)·tw/2, −(gx + gy)·th/2)`),
-/// matching the tilemap shader. Delegates to the shared production placement
-/// helper so the test exercises the same math the renderer uses, then
-/// round-trips cell → centre → cell.
-fn iso_center(origin: Vec2, tw: f32, th: f32, gx: i32, gy: i32) -> Vec2 {
-    origin + acacia_tilemap::TilemapProjection::Isometric.cell_centre_local(glam::IVec2::new(gx, gy), Vec2::new(tw, th))
+const PROJECTIONS: [TilemapProjection; 4] = [
+    TilemapProjection::Orthogonal,
+    TilemapProjection::Isometric,
+    TilemapProjection::Staggered,
+    TilemapProjection::Hexagonal,
+];
+
+/// A tileset of `tile_px` tiles and no tile definitions.
+fn tiles(tile_px: UVec2) -> Tileset2D {
+    new_tileset_2d(Handle::new(AssetId::new()), tile_px, Vec::new())
+}
+
+/// An empty tilemap of `projection` spanning `bounds`.
+fn layer(bounds: RectInt, projection: TilemapProjection) -> Tilemap2D {
+    let cells = vec![TileCell2D::EMPTY; bounds.cell_count()];
+    Tilemap2D::with_tiles(
+        Handle::new(AssetId::new()),
+        Handle::new(AssetId::new()),
+        bounds,
+        0,
+        0,
+        cells,
+    )
+    .expect("one cell per bounds cell")
+    .with_projection(projection)
 }
 
 /// Cell bounds of a `size` grid whose min cell is cell `(0, 0)`.
-fn grid(size: glam::UVec2) -> acacia_core::RectInt {
-    acacia_core::RectInt::new(glam::IVec2::ZERO, size.as_ivec2())
+fn grid(size: UVec2) -> RectInt {
+    RectInt::new(IVec2::ZERO, size.as_ivec2())
+}
+
+/// The world centre of `cell` with the tilemap at `origin`.
+fn centre(origin: Vec2, tilemap: &Tilemap2D, tileset: &Tileset2D, ppu: f32, cell: IVec2) -> Vec2 {
+    origin + tilemap.tile_to_local(cell, tileset, ppu)
 }
 
 #[test]
-fn world_to_cell_orthogonal_round_trips_every_cell_center() {
-    // ppu 50, 16px tiles -> tw = th = 0.32. Origin offset and a 5x3 grid.
-    let origin = Vec2::new(-1.5, 2.25);
-    let size = glam::UVec2::new(5, 3);
-    let tile_px = glam::UVec2::splat(16);
-    let ppu = 50.0;
-    let tw = 16.0 / ppu; // 0.32
-    for gy in 0..size.y {
-        for gx in 0..size.x {
-            // Ortho cell (gx, gy) min corner + half-cell = its centre.
-            let centre = origin + Vec2::new((gx as f32 + 0.5) * tw, (gy as f32 + 0.5) * tw);
-            assert_eq!(
-                world_to_cell(
-                    centre,
-                    origin,
-                    grid(size),
-                    tile_px,
-                    ppu,
-                    acacia_tilemap::TilemapProjection::Orthogonal,
-                ),
-                Some(glam::UVec2::new(gx, gy).as_ivec2()),
-                "ortho centre of ({gx},{gy}) must map back to ({gx},{gy})"
-            );
+fn world_to_cell_round_trips_every_cell_centre_on_every_projection_and_stagger() {
+    // Fractional, non-square tiles at a negative origin: 0.5 by 0.25 units.
+    let origin = Vec2::new(-0.75, 0.5);
+    let tileset = tiles(UVec2::new(32, 16));
+    let ppu = 64.0;
+    for projection in PROJECTIONS {
+        for axis in [TilemapStaggerAxis::X, TilemapStaggerAxis::Y] {
+            for index in [TilemapStaggerIndex::Odd, TilemapStaggerIndex::Even] {
+                let tilemap = layer(grid(UVec2::new(6, 4)), projection)
+                    .with_stagger_axis(axis)
+                    .with_stagger_index(index)
+                    .with_hex_side_length(8);
+                for cell in tilemap.cell_bounds().cells() {
+                    let point = centre(origin, &tilemap, &tileset, ppu, cell);
+                    assert_eq!(
+                        world_to_cell(point, origin, &tilemap, &tileset, ppu),
+                        Some(cell),
+                        "{projection:?} {axis:?} {index:?} centre of {cell}"
+                    );
+                }
+            }
         }
     }
 }
@@ -48,214 +76,139 @@ fn world_to_cell_orthogonal_round_trips_every_cell_center() {
 #[test]
 fn world_to_cell_orthogonal_rejects_below_left_and_out_of_bounds() {
     let origin = Vec2::ZERO;
-    let size = glam::UVec2::splat(4);
-    let tile_px = glam::UVec2::splat(16);
+    let tileset = tiles(UVec2::splat(16));
     let ppu = 100.0;
-    let p = acacia_tilemap::TilemapProjection::Orthogonal;
-    // Below/left of origin: must be None, never a wrapped u32 cell.
+    let tilemap = layer(grid(UVec2::splat(4)), TilemapProjection::Orthogonal);
+    // Below or left of the origin: none, never a wrapped cell.
     assert_eq!(
-        world_to_cell(Vec2::new(-0.01, 0.05), origin, grid(size), tile_px, ppu, p),
+        world_to_cell(Vec2::new(-0.01, 0.05), origin, &tilemap, &tileset, ppu),
         None
     );
     assert_eq!(
-        world_to_cell(Vec2::new(0.05, -0.01), origin, grid(size), tile_px, ppu, p),
+        world_to_cell(Vec2::new(0.05, -0.01), origin, &tilemap, &tileset, ppu),
         None
     );
-    // Past the far edge (grid spans [0, 0.64)).
+    // Past the far edge: the grid spans [0, 0.64).
+    assert_eq!(world_to_cell(Vec2::splat(0.70), origin, &tilemap, &tileset, ppu), None);
     assert_eq!(
-        world_to_cell(Vec2::splat(0.70), origin, grid(size), tile_px, ppu, p),
-        None
+        world_to_cell(Vec2::splat(0.08), origin, &tilemap, &tileset, ppu),
+        Some(IVec2::ZERO)
     );
-    // In-bounds sanity.
-    assert_eq!(
-        world_to_cell(Vec2::splat(0.08), origin, grid(size), tile_px, ppu, p),
-        Some(glam::IVec2::new(0, 0))
-    );
-}
-
-#[test]
-fn world_to_cell_isometric_round_trips_every_cell_center() {
-    // Fractional, non-square tiles: tw = 0.5, th = 0.25 (32x16 px @ ppu 64).
-    // Negative origin to exercise sign handling.
-    let origin = Vec2::new(-0.75, 0.5);
-    let size = glam::UVec2::new(6, 4);
-    let tile_px = glam::UVec2::new(32, 16);
-    let ppu = 64.0;
-    let tw = 32.0 / ppu; // 0.5
-    let th = 16.0 / ppu; // 0.25
-    let proj = acacia_tilemap::TilemapProjection::Isometric;
-    for gy in 0..size.y {
-        for gx in 0..size.x {
-            let centre = iso_center(origin, tw, th, gx as i32, gy as i32);
-            assert_eq!(
-                world_to_cell(centre, origin, grid(size), tile_px, ppu, proj),
-                Some(glam::UVec2::new(gx, gy).as_ivec2()),
-                "iso centre of ({gx},{gy}) must round-trip to ({gx},{gy})"
-            );
-        }
-    }
 }
 
 #[test]
 fn world_to_cell_isometric_resolves_just_inside_each_diamond_edge() {
-    // tw = 1.0, th = 0.5 (16x8 px @ ppu 16). A diamond's four EDGES each
-    // border exactly one neighbour cell; their midpoints (relative to the
-    // cell centre) and the neighbour each crosses into are (with iso rows
-    // growing toward the viewer, i.e. centre Y = −(gx+gy)·th/2):
-    //   upper-right edge mid (+tw/4, +th/4) -> (gx,   gy-1)
-    //   upper-left  edge mid (-tw/4, +th/4) -> (gx-1, gy)
-    //   lower-right edge mid (+tw/4, -th/4) -> (gx+1, gy)
-    //   lower-left  edge mid (-tw/4, -th/4) -> (gx,   gy+1)
-    // A point 99% of the way to the edge midpoint stays on the cell; 101%
-    // crosses into that single neighbour.
+    // 1 by 0.5 unit diamonds. Each edge borders one neighbour; its midpoint
+    // relative to the centre, and the neighbour it crosses into, with iso
+    // rows growing toward the viewer:
+    //   upper-right (+tw/4, +th/4) -> (gx,   gy-1)
+    //   upper-left  (-tw/4, +th/4) -> (gx-1, gy)
+    //   lower-right (+tw/4, -th/4) -> (gx+1, gy)
+    //   lower-left  (-tw/4, -th/4) -> (gx,   gy+1)
+    // 99% of the way to the midpoint stays on the cell; 101% crosses.
     let origin = Vec2::new(0.3, -0.2);
-    let size = glam::UVec2::splat(5);
-    let tile_px = glam::UVec2::new(16, 8);
+    let tileset = tiles(UVec2::new(16, 8));
     let ppu = 16.0;
-    let tw = 1.0;
-    let th = 0.5;
-    let proj = acacia_tilemap::TilemapProjection::Isometric;
-    let (gx, gy) = (2, 2);
-    let centre = iso_center(origin, tw, th, gx, gy);
+    let tilemap = layer(grid(UVec2::splat(5)), TilemapProjection::Isometric);
+    let cell = IVec2::new(2, 2);
+    let middle = centre(origin, &tilemap, &tileset, ppu, cell);
     let cases = [
-        (Vec2::new(tw * 0.25, th * 0.25), glam::IVec2::new(2, 1)),
-        (Vec2::new(-tw * 0.25, th * 0.25), glam::IVec2::new(1, 2)),
-        (Vec2::new(tw * 0.25, -th * 0.25), glam::IVec2::new(3, 2)),
-        (Vec2::new(-tw * 0.25, -th * 0.25), glam::IVec2::new(2, 3)),
+        (Vec2::new(0.25, 0.125), IVec2::new(2, 1)),
+        (Vec2::new(-0.25, 0.125), IVec2::new(1, 2)),
+        (Vec2::new(0.25, -0.125), IVec2::new(3, 2)),
+        (Vec2::new(-0.25, -0.125), IVec2::new(2, 3)),
     ];
     for (edge_mid, neighbour) in cases {
-        let just_inside = centre + edge_mid * 0.99;
         assert_eq!(
-            world_to_cell(just_inside, origin, grid(size), tile_px, ppu, proj),
-            Some(glam::IVec2::new(gx, gy)),
-            "99% toward edge mid {edge_mid:?} stays on ({gx},{gy})"
+            world_to_cell(middle + edge_mid * 0.99, origin, &tilemap, &tileset, ppu),
+            Some(cell),
+            "99% toward {edge_mid:?} stays on {cell}"
         );
-        let just_outside = centre + edge_mid * 1.01;
         assert_eq!(
-            world_to_cell(just_outside, origin, grid(size), tile_px, ppu, proj),
+            world_to_cell(middle + edge_mid * 1.01, origin, &tilemap, &tileset, ppu),
             Some(neighbour),
-            "101% toward edge mid {edge_mid:?} crosses into {neighbour:?}"
+            "101% toward {edge_mid:?} crosses into {neighbour}"
         );
     }
 }
 
 #[test]
-fn world_to_cell_isometric_bbox_neighbor_regression_each_diagonal() {
-    // The exact failure the rectangular/AABB code got wrong: a point that
-    // lies inside cell C's diamond but inside a DIFFERENT cell's
-    // axis-aligned bounding box. For each of the four diagonal bbox
-    // neighbours of an interior cell, pick a point that is closer to C's
-    // centre than to the neighbour's (so the correct iso answer is C) yet
-    // sits in the overlap region the AABB test would have mis-assigned.
-    //
-    // tw = th = 1.0 so the diamond is a unit square rotated 45°. The
-    // bbox of cell C (the rendered quad) is [-0.5, 0.5]^2 about C's centre.
-    // A point like (0.3, 0.3) is inside C's bbox but its iso coords are
-    // gx_c = 0.3-0.3 = 0, gy_c = -0.3-0.3 = -0.6 -> rounds to (gx, gy-1):
-    // the bbox neighbour. The point closer in (0.2, 0.2) -> gy_c = -0.4 ->
-    // rounds to C. We assert the boundary resolves to the lattice answer,
-    // not the bbox answer.
+fn world_to_cell_isometric_picks_the_diamond_not_its_bounding_box() {
+    // Unit diamonds: a point inside cell C's bounding box but past its
+    // diamond edge belongs to the diamond neighbour; one closer in stays C.
     let origin = Vec2::new(-2.0, 1.0);
-    let size = glam::UVec2::splat(6);
-    let tile_px = glam::UVec2::splat(10);
-    let ppu = 10.0; // tw = th = 1.0
-    let tw = 1.0;
-    let th = 1.0;
-    let proj = acacia_tilemap::TilemapProjection::Isometric;
+    let tileset = tiles(UVec2::splat(10));
+    let ppu = 10.0;
+    let tilemap = layer(grid(UVec2::splat(6)), TilemapProjection::Isometric);
     let (gx, gy) = (3, 3);
-    let centre = iso_center(origin, tw, th, gx, gy);
-
-    // Four diagonal offsets within C's [-0.5,0.5]^2 bbox. Each is closer to
-    // C than to the diamond-adjacent cell, so the lattice answer is C —
-    // even though the offset shares C's bounding box with a neighbour the
-    // AABB code could have returned.
-    let diagonals = [
-        Vec2::new(0.2, 0.2),   // toward bbox neighbour (gx, gy-1)
-        Vec2::new(-0.2, 0.2),  // toward (gx-1, gy)
-        Vec2::new(0.2, -0.2),  // toward (gx+1, gy)
-        Vec2::new(-0.2, -0.2), // toward (gx, gy+1)
-    ];
-    for d in diagonals {
+    let middle = centre(origin, &tilemap, &tileset, ppu, IVec2::new(gx, gy));
+    for offset in [
+        Vec2::new(0.2, 0.2),
+        Vec2::new(-0.2, 0.2),
+        Vec2::new(0.2, -0.2),
+        Vec2::new(-0.2, -0.2),
+    ] {
         assert_eq!(
-            world_to_cell(centre + d, origin, grid(size), tile_px, ppu, proj),
-            Some(glam::IVec2::new(gx, gy)),
-            "diagonal offset {d:?} inside C's bbox must still resolve to C ({gx},{gy})"
+            world_to_cell(middle + offset, origin, &tilemap, &tileset, ppu),
+            Some(IVec2::new(gx, gy)),
+            "{offset:?} inside C's diamond"
         );
     }
-
-    // And the matching far-diagonal points (just past the diamond edge)
-    // resolve to the diamond neighbour, confirming the boundary is the
-    // diamond, not the bbox.
-    let edge_cases = [
-        (Vec2::new(0.35, 0.35), glam::IVec2::new(gx, gy - 1)),
-        (Vec2::new(-0.35, 0.35), glam::IVec2::new(gx - 1, gy)),
-        (Vec2::new(0.35, -0.35), glam::IVec2::new(gx + 1, gy)),
-        (Vec2::new(-0.35, -0.35), glam::IVec2::new(gx, gy + 1)),
-    ];
-    for (d, expected) in edge_cases {
+    for (offset, expected) in [
+        (Vec2::new(0.35, 0.35), IVec2::new(gx, gy - 1)),
+        (Vec2::new(-0.35, 0.35), IVec2::new(gx - 1, gy)),
+        (Vec2::new(0.35, -0.35), IVec2::new(gx + 1, gy)),
+        (Vec2::new(-0.35, -0.35), IVec2::new(gx, gy + 1)),
+    ] {
         assert_eq!(
-            world_to_cell(centre + d, origin, grid(size), tile_px, ppu, proj),
+            world_to_cell(middle + offset, origin, &tilemap, &tileset, ppu),
             Some(expected),
-            "offset {d:?} past C's diamond edge resolves to diamond neighbour {expected:?}"
+            "{offset:?} past C's diamond edge"
         );
     }
 }
 
 #[test]
-fn world_to_cell_isometric_out_of_bounds_returns_none() {
-    let origin = Vec2::ZERO;
-    let size = glam::UVec2::splat(3);
-    let tile_px = glam::UVec2::splat(16);
-    let ppu = 16.0; // tw = th = 1.0
-    let proj = acacia_tilemap::TilemapProjection::Isometric;
-    // Cell (0,0) centre is at origin. A point far to the left maps to a
-    // negative gx and/or gy -> None, never a wrapped cell.
+fn world_to_cell_hexagonal_picks_the_hexagon_not_its_bounding_box() {
+    // 32 by 32 px pointy hexagons with 16 px sides at 16 ppu: 2 units wide,
+    // rows 1.5 apart, odd rows half a hexagon right. A point in the corner
+    // of cell (0, 0)'s box below its slanted lower right side belongs to
+    // row 1.
+    let origin = Vec2::new(1.0, 2.0);
+    let tileset = tiles(UVec2::splat(32));
+    let ppu = 16.0;
+    let tilemap = layer(grid(UVec2::splat(3)), TilemapProjection::Hexagonal).with_hex_side_length(16);
+    let middle = centre(origin, &tilemap, &tileset, ppu, IVec2::ZERO);
     assert_eq!(
-        world_to_cell(Vec2::new(-5.0, 0.0), origin, grid(size), tile_px, ppu, proj),
-        None
+        world_to_cell(middle + Vec2::new(0.9, -0.4), origin, &tilemap, &tileset, ppu),
+        Some(IVec2::ZERO)
     );
-    // Far up-world (+Y, away from the viewer) -> both gx, gy negative -> None.
     assert_eq!(
-        world_to_cell(Vec2::new(0.0, 10.0), origin, grid(size), tile_px, ppu, proj),
-        None
+        world_to_cell(middle + Vec2::new(0.9, -0.9), origin, &tilemap, &tileset, ppu),
+        Some(IVec2::new(0, 1))
     );
-    // The origin cell still resolves.
+    // Up-screen of row 0 lies outside the bounds.
     assert_eq!(
-        world_to_cell(origin, origin, grid(size), tile_px, ppu, proj),
-        Some(glam::IVec2::new(0, 0))
+        world_to_cell(middle + Vec2::new(0.0, 1.2), origin, &tilemap, &tileset, ppu),
+        None
     );
 }
 
 #[test]
 fn world_to_cell_degenerate_inputs_return_none() {
-    let origin = Vec2::ZERO;
-    let tile_px = glam::UVec2::splat(16);
-    for proj in [
-        acacia_tilemap::TilemapProjection::Orthogonal,
-        acacia_tilemap::TilemapProjection::Isometric,
-    ] {
-        // Empty bounds.
+    for projection in PROJECTIONS {
+        let empty = layer(RectInt::default(), projection);
         assert_eq!(
-            world_to_cell(
-                Vec2::ZERO,
-                origin,
-                acacia_core::RectInt::default(),
-                tile_px,
-                100.0,
-                proj,
-            ),
+            world_to_cell(Vec2::ZERO, Vec2::ZERO, &empty, &tiles(UVec2::splat(16)), 100.0),
             None
         );
-        // Zero tile size.
+        let tilemap = layer(grid(UVec2::splat(4)), projection);
         assert_eq!(
-            world_to_cell(
-                Vec2::ZERO,
-                origin,
-                grid(glam::UVec2::splat(4)),
-                glam::UVec2::ZERO,
-                100.0,
-                proj,
-            ),
+            world_to_cell(Vec2::ZERO, Vec2::ZERO, &tilemap, &tiles(UVec2::ZERO), 100.0),
+            None
+        );
+        assert_eq!(
+            world_to_cell(Vec2::ZERO, Vec2::ZERO, &tilemap, &tiles(UVec2::splat(16)), 0.0),
             None
         );
     }
@@ -266,28 +219,25 @@ fn world_to_cell_resolves_signed_cells_of_bounds_below_cell_zero() {
     // Bounds whose min cell lies below cell (0, 0): every cell maps back to
     // its signed coordinate, and the cells just past either edge are outside.
     let origin = Vec2::new(0.4, -0.3);
-    let bounds = acacia_core::RectInt::new(glam::IVec2::new(-3, -2), glam::IVec2::new(4, 3));
-    let tile_px = glam::UVec2::splat(16);
-    let ppu = 16.0; // tw = th = 1.0
-    let tile = Vec2::ONE;
-    for proj in [
-        acacia_tilemap::TilemapProjection::Orthogonal,
-        acacia_tilemap::TilemapProjection::Isometric,
-    ] {
+    let bounds = RectInt::new(IVec2::new(-3, -2), IVec2::new(4, 3));
+    let tileset = tiles(UVec2::splat(16));
+    let ppu = 16.0;
+    for projection in PROJECTIONS {
+        let tilemap = layer(bounds, projection).with_hex_side_length(8);
         for cell in bounds.cells() {
-            let centre = origin + proj.cell_centre_local(cell, tile);
+            let point = centre(origin, &tilemap, &tileset, ppu, cell);
             assert_eq!(
-                world_to_cell(centre, origin, bounds, tile_px, ppu, proj),
+                world_to_cell(point, origin, &tilemap, &tileset, ppu),
                 Some(cell),
-                "{proj:?} centre of {cell} must map back to {cell}"
+                "{projection:?} centre of {cell}"
             );
         }
-        for outside in [bounds.max() - glam::IVec2::Y, bounds.min() - glam::IVec2::X] {
-            let centre = origin + proj.cell_centre_local(outside, tile);
+        for outside in [bounds.max() - IVec2::Y, bounds.min() - IVec2::X] {
+            let point = centre(origin, &tilemap, &tileset, ppu, outside);
             assert_eq!(
-                world_to_cell(centre, origin, bounds, tile_px, ppu, proj),
+                world_to_cell(point, origin, &tilemap, &tileset, ppu),
                 None,
-                "{proj:?} cell {outside} lies outside {bounds}"
+                "{projection:?} cell {outside} lies outside {bounds}"
             );
         }
     }

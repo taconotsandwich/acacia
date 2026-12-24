@@ -19,7 +19,17 @@
 // rows grow toward the viewer (down-screen), matching the flare/Tiled iso
 // convention.
 //
-// Quad sizing (both projections): each tile id's quad geometry comes from
+// Staggered (`projection_kind == 2`) and hexagonal (`projection_kind == 3`)
+// layers: cells sit in offset rows (stagger axis Y) or columns (stagger axis
+// X), every other line shifted half a cell right or down. `origin` is the
+// first bounds cell's centre as if its line did not shift; rows step
+// `(th + hex_side) / 2` down and columns `tw` right on axis Y, columns step
+// `(tw + hex_side) / 2` right and rows `th` down on axis X. Staggered
+// layers have a zero `hex_side`. Rows draw top to bottom; on axis X each
+// row draws its raised columns before its lowered ones, so the cells nearer
+// the viewer draw over the ones behind them.
+//
+// Quad sizing (every projection): each tile id's quad geometry comes from
 // the `tile_geom` table — `[anchor_off_x, anchor_off_y, world_w, world_h]`.
 // The quad is `world_w x world_h` in world units with its anchor pixel
 // pinned to the cell centre (anchor offsets are measured from the sprite
@@ -61,10 +71,19 @@ struct TilemapInfo {
     tile_uv_count: u32,
     projection_kind: u32,
     grid_width: u32,
+    hex_side: f32,
+    stagger: u32,
 };
 
 const PROJECTION_ORTHOGONAL: u32 = 0u;
 const PROJECTION_ISOMETRIC: u32 = 1u;
+const PROJECTION_STAGGERED: u32 = 2u;
+const PROJECTION_HEXAGONAL: u32 = 3u;
+
+// `TilemapInfo::stagger` bits: columns alternate rather than rows, and the
+// first bounds line shifts.
+const STAGGER_AXIS_X: u32 = 1u;
+const STAGGER_FIRST_SHIFTED: u32 = 2u;
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
 @group(1) @binding(0) var<uniform> info: TilemapInfo;
@@ -138,6 +157,45 @@ fn iso_cell(i: u32, size: vec2<u32>) -> vec2<u32> {
     return size - vec2<u32>(1u) - mirrored;
 }
 
+fn is_staggered() -> bool {
+    return info.projection_kind == PROJECTION_STAGGERED || info.projection_kind == PROJECTION_HEXAGONAL;
+}
+
+// Whether grid line `line` (a row on stagger axis Y, a column on axis X)
+// shifts.
+fn line_shifts(line: u32) -> bool {
+    return ((line & 1u) == 1u) != ((info.stagger & STAGGER_FIRST_SHIFTED) != 0u);
+}
+
+// Visible-range-local cell drawn at `i` on a stagger-axis-X layer: row by
+// row, each row's unshifted columns first, then its shifted ones.
+fn stagger_x_cell(i: u32, size: vec2<u32>) -> vec2<u32> {
+    let row = i / size.x;
+    let k = i % size.x;
+    // Parity of the range's first unshifted local column.
+    let first = select(0u, 1u, line_shifts(info.range_origin.x));
+    let unshifted = (size.x + 1u - first) / 2u;
+    var x: u32;
+    if (k < unshifted) {
+        x = first + 2u * k;
+    } else {
+        x = (1u - first) + 2u * (k - unshifted);
+    }
+    return vec2<u32>(x, row);
+}
+
+// Centre of grid cell `grid` on a staggered or hexagonal layer.
+fn stagger_centre(grid: vec2<u32>) -> vec2<f32> {
+    let size = info.tile_world_size;
+    let g = vec2<f32>(f32(grid.x), f32(grid.y));
+    if ((info.stagger & STAGGER_AXIS_X) != 0u) {
+        let start = info.origin + vec2<f32>(g.x * (size.x + info.hex_side) * 0.5, -g.y * size.y);
+        return start + select(vec2<f32>(0.0), vec2<f32>(0.0, -0.5 * size.y), line_shifts(grid.x));
+    }
+    let start = info.origin + vec2<f32>(g.x * size.x, -g.y * (size.y + info.hex_side) * 0.5);
+    return start + select(vec2<f32>(0.0), vec2<f32>(0.5 * size.x, 0.0), line_shifts(grid.y));
+}
+
 @vertex
 fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     let tile_index = vid / 6u;
@@ -162,6 +220,8 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     var local: vec2<u32>;
     if (info.projection_kind == PROJECTION_ISOMETRIC) {
         local = iso_cell(tile_index, range_size);
+    } else if (is_staggered() && (info.stagger & STAGGER_AXIS_X) != 0u) {
+        local = stagger_x_cell(tile_index, range_size);
     } else {
         local = vec2<u32>(tile_index % range_size.x, tile_index / range_size.x);
     }
@@ -194,6 +254,8 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
         let half = info.tile_world_size * 0.5;
         centre = info.origin
             + vec2<f32>(f32(grid_x - grid_y), -f32(grid_x + grid_y)) * half;
+    } else if (is_staggered()) {
+        centre = stagger_centre(grid);
     } else {
         // Orthogonal: cell centre at `origin + (g + 0.5) * tw`.
         centre = info.origin

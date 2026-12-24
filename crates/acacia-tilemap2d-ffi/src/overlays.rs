@@ -4,7 +4,7 @@ use acacia_core::{Color, Entity};
 use acacia_scripting_core::script_commands::{
     overlay_get_value, overlay_read_value, overlay_record_value, overlay_update_value,
 };
-use acacia_tilemap::TileCell2D;
+use acacia_tilemap::{TileCell2D, Tilemap2D, TilemapProjection, TilemapStaggerAxis, TilemapStaggerIndex};
 
 type TilemapTileWrites = HashMap<(i32, i32), TileCell2D>;
 
@@ -44,4 +44,36 @@ pub fn overlay_read_tilemap_tint_palette<R>(entity: Entity, read: impl FnOnce(&[
     overlay_read_value(entity, "acacia.tilemap.tint_palette", |palette: &Vec<Color>| {
         read(palette)
     })
+}
+
+/// A `Tilemap2D`'s cell layout settings, as the calling script sees them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TilemapLayout {
+    pub projection: TilemapProjection,
+    pub stagger_axis: TilemapStaggerAxis,
+    pub stagger_index: TilemapStaggerIndex,
+    pub hex_side_length: u32,
+}
+
+impl TilemapLayout {
+    /// The settings `tilemap` holds.
+    pub fn of(tilemap: &Tilemap2D) -> Self {
+        Self {
+            projection: tilemap.projection(),
+            stagger_axis: tilemap.stagger_axis(),
+            stagger_index: tilemap.stagger_index(),
+            hex_side_length: tilemap.hex_side_length(),
+        }
+    }
+}
+
+/// Record a script's pending write of the layout settings, the settings it
+/// left alone included.
+pub fn overlay_record_tilemap_layout(entity: Entity, layout: TilemapLayout) {
+    overlay_record_value(entity, "acacia.tilemap.layout", layout);
+}
+
+/// The script's pending layout settings, or `None` when it wrote none.
+pub fn overlay_get_tilemap_layout(entity: Entity) -> Option<TilemapLayout> {
+    overlay_get_value(entity, "acacia.tilemap.layout")
 }

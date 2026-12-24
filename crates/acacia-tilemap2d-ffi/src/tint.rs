@@ -3,12 +3,10 @@
 //! `acacia_tilemap::engine::tilemap2d` and defers during script dispatch,
 //! where the calling script reads its own pending values back.
 
-use acacia_core::{Color, Entity};
-use acacia_ecs::World;
+use acacia_core::Color;
 use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
-use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
+use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_tilemap::engine::tilemap2d::{
     apply_tilemap_2d_color, apply_tilemap_2d_tint_palette, check_tilemap_2d_color, check_tilemap_2d_tint_palette,
@@ -16,23 +14,14 @@ use acacia_tilemap::engine::tilemap2d::{
 use acacia_tilemap::{Tilemap2D, TilemapTintError};
 use glam::IVec2;
 
-use crate::common::observed_tile;
+use crate::common::{observed_tile, read_tilemap, update_tilemap};
 use crate::overlays::{
     overlay_get_tilemap_color, overlay_read_tilemap_tint_palette, overlay_record_tilemap_color,
     overlay_record_tilemap_tile, overlay_record_tilemap_tint_palette,
 };
 
-const MISSING: &str = "entity has no Tilemap2D";
-
 /// Colors a tint palette holds at most: one per `u8` cell tint index.
 const TINT_PALETTE_CAPACITY: usize = u8::MAX as usize + 1;
-
-/// Run `read` on the entity's `Tilemap2D`, reporting a dead entity, a
-/// missing component or no world as the last error.
-fn read_tilemap<T>(entity: FfiEntity, read: impl FnOnce(Entity, &Tilemap2D) -> T) -> Result<T, StatusCode> {
-    let e = Entity::from(entity);
-    read_component_or_report::<Tilemap2D, T>(e, MISSING, |tilemap| read(e, tilemap))
-}
 
 /// The value `check` accepts on the entity's `Tilemap2D`, or the status for
 /// its refusal with the reason as the last error.
@@ -44,35 +33,6 @@ fn checked<V>(
         set_last_error(&error.to_string());
         StatusCode::InvalidArgument
     })
-}
-
-/// Apply `edit` to the entity's `Tilemap2D` now, or queue it during deferred
-/// dispatch after `record` notes the pending value for the script's reads.
-fn update_tilemap(
-    entity: FfiEntity,
-    record: impl FnOnce(Entity),
-    edit: impl FnOnce(&mut Tilemap2D) + Send + Sync + 'static,
-) -> StatusCode {
-    let e = Entity::from(entity);
-    let write = move |world: &mut World| {
-        if world.is_alive(e)
-            && let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(e)
-        {
-            edit(&mut tilemap);
-        }
-    };
-    if is_deferred() {
-        record(e);
-        push_world_command(write);
-        return StatusCode::Ok;
-    }
-    match with_world_mut(write) {
-        Some(()) => StatusCode::Ok,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
 }
 
 /// Draw the tile at a cell with tint palette index `tint`; an empty cell, as

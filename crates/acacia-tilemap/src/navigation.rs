@@ -5,10 +5,10 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, Component, IncludeInactive, With, World};
 use acacia_navigation2d::{NavMeshSource, SourceOutline};
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2};
 
-use crate::tile_geometry::{rectangle_points, shape_origin, shape_points};
-use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
+use crate::tile_geometry::{mask_outlines, shape_points};
+use crate::tile_merge::build_solid_mask;
 use crate::{TileCollision2D, TileNavigationShape2D, Tilemap2D, Tileset2D};
 
 /// What a tilemap's navigation source was built from. A clone leaves it off,
@@ -88,17 +88,16 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
         return source;
     }
     let size = map.cell_bounds().size().as_uvec2();
-    let offset = map.cell_bounds().min().as_vec2();
+    let min = map.cell_bounds().min();
     let tile_size = tileset.tile_size().as_vec2();
-    let world_size = tile_size / ppu;
-    let projection = map.projection();
+    let layout = map.grid(tileset.tile_size(), ppu);
     let mut full_masks = BTreeMap::<u8, Vec<bool>>::new();
     for (index, &cell) in map.tiles().iter().enumerate() {
         let Some(def) = cell.tile_id().and_then(|id| tileset.tiles.get(id as usize)) else {
             continue;
         };
-        let grid = Vec2::new((index % size.x as usize) as f32, (index / size.x as usize) as f32) + offset;
-        let origin = shape_origin(projection, grid, world_size);
+        let origin =
+            layout.corner(min + IVec2::new((index % size.x as usize) as i32, (index / size.x as usize) as i32));
         if let Some(navigation) = &def.navigation {
             match &navigation.shape {
                 TileNavigationShape2D::Full => {
@@ -129,27 +128,12 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
         }
     }
     for (area, mask) in full_masks {
-        for rect in greedy_merge_solids(&mask, size) {
-            source.outlines.push(SourceOutline {
-                points: rectangle_points(
-                    projection,
-                    Vec2::new(rect.x as f32, rect.y as f32) + offset,
-                    Vec2::new(rect.w as f32, rect.h as f32),
-                    world_size,
-                ),
-                area,
-            });
+        for points in mask_outlines(&layout, &mask, size, min) {
+            source.outlines.push(SourceOutline { points, area });
         }
     }
     let solid = build_solid_mask(map.tiles(), tileset, size, UVec2::ZERO, size);
-    for rect in greedy_merge_solids(&solid, size) {
-        source.obstructions.push(rectangle_points(
-            projection,
-            Vec2::new(rect.x as f32, rect.y as f32) + offset,
-            Vec2::new(rect.w as f32, rect.h as f32),
-            world_size,
-        ));
-    }
+    source.obstructions.extend(mask_outlines(&layout, &solid, size, min));
     source
 }
 

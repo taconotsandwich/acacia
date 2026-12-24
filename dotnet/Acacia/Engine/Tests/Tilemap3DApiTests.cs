@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Reflection;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Tilemap;
 using Acacia.Engine.Tilemap3D;
 using Xunit;
 using TilemapComponent = Acacia.Engine.Tilemap3D.Tilemap3D;
@@ -68,6 +69,10 @@ public class Tilemap3DApiTests
                 (nameof(TilemapComponent.CellSize), typeof(Vector3)),
                 (nameof(TilemapComponent.TileAnchor), typeof(Vector3)),
                 (nameof(TilemapComponent.CastsShadows), typeof(bool)),
+                (nameof(TilemapComponent.CellLayout), typeof(TilemapCellLayout)),
+                (nameof(TilemapComponent.StaggerAxis), typeof(TilemapStaggerAxis)),
+                (nameof(TilemapComponent.StaggerIndex), typeof(TilemapStaggerIndex)),
+                (nameof(TilemapComponent.HexSideLength), typeof(float)),
             }
         )
         {
@@ -113,5 +118,22 @@ public class Tilemap3DApiTests
             tilemap.Raycast(Vector3.Zero, new Vector3(float.NaN), 1f, out _)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.Raycast(Vector3.Zero, Vector3.UnitX, -1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.CellLayout = (TilemapCellLayout)2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.StaggerAxis = (TilemapStaggerAxis)2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.StaggerIndex = (TilemapStaggerIndex)2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.HexSideLength = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.HexSideLength = float.NaN);
+        Assert.Throws<ArgumentNullException>(() => tilemap.Neighbors(cell, null!));
+    }
+
+    [Fact]
+    public void LayoutCodesMatchTheNativeExports()
+    {
+        Assert.Equal((byte)0, (byte)TilemapCellLayout.Square);
+        Assert.Equal((byte)1, (byte)TilemapCellLayout.Hexagonal);
+        Assert.Equal(
+            new[] { typeof(Vector3Int), typeof(List<Vector3Int>) },
+            ParameterTypes(nameof(TilemapComponent.Neighbors))
+        );
     }
 }

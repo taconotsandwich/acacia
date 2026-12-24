@@ -1,5 +1,5 @@
-# Tilemap2D component FFI: cell reads/writes, cell bounds, collision queries,
-# tile-property lookups, grid<->world coordinate conversion and tinting, plus the
+# Tilemap2D component FFI: cell reads/writes, cell bounds, the cell layout, collision queries,
+# tile-property lookups, grid<->world and grid<->local conversion and tinting, plus the
 # TileData2D codec over generational u64 handles. All tile ids cross the boundary as i32
 # with -1 meaning "empty cell"; a cell's flips cross beside the id as u8 flip bits
 # (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index as a u8.
@@ -43,7 +43,70 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_projection", type = "*mut u8" },
 ]
-doc = "Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric."
+doc = "Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric, 2 = Staggered, 3 = Hexagonal. During deferred dispatch the calling script's own pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap2d_set_projection"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "projection", type = "u8" },
+]
+doc = "Set the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric, 2 = Staggered, 3 = Hexagonal; any other code fails with InvalidArgument. The colliders and the drawn cells follow. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_get_stagger_axis"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_stagger_axis", type = "*mut u8" },
+]
+doc = "Read the axis a staggered or hexagonal Tilemap2D shifts every other line along: 0 = X, 1 = Y. During deferred dispatch the calling script's own pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap2d_set_stagger_axis"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "stagger_axis", type = "u8" },
+]
+doc = "Set the axis a staggered or hexagonal Tilemap2D shifts every other line along: 0 = X, 1 = Y; any other code fails with InvalidArgument. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_get_stagger_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_stagger_index", type = "*mut u8" },
+]
+doc = "Read which lines a staggered or hexagonal Tilemap2D shifts: 0 = Odd, 1 = Even. During deferred dispatch the calling script's own pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap2d_set_stagger_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "stagger_index", type = "u8" },
+]
+doc = "Set which lines a staggered or hexagonal Tilemap2D shifts: 0 = Odd, 1 = Even; any other code fails with InvalidArgument. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_get_hex_side_length"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_hex_side_length", type = "*mut u32" },
+]
+doc = "Read the length in tileset pixels of a hexagonal Tilemap2D's flat side along the stagger axis. During deferred dispatch the calling script's own pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap2d_set_hex_side_length"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "hex_side_length", type = "u32" },
+]
+doc = "Set the length in tileset pixels of a hexagonal Tilemap2D's flat side along the stagger axis; a length past the tile's extent on that axis counts as that extent. Defers during script dispatch."
 
 [[functions]]
 name = "acacia_tilemap2d_get_tile"
@@ -226,7 +289,7 @@ params = [
     { name = "out_x", type = "*mut i32" },
     { name = "out_y", type = "*mut i32" },
 ]
-doc = "Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped."
+doc = "Convert a world position to the containing cell using the tilemap's global transform, projection, stagger, and tile size. Pure math: out-of-range cells are returned, not clamped."
 
 [[functions]]
 name = "acacia_tilemap2d_tile_to_world"
@@ -237,7 +300,42 @@ params = [
     { name = "cell_y", type = "i32" },
     { name = "out_world_position", type = "*mut Vec2" },
 ]
-doc = "Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted."
+doc = "Convert a cell to its world-space centre using the tilemap's global transform, projection, stagger, and tile size. Pure math: out-of-range cells are accepted."
+
+[[functions]]
+name = "acacia_tilemap2d_local_to_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "local_position", type = "Vec2" },
+    { name = "out_x", type = "*mut i32" },
+    { name = "out_y", type = "*mut i32" },
+]
+doc = "Convert a finite position in the tilemap's local space to the containing cell using the tilemap's projection, stagger, and tile size. Pure math: out-of-range cells are returned, not clamped."
+
+[[functions]]
+name = "acacia_tilemap2d_tile_to_local"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "cell_x", type = "i32" },
+    { name = "cell_y", type = "i32" },
+    { name = "out_local_position", type = "*mut Vec2" },
+]
+doc = "Convert a cell to its centre in the tilemap's local space using the tilemap's projection, stagger, and tile size. Pure math: out-of-range cells are accepted."
+
+[[functions]]
+name = "acacia_tilemap2d_neighbors"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "cell_x", type = "i32" },
+    { name = "cell_y", type = "i32" },
+    { name = "out_cells", type = "*mut i32" },
+    { name = "capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Read the cells around a cell as x, y pairs: four or six edge neighbours, then any corner neighbours, at most 8. out_count always receives the count; the cells are copied only when capacity cells fit them all. Pure math: cells outside the bounds are listed."
 
 [[functions]]
 name = "acacia_tilemap2d_tile_data_new"

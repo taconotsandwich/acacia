@@ -11,9 +11,10 @@ use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_node::NodeComponentRegistry;
 use acacia_tilemap::tilemap3d::{
-    CellOrientation, TileCell3D, TileData3D, Tilemap3D, Tilemap3DHydrationState, TilemapPlugin3D,
+    CellOrientation, TileCell3D, TileData3D, Tilemap3D, Tilemap3DHydrationState, TilemapCellLayout, TilemapPlugin3D,
     register_tilemap_3d_descriptor,
 };
+use acacia_tilemap::{TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::{IVec3, Vec3};
 
 fn catalog(id: AssetId, bytes: &[u8]) -> String {
@@ -70,7 +71,8 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     let value = component_value(&format!(
         "[node]\nname = \"Level\"\n\n\
          [node.components.Tilemap3D]\n\
-         TileData = \"{data_id}\"\nCellSizeY = 0.5\nCastsShadows = false\n"
+         TileData = \"{data_id}\"\nCellSizeY = 0.5\nCastsShadows = false\n\
+         CellLayout = \"Hexagonal\"\nStaggerAxis = \"X\"\nHexSideLength = 0.25\n"
     ));
     let entity = app.world.spawn();
     (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
@@ -82,6 +84,10 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
         assert_eq!(tilemap.cell_size(), Vec3::new(1.0, 0.5, 1.0));
         assert_eq!(tilemap.tile_anchor(), Tilemap3D::new().tile_anchor());
         assert!(!tilemap.casts_shadows());
+        assert_eq!(tilemap.cell_layout(), TilemapCellLayout::Hexagonal);
+        assert_eq!(tilemap.stagger_axis(), TilemapStaggerAxis::X);
+        assert_eq!(tilemap.stagger_index(), TilemapStaggerIndex::Odd);
+        assert_eq!(tilemap.hex_side_length(), 0.25);
     }
 
     let handle = app
@@ -137,6 +143,32 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     assert_eq!(copy.cell_size(), tilemap.cell_size());
     assert_eq!(copy.tile_anchor(), tilemap.tile_anchor());
     assert_eq!(copy.casts_shadows(), tilemap.casts_shadows());
+    assert_eq!(copy.cell_layout(), tilemap.cell_layout());
+    assert_eq!(copy.stagger_axis(), tilemap.stagger_axis());
+    assert_eq!(copy.stagger_index(), tilemap.stagger_index());
+    assert_eq!(copy.hex_side_length(), tilemap.hex_side_length());
     let default = (descriptor.default_fn.as_ref().unwrap())().unwrap();
-    assert!(matches!(default, acacia_binary::Value::Table(ref table) if table.len() == 9));
+    assert!(matches!(default, acacia_binary::Value::Table(ref table) if table.len() == 13));
+}
+
+#[test]
+fn node_file_tilemap3d_refuses_unknown_layouts_and_negative_hex_sides() {
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_3d_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Tilemap3D").unwrap();
+    let mut app = App::new();
+    for (body, field) in [
+        ("CellLayout = \"Triangular\"\n", "CellLayout"),
+        ("StaggerAxis = \"Z\"\n", "StaggerAxis"),
+        ("StaggerIndex = \"Third\"\n", "StaggerIndex"),
+        ("HexSideLength = -1.0\n", "HexSideLength"),
+    ] {
+        let value = component_value(&format!(
+            "[node]\nname = \"Level\"\n\n[node.components.Tilemap3D]\n{body}"
+        ));
+        let entity = app.world.spawn();
+        let error = (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap_err();
+        assert!(error.to_string().contains(field), "{field}: {error}");
+        assert!(app.world.get_component::<Tilemap3D>(entity).is_none(), "{field}");
+    }
 }

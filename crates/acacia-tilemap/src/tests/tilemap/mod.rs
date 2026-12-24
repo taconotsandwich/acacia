@@ -275,47 +275,60 @@ fn selecting_an_animation_frame_replaces_the_handle_and_clears_the_cells() {
     assert!(m.tiles().is_empty());
 }
 
-#[test]
-fn iso_local_to_grid_inverts_iso_grid_to_local() {
-    let tws = Vec2::new(1.0, 0.5);
-    for g in [
-        Vec2::new(0.0, 0.0),
-        Vec2::new(3.5, -1.25),
-        Vec2::new(-2.0, 7.0),
-        Vec2::new(0.5, 0.5),
-    ] {
-        let back = iso_local_to_grid(iso_grid_to_local(g, tws), tws);
-        assert!(
-            (back - g).abs().max_element() < 1e-5,
-            "round trip for {g:?} gave {back:?}"
-        );
-    }
+/// A tileset of `tile_size`-pixel tiles, read for its tile size alone.
+fn tiles_of(tile_size: glam::UVec2) -> Tileset2D {
+    crate::engine::tilemap2d::new_tileset_2d(Handle::new(AssetId::new()), tile_size, Vec::new())
+}
+
+/// A tilemap with `projection` and the stagger settings.
+fn laid_out(
+    projection: TilemapProjection,
+    axis: TilemapStaggerAxis,
+    index: TilemapStaggerIndex,
+    hex_side_length: u32,
+) -> Tilemap2D {
+    tilemap(rect(0, 0, 1, 1))
+        .with_projection(projection)
+        .with_stagger_axis(axis)
+        .with_stagger_index(index)
+        .with_hex_side_length(hex_side_length)
 }
 
 #[test]
-fn cell_centre_round_trips_through_cell_from_local() {
-    let tws = Vec2::new(0.16, 0.08);
-    for projection in [TilemapProjection::Orthogonal, TilemapProjection::Isometric] {
-        for cell in [
-            IVec2::new(0, 0),
-            IVec2::new(7, 3),
-            IVec2::new(-4, 9),
-            IVec2::new(-1, -1),
-            IVec2::new(255, 255),
-        ] {
-            let centre = projection.cell_centre_local(cell, tws);
-            let back = projection.cell_from_local(centre, tws);
-            assert_eq!(back, cell, "{projection:?} round trip for {cell:?}");
+fn tile_to_local_round_trips_through_local_to_tile_on_every_projection() {
+    let tileset = tiles_of(glam::UVec2::new(16, 8));
+    for projection in [
+        TilemapProjection::Orthogonal,
+        TilemapProjection::Isometric,
+        TilemapProjection::Staggered,
+        TilemapProjection::Hexagonal,
+    ] {
+        for axis in [TilemapStaggerAxis::X, TilemapStaggerAxis::Y] {
+            for index in [TilemapStaggerIndex::Odd, TilemapStaggerIndex::Even] {
+                let m = laid_out(projection, axis, index, 4);
+                for cell in [
+                    IVec2::new(0, 0),
+                    IVec2::new(7, 3),
+                    IVec2::new(-4, 9),
+                    IVec2::new(-1, -1),
+                    IVec2::new(255, 255),
+                ] {
+                    let centre = m.tile_to_local(cell, &tileset, 100.0);
+                    let back = m.local_to_tile(centre, &tileset, 100.0);
+                    assert_eq!(back, cell, "{projection:?} {axis:?} {index:?} round trip for {cell:?}");
+                }
+            }
         }
     }
 }
 
 #[test]
 fn orthogonal_cell_centre_offsets_from_min_corner_origin() {
-    let tws = Vec2::new(1.0, 0.5);
-    let c = TilemapProjection::Orthogonal.cell_centre_local(IVec2::new(0, 0), tws);
+    let tileset = tiles_of(glam::UVec2::new(2, 1));
+    let m = tilemap(rect(0, 0, 1, 1));
+    let c = m.tile_to_local(IVec2::new(0, 0), &tileset, 2.0);
     assert!((c - Vec2::new(0.5, 0.25)).abs().max_element() < 1e-6);
-    let c = TilemapProjection::Orthogonal.cell_centre_local(IVec2::new(2, 1), tws);
+    let c = m.tile_to_local(IVec2::new(2, 1), &tileset, 2.0);
     assert!((c - Vec2::new(2.5, 0.75)).abs().max_element() < 1e-6);
 }
 
@@ -323,7 +336,8 @@ fn orthogonal_cell_centre_offsets_from_min_corner_origin() {
 fn isometric_cell_centre_matches_renderer_formula() {
     // Mirrors the frame_prep/shader cases: tile_world_size (1, 0.5),
     // centre = ((gx-gy)*0.5, -(gx+gy)*0.25).
-    let tws = Vec2::new(1.0, 0.5);
+    let tileset = tiles_of(glam::UVec2::new(2, 1));
+    let m = tilemap(rect(0, 0, 1, 1)).with_projection(TilemapProjection::Isometric);
     let cases = [
         (IVec2::new(0, 0), Vec2::new(0.0, 0.0)),
         (IVec2::new(1, 0), Vec2::new(0.5, -0.25)),
@@ -331,7 +345,7 @@ fn isometric_cell_centre_matches_renderer_formula() {
         (IVec2::new(2, 1), Vec2::new(0.5, -0.75)),
     ];
     for (cell, expected) in cases {
-        let c = TilemapProjection::Isometric.cell_centre_local(cell, tws);
+        let c = m.tile_to_local(cell, &tileset, 2.0);
         assert!(
             (c - expected).abs().max_element() < 1e-6,
             "iso centre for {cell:?} = {c:?}, expected {expected:?}"
@@ -340,37 +354,100 @@ fn isometric_cell_centre_matches_renderer_formula() {
 }
 
 #[test]
-fn orthogonal_cells_own_their_min_edges() {
-    let tws = Vec2::new(1.0, 1.0);
-    // A point exactly on cell (1, 1)'s min corner belongs to (1, 1).
-    assert_eq!(
-        TilemapProjection::Orthogonal.cell_from_local(Vec2::new(1.0, 1.0), tws),
-        IVec2::new(1, 1)
+fn hexagonal_cell_centres_read_the_hex_side_in_tileset_pixels() {
+    // 32x48 px pointy hexagons with a 16 px side at 16 px per unit: rows
+    // step (48 + 16) / 2 = 32 px down, odd rows shift 16 px right.
+    let tileset = tiles_of(glam::UVec2::new(32, 48));
+    let m = laid_out(
+        TilemapProjection::Hexagonal,
+        TilemapStaggerAxis::Y,
+        TilemapStaggerIndex::Odd,
+        16,
     );
+    let c = m.tile_to_local(IVec2::new(1, 1), &tileset, 16.0);
+    assert!((c - Vec2::new(3.0, -2.0)).abs().max_element() < 1e-6, "{c:?}");
+}
+
+#[test]
+fn orthogonal_cells_own_their_min_edges() {
+    let tileset = tiles_of(glam::UVec2::ONE);
+    let m = tilemap(rect(0, 0, 1, 1));
+    // A point exactly on cell (1, 1)'s min corner belongs to (1, 1).
+    assert_eq!(m.local_to_tile(Vec2::new(1.0, 1.0), &tileset, 1.0), IVec2::new(1, 1));
     // Just below it belongs to (0, 0).
     assert_eq!(
-        TilemapProjection::Orthogonal.cell_from_local(Vec2::new(0.999, 0.999), tws),
+        m.local_to_tile(Vec2::new(0.999, 0.999), &tileset, 1.0),
         IVec2::new(0, 0)
     );
     // Negative side: (-0.001, -0.001) is inside cell (-1, -1).
     assert_eq!(
-        TilemapProjection::Orthogonal.cell_from_local(Vec2::new(-0.001, -0.001), tws),
+        m.local_to_tile(Vec2::new(-0.001, -0.001), &tileset, 1.0),
         IVec2::new(-1, -1)
     );
 }
 
 #[test]
 fn isometric_cell_from_local_picks_the_containing_diamond() {
+    let tileset = tiles_of(glam::UVec2::new(2, 1));
+    let m = tilemap(rect(0, 0, 1, 1)).with_projection(TilemapProjection::Isometric);
     let tws = Vec2::new(1.0, 0.5);
     // Slightly inside cell (1, 0)'s diamond, off-centre toward (0, 0).
-    let near_edge = iso_grid_to_local(Vec2::new(0.6, 0.0), tws);
-    assert_eq!(
-        TilemapProjection::Isometric.cell_from_local(near_edge, tws),
-        IVec2::new(1, 0)
+    let near_edge = crate::iso_grid_to_local(Vec2::new(0.6, 0.0), tws);
+    assert_eq!(m.local_to_tile(near_edge, &tileset, 2.0), IVec2::new(1, 0));
+    let near_origin = crate::iso_grid_to_local(Vec2::new(0.4, 0.0), tws);
+    assert_eq!(m.local_to_tile(near_origin, &tileset, 2.0), IVec2::new(0, 0));
+}
+
+#[test]
+fn neighbors_count_four_sides_and_four_corners_or_six_hexagon_sides() {
+    let cell = IVec2::new(2, 3);
+    for (projection, count) in [
+        (TilemapProjection::Orthogonal, 8),
+        (TilemapProjection::Isometric, 8),
+        (TilemapProjection::Staggered, 8),
+        (TilemapProjection::Hexagonal, 6),
+    ] {
+        let m = tilemap(rect(0, 0, 1, 1)).with_projection(projection);
+        let around: Vec<IVec2> = m.neighbors(cell).collect();
+        assert_eq!(around.len(), count, "{projection:?}");
+        assert!(!around.contains(&cell), "{projection:?}");
+    }
+    let hex = laid_out(
+        TilemapProjection::Hexagonal,
+        TilemapStaggerAxis::X,
+        TilemapStaggerIndex::Even,
+        0,
     );
-    let near_origin = iso_grid_to_local(Vec2::new(0.4, 0.0), tws);
+    // Column 2 shifts down on an even-indexed map, so its right-hand
+    // neighbours are rows 3 and 4 of column 3.
     assert_eq!(
-        TilemapProjection::Isometric.cell_from_local(near_origin, tws),
-        IVec2::new(0, 0)
+        hex.neighbors(cell).collect::<Vec<_>>(),
+        [(3, 3), (2, 2), (1, 3), (1, 4), (2, 4), (3, 4)].map(IVec2::from)
     );
+}
+
+#[test]
+fn stagger_settings_default_to_tiled_and_bump_the_revision_when_they_change() {
+    let mut m = tilemap(rect(0, 0, 1, 1));
+    assert_eq!(m.stagger_axis(), TilemapStaggerAxis::Y);
+    assert_eq!(m.stagger_index(), TilemapStaggerIndex::Odd);
+    assert_eq!(m.hex_side_length(), 0);
+
+    let revision = m.content_revision();
+    m.set_stagger_axis(TilemapStaggerAxis::Y);
+    m.set_stagger_index(TilemapStaggerIndex::Odd);
+    m.set_hex_side_length(0);
+    assert_eq!(m.content_revision(), revision, "unchanged settings keep the revision");
+
+    m.set_stagger_axis(TilemapStaggerAxis::X);
+    assert_ne!(m.content_revision(), revision);
+    let revision = m.content_revision();
+    m.set_stagger_index(TilemapStaggerIndex::Even);
+    assert_ne!(m.content_revision(), revision);
+    let revision = m.content_revision();
+    m.set_hex_side_length(12);
+    assert_ne!(m.content_revision(), revision);
+    assert_eq!(m.stagger_axis(), TilemapStaggerAxis::X);
+    assert_eq!(m.stagger_index(), TilemapStaggerIndex::Even);
+    assert_eq!(m.hex_side_length(), 12);
 }

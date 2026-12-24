@@ -172,6 +172,78 @@ params = [
 doc = "Set whether the tiles cast shadows; nonzero is true. Defers during script dispatch."
 
 [[functions]]
+name = "acacia_tilemap3d_get_cell_layout"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_cell_layout", type = "*mut u8" },
+]
+doc = "Read how the cells sit in the horizontal plane: 0 = Square, 1 = Hexagonal."
+
+[[functions]]
+name = "acacia_tilemap3d_set_cell_layout"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "cell_layout", type = "u8" },
+]
+doc = "Set how the cells sit in the horizontal plane: 0 = Square, 1 = Hexagonal; other values fail with InvalidArgument. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap3d_get_stagger_axis"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_stagger_axis", type = "*mut u8" },
+]
+doc = "Read the axis whose lines alternate on the hexagonal layout: 0 = X, 1 = Y, which names the Z axis."
+
+[[functions]]
+name = "acacia_tilemap3d_set_stagger_axis"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "stagger_axis", type = "u8" },
+]
+doc = "Set the axis whose lines alternate on the hexagonal layout: 0 = X, 1 = Y, which names the Z axis; other values fail with InvalidArgument. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap3d_get_stagger_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_stagger_index", type = "*mut u8" },
+]
+doc = "Read which lines of the hexagonal layout shift: 0 = Odd, 1 = Even."
+
+[[functions]]
+name = "acacia_tilemap3d_set_stagger_index"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "stagger_index", type = "u8" },
+]
+doc = "Set which lines of the hexagonal layout shift: 0 = Odd, 1 = Even; other values fail with InvalidArgument. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap3d_get_hex_side_length"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_hex_side_length", type = "*mut f32" },
+]
+doc = "Read the length in local units of a hexagon's flat side along the stagger axis."
+
+[[functions]]
+name = "acacia_tilemap3d_set_hex_side_length"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "hex_side_length", type = "f32" },
+]
+doc = "Set the length of a hexagon's flat side; it must be finite and not below zero. Defers during script dispatch."
+
+[[functions]]
 name = "acacia_tilemap3d_cell_has_collision"
 returns = "StatusCode"
 params = [
@@ -255,7 +327,7 @@ params = [
     { name = "world_position", type = "Vec3" },
     { name = "out_cell", type = "*mut i32", web_fixed_elements = 3 },
 ]
-doc = "Convert a finite world position to the containing cell, three i32s, through the tilemap's global transform and cell size. Pure math: cells outside the bounds are returned."
+doc = "Convert a finite world position to the containing cell, three i32s, through the tilemap's global transform, cell size and cell layout. Pure math: cells outside the bounds are returned."
 
 [[functions]]
 name = "acacia_tilemap3d_tile_to_world"
@@ -267,7 +339,7 @@ params = [
     { name = "z", type = "i32" },
     { name = "out_world_position", type = "*mut Vec3" },
 ]
-doc = "Convert a cell to its world-space centre through the tilemap's global transform and cell size. Pure math: cells outside the bounds are accepted."
+doc = "Convert a cell to its world-space centre through the tilemap's global transform, cell size and cell layout. Pure math: cells outside the bounds are accepted."
 
 [[functions]]
 name = "acacia_tilemap3d_local_to_tile"
@@ -290,6 +362,20 @@ params = [
     { name = "out_local_position", type = "*mut Vec3" },
 ]
 doc = "Convert a cell to its centre in the tilemap's local space."
+
+[[functions]]
+name = "acacia_tilemap3d_neighbors"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "z", type = "i32" },
+    { name = "out_cells", type = "*mut i32" },
+    { name = "capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Read the cells around a cell as x, y, z triples: the ones sharing a face, then the ones sharing only an edge, at most 10. out_count always receives the count; the cells are copied only when capacity cells fit them all. Pure math: cells outside the bounds are listed."
 
 [[functions]]
 name = "acacia_tilemap3d_raycast"

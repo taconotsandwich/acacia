@@ -33,10 +33,11 @@ use acacia_render2d::{SpriteAtlasTextures, TextureAtlas, camera2d::PixelsPerUnit
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
+use crate::grid::{GridKind, GridLayout, TilemapStaggerAxis};
 use crate::sort::encode_tilemap_sort_key;
-use crate::tilemap::{Tilemap2D, TilemapProjection};
+use crate::tilemap::Tilemap2D;
 use crate::tileset::Tileset2D;
-use crate::visible_range::{TileRange, visible_tile_range, visible_tile_range_iso};
+use crate::visible_range::{TileRange, visible_tile_range, visible_tile_range_iso, visible_tile_range_staggered};
 
 /// GPU uniform layout for one tilemap draw call.
 ///
@@ -61,17 +62,32 @@ pub struct TilemapInfo {
     /// `tileset.tiles.len()` so the shader can range-check `tile_id` before
     /// indexing; tiles >= this value render as empty.
     pub tile_uv_count: u32,
-    /// TilemapProjection mode: `0 = Orthogonal`, `1 = Isometric`. Matches
-    /// [`TilemapProjection`] (cast via `as u32`). The shader branches on this to
-    /// pick the draw order and the world-placement formula.
+    /// TilemapProjection mode: `0 = Orthogonal`, `1 = Isometric`,
+    /// `2 = Staggered`, `3 = Hexagonal`. Matches
+    /// [`TilemapProjection`](crate::TilemapProjection) (cast via `as u32`).
+    /// The shader branches on this to pick the draw order and the
+    /// world-placement formula.
     pub projection_kind: u32,
     /// Row stride of the resident cell grid: the width of the tilemap's
     /// bounds.
     pub grid_width: u32,
-    padding: [u32; 3],
+    /// A hexagon's flat side along the stagger axis in world units; zero
+    /// for every other projection.
+    pub hex_side: f32,
+    /// The stagger of a staggered or hexagonal layer: bit
+    /// [`Self::STAGGER_AXIS_X`] when columns alternate, bit
+    /// [`Self::STAGGER_FIRST_SHIFTED`] when the bounds' first line shifts.
+    /// Zero for the other projections.
+    pub stagger: u32,
+    padding: u32,
 }
 
 impl TilemapInfo {
+    /// [`Self::stagger`] bit: columns alternate rather than rows.
+    pub const STAGGER_AXIS_X: u32 = 1;
+    /// [`Self::stagger`] bit: the first row or column of the bounds shifts.
+    pub const STAGGER_FIRST_SHIFTED: u32 = 2;
+
     /// The local cells this draw covers.
     pub fn range(&self) -> TileRange {
         TileRange {
@@ -125,6 +141,8 @@ pub struct TilemapInfoKey {
     pub tile_uv_count: u32,
     pub projection_kind: u32,
     pub grid_width: u32,
+    pub hex_side: u32,
+    pub stagger: u32,
 }
 
 impl TilemapInfoKey {
@@ -139,6 +157,8 @@ impl TilemapInfoKey {
             tile_uv_count: info.tile_uv_count,
             projection_kind: info.projection_kind,
             grid_width: info.grid_width,
+            hex_side: info.hex_side.to_bits(),
+            stagger: info.stagger,
         }
     }
 }
@@ -174,9 +194,10 @@ pub struct CollectedTilemap {
     pub sort_key: u128,
     /// The draw's uniform. Its `range_origin + range_size` rectangle is the
     /// visible cells: the shader draws each of them, row-major for
-    /// orthogonal layers and back-to-front for isometric ones (lower
-    /// `grid_x + grid_y` first, then lower `grid_y`), and collapses empty
-    /// cells to degenerate triangles.
+    /// orthogonal layers and back-to-front for the others (isometric: lower
+    /// `grid_x + grid_y` first, then lower `grid_y`; staggered and hexagonal:
+    /// row by row, a column-staggered row's raised columns before its
+    /// lowered ones), and collapses empty cells to degenerate triangles.
     pub info: TilemapInfo,
     /// Per-tile UV table, indexed by tile id. Each entry is
     /// `[u_min, v_min, u_max, v_max]` in normalized atlas coordinates
@@ -305,16 +326,12 @@ pub fn prepare_tilemap(
 }
 
 fn prepare_tilemap_in_viewport(preparation: TilemapPreparation<'_>, viewport: Rect) -> Option<CollectedTilemap> {
-    let ppu = preparation.pixels_per_unit.abs().max(f32::EPSILON);
-    let tile_world_size = Vec2::new(
-        preparation.tileset.tile_size().x as f32 / ppu,
-        preparation.tileset.tile_size().y as f32 / ppu,
-    );
-    let tile_geom: Arc<[[f32; 4]]> = build_tile_geom_table(preparation.tileset, tile_world_size).into();
+    let layout = render_layout(preparation.tilemap, preparation.tileset, preparation.pixels_per_unit);
+    let tile_geom: Arc<[[f32; 4]]> = build_tile_geom_table(preparation.tileset, layout.size()).into();
     let range = tilemap_visible_range(
         preparation.tilemap,
         preparation.world_origin,
-        tile_world_size,
+        &layout,
         viewport,
         tile_geom.as_ref(),
     );
@@ -350,22 +367,23 @@ fn prepare_tilemap_with_prepared_tables(
     if tilemap.is_empty() {
         return None;
     }
-    let ppu = pixels_per_unit.abs().max(f32::EPSILON);
-    let tile_world_size = Vec2::new(tileset.tile_size().x as f32 / ppu, tileset.tile_size().y as f32 / ppu);
+    let layout = render_layout(tilemap, tileset, pixels_per_unit);
     if range.is_empty() {
         return None;
     }
 
     let info = TilemapInfo {
-        origin: cell_bounds_origin(tilemap, world_origin, tile_world_size).into(),
-        tile_world_size: tile_world_size.into(),
+        origin: cell_bounds_origin(tilemap, world_origin, &layout).into(),
+        tile_world_size: layout.size().into(),
         range_origin: [range.min_x, range.min_y],
         range_size: [range.width(), range.height()],
         atlas_size_px: [atlas.width().max(1) as f32, atlas.height().max(1) as f32],
         tile_uv_count: tileset.tiles.len() as u32,
         projection_kind: tilemap.projection() as u32,
         grid_width: tilemap.cell_bounds().size().x as u32,
-        padding: [0; 3],
+        hex_side: layout.side(),
+        stagger: stagger_bits(tilemap, &layout),
+        padding: 0,
     };
     let upload_keys = TilemapUploadKeys::from_info(
         &info,
@@ -470,18 +488,18 @@ fn max_tile_overhang(tile_geom: &[[f32; 4]], tile_world_size: Vec2) -> Vec2 {
 fn tilemap_visible_range(
     tilemap: &Tilemap2D,
     world_origin: Vec2,
-    tile_world_size: Vec2,
+    layout: &GridLayout,
     viewport: Rect,
     tile_geom: &[[f32; 4]],
 ) -> TileRange {
-    let overhang = max_tile_overhang(tile_geom, tile_world_size);
-    tilemap_visible_range_with_overhang(tilemap, world_origin, tile_world_size, viewport, overhang)
+    let overhang = max_tile_overhang(tile_geom, layout.size());
+    tilemap_visible_range_with_overhang(tilemap, world_origin, layout, viewport, overhang)
 }
 
 fn tilemap_visible_range_with_overhang(
     tilemap: &Tilemap2D,
     world_origin: Vec2,
-    tile_world_size: Vec2,
+    layout: &GridLayout,
     viewport: Rect,
     overhang: Vec2,
 ) -> TileRange {
@@ -490,23 +508,53 @@ fn tilemap_visible_range_with_overhang(
     // viewport by the tileset's worst-case overhang before deriving the
     // tile range the draw covers.
     let cull_viewport = Rect::from_min_max(viewport.min() - overhang, viewport.max() + overhang);
-    let origin = cell_bounds_origin(tilemap, world_origin, tile_world_size);
+    let origin = cell_bounds_origin(tilemap, world_origin, layout);
     let grid_size = tilemap.cell_bounds().size().as_uvec2();
-    match tilemap.projection() {
-        TilemapProjection::Orthogonal => visible_tile_range(origin, tile_world_size, grid_size, cull_viewport),
-        TilemapProjection::Isometric => visible_tile_range_iso(origin, tile_world_size, grid_size, cull_viewport),
+    let tile_world_size = layout.size();
+    match layout.kind() {
+        GridKind::Square => visible_tile_range(origin, tile_world_size, grid_size, cull_viewport),
+        GridKind::Isometric => visible_tile_range_iso(origin, tile_world_size, grid_size, cull_viewport),
+        GridKind::Staggered(stagger) | GridKind::Hexagonal(stagger) => {
+            let reach = tile_world_size * 0.5 + layout.shift(stagger).abs();
+            visible_tile_range_staggered(origin, layout.pitch(stagger), reach, grid_size, cull_viewport)
+        }
     }
 }
 
-/// World position of local cell index `(0, 0)`: the min cell of the
-/// tilemap's bounds. The render path indexes the dense cells from that
-/// min cell, so it shifts the transform origin by the min cell's offset
-/// from cell `(0, 0)`.
-fn cell_bounds_origin(tilemap: &Tilemap2D, world_origin: Vec2, tile_world_size: Vec2) -> Vec2 {
+/// The layout the renderer draws `tilemap` with: `tileset`'s tiles at
+/// `pixels_per_unit`, kept positive.
+fn render_layout(tilemap: &Tilemap2D, tileset: &Tileset2D, pixels_per_unit: f32) -> GridLayout {
+    tilemap.grid(tileset.tile_size(), pixels_per_unit.abs().max(f32::EPSILON))
+}
+
+/// World position the shader places local cell index `(0, 0)` from, the
+/// min cell of the tilemap's bounds: its centre on the isometric grid, its
+/// min corner on the square one, and on staggered and hexagonal layers the
+/// centre it would have if its line did not shift. The render path indexes
+/// the dense cells from that min cell, so it shifts the transform origin by
+/// the min cell's offset from cell `(0, 0)`.
+fn cell_bounds_origin(tilemap: &Tilemap2D, world_origin: Vec2, layout: &GridLayout) -> Vec2 {
+    let min = tilemap.cell_bounds().min();
     world_origin
-        + tilemap
-            .projection()
-            .cell_offset_local(tilemap.cell_bounds().min(), tile_world_size)
+        + match layout.stagger() {
+            Some(stagger) => layout.line_start(stagger, min).0,
+            None => layout.offset(min),
+        }
+}
+
+/// [`TilemapInfo::stagger`] for `tilemap` drawn on `layout`.
+fn stagger_bits(tilemap: &Tilemap2D, layout: &GridLayout) -> u32 {
+    let Some(stagger) = layout.stagger() else {
+        return 0;
+    };
+    let mut bits = 0;
+    if stagger.axis == TilemapStaggerAxis::X {
+        bits |= TilemapInfo::STAGGER_AXIS_X;
+    }
+    if stagger.shifts(stagger.line(tilemap.cell_bounds().min())) {
+        bits |= TilemapInfo::STAGGER_FIRST_SHIFTED;
+    }
+    bits
 }
 
 mod animation;

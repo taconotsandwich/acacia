@@ -30,9 +30,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
         let Some(transform) = context.world.get_component::<WorldTransform2D>(entity) else {
             return;
         };
-        let Some(tile_size) =
-            resolve_world_view_asset(context.world, tilemap.tileset()).map(|tileset| tileset.tile_size())
-        else {
+        let Some(tileset) = resolve_world_view_asset(context.world, tilemap.tileset()) else {
             return;
         };
         // Tilemaps honour only their transform position (rotation/scale
@@ -44,7 +42,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
             world_pt,
             transform.position(),
             tilemap,
-            tile_size,
+            &tileset,
             ppu.0.abs().max(f32::EPSILON),
         ) {
             keep_world_view_hit(

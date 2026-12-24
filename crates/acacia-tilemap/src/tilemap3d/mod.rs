@@ -5,6 +5,7 @@
 //! - [`TileCell3D`], [`Chunk3D`] and [`TileData3D`]: cells kept in
 //!   16x16x16 chunks, only where a cell was set, with bounds that grow
 //! - [`Tilemap3D`]: the component, with cell, local and world coordinates
+//!   on a square or hexagonal [`TilemapCellLayout`]
 //! - [`CellHit`]: the first occupied cell along a ray, from
 //!   [`Tilemap3D::raycast`] or [`TileData3D::raycast`]
 //! - [`Tileset3D`] and the [`TileData3D`] asset, their loaders, the node
@@ -57,7 +58,7 @@ pub use render::{Tilemap3DRenderCache, build_tilemap_3d_batches_system};
 #[cfg(feature = "render-3d")]
 pub use render_plugin::{BUILD_TILEMAP3D_BATCHES_SET, TilemapRenderPlugin3D};
 pub use tile_data::{TileData3DDecodeError, TileData3DLoader};
-pub use tilemap::{Tilemap3D, Tilemap3DSettingError};
+pub use tilemap::{Tilemap3D, Tilemap3DSettingError, TilemapCellLayout};
 pub use tileset::{
     StoredTileBox3D, StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileBox3D,
     TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tileset3D, loaded_tileset,

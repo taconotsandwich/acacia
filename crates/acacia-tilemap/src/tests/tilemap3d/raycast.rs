@@ -1,7 +1,8 @@
 use glam::{IVec3, Quat, Vec3};
 use proptest::prelude::*;
 
-use crate::tilemap3d::{CellHit, CellOrientation, TileCell3D, TileData3D, Tilemap3D};
+use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
+use crate::tilemap3d::{CellHit, CellOrientation, TileCell3D, TileData3D, Tilemap3D, TilemapCellLayout};
 
 fn tile(id: u32) -> TileCell3D {
     TileCell3D::new(id, CellOrientation::IDENTITY)
@@ -206,5 +207,224 @@ proptest! {
             }
             other => prop_assert!(false, "walk and scan disagree: {other:?}"),
         }
+    }
+}
+
+/// A hexagonal tilemap of 2 by 1 by 2 cells with a side of 1 holding
+/// `cells`.
+fn hexagonal(axis: TilemapStaggerAxis, index: TilemapStaggerIndex, cells: &[(IVec3, u32)]) -> Tilemap3D {
+    let mut tilemap = Tilemap3D::new();
+    tilemap.set_cell_size(Vec3::new(2.0, 1.0, 2.0)).unwrap();
+    tilemap.set_cell_layout(TilemapCellLayout::Hexagonal);
+    tilemap.set_stagger_axis(axis);
+    tilemap.set_stagger_index(index);
+    tilemap.set_hex_side_length(1.0).unwrap();
+    for &(cell, id) in cells {
+        tilemap.set_tile(cell, tile(id)).unwrap();
+    }
+    tilemap
+}
+
+#[test]
+fn hexagonal_ray_crosses_prism_faces_to_the_first_tile() {
+    let tilemap = hexagonal(
+        TilemapStaggerAxis::Y,
+        TilemapStaggerIndex::Odd,
+        &[(IVec3::new(2, 0, 0), 1), (IVec3::new(0, 0, 1), 2)],
+    );
+    let identity = acacia_ecs::Transform3D::identity().to_world();
+    // Along row 0 from cell (0, 0, 0)'s centre: cell (2, 0, 0)'s flat side
+    // is 3 away, entered from cell (1, 0, 0).
+    let centre = tilemap.tile_to_local(IVec3::ZERO);
+    assert_eq!(
+        tilemap.raycast_world(centre, Vec3::X, 100.0, &identity),
+        hit(IVec3::new(2, 0, 0), IVec3::NEG_X, 3.0, 1)
+    );
+    assert_eq!(tilemap.raycast_world(centre, Vec3::X, 2.9, &identity), None);
+    // From above, outside the bounds: through the top of cell (0, 0, 1).
+    assert_eq!(
+        tilemap.raycast_world(Vec3::new(2.0, 10.0, 2.5), Vec3::NEG_Y, 100.0, &identity),
+        hit(IVec3::new(0, 0, 1), IVec3::Y, 9.0, 2)
+    );
+    // Along a slanted side: from row 0 up-right into row 1, the normal
+    // steps back to the cell the ray came from.
+    let found = tilemap
+        .raycast_world(centre, Vec3::new(0.5, 0.0, 1.5), 100.0, &identity)
+        .expect("the ray reaches row 1");
+    assert_eq!((found.cell, found.normal), (IVec3::new(0, 0, 1), IVec3::new(0, 0, -1)));
+    // A ray that starts inside a tile hits it at once, through no face.
+    let inside = tilemap.tile_to_local(IVec3::new(2, 0, 0));
+    assert_eq!(
+        tilemap.raycast_world(inside, Vec3::Y, 100.0, &identity),
+        hit(IVec3::new(2, 0, 0), IVec3::ZERO, 0.0, 1)
+    );
+    assert_eq!(tilemap.raycast_world(centre, Vec3::ZERO, 100.0, &identity), None);
+    assert_eq!(tilemap.raycast_world(centre, Vec3::NEG_X, 100.0, &identity), None);
+}
+
+/// The faces of `cell`'s prism, built from the cell's outline: each an
+/// outward unit normal and a point on the face.
+fn prism_planes(tilemap: &Tilemap3D, cell: IVec3) -> Vec<(Vec3, Vec3)> {
+    let size = tilemap.cell_size();
+    let centre = tilemap.tile_to_local(cell);
+    let ring: Vec<Vec3> = tilemap
+        .hexagons()
+        .unwrap()
+        .outline(glam::IVec2::new(cell.x, cell.z))
+        .into_iter()
+        .map(|corner| Vec3::new(corner.x + size.x * 0.5, centre.y, size.z * 0.5 - corner.y))
+        .collect();
+    let mut planes: Vec<(Vec3, Vec3)> = ring
+        .iter()
+        .zip(ring.iter().cycle().skip(1))
+        .map(|(&a, &b)| {
+            let edge = b - a;
+            let normal = Vec3::new(edge.z, 0.0, -edge.x).normalize();
+            let outward = if normal.dot(centre - a) > 0.0 { -normal } else { normal };
+            (outward, a)
+        })
+        .collect();
+    planes.push((Vec3::Y, centre + Vec3::Y * size.y * 0.5));
+    planes.push((Vec3::NEG_Y, centre - Vec3::Y * size.y * 0.5));
+    planes
+}
+
+/// Every occupied cell whose prism the ray enters within `reach`, with the
+/// distance it enters at, testing every cell: the walk must agree with the
+/// nearest.
+fn prism_entries(
+    tilemap: &Tilemap3D,
+    cells: &[(IVec3, u32)],
+    origin: Vec3,
+    direction: Vec3,
+    reach: f32,
+) -> Vec<(f32, IVec3)> {
+    let direction = direction.normalize();
+    cells
+        .iter()
+        .filter_map(|&(cell, _)| {
+            let (mut enter, mut leave) = (0.0_f32, f32::INFINITY);
+            for (normal, point) in prism_planes(tilemap, cell) {
+                let height = normal.dot(origin - point);
+                let speed = normal.dot(direction);
+                if speed == 0.0 {
+                    if height > 0.0 {
+                        return None;
+                    }
+                    continue;
+                }
+                let at = -height / speed;
+                if speed > 0.0 {
+                    leave = leave.min(at);
+                } else {
+                    enter = enter.max(at);
+                }
+            }
+            (enter <= leave && enter <= reach).then_some((enter, cell))
+        })
+        .collect()
+}
+
+/// Hold the walk to a scan of every prism: the same nearest distance and an
+/// occupied cell; when one cell is nearest, that cell, and a normal naming
+/// the cell whose prism holds the point the ray entered at.
+fn walk_matches_the_scan(
+    tilemap: &Tilemap3D,
+    cells: &[(IVec3, u32)],
+    origin: Vec3,
+    direction: Vec3,
+    reach: f32,
+) -> Result<(), TestCaseError> {
+    let identity = acacia_ecs::Transform3D::identity().to_world();
+    let walked = tilemap.raycast_world(origin, direction, reach, &identity);
+    let mut entries = prism_entries(tilemap, cells, origin, direction, reach);
+    entries.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let tolerance = |distance: f32| 1e-3 * (1.0 + distance);
+    match (walked, entries.first()) {
+        (None, None) => {}
+        (Some(found), Some(&(distance, nearest))) => {
+            prop_assert!(
+                (found.distance - distance).abs() < tolerance(distance),
+                "{found:?} vs {distance}"
+            );
+            prop_assert!(!tilemap.get_tile(found.cell).is_empty());
+            let alone = entries
+                .iter()
+                .find(|&&(_, cell)| cell != nearest)
+                .is_none_or(|&(next, _)| next - distance > tolerance(distance));
+            if alone {
+                prop_assert_eq!(found.cell, nearest, "{:?} is not the nearest cell", found);
+            }
+            if found.distance > 0.0 {
+                let from = found.cell + found.normal;
+                prop_assert!(tilemap.neighbors(found.cell).any(|cell| cell == from));
+                let entry = origin + direction.normalize() * found.distance;
+                let holds = prism_planes(tilemap, from)
+                    .into_iter()
+                    .all(|(normal, point)| normal.dot(entry - point) <= tolerance(distance));
+                prop_assert!(holds, "{found:?}: the ray entered at {entry}, outside {from}");
+            }
+        }
+        other => prop_assert!(false, "walk and scan disagree: {other:?}"),
+    }
+    Ok(())
+}
+
+proptest! {
+    #[test]
+    fn hexagonal_ray_matches_a_scan_of_every_prism(
+        cells in prop::collection::vec(((-8..8, -3..3, -8..8), 0..4_u32), 1..16),
+        origin in (-30.0..30.0_f32, -10.0..10.0_f32, -30.0..30.0_f32),
+        direction in (-1.0..1.0_f32, -1.0..1.0_f32, -1.0..1.0_f32),
+        size in (0.5..2.0_f32, 0.5..2.0_f32, 0.5..2.0_f32),
+        side in 0.0..2.5_f32,
+        axis_x: bool,
+        even: bool,
+        reach in 0.0..120.0_f32,
+    ) {
+        let direction = Vec3::from(direction);
+        prop_assume!(direction.length() > 0.1 && direction.abs().min_element() > 1e-3);
+        let cells: Vec<(IVec3, u32)> = cells
+            .into_iter()
+            .map(|((x, y, z), id)| (IVec3::new(x, y, z), id))
+            .collect();
+        let axis = if axis_x { TilemapStaggerAxis::X } else { TilemapStaggerAxis::Y };
+        let index = if even { TilemapStaggerIndex::Even } else { TilemapStaggerIndex::Odd };
+        let mut tilemap = hexagonal(axis, index, &cells);
+        tilemap.set_cell_size(Vec3::from(size)).unwrap();
+        tilemap.set_hex_side_length(side).unwrap();
+        walk_matches_the_scan(&tilemap, &cells, Vec3::from(origin), direction, reach)?;
+    }
+
+    #[test]
+    fn hexagonal_ray_finds_the_nearest_prism_in_a_crowded_map(
+        filled in prop::collection::vec(any::<bool>(), 75),
+        origin in (-4.0..14.0_f32, -2.0..7.0_f32, -4.0..14.0_f32),
+        direction in (-1.0..1.0_f32, -1.0..1.0_f32, -1.0..1.0_f32),
+        size in (0.5..2.0_f32, 0.5..2.0_f32, 0.5..2.0_f32),
+        share in 0.5..2.0_f32,
+        axis_x: bool,
+        even: bool,
+        reach in 0.0..60.0_f32,
+    ) {
+        let direction = Vec3::from(direction);
+        prop_assume!(direction.length() > 0.1 && direction.abs().min_element() > 1e-3);
+        // About half the cells of a 5 by 3 by 5 map hold a tile.
+        let cells: Vec<(IVec3, u32)> = (0..75)
+            .filter(|&index| filled[index as usize])
+            .map(|index| (IVec3::new(index % 5, index / 5 % 3, index / 15), 1))
+            .collect();
+        prop_assume!(!cells.is_empty());
+        let axis = if axis_x { TilemapStaggerAxis::X } else { TilemapStaggerAxis::Y };
+        let index = if even { TilemapStaggerIndex::Even } else { TilemapStaggerIndex::Odd };
+        let mut tilemap = hexagonal(axis, index, &cells);
+        let size = Vec3::from(size);
+        tilemap.set_cell_size(size).unwrap();
+        // A side at or past the cell's size along the stagger axis, two
+        // cases in three, lays the cells out as bricks: the slanted sides
+        // flatten into one plane.
+        let along = if axis_x { size.x } else { size.z };
+        tilemap.set_hex_side_length(share * along).unwrap();
+        walk_matches_the_scan(&tilemap, &cells, Vec3::from(origin), direction, reach)?;
     }
 }

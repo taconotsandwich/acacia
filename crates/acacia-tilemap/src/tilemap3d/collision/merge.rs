@@ -1,8 +1,9 @@
 //! One chunk's triangles, for collision and navigation: every box tile's 12
-//! triangles under its cell placement and every mesh tile's triangles. A box
-//! that fills its cell drops the face it shares with a neighbour that fills
-//! its own cell too. Corners that meet weld into one vertex, so the chunk is
-//! one connected trimesh.
+//! triangles under its cell placement and every mesh tile's triangles. On
+//! the square layout a box that fills its cell drops the face it shares with
+//! a neighbour that fills its own cell too; no box fills a hexagonal prism.
+//! Corners that meet weld into one vertex, so the chunk is one connected
+//! trimesh.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -16,7 +17,7 @@ use glam::{Affine3A, IVec3, Vec3};
 
 use crate::tilemap3d::cells::{Chunk3D, chunk_cell};
 use crate::tilemap3d::meshes::{mesh_handle, transformed_box};
-use crate::tilemap3d::tilemap::Tilemap3D;
+use crate::tilemap3d::tilemap::{Tilemap3D, TilemapCellLayout};
 use crate::tilemap3d::tileset::{TileCollision3D, TileDef3D, Tileset3D};
 
 /// The six box faces as (outward normal, corners). Bit 0 of a corner index
@@ -160,6 +161,7 @@ pub(in crate::tilemap3d) fn build_chunk(
     select: impl Fn(&TileDef3D) -> Option<&TileCollision3D>,
 ) -> Result<ChunkMesh, Pending> {
     let cell_size = tilemap.cell_size();
+    let square = tilemap.cell_layout() == TilemapCellLayout::Square;
     let tolerance = 1e-4 * cell_size.abs().max_element();
     let scaled = Affine3A::from_scale(scale);
     let mut shapes: HashMap<u32, TileShape> = HashMap::new();
@@ -183,7 +185,8 @@ pub(in crate::tilemap3d) fn build_chunk(
             TileShape::Box(min, max) => {
                 let (min, max) = transformed_box(*min, *max, placement);
                 let cell_min = cell.as_vec3() * cell_size;
-                let fills_cell = (min - cell_min).abs().max_element() <= tolerance
+                let fills_cell = square
+                    && (min - cell_min).abs().max_element() <= tolerance
                     && (max - cell_min - cell_size).abs().max_element() <= tolerance;
                 boxes.push(PlacedBox {
                     cell,

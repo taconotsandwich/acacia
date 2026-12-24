@@ -1,12 +1,12 @@
 //! Cell, tilemap-local and world coordinates, and raycasts through the
 //! cells. These read the committed component during deferred dispatch.
 
-use acacia_ffi_abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use glam::IVec3;
 
-use crate::common::{HitOutputs, ffi_vec3, finite, global_transform, with_tilemap};
+use crate::common::{HitOutputs, ffi_vec3, finite, global_transform, with_tilemap, write_cells};
 
 /// Convert a world position to the cell that holds it, under the tilemap's
 /// global transform and cell size. Pure math: cells outside the bounds are
@@ -168,6 +168,43 @@ pub extern "C" fn acacia_tilemap3d_raycast(
                 max_distance,
                 &transform,
             ))
+        })
+    })
+}
+
+/// Read the cells around `(x, y, z)` as `x, y, z` triples, in the order
+/// `Tilemap3D::neighbors` gives: the ones sharing a face, then the ones
+/// sharing only an edge, at most 10. `out_count` always receives the count;
+/// the cells are copied into `out_cells` only when `capacity` cells fit them
+/// all. Pure math: cells outside the bounds are listed.
+///
+/// # Safety
+///
+/// `out_cells` must point to `capacity * 3` writable `i32`s; it may be null
+/// only when `capacity` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_tilemap3d_neighbors(
+    entity: FfiEntity,
+    x: i32,
+    y: i32,
+    z: i32,
+    out_cells: *mut i32,
+    capacity: i32,
+    out_count: Out<'_, i32>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
+        }
+        // SAFETY: C# passes `out_cells` as `capacity` writable `x, y, z` triples
+        // of `i32`, or null with a zero capacity.
+        let out_cells = match unsafe { out_slice(out_cells.cast::<[i32; 3]>(), capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_cells", err),
+        };
+        with_tilemap(entity, |_, _, tilemap| {
+            write_cells(tilemap.neighbors(IVec3::new(x, y, z)), out_cells, out_count)
         })
     })
 }

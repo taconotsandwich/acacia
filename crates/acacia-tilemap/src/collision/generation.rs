@@ -44,14 +44,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
     };
 
     let generated = generate_colliders(&tilemap, &tileset, ppu, &chunks);
-    let next_state = TilemapColliderState::new(
-        tilemap.content_revision(),
-        tilemap.tileset().id(),
-        tileset,
-        tilemap.cell_bounds(),
-        tilemap.projection(),
-        ppu,
-    );
+    let next_state = TilemapColliderState::new(&tilemap, tileset, ppu);
     drop(existing);
     drop(tilemap);
 

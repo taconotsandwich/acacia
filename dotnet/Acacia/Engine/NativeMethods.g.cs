@@ -44249,7 +44249,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric.</summary>
+    /// <summary>Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric, 2 = Staggered, 3 = Hexagonal. During deferred dispatch the calling script's own pending write is visible.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_projection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap2d_get_projection_native(Entity entity, IntPtr out_projection);
@@ -44268,6 +44268,174 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_projection", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Set the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric, 2 = Staggered, 3 = Hexagonal; any other code fails with InvalidArgument. The colliders and the drawn cells follow. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_projection")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_projection_native(Entity entity, byte projection);
+
+    internal static StatusCode acacia_tilemap2d_set_projection(Entity entity, byte projection)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_projection_native(entity, projection);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_projection_native(entity, projection);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_projection", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the axis a staggered or hexagonal Tilemap2D shifts every other line along: 0 = X, 1 = Y. During deferred dispatch the calling script's own pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_stagger_axis")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_get_stagger_axis_native(Entity entity, IntPtr out_stagger_axis);
+
+    internal static StatusCode acacia_tilemap2d_get_stagger_axis(Entity entity, IntPtr out_stagger_axis)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_get_stagger_axis_native(entity, out_stagger_axis);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_get_stagger_axis_native(entity, out_stagger_axis);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_stagger_axis", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Set the axis a staggered or hexagonal Tilemap2D shifts every other line along: 0 = X, 1 = Y; any other code fails with InvalidArgument. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_stagger_axis")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_stagger_axis_native(Entity entity, byte stagger_axis);
+
+    internal static StatusCode acacia_tilemap2d_set_stagger_axis(Entity entity, byte stagger_axis)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_stagger_axis_native(entity, stagger_axis);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_stagger_axis_native(entity, stagger_axis);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_stagger_axis", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read which lines a staggered or hexagonal Tilemap2D shifts: 0 = Odd, 1 = Even. During deferred dispatch the calling script's own pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_stagger_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_get_stagger_index_native(Entity entity, IntPtr out_stagger_index);
+
+    internal static StatusCode acacia_tilemap2d_get_stagger_index(Entity entity, IntPtr out_stagger_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_get_stagger_index_native(entity, out_stagger_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_get_stagger_index_native(entity, out_stagger_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_stagger_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Set which lines a staggered or hexagonal Tilemap2D shifts: 0 = Odd, 1 = Even; any other code fails with InvalidArgument. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_stagger_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_stagger_index_native(Entity entity, byte stagger_index);
+
+    internal static StatusCode acacia_tilemap2d_set_stagger_index(Entity entity, byte stagger_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_stagger_index_native(entity, stagger_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_stagger_index_native(entity, stagger_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_stagger_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the length in tileset pixels of a hexagonal Tilemap2D's flat side along the stagger axis. During deferred dispatch the calling script's own pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_hex_side_length")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_get_hex_side_length_native(Entity entity, IntPtr out_hex_side_length);
+
+    internal static StatusCode acacia_tilemap2d_get_hex_side_length(Entity entity, IntPtr out_hex_side_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_get_hex_side_length_native(entity, out_hex_side_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_get_hex_side_length_native(entity, out_hex_side_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_hex_side_length", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Set the length in tileset pixels of a hexagonal Tilemap2D's flat side along the stagger axis; a length past the tile's extent on that axis counts as that extent. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_hex_side_length")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_hex_side_length_native(Entity entity, uint hex_side_length);
+
+    internal static StatusCode acacia_tilemap2d_set_hex_side_length(Entity entity, uint hex_side_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_hex_side_length_native(entity, hex_side_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_hex_side_length_native(entity, hex_side_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_hex_side_length", __ffiStart);
         }
     }
 
@@ -44633,7 +44801,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped.</summary>
+    /// <summary>Convert a world position to the containing cell using the tilemap's global transform, projection, stagger, and tile size. Pure math: out-of-range cells are returned, not clamped.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_world_to_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap2d_world_to_tile_native(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y);
@@ -44657,7 +44825,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted.</summary>
+    /// <summary>Convert a cell to its world-space centre using the tilemap's global transform, projection, stagger, and tile size. Pure math: out-of-range cells are accepted.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap2d_tile_to_world_native(Entity entity, int cell_x, int cell_y, IntPtr out_world_position);
@@ -44676,6 +44844,78 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_to_world", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Convert a finite position in the tilemap's local space to the containing cell using the tilemap's projection, stagger, and tile size. Pure math: out-of-range cells are returned, not clamped.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_local_to_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_local_to_tile_native(Entity entity, Vec2 local_position, IntPtr out_x, IntPtr out_y);
+
+    internal static StatusCode acacia_tilemap2d_local_to_tile(Entity entity, Vec2 local_position, IntPtr out_x, IntPtr out_y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_local_to_tile_native(entity, local_position, out_x, out_y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_local_to_tile_native(entity, local_position, out_x, out_y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_local_to_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Convert a cell to its centre in the tilemap's local space using the tilemap's projection, stagger, and tile size. Pure math: out-of-range cells are accepted.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_to_local")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_tile_to_local_native(Entity entity, int cell_x, int cell_y, IntPtr out_local_position);
+
+    internal static StatusCode acacia_tilemap2d_tile_to_local(Entity entity, int cell_x, int cell_y, IntPtr out_local_position)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_tile_to_local_native(entity, cell_x, cell_y, out_local_position);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_tile_to_local_native(entity, cell_x, cell_y, out_local_position);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_to_local", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the cells around a cell as x, y pairs: four or six edge neighbours, then any corner neighbours, at most 8. out_count always receives the count; the cells are copied only when capacity cells fit them all. Pure math: cells outside the bounds are listed.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_neighbors")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_neighbors_native(Entity entity, int cell_x, int cell_y, IntPtr out_cells, int capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_tilemap2d_neighbors(Entity entity, int cell_x, int cell_y, IntPtr out_cells, int capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_neighbors_native(entity, cell_x, cell_y, out_cells, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_neighbors_native(entity, cell_x, cell_y, out_cells, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_neighbors", __ffiStart);
         }
     }
 
@@ -45282,6 +45522,198 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read how the cells sit in the horizontal plane: 0 = Square, 1 = Hexagonal.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_cell_layout")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_cell_layout_native(Entity entity, IntPtr out_cell_layout);
+
+    internal static StatusCode acacia_tilemap3d_get_cell_layout(Entity entity, IntPtr out_cell_layout)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_cell_layout_native(entity, out_cell_layout);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_cell_layout_native(entity, out_cell_layout);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_cell_layout", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set how the cells sit in the horizontal plane: 0 = Square, 1 = Hexagonal; other values fail with InvalidArgument. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_cell_layout")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_cell_layout_native(Entity entity, byte cell_layout);
+
+    internal static StatusCode acacia_tilemap3d_set_cell_layout(Entity entity, byte cell_layout)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_cell_layout_native(entity, cell_layout);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_cell_layout_native(entity, cell_layout);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_cell_layout", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the axis whose lines alternate on the hexagonal layout: 0 = X, 1 = Y, which names the Z axis.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_stagger_axis")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_stagger_axis_native(Entity entity, IntPtr out_stagger_axis);
+
+    internal static StatusCode acacia_tilemap3d_get_stagger_axis(Entity entity, IntPtr out_stagger_axis)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_stagger_axis_native(entity, out_stagger_axis);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_stagger_axis_native(entity, out_stagger_axis);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_stagger_axis", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set the axis whose lines alternate on the hexagonal layout: 0 = X, 1 = Y, which names the Z axis; other values fail with InvalidArgument. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_stagger_axis")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_stagger_axis_native(Entity entity, byte stagger_axis);
+
+    internal static StatusCode acacia_tilemap3d_set_stagger_axis(Entity entity, byte stagger_axis)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_stagger_axis_native(entity, stagger_axis);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_stagger_axis_native(entity, stagger_axis);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_stagger_axis", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read which lines of the hexagonal layout shift: 0 = Odd, 1 = Even.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_stagger_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_stagger_index_native(Entity entity, IntPtr out_stagger_index);
+
+    internal static StatusCode acacia_tilemap3d_get_stagger_index(Entity entity, IntPtr out_stagger_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_stagger_index_native(entity, out_stagger_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_stagger_index_native(entity, out_stagger_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_stagger_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set which lines of the hexagonal layout shift: 0 = Odd, 1 = Even; other values fail with InvalidArgument. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_stagger_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_stagger_index_native(Entity entity, byte stagger_index);
+
+    internal static StatusCode acacia_tilemap3d_set_stagger_index(Entity entity, byte stagger_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_stagger_index_native(entity, stagger_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_stagger_index_native(entity, stagger_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_stagger_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the length in local units of a hexagon's flat side along the stagger axis.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_hex_side_length")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_hex_side_length_native(Entity entity, IntPtr out_hex_side_length);
+
+    internal static StatusCode acacia_tilemap3d_get_hex_side_length(Entity entity, IntPtr out_hex_side_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_hex_side_length_native(entity, out_hex_side_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_hex_side_length_native(entity, out_hex_side_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_hex_side_length", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set the length of a hexagon's flat side; it must be finite and not below zero. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_hex_side_length")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_hex_side_length_native(Entity entity, float hex_side_length);
+
+    internal static StatusCode acacia_tilemap3d_set_hex_side_length(Entity entity, float hex_side_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_hex_side_length_native(entity, hex_side_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_hex_side_length_native(entity, hex_side_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_hex_side_length", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
     /// <summary>Whether the cell holds a tile whose tileset definition carries a collision shape. Sees the calling script's pending writes during deferred dispatch.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_cell_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -45426,7 +45858,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    /// <summary>Convert a finite world position to the containing cell, three i32s, through the tilemap's global transform and cell size. Pure math: cells outside the bounds are returned.</summary>
+    /// <summary>Convert a finite world position to the containing cell, three i32s, through the tilemap's global transform, cell size and cell layout. Pure math: cells outside the bounds are returned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_world_to_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap3d_world_to_tile_native(Entity entity, Vec3 world_position, IntPtr out_cell);
@@ -45450,7 +45882,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    /// <summary>Convert a cell to its world-space centre through the tilemap's global transform and cell size. Pure math: cells outside the bounds are accepted.</summary>
+    /// <summary>Convert a cell to its world-space centre through the tilemap's global transform, cell size and cell layout. Pure math: cells outside the bounds are accepted.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap3d_tile_to_world_native(Entity entity, int x, int y, int z, IntPtr out_world_position);
@@ -45517,6 +45949,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_tile_to_local", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cells around a cell as x, y, z triples: the ones sharing a face, then the ones sharing only an edge, at most 10. out_count always receives the count; the cells are copied only when capacity cells fit them all. Pure math: cells outside the bounds are listed.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_neighbors")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_neighbors_native(Entity entity, int x, int y, int z, IntPtr out_cells, int capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_tilemap3d_neighbors(Entity entity, int x, int y, int z, IntPtr out_cells, int capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_neighbors_native(entity, x, y, z, out_cells, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_neighbors_native(entity, x, y, z, out_cells, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_neighbors", __ffiStart);
         }
     }
 

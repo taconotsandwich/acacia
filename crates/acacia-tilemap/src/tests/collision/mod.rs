@@ -8,6 +8,8 @@ use glam::{IVec2, UVec2, Vec2};
 use crate::{TileCell2D, tileset::Tileset2D};
 use acacia_physics2d::Rigidbody2D;
 
+mod stagger;
+
 // ---- 10x10 all-solid → exactly one box ---------------------------------
 
 #[test]

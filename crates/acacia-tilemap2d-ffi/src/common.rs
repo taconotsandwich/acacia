@@ -1,4 +1,4 @@
-use acacia_core::RectInt;
+use acacia_core::{Entity, RectInt};
 use std::sync::Arc;
 
 use crate::overlays::overlay_get_tilemap_tile;
@@ -6,17 +6,56 @@ use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
 pub(super) use acacia_scripting_core::ffi::access::{read_world as with_world, with_component_or_report};
-use acacia_scripting_core::script_commands::is_deferred;
+use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_tilemap::{TileCell2D, Tilemap2D, TilemapBoundsError2D, Tileset2D};
 use glam::IVec2;
+
+const MISSING: &str = "entity has no Tilemap2D";
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,
     f: impl FnOnce(&World, acacia_core::Entity, &Tilemap2D) -> StatusCode,
 ) -> StatusCode {
-    with_component_or_report::<Tilemap2D>(entity, "entity has no Tilemap2D", f)
+    with_component_or_report::<Tilemap2D>(entity, MISSING, f)
+}
+
+/// Run `read` on the entity's `Tilemap2D`, reporting a dead entity, a
+/// missing component or no world as the last error.
+pub(super) fn read_tilemap<T>(entity: FfiEntity, read: impl FnOnce(Entity, &Tilemap2D) -> T) -> Result<T, StatusCode> {
+    let e = Entity::from(entity);
+    read_component_or_report::<Tilemap2D, T>(e, MISSING, |tilemap| read(e, tilemap))
+}
+
+/// Apply `edit` to the entity's `Tilemap2D` now, or queue it during deferred
+/// dispatch after `record` notes the pending value for the script's reads.
+pub(super) fn update_tilemap(
+    entity: FfiEntity,
+    record: impl FnOnce(Entity),
+    edit: impl FnOnce(&mut Tilemap2D) + Send + Sync + 'static,
+) -> StatusCode {
+    let e = Entity::from(entity);
+    let write = move |world: &mut World| {
+        if world.is_alive(e)
+            && let Some(mut tilemap) = world.get_component_mut::<Tilemap2D>(e)
+        {
+            edit(&mut tilemap);
+        }
+    };
+    if is_deferred() {
+        record(e);
+        push_world_command(write);
+        return StatusCode::Ok;
+    }
+    match with_world_mut(write) {
+        Some(()) => StatusCode::Ok,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
 pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap2D) -> Result<Arc<Tileset2D>, StatusCode> {

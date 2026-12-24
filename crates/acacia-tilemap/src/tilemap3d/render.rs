@@ -26,6 +26,7 @@ use super::cells::{Chunk3D, chunk_cell};
 use super::meshes::{mesh_handle, transformed_box};
 use super::tilemap::Tilemap3D;
 use super::tileset::{Tileset3D, loaded_tileset};
+use crate::grid::GridLayout;
 
 /// What every chunk of a tilemap was built from.
 #[derive(Clone)]
@@ -34,6 +35,8 @@ struct Placement {
     world_from_local: Affine3A,
     cell_size: Vec3,
     tile_anchor: Vec3,
+    /// The hexagons of a hexagonal layout, `None` on the square one.
+    hexagons: Option<GridLayout>,
     casts_shadows: bool,
 }
 
@@ -43,6 +46,7 @@ impl Placement {
             && self.world_from_local == other.world_from_local
             && self.cell_size == other.cell_size
             && self.tile_anchor == other.tile_anchor
+            && self.hexagons == other.hexagons
             && self.casts_shadows == other.casts_shadows
     }
 }
@@ -158,6 +162,7 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
         ),
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),
+        hexagons: tilemap.hexagons(),
         casts_shadows: tilemap.casts_shadows(),
     };
     let rebuild_all = !state.placement.as_ref().is_some_and(|built| built.same_as(&placement));
