@@ -34,7 +34,7 @@ Package: none. Zone: runtime.
 | `vulkan::pipeline_cache`, `pipeline_feedback` | The on-disk Vulkan pipeline cache; creation-feedback rows for `ACACIA_PIPELINE_PROFILE` |
 | `vulkan::barriers` | Lowers an `AccessPlan` to barrier batches over tracked buffer ranges and image subresource layouts; presentation and shared-image ownership transfers |
 | `vulkan::recording`, `render`, `render_attachments`, `pass_state`, `queries`, `resolver` | Records one submission's transfer, compute and dynamic-rendering commands; query pools; the `ValidationResolver` over the device tables |
-| `vulkan::submission`, `submission_lifetime` | Submit, poll and wait; fences, command pools and the resources each in-flight submission retains |
+| `vulkan::submission`, `submission_lifetime` | Submit, poll and wait; fences, pooled resettable command pools and in-flight retained resources |
 | `vulkan::surface`, `surface_config`, `surface_mappings`, `surface_platform`, `surface_submission`, `surface_types` | Platform surfaces, swapchains, acquisition, two-back present pacing, deferred swapchain retirement |
 | `vulkan::sharing` | Textures exported and imported as opaque file descriptors |
 | `vulkan::interop`, `video_decode_queue`, `video_sync` | `VulkanInterop` (`texture_image`, `queue_video_frame_sync`); AV1 decode queue; pending video semaphore waits & QF acquires |

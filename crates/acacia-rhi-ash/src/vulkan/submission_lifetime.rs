@@ -1,4 +1,7 @@
-use std::sync::Arc;
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+};
 
 use acacia_rhi::{
     BindGroupHandle, BufferHandle, ComputePipelineHandle, QuerySetHandle, RenderPipelineHandle, RhiError, RhiResult,
@@ -9,15 +12,19 @@ use ash::vk;
 use super::{
     bindings::NativeBindGroup,
     device::{DeviceOwner, VulkanDevice, lock},
-    error::resource_error,
+    error::{backend_error, resource_error},
     pipelines::{NativeComputePipeline, NativeRenderPipeline},
     queries::NativeQuerySet,
     resources::{NativeBuffer, NativeTexture, NativeTextureView},
     staging::StagingBuffer,
 };
 
+/// Maximum idle command pools retained for reuse across submissions.
+pub(super) const MAX_POOLED_COMMAND_POOLS: usize = 8;
+
 pub(super) struct OwnedCommandPool {
     value: vk::CommandPool,
+    command_buffer: vk::CommandBuffer,
     owner: Arc<DeviceOwner>,
 }
 
@@ -30,23 +37,50 @@ impl OwnedCommandPool {
         // synchronous call.
         let value = unsafe { owner.raw().create_command_pool(&create_info, None) }
             .map_err(|error| resource_error("failed to create Vulkan command pool", error))?;
-        Ok(Self { value, owner })
-    }
-
-    pub fn allocate_primary(&self) -> RhiResult<vk::CommandBuffer> {
         let allocate_info = vk::CommandBufferAllocateInfo::default()
-            .command_pool(self.value)
+            .command_pool(value)
             .level(vk::CommandBufferLevel::PRIMARY)
             .command_buffer_count(1);
-        // SAFETY: the pool is live, externally synchronized by api_gate, and the returned buffer
-        // remains owned by the pool.
-        let buffers = unsafe { self.owner.raw().allocate_command_buffers(&allocate_info) }
-            .map_err(|error| resource_error("failed to allocate Vulkan command buffer", error))?;
-        buffers.first().copied().ok_or_else(|| RhiError::Backend {
-            backend: acacia_rhi::BackendId::VULKAN,
-            code: "EMPTY_COMMAND_BUFFER_ALLOCATION".to_string(),
-            message: "Vulkan returned no command buffer for a one-buffer allocation".to_string(),
+        // SAFETY: the pool is live and uniquely owned here; destroy it if allocation fails.
+        let command_buffer = match unsafe { owner.raw().allocate_command_buffers(&allocate_info) } {
+            Ok(buffers) => match buffers.first().copied() {
+                Some(buffer) => buffer,
+                None => {
+                    // SAFETY: no command buffer was returned and this function owns the pool.
+                    unsafe { owner.raw().destroy_command_pool(value, None) };
+                    return Err(RhiError::Backend {
+                        backend: acacia_rhi::BackendId::VULKAN,
+                        code: "EMPTY_COMMAND_BUFFER_ALLOCATION".to_string(),
+                        message: "Vulkan returned no command buffer for a one-buffer allocation".to_string(),
+                    });
+                }
+            },
+            Err(error) => {
+                // SAFETY: allocation failed and this function uniquely owns the pool.
+                unsafe { owner.raw().destroy_command_pool(value, None) };
+                return Err(resource_error("failed to allocate Vulkan command buffer", error));
+            }
+        };
+        Ok(Self {
+            value,
+            command_buffer,
+            owner,
         })
+    }
+
+    pub fn command_buffer(&self) -> vk::CommandBuffer {
+        self.command_buffer
+    }
+
+    pub fn reset(&self) -> RhiResult<()> {
+        // SAFETY: callers reset a pool only after its prior submission fence has completed and
+        // while api_gate prevents concurrent recording.
+        unsafe {
+            self.owner
+                .raw()
+                .reset_command_pool(self.value, vk::CommandPoolResetFlags::empty())
+        }
+        .map_err(|error| backend_error("failed to reset Vulkan command pool", error))
     }
 }
 
@@ -55,6 +89,49 @@ impl Drop for OwnedCommandPool {
         // SAFETY: this wrapper uniquely owns the pool, and callers retire it only after its queue
         // submission fence completes or before the command buffer is submitted.
         unsafe { self.owner.raw().destroy_command_pool(self.value, None) };
+    }
+}
+
+/// Completed command pools kept in FIFO order and reset before reuse.
+#[derive(Default)]
+pub(super) struct CommandPoolRing {
+    pools: Mutex<VecDeque<OwnedCommandPool>>,
+    #[cfg(test)]
+    created: std::sync::atomic::AtomicUsize,
+}
+
+impl CommandPoolRing {
+    pub fn acquire(&self, owner: &Arc<DeviceOwner>, queue_family_index: u32) -> RhiResult<OwnedCommandPool> {
+        let reused = lock(&self.pools).pop_front();
+        if let Some(pool) = reused {
+            pool.reset()?;
+            return Ok(pool);
+        }
+        let pool = OwnedCommandPool::new(Arc::clone(owner), queue_family_index)?;
+        #[cfg(test)]
+        self.created.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(pool)
+    }
+
+    pub fn recycle(&self, pool: OwnedCommandPool) {
+        let mut pools = lock(&self.pools);
+        if pools.len() < MAX_POOLED_COMMAND_POOLS {
+            pools.push_back(pool);
+        }
+    }
+
+    pub fn clear(&self) {
+        lock(&self.pools).clear();
+    }
+
+    #[cfg(test)]
+    pub fn created_count(&self) -> usize {
+        self.created.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    #[cfg(test)]
+    pub fn pooled_count(&self) -> usize {
+        lock(&self.pools).len()
     }
 }
 
@@ -196,35 +273,27 @@ impl RecordingResources {
 
 pub(super) struct RecordedSubmission {
     command_pool: OwnedCommandPool,
-    command_buffer: vk::CommandBuffer,
     resources: RecordingResources,
 }
 
 impl RecordedSubmission {
-    pub fn new(
-        command_pool: OwnedCommandPool,
-        command_buffer: vk::CommandBuffer,
-        resources: RecordingResources,
-    ) -> Self {
+    pub fn new(command_pool: OwnedCommandPool, resources: RecordingResources) -> Self {
         Self {
             command_pool,
-            command_buffer,
             resources,
         }
     }
 
     pub fn command_buffer(&self) -> vk::CommandBuffer {
-        self.command_buffer
+        self.command_pool.command_buffer()
     }
 
-    pub fn retire(self) -> Vec<StagingBuffer> {
+    pub fn retire(self) -> (OwnedCommandPool, Vec<StagingBuffer>) {
         let Self {
             command_pool,
-            command_buffer: _,
             resources,
         } = self;
-        drop(command_pool);
-        resources.retire()
+        (command_pool, resources.retire())
     }
 }
 

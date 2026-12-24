@@ -16,7 +16,7 @@ use super::{
     error::backend_error,
     recording::record_submission,
     staging::StagingBuffer,
-    submission_lifetime::{OwnedFence, RecordedSubmission},
+    submission_lifetime::{OwnedCommandPool, OwnedFence, RecordedSubmission},
     surface_submission::SurfaceSubmission,
 };
 
@@ -32,7 +32,7 @@ impl InflightSubmission {
         self.fence.value()
     }
 
-    fn retire(self) -> Vec<StagingBuffer> {
+    fn retire(self) -> (OwnedCommandPool, Vec<StagingBuffer>) {
         let Self {
             id: _,
             fence,
@@ -201,7 +201,9 @@ impl VulkanDevice {
             submissions.inflight.drain(..).collect()
         };
         for submission in pending {
-            self.staging.recycle(submission.retire());
+            let (pool, staging) = submission.retire();
+            drop(pool);
+            self.staging.recycle(staging);
         }
     }
 }
@@ -290,7 +292,9 @@ fn reap_completed(device: &VulkanDevice, submissions: &mut SubmissionState) -> R
             .pop_front()
             .expect("the queried front submission remains present");
         submissions.latest_completed = Some(completed.id);
-        device.staging.recycle(completed.retire());
+        let (pool, staging) = completed.retire();
+        device.command_pools.recycle(pool);
+        device.staging.recycle(staging);
     }
     Ok(())
 }
