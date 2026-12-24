@@ -86,9 +86,9 @@ event loop or window.
    retried once after recovery, then dropped until more work arrives.
 7. A cursor grab falls back from `Locked` to `Confined` to `None` when
    the platform refuses one.
-8. A position names the client area; winit places the frame, so it moves
-   by the client area's offset inside it. Maximized state is read from
-   the platform when set and on each resize, which maximizing causes.
+8. A native window opens at its descriptor's size in physical pixels. A
+   position names the client area; winit places the frame, so it moves
+   by that area's offset. Maximized state is read on set and on resize.
 9. Clipboard exchanges run in order off the event thread, so a slow
    paste never blocks redraw or close handling. A dropped path that is not
    UTF-8 is logged, not reported: scripts take paths as text.
