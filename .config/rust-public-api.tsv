@@ -9068,6 +9068,7 @@ acacia-spline	Acacia.Engine	field	SplinePoint3D	roll		script
 acacia-spline	Acacia.Engine	method	Spline2D	closed	self	script
 acacia-spline	Acacia.Engine	method	Spline2D	closest_point	self|fallible	script
 acacia-spline	Acacia.Engine	method	Spline2D	length	self	script
+acacia-spline	Acacia.Engine	method	Spline2D	of	ctx|fallible	script
 acacia-spline	Acacia.Engine	method	Spline2D	points	self	script
 acacia-spline	Acacia.Engine	method	Spline2D	position_at	self	script
 acacia-spline	Acacia.Engine	method	Spline2D	position_at_distance	self	script
@@ -9082,6 +9083,7 @@ acacia-spline	Acacia.Engine	method	Spline2D	with_points	self|fallible	script
 acacia-spline	Acacia.Engine	method	Spline3D	closed	self	script
 acacia-spline	Acacia.Engine	method	Spline3D	closest_point	self|fallible	script
 acacia-spline	Acacia.Engine	method	Spline3D	length	self	script
+acacia-spline	Acacia.Engine	method	Spline3D	of	ctx|fallible	script
 acacia-spline	Acacia.Engine	method	Spline3D	points	self	script
 acacia-spline	Acacia.Engine	method	Spline3D	position_at	self	script
 acacia-spline	Acacia.Engine	method	Spline3D	position_at_distance	self	script

@@ -14,6 +14,7 @@ std = [
     "acacia-curve/std",
     "acacia-ecs/std",
     "acacia-node/std",
+    "acacia-script-host?/std",
     "glam/std",
     "serde/std",
     "thiserror/std",
@@ -33,6 +34,10 @@ authoring = [
 dimension-2d = ["acacia-ecs/dimension-2d", "acacia-node/dimension-2d"]
 # `Spline3D` as a node component: its world registration and node descriptor.
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
+# `Spline2D::of` and `Spline3D::of` for Rust scripts, which copy a node's
+# spline through the script context. The `script` feature of `acacia` turns it
+# on.
+native-scripts = ["dep:acacia-script-host"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
@@ -41,12 +46,17 @@ acacia-core = { path = "../acacia-core", default-features = false }
 acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, optional = true }
 glam = { version = "=0.34.2", default-features = false, features = ["nostd-libm", "serde"] }
 libm = { version = "=0.2.16", default-features = false }
 serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 thiserror = { version = "=2.0.21", default-features = false }
 
 [dev-dependencies]
+# The `of` tests run a script context in a `ScriptHarness`; the self edge turns
+# `native-scripts` on for test builds.
+acacia-spline = { path = ".", default-features = false, features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 serde_json.workspace = true
 uuid.workspace = true

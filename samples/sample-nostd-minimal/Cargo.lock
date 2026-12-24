@@ -776,6 +776,7 @@ dependencies = [
  "acacia-curve",
  "acacia-ecs",
  "acacia-node",
+ "acacia-script-host",
  "glam 0.34.2",
  "libm",
  "serde",

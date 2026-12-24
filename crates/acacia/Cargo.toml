@@ -173,6 +173,7 @@ script = [
     "acacia-particles3d?/native-scripts",
     "acacia-physics2d?/native-scripts",
     "acacia-physics3d?/native-scripts",
+    "acacia-spline/native-scripts",
     "acacia-terrain-runtime?/native-scripts",
 ]
 test-harness = ["std", "script", "dep:acacia-test"]

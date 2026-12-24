@@ -141,6 +141,18 @@ impl Spline2D {
     }
 }
 
+#[cfg(feature = "native-scripts")]
+impl Spline2D {
+    /// A copy of the `Spline2D` component `entity` carries, or `None` when the node is dead or
+    /// carries none. The twin of C# `Spline2D.Of`, which copies the component too: editing the
+    /// copy leaves the node's spline as it was.
+    ///
+    /// A declared script reads the component, so it declares `read` for [`Spline2D`].
+    pub fn of(ctx: &acacia_script_host::ctx::ScriptCtx<'_>, entity: acacia_ecs::Entity) -> Option<Self> {
+        ctx.get_on::<Self>(entity).map(|spline| Self::clone(&spline))
+    }
+}
+
 fn angle(direction: Vec2) -> f32 {
     if direction == Vec2::ZERO {
         0.0

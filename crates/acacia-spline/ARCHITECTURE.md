@@ -21,12 +21,15 @@ Package: `acacia-core`. Zone: runtime.
   saves its own points with.
 - Evaluates every segment through `acacia-curve`'s `CubicSegment`; holds
   no curve math of its own. Builds with and without `std`.
+- Gives Rust scripts `Spline2D::of` and `Spline3D::of`, the twins of C#
+  `Spline2D.Of` and `Spline3D.Of`: a copy of a node's spline, read
+  through the script context.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `spline2d`, `spline3d` | `Spline2D`, `SplineNearest2D`, `Spline3D`, `SplineNearest3D`; sampling, closest point, split |
+| `spline2d`, `spline3d` | `Spline2D`, `SplineNearest2D`, `Spline3D`, `SplineNearest3D`; sampling, closest point, split; `of` with `native-scripts` |
 | `point` | `SplinePoint2D`/`3D` and `SplineTangentMode`, serde by field and mode name |
 | `path` | The math both splines share: handles per mode, segments, Gauss-Legendre length, distance inversion, closest point, split; `MAX_SPLINE_POINTS` |
 | `data` | `SplineData<T>` |
@@ -74,9 +77,9 @@ spline through `with_points`; a save, with `authoring`, writes them back.
 
 - Workspace: `acacia-curve` for `CubicSegment`, `SegmentPoint` and
   `catmull_rom_handle`; `acacia-node`, `acacia-api-desc`, `acacia-binary`,
-  `acacia-ecs` and `acacia-core` for the components and descriptors; all
-  without default features. External: `glam`, `libm`, `serde`,
-  `thiserror`.
+  `acacia-ecs` and `acacia-core` for the components and descriptors;
+  `acacia-script-host` (`native-scripts`) for `ScriptCtx`; all without
+  default features. External: `glam`, `libm`, `serde`, `thiserror`.
 - Must not depend on `acacia-spline-ffi`, which depends on it.
 - Dependents: `acacia-terrain`, `acacia-terrain2d-editor`,
   `acacia-terrain2d-ffi`, `acacia-spline-ffi`, `acacia-runtime`,
@@ -92,6 +95,8 @@ spline through `with_points`; a save, with `authoring`, writes them back.
   point table codec.
 - `authoring`: the descriptors' encoders and default values, for the
   editor, the importer and the build tool.
+- `native-scripts`: `Spline2D::of` and `Spline3D::of`; the `script`
+  feature of `acacia` turns it on.
 
 ## Testing
 
@@ -101,12 +106,18 @@ spline through `with_points`; a save, with `authoring`, writes them back.
 - `src/tests/node.rs`: each descriptor's round trip, the point table
   codec, malformed tables, and a node file holding both splines saved,
   canonicalized and loaded back against its saved text.
+- `src/tests/script.rs`: `of` in a `ScriptHarness` copies each spline,
+  leaves the component as it was when the copy changes, and is `None` on
+  a node without one or a dead one; the self dev-dependency turns
+  `native-scripts` on for tests.
 - Steps: `breadth.acacia-spline`.
 
 ## Entry points
 
 - `script`: the spline types and their enums, re-exported by the
   `curves` module of `acacia`.
+- `Spline2D::of`, `Spline3D::of`: game Rust scripts, through
+  `acacia::curves`.
 - `engine::install_splines`: called after the node runtime by
   `acacia-runtime`, `acacia-boot`, `acacia-build`, `acacia-editor-manifest`
   and the editor, viewport and bake worlds.

@@ -152,6 +152,18 @@ impl Spline3D {
     }
 }
 
+#[cfg(feature = "native-scripts")]
+impl Spline3D {
+    /// A copy of the `Spline3D` component `entity` carries, or `None` when the node is dead or
+    /// carries none. The twin of C# `Spline3D.Of`, which copies the component too: editing the
+    /// copy leaves the node's spline as it was.
+    ///
+    /// A declared script reads the component, so it declares `read` for [`Spline3D`].
+    pub fn of(ctx: &acacia_script_host::ctx::ScriptCtx<'_>, entity: acacia_ecs::Entity) -> Option<Self> {
+        ctx.get_on::<Self>(entity).map(|spline| Self::clone(&spline))
+    }
+}
+
 /// The rotation whose +Z is `forward` and whose +Y is as near world up as `forward`
 /// allows, turned `roll` radians about `forward`. A zero `forward` keeps +Z.
 fn orientation(forward: Vec3, roll: f32) -> Quat {
