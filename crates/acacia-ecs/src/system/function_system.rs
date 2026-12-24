@@ -1,5 +1,7 @@
 use alloc::string::{String, ToString};
+use core::marker::PhantomData;
 
+use crate::change_detection::ChangeCursor;
 use crate::query::access::Access;
 use crate::world::World;
 use crate::world_access::WorldAccess;
@@ -35,132 +37,128 @@ pub trait IntoSystem<Params> {
     fn into_system(self) -> Self::System;
 }
 
-/// A system backed by a plain Rust function.
-pub struct FunctionSystem<F, Params: SystemParam> {
+/// A function that takes its parameters from the world and gives back `Out`.
+pub trait SystemFunction<Params: SystemParam, Out>: Send + Sync + 'static {
+    fn call(&self, params: Params::Item<'_>) -> Out;
+}
+
+/// A plain Rust function with the state of its parameters. One that gives
+/// back nothing is a system.
+pub struct FunctionSystem<F, Params: SystemParam, Out = ()> {
     func: F,
     name: String,
     state: Option<Params::State>,
     access: Access,
+    _out: PhantomData<fn() -> Out>,
 }
 
-macro_rules! impl_into_system {
-    () => {
-        impl<F> IntoSystem<()> for F
-        where
-            F: Fn() + Send + Sync + 'static,
-        {
-            type System = FunctionSystem<F, ()>;
-
-            fn into_system(self) -> Self::System {
-                FunctionSystem {
-                    name: core::any::type_name::<F>().to_string(),
-                    func: self,
-                    state: None,
-                    access: Access::new(),
-                }
-            }
+impl<F, Params, Out> FunctionSystem<F, Params, Out>
+where
+    F: SystemFunction<Params, Out>,
+    Params: SystemParam,
+{
+    pub(crate) fn new(func: F) -> Self {
+        Self {
+            name: core::any::type_name::<F>().to_string(),
+            func,
+            state: None,
+            access: Access::new(),
+            _out: PhantomData,
         }
+    }
 
-        impl<F> System for FunctionSystem<F, ()>
-        where
-            F: Fn() + Send + Sync + 'static,
-        {
-            fn name(&self) -> &str {
-                &self.name
-            }
+    pub(crate) fn declared_access(&self) -> &Access {
+        &self.access
+    }
 
-            fn access(&self) -> &Access {
-                &self.access
-            }
+    pub(crate) fn prepare(&mut self, world: &mut World) {
+        let state = Params::init_state(world);
+        Params::update_access(&state, &mut self.access);
+        self.state = Some(state);
+    }
 
-            fn run_shared(&mut self, _world: WorldAccess<'_>) {
-                (self.func)();
-            }
+    /// Call the function. Its parameters go on telling of the same changes
+    /// until [`advance`](Self::advance).
+    pub(crate) fn call(&mut self, world: WorldAccess<'_>) -> Out {
+        let state = self.state.as_mut().expect("system not initialized");
+        self.func.call(Params::get_param(state, world))
+    }
 
-            fn initialize(&mut self, _world: &mut World) {
-                self.state = Some(());
-            }
+    /// Count every change up to `cursor` as seen.
+    pub(crate) fn advance(&mut self, cursor: ChangeCursor) {
+        let state = self.state.as_mut().expect("system not initialized");
+        Params::advance_change_cursors(state, cursor);
+    }
+}
 
-            fn flush_commands(&mut self, _world: &mut World) -> bool {
-                false
-            }
-        }
-    };
-    ($($name:ident),+) => {
+impl<F, Params> IntoSystem<Params> for F
+where
+    F: SystemFunction<Params, ()>,
+    Params: SystemParam + 'static,
+{
+    type System = FunctionSystem<F, Params>;
+
+    fn into_system(self) -> Self::System {
+        FunctionSystem::new(self)
+    }
+}
+
+impl<F, Params> System for FunctionSystem<F, Params>
+where
+    F: SystemFunction<Params, ()>,
+    Params: SystemParam,
+{
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn access(&self) -> &Access {
+        self.declared_access()
+    }
+
+    fn run_shared(&mut self, world: WorldAccess<'_>) {
+        self.call(world);
+        self.advance(world.change_cursor());
+    }
+
+    fn initialize(&mut self, world: &mut World) {
+        self.prepare(world);
+    }
+
+    fn flush_commands(&mut self, world: &mut World) -> bool {
+        self.state.as_mut().is_some_and(|state| Params::flush(state, world))
+    }
+}
+
+macro_rules! impl_system_function {
+    ($($name:ident),*) => {
         #[allow(non_snake_case)]
-        impl<Func, $($name: SystemParam + 'static),+> IntoSystem<($($name,)+)> for Func
+        impl<Func, Out, $($name: SystemParam),*> SystemFunction<($($name,)*), Out> for Func
         where
-            Func: Fn($($name),+) + Send + Sync + 'static,
-            for<'w> Func: Fn($($name::Item<'w>),+),
+            Func: Fn($($name),*) -> Out + Send + Sync + 'static,
+            for<'w> Func: Fn($($name::Item<'w>),*) -> Out,
         {
-            type System = FunctionSystem<Func, ($($name,)+)>;
-
-            fn into_system(self) -> Self::System {
-                FunctionSystem {
-                    name: core::any::type_name::<Func>().to_string(),
-                    func: self,
-                    state: None,
-                    access: Access::new(),
-                }
-            }
-        }
-
-        #[allow(non_snake_case)]
-        impl<Func, $($name: SystemParam + 'static),+> System for FunctionSystem<Func, ($($name,)+)>
-        where
-            Func: Fn($($name),+) + Send + Sync + 'static,
-            for<'w> Func: Fn($($name::Item<'w>),+),
-        {
-            fn name(&self) -> &str {
-                &self.name
-            }
-
-            fn access(&self) -> &Access {
-                &self.access
-            }
-
-            fn run_shared(&mut self, world: WorldAccess<'_>) {
-                let state = self.state.as_mut().expect("system not initialized");
-                {
-                    let ($($name,)+) = &mut *state;
-                    let params = ($($name::get_param($name, world),)+);
-                    let ($($name,)+) = params;
-                    (self.func)($($name),+);
-                }
-                let cursor = world.change_cursor();
-                <($($name,)+) as SystemParam>::advance_change_cursors(state, cursor);
-            }
-
-            fn initialize(&mut self, world: &mut World) {
-                let state = <($($name,)+) as SystemParam>::init_state(world);
-                <($($name,)+) as SystemParam>::update_access(&state, &mut self.access);
-                self.state = Some(state);
-            }
-
-            fn flush_commands(&mut self, world: &mut World) -> bool {
-                if let Some(state) = &mut self.state {
-                    <($($name,)+) as SystemParam>::flush(state, world)
-                } else {
-                    false
-                }
+            fn call(&self, params: <($($name,)*) as SystemParam>::Item<'_>) -> Out {
+                let ($($name,)*) = params;
+                self($($name),*)
             }
         }
     };
 }
 
-impl_into_system!();
-impl_into_system!(P0);
-impl_into_system!(P0, P1);
-impl_into_system!(P0, P1, P2);
-impl_into_system!(P0, P1, P2, P3);
-impl_into_system!(P0, P1, P2, P3, P4);
-impl_into_system!(P0, P1, P2, P3, P4, P5);
-impl_into_system!(P0, P1, P2, P3, P4, P5, P6);
-impl_into_system!(P0, P1, P2, P3, P4, P5, P6, P7);
-impl_into_system!(P0, P1, P2, P3, P4, P5, P6, P7, P8);
-impl_into_system!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9);
-impl_into_system!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10);
-impl_into_system!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11);
+impl_system_function!();
+impl_system_function!(P0);
+impl_system_function!(P0, P1);
+impl_system_function!(P0, P1, P2);
+impl_system_function!(P0, P1, P2, P3);
+impl_system_function!(P0, P1, P2, P3, P4);
+impl_system_function!(P0, P1, P2, P3, P4, P5);
+impl_system_function!(P0, P1, P2, P3, P4, P5, P6);
+impl_system_function!(P0, P1, P2, P3, P4, P5, P6, P7);
+impl_system_function!(P0, P1, P2, P3, P4, P5, P6, P7, P8);
+impl_system_function!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9);
+impl_system_function!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10);
+impl_system_function!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11);
 
 // ---------------------------------------------------------------------------
 // Tests
