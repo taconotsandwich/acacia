@@ -28,7 +28,7 @@ fn binding(bone: u16, weight: f32) -> RagdollBoneBinding {
 }
 
 /// A mapping of `bones` that recovers on its first weighted row, each body
-/// worked out as sitting on its bone's frame.
+/// placed and worked out as sitting on its bone's frame.
 fn mapping(bones: Vec<RagdollBoneBinding>) -> RagdollMapping {
     let root = bones
         .iter()
@@ -37,6 +37,7 @@ fn mapping(bones: Vec<RagdollBoneBinding>) -> RagdollMapping {
     let mut mapping = RagdollMapping::default()
         .with_recovery_root_bone(root)
         .with_bones(bones);
+    mapping.set_body_placements(vec![Mat4::IDENTITY; mapping.bones().len()]);
     mapping.set_body_offsets(vec![BoneTransform::IDENTITY; mapping.bones().len()]);
     mapping
 }
@@ -97,11 +98,16 @@ fn offsets_worked_out_from_the_rest_pose_round_trip_under_a_transformed_scaled_c
     let placed =
         global * crate::skinning::compute_model_space_bone(&skeleton, &skeleton.rest_pose, 1) * offset.to_mat4();
     let mut mapping = authored(1, vec![bone]);
+    assert!(!mapping.has_body_placements());
     assert!(!mapping.has_body_offsets());
 
-    let offsets = mapping
-        .rest_body_offsets(&skeleton, global, |body| (body == bone.body).then_some(placed))
+    let placements = mapping
+        .body_placements(global, |body| (body == bone.body).then_some(placed))
         .unwrap();
+    assert!(placements[0].abs_diff_eq(global.inverse() * placed, 1e-5));
+    mapping.set_body_placements(placements);
+    assert!(mapping.has_body_placements());
+    let offsets = mapping.rest_body_offsets(&skeleton).unwrap();
     assert_eq!(offsets.len(), 1);
     assert!(offsets[0].to_mat4().abs_diff_eq(offset.to_mat4(), 1e-5));
     assert_eq!(offsets[0].scale, Vec3::ONE);
@@ -128,7 +134,7 @@ fn a_body_needs_its_bones_world_scale_and_a_rigid_placement_for_an_offset() {
     let global = scaled_controller();
     let bone = binding(1, 1.0);
     let rest = global * crate::skinning::compute_model_space_bone(&skeleton, &skeleton.rest_pose, 1);
-    let mapping = authored(1, vec![bone]);
+    let mut mapping = authored(1, vec![bone]);
     let mut sheared = Mat4::IDENTITY;
     sheared.y_axis.x = 0.5;
     for placed in [
@@ -136,15 +142,32 @@ fn a_body_needs_its_bones_world_scale_and_a_rigid_placement_for_an_offset() {
         rest * Mat4::from_scale(Vec3::new(1.0, 2.0, 1.0)),
         rest * sheared,
     ] {
-        let derived = mapping.rest_body_offsets(&skeleton, global, |_| Some(placed));
+        mapping.set_body_placements(mapping.body_placements(global, |_| Some(placed)).unwrap());
+        let derived = mapping.rest_body_offsets(&skeleton);
         assert!(matches!(derived, Err(RagdollError::Offset(1))), "{derived:?}");
     }
-    let unplaced = mapping.rest_body_offsets(&skeleton, global, |_| None);
-    assert!(matches!(unplaced, Err(RagdollError::Body(body)) if body == bone.body));
     assert!(matches!(
-        mapping.rest_body_offsets(&skeleton, sheared, |_| Some(rest)),
+        mapping.body_placements(sheared, |_| Some(rest)),
         Err(RagdollError::Transform(_))
     ));
+}
+
+#[test]
+fn a_body_without_a_world_transform_places_no_row_of_its_mapping() {
+    let skeleton = skeleton();
+    let placed = binding(0, 1.0);
+    let unplaced = binding(1, 1.0);
+    let mapping = authored(0, vec![placed, unplaced]);
+    let result = mapping.body_placements(Mat4::IDENTITY, |body| (body == placed.body).then_some(Mat4::IDENTITY));
+    assert!(matches!(result, Err(RagdollError::Body(body)) if body == unplaced.body));
+    let mut unassigned = binding(1, 1.0);
+    unassigned.body = Entity::PLACEHOLDER;
+    assert!(matches!(
+        authored(0, vec![placed, unassigned]).body_placements(Mat4::IDENTITY, |_| Some(Mat4::IDENTITY)),
+        Err(RagdollError::MissingBody(1))
+    ));
+    let result = mapping.rest_body_offsets(&skeleton);
+    assert!(matches!(result, Err(RagdollError::Body(body)) if body == placed.body));
 }
 
 #[test]
@@ -163,8 +186,12 @@ fn a_mapping_drives_no_body_before_its_offsets_are_worked_out() {
     assert!(targets.is_empty());
     let mut bodies = mapping(vec![binding(0, 1.0)]);
     bodies.set_bone_body(0, Entity::new(9, 1));
+    assert!(!bodies.has_body_placements());
     assert!(!bodies.has_body_offsets());
     assert_eq!(bodies.bones()[0].body, Entity::new(9, 1));
+    let rows = mapping(vec![binding(0, 1.0)]).with_bones(vec![binding(1, 1.0)]);
+    assert!(!rows.has_body_placements());
+    assert!(!rows.has_body_offsets());
 }
 
 #[test]

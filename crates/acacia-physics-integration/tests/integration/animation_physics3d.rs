@@ -4,7 +4,9 @@
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::GraphNode;
 use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping};
-use acacia_animation3d::{AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, SkinningData};
+use acacia_animation3d::{
+    AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, Skeleton, SkinningData,
+};
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
 use acacia_ecs::{FixedTimestep, FrameExecution, Transform3D, WorldTransform3D};
@@ -164,6 +166,61 @@ fn body_position(app: &App, body: Entity) -> Vec3 {
     app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap().0
 }
 
+/// Put `controller`'s skeleton back to loading, as a spawned prefab's is;
+/// loading the returned skeleton into the returned handle finishes it.
+fn hold_skeleton(app: &mut App, controller: Entity) -> (Handle<Skeleton>, Skeleton) {
+    let reference = app.world.get_component_mut::<SkeletonRef>(controller).unwrap();
+    let skeleton = reference.skeleton.get().unwrap().as_ref().clone();
+    let held = Handle::new(reference.skeleton.id());
+    assert!(acacia_loader::engine::handle_set_loading(&held));
+    reference.skeleton = held.clone();
+    (held, skeleton)
+}
+
+/// Set `body` moving and turning, so a simulated body leaves where it was
+/// authored.
+fn push(app: &mut App, body: Entity) {
+    let physics = app.world.resource_mut::<PhysicsWorld3D>();
+    physics.set_linear_velocity(body, Vec3::NEG_Y * 5.0);
+    physics.set_angular_velocity(body, Vec3::Z * 2.0);
+}
+
+fn set_update_mode(app: &mut App, controller: Entity, mode: AnimationUpdateMode) {
+    app.world
+        .get_component_mut::<Animator3D>(controller)
+        .unwrap()
+        .set_update_mode(mode);
+}
+
+/// `body` sits on its bone's frame times `body_from_bone` under a controller
+/// lowered once from where `scene` put it.
+#[track_caller]
+fn assert_on_the_lowered_bone(app: &App, body: Entity) {
+    let (position, rotation) = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
+    assert!(
+        position.abs_diff_eq(Vec3::new(3.0, 2.0, 0.0), 1e-4),
+        "body at {position}"
+    );
+    assert!(
+        rotation.abs_diff_eq(Quat::from_rotation_z(0.4), 1e-4),
+        "body turned {rotation}"
+    );
+}
+
+/// Tick `app` while the pushed `body` moves away from where it was authored.
+fn let_it_move(app: &mut App, body: Entity) {
+    tick(app);
+    push(app, body);
+    for _ in 0..3 {
+        tick(app);
+    }
+    let moved = body_position(app, body);
+    assert!(
+        !moved.abs_diff_eq(Vec3::new(3.0, 3.0, 0.0), 0.5),
+        "body stayed at {moved}"
+    );
+}
+
 #[test]
 fn kinematic_targets_reach_the_same_step_in_either_plugin_registration_order() {
     for physics_first in [false, true] {
@@ -299,6 +356,46 @@ fn frame_clock_controller_does_not_drive_a_fixed_physics_target() {
     lower(&mut app, controller);
     tick(&mut app);
     assert!(body_position(&app, body).abs_diff_eq(Vec3::new(3.0, 3.0, 0.0), 1e-4));
+}
+
+#[test]
+fn a_dynamic_body_that_moved_while_the_skeleton_loaded_follows_its_bone_as_authored() {
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    let (held, skeleton) = hold_skeleton(&mut app, controller);
+    let_it_move(&mut app, body);
+    assert!(acacia_loader::engine::handle_set_loaded(&held, skeleton));
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_dynamic_body_that_moved_while_the_animator_ran_on_the_frame_clock_follows_its_bone_as_authored() {
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    set_update_mode(&mut app, controller, AnimationUpdateMode::Frame);
+    let_it_move(&mut app, body);
+    set_update_mode(&mut app, controller, AnimationUpdateMode::Fixed);
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_body_outside_its_controller_follows_its_bone_as_authored_after_the_controller_moved_while_the_skeleton_loaded() {
+    let mut app = app(true);
+    // `scene` spawns the body at the root, not under its controller.
+    let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
+    let (held, skeleton) = hold_skeleton(&mut app, controller);
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert!(acacia_loader::engine::handle_set_loaded(&held, skeleton));
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
 }
 
 mod transitions;

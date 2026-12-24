@@ -34,8 +34,10 @@ impl acacia_ecs::component::MapEntities for RagdollBoneBinding {
 /// fixed-update Animator3D controller; the engine keeps its runtime state in
 /// the [`RagdollControl`] it adds beside the mapping.
 ///
-/// Each body's frame in its bone's space is not authored: the first use works
-/// it out from where the body sits against the skeleton's rest pose.
+/// Each body's frame in its bone's space is not authored: the first prepare
+/// that sees the mapping takes where each body sits against the controller,
+/// and once the skeleton is there that placement against the skeleton's rest
+/// pose gives the frame.
 #[derive(Debug, Clone, Default, Component, acacia_node::NodeComponent, serde::Serialize)]
 #[node_component(
     key = "acacia.animation.RagdollMapping",
@@ -49,7 +51,13 @@ pub struct RagdollMapping {
     #[node_component(rename = "Bones", group = crate::node_descriptors::RagdollBonesTable)]
     #[entities]
     bones: Vec<RagdollBoneBinding>,
-    /// Row by row, the body frame in its bone's space; empty until first use.
+    /// Row by row, the body's world transform in the controller's space as
+    /// the first prepare found it; empty until then.
+    #[node_component(skip, default = Vec::new())]
+    #[serde(skip)]
+    controller_from_body: Vec<Mat4>,
+    /// Row by row, the body frame in its bone's space; empty until the
+    /// skeleton is there.
     #[node_component(skip, default = Vec::new())]
     #[serde(skip)]
     body_from_bone: Vec<BoneTransform>,
@@ -136,7 +144,7 @@ impl RagdollMapping {
     #[cfg(any(feature = "authoring", test))]
     pub fn with_bones(mut self, bones: Vec<RagdollBoneBinding>) -> Self {
         self.bones = bones;
-        self.body_from_bone.clear();
+        self.forget_body_frames();
         self
     }
 
@@ -144,8 +152,15 @@ impl RagdollMapping {
     pub(crate) fn set_bone_body(&mut self, row: usize, body: Entity) {
         if let Some(binding) = self.bones.get_mut(row) {
             binding.body = body;
-            self.body_from_bone.clear();
+            self.forget_body_frames();
         }
+    }
+
+    /// Drop the placements and frames taken for the old rows, so the next
+    /// prepare takes them for the new ones.
+    fn forget_body_frames(&mut self) {
+        self.controller_from_body.clear();
+        self.body_from_bone.clear();
     }
 
     /// Check the authored rows against `skeleton`: every bone inside it and
@@ -182,31 +197,61 @@ impl RagdollMapping {
         Ok(())
     }
 
+    /// Whether every row has its body's placement against the controller.
+    #[cfg(any(feature = "physics", test))]
+    pub(crate) fn has_body_placements(&self) -> bool {
+        self.controller_from_body.len() == self.bones.len()
+    }
+
+    /// Row by row, where `body_world` places each body against the
+    /// controller at `global`; a row whose body has no world transform fails
+    /// the whole set.
+    #[cfg(any(feature = "physics", test))]
+    pub(crate) fn body_placements(
+        &self,
+        global: Mat4,
+        body_world: impl Fn(Entity) -> Option<Mat4>,
+    ) -> Result<Vec<Mat4>, RagdollError> {
+        decompose(global, "controller")?;
+        let controller_from_world = global.inverse();
+        self.bones
+            .iter()
+            .map(|binding| {
+                if binding.body == Entity::PLACEHOLDER {
+                    return Err(RagdollError::MissingBody(binding.bone_index));
+                }
+                let body = body_world(binding.body).ok_or(RagdollError::Body(binding.body))?;
+                Ok(controller_from_world * body)
+            })
+            .collect()
+    }
+
+    #[cfg(any(feature = "physics", test))]
+    pub(crate) fn set_body_placements(&mut self, placements: Vec<Mat4>) {
+        self.controller_from_body = placements;
+    }
+
     /// Whether every row has its body frame worked out.
     #[cfg(any(feature = "physics", test))]
     pub(crate) fn has_body_offsets(&self) -> bool {
         self.body_from_bone.len() == self.bones.len()
     }
 
-    /// Row by row, where `body_world` places each body against its bone in
-    /// the skeleton's rest pose under the controller at `global`. Physics has
-    /// no scale channel, so a body must carry its bone's world scale.
+    /// Row by row, where each stored placement puts its body against its
+    /// bone in the skeleton's rest pose. Physics has no scale channel, so a
+    /// body must carry its bone's world scale.
     #[cfg(any(feature = "physics", test))]
-    pub(crate) fn rest_body_offsets(
-        &self,
-        skeleton: &Skeleton,
-        global: Mat4,
-        body_world: impl Fn(Entity) -> Option<Mat4>,
-    ) -> Result<Vec<BoneTransform>, RagdollError> {
+    pub(crate) fn rest_body_offsets(&self, skeleton: &Skeleton) -> Result<Vec<BoneTransform>, RagdollError> {
         self.validate(skeleton)?;
-        decompose(global, "controller")?;
         let mut model = Vec::new();
         crate::skinning::compute_model_space_into(skeleton, &skeleton.rest_pose, &mut model);
         let mut offsets = Vec::with_capacity(self.bones.len());
-        for binding in &self.bones {
-            let body = body_world(binding.body).ok_or(RagdollError::Body(binding.body))?;
-            let bone_world = global * model[binding.bone_index as usize];
-            let offset = decompose(bone_world.inverse() * body, "body offset")
+        for (row, binding) in self.bones.iter().enumerate() {
+            let placement = self
+                .controller_from_body
+                .get(row)
+                .ok_or(RagdollError::Body(binding.body))?;
+            let offset = decompose(model[binding.bone_index as usize].inverse() * *placement, "body offset")
                 .ok()
                 .filter(|offset| offset.scale.abs_diff_eq(Vec3::ONE, 1e-3))
                 .ok_or(RagdollError::Offset(binding.bone_index))?;
