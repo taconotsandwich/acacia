@@ -504,6 +504,11 @@ codegen-units = 1
 strip = "symbols"
 panic = "unwind"
 
+# A benchmark is the release code with its function names kept: Callgrind
+# attributes instructions by symbol, and `just bench functions` reads them.
+[profile.bench]
+strip = "none"
+
 [profile.test]
 debug = 1
 opt-level = 1
