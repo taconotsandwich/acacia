@@ -23,7 +23,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/net.rs`, `src/core/net/` | `NetSession`, `ConnectionId`, `NetEvent`, `SessionRole`, `SessionState`, `SessionGeneration` |
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain`, `net_publish_bound` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver, its bounded command, inbox and event queues, and a record of each open connection |
-| `src/core/transport/` | `TransportConfig`, `NetworkEndpoint`, `NetworkListener`, `NetworkServerOptions`, `NetworkClientOptions`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
+| `src/core/transport/` | `TransportConfig`, `NetworkEndpoint`, `NetworkListener`, `NetworkServerOptions`, `NetworkClientOptions`, `WebSocketServerSecurity`, QUIC (a peer's received stream frames hold at most `INBOUND_BYTE_BUDGET_PER_CONNECTION` of the shared inbound budget, and a frame body that misses its deadline, scaled by its size, closes the connection), WebSocket, loopback |
 | `src/core/launch.rs` | The launch keys that configure a start: `from_launch` of `NetworkServerOptions` and `NetworkClientOptions`, and the bound endpoints `net_publish_bound` publishes |
 | `src/core/link.rs`, `src/core/runtime/driver/link.rs` | The `net.sim.*` launch keys, and the latency, jitter and loss the driver simulates for every transport and role; C# WebSocket clients have no driver |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError` and bounded postcard values; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |

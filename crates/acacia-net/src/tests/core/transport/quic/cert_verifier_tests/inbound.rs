@@ -1,0 +1,114 @@
+use super::*;
+
+const WAIT: Duration = Duration::from_secs(20);
+
+fn authenticated_raw_connection(
+    address: SocketAddr,
+    trust: &QuicClientTrust,
+) -> (Runtime, Endpoint, quinn::Connection) {
+    let (runtime, endpoint, connection) = raw_tls_connection(address, trust);
+    runtime
+        .block_on(authenticate_quic_client(&connection, &test_credentials()))
+        .expect("raw client authenticates");
+    (runtime, endpoint, connection)
+}
+
+/// Sends one length-prefixed frame on a stream of its own, without waiting:
+/// a frame the server holds back stalls only its own task. A send cut off
+/// by the end of the test is not an error; the reserved bytes the test
+/// waits for show what arrived.
+fn send_frame(runtime: &Runtime, connection: &quinn::Connection, body: Vec<u8>) {
+    let connection = connection.clone();
+    runtime.spawn(async move {
+        let mut send = connection.open_uni().await?;
+        let length = u32::try_from(body.len())?;
+        send.write_all(&length.to_be_bytes()).await?;
+        send.write_all(&body).await?;
+        send.finish()?;
+        Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
+    });
+}
+
+fn wait_for_reserved_bytes(server: &QuicTransport, expected: usize, what: &str) {
+    let deadline = Instant::now() + WAIT;
+    while server.inbound_byte_budget.reserved_bytes() != expected {
+        assert!(
+            Instant::now() < deadline,
+            "{what}: {} bytes reserved, expected {expected}",
+            server.inbound_byte_budget.reserved_bytes()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_peer_that_fills_its_inbound_budget_leaves_the_shared_one_to_others() {
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let server = local_server(&development.server_identity());
+    let address = server.local_addr().expect("server address");
+
+    // Enough maximum-size frames to fill the whole shared budget, none of
+    // which the engine takes, since the server is never polled.
+    let (flood_runtime, _flood_endpoint, flood) = authenticated_raw_connection(address, &development.client_trust());
+    for _ in 0..INBOUND_QUEUE_BYTE_BUDGET / MAX_FRAME_BYTES {
+        send_frame(&flood_runtime, &flood, vec![0; MAX_FRAME_BYTES]);
+    }
+    wait_for_reserved_bytes(
+        &server,
+        INBOUND_BYTE_BUDGET_PER_CONNECTION,
+        "the flooding peer holds its own budget",
+    );
+
+    let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
+    send_frame(&runtime, &connection, vec![7]);
+    wait_for_reserved_bytes(
+        &server,
+        INBOUND_BYTE_BUDGET_PER_CONNECTION + 1,
+        "another peer's frame is reserved beside the flooding peer's",
+    );
+}
+
+#[test]
+fn a_frame_body_that_misses_its_deadline_closes_the_connection() {
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let mut server = local_server(&development.server_identity());
+    let address = server.local_addr().expect("server address");
+    let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
+
+    let declared = 1024;
+    let close = runtime.block_on(async {
+        let mut send = connection.open_uni().await.expect("frame stream");
+        send.write_all(&(declared as u32).to_be_bytes())
+            .await
+            .expect("frame length");
+        send.write_all(&[0; 10]).await.expect("the start of the body");
+        // The stream stays open, so only the deadline ends the wait.
+        let close = tokio::time::timeout(
+            frame_body_deadline(declared) + Duration::from_secs(5),
+            connection.closed(),
+        )
+        .await
+        .expect("the server closes a connection whose frame body stalls");
+        drop(send);
+        close
+    });
+    assert!(
+        matches!(
+            &close,
+            quinn::ConnectionError::ApplicationClosed(closed)
+                if closed.error_code == FRAME_DEADLINE_CLOSE_CODE.into()
+                    && closed.reason.as_ref() == FRAME_DEADLINE_REASON
+        ),
+        "unexpected close: {close}"
+    );
+
+    let deadline = Instant::now() + WAIT;
+    let mut disconnected = false;
+    while !disconnected {
+        assert!(Instant::now() < deadline, "the server never reported the disconnect");
+        disconnected = poll_events(&mut server)
+            .iter()
+            .any(|event| matches!(event, TransportEvent::Disconnected { .. }));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}

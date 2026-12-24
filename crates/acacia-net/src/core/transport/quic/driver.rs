@@ -144,6 +144,14 @@ pub(super) async fn drive_connection(
     let reader_last_warn = last_warn.clone();
     let reader_byte_budget = inbound_byte_budget.clone();
     let reader_shutdown = shutdown.clone();
+    let streams = StreamReaders {
+        conn_id,
+        connection: conn.clone(),
+        out: inbound_tx.clone(),
+        connection_budget: ByteBudget::new(INBOUND_BYTE_BUDGET_PER_CONNECTION),
+        transport_budget: inbound_byte_budget.clone(),
+        last_warn: last_warn.clone(),
+    };
     let reader_handle = tokio::spawn(async move {
         let mut stream_readers = JoinSet::new();
         let mut shutdown_rx = reader_shutdown.subscribe();
@@ -154,11 +162,8 @@ pub(super) async fn drive_connection(
                 accept = reader_conn.accept_bi() => {
                     match accept {
                         Ok((_send, recv)) => {
-                            let tx = reader_tx.clone();
-                            let lw = reader_last_warn.clone();
-                            let budget = reader_byte_budget.clone();
                             let stream_shutdown = reader_shutdown.subscribe();
-                            stream_readers.spawn(read_stream(conn_id, recv, ChannelKind::ReliableOrdered, tx, budget, stream_shutdown, lw));
+                            stream_readers.spawn(read_stream(streams.clone(), recv, ChannelKind::ReliableOrdered, stream_shutdown));
                         }
                         Err(_) => break,
                     }
@@ -166,11 +171,8 @@ pub(super) async fn drive_connection(
                 accept_uni = reader_conn.accept_uni() => {
                     match accept_uni {
                         Ok(recv) => {
-                            let tx = reader_tx.clone();
-                            let lw = reader_last_warn.clone();
-                            let budget = reader_byte_budget.clone();
                             let stream_shutdown = reader_shutdown.subscribe();
-                            stream_readers.spawn(read_stream(conn_id, recv, ChannelKind::ReliableUnordered, tx, budget, stream_shutdown, lw));
+                            stream_readers.spawn(read_stream(streams.clone(), recv, ChannelKind::ReliableUnordered, stream_shutdown));
                         }
                         Err(_) => break,
                     }
@@ -317,22 +319,45 @@ pub(super) async fn drive_connection(
         .await;
 }
 
-async fn read_stream(
+/// What the stream readers of one connection share.
+#[derive(Clone)]
+struct StreamReaders {
     conn_id: QuicConnId,
+    connection: quinn::Connection,
+    out: FlumeSender<QueuedInboundEvent>,
+    connection_budget: Arc<ByteBudget>,
+    transport_budget: Arc<ByteBudget>,
+    last_warn: LastWarn,
+}
+
+impl StreamReaders {
+    /// Takes a whole frame from the connection's budget, then from the
+    /// transport's. A connection's frames hold or wait for no more of the
+    /// shared budget than its own, and since every reservation is whole,
+    /// frames that wait on each other cannot deadlock.
+    async fn reserve(&self, len: usize) -> Option<InboundReservation> {
+        let connection = self.connection_budget.reserve(len).await?;
+        let transport = self.transport_budget.reserve(len).await?;
+        Some(InboundReservation::stream(connection, transport))
+    }
+}
+
+async fn read_stream(
+    streams: StreamReaders,
     mut recv: quinn::RecvStream,
     channel: ChannelKind,
-    out: FlumeSender<QueuedInboundEvent>,
-    inbound_byte_budget: Arc<ByteBudget>,
     mut shutdown: watch::Receiver<bool>,
-    last_warn: LastWarn,
 ) {
+    let conn_id = streams.conn_id;
     // Frames inside a stream are length-prefixed: u32 BE length then payload.
     // We enforce `MAX_FRAME_BYTES` as a per-frame ceiling: an attacker (or
     // any peer after handshake) framing a header that declares more than the
     // cap causes us to drop the stream before allocating the declared body.
-    // Once the length is validated, reserve from the transport-wide byte
-    // budget before allocating or reading the body; waiting here propagates
-    // QUIC stream flow control to the peer.
+    // Once the length is validated, reserve from the connection's and the
+    // transport's byte budgets before allocating or reading the body; waiting
+    // here propagates QUIC stream flow control to the peer. The body then has
+    // `frame_body_deadline` to arrive, so a peer cannot hold its reservation
+    // by sending slowly.
     loop {
         let mut length_prefix = [0u8; 4];
         match recv.read_exact(&mut length_prefix).await {
@@ -358,20 +383,35 @@ async fn read_stream(
         let reservation = tokio::select! {
             biased;
             _ = wait_for_shutdown(&mut shutdown) => return,
-            reservation = inbound_byte_budget.reserve(len) => match reservation {
+            reservation = streams.reserve(len) => match reservation {
                 Some(reservation) => reservation,
                 None => return,
             }
         };
         let mut payload = vec![0u8; len];
-        if let Err(error) = recv.read_exact(&mut payload).await {
-            tracing::trace!("frame body read error: {error}");
-            return;
+        match tokio::time::timeout(frame_body_deadline(len), recv.read_exact(&mut payload)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                tracing::trace!("frame body read error: {error}");
+                return;
+            }
+            Err(_) => {
+                tracing::warn!(
+                    target: "acacia_net",
+                    conn = conn_id,
+                    bytes = len,
+                    "quic stream frame body missed its deadline; closing connection"
+                );
+                streams
+                    .connection
+                    .close(FRAME_DEADLINE_CLOSE_CODE.into(), FRAME_DEADLINE_REASON);
+                return;
+            }
         }
         if !try_send_received_reserved(
-            &out,
+            &streams.out,
             conn_id,
-            &last_warn,
+            &streams.last_warn,
             TransportEvent::Received {
                 conn: conn_id,
                 channel,
@@ -382,6 +422,13 @@ async fn read_stream(
             return;
         }
     }
+}
+
+/// Time a stream frame body of `len` bytes may take to arrive once its
+/// bytes are reserved.
+pub(super) fn frame_body_deadline(len: usize) -> Duration {
+    let link_millis = len as u64 * 1000 / FRAME_BODY_MIN_BYTES_PER_SECOND as u64;
+    FRAME_BODY_DEADLINE_BASE + Duration::from_millis(link_millis)
 }
 
 /// Truncate a peer-supplied reason string to a safe upper bound.
