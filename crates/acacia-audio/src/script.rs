@@ -140,6 +140,7 @@ pub use acacia_audio_mixer::AudioPlayOptions;
 pub use acacia_audio_mixer::AudioStreamBuffering;
 pub use acacia_audio_mixer::components::AudioSource2D;
 pub use acacia_audio_mixer::components::AudioSource3D;
+pub use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 pub use acacia_audio_mixer::input::processing::AudioInputProcessingCapabilities;
 pub use acacia_audio_mixer::input::processing::AudioInputProcessingMode;
 pub use acacia_audio_mixer::input::processing::AudioInputProcessingOptions;

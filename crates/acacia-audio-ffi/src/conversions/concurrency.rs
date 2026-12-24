@@ -2,18 +2,18 @@ use super::fade::resolve_fade;
 use super::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioConcurrencySettings;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::{ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode};
+use acacia_audio_mixer::{AudioConcurrencyRule, ConcurrencyDucking, ConcurrencySettings, DuckingMode};
 
 impl FromFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
     fn from_ffi(raw: FfiAudioConcurrencySettings) -> Result<Self, AudioError> {
         let rule = match raw.rule {
-            0 => ConcurrencyRule::PreventNew,
-            1 => ConcurrencyRule::StopOldest,
-            2 => ConcurrencyRule::StopFarthestThenPreventNew,
-            3 => ConcurrencyRule::StopFarthestThenOldest,
-            4 => ConcurrencyRule::StopLowestPriority,
-            5 => ConcurrencyRule::StopQuietest,
-            6 => ConcurrencyRule::StopLowestPriorityThenPreventNew,
+            0 => AudioConcurrencyRule::PreventNew,
+            1 => AudioConcurrencyRule::StopOldest,
+            2 => AudioConcurrencyRule::StopFarthestThenPreventNew,
+            3 => AudioConcurrencyRule::StopFarthestThenOldest,
+            4 => AudioConcurrencyRule::StopLowestPriority,
+            5 => AudioConcurrencyRule::StopQuietest,
+            6 => AudioConcurrencyRule::StopLowestPriorityThenPreventNew,
             _ => return Err(AudioError::InvalidEvent("invalid concurrency rule".into())),
         };
         if raw.limit_to_owner > 1 || raw.reserved != 0 || raw.duck_can_recover > 1 || raw.duck_reserved != 0 {

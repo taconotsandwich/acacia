@@ -5,7 +5,7 @@ use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 use acacia_audio_mixer::event::ducking::DuckingMode;
@@ -63,7 +63,7 @@ fn steals_cross_from_events_to_voices_and_back() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
     h.audio
-        .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     let raw = play(&mut h, options()).unwrap();
     let monitor = h.audio.voice_monitor(raw).unwrap();
@@ -89,7 +89,7 @@ fn failed_submission_preserves_the_victim_and_does_not_consume_cooldown() {
             "shared",
             ConcurrencySettings {
                 retrigger_seconds: 1.0,
-                ..settings(ConcurrencyRule::StopOldest)
+                ..settings(AudioConcurrencyRule::StopOldest)
             },
         )
         .unwrap();
@@ -129,7 +129,7 @@ fn voice_capacity_failure_does_not_steal_the_existing_group_member() {
     );
     h.clip("tone", 48_000);
     h.audio
-        .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     let raw = play(&mut h, options()).unwrap();
     h.render(1);
@@ -152,12 +152,12 @@ fn voice_capacity_failure_does_not_steal_the_existing_group_member() {
 #[test]
 fn protected_voices_count_but_cannot_be_selected_by_group_stealing() {
     for rule in [
-        ConcurrencyRule::StopOldest,
-        ConcurrencyRule::StopQuietest,
-        ConcurrencyRule::StopLowestPriority,
-        ConcurrencyRule::StopLowestPriorityThenPreventNew,
-        ConcurrencyRule::StopFarthestThenOldest,
-        ConcurrencyRule::StopFarthestThenPreventNew,
+        AudioConcurrencyRule::StopOldest,
+        AudioConcurrencyRule::StopQuietest,
+        AudioConcurrencyRule::StopLowestPriority,
+        AudioConcurrencyRule::StopLowestPriorityThenPreventNew,
+        AudioConcurrencyRule::StopFarthestThenOldest,
+        AudioConcurrencyRule::StopFarthestThenPreventNew,
     ] {
         let mut h = Harness::new(16);
         h.clip("tone", 48_000);
@@ -239,7 +239,7 @@ fn quietest_selection_observes_accepted_raw_voice_volume_changes() {
             "shared",
             ConcurrencySettings {
                 max_count: 2,
-                ..settings(ConcurrencyRule::StopQuietest)
+                ..settings(AudioConcurrencyRule::StopQuietest)
             },
         )
         .unwrap();
@@ -267,7 +267,7 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         let mut h = Harness::new(32);
         h.clip("tone", 48_000);
         h.audio
-            .configure_concurrency("shared", settings(ConcurrencyRule::StopFarthestThenPreventNew))
+            .configure_concurrency("shared", settings(AudioConcurrencyRule::StopFarthestThenPreventNew))
             .unwrap();
         let mut raw = options();
         raw.placement = Some(AudioPlacement::At3D(glam::Vec3::X * 12.0));

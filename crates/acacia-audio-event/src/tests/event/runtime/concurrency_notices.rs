@@ -10,21 +10,25 @@ use acacia_audio_device::AudioConcurrencyScope;
 use acacia_audio_device::ConcurrencyDiagnostics;
 use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_event_model::StealingMode;
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
 fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback() {
     for (rule, protected, reason) in [
-        (ConcurrencyRule::PreventNew, false, AudioConcurrencyReason::CountLimit),
         (
-            ConcurrencyRule::StopOldest,
+            AudioConcurrencyRule::PreventNew,
+            false,
+            AudioConcurrencyReason::CountLimit,
+        ),
+        (
+            AudioConcurrencyRule::StopOldest,
             true,
             AudioConcurrencyReason::ProtectedMembers,
         ),
         (
-            ConcurrencyRule::StopLowestPriority,
+            AudioConcurrencyRule::StopLowestPriority,
             false,
             AudioConcurrencyReason::Priority,
         ),
@@ -83,7 +87,7 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     h.audio
-        .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     let first = create(&mut h, "first", &["shared"]);
     h.events.set_concurrency_owner(first, 42).unwrap();
@@ -128,7 +132,7 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
 fn a_later_group_veto_reports_only_rejection_and_event_limits_have_their_own_scope() {
     let mut h = Harness::new(16);
     h.audio
-        .configure_concurrency("steal", settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency("steal", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     h.audio
         .configure_concurrency("reject", ConcurrencySettings::default())

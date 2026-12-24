@@ -7,7 +7,7 @@ use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 
@@ -51,7 +51,7 @@ fn controllers_share_group_limits_and_stopping_one_preserves_the_other() {
 fn cross_controller_steals_cancel_a_command_before_it_can_execute() {
     let mut h = Harness::new(16);
     h.audio
-        .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
+        .configure_concurrency("shared", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     let mut other = controller(&h);
     let mut definition = event("command", &["shared"]);
@@ -156,7 +156,7 @@ fn quietest_stealing_reads_live_controls_from_another_controller() {
             "shared",
             ConcurrencySettings {
                 max_count: 2,
-                ..settings(ConcurrencyRule::StopQuietest)
+                ..settings(AudioConcurrencyRule::StopQuietest)
             },
         )
         .unwrap();

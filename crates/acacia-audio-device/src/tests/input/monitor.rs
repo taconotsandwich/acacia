@@ -29,7 +29,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
         .configure_concurrency(
             "live",
             acacia_audio_mixer::event::concurrency::ConcurrencySettings {
-                rule: acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopOldest,
+                rule: acacia_audio_mixer::event::concurrency::AudioConcurrencyRule::StopOldest,
                 ..Default::default()
             },
         )

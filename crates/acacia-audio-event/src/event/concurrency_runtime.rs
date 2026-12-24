@@ -95,9 +95,9 @@ impl AudioEvents {
                     name: incoming.definition.name.as_str(),
                     reason: AudioConcurrencyReason::EventLimit,
                     rule: Some(if incoming.definition.stealing == StealingMode::Oldest {
-                        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopOldest
+                        acacia_audio_mixer::event::concurrency::AudioConcurrencyRule::StopOldest
                     } else {
-                        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopQuietest
+                        acacia_audio_mixer::event::concurrency::AudioConcurrencyRule::StopQuietest
                     }),
                 }),
             )?;

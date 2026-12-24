@@ -6,7 +6,7 @@ pub const MAX_CONCURRENCY_GROUPS: usize = 64;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum ConcurrencyRule {
+pub enum AudioConcurrencyRule {
     PreventNew,
     StopOldest,
     StopFarthestThenPreventNew,
@@ -21,7 +21,7 @@ pub enum ConcurrencyRule {
 #[serde(default)]
 pub struct ConcurrencySettings {
     pub max_count: u32,
-    pub rule: ConcurrencyRule,
+    pub rule: AudioConcurrencyRule,
     pub limit_to_owner: bool,
     pub retrigger_seconds: f32,
     pub steal_fade: AudioFade,
@@ -45,7 +45,7 @@ impl Default for ConcurrencySettings {
     fn default() -> Self {
         Self {
             max_count: 1,
-            rule: ConcurrencyRule::PreventNew,
+            rule: AudioConcurrencyRule::PreventNew,
             limit_to_owner: false,
             retrigger_seconds: 0.0,
             steal_fade: AudioFade::NONE,

@@ -25,7 +25,7 @@ use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::{event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings};
+use acacia_audio_mixer::{event::concurrency::AudioConcurrencyRule, event::concurrency::ConcurrencySettings};
 use acacia_audio_pcm::managed::ManagedSubscriptions;
 
 fn monitor_voice(session: u64) -> Option<u32> {
@@ -186,7 +186,7 @@ fn monitor_and_pcm_exports_share_groups_owners_and_protection() {
         .configure_concurrency(
             "input",
             ConcurrencySettings {
-                rule: ConcurrencyRule::StopOldest,
+                rule: AudioConcurrencyRule::StopOldest,
                 limit_to_owner: true,
                 ..Default::default()
             },

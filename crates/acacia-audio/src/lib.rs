@@ -390,7 +390,7 @@ pub use acacia_audio_mixer::event::automation::AutomationTarget;
 pub use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
 pub use acacia_audio_mixer::event::bus_meters::AudioBusMeter;
 pub use acacia_audio_mixer::event::bus_meters::AudioBusMeterInspection;
-pub use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+pub use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 pub use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 pub use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 pub use acacia_audio_mixer::event::ducking::DuckingMode;

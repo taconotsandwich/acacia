@@ -722,6 +722,7 @@ acacia-audio	Acacia.Engine	enum	AudioCodec			script
 acacia-audio	Acacia.Engine	enum	AudioCompressorParam			script
 acacia-audio	Acacia.Engine	enum	AudioConcurrencyDecisionKind			script
 acacia-audio	Acacia.Engine	enum	AudioConcurrencyReason			script
+acacia-audio	Acacia.Engine	enum	AudioConcurrencyRule			script
 acacia-audio	Acacia.Engine	enum	AudioConcurrencyScope			script
 acacia-audio	Acacia.Engine	enum	AudioConvolutionReverbParam			script
 acacia-audio	Acacia.Engine	enum	AudioDelayParam			script
@@ -1627,6 +1628,13 @@ acacia-audio	Acacia.Engine	variant	AudioConcurrencyReason	Priority	unit	script
 acacia-audio	Acacia.Engine	variant	AudioConcurrencyReason	ProtectedMembers	unit	script
 acacia-audio	Acacia.Engine	variant	AudioConcurrencyReason	RetriggerDelay	unit	script
 acacia-audio	Acacia.Engine	variant	AudioConcurrencyReason	UnknownGroup	unit	script
+acacia-audio	Acacia.Engine	variant	AudioConcurrencyRule	PreventNew	unit	script
+acacia-audio	Acacia.Engine	variant	AudioConcurrencyRule	StopFarthestThenOldest	unit	script
+acacia-audio	Acacia.Engine	variant	AudioConcurrencyRule	StopFarthestThenPreventNew	unit	script
+acacia-audio	Acacia.Engine	variant	AudioConcurrencyRule	StopLowestPriority	unit	script
+acacia-audio	Acacia.Engine	variant	AudioConcurrencyRule	StopLowestPriorityThenPreventNew	unit	script
+acacia-audio	Acacia.Engine	variant	AudioConcurrencyRule	StopOldest	unit	script
+acacia-audio	Acacia.Engine	variant	AudioConcurrencyRule	StopQuietest	unit	script
 acacia-audio	Acacia.Engine	variant	AudioConcurrencyScope	Engine	unit	script
 acacia-audio	Acacia.Engine	variant	AudioConcurrencyScope	Event	unit	script
 acacia-audio	Acacia.Engine	variant	AudioConcurrencyScope	Group	unit	script

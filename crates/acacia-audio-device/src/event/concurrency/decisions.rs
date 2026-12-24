@@ -4,7 +4,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, table::Table};
-use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -45,7 +45,7 @@ pub struct AudioConcurrencyDecision {
     pub scope: AudioConcurrencyScope,
     pub name: String,
     pub reason: AudioConcurrencyReason,
-    pub rule: Option<ConcurrencyRule>,
+    pub rule: Option<AudioConcurrencyRule>,
     pub dsp_sample: u64,
     pub sample_rate: u32,
 }
@@ -62,7 +62,7 @@ pub struct DecisionCause<N = String> {
     pub scope: AudioConcurrencyScope,
     pub name: N,
     pub reason: AudioConcurrencyReason,
-    pub rule: Option<ConcurrencyRule>,
+    pub rule: Option<AudioConcurrencyRule>,
 }
 
 pub struct PlannedStop {
@@ -131,7 +131,7 @@ pub struct Rejection<'a> {
 impl<'a> Rejection<'a> {
     pub fn group(
         name: &'a str,
-        rule: Option<ConcurrencyRule>,
+        rule: Option<AudioConcurrencyRule>,
         reason: AudioConcurrencyReason,
         message: &'static str,
     ) -> Self {
