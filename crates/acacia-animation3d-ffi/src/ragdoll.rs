@@ -5,6 +5,7 @@ use acacia_animation3d::engine;
 use acacia_animation3d::ragdoll::{RagdollControl, RagdollMapping, RagdollPhase, RagdollTransitionError};
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
 fn error(status: StatusCode, message: impl AsRef<str>) -> StatusCode {
@@ -100,15 +101,13 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_transition(
     })
 }
 
-/// # Safety
-/// All three output pointers must be writable for their declared type.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_ragdoll_state(
+pub extern "C" fn acacia_animator3d_ragdoll_state(
     entity: FfiEntity,
-    phase: *mut u8,
-    weight: *mut f32,
-    owns_root_motion: *mut u8,
+    phase: Out<'_, u8>,
+    weight: Out<'_, f32>,
+    owns_root_motion: Out<'_, u8>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if phase.is_null() || weight.is_null() || owns_root_motion.is_null() {
@@ -130,17 +129,14 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_state(
             Some(Err(status)) => return status,
             None => return error(StatusCode::InternalError, "no world pointer set"),
         };
-        // SAFETY: the three outputs were checked non-null and C# passes each as one writable value.
-        unsafe {
-            *phase = match state.phase {
-                RagdollPhase::Animated => 0,
-                RagdollPhase::Entering => 1,
-                RagdollPhase::Simulated => 2,
-                RagdollPhase::Recovering => 3,
-            };
-            *weight = state.weight;
-            *owns_root_motion = u8::from(state.owns_root_motion);
-        }
+        phase.write(match state.phase {
+            RagdollPhase::Animated => 0,
+            RagdollPhase::Entering => 1,
+            RagdollPhase::Simulated => 2,
+            RagdollPhase::Recovering => 3,
+        });
+        weight.write(state.weight);
+        owns_root_motion.write(u8::from(state.owns_root_motion));
         StatusCode::Ok
     })
 }

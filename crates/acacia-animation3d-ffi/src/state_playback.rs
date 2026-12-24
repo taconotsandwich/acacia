@@ -3,6 +3,7 @@ use acacia_animation3d::graph::eval::{AnimationFade, FollowOnOptions, StateTarge
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::Entity;
 use acacia_curve::engine::ease_from_wire;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::is_deferred;
@@ -20,14 +21,10 @@ fn invalid_argument(message: &str) -> StatusCode {
 /// Ask a playback channel node to show one of its states. The channel applies the
 /// request in its next evaluation; the handle written to `out` is valid at once.
 /// A request that cannot apply still gets a handle, whose result reads `Rejected`.
-///
-/// # Safety
-///
-/// `out` must be a valid writable pointer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_animator3d_play_state(
+pub extern "C" fn acacia_animator3d_play_state(
     entity: FfiEntity,
     channel: u32,
     state: u16,
@@ -36,7 +33,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
     restart: u8,
     sync: u8,
     owner: u64,
-    out: *mut FfiPlaybackHandle,
+    out: Out<'_, FfiPlaybackHandle>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
@@ -62,12 +59,9 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
         if is_deferred() {
             return with_animator!(entity, |animator| {
                 let handle = engine::animator_issue_playback(animator);
-                // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-                unsafe {
-                    *out = FfiPlaybackHandle {
-                        id: handle_value(handle),
-                    }
-                };
+                out.write(FfiPlaybackHandle {
+                    id: handle_value(handle),
+                });
                 push_domain_command(AnimationCommand::PlayState {
                     entity: Entity::from(entity),
                     handle,
@@ -80,12 +74,9 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
 
         with_animator_mut!(entity, |animator| {
             let handle = engine::animator_play_state(&mut animator, target, options);
-            // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-            unsafe {
-                *out = FfiPlaybackHandle {
-                    id: handle_value(handle),
-                }
-            };
+            out.write(FfiPlaybackHandle {
+                id: handle_value(handle),
+            });
             StatusCode::Ok
         })
     })
@@ -93,14 +84,10 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
 
 /// Ask a state to follow a playback on the update its clip ends, starting
 /// `early_fade` seconds sooner. A follow-on belongs to its predecessor's owner.
-///
-/// # Safety
-///
-/// `out` must be a valid writable pointer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_animator3d_then_state(
+pub extern "C" fn acacia_animator3d_then_state(
     entity: FfiEntity,
     predecessor: FfiPlaybackHandle,
     channel: u32,
@@ -109,7 +96,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
     curve: FfiEase,
     early_fade: f32,
     sync: u8,
-    out: *mut FfiPlaybackHandle,
+    out: Out<'_, FfiPlaybackHandle>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
@@ -136,12 +123,9 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         if is_deferred() {
             return with_animator!(entity, |animator| {
                 let handle = engine::animator_issue_playback(animator);
-                // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-                unsafe {
-                    *out = FfiPlaybackHandle {
-                        id: handle_value(handle),
-                    }
-                };
+                out.write(FfiPlaybackHandle {
+                    id: handle_value(handle),
+                });
                 push_domain_command(AnimationCommand::ThenState {
                     entity: Entity::from(entity),
                     handle,
@@ -155,12 +139,9 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
 
         with_animator_mut!(entity, |animator| {
             let handle = engine::animator_then_state(&mut animator, predecessor, target, options);
-            // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-            unsafe {
-                *out = FfiPlaybackHandle {
-                    id: handle_value(handle),
-                }
-            };
+            out.write(FfiPlaybackHandle {
+                id: handle_value(handle),
+            });
             StatusCode::Ok
         })
     })

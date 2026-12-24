@@ -33,23 +33,32 @@ fn update_mode_validates_and_applies_direct_and_deferred_writes() {
     let mut mode = 255;
     // SAFETY: `mode` is a live local the export writes once.
     enter_world(&mut world, |_| unsafe {
-        assert_eq!(acacia_animator3d_get_update_mode(ffi_entity, &mut mode), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator3d_get_update_mode(ffi_entity, Out::from(&mut mode)),
+            StatusCode::Ok
+        );
         assert_eq!(mode, 0);
         assert_eq!(acacia_animator3d_set_update_mode(ffi_entity, 1), StatusCode::Ok);
-        assert_eq!(acacia_animator3d_get_update_mode(ffi_entity, &mut mode), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator3d_get_update_mode(ffi_entity, Out::from(&mut mode)),
+            StatusCode::Ok
+        );
         assert_eq!(mode, 1);
         assert_eq!(
             acacia_animator3d_set_update_mode(ffi_entity, 2),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_animator3d_get_update_mode(ffi_entity, std::ptr::null_mut()),
+            acacia_animator3d_get_update_mode(ffi_entity, Out::null()),
             StatusCode::InvalidArgument
         );
         begin_script_overlay();
         enter_deferred();
         assert_eq!(acacia_animator3d_set_update_mode(ffi_entity, 0), StatusCode::Ok);
-        assert_eq!(acacia_animator3d_get_update_mode(ffi_entity, &mut mode), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator3d_get_update_mode(ffi_entity, Out::from(&mut mode)),
+            StatusCode::Ok
+        );
         assert_eq!(mode, 0, "deferred read sees pending overlay value");
     })
     .expect("no world is bound");

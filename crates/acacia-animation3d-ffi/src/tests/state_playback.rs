@@ -64,12 +64,12 @@ fn invalid_arguments_are_refused_and_write_nothing() {
         (0.0, linear, 0, 2),
     ] {
         assert_eq!(
-            scene.play_raw(fade, curve, restart, sync, &mut out),
+            scene.play_raw(fade, curve, restart, sync, Out::from(&mut out)),
             StatusCode::InvalidArgument
         );
     }
     assert_eq!(
-        scene.play_raw(0.0, linear, 0, 0, std::ptr::null_mut()),
+        scene.play_raw(0.0, linear, 0, 0, Out::null()),
         StatusCode::InvalidArgument
     );
 
@@ -82,12 +82,12 @@ fn invalid_arguments_are_refused_and_write_nothing() {
         (0.0, linear, 0.0, 2),
     ] {
         assert_eq!(
-            scene.then_raw(play, fade, curve, early_fade, sync, &mut out),
+            scene.then_raw(play, fade, curve, early_fade, sync, Out::from(&mut out)),
             StatusCode::InvalidArgument
         );
     }
     assert_eq!(
-        scene.then_raw(play, 0.0, linear, 0.0, 0, std::ptr::null_mut()),
+        scene.then_raw(play, 0.0, linear, 0.0, 0, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(out.id, 42);
@@ -147,7 +147,7 @@ fn a_request_on_a_gone_target_reports_it() {
     scene.host(|world| world.despawn(entity));
     let mut out = FfiPlaybackHandle { id: 42 };
     assert_eq!(
-        scene.play_raw(0.0, Default::default(), 0, 0, &mut out),
+        scene.play_raw(0.0, Default::default(), 0, 0, Out::from(&mut out)),
         StatusCode::EntityDead
     );
     assert_eq!(out.id, 42);

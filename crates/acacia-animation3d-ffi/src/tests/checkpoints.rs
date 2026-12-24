@@ -60,9 +60,8 @@ fn scene() -> (App, Entity, Handle<Skeleton>) {
 
 fn request(world: &mut World, entity: Entity) -> u64 {
     let mut id = 0;
-    // SAFETY: Live world context and aligned, writable local output.
-    let status = script(world, || unsafe {
-        acacia_animator3d_capture_checkpoint(entity.into(), &mut id)
+    let status = script(world, || {
+        acacia_animator3d_capture_checkpoint(entity.into(), Out::from(&mut id))
     });
     assert_eq!(status, StatusCode::Ok);
     assert_ne!(id, 0);
@@ -246,8 +245,7 @@ fn handles_cannot_cross_engine_instances_or_bypass_output_validation() {
         assert_eq!(acacia_animation_checkpoint_status(id), StatusCode::InvalidArgument);
         assert_eq!(acacia_animation_checkpoint_restore(id), StatusCode::InvalidArgument);
         assert_eq!(
-            // SAFETY: deliberate null output validation; no dereference should occur.
-            unsafe { acacia_animator3d_capture_checkpoint(second_entity.into(), std::ptr::null_mut()) },
+            acacia_animator3d_capture_checkpoint(second_entity.into(), Out::null()),
             StatusCode::InvalidArgument
         );
     });

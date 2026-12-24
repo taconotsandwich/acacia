@@ -7,7 +7,7 @@ use acacia_animation3d::{
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ffi_abi::{guard, guard_or};
+use acacia_ffi_abi::{Out, copy_exact, guard, guard_or, out_slice, query_out_slice};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
 fn unavailable() -> StatusCode {
@@ -15,11 +15,9 @@ fn unavailable() -> StatusCode {
     StatusCode::NotReady
 }
 
-/// # Safety
-/// `out` must be aligned writable storage for one budget.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animation_get_streaming_budget(out: *mut FfiClipStreamingBudget) -> StatusCode {
+pub extern "C" fn acacia_animation_get_streaming_budget(out: Out<'_, FfiClipStreamingBudget>) -> StatusCode {
     guard(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
@@ -28,13 +26,10 @@ pub unsafe extern "C" fn acacia_animation_get_streaming_budget(out: *mut FfiClip
             let Some(budget) = world.get_resource::<ClipStreamingBudget>() else {
                 return unavailable();
             };
-            // SAFETY: Caller supplies writable aligned storage; all fields initialized.
-            unsafe {
-                out.write(FfiClipStreamingBudget {
-                    lookahead_seconds: budget.lookahead_seconds,
-                    max_prefetch_segments: budget.max_prefetch_segments,
-                });
-            }
+            out.write(FfiClipStreamingBudget {
+                lookahead_seconds: budget.lookahead_seconds,
+                max_prefetch_segments: budget.max_prefetch_segments,
+            });
             StatusCode::Ok
         })
         .unwrap_or_else(unavailable)
@@ -74,11 +69,9 @@ pub unsafe extern "C" fn acacia_animation_set_streaming_budget(seconds: f32, seg
     })
 }
 
-/// # Safety
-/// `out` must be aligned writable storage for one statistics value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animation_streaming_stats(out: *mut FfiClipStreamingStats) -> StatusCode {
+pub extern "C" fn acacia_animation_streaming_stats(out: Out<'_, FfiClipStreamingStats>) -> StatusCode {
     guard(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
@@ -87,17 +80,14 @@ pub unsafe extern "C" fn acacia_animation_streaming_stats(out: *mut FfiClipStrea
             let Some(stats) = world.get_resource::<ClipStreamingStats>() else {
                 return unavailable();
             };
-            // SAFETY: Caller supplies writable aligned storage; no borrowed data escapes.
-            unsafe {
-                out.write(FfiClipStreamingStats {
-                    referenced_bytes: stats.referenced_bytes,
-                    evicted_segments: stats.evicted_segments,
-                    referenced_segments: stats.referenced_segments,
-                    prefetch_segments: stats.prefetch_segments,
-                    refused_prefetches: stats.refused_prefetches,
-                    loading_segments: stats.loading_segments,
-                });
-            }
+            out.write(FfiClipStreamingStats {
+                referenced_bytes: stats.referenced_bytes,
+                evicted_segments: stats.evicted_segments,
+                referenced_segments: stats.referenced_segments,
+                prefetch_segments: stats.prefetch_segments,
+                refused_prefetches: stats.refused_prefetches,
+                loading_segments: stats.loading_segments,
+            });
             StatusCode::Ok
         })
         .unwrap_or_else(unavailable)
@@ -105,40 +95,36 @@ pub unsafe extern "C" fn acacia_animation_streaming_stats(out: *mut FfiClipStrea
 }
 
 /// # Safety
-/// `out` must address `capacity` writable bytes (or null for a probe), and
-/// `count` one writable i32. Output regions must not overlap.
+/// `out` must address `capacity` writable bytes, or be null with a zero
+/// `capacity` for a probe. Output regions must not overlap.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animation_get_cadence(out: *mut u8, capacity: i32, count: *mut i32) -> StatusCode {
+pub unsafe extern "C" fn acacia_animation_get_cadence(
+    out: *mut u8,
+    capacity: i32,
+    mut count: Out<'_, i32>,
+) -> StatusCode {
     guard(|| {
         if count.is_null() || capacity < 0 {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: Non-null output count is valid under the caller contract.
-        unsafe {
-            count.write(0);
-        }
+        count.reborrow().write(0);
         with_world(|world| {
             let Some(cadence) = world.get_resource::<AnimationEvaluationCadence>() else {
                 return unavailable();
             };
             // Only 256 LOD levels are representable by the animator.
             let values = &cadence.frame_intervals[..cadence.frame_intervals.len().min(256)];
-            // SAFETY: Caller supplied writable count.
-            unsafe {
-                count.write(values.len() as i32);
-            }
-            if out.is_null() && capacity == 0 {
-                return StatusCode::Ok;
-            }
-            if out.is_null() || (capacity as usize) < values.len() {
+            count.write(values.len() as i32);
+            // SAFETY: the caller gives a non-null `out` `capacity` writable bytes.
+            let Ok(buffer) = (unsafe { out_slice(out, capacity) }) else {
                 return StatusCode::InvalidArgument;
+            };
+            if out.is_null() || copy_exact(buffer, values).is_complete() {
+                StatusCode::Ok
+            } else {
+                StatusCode::InvalidArgument
             }
-            // SAFETY: Capacity checked; owned source cannot overlap caller output.
-            unsafe {
-                std::ptr::copy_nonoverlapping(values.as_ptr(), out, values.len());
-            }
-            StatusCode::Ok
         })
         .unwrap_or_else(unavailable)
     })
@@ -235,9 +221,10 @@ pub unsafe extern "C" fn acacia_animator3d_diagnostics(entity: FfiEntity, out: *
     guard_or(
         || i32::MIN,
         || {
-            if capacity < 0 {
+            // SAFETY: the caller gives a non-null `out` `capacity` writable bytes.
+            let Ok(out) = (unsafe { query_out_slice(out, capacity) }) else {
                 return i32::MIN;
-            }
+            };
             with_world(|world| {
                 let e = Entity::from(entity);
                 if !world.is_alive(e) || world.get_component::<Animator3D>(e).is_none() {
@@ -256,14 +243,11 @@ pub unsafe extern "C" fn acacia_animator3d_diagnostics(entity: FfiEntity, out: *
                 let Ok(length) = i32::try_from(bytes.len()) else {
                     return i32::MIN;
                 };
-                if out.is_null() || capacity < length {
-                    return -length;
+                if copy_exact(out, &bytes).is_complete() {
+                    length
+                } else {
+                    -length
                 }
-                // SAFETY: Caller guarantees capacity writable bytes; length checked.
-                unsafe {
-                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
-                }
-                length
             })
             .unwrap_or_else(|| {
                 unavailable();

@@ -1,15 +1,13 @@
 use super::{ANIMATOR3D_OVERLAY, FfiEntity, MISSING_ANIMATOR3D, StatusCode, set_last_error};
 use acacia_animation3d::{AnimationLodMode, Animator3D, engine};
 use acacia_core::Entity;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::checked_write::{read_component, write_component};
 
 /// Read who sets the animator's bone LOD level (0 = view, 1 = manual).
-///
-/// # Safety
-/// `out` must be writable and a valid world context must be set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             set_last_error("null output pointer");
@@ -17,13 +15,10 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: 
         }
         match read_component::<Animator3D>(Entity::from(entity), ANIMATOR3D_OVERLAY, MISSING_ANIMATOR3D) {
             Ok(animator) => {
-                // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
-                unsafe {
-                    *out = match animator.lod_mode() {
-                        AnimationLodMode::View => 0,
-                        AnimationLodMode::Manual => 1,
-                    }
-                };
+                out.write(match animator.lod_mode() {
+                    AnimationLodMode::View => 0,
+                    AnimationLodMode::Manual => 1,
+                });
                 StatusCode::Ok
             }
             Err(status) => status,
@@ -58,12 +53,9 @@ pub unsafe extern "C" fn acacia_animator3d_set_lod_mode(entity: FfiEntity, mode:
 }
 
 /// Read the animator's bone LOD level (0 = full detail).
-///
-/// # Safety
-/// `out` must be writable and a valid world context must be set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             set_last_error("null output pointer");
@@ -71,8 +63,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out:
         }
         match read_component::<Animator3D>(Entity::from(entity), ANIMATOR3D_OVERLAY, MISSING_ANIMATOR3D) {
             Ok(animator) => {
-                // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
-                unsafe { *out = animator.lod_level() };
+                out.write(animator.lod_level());
                 StatusCode::Ok
             }
             Err(status) => status,

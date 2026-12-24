@@ -3,7 +3,6 @@ use acacia_core::AssetId;
 #[cfg(test)]
 use acacia_core::Entity;
 use acacia_ecs::World;
-#[cfg(test)]
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::FfiPlaybackHandle;
 use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
@@ -62,16 +61,18 @@ impl Scene {
         curve: acacia_scripting_ffi::ffi::curve::FfiEase,
         restart: u8,
         sync: u8,
-        out: *mut FfiPlaybackHandle,
+        out: Out<'_, FfiPlaybackHandle>,
     ) -> StatusCode {
-        // SAFETY: every caller passes a writable handle or a null it expects refused.
-        unsafe { acacia_animator3d_play_state(self.ffi(), CHANNEL, 1, fade, curve, restart, sync, 0, out) }
+        acacia_animator3d_play_state(self.ffi(), CHANNEL, 1, fade, curve, restart, sync, 0, out)
     }
 
     #[cfg(test)]
     pub(crate) fn play(&self) -> FfiPlaybackHandle {
         let mut out = FfiPlaybackHandle { id: 0 };
-        assert_eq!(self.play_raw(0.1, Default::default(), 0, 0, &mut out), StatusCode::Ok);
+        assert_eq!(
+            self.play_raw(0.1, Default::default(), 0, 0, Out::from(&mut out)),
+            StatusCode::Ok
+        );
         assert_ne!(out.id, 0);
         out
     }
@@ -84,17 +85,16 @@ impl Scene {
         curve: acacia_scripting_ffi::ffi::curve::FfiEase,
         early_fade: f32,
         sync: u8,
-        out: *mut FfiPlaybackHandle,
+        out: Out<'_, FfiPlaybackHandle>,
     ) -> StatusCode {
-        // SAFETY: every caller passes a writable handle or a null it expects refused.
-        unsafe { acacia_animator3d_then_state(self.ffi(), predecessor, CHANNEL, 2, fade, curve, early_fade, sync, out) }
+        acacia_animator3d_then_state(self.ffi(), predecessor, CHANNEL, 2, fade, curve, early_fade, sync, out)
     }
 
     #[cfg(test)]
     pub(crate) fn then(&self, predecessor: FfiPlaybackHandle) -> FfiPlaybackHandle {
         let mut out = FfiPlaybackHandle { id: 0 };
         assert_eq!(
-            self.then_raw(predecessor, 0.1, Default::default(), 0.0, 0, &mut out),
+            self.then_raw(predecessor, 0.1, Default::default(), 0.0, 0, Out::from(&mut out)),
             StatusCode::Ok
         );
         assert_ne!(out.id, 0);
@@ -160,32 +160,28 @@ impl AnimationDispatchWorkload {
         for &entity in &self.crowd {
             let mut play = FfiPlaybackHandle { id: 0 };
             let mut follow = FfiPlaybackHandle { id: 0 };
-            // SAFETY: both outputs are writable locals and the fixture owns
-            // the installed world containing each target entity.
-            unsafe {
-                std::hint::black_box(acacia_animator3d_play_state(
-                    entity,
-                    CHANNEL,
-                    1,
-                    0.1,
-                    Default::default(),
-                    0,
-                    0,
-                    0,
-                    &mut play,
-                ));
-                std::hint::black_box(acacia_animator3d_then_state(
-                    entity,
-                    play,
-                    CHANNEL,
-                    2,
-                    0.1,
-                    Default::default(),
-                    0.0,
-                    0,
-                    &mut follow,
-                ));
-            }
+            std::hint::black_box(acacia_animator3d_play_state(
+                entity,
+                CHANNEL,
+                1,
+                0.1,
+                Default::default(),
+                0,
+                0,
+                0,
+                Out::from(&mut play),
+            ));
+            std::hint::black_box(acacia_animator3d_then_state(
+                entity,
+                play,
+                CHANNEL,
+                2,
+                0.1,
+                Default::default(),
+                0.0,
+                0,
+                Out::from(&mut follow),
+            ));
             std::hint::black_box((play, follow));
         }
     }

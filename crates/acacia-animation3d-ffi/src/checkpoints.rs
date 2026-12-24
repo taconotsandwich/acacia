@@ -3,7 +3,7 @@ use acacia_animation3d::engine;
 use acacia_animation3d::systems::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
 use acacia_app::App;
 use acacia_ecs::{Resource, World};
-use acacia_ffi_abi::{SyncHandleTable, guard};
+use acacia_ffi_abi::{Out, SyncHandleTable, guard};
 use std::sync::Mutex;
 
 // A C# checkpoint holds an id here, not a native address, so its finalizer can
@@ -64,26 +64,18 @@ fn rejected(error: AnimationCheckpointError) -> StatusCode {
 
 /// Request capture at the completed animation update boundary. The owned handle
 /// must be released, including after a failed capture.
-/// # Safety
-/// `out` must point to writable, aligned u64 storage in a valid script context.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(entity: FfiEntity, out: *mut u64) -> StatusCode {
+pub extern "C" fn acacia_animator3d_capture_checkpoint(entity: FfiEntity, mut out: Out<'_, u64>) -> StatusCode {
     guard(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: Caller provides aligned writable output storage.
-        unsafe {
-            out.write(0);
-        }
+        out.reborrow().write(0);
         with_animator!(entity, |_animator| {
             match with_world(|world| issue(world, entity.into())).unwrap_or(Err(StatusCode::NotReady)) {
                 Ok(id) => {
-                    // SAFETY: Caller provided writable output storage; id is an opaque integer.
-                    unsafe {
-                        out.write(id);
-                    }
+                    out.write(id);
                     StatusCode::Ok
                 }
                 Err(status) => status,

@@ -36,13 +36,16 @@ fn lod(world: &World, entity: Entity) -> (AnimationLodMode, u8) {
 }
 
 /// The mode and level as a script reads them.
-unsafe fn read(entity: FfiEntity) -> (u8, u8) {
+fn read(entity: FfiEntity) -> (u8, u8) {
     let (mut mode, mut level) = (255, 255);
-    // SAFETY: both outputs are live locals.
-    unsafe {
-        assert_eq!(acacia_animator3d_get_lod_mode(entity, &mut mode), StatusCode::Ok);
-        assert_eq!(acacia_animator3d_get_lod_level(entity, &mut level), StatusCode::Ok);
-    }
+    assert_eq!(
+        acacia_animator3d_get_lod_mode(entity, Out::from(&mut mode)),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_animator3d_get_lod_level(entity, Out::from(&mut level)),
+        StatusCode::Ok
+    );
     (mode, level)
 }
 
@@ -63,11 +66,11 @@ fn lod_level_write_takes_the_level_from_the_view() {
         assert_eq!(acacia_animator3d_set_lod_mode(ffi_entity, 1), StatusCode::Ok);
         assert_eq!(read(ffi_entity), (1, 2));
         assert_eq!(
-            acacia_animator3d_get_lod_mode(ffi_entity, std::ptr::null_mut()),
+            acacia_animator3d_get_lod_mode(ffi_entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_animator3d_get_lod_level(ffi_entity, std::ptr::null_mut()),
+            acacia_animator3d_get_lod_level(ffi_entity, Out::null()),
             StatusCode::InvalidArgument
         );
     })
