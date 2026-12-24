@@ -10,7 +10,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 0,
-    "ts": 699972.0
+    "ts": 0.0
   },
   {
     "cat": "phase",
@@ -19,7 +19,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 0,
-    "ts": 700022.0
+    "ts": 50.0
   },
   {
     "cat": "phase",
@@ -28,7 +28,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 0,
-    "ts": 703022.0
+    "ts": 3050.0
   },
   {
     "cat": "phase",
@@ -37,7 +37,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 0,
-    "ts": 707022.0
+    "ts": 7050.0
   },
   {
     "cat": "phase",
@@ -46,7 +46,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 0,
-    "ts": 707222.0
+    "ts": 7250.0
   },
   {
     "cat": "phase",
@@ -55,7 +55,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 0,
-    "ts": 708022.0
+    "ts": 8050.0
   },
   {
     "cat": "phase",
@@ -64,7 +64,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 0,
-    "ts": 715022.0
+    "ts": 15050.0
   },
   {
     "cat": "system",
@@ -73,7 +73,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 10,
-    "ts": 700032.0
+    "ts": 60.0
   },
   {
     "cat": "system",
@@ -82,7 +82,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 12,
-    "ts": 703072.0
+    "ts": 3100.0
   },
   {
     "cat": "scope",
@@ -91,7 +91,7 @@ expression: parsed
     "ph": "X",
     "pid": 1,
     "tid": 102,
-    "ts": 703172.0
+    "ts": 3200.0
   },
   {
     "cat": "gpu",
@@ -100,7 +100,7 @@ expression: parsed
     "ph": "X",
     "pid": 2,
     "tid": 0,
-    "ts": 699972.0
+    "ts": 0.0
   },
   {
     "args": {
@@ -111,7 +111,7 @@ expression: parsed
     "ph": "C",
     "pid": 1,
     "tid": 0,
-    "ts": 699972.0
+    "ts": 0.0
   },
   {
     "args": {
@@ -122,6 +122,6 @@ expression: parsed
     "ph": "C",
     "pid": 1,
     "tid": 0,
-    "ts": 699972.0
+    "ts": 0.0
   }
 ]
