@@ -1,10 +1,12 @@
 //! The shadow feature's settings, the shadow configuration a 3D renderer
-//! applies to the world from them, and the configuration each output draws
-//! with once its camera's overrides are laid over them.
+//! applies to the world from them with the world's `Shadows` options laid
+//! over them, and the configuration each output draws with once its
+//! camera's overrides are laid over those.
 
-use acacia_binary::Table;
+use acacia_binary::{Table, Value};
 use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::{Resource, World};
+use acacia_light3d::Shadows;
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{
@@ -111,7 +113,8 @@ fn quality_defaults(quality: ShadowQuality) -> ShadowConfig {
 }
 
 /// Apply the shadows of `config`, a 3D renderer, to `world`: the
-/// configuration of its enabled shadow feature becomes the world's, and the
+/// configuration of its enabled shadow feature, with the world's shadow
+/// options laid over it, becomes the world's, and the
 /// GPU resources of the material passes built from it are built again. A
 /// renderer that names no shadow feature leaves the world's shadows as they
 /// are while the 3D pipeline still draws the shadow pass; once the pipeline
@@ -130,7 +133,7 @@ pub(crate) fn apply_shadow_settings(world: &mut World, config: &AcaciaRendererCo
         }
         return;
     };
-    let shadow = match resolve(&[&feature.settings]) {
+    let shadow = match resolve(&[&feature.settings, &options_settings(world)]) {
         Ok(shadow) => shadow,
         Err(error) => {
             tracing::error!("renderer shadow settings: {error}");
@@ -143,7 +146,8 @@ pub(crate) fn apply_shadow_settings(world: &mut World, config: &AcaciaRendererCo
 }
 
 /// The shadow configuration the current output draws with: the renderer's
-/// shadow settings with its camera's overrides of them laid over, in the
+/// shadow settings with the world's shadow options and then its camera's
+/// overrides of them laid over, in the
 /// settings each output fits its cascades and uploads its uniforms with
 /// (max distance, cascade split, depth and normal bias, filter). The atlas
 /// size, cascade count and slope bias size the shadow maps and depth
@@ -154,7 +158,7 @@ pub(crate) fn output_shadow_config(world: &World) -> Option<ShadowConfig> {
     let Some(camera) = camera_shadow_settings(world) else {
         return Some(frame);
     };
-    match resolve(&[&renderer_settings(world), &camera]) {
+    match resolve(&[&renderer_settings(world), &options_settings(world), &camera]) {
         Ok(output) => Some(ShadowConfig {
             max_distance: output.max_distance,
             depth_bias: output.depth_bias,
@@ -206,6 +210,74 @@ fn renderer_settings(world: &World) -> Table {
         .get_resource::<RendererShadowSettings>()
         .map(|settings| settings.0.clone())
         .unwrap_or_default()
+}
+
+/// The world's shadow options as shadow settings: each option a game set.
+fn options_settings(world: &World) -> Table {
+    let mut settings = Table::new();
+    let Some(shadows) = world.get_resource::<Shadows>().map(|shadows| *shadows) else {
+        return settings;
+    };
+    if let Some(quality) = shadows.quality() {
+        let index = match quality {
+            ShadowQuality::Low => 0,
+            ShadowQuality::Medium => 1,
+            ShadowQuality::High => 2,
+            ShadowQuality::Ultra => 3,
+        };
+        settings.insert("quality".to_owned(), Value::Integer(index));
+    }
+    if let Some(atlas_size) = shadows.atlas_size() {
+        settings.insert("atlas_size".to_owned(), Value::Integer(atlas_size.into()));
+    }
+    if let Some(cascade_count) = shadows.cascade_count() {
+        settings.insert("cascade_count".to_owned(), Value::Integer(cascade_count.into()));
+    }
+    if let Some(filter) = shadows.filter() {
+        let index = match filter {
+            ShadowFilter::Hard => 0,
+            ShadowFilter::Pcf => 1,
+            ShadowFilter::Pcss => 2,
+        };
+        settings.insert("filter".to_owned(), Value::Integer(index));
+    }
+    settings
+}
+
+/// The shadow options the world's shadow configuration was last built with.
+#[derive(Default)]
+struct AppliedShadowOptions(Shadows);
+
+impl Resource for AppliedShadowOptions {}
+
+/// Build the world's shadow configuration again once the shadow options
+/// changed, from the renderer's shadow settings with the options laid over
+/// them, and the material passes' GPU resources with it when it differs, so
+/// a change takes effect from the start of the frame after it was set. A
+/// world that draws no shadows keeps none.
+pub(crate) fn apply_shadow_options(world: &mut World) {
+    let Some(options) = world.get_resource::<Shadows>().map(|shadows| *shadows) else {
+        return;
+    };
+    let applied = world
+        .get_resource::<AppliedShadowOptions>()
+        .map(|applied| applied.0)
+        .unwrap_or_default();
+    if applied == options {
+        return;
+    }
+    world.insert_resource(AppliedShadowOptions(options));
+    let Some(current) = world.get_resource::<ShadowConfig>().map(|config| config.clone()) else {
+        return;
+    };
+    match resolve(&[&renderer_settings(world), &options_settings(world)]) {
+        Ok(shadow) if shadow != current => {
+            world.insert_resource(shadow);
+            rebuild_pipelines(world);
+        }
+        Ok(_) => {}
+        Err(error) => tracing::error!("shadow options left the shadows as they were: {error}"),
+    }
 }
 
 /// Whether the pipeline `Camera3D` cameras draw with, the kind's own or

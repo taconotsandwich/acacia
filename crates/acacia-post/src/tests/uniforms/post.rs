@@ -32,6 +32,21 @@ fn every_fullscreen_upload_byte_matches_shader_words() {
             sharpness: 0.375,
         };
         assert_eq!(aa.encode().as_slice(), float_bytes(&[value, 0.125, 3.0, 0.375]));
+        let composite = CompositeParamsGpu {
+            exponent: value,
+            _padding0: 0.0,
+            _padding1: Vec2::ZERO,
+        };
+        assert_eq!(composite.encode().as_slice(), float_bytes(&[value, 0.0, 0.0, 0.0]));
+    }
+}
+
+#[test]
+fn the_composite_raises_colours_to_the_inverse_of_the_brightness() {
+    for (brightness, exponent) in [(1.0, 1.0), (2.0, 0.5), (0.5, 2.0), (1.25, 0.8)] {
+        let params = CompositeParamsGpu::for_brightness(brightness);
+        assert_eq!(params.exponent, exponent, "{brightness}");
+        assert_eq!(params.encode().as_slice(), float_bytes(&[exponent, 0.0, 0.0, 0.0]));
     }
 }
 
@@ -52,6 +67,15 @@ mod shader_tests {
                     .collect(),
             },
             layout::Layout {
+                name: "CompositeParams",
+                size: CompositeParamsGpu::SHADER_SIZE.get(),
+                fields: ["exponent", "_padding0", "_padding1"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, name)| (name, CompositeParamsGpu::METADATA.offset(i)))
+                    .collect(),
+            },
+            layout::Layout {
                 name: "AntiAliasingParams",
                 size: AntiAliasingParamsGpu::SHADER_SIZE.get(),
                 fields: ["texel_size", "quality", "sharpness"]
@@ -65,6 +89,7 @@ mod shader_tests {
 
     fn shader() -> String {
         layout::registered_struct("fullscreen_tonemap", "TonemapParams")
+            + &layout::registered_struct("post_composite", "CompositeParams")
             + &layout::registered_struct("anti_aliasing", "AntiAliasingParams")
             + "\n@compute @workgroup_size(1) fn main() {}"
     }

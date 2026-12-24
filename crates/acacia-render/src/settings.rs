@@ -205,7 +205,8 @@ impl SettingsProvider for AcaciaRenderPipelineAsset {
     }
 
     /// The render target settings are those of the quality level the camera
-    /// renderers were last assembled at.
+    /// renderers were last assembled at, with the world's `Graphics`
+    /// options laid over them.
     fn prepare_apply(self, world: &World) -> Result<PreparedSettingsApply, SettingsError> {
         for level in 0..self.quality_levels.len() {
             resolved_render_target(&self.render_target_at(Some(level)))?;
@@ -213,7 +214,8 @@ impl SettingsProvider for AcaciaRenderPipelineAsset {
         let level = world
             .get_resource::<CameraRenderers>()
             .and_then(|renderers| renderers.assembled_quality_level());
-        let target_settings = resolved_render_target(&self.render_target_at(level))?;
+        let target = crate::graphics::with_graphics_options(world, self.render_target_at(level));
+        let target_settings = resolved_render_target(&target)?;
         Ok(Box::new(move |world| {
             world.insert_resource(self);
             world.insert_resource(target_settings);

@@ -97,6 +97,11 @@ impl Plugin for UnlitPlugin {
         app.world
             .resource_mut::<CameraRenderers>()
             .register_kind_settings(CameraSourceKind::Camera3D, crate::shadow_feature::apply_shadow_settings);
+        if app.world.get_resource::<acacia_light3d::Shadows>().is_none() {
+            app.add_resource(acacia_light3d::Shadows::default());
+        }
+        app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, crate::shadow_feature::apply_shadow_options);
 
         // Ensure AssetServer exists and register the material loader
         if app.world.get_resource::<AssetServer>().is_none() {

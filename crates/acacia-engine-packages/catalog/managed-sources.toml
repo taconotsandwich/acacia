@@ -1827,6 +1827,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-post"]]
 files = [
+  "Post/AntiAliasing.cs",
   "Post/BloomOverride.cs",
   "Post/ColorGradingOverride.cs",
   "Post/TonemapOverride.cs",
@@ -2017,6 +2018,7 @@ files = [
   "Lighting3D/RectLight.cs",
   "Enablement/RectLight.g.cs",
   "Lighting3D/DiscLight.cs",
+  "Lighting3D/Shadows.cs",
   "Enablement/DiscLight.g.cs",
   "Rendering3D/DiffusionProfileAsset.cs",
   "Rendering3D/MaterialAsset.cs",

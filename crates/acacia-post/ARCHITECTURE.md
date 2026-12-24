@@ -40,7 +40,7 @@ Package: `acacia-post`. Zone: runtime.
 | `exposure` | `AcaciaExposureMeterFeature`, `LuminanceHistogram`, `LuminanceMeter`, the frame-end readback and adaptation systems |
 | `camera_effect_availability` | `CameraEffectAvailability`: lens effects off for one view camera |
 | `shader_registry` | `VARIANT_SETS`, `SHARED_VARIANT_SETS`, `POST3D_VARIANT_SETS` (with `shader-authoring`) |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs`, `engine` | Explicit opt-in script API re-exports; the C ABI's write helper for `AntiAliasing` |
 
 ## Key types
 
@@ -90,6 +90,9 @@ Package: `acacia-post`. Zone: runtime.
    are checked against the WGSL structs through naga.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`). The crate forbids `unsafe`.
+10. The composite raises each colour it shows to `1 / brightness` of `acacia-render`'s `Graphics`; a
+    renderer without `acacia::composite` draws to the frame directly and shows it as drawn. The world's
+    `AntiAliasing` mode lies between a renderer's and a camera's; it switches only an active feature.
 
 ## Dependencies
 
@@ -102,9 +105,8 @@ Package: `acacia-post`. Zone: runtime.
 - `dependency_contract` keeps it out of `acacia-zone` and
   `acacia-zone-editor`.
 - Dependents: `acacia-material` and `acacia-rendering3d-editor` (with
-  `post3d`), `acacia-runtime`, `acacia`, `acacia-build`,
-  `acacia-editor-manifest`, and the post, tilemap
-  and vfx `-shader-aot` crates.
+  `post3d`), `acacia-runtime`, `acacia`, `acacia-build`, `acacia-editor-manifest`,
+  `acacia-rendering-ffi` (`post`) and the post, tilemap and vfx `-shader-aot` crates.
 
 ## Features
 

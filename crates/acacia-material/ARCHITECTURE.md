@@ -29,7 +29,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws); the `Camera3D` kind cameras and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |
 | `features`, `pbr_features`, `render_graph_executor` | `AcaciaOpaqueFeature` (authored on public `RenderGraph` verbs via `draw_renderer_list`), `AcaciaTransparentFeature` (GPU cull, `KeyedSort` sort, compaction); `MaterialRenderGraphExecutor` (`RenderGraphMaterialExecutor` backend for renderer lists with `CullingResults` filtering, `draw_mesh`, and material blits); `AcaciaGBufferFeature`, phase-1/2, `AcaciaDeferredLightingFeature`, depth-normal, forward opaque/HiZ/transmissive PBR |
 | `opaque_batches`, `bindless` | `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
-| `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters; the shadow settings schema and the Camera3D settings hook that makes an enabled shadow entry's configuration the world's and builds the material pipelines again, and removes the world's `ShadowConfig` once the Camera3D pipeline draws no shadow pass, so no light takes a shadow slot; `output_shadow_config`, an output's configuration with its camera's overrides of the per-output settings laid over the renderer's (`src/shadow_feature/settings.rs`) |
+| `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters; the shadow settings schema and the Camera3D settings hook that makes an enabled shadow entry's configuration the world's and builds the material pipelines again, and removes the world's `ShadowConfig` once the Camera3D pipeline draws no shadow pass, so no light takes a shadow slot; `apply_shadow_options` (`EarlyUpdate`), the world's configuration built again once `acacia-light3d`'s `Shadows` options change; `output_shadow_config`, an output's configuration with its camera's overrides of the per-output settings laid over the renderer's and the options (`src/shadow_feature/settings.rs`) |
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects; the scene-color pyramid the transmissive pass samples; motion vectors |
 | `camera_uniforms`, `binding_layouts`, `vertex_media`, `gpu_init`, `retarget`, `warmup` | Camera uniforms, shared layouts, `init_gpu_pipeline_resources`, pipelines that follow the target settings, `warm_scene`, `SceneWarmupError` |
@@ -109,8 +109,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 11. A script's `draw_mesh` instances bind as one `InstanceData` storage buffer, so the executor skips a
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.
-12. A camera's shadow overrides change what each output fits and uploads alone: max distance, cascade
-    split, depth and normal bias, filter. Atlas size, cascade count and slope bias stay the renderer's.
+12. Shadow settings layer renderer < `Shadows` options < camera. A camera changes only what each output fits
+    and uploads alone (max distance, cascade split, depth and normal bias, filter); atlas size, cascade count
+    and slope bias stay the frame's.
 
 ## Dependencies
 

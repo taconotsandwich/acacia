@@ -1,0 +1,204 @@
+//! `Graphics`, the frame-wide graphics options a game sets at runtime, such
+//! as from its options menu, over what its render pipeline settings and
+//! quality level author. The engine saves none of them.
+
+use acacia_ecs::{Resource, World};
+
+use crate::CameraRenderers;
+use crate::config::{RenderConfigError, RenderTargetConfig, render_target_settings_from_config};
+use crate::settings::AcaciaRenderPipelineAsset;
+use crate::target_settings::RenderTargetSettings;
+
+/// How many samples multisample anti-aliasing takes of each pixel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u32)]
+pub enum MsaaSampleCount {
+    One = 1,
+    Two = 2,
+    Four = 4,
+    Eight = 8,
+}
+
+/// A graphics option a [`Graphics`] setter refuses.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum GraphicsError {
+    #[error("render scale must be finite and greater than zero, found {render_scale}")]
+    InvalidRenderScale { render_scale: f32 },
+    #[error("brightness must be finite and greater than zero, found {brightness}")]
+    InvalidBrightness { brightness: f32 },
+}
+
+/// The graphics options every camera of the frame draws with. A render
+/// scale or sample count left `None` is the one the render pipeline
+/// settings and the quality level the cameras draw at give; one that is set
+/// replaces it, at every quality level, from the start of the next frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Graphics {
+    render_scale: Option<f32>,
+    msaa_sample_count: Option<MsaaSampleCount>,
+    brightness: f32,
+}
+
+impl Default for Graphics {
+    fn default() -> Self {
+        Self {
+            render_scale: None,
+            msaa_sample_count: None,
+            brightness: 1.0,
+        }
+    }
+}
+
+impl Resource for Graphics {}
+
+impl Graphics {
+    /// The scale of the cameras' render targets against their outputs, or
+    /// `None` when the render pipeline settings choose it.
+    pub fn render_scale(&self) -> Option<f32> {
+        self.render_scale
+    }
+
+    /// Draw the cameras at `render_scale` times their outputs' size, or at
+    /// the scale the render pipeline settings choose for `None`. Refuses a
+    /// scale that is not finite or not above zero.
+    pub fn set_render_scale(&mut self, render_scale: Option<f32>) -> Result<(), GraphicsError> {
+        let render_scale = check_set_render_scale(self, render_scale)?;
+        apply_set_render_scale(self, render_scale);
+        Ok(())
+    }
+
+    /// The multisample count of the cameras' render targets, or `None` when
+    /// the render pipeline settings choose it.
+    pub fn msaa_sample_count(&self) -> Option<MsaaSampleCount> {
+        self.msaa_sample_count
+    }
+
+    /// Draw the cameras with `msaa_sample_count` samples a pixel, or with
+    /// the count the render pipeline settings choose for `None`.
+    pub fn set_msaa_sample_count(&mut self, msaa_sample_count: Option<MsaaSampleCount>) {
+        apply_set_msaa_sample_count(self, msaa_sample_count);
+    }
+
+    /// The power the frame's displayed colours are raised to the inverse of:
+    /// `1` shows them as drawn.
+    pub fn brightness(&self) -> f32 {
+        self.brightness
+    }
+
+    /// Show the frame brighter or darker: the composite raises each
+    /// displayed colour to the power `1 / brightness`, so black and white
+    /// stay and the mid-tones lift above `1` and fall below it. Refuses a
+    /// brightness that is not finite or not above zero.
+    pub fn set_brightness(&mut self, brightness: f32) -> Result<(), GraphicsError> {
+        let brightness = check_set_brightness(self, brightness)?;
+        apply_set_brightness(self, brightness);
+        Ok(())
+    }
+
+    /// `config` with the render scale and sample count these options set in
+    /// place of its own.
+    pub(crate) fn render_target_over(&self, config: RenderTargetConfig) -> RenderTargetConfig {
+        RenderTargetConfig {
+            render_scale: self.render_scale.or(config.render_scale),
+            sample_count: self.msaa_sample_count.map(|count| count as u32).or(config.sample_count),
+            ..config
+        }
+    }
+
+    fn render_target_options(&self) -> (Option<f32>, Option<MsaaSampleCount>) {
+        (self.render_scale, self.msaa_sample_count)
+    }
+}
+
+/// The render scale [`Graphics::set_render_scale`] sets for `render_scale`.
+pub fn check_set_render_scale(_current: &Graphics, render_scale: Option<f32>) -> Result<Option<f32>, GraphicsError> {
+    match render_scale {
+        Some(scale) if !scale.is_finite() || scale <= 0.0 => {
+            Err(GraphicsError::InvalidRenderScale { render_scale: scale })
+        }
+        scale => Ok(scale),
+    }
+}
+
+/// The brightness [`Graphics::set_brightness`] sets for `brightness`.
+pub fn check_set_brightness(_current: &Graphics, brightness: f32) -> Result<f32, GraphicsError> {
+    if brightness.is_finite() && brightness > 0.0 {
+        Ok(brightness)
+    } else {
+        Err(GraphicsError::InvalidBrightness { brightness })
+    }
+}
+
+pub fn apply_set_render_scale(target: &mut Graphics, render_scale: Option<f32>) {
+    target.render_scale = render_scale;
+}
+
+pub fn apply_set_msaa_sample_count(target: &mut Graphics, msaa_sample_count: Option<MsaaSampleCount>) {
+    target.msaa_sample_count = msaa_sample_count;
+}
+
+pub fn apply_set_brightness(target: &mut Graphics, brightness: f32) {
+    target.brightness = brightness;
+}
+
+/// `config` with the world's graphics options laid over it.
+pub(crate) fn with_graphics_options(world: &World, config: RenderTargetConfig) -> RenderTargetConfig {
+    match world.get_resource::<Graphics>() {
+        Some(graphics) => graphics.render_target_over(config),
+        None => config,
+    }
+}
+
+/// The render scale and sample count of the [`Graphics`] the world's render
+/// target settings were last built from.
+#[derive(Default)]
+struct AppliedGraphicsTarget((Option<f32>, Option<MsaaSampleCount>));
+
+impl Resource for AppliedGraphicsTarget {}
+
+/// Build the render target settings again once the render scale or sample
+/// count of [`Graphics`] changed, from the render pipeline settings at the
+/// quality level the cameras draw at with the options laid over them, so a
+/// change takes effect from the start of the frame after it was set. A
+/// world without render pipeline settings builds them from the defaults.
+pub(crate) fn apply_graphics_options(world: &mut World) {
+    let Some(options) = world
+        .get_resource::<Graphics>()
+        .map(|graphics| graphics.render_target_options())
+    else {
+        return;
+    };
+    let applied = world
+        .get_resource::<AppliedGraphicsTarget>()
+        .map(|applied| applied.0)
+        .unwrap_or_default();
+    if applied == options {
+        return;
+    }
+    match authored_render_target(world) {
+        Ok(settings) => {
+            world.insert_resource(settings);
+            world.insert_resource(AppliedGraphicsTarget(options));
+        }
+        Err(error) => {
+            tracing::error!("graphics options left the render target as it was: {error}");
+            world.insert_resource(AppliedGraphicsTarget(options));
+        }
+    }
+}
+
+fn authored_render_target(world: &World) -> Result<RenderTargetSettings, RenderConfigError> {
+    let level = world
+        .get_resource::<CameraRenderers>()
+        .and_then(|renderers| renderers.assembled_quality_level());
+    let config = world
+        .get_resource::<AcaciaRenderPipelineAsset>()
+        .map(|asset| asset.render_target_at(level))
+        .unwrap_or_default();
+    render_target_settings_from_config(&with_graphics_options(world, config))
+}
+
+#[cfg(test)]
+#[path = "tests/graphics/mod.rs"]
+mod tests;

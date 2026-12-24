@@ -18,6 +18,8 @@ dimension-3d = [
     "acacia-zone/dimension-3d",
 ]
 particle-test-support = ["dep:acacia-app", "dep:acacia-loader"]
+# The anti-aliasing option exports, linked when the post package is.
+post = ["dep:acacia-post"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app", optional = true }
@@ -31,6 +33,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-render = { path = "../acacia-render", default-features = false }
+acacia-post = { path = "../acacia-post", optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false }
 acacia-binary = { path = "../acacia-binary" }
 acacia-value = { path = "../acacia-value", default-features = false }

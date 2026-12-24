@@ -157,13 +157,17 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_stop_playback();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_then_state();
+        #[cfg(feature = "acacia-post")]
+        fn acacia_anti_aliasing_get_mode();
+        #[cfg(feature = "acacia-post")]
+        fn acacia_anti_aliasing_set_mode();
         fn acacia_application_get_frame_render_mode();
         fn acacia_application_get_frame_update_mode();
+        fn acacia_application_get_target_frame_rate();
         fn acacia_application_is_exited();
         #[cfg(not(target_arch = "wasm32"))]
         fn acacia_application_native_library_directory();
         #[cfg(not(target_arch = "wasm32"))]
-        fn acacia_application_get_target_frame_rate();
         fn acacia_application_native_resource_directory();
         fn acacia_application_quit();
         fn acacia_application_request_frame();
@@ -171,11 +175,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_application_request_update();
         fn acacia_application_set_frame_render_mode();
         fn acacia_application_set_frame_update_mode();
+        fn acacia_application_set_target_frame_rate();
         fn acacia_asset_add_catalog();
         fn acacia_asset_dependency_count_ref();
         fn acacia_asset_dependency_ref();
         fn acacia_asset_dependent_count_ref();
-        fn acacia_application_set_target_frame_rate();
         fn acacia_asset_dependent_ref();
         fn acacia_asset_group_dispose();
         fn acacia_asset_group_error_count();
@@ -2012,6 +2016,18 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_blit();
         #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_get_brightness();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_get_msaa_sample_count();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_get_render_scale();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_set_brightness();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_set_msaa_sample_count();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_set_render_scale();
+        #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_snapshot();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
         fn acacia_http_server_abi();
@@ -3319,6 +3335,22 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_shadow_caster_get();
         #[cfg(feature = "acacia-lighting2d")]
         fn acacia_shadow_caster_set();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_shadows_get_atlas_size();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_shadows_get_cascade_count();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_shadows_get_filter();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_shadows_get_quality();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_shadows_set_atlas_size();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_shadows_set_cascade_count();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_shadows_set_filter();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_shadows_set_quality();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_skeleton_bone_count();
         #[cfg(feature = "acacia-animation3d")]
@@ -4419,8 +4451,13 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_stop_playback as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_then_state as *const () as usize);
+    #[cfg(feature = "acacia-post")]
+    black_box(acacia_anti_aliasing_get_mode as *const () as usize);
+    #[cfg(feature = "acacia-post")]
+    black_box(acacia_anti_aliasing_set_mode as *const () as usize);
     black_box(acacia_application_get_frame_render_mode as *const () as usize);
     black_box(acacia_application_get_frame_update_mode as *const () as usize);
+    black_box(acacia_application_get_target_frame_rate as *const () as usize);
     black_box(acacia_application_is_exited as *const () as usize);
     #[cfg(not(target_arch = "wasm32"))]
     black_box(acacia_application_native_library_directory as *const () as usize);
@@ -4432,6 +4469,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_application_request_update as *const () as usize);
     black_box(acacia_application_set_frame_render_mode as *const () as usize);
     black_box(acacia_application_set_frame_update_mode as *const () as usize);
+    black_box(acacia_application_set_target_frame_rate as *const () as usize);
     black_box(acacia_asset_add_catalog as *const () as usize);
     black_box(acacia_asset_dependency_count_ref as *const () as usize);
     black_box(acacia_asset_dependency_ref as *const () as usize);
@@ -4457,7 +4495,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_load_ref as *const () as usize);
     black_box(acacia_asset_path_ref as *const () as usize);
     black_box(acacia_asset_preload as *const () as usize);
-    black_box(acacia_application_get_target_frame_rate as *const () as usize);
     black_box(acacia_asset_reload_ref as *const () as usize);
     black_box(acacia_asset_resident_count as *const () as usize);
     black_box(acacia_asset_resolve_key as *const () as usize);
@@ -4469,7 +4506,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_ambisonic_decoding_matrix as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_application_set_target_frame_rate as *const () as usize);
     black_box(acacia_audio_ambisonic_encoding_matrix as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_ambisonic_rotation_matrix as *const () as usize);
@@ -6274,6 +6310,18 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_blit as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_get_brightness as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_get_msaa_sample_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_get_render_scale as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_set_brightness as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_set_msaa_sample_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_set_render_scale as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_snapshot as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
     black_box(acacia_http_server_abi as *const () as usize);
@@ -7581,6 +7629,22 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_shadow_caster_get as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_shadow_caster_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_shadows_get_atlas_size as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_shadows_get_cascade_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_shadows_get_filter as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_shadows_get_quality as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_shadows_set_atlas_size as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_shadows_set_cascade_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_shadows_set_filter as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_shadows_set_quality as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_skeleton_bone_count as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]

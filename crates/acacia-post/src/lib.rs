@@ -20,6 +20,7 @@ pub mod composite;
 pub mod depth_copy;
 #[cfg(feature = "post3d")]
 pub mod dof;
+pub mod engine;
 #[cfg(feature = "post3d")]
 pub mod exposure;
 pub mod fullscreen;
@@ -55,7 +56,7 @@ pub mod volumetric;
 pub mod volumetric_config;
 pub mod zone;
 
-pub use anti_aliasing::{AcaciaAntiAliasingFeature, AntiAliasingMode};
+pub use anti_aliasing::{AcaciaAntiAliasingFeature, AntiAliasing, AntiAliasingMode};
 pub use authored_features::register_authored_feature_constructors;
 pub use bloom::AcaciaBloomFeature;
 #[cfg(feature = "post3d")]

@@ -42,7 +42,7 @@ pub(crate) use prepare::prepare_shadows;
 pub use render::AcaciaShadowFeature;
 #[cfg(test)]
 pub(crate) use settings::shadow_config;
-pub(crate) use settings::{apply_shadow_settings, output_shadow_config};
+pub(crate) use settings::{apply_shadow_options, apply_shadow_settings, output_shadow_config};
 
 #[cfg(test)]
 use acacia_render::frustum_corners_world;

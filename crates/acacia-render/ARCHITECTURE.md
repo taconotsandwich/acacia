@@ -39,7 +39,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
 | `depth_resolve`, `filters`, `keyed_sort`, `immediate`, `world_text` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `AcaciaImmediateDepthFeature`, `AcaciaImmediateOverlayFeature`, `AcaciaSelectionOutlineFeature` (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`); `TextRenderer` (`acacia.render.TextRenderer`), `FontAssets`, `WorldTextDrawList`, `WorldTextGpu`, `AcaciaWorldTextFeature` (`shaders/render/world_text.wgsl`) |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `MaterialPassTag` (an untagged pass is opaque), and with `authoring` `material_pass_tag_diagnostics`, checking built-in tags plus renderer/feature/registry `drawn_pass_tags`; `RenderTextureAsset`; mip-chain and RGBA8 texture uploads |
-| `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
+| `settings`, `target_settings`, `graphics`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`; `Graphics` (`MsaaSampleCount`, `GraphicsError`), the runtime render scale, sample count and brightness laid over them; `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 | `script_feature` | `AcaciaRenderCamera`, `RegisteredScriptFeatures`, `ScriptFeatureCallback`, `ScriptFeatureHost`, `install_script_feature_host`, `register_render_feature`, `register_host_render_feature` |
 | `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports (`RenderGraph`, handles, builders, descriptors); engine-only `RhiRenderGraph`, execution hooks, viewport, authoring, sampler and validated `TextRenderer` write helpers |
@@ -62,12 +62,11 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Flow
 
-1. `RenderCorePlugin` registers the settings, resources (`FontSystem`,
-   `GlyphAtlas` with its frame end when it inserts it, `FontAssets`, `WorldTextDrawList`), `TextRenderer` descriptor,
-   scene font collector, and asset loaders (`FontLoader` among them). `EarlyUpdate`
-   assembles renderers and prepares depth resolve, filter and immediate GPU state;
-   `LateUpdate` syncs font assets; `PreRender` begins the frame target, prepares zones,
-   and shapes `TextRenderer` into `WorldTextDrawList` after `PropagateTransforms`.
+1. `RenderCorePlugin` registers the settings, resources (`FontSystem`, `GlyphAtlas` with its frame end when it
+   inserts it, `FontAssets`, `WorldTextDrawList`, `Graphics`), `TextRenderer` descriptor, scene font collector, and
+   asset loaders (`FontLoader` among them). `EarlyUpdate` assembles renderers, rebuilds `RenderTargetSettings` once
+   `Graphics` changes them, and prepares depth resolve, filter and immediate GPU state; `LateUpdate` syncs font
+   assets; `PreRender` begins the frame target, prepares zones, and shapes `TextRenderer` into `WorldTextDrawList`.
 2. `render_pipeline_system` calls `drive_render_pipeline` (skips without `FrameTarget`; records missing device, graph, renderer or unassembled `CameraRenderers`). Prepare plans zones, `CameraRenderers::register_kind_cameras` cameras and frame steps. `begin` runs frame passes; when `RenderPipelineHost` is installed its `AcaciaRenderPipeline::render` drives `AcaciaRenderPipelineFrame` (falling back to `render_cameras` with a `RenderPipelineDiagnostics` record under `FallbackToDefault`), else `render_cameras` plans outputs, runs before-camera steps and renders each camera through its kind.
 3. Per output, `render_output` validates the renderer against the target,
    sets extents, sample count and clears, begins the view history (with
@@ -110,6 +109,7 @@ Package: `acacia-rendering`. Zone: runtime.
 13. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
     only the first kind's are main; without one, the default output leads.
 14. Public culling masks are `acacia_app::RenderLayerMask`; `CurrentRenderCamera` and GPU data keep the raw `u32`.
+15. Render target settings layer pipeline settings < quality level < `Graphics`; every writer lays `Graphics` over.
 
 ## Dependencies
 
@@ -147,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `install_render_pipeline`, `install_render_pipeline_host`, `clear_render_pipeline_host`, `install_render_pipeline_event_host`, `clear_render_pipeline_event_host`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, register_baseline_hook, record_kind_post_assembly, register_kind_cameras, register_kind_culler, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_render_feature, register_host_render_feature}`.
-- `script`: opt-in script surface re-exporting `AcaciaRenderFeature`, `RenderingPaths`, `RenderGraph`, `RenderGraphContext`, handles, builders, descriptors, `RenderGraphError`, camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`, `RenderPipelineEvent`, `RenderPipelineEventKind`, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame` and `AcaciaRenderCamera`.
+- `script`: opt-in script surface re-exporting `AcaciaRenderFeature`, `RenderingPaths`, `RenderGraph`, `RenderGraphContext`, handles, builders, descriptors, `RenderGraphError`, camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`, `RenderPipelineEvent`, `RenderPipelineEventKind`, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `Graphics`, `GraphicsError`, `MsaaSampleCount`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame` and `AcaciaRenderCamera`.

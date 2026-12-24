@@ -21,6 +21,34 @@ impl TonemapParamsGpu {
     }
 }
 
+/// The composite's parameters: `exponent` is the power each colour it shows
+/// is raised to.
+#[derive(Clone, Copy, encase::ShaderType)]
+pub(crate) struct CompositeParamsGpu {
+    pub(crate) exponent: f32,
+    pub(crate) _padding0: f32,
+    pub(crate) _padding1: Vec2,
+}
+
+impl CompositeParamsGpu {
+    /// The parameters that show the frame at `brightness`.
+    pub(crate) fn for_brightness(brightness: f32) -> Self {
+        Self {
+            exponent: brightness.recip(),
+            _padding0: 0.0,
+            _padding1: Vec2::ZERO,
+        }
+    }
+
+    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
+
 #[derive(Clone, Copy, encase::ShaderType)]
 pub(crate) struct BloomPrefilterParamsGpu {
     pub(crate) threshold: f32,

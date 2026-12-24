@@ -62,3 +62,59 @@ params = [
     { name = "data", type = "*const Light" },
 ]
 doc = "Write the Light component on an entity."
+
+[[functions]]
+name = "acacia_shadows_get_quality"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut i32" }]
+doc = "Read the shadow quality, Low 0 to Ultra 3, or -1 when the renderer's applies."
+
+[[functions]]
+name = "acacia_shadows_set_quality"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "quality", type = "i32" }]
+doc = "Draw shadows at quality, Low 0 to Ultra 3, or at the renderer's for -1."
+
+[[functions]]
+name = "acacia_shadows_get_atlas_size"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u32" }]
+doc = "Read the shadow atlas size in texels, or 0 when the renderer's applies."
+
+[[functions]]
+name = "acacia_shadows_set_atlas_size"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "atlas_size", type = "u32" }]
+doc = "Draw shadows into an atlas atlas_size texels wide and high, or the renderer's for 0."
+
+[[functions]]
+name = "acacia_shadows_get_cascade_count"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u32" }]
+doc = "Read the directional shadow cascade count, or 0 when the renderer's applies."
+
+[[functions]]
+name = "acacia_shadows_set_cascade_count"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "cascade_count", type = "u32" }]
+doc = "Split the directional shadows into 1 to 4 cascades, or the renderer's for 0."
+
+[[functions]]
+name = "acacia_shadows_get_filter"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut i32" }]
+doc = "Read the shadow filter, Hard 0, Pcf 1 or Pcss 2, or -1 when the renderer's applies."
+
+[[functions]]
+name = "acacia_shadows_set_filter"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "filter", type = "i32" }]
+doc = "Filter shadow maps with filter, Hard 0, Pcf 1 or Pcss 2, or with the renderer's for -1."

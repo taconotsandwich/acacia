@@ -1705,6 +1705,7 @@
     <Compile Include="Post/AcaciaTonemapFeatureAsset.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))))">
+    <Compile Include="Post/AntiAliasing.cs" />
     <Compile Include="Post/BloomOverride.cs" />
     <Compile Include="Post/ColorGradingOverride.cs" />
     <Compile Include="Post/TonemapOverride.cs" />
@@ -1877,6 +1878,7 @@
     <Compile Include="Lighting3D/RectLight.cs" />
     <Compile Include="Enablement/RectLight.g.cs" />
     <Compile Include="Lighting3D/DiscLight.cs" />
+    <Compile Include="Lighting3D/Shadows.cs" />
     <Compile Include="Enablement/DiscLight.g.cs" />
     <Compile Include="Rendering3D/DiffusionProfileAsset.cs" />
     <Compile Include="Rendering3D/MaterialAsset.cs" />

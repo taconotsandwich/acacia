@@ -14,6 +14,8 @@ use crate::probe_volume::{ProbeVolume, ProbeVolumeMode};
 use crate::probe_volume_data::{ProbeVolumeData, ProbeVolumeSample};
 use crate::reflection::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
 use crate::reflection_data::ReflectionProbeData;
+use crate::shadow::{ShadowFilter, ShadowQuality};
+use crate::shadows::{Shadows, ShadowsError};
 
 /// The `type` an `.acaciadata` file names to hold a [`LightingBakeProfile`].
 pub const LIGHTING_BAKE_PROFILE_DATA_TYPE: &str = LightingBakeProfile::DATA_TYPE;
@@ -386,4 +388,33 @@ pub fn check_probe_volume(
         return Err(Light3DWriteError::InvalidProbeVolume);
     }
     Ok(volume)
+}
+
+/// The atlas size [`Shadows::set_atlas_size`] sets for `atlas_size`.
+pub fn check_set_shadows_atlas_size(_current: &Shadows, atlas_size: Option<u32>) -> Result<Option<u32>, ShadowsError> {
+    crate::shadows::check_atlas_size(atlas_size)
+}
+
+/// The cascade count [`Shadows::set_cascade_count`] sets for `cascade_count`.
+pub fn check_set_shadows_cascade_count(
+    _current: &Shadows,
+    cascade_count: Option<u32>,
+) -> Result<Option<u32>, ShadowsError> {
+    crate::shadows::check_cascade_count(cascade_count)
+}
+
+pub fn apply_set_shadows_quality(target: &mut Shadows, quality: Option<ShadowQuality>) {
+    crate::shadows::set_quality(target, quality);
+}
+
+pub fn apply_set_shadows_atlas_size(target: &mut Shadows, atlas_size: Option<u32>) {
+    crate::shadows::set_atlas_size(target, atlas_size);
+}
+
+pub fn apply_set_shadows_cascade_count(target: &mut Shadows, cascade_count: Option<u32>) {
+    crate::shadows::set_cascade_count(target, cascade_count);
+}
+
+pub fn apply_set_shadows_filter(target: &mut Shadows, filter: Option<ShadowFilter>) {
+    crate::shadows::set_filter(target, filter);
 }

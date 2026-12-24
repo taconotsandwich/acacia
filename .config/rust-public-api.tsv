@@ -6032,6 +6032,7 @@ acacia-light2d	Acacia.Engine	struct	AmbientLight			script
 acacia-light2d	Acacia.Engine	struct	DirectionalLight2D			script
 acacia-light2d	Acacia.Engine	struct	PointLight2D			script
 acacia-light2d	Acacia.Engine	struct	ShadowCaster			script
+acacia-light3d	Acacia.Engine	data_enum	ShadowsError			script
 acacia-light3d	Acacia.Engine	enum	AtmosphereLight			script
 acacia-light3d	Acacia.Engine	enum	ProbeVolumeMode			script
 acacia-light3d	Acacia.Engine	enum	ReflectionProbeInfluence			script
@@ -6189,6 +6190,14 @@ acacia-light3d	Acacia.Engine	method	ReflectionProbeData	face_size	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbeData	mip_count	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbeData	new	assoc|fallible	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbeData	rgba16_float	self	script
+acacia-light3d	Acacia.Engine	method	Shadows	atlas_size	self|fallible	script
+acacia-light3d	Acacia.Engine	method	Shadows	cascade_count	self|fallible	script
+acacia-light3d	Acacia.Engine	method	Shadows	filter	self|fallible	script
+acacia-light3d	Acacia.Engine	method	Shadows	quality	self|fallible	script
+acacia-light3d	Acacia.Engine	method	Shadows	set_atlas_size	self|fallible	script
+acacia-light3d	Acacia.Engine	method	Shadows	set_cascade_count	self|fallible	script
+acacia-light3d	Acacia.Engine	method	Shadows	set_filter	self	script
+acacia-light3d	Acacia.Engine	method	Shadows	set_quality	self	script
 acacia-light3d	Acacia.Engine	method	SpotLight	casts_shadows	self	script
 acacia-light3d	Acacia.Engine	method	SpotLight	color	self	script
 acacia-light3d	Acacia.Engine	method	SpotLight	contact_shadows	self	script
@@ -6226,6 +6235,7 @@ acacia-light3d	Acacia.Engine	struct	ProbeVolumeData			script
 acacia-light3d	Acacia.Engine	struct	RectLight			script
 acacia-light3d	Acacia.Engine	struct	ReflectionProbe			script
 acacia-light3d	Acacia.Engine	struct	ReflectionProbeData			script
+acacia-light3d	Acacia.Engine	struct	Shadows			script
 acacia-light3d	Acacia.Engine	struct	SpotLight			script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	None	unit	script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	Primary	unit	script
@@ -6245,6 +6255,10 @@ acacia-light3d	Acacia.Engine	variant	ShadowQuality	High	unit	script
 acacia-light3d	Acacia.Engine	variant	ShadowQuality	Low	unit	script
 acacia-light3d	Acacia.Engine	variant	ShadowQuality	Medium	unit	script
 acacia-light3d	Acacia.Engine	variant	ShadowQuality	Ultra	unit	script
+acacia-light3d	Acacia.Engine	variant	ShadowsError	InvalidAtlasSize	data	script
+acacia-light3d	Acacia.Engine	variant	ShadowsError	InvalidCascadeCount	data	script
+acacia-light3d	Acacia.Engine	variant_field	ShadowsError::InvalidAtlasSize	atlas_size		script
+acacia-light3d	Acacia.Engine	variant_field	ShadowsError::InvalidCascadeCount	cascade_count		script
 acacia-line	Acacia.Engine	enum	LineAlignment			script
 acacia-line	Acacia.Engine	enum	TextureMode			script
 acacia-line	Acacia.Engine	method	LineRenderer	alignment	self	script
@@ -8118,6 +8132,8 @@ acacia-post	Acacia.Engine	method	AcaciaColorGradingFeature	tint	self	script
 acacia-post	Acacia.Engine	method	AcaciaTonemapFeature	contrast	self	script
 acacia-post	Acacia.Engine	method	AcaciaTonemapFeature	new	assoc	script
 acacia-post	Acacia.Engine	method	AcaciaTonemapFeature	set_contrast	self	script
+acacia-post	Acacia.Engine	method	AntiAliasing	mode	self|fallible	script
+acacia-post	Acacia.Engine	method	AntiAliasing	set_mode	self	script
 acacia-post	Acacia.Engine	method	BloomOverride	inherit	assoc	script
 acacia-post	Acacia.Engine	method	ColorGradingOverride	inherit	assoc	script
 acacia-post	Acacia.Engine	method	DepthOfFieldOverride	inherit	assoc	script
@@ -8128,6 +8144,7 @@ acacia-post	Acacia.Engine	struct	AcaciaBloomFeature			script
 acacia-post	Acacia.Engine	struct	AcaciaColorGradingFeature			script
 acacia-post	Acacia.Engine	struct	AcaciaCompositeFeature			script
 acacia-post	Acacia.Engine	struct	AcaciaTonemapFeature			script
+acacia-post	Acacia.Engine	struct	AntiAliasing			script
 acacia-post	Acacia.Engine	struct	BloomOverride		pub_fields=enabled,threshold,intensity,scatter	script
 acacia-post	Acacia.Engine	struct	ColorGradingOverride		pub_fields=enabled,post_exposure,contrast,saturation,temperature,tint	script
 acacia-post	Acacia.Engine	struct	DepthOfFieldOverride		pub_fields=enabled,max_blur_radius	script
@@ -8169,11 +8186,13 @@ acacia-render	Acacia.Engine	const	RenderTextureHandle	INVALID		script
 acacia-render	Acacia.Engine	const	RenderingPaths	ALL		script
 acacia-render	Acacia.Engine	const	RenderingPaths	NONE		script
 acacia-render	Acacia.Engine	data_enum	GraphTextureSize			script
+acacia-render	Acacia.Engine	data_enum	GraphicsError			script
 acacia-render	Acacia.Engine	data_enum	RenderGraphError			script
 acacia-render	Acacia.Engine	enum	CameraClearMode			script
 acacia-render	Acacia.Engine	enum	CameraRenderType			script
 acacia-render	Acacia.Engine	enum	CameraSourceKind			script
 acacia-render	Acacia.Engine	enum	ExposureMode			script
+acacia-render	Acacia.Engine	enum	MsaaSampleCount			script
 acacia-render	Acacia.Engine	enum	PrimitiveTopology			script
 acacia-render	Acacia.Engine	enum	RenderPassEvent			script
 acacia-render	Acacia.Engine	enum	RenderPipelineEventKind			script
@@ -8329,6 +8348,12 @@ acacia-render	Acacia.Engine	method	GraphTextureDesc	with_clear_color	self	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	with_mip_levels	self	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	with_sample_count	self	script
 acacia-render	Acacia.Engine	method	GraphTextureDesc	with_size	self	script
+acacia-render	Acacia.Engine	method	Graphics	brightness	self	script
+acacia-render	Acacia.Engine	method	Graphics	msaa_sample_count	self|fallible	script
+acacia-render	Acacia.Engine	method	Graphics	render_scale	self|fallible	script
+acacia-render	Acacia.Engine	method	Graphics	set_brightness	self|fallible	script
+acacia-render	Acacia.Engine	method	Graphics	set_msaa_sample_count	self	script
+acacia-render	Acacia.Engine	method	Graphics	set_render_scale	self|fallible	script
 acacia-render	Acacia.Engine	method	MaterialPassTag	default_depth_write	self	script
 acacia-render	Acacia.Engine	method	MaterialPassTag	is_built_in	self	script
 acacia-render	Acacia.Engine	method	MaterialPassTag	name	self	script
@@ -8472,6 +8497,7 @@ acacia-render	Acacia.Engine	struct	EnvironmentEffects			script
 acacia-render	Acacia.Engine	struct	GraphBufferDesc			script
 acacia-render	Acacia.Engine	struct	GraphBufferUsage			script
 acacia-render	Acacia.Engine	struct	GraphTextureDesc			script
+acacia-render	Acacia.Engine	struct	Graphics			script
 acacia-render	Acacia.Engine	struct	MaterialPassTag			script
 acacia-render	Acacia.Engine	struct	RasterPassBuilder			script
 acacia-render	Acacia.Engine	struct	RenderBufferHandle			script
@@ -8504,6 +8530,12 @@ acacia-render	Acacia.Engine	variant	GraphTextureSize	Fixed	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	Matching	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	OutputRelative	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	ViewportRelative	data	script
+acacia-render	Acacia.Engine	variant	GraphicsError	InvalidBrightness	data	script
+acacia-render	Acacia.Engine	variant	GraphicsError	InvalidRenderScale	data	script
+acacia-render	Acacia.Engine	variant	MsaaSampleCount	Eight	unit	script
+acacia-render	Acacia.Engine	variant	MsaaSampleCount	Four	unit	script
+acacia-render	Acacia.Engine	variant	MsaaSampleCount	One	unit	script
+acacia-render	Acacia.Engine	variant	MsaaSampleCount	Two	unit	script
 acacia-render	Acacia.Engine	variant	PrimitiveTopology	LineList	unit	script
 acacia-render	Acacia.Engine	variant	PrimitiveTopology	LineStrip	unit	script
 acacia-render	Acacia.Engine	variant	PrimitiveTopology	PointList	unit	script
@@ -8574,6 +8606,8 @@ acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Matching	reference		
 acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Matching	scale		script
 acacia-render	Acacia.Engine	variant_field	GraphTextureSize::OutputRelative	scale		script
 acacia-render	Acacia.Engine	variant_field	GraphTextureSize::ViewportRelative	scale		script
+acacia-render	Acacia.Engine	variant_field	GraphicsError::InvalidBrightness	brightness		script
+acacia-render	Acacia.Engine	variant_field	GraphicsError::InvalidRenderScale	render_scale		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::GpuFailure	detail		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::IncompatibleTarget	reason		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::IncompatibleTarget	target		script
@@ -8908,7 +8942,9 @@ acacia-script-rs	Acacia.Engine	method	Application	request_frame	ctx|fallible	scr
 acacia-script-rs	Acacia.Engine	method	Application	request_render	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	request_update	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	set_render_mode	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	set_target_frame_rate	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	set_update_mode	ctx|fallible	script
+acacia-script-rs	Acacia.Engine	method	Application	target_frame_rate	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	Application	update_mode	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	errors	self	script
 acacia-script-rs	Acacia.Engine	method	AssetGroupHandle	failed_count	self	script
@@ -8942,9 +8978,7 @@ acacia-script-rs	Acacia.Engine	method	Behavior	resume	trait	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	during	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	end_of_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_fixed_update	assoc	script
-acacia-script-rs	Acacia.Engine	method	Application	set_target_frame_rate	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_frame	assoc	script
-acacia-script-rs	Acacia.Engine	method	Application	target_frame_rate	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	seconds	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	until	assoc	script
 acacia-script-rs	Acacia.Engine	method	Debug	assert	ctx	script

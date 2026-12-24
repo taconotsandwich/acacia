@@ -267,6 +267,73 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
+    public void Graphics_RefusesOptionsTheRendererCannotDraw()
+    {
+        foreach (float scale in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => Graphics.RenderScale = scale);
+        foreach (float brightness in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => Graphics.Brightness = brightness);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Graphics.MsaaSampleCount = (MsaaSampleCount)16);
+    }
+
+    [Fact]
+    public void AntiAliasing_ModeIsAStaticNullableModeThatRefusesUndefinedModes()
+    {
+        System.Reflection.PropertyInfo? property = typeof(AntiAliasing).GetProperty(nameof(AntiAliasing.Mode));
+        Assert.NotNull(property);
+        Assert.Equal(typeof(AntiAliasingMode?), property!.PropertyType);
+        Assert.True(property.CanWrite);
+        Assert.True(property.GetMethod!.IsStatic);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AntiAliasing.Mode = (AntiAliasingMode)9);
+    }
+
+    [Fact]
+    public void Shadows_RefusesOptionsTheShadowMapsCannotHave()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.AtlasSize = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.AtlasSize = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.CascadeCount = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.CascadeCount = 5);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.Quality = (ShadowQuality)9);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Shadows.Filter = (ShadowFilter)9);
+    }
+
+    [Theory]
+    [InlineData(nameof(Shadows.Quality), typeof(ShadowQuality?))]
+    [InlineData(nameof(Shadows.AtlasSize), typeof(int?))]
+    [InlineData(nameof(Shadows.CascadeCount), typeof(int?))]
+    [InlineData(nameof(Shadows.Filter), typeof(ShadowFilter?))]
+    public void Shadows_OptionsAreStaticReadWriteProperties(string name, Type type)
+    {
+        System.Reflection.PropertyInfo? property = typeof(Shadows).GetProperty(name);
+        Assert.NotNull(property);
+        Assert.Equal(type, property!.PropertyType);
+        Assert.True(property.CanWrite);
+        Assert.True(property.GetMethod!.IsStatic);
+    }
+
+    [Fact]
+    public void Graphics_OptionsAreStaticReadWriteProperties()
+    {
+        foreach (
+            (string name, Type type) in new[]
+            {
+                (nameof(Graphics.RenderScale), typeof(float?)),
+                (nameof(Graphics.MsaaSampleCount), typeof(MsaaSampleCount?)),
+                (nameof(Graphics.Brightness), typeof(float)),
+            }
+        )
+        {
+            System.Reflection.PropertyInfo? property = typeof(Graphics).GetProperty(name);
+            Assert.NotNull(property);
+            Assert.Equal(type, property!.PropertyType);
+            Assert.True(property.CanRead, name);
+            Assert.True(property.CanWrite, name);
+            Assert.True(property.GetMethod!.IsStatic, name);
+        }
+    }
+
+    [Fact]
     public void AcaciaRendererAsset_DrawnPassTags_NormalizesAndSerializes()
     {
         var renderer = new AcaciaRenderer3DAsset();

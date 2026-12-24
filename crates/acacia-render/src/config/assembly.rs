@@ -301,7 +301,8 @@ fn level_render_target(
     let Some(asset) = world.get_resource::<AcaciaRenderPipelineAsset>() else {
         return Ok(None);
     };
-    render_target_settings_from_config(&asset.render_target_at(level)).map(Some)
+    let target = crate::graphics::with_graphics_options(world, asset.render_target_at(level));
+    render_target_settings_from_config(&target).map(Some)
 }
 
 /// Assemble the renderers again from what they were last assembled from

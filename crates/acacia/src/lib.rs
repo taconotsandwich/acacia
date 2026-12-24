@@ -279,7 +279,8 @@ pub use acacia_physics3d::script as physics3d;
 pub mod post {
     pub use acacia_post::script::{
         AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaCompositeFeature,
-        AcaciaTonemapFeature, AntiAliasingMode, BloomOverride, ColorGradingMode, ColorGradingOverride, TonemapOverride,
+        AcaciaTonemapFeature, AntiAliasing, AntiAliasingMode, BloomOverride, ColorGradingMode, ColorGradingOverride,
+        TonemapOverride,
     };
     #[cfg(feature = "acacia-rendering3d")]
     pub use acacia_post::script::{DepthOfFieldOverride, MotionBlurOverride};
@@ -296,10 +297,11 @@ pub mod rendering {
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
         CameraClearMode, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ComputeDispatchDesc,
         ComputePassBuilder, CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage,
-        GraphTextureDesc, GraphTextureSize, MaterialPassTag, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,
-        RenderGraph, RenderGraphContext, RenderGraphError, RenderPassEvent, RenderPipelineEvent,
-        RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria, RenderStateBlock, RenderTextureHandle,
-        RendererListDesc, RenderingPaths, ScreenSize, SortLayerSettings, TextRenderer,
+        GraphTextureDesc, GraphTextureSize, Graphics, GraphicsError, MaterialPassTag, MsaaSampleCount,
+        PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError,
+        RenderPassEvent, RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria,
+        RenderStateBlock, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize, SortLayerSettings,
+        TextRenderer,
     };
     pub use acacia_text::script::Font;
 }

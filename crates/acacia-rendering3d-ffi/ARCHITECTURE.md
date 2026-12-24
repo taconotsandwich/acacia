@@ -10,6 +10,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Exports camera, light, probe, material, mesh, renderer, decal, line and
   trail access. A replaced 3D renderer's shadows apply through the
   Camera3D settings hook `acacia-material` registers, not here.
+- Exports the `acacia_shadows_get_*`/`_set_*` shadow quality, atlas size,
+  cascade count and filter over `acacia-light3d`'s `Shadows`.
 
 ## Layout
 
@@ -18,6 +20,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `camera`, `light`, `material`, `mesh`, `mesh_renderer`, `line_renderer`, `trail_renderer` | The exports of one component family each |
 | `commands`, `overlays` | `Render3dCommand`, applied after script dispatch; pending values a script reads back |
 | `component_probe`, `loaded_assets` | Component existence by kind; loaded mesh and material info |
+| `shadows` | The `Shadows` options; -1 or 0 crosses as an option the renderer's settings fill |
 | `ffi_types` | Includes `src/ffi_types_rendering3d.rs`, written by `acacia-bindgen` |
 
 ## Key types
@@ -31,7 +34,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `test-fixtures`.
 2. A setter called during script dispatch defers: camera, light and
    renderer writes as a `Render3dCommand` (`push_domain_command`), probe,
-   line and trail writes through `push_world_command`. Camera, reflection
+   line, trail and shadow option writes through `push_world_command`. Camera, reflection
    probe and line point getters read the overlay first.
 3. Script-built meshes are validated here as well as in C#: in-range
    triangles, and each optional channel one value per position or none.

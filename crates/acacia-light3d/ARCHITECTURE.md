@@ -32,6 +32,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `engine` | Validation, decode, capture request, and `check_*` / `apply_*` write helpers for `acacia-rendering3d-ffi` and engine consumers |
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
 | `shadow` | `ShadowConfig`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |
+| `shadows` | `Shadows` (`ShadowsError`), the runtime shadow quality, atlas size, cascade count and filter a game sets over its renderer's; `acacia-material` lays them over the renderer's shadow settings |
 | `reflection`, `reflection_data` | `ReflectionProbe` and its descriptor, `ReflectionProbeRequests`; the baked cube asset and loader |
 | `probe_volume`, `probe_volume_data`, `probe_atlas` | `ProbeVolume` and its descriptor; baked L1 probes (`ProbeVolumeSample`); packing up to `MAX_PROBE_VOLUMES` into one storage buffer (`ProbeVolumeAtlasGpu`) |
 | `lightmap_data`, `lightmap_atlas` | Four-layer L1 lightmaps and their loader; `LightmapAtlasLayout` packs and uploads them, `GpuLightmap` rows ride in the probe atlas |
@@ -94,7 +95,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `acacia-lightbake`, `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,
   `acacia-rendering3d-import`, `acacia-rendering3d-shader-aot`,
   `acacia-build`, `acacia-cli`, `acacia`, `acacia-water`,
-  `acacia-terrain`, `acacia-model-import` (`lights`).
+  `acacia-terrain`, `acacia-model-import` (`lights`), `acacia-runtime`
+  (`acacia-rendering3d`, for the `Shadows` script resource).
 
 ## Features
 

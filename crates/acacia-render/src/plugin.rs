@@ -46,6 +46,8 @@ impl Plugin for RenderCorePlugin {
         app.schedule
             .add_exclusive_system(Phase::EarlyUpdate, crate::config::switch_quality_level);
         app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, crate::graphics::apply_graphics_options);
+        app.schedule
             .add_exclusive_system(Phase::PreRender, crate::frame_target::begin_frame_target);
         acacia_zone::engine::install_zones(&mut app.world);
         app.add_exclusive_system_to_set(Phase::PreRender, "PrepareZones", acacia_zone::engine::prepare_zones);
@@ -73,6 +75,9 @@ impl Plugin for RenderCorePlugin {
         }
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());
+        }
+        if app.world.get_resource::<crate::Graphics>().is_none() {
+            app.add_resource(crate::Graphics::default());
         }
         if app.world.get_resource::<crate::RegisteredScriptFeatures>().is_none() {
             app.add_resource(crate::RegisteredScriptFeatures::default());
