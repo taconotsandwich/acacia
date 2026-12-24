@@ -294,3 +294,47 @@ fn editor_hosts_forward_catalog_shader_features_to_editor_shaders() {
         }
     }
 }
+
+/// Every feature a dedicated server is built with, resolved by Cargo in one
+/// graph: features only add up, so what the whole set leaves off no server of
+/// fewer packages turns on. A `dependency/feature` entry without `?` also
+/// turns on the feature named after an optional dependency, which in
+/// acacia-runtime is a package's client feature.
+#[test]
+fn dedicated_server_features_turn_on_no_client_feature() {
+    let mut server_features = catalog_server_runtime_features()
+        .into_iter()
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+    server_features.extend(
+        cargo_feature_names("acacia-runtime")
+            .into_iter()
+            .filter(|feature| feature.starts_with("internal-server-")),
+    );
+    let client_features = catalog_runtime_features()
+        .into_iter()
+        .filter(|feature| !server_features.contains(*feature))
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+    for feature in ["acacia-rendering", "acacia-rendering2d", "acacia-tilemap"] {
+        assert!(client_features.contains(feature), "{feature} is a client feature");
+    }
+
+    server_features.insert("server".to_owned());
+    let server = isolated_runtime_graph("server-features", &server_features.into_iter().collect::<Vec<_>>());
+
+    let runtime = linked_features(&server, "acacia-runtime");
+    assert!(runtime.contains("internal-server-tilemap"), "{runtime:?}");
+    assert_eq!(
+        runtime.intersection(&client_features).collect::<Vec<_>>(),
+        Vec::<&String>::new(),
+        "client features a dedicated server turns on"
+    );
+    for (package, data) in [("acacia-tilemap", "tilemap2d"), ("acacia-render2d", "asset-data")] {
+        let features = linked_features(&server, package);
+        assert!(
+            features.contains(data) && !features.contains("render"),
+            "a dedicated server takes only the data of {package}: {features:?}"
+        );
+    }
+}

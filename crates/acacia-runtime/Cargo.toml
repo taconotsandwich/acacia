@@ -353,15 +353,17 @@ dimension-3d = [
 # Dedicated-server data/simulation slices for packages whose ordinary runtime
 # features also install presentation systems. These names are selected by the
 # engine-package catalog and are never exposed as user-facing build switches.
+# A forward to a dependency a client feature is named after takes the `?`:
+# without it Cargo turns that feature on too, and the server links a renderer.
 internal-server-tilemap = [
     "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap2d",
+    "acacia-tilemap?/tilemap2d",
     "dimension-2d",
     "dep:acacia-tilemap2d-ffi",
 ]
 internal-server-tilemap3d = [
     "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap3d",
+    "acacia-tilemap?/tilemap3d",
     "dimension-3d",
     "dep:acacia-tilemap3d-ffi",
 ]

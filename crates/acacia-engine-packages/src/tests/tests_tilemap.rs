@@ -4,7 +4,7 @@ fn tilemap_managed_server_features_are_data_only() {
         cargo_feature_entries("acacia-runtime", "internal-server-tilemap"),
         [
             "dep:acacia-tilemap",
-            "acacia-tilemap/tilemap2d",
+            "acacia-tilemap?/tilemap2d",
             "dimension-2d",
             "dep:acacia-tilemap2d-ffi",
         ]
