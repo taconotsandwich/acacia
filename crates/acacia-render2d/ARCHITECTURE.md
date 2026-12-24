@@ -50,8 +50,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
   drawing 2D views (`Camera2D` standalone or over a 3D chain's tone-mapped
   image) and a 3D camera's world sprites into `hdr`.
 - `SpriteGpuTable` and `GpuSpriteRecord`: persistent 112-byte per-sprite
-  GPU table updated incrementally from ECS change readers and removal
-  hooks, holding current and previous transforms for motion vectors.
+  GPU table updated incrementally from ECS change readers, removal hooks
+  and `acacia_ecs::engine::PreviousPoseReader2D` fixed-step overstep alpha,
+  holding current and previous transforms for motion vectors.
 - `SpriteGpuCuller`: per-world GPU scratch buffers and compute dispatch
   state (`cs_clear`, `cs_cull`, `KeyedSort`, `cs_pack`, `cs_pack_meta`,
   `cs_build_slices`) producing `sorted_instances` and indirect slice args.
@@ -59,8 +60,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
   returned by `collect_sprites` for editor stats, picking and tests.
 - `SpriteInstance`: the 48-byte per-instance vertex record (affine rows,
   `unorm16` region and pivot, sRGB colour and fill, flags and atlas).
-- `RenderDrawRegistry2D` and `RenderDraw2D`: draws other packages, such
-  as tilemaps, submit into the same pass.
+- `RenderDrawRegistry2D` and `RenderDraw2D`: draws other packages submit into the same pass.
 - `RenderCamera2D`: a `Camera2D` with the transform it renders from.
 
 ## Flow

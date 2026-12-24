@@ -11,7 +11,7 @@ use glam::{Quat, Vec3};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::transform_propagation::changed_since_propagation;
 #[cfg(feature = "dimension-2d")]
-use crate::transform2d::Space2D;
+use crate::transform2d::{Space2D, blend_2d};
 #[cfg(feature = "dimension-3d")]
 use crate::transform3d::Space3D;
 use crate::{ActivityPolicy, CollisionFilter, Component, Resource, Tags, World};
@@ -70,6 +70,291 @@ pub fn transform_2d_changed(world: &World, entity: Entity) -> bool {
 #[cfg(feature = "dimension-3d")]
 pub fn transform_3d_changed(world: &World, entity: Entity) -> bool {
     changed_since_propagation::<Space3D>(world, entity)
+}
+
+/// Normalized fixed-step overstep fraction `accumulator / fixed_delta_secs` in
+/// `[0, 1]`, or `1.0` when `fixed` is absent or has no positive finite delta.
+pub fn interpolation_alpha(fixed: Option<&crate::FixedTimestep>) -> f32 {
+    fixed
+        .filter(|fixed| {
+            fixed.fixed_delta_secs.is_finite() && fixed.fixed_delta_secs > 0.0 && fixed.accumulator.is_finite()
+        })
+        .map_or(1.0, |fixed| {
+            (fixed.accumulator / fixed.fixed_delta_secs).clamp(0.0, 1.0)
+        })
+}
+
+/// Read [`interpolation_alpha`] from `world`'s [`crate::FixedTimestep`]
+/// resource, returning `1.0` when absent.
+pub fn world_interpolation_alpha(world: &World) -> f32 {
+    interpolation_alpha(world.get_resource::<crate::FixedTimestep>().as_deref())
+}
+
+/// Blend `previous` toward `current` by `alpha` in `[0, 1]`, taking the
+/// shortest angular arc across the `+/- PI` wrap boundary.
+#[cfg(feature = "dimension-2d")]
+pub fn blend_world_transform_2d(
+    previous: &WorldTransform2D,
+    current: &WorldTransform2D,
+    alpha: f32,
+) -> WorldTransform2D {
+    blend_2d(previous, current, alpha)
+}
+
+/// Change-reader cursor state owned by a renderer watching a
+/// [`PreviousPoseReader2D`] for added or mutated interpolation rows.
+#[cfg(feature = "dimension-2d")]
+pub struct PreviousPoseWatch2D {
+    pub driver_added: crate::ChangeReader,
+    pub driver_changed: crate::ChangeReader,
+    pub previous_added: crate::ChangeReader,
+    pub previous_changed: crate::ChangeReader,
+}
+
+#[cfg(feature = "dimension-2d")]
+impl PreviousPoseWatch2D {
+    /// Initialize change cursors from the start of world history.
+    pub const fn new() -> Self {
+        Self {
+            driver_added: crate::ChangeReader::from_start(),
+            driver_changed: crate::ChangeReader::from_start(),
+            previous_added: crate::ChangeReader::from_start(),
+            previous_changed: crate::ChangeReader::from_start(),
+        }
+    }
+}
+
+#[cfg(feature = "dimension-2d")]
+impl Default for PreviousPoseWatch2D {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Engine hook registered by a 2D fixed-step simulation package so renderers
+/// can read an active entity's previous fixed-step [`WorldTransform2D`] without
+/// depending on that package or storing a second copy of the pose.
+#[cfg(feature = "dimension-2d")]
+#[derive(Clone, Copy)]
+pub struct PreviousPoseReader2D {
+    driver_component: ComponentTypeId,
+    previous_component: ComponentTypeId,
+    read_previous: fn(&World, Entity) -> Option<WorldTransform2D>,
+    poll_changes: fn(&World, &mut PreviousPoseWatch2D) -> bool,
+}
+
+#[cfg(feature = "dimension-2d")]
+impl Resource for PreviousPoseReader2D {}
+
+#[cfg(feature = "dimension-2d")]
+impl PreviousPoseReader2D {
+    /// Install the 2D previous-pose reader for `(Driver, Previous)` on `world`.
+    pub fn register<Driver: Component, Previous: Component>(
+        world: &mut World,
+        read_previous: fn(&World, Entity) -> Option<WorldTransform2D>,
+        poll_changes: fn(&World, &mut PreviousPoseWatch2D) -> bool,
+    ) {
+        world.insert_resource(Self {
+            driver_component: ComponentTypeId::of::<Driver>(),
+            previous_component: ComponentTypeId::of::<Previous>(),
+            read_previous,
+            poll_changes,
+        });
+    }
+
+    /// Component id of the interpolation driver (such as `Rigidbody2D`).
+    pub const fn driver_component(&self) -> ComponentTypeId {
+        self.driver_component
+    }
+
+    /// Component id of the stored previous pose (such as `PrevWorldTransform2D`).
+    pub const fn previous_component(&self) -> ComponentTypeId {
+        self.previous_component
+    }
+
+    /// Advance `watch` against the registered driver and previous-pose
+    /// components and answer whether any row was added or mutated.
+    pub fn poll_changes(&self, world: &World, watch: &mut PreviousPoseWatch2D) -> bool {
+        (self.poll_changes)(world, watch)
+    }
+
+    /// Visit every active entity carrying an interpolated previous pose from
+    /// `self`, along with its active 2D-transform-connected [`crate::Children`]
+    /// descendants up to the visual-pose ancestor depth bound.
+    pub fn for_each_interpolated_entity(&self, world: &World, mut visit: impl FnMut(Entity)) {
+        let driver = self.driver_component;
+        let previous = self.previous_component;
+        let mut stack: smallvec::SmallVec<[(Entity, usize); 16]> = smallvec::SmallVec::new();
+        for table in world.archetypes().tables() {
+            if table.is_empty() || !table.has_component(driver) || !table.has_component(previous) {
+                continue;
+            }
+            for (_, root) in table.rows() {
+                if !world.is_active_in_hierarchy(root) || (self.read_previous)(world, root).is_none() {
+                    continue;
+                }
+                visit(root);
+                if world.get_component::<WorldTransform2D>(root).is_none() {
+                    continue;
+                }
+                stack.clear();
+                stack.push((root, 0));
+                while let Some((parent, depth)) = stack.pop() {
+                    let Some(children) = world.get_component::<crate::Children>(parent) else {
+                        continue;
+                    };
+                    let next_depth = depth + 1;
+                    for &child in &children.0 {
+                        if !world.is_active_in_hierarchy(child) || world.get_component::<Transform2D>(child).is_none() {
+                            continue;
+                        }
+                        if world.has_component_by_id(child, driver)
+                            && world.has_component_by_id(child, previous)
+                            && (self.read_previous)(world, child).is_some()
+                        {
+                            continue;
+                        }
+                        visit(child);
+                        if next_depth < MAX_VISUAL_POSE_ANCESTOR_DEPTH
+                            && world.get_component::<WorldTransform2D>(child).is_some()
+                        {
+                            stack.push((child, next_depth));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "dimension-2d")]
+const MAX_VISUAL_POSE_ANCESTOR_DEPTH: usize = 64;
+
+/// Whether `world` has a [`PreviousPoseReader2D`] and any non-empty archetype
+/// table carrying both its driver and previous-pose components.
+#[cfg(feature = "dimension-2d")]
+pub fn has_any_previous_pose_2d(world: &World) -> bool {
+    let Some(reader) = world.get_resource::<PreviousPoseReader2D>() else {
+        return false;
+    };
+    let driver = reader.driver_component;
+    let previous = reader.previous_component;
+    world
+        .archetypes()
+        .tables()
+        .any(|table| !table.is_empty() && table.has_component(driver) && table.has_component(previous))
+}
+
+/// Whether `entity` or a 2D-transform-connected active ancestor yields an
+/// interpolated previous pose from [`PreviousPoseReader2D`].
+#[cfg(feature = "dimension-2d")]
+pub fn has_interpolated_pose_2d_in_ancestry(world: &World, entity: Entity) -> bool {
+    let Some(reader) = world.get_resource::<PreviousPoseReader2D>().map(|r| *r) else {
+        return false;
+    };
+    if world.has_component_by_id(entity, reader.previous_component)
+        && world.has_component_by_id(entity, reader.driver_component)
+        && world.is_active_in_hierarchy(entity)
+        && (reader.read_previous)(world, entity).is_some()
+    {
+        return true;
+    }
+    let Some(first_parent) = world.get_component::<crate::Parent>(entity).map(|p| p.0) else {
+        return false;
+    };
+    if !world.is_active_in_hierarchy(entity) || world.get_component::<Transform2D>(entity).is_none() {
+        return false;
+    }
+    let mut parent = first_parent;
+    for step in 0..MAX_VISUAL_POSE_ANCESTOR_DEPTH {
+        if !world.is_active_in_hierarchy(parent) || world.get_component::<WorldTransform2D>(parent).is_none() {
+            return false;
+        }
+        if world.has_component_by_id(parent, reader.previous_component)
+            && world.has_component_by_id(parent, reader.driver_component)
+            && (reader.read_previous)(world, parent).is_some()
+        {
+            return true;
+        }
+        if step + 1 >= MAX_VISUAL_POSE_ANCESTOR_DEPTH || world.get_component::<Transform2D>(parent).is_none() {
+            return false;
+        }
+        let Some(next_parent) = world.get_component::<crate::Parent>(parent).map(|p| p.0) else {
+            return false;
+        };
+        parent = next_parent;
+    }
+    false
+}
+
+/// Resolve the visual [`WorldTransform2D`] of `entity` at fixed-step overstep
+/// `alpha`, composing local [`Transform2D`] links beneath an interpolated 2D
+/// ancestor when `entity` itself carries no interpolated pose.
+///
+/// Callers check [`has_any_previous_pose_2d`] once per frame before calling
+/// this across many entities so scenes without interpolated bodies avoid
+/// per-entity lookups.
+#[cfg(feature = "dimension-2d")]
+pub fn visual_world_transform_2d(
+    world: &World,
+    entity: Entity,
+    current: &WorldTransform2D,
+    alpha: f32,
+) -> WorldTransform2D {
+    if !alpha.is_finite() || alpha >= 1.0 {
+        return *current;
+    }
+    let Some(reader) = world.get_resource::<PreviousPoseReader2D>().map(|r| *r) else {
+        return *current;
+    };
+    if world.has_component_by_id(entity, reader.previous_component)
+        && world.has_component_by_id(entity, reader.driver_component)
+        && let Some(prev) = (reader.read_previous)(world, entity)
+    {
+        return blend_2d(&prev, current, alpha);
+    }
+    let Some(first_parent) = world.get_component::<crate::Parent>(entity).map(|p| p.0) else {
+        return *current;
+    };
+    if !world.is_active_in_hierarchy(entity) {
+        return *current;
+    }
+    let Some(first_local) = world.get_component::<Transform2D>(entity).map(|t| *t) else {
+        return *current;
+    };
+    let mut chain: smallvec::SmallVec<[Transform2D; 8]> = smallvec::SmallVec::new();
+    chain.push(first_local);
+    let mut parent = first_parent;
+    for step in 0..MAX_VISUAL_POSE_ANCESTOR_DEPTH {
+        if !world.is_active_in_hierarchy(parent) {
+            return *current;
+        }
+        let Some(parent_gt) = world.get_component::<WorldTransform2D>(parent).map(|t| *t) else {
+            return *current;
+        };
+        if world.has_component_by_id(parent, reader.previous_component)
+            && world.has_component_by_id(parent, reader.driver_component)
+            && let Some(parent_prev) = (reader.read_previous)(world, parent)
+        {
+            let mut pose = blend_2d(&parent_prev, &parent_gt, alpha);
+            for child_local in chain.iter().rev() {
+                pose = pose.combined_with_local(child_local);
+            }
+            return pose;
+        }
+        if step + 1 >= MAX_VISUAL_POSE_ANCESTOR_DEPTH {
+            return *current;
+        }
+        let Some(local) = world.get_component::<Transform2D>(parent).map(|t| *t) else {
+            return *current;
+        };
+        let Some(next_parent) = world.get_component::<crate::Parent>(parent).map(|p| p.0) else {
+            return *current;
+        };
+        chain.push(local);
+        parent = next_parent;
+    }
+    *current
 }
 
 /// The component types whose own system writes the world transform of each node

@@ -2,6 +2,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use acacia_core::{AssetId, ComponentTypeId, Entity};
+use acacia_ecs::engine::{
+    PreviousPoseReader2D, has_any_previous_pose_2d, has_interpolated_pose_2d_in_ancestry, visual_world_transform_2d,
+    world_interpolation_alpha,
+};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::{ComponentHook, World};
 use acacia_ecs::{Active, Added, Changed, Deactivated, IncludeInactive, RenderLayers};
@@ -22,8 +26,8 @@ use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 
 use super::{
-    ALPHA_STRAIGHT_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, SpriteGpuTable, build_gpu_sprite_record,
-    coalesce_dirty_ranges, next_table_capacity, sort_mode_for,
+    ALPHA_STRAIGHT_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, NOT_INTERPOLATED_POS, SpriteGpuTable,
+    build_gpu_sprite_record, coalesce_dirty_ranges, next_table_capacity, sort_mode_for,
 };
 
 impl SpriteGpuTable {
@@ -102,6 +106,20 @@ impl SpriteGpuTable {
         // 3. Change-tracked ECS queries (chunk-skipped when nothing changed).
         self.collect_changed_entities(world);
 
+        // 3b. Fixed-step visual pose interpolation: asks has_any_previous_pose_2d
+        // once per frame so scenes without interpolated bodies do zero extra work.
+        let any_previous = has_any_previous_pose_2d(world);
+        let visual_alpha = if any_previous || !self.interpolated_slots.is_empty() {
+            world_interpolation_alpha(world)
+        } else {
+            1.0
+        };
+        if any_previous {
+            self.ensure_previous_pose_hooks(world);
+        }
+        self.collect_visual_pose_changes(world, any_previous, visual_alpha);
+        self.last_visual_alpha = visual_alpha;
+
         // 4. Retry entities whose Sprite/TextureAtlas wasn't loaded on an
         // earlier frame.
         if !self.pending_assets.is_empty() {
@@ -138,7 +156,7 @@ impl SpriteGpuTable {
         // 7. Rebuild records for all dirty entities.
         let dirty_entities = std::mem::take(&mut self.dirty_entities);
         for entity in dirty_entities {
-            self.update_entity(world, entity, atlas_index, normal_index);
+            self.update_entity(world, entity, atlas_index, normal_index, any_previous, visual_alpha);
         }
 
         // 8. If an atlas index shifted or atlas metadata (ready/alpha_mode)
@@ -242,6 +260,26 @@ impl SpriteGpuTable {
         );
     }
 
+    fn ensure_previous_pose_hooks(&mut self, world: &mut World) {
+        let Some(reader) = world.get_resource::<PreviousPoseReader2D>().map(|r| *r) else {
+            return;
+        };
+        for comp in [reader.driver_component(), reader.previous_component()] {
+            if self.installed_contributor_hooks.insert(comp) {
+                let queue = Arc::clone(&self.removed_aux);
+                world.on_remove(
+                    comp,
+                    ComponentHook {
+                        label: "sprite_table_remove_previous_pose",
+                        callback: Arc::new(move |_world, entity| {
+                            queue.lock().expect("sprite hook queue poisoned").push(entity);
+                        }),
+                    },
+                );
+            }
+        }
+    }
+
     fn ensure_contributor_hooks(&mut self, world: &mut World) {
         for contributor in &self.contributors_scratch {
             let comp = contributor.component();
@@ -327,6 +365,62 @@ impl SpriteGpuTable {
         }
     }
 
+    fn collect_visual_pose_changes(&mut self, world: &World, any_previous: bool, visual_alpha: f32) {
+        if !any_previous && self.interpolated_slots.is_empty() {
+            return;
+        }
+        let reader = world.get_resource::<PreviousPoseReader2D>().map(|r| *r);
+        let pose_mutated = reader.is_some_and(|r| r.poll_changes(world, &mut self.previous_pose_watch));
+        let alpha_changed = visual_alpha.to_bits() != self.last_visual_alpha.to_bits();
+
+        self.interpolated_now_scratch.clear();
+        if any_previous && let Some(reader) = reader {
+            reader.for_each_interpolated_entity(world, |entity| {
+                if let Some(slot) = self.entity_to_slot.get(&entity).copied() {
+                    let idx = slot as usize;
+                    if !self.slot_seen_interpolated[idx] {
+                        self.slot_seen_interpolated[idx] = true;
+                        self.interpolated_now_scratch.push(slot);
+                    }
+                    if pose_mutated || alpha_changed || self.slot_interpolated_pos[idx] == NOT_INTERPOLATED_POS {
+                        self.queue_dirty_entity(entity);
+                    }
+                }
+            });
+        }
+
+        for i in 0..self.interpolated_slots.len() {
+            let idx = self.interpolated_slots[i] as usize;
+            if !self.slot_seen_interpolated[idx]
+                && let Some(entity) = self.slot_to_entity.get(idx).copied().flatten()
+            {
+                self.queue_dirty_entity(entity);
+            }
+        }
+
+        for &slot in &self.interpolated_now_scratch {
+            self.slot_seen_interpolated[slot as usize] = false;
+        }
+    }
+
+    fn set_slot_interpolated(&mut self, slot: u32, interpolated: bool) {
+        let idx = slot as usize;
+        let pos = self.slot_interpolated_pos[idx];
+        if interpolated {
+            if pos == NOT_INTERPOLATED_POS {
+                self.slot_interpolated_pos[idx] = self.interpolated_slots.len() as u32;
+                self.interpolated_slots.push(slot);
+            }
+        } else if pos != NOT_INTERPOLATED_POS {
+            self.slot_interpolated_pos[idx] = NOT_INTERPOLATED_POS;
+            let removed_pos = pos as usize;
+            self.interpolated_slots.swap_remove(removed_pos);
+            if let Some(&moved_slot) = self.interpolated_slots.get(removed_pos) {
+                self.slot_interpolated_pos[moved_slot as usize] = pos;
+            }
+        }
+    }
+
     fn collect_effective_sprite_changes(&mut self, world: &World) {
         let renderer_id = ComponentTypeId::of::<SpriteRenderer>();
         let transform_id = ComponentTypeId::of::<WorldTransform2D>();
@@ -399,6 +493,7 @@ impl SpriteGpuTable {
             return;
         };
         let idx = slot as usize;
+        self.set_slot_interpolated(slot, false);
         self.record_slot_stats(idx, false, 0, None);
         self.records[idx] = GpuSpriteRecord::default();
         self.slot_to_entity[idx] = None;
@@ -426,6 +521,8 @@ impl SpriteGpuTable {
         self.slot_effective_sprite.push(None);
         self.slot_was_visible.push(false);
         self.slot_was_drawable.push(false);
+        self.slot_interpolated_pos.push(NOT_INTERPOLATED_POS);
+        self.slot_seen_interpolated.push(false);
         self.slot_layer_mask.push(0);
         self.entity_to_slot.insert(entity, slot);
         slot
@@ -437,6 +534,8 @@ impl SpriteGpuTable {
         entity: Entity,
         atlas_index: &mut SpriteAtlasIndex,
         normal_index: &mut SpriteNormalIndex,
+        any_previous: bool,
+        visual_alpha: f32,
     ) {
         let Some(row) = world.query_one::<(
             &SpriteRenderer,
@@ -451,11 +550,17 @@ impl SpriteGpuTable {
         };
         let (renderer, transform, parallax, layers, ysort, iso) = row.get();
         let renderer = renderer.clone();
-        let transform = *transform;
+        let raw_transform = *transform;
         let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
         let layer_mask = layers.copied().unwrap_or_default().0;
         let sort_mode = sort_mode_for(ysort.is_some(), iso.is_some());
         drop(row);
+        let is_interpolated = any_previous && has_interpolated_pose_2d_in_ancestry(world, entity);
+        let transform = if is_interpolated {
+            visual_world_transform_2d(world, entity, &raw_transform, visual_alpha)
+        } else {
+            raw_transform
+        };
 
         let effective_handle = resolve_effective_sprite(&self.contributors_scratch, world, entity)
             .unwrap_or_else(|| renderer.sprite.clone());
@@ -526,6 +631,7 @@ impl SpriteGpuTable {
             self.prev_moved_slots.push(slot);
         }
 
+        self.set_slot_interpolated(slot, is_interpolated);
         self.record_slot_stats(idx, now_visible, layer_mask, Some(atlas_id));
         self.records[idx] = new_record;
         self.slot_normal_asset[idx] = normal_asset;

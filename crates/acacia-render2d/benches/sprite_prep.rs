@@ -6,23 +6,26 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_parameterized_cases_with_setup};
-use acacia_core::{Asset, AssetId, Color, Rect};
-use acacia_ecs::World;
+use acacia_core::{Asset, AssetId, Color, Entity, Rect};
+use acacia_ecs::engine::{PreviousPoseReader2D, PreviousPoseWatch2D};
 use acacia_ecs::transform2d::WorldTransform2D;
+use acacia_ecs::{Active, Added, Changed, Children, Component, FixedTimestep, Parent, Transform2D, World};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
-use acacia_render::{RenderTargetSettings, ScreenSize};
+use acacia_render::{CullingParams, RenderTargetSettings, ScreenSize};
 use acacia_render2d::frame_prep::prepare_sprite_frame_system;
+use acacia_render2d::render_feature::cull_2d_entities;
 use acacia_render2d::{
     Camera2D, PixelsPerUnit, RENDER2D_SHADER_VARIANTS, Sprite, SpriteAtlasTextures, SpriteInstanceBuffer,
-    SpriteNormalMapBindings, SpriteRenderResources, SpriteRenderer, TextureAtlas, YSort,
+    SpriteNormalMapBindings, SpriteRenderResources, SpriteRenderer, TextureAtlas, YSort, build_view_projection,
+    collect_sprites,
 };
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{shader_backend, texture};
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main, measurement::Measurement};
-use glam::Vec2;
+use glam::{Mat4, Vec2};
 
 static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
 
@@ -34,12 +37,35 @@ const SCREEN: ScreenSize = ScreenSize::new(1920, 1080);
 const PAN: Vec2 = Vec2::new(23.7, 13.3);
 const SPRITE_SIZE: f32 = 32.0;
 
+#[derive(Component, Clone, Copy)]
+struct BenchInterpBody2D;
+
+#[derive(Component, Clone, Copy)]
+struct BenchPrevPose2D(WorldTransform2D);
+
+fn read_bench_prev(world: &World, entity: Entity) -> Option<WorldTransform2D> {
+    world
+        .query_one::<(&BenchInterpBody2D, &BenchPrevPose2D), Active, ()>(entity)
+        .map(|row| row.get().1.0)
+}
+
+fn poll_bench_prev(world: &World, watch: &mut PreviousPoseWatch2D) -> bool {
+    let mut any = false;
+    world.query_each_tracked::<Entity, Active, Added<BenchInterpBody2D>>(&mut watch.driver_added, |_| any = true);
+    world.query_each_tracked::<Entity, Active, Changed<BenchInterpBody2D>>(&mut watch.driver_changed, |_| any = true);
+    world.query_each_tracked::<Entity, Active, Added<BenchPrevPose2D>>(&mut watch.previous_added, |_| any = true);
+    world.query_each_tracked::<Entity, Active, Changed<BenchPrevPose2D>>(&mut watch.previous_changed, |_| any = true);
+    any
+}
+
 #[derive(Clone, Copy)]
 struct CaseParams {
     sprites: u32,
     atlases: u32,
     arena_half: f32,
     update_subset: bool,
+    interpolated_bodies: u32,
+    include_cpu_paths: bool,
 }
 
 const INDIE_PAN: CaseParams = CaseParams {
@@ -47,18 +73,24 @@ const INDIE_PAN: CaseParams = CaseParams {
     atlases: 4,
     arena_half: 2_000.0,
     update_subset: false,
+    interpolated_bodies: 0,
+    include_cpu_paths: false,
 };
 const AA_PAN: CaseParams = CaseParams {
     sprites: 10_000,
     atlases: 16,
     arena_half: 5_000.0,
     update_subset: false,
+    interpolated_bodies: 0,
+    include_cpu_paths: false,
 };
 const AAA_PAN: CaseParams = CaseParams {
     sprites: 50_000,
     atlases: 64,
     arena_half: 10_000.0,
     update_subset: false,
+    interpolated_bodies: 0,
+    include_cpu_paths: false,
 };
 const INDIE_UPDATE: CaseParams = CaseParams {
     update_subset: true,
@@ -71,6 +103,22 @@ const AA_UPDATE: CaseParams = CaseParams {
 const AAA_UPDATE: CaseParams = CaseParams {
     update_subset: true,
     ..AAA_PAN
+};
+const AA_UPDATE_INTERP_1: CaseParams = CaseParams {
+    interpolated_bodies: 1,
+    ..AA_UPDATE
+};
+const AA_UPDATE_INTERP_100: CaseParams = CaseParams {
+    interpolated_bodies: 100,
+    ..AA_UPDATE
+};
+const AA_CPU_PATHS_INTERP_1: CaseParams = CaseParams {
+    include_cpu_paths: true,
+    ..AA_UPDATE_INTERP_1
+};
+const AA_CPU_PATHS_INTERP_100: CaseParams = CaseParams {
+    include_cpu_paths: true,
+    ..AA_UPDATE_INTERP_100
 };
 
 fn loaded<T: Asset>(value: T) -> Handle<T> {
@@ -112,18 +160,43 @@ impl Fixture {
         }
     }
 
+    fn advance_overstep(&mut self) {
+        if let Some(fixed) = self.world.get_resource_mut::<FixedTimestep>() {
+            let step = ((self.frame % 4) + 1) as f32 * 0.2;
+            fixed.accumulator = fixed.fixed_delta_secs * step;
+        }
+    }
+
     fn prepare(&mut self) -> usize {
         prepare_sprite_frame_system(&mut self.world);
         self.world.resource::<SpriteInstanceBuffer>().written()
+    }
+
+    fn run_cpu_paths(&self) -> (usize, usize) {
+        let cam_pos = self
+            .world
+            .get_component::<WorldTransform2D>(self.camera)
+            .map(|tx| tx.position())
+            .unwrap_or(Vec2::ZERO);
+        let vp = build_view_projection(&Camera2D::default(), cam_pos, &SCREEN, &PixelsPerUnit(1.0));
+        let culled = cull_2d_entities(&self.world, &CullingParams::new(Mat4::IDENTITY, vp));
+        let collected = collect_sprites(&self.world);
+        (culled.len(), collected.sprites.len())
     }
 }
 
 fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<Transform2D>("Transform2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<YSort>("YSort");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.register_component::<BenchInterpBody2D>("BenchInterpBody2D");
+    world.register_component::<BenchPrevPose2D>("BenchPrevPose2D");
+    PreviousPoseReader2D::register::<BenchInterpBody2D, BenchPrevPose2D>(&mut world, read_bench_prev, poll_bench_prev);
 
     let shaders = Arc::new(
         build_shader_library(
@@ -213,6 +286,32 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         }
     }
 
+    if params.interpolated_bodies > 0 {
+        let mut fixed = FixedTimestep::with_fixed_delta(1.0 / 60.0);
+        fixed.accumulator = fixed.fixed_delta_secs * 0.25;
+        world.insert_resource(fixed);
+        for b in 0..params.interpolated_bodies {
+            let pos = Vec2::new(((b % 10) as f32 - 4.5) * 64.0, ((b / 10) as f32 - 4.5) * 64.0);
+            let prev = acacia_ecs::engine::world_transform_2d(pos - Vec2::new(4.0, 2.0), 0.0, Vec2::ONE);
+            let curr = acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE);
+            let body: Entity = world.spawn();
+            world.add_component(body, Transform2D::identity().with_local_position(pos));
+            world.add_component(body, curr);
+            world.add_component(body, BenchInterpBody2D);
+            world.add_component(body, BenchPrevPose2D(prev));
+
+            let child_local = Transform2D::identity().with_local_position(Vec2::new(0.0, 16.0));
+            let child = world.spawn();
+            world.add_component(
+                child,
+                SpriteRenderer::new(sprites[(b % params.atlases) as usize].clone()),
+            );
+            world.add_component(child, child_local);
+            world.add_component(child, curr.combined_with_local(&child_local));
+            world.set_parent(child, body);
+        }
+    }
+
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
     world.add_component(camera, WorldTransform2D::default());
@@ -239,9 +338,18 @@ fn bench_sprite_prep(c: &mut Criterion<Instructions>, gpu: &GpuDevice) {
             ("render2d.sprites.update.indie", INDIE_UPDATE),
             ("render2d.sprites.update.aa", AA_UPDATE),
             ("render2d.sprites.update.aaa", AAA_UPDATE),
+            ("render2d.sprites.update.aa.interpolated-1", AA_UPDATE_INTERP_1),
+            ("render2d.sprites.update.aa.interpolated-100", AA_UPDATE_INTERP_100),
+            ("render2d.sprites.cpu-paths.aa.interpolated-1", AA_CPU_PATHS_INTERP_1),
+            (
+                "render2d.sprites.cpu-paths.aa.interpolated-100",
+                AA_CPU_PATHS_INTERP_100
+            ),
         ],
         |case_group: &mut BenchmarkGroup<'_, Instructions>, params: &CaseParams| {
-            case_group.throughput(Throughput::Elements(u64::from(params.sprites)));
+            case_group.throughput(Throughput::Elements(u64::from(
+                params.sprites + params.interpolated_bodies,
+            )));
         },
         |b, &params| {
             let mut fixture = fixture(params, gpu);
@@ -251,8 +359,14 @@ fn bench_sprite_prep(c: &mut Criterion<Instructions>, gpu: &GpuDevice) {
                     if params.update_subset {
                         fixture.move_subset();
                     }
+                    if params.interpolated_bodies > 0 {
+                        fixture.advance_overstep();
+                    }
                     Instructions.start();
                     black_box(fixture.prepare());
+                    if params.include_cpu_paths {
+                        black_box(fixture.run_cpu_paths());
+                    }
                     Instructions.end(());
                 }
                 Duration::ZERO

@@ -74,6 +74,7 @@ impl Plugin for PhysicsPlugin2D {
         app.add_resource(PhysicsWritebackScratch2D::default());
 
         app.add_resource(CharacterMotionBuffer2D::new());
+        acacia_physics2d::engine::register_previous_pose_reader_2d(&mut app.world);
         register_physics_2d_inspection(&mut app.world);
         app.add_event::<CollisionEvent2D>();
         app.add_event::<TriggerEvent2D>();

@@ -1,6 +1,3 @@
-#[cfg(any(test, feature = "runtime-render"))]
-use acacia_ecs::FixedTimestep;
-
 use crate::components::PoseOutput;
 use crate::morph::MorphWeights;
 use crate::skeleton::BoneTransform;
@@ -124,13 +121,4 @@ pub(super) fn blend_bone(previous: &BoneTransform, current: &BoneTransform, alph
         rotation: previous.rotation.slerp(current.rotation, alpha).normalize(),
         scale: previous.scale.lerp(current.scale, alpha),
     }
-}
-
-#[cfg(any(test, feature = "runtime-render"))]
-pub(super) fn interpolation_alpha(fixed: Option<&FixedTimestep>) -> f32 {
-    fixed
-        .filter(|fixed| fixed.fixed_delta_secs.is_finite() && fixed.fixed_delta_secs > 0.0)
-        .map_or(1.0, |fixed| {
-            (fixed.accumulator / fixed.fixed_delta_secs).clamp(0.0, 1.0)
-        })
 }

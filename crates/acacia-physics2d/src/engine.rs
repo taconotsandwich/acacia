@@ -171,6 +171,53 @@ pub fn apply_set_settings_gravity_2d(settings: &mut PhysicsSettings2D, id: World
     }
 }
 
+/// Register the 2D previous-pose reader on `world` so 2D renderers can read
+/// [`crate::components::PrevWorldTransform2D`] for active bodies whose
+/// [`Rigidbody2D::interpolation`] is [`Interpolation::Interpolate`].
+pub fn register_previous_pose_reader_2d(world: &mut acacia_ecs::World) {
+    acacia_ecs::engine::PreviousPoseReader2D::register::<Rigidbody2D, crate::components::PrevWorldTransform2D>(
+        world,
+        read_interpolated_prev_world_transform_2d,
+        poll_previous_pose_changes_2d,
+    );
+}
+
+fn read_interpolated_prev_world_transform_2d(
+    world: &acacia_ecs::World,
+    entity: Entity,
+) -> Option<acacia_ecs::WorldTransform2D> {
+    let row =
+        world.query_one::<(&Rigidbody2D, &crate::components::PrevWorldTransform2D), acacia_ecs::Active, ()>(entity)?;
+    let (rb, prev) = row.get();
+    (rb.interpolation() == Interpolation::Interpolate)
+        .then(|| acacia_ecs::engine::world_transform_2d(prev.position, prev.rotation, prev.scale))
+}
+
+fn poll_previous_pose_changes_2d(
+    world: &acacia_ecs::World,
+    watch: &mut acacia_ecs::engine::PreviousPoseWatch2D,
+) -> bool {
+    let mut any = false;
+    world.query_each_tracked::<Entity, acacia_ecs::Active, acacia_ecs::Added<Rigidbody2D>>(
+        &mut watch.driver_added,
+        |_| any = true,
+    );
+    world.query_each_tracked::<Entity, acacia_ecs::Active, acacia_ecs::Changed<Rigidbody2D>>(
+        &mut watch.driver_changed,
+        |_| any = true,
+    );
+    world.query_each_tracked::<Entity, acacia_ecs::Active, acacia_ecs::Added<crate::components::PrevWorldTransform2D>>(
+        &mut watch.previous_added,
+        |_| any = true,
+    );
+    world
+        .query_each_tracked::<Entity, acacia_ecs::Active, acacia_ecs::Changed<crate::components::PrevWorldTransform2D>>(
+            &mut watch.previous_changed,
+            |_| any = true,
+        );
+    any
+}
+
 #[cfg(test)]
 #[path = "tests/engine/mod.rs"]
 mod tests;

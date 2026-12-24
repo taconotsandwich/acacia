@@ -86,6 +86,12 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         return Vec::new();
     }
     let frustum = Frustum::from_view_proj(params.projection_matrix() * params.view_matrix());
+    let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
+    let alpha = if any_previous {
+        acacia_ecs::engine::world_interpolation_alpha(world)
+    } else {
+        1.0
+    };
     let mut sprite_overrides = Vec::new();
     snapshot_into(world, &mut sprite_overrides);
     let asset_server = world.get_resource::<acacia_loader::AssetServer>();
@@ -122,11 +128,16 @@ pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         let Some(sprite) = resolve_sprite(&sprite_handle) else {
             return;
         };
-        let effective_position = transform.position() + parallax.map_or(Vec2::ZERO, |offset| offset.0);
+        let visual = if any_previous {
+            acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
+        } else {
+            *transform
+        };
+        let effective_position = visual.position() + parallax.map_or(Vec2::ZERO, |offset| offset.0);
         let affine = compose_affine(
             effective_position,
-            transform.rotation(),
-            transform.scale(),
+            visual.rotation(),
+            visual.scale(),
             sprite_size_world(&sprite),
         );
         let bounds = quad_bounds(affine, effective_pivot(renderer, &sprite));
@@ -149,6 +160,12 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
 
     let mut sprite_overrides = Vec::new();
     snapshot_into(world, &mut sprite_overrides);
+    let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
+    let alpha = if any_previous {
+        acacia_ecs::engine::world_interpolation_alpha(world)
+    } else {
+        1.0
+    };
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
@@ -215,12 +232,17 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
             return;
         };
         let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
-        let effective_position = transform.position() + parallax;
+        let visual = if any_previous {
+            acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
+        } else {
+            *transform
+        };
+        let effective_position = visual.position() + parallax;
         if let Some(viewport) = viewport {
             let affine = compose_affine(
                 effective_position,
-                transform.rotation(),
-                transform.scale(),
+                visual.rotation(),
+                visual.scale(),
                 sprite_size_world(&sprite),
             );
             if !quad_bounds(affine, effective_pivot(renderer, &sprite)).intersects_open(viewport) {
@@ -264,14 +286,19 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         let Some(atlas) = resolve_atlas(&sprite.atlas) else {
             continue;
         };
-        let effective_position = transform.position() + parallax.map_or(Vec2::ZERO, |offset| offset.0);
+        let visual = if any_previous {
+            acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
+        } else {
+            *transform
+        };
+        let effective_position = visual.position() + parallax.map_or(Vec2::ZERO, |offset| offset.0);
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
-        let sort_key = sprite_sort_key(world, entity, renderer, transform.position(), &atlas, atlas_index);
+        let sort_key = sprite_sort_key(world, entity, renderer, visual.position(), &atlas, atlas_index);
         let instance = build_instance(
             renderer,
             effective_position,
-            transform.rotation(),
-            transform.scale(),
+            visual.rotation(),
+            visual.scale(),
             &sprite,
             &atlas,
             atlas_index,

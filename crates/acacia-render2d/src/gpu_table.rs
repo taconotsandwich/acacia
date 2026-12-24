@@ -33,6 +33,7 @@ pub(crate) const SORT_MODE_SHIFT: u32 = 25;
 pub(crate) const ALPHA_STRAIGHT_BIT: u32 = 27;
 pub(crate) const FLAG_VISIBLE: u32 = 1 << 28;
 pub(crate) const FLAG_ATLAS_READY: u32 = 1 << 29;
+pub(crate) const NOT_INTERPOLATED_POS: u32 = u32::MAX;
 
 /// Persistent per-sprite record read by `sprite_cull.wgsl` (112 bytes).
 #[repr(C)]
@@ -294,9 +295,14 @@ pub(crate) struct SpriteGpuTable {
     slot_effective_sprite: Vec<Option<AssetId>>,
     slot_was_visible: Vec<bool>,
     slot_was_drawable: Vec<bool>,
+    slot_interpolated_pos: Vec<u32>,
+    slot_seen_interpolated: Vec<bool>,
     slot_layer_mask: Vec<u32>,
     free_slots: Vec<u32>,
+    interpolated_slots: Vec<u32>,
+    interpolated_now_scratch: Vec<u32>,
     live_count: usize,
+    last_visual_alpha: f32,
     layer_mask_counts: HashMap<u32, usize>,
     atlas_layer_counts: HashMap<(AssetId, u32), usize>,
 
@@ -321,6 +327,7 @@ pub(crate) struct SpriteGpuTable {
     changed_layers: ChangeReader,
     changed_ysort: ChangeReader,
     changed_iso: ChangeReader,
+    previous_pose_watch: acacia_ecs::engine::PreviousPoseWatch2D,
     deactivated_renderer: ChangeReader,
     deactivated_transform: ChangeReader,
 
@@ -360,9 +367,14 @@ impl SpriteGpuTable {
             slot_effective_sprite: Vec::new(),
             slot_was_visible: Vec::new(),
             slot_was_drawable: Vec::new(),
+            slot_interpolated_pos: Vec::new(),
+            slot_seen_interpolated: Vec::new(),
             slot_layer_mask: Vec::new(),
             free_slots: Vec::new(),
+            interpolated_slots: Vec::new(),
+            interpolated_now_scratch: Vec::new(),
             live_count: 0,
+            last_visual_alpha: 1.0,
             layer_mask_counts: HashMap::new(),
             atlas_layer_counts: HashMap::new(),
             prev_moved_slots: Vec::new(),
@@ -384,6 +396,7 @@ impl SpriteGpuTable {
             changed_layers: ChangeReader::from_start(),
             changed_ysort: ChangeReader::from_start(),
             changed_iso: ChangeReader::from_start(),
+            previous_pose_watch: acacia_ecs::engine::PreviousPoseWatch2D::new(),
             deactivated_renderer: ChangeReader::from_start(),
             deactivated_transform: ChangeReader::from_start(),
             dirty_entities: Vec::new(),

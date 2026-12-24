@@ -342,6 +342,38 @@ fn interpolation_publish_writes_previous_global_each_tick() {
         prev_b.position.y,
         g_b_1
     );
+    drop(prev_a);
+    drop(prev_b);
+
+    // PreviousPoseReader2D reads PrevWorldTransform2D only when
+    // Rigidbody2D::interpolation() == Interpolation::Interpolate.
+    let curr_a = *app.world.get::<WorldTransform2D>(a).unwrap();
+    let curr_b = *app.world.get::<WorldTransform2D>(b).unwrap();
+    let vis_a = acacia_ecs::engine::visual_world_transform_2d(&app.world, a, &curr_a, 0.5);
+    let vis_b = acacia_ecs::engine::visual_world_transform_2d(&app.world, b, &curr_b, 0.5);
+    assert!(
+        (vis_a.position().y - 0.5 * (g_a_1 + g_a_2)).abs() < 1e-3,
+        "Interpolate body visual pose at alpha=0.5 must blend prev and current: got {}, expected {}",
+        vis_a.position().y,
+        0.5 * (g_a_1 + g_a_2)
+    );
+    assert!(
+        (vis_b.position().y - g_b_2).abs() < 1e-6,
+        "Interpolation::None body visual pose must stay at current global y: got {}, expected {}",
+        vis_b.position().y,
+        g_b_2
+    );
+
+    // Toggling body A back to Interpolation::None immediately stops interpolating.
+    app.world
+        .get_component_mut::<Rigidbody2D>(a)
+        .unwrap()
+        .set_interpolation(Interpolation::None);
+    let vis_a_off = acacia_ecs::engine::visual_world_transform_2d(&app.world, a, &curr_a, 0.5);
+    assert!(
+        (vis_a_off.position().y - g_a_2).abs() < 1e-6,
+        "toggling Interpolation::Interpolate -> None must read authoritative global y"
+    );
 }
 
 // -------------------------------------------------------------------------
