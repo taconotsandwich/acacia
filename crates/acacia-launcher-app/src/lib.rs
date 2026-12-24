@@ -147,7 +147,7 @@ const MIN_LOGICAL_SIZE: [u32; 2] = [960, 600];
 struct WindowSizes {
     /// The window's scale factor when its minimum size was last set.
     min_scale: Option<f64>,
-    /// Whether the window was asked for its opening size.
+    /// Whether the window has been restored, and so has its opening size.
     opened: bool,
 }
 impl Resource for WindowSizes {}
@@ -158,13 +158,14 @@ impl Resource for WindowSizes {}
 /// the default size of the launcher's own project the first time the window
 /// is neither maximized, fullscreen nor minimized. The window is created at
 /// that size in physical pixels, before its scale factor is known, and
-/// maximized.
+/// maximized. A size that goes past the opening size on either side is the
+/// platform's choice, such as half the screen, and stays.
 fn keep_window_sizes(world: &mut World) {
     let window = world.get_resource::<WindowState>().map(|window| {
         let restored = !window.maximized && !window.minimized && matches!(window.fullscreen, WindowMode::Windowed);
-        (window.scale_factor, restored)
+        (window.scale_factor, restored, [window.width, window.height])
     });
-    let Some((scale, restored)) = window else {
+    let Some((scale, restored, size)) = window else {
         return;
     };
     let (rescaled, opens) = {
@@ -185,7 +186,12 @@ fn keep_window_sizes(world: &mut World) {
     if rescaled {
         commands.set_min_size_for(PRIMARY_WINDOW_ID, Some(physical(MIN_LOGICAL_SIZE)));
     }
-    if opens && let Some([width, height]) = opening {
+    if opens
+        && let Some([width, height]) = opening
+        && size[0] <= width
+        && size[1] <= height
+        && size != [width, height]
+    {
         commands.set_size_for(PRIMARY_WINDOW_ID, width, height);
     }
 }

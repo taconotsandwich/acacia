@@ -39,8 +39,8 @@ Package: `acacia-editor`. Zone: tooling.
   `LauncherStore::discover`, `load_config`,
   `current_editor_package_manifest` and `template_presets`, builds
   `LauncherState` with the boot's `EngineBuildIdentity`, opens the dark
-  window maximized with its title, keeps its minimum size and, once
-  restored, the project's default size as its opening size, both in
+  window maximized with its title, keeps its minimum size and, when it is
+  first restored smaller, gives it the project's default size, both in
   physical pixels at the window's scale (`keep_window_sizes`), and exposes
   `LauncherState`, `UITextEditQueue` and the window resources
   (`WindowInputFrames`, `WindowCommands`, `WindowMenus`, `Windows`,
@@ -72,7 +72,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `src/tests/lib/`: the window opens maximized and titled, is never
   smaller than the project list beside the inspector needs at any scale,
-  and takes its opening size at its scale when it is first restored.
+  and takes its opening size at its scale when first restored smaller.
 - `src/tests/native_dialogs/`: the buttons offered per request and the
   removal chosen per answer.
 - Step: `breadth.acacia-launcher-app`.
