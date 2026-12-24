@@ -67,7 +67,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     );
     refresh_project_assets(&service, &mut state).unwrap();
 
-    let imported = reimport_stale_project_assets(&service, &mut state).unwrap();
+    let (_, imported) = reimport_stale_project_assets(&service, &mut state).unwrap();
 
     assert_eq!(imported, vec![primary_id]);
 }
@@ -135,7 +135,7 @@ fn atomic_source_batch_resolves_suppressed_claimed_selection_from_published_regi
     state.set_assets_dirty(edited);
     std::fs::write(&shared_path, b"changed shared").unwrap();
 
-    let imported =
+    let (_, imported) =
         import_project_asset_sources(&service, &mut state, &["assets/shared.txt".to_string()], true)
             .unwrap();
 

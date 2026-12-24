@@ -267,27 +267,73 @@ impl EditorSession {
 
     /// Create an asset folder named `name` under the project-relative `parent`
     /// folder, creating intermediate folders as needed. The resolved folder is
-    /// the normalized join of `parent` and `name` (no `assets/` prefix). Returns
-    /// the command result; the folder path is carried in the message.
+    /// the normalized join of `parent` and `name` (no `assets/` prefix), and
+    /// the folders it makes are one undo step. Returns the command result; the
+    /// folder path is carried in the message.
     pub fn create_asset_folder(&mut self, parent: &str, name: &str) -> EditorCommandResult {
         let folder = normalize_folder_arg(&join_asset_folder(parent, name));
         let folder_path = match self.resolve_asset_folder_path(&folder) {
             Ok(path) => path,
             Err(result) => return result,
         };
-        match std::fs::create_dir_all(&folder_path) {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Created asset folder {folder}."),
-                "assets",
-                vec![EditorRefreshHint::Assets],
-            ),
-            Err(err) => EditorCommandResult::failed(
-                format!("Create asset folder failed: {err}"),
-                "assets",
-                EditorCommandErrorKind::IO,
-                Vec::new(),
-            ),
-        }
+        let created = project::create_asset_folder_journaled(
+            &mut self.workspace.state,
+            &folder_path,
+            format!("Create asset folder {folder}"),
+        );
+        self.commit_asset_operation(
+            created,
+            &[EditorRefreshHint::Assets, EditorRefreshHint::History],
+            format!("Created asset folder {folder}."),
+            format!("Asset folder {folder} already exists."),
+            "Create asset folder failed",
+            |_| {},
+        )
+    }
+
+    /// Delete the empty asset folder `path` (project-relative, no `assets/`
+    /// prefix) as one undo step: it moves into the editor trash, and undo
+    /// moves it back.
+    pub fn delete_asset_folder(&mut self, path: &str) -> EditorCommandResult {
+        let folder = normalize_folder_arg(path);
+        let folder_path = match self.resolve_asset_folder_path(&folder) {
+            Ok(path) => path,
+            Err(result) => return result,
+        };
+        let deleted = project::delete_asset_folder_journaled(
+            &mut self.workspace.state,
+            &folder_path,
+            format!("Delete asset folder {folder}"),
+        );
+        self.commit_asset_operation(
+            deleted,
+            &[EditorRefreshHint::Assets, EditorRefreshHint::History],
+            format!("Deleted asset folder {folder}."),
+            String::new(),
+            "Delete asset folder failed",
+            |_| {},
+        )
+    }
+
+    /// Record the asset folder `path` (project-relative, no `assets/`
+    /// prefix), which other code already made (`made`) or deleted, as one
+    /// undo step labelled `label`.
+    pub(crate) fn record_asset_folder(&mut self, path: &str, made: bool, label: &str) -> EditorCommandResult {
+        let folder = normalize_folder_arg(path);
+        let folder_path = match self.resolve_asset_folder_path(&folder) {
+            Ok(path) => path,
+            Err(result) => return result,
+        };
+        let recorded =
+            project::record_asset_folder_journaled(&mut self.workspace.state, &folder_path, made, label.to_string());
+        self.commit_asset_operation(
+            recorded,
+            &[EditorRefreshHint::History],
+            format!("Recorded {label}."),
+            String::new(),
+            "Record failed",
+            |_| {},
+        )
     }
 
     /// Resolve a normalized project-relative asset `folder` (no `assets/`

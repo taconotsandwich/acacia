@@ -16,13 +16,55 @@ use crate::{
     host::{
         queries::world as snapshot_queries,
         route_args::{
-            bool_arg, integer_arg, object_field, object_string_field, optional_string_arg, quat_arg, string_arg,
-            vec3_arg,
+            bool_arg, host_integer, integer_arg, object_field, object_string_field, optional_string_arg, quat_arg,
+            string_arg, vec3_arg,
         },
         values::command_response,
     },
-    state::NewNodeParent,
+    state::{NewNodeParent, ReparentPlacement},
 };
+use std::collections::BTreeMap;
+
+fn invalid_options(message: &str) -> EditorHostResponse {
+    EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+}
+
+/// The `options` object of `request`; `None` when it has none.
+fn options_arg(request: &EditorHostRequest) -> Result<Option<&BTreeMap<String, EditorHostValue>>, EditorHostResponse> {
+    match request.arguments.get("options") {
+        None | Some(EditorHostValue::Null) => Ok(None),
+        Some(value) => object_field(value)
+            .map(Some)
+            .ok_or_else(|| invalid_options("options must be an object")),
+    }
+}
+
+/// Where Reparent's `options` put the node, and which transform it keeps.
+pub(in crate::host) fn reparent_placement(
+    options: &BTreeMap<String, EditorHostValue>,
+) -> Result<ReparentPlacement, EditorHostResponse> {
+    let keep_world = match options.get("mode") {
+        None | Some(EditorHostValue::Null) => false,
+        Some(EditorHostValue::String(mode)) if mode == "KeepLocalTransform" => false,
+        Some(EditorHostValue::String(mode)) if mode == "KeepWorldTransform" => true,
+        Some(_) => {
+            return Err(invalid_options(
+                "options.mode must be KeepWorldTransform or KeepLocalTransform",
+            ));
+        }
+    };
+    let sibling_index = match options.get("siblingIndex") {
+        None | Some(EditorHostValue::Null) => None,
+        Some(value) => Some(
+            host_integer::<usize>(value)
+                .ok_or_else(|| invalid_options("options.siblingIndex must be a non-negative integer"))?,
+        ),
+    };
+    Ok(ReparentPlacement {
+        sibling_index,
+        keep_world,
+    })
+}
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
@@ -160,7 +202,21 @@ impl EditorSession {
                 let (result, ids) = self.duplicate_nodes(&[node_id.as_str()]);
                 command_response(result, ids.into_iter().next().map(EditorHostValue::String))
             }
-            WorldNodeCommand::Delete => command_response(self.delete_nodes(&[node_id.as_str()]), None),
+            WorldNodeCommand::Delete => {
+                let keep_children = match options_arg(request) {
+                    Ok(options) => options.and_then(|options| options.get("keepChildren")),
+                    Err(response) => return response,
+                };
+                match keep_children {
+                    None | Some(EditorHostValue::Bool(false)) => {
+                        command_response(self.delete_nodes(&[node_id.as_str()]), None)
+                    }
+                    Some(EditorHostValue::Bool(true)) => {
+                        command_response(self.delete_node_keeping_children(&node_id), None)
+                    }
+                    Some(_) => invalid_options("options.keepChildren must be a bool"),
+                }
+            }
         }
     }
 
@@ -170,7 +226,15 @@ impl EditorSession {
             Err(response) => return response,
         };
         let new_parent_id = optional_string_arg(request, "newParent");
-        command_response(self.reparent_node(&child_id, new_parent_id.as_deref()), None)
+        let placement =
+            match options_arg(request).and_then(|options| reparent_placement(options.unwrap_or(&BTreeMap::new()))) {
+                Ok(placement) => placement,
+                Err(response) => return response,
+            };
+        command_response(
+            self.reparent_node_placed(&child_id, new_parent_id.as_deref(), placement),
+            None,
+        )
     }
 
     fn reorder_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

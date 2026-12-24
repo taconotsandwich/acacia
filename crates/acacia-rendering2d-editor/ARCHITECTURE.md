@@ -8,8 +8,9 @@ Package: `acacia-rendering2d`. Zone: tooling.
 
 ## Responsibilities
 
-- Composes a 2D node's world transform with the runtime's own transform
-  math, so the editor reports what the game computes (`host`).
+- Composes a 2D node's world transform, and the local transform that
+  keeps it under a new parent, with the runtime's own transform math, so
+  the editor reports what the game computes (`host`).
 - Describes the active `Camera2D` on the Game View's status line during
   Play (`runtime`).
 - Adds to the World View (`world-view`): the sprite plugins and feature

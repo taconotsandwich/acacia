@@ -163,6 +163,11 @@ impl EditorSession {
             Ok(replays) => replays,
             Err(err) => return self.report_project_error("Undo failed", "history", err),
         };
+        if let Err(error) = self.extensions.custom_operations_mut().replay(&transaction_ids, true) {
+            let made: Vec<_> = transaction_ids.iter().rev().copied().collect();
+            let _ = self.workspace.redo_operation(&made);
+            return self.report_history_failure("Undo failed", &error);
+        }
         let history_replay = self.workspace.state.undo().map(|mut replay| {
             for filesystem_replay in filesystem_replays {
                 replay.absorb_filesystem(filesystem_replay);
@@ -197,6 +202,11 @@ impl EditorSession {
             Ok(replays) => replays,
             Err(err) => return self.report_project_error("Redo failed", "history", err),
         };
+        if let Err(error) = self.extensions.custom_operations_mut().replay(&transaction_ids, false) {
+            let newest_first: Vec<_> = transaction_ids.iter().rev().copied().collect();
+            let _ = self.workspace.undo_operation(&newest_first);
+            return self.report_history_failure("Redo failed", &error);
+        }
         let history_replay = self.workspace.state.redo().map(|mut replay| {
             for filesystem_replay in filesystem_replays {
                 replay.absorb_filesystem(filesystem_replay);

@@ -66,7 +66,7 @@ impl EditorCommand {
                 .chain(sources_after.keys())
                 .any(|path| refresh.changed_paths.contains(path)),
             Self::Group { commands, .. } => commands.iter().any(|command| command.restores_replaced(refresh)),
-            Self::Selection { .. } | Self::Tool { .. } | Self::World { .. } | Self::Settings { .. } => false,
+            Self::Selection { .. } | Self::Tool { .. } | Self::World { .. } | Self::Journaled { .. } => false,
         }
     }
 }

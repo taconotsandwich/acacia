@@ -33,23 +33,39 @@ const TOOL: &str = "acacia.tilemap3d.paint";
 const WORLD_TRANSFORM_3D: WorldTransform3DProvider = WorldTransform3DProvider {
     package: "acacia-rendering3d",
     compose: compose_3d,
+    localize: localize_3d,
 };
 
-fn compose_3d(chain: &[TransformData3D]) -> TransformData3D {
+fn world_3d(chain: &[TransformData3D]) -> acacia_ecs::WorldTransform3D {
     let mut locals = chain.iter().map(|local| {
         Transform3D::identity()
             .with_local_position(local.position.into())
             .with_local_rotation(Quat::from_array(local.rotation))
             .with_local_scale(local.scale.into())
     });
-    let mut global = locals.next().expect("the chain holds the target").to_world();
+    let mut global = locals.next().unwrap_or_else(Transform3D::identity).to_world();
     for local in locals {
         global = global.combined_with_local(&local);
     }
+    global
+}
+
+fn compose_3d(chain: &[TransformData3D]) -> TransformData3D {
+    let global = world_3d(chain);
     TransformData3D {
         position: global.position().to_array(),
         rotation: global.rotation().to_array(),
         scale: global.scale().to_array(),
+    }
+}
+
+fn localize_3d(parent: &[TransformData3D], pose: &TransformData3D) -> TransformData3D {
+    let mut local = Transform3D::identity();
+    local.set_world_pose(&world_3d(parent), &world_3d(std::slice::from_ref(pose)));
+    TransformData3D {
+        position: local.local_position().to_array(),
+        rotation: local.local_rotation().to_array(),
+        scale: local.local_scale().to_array(),
     }
 }
 const RESET_BRUSH: &str = r#"

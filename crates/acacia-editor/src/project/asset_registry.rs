@@ -80,7 +80,11 @@ pub fn refresh_project_assets_with_options(
     let imported_count = match options.mode {
         ProjectAssetRefreshMode::ScanOnly => 0,
         ProjectAssetRefreshMode::ImportStale => {
-            import_project_asset_sources(service, state, &stale_source_paths, true)?.len()
+            let (_, imported) = import_project_asset_sources(service, state, &stale_source_paths, true)?;
+            // A refresh the user asks for ends the undo history, the import
+            // it runs with it.
+            state.clear_undo_history();
+            imported.len()
         }
     };
     let asset_count = state.snapshot().assets.len();

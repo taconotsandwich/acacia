@@ -8,15 +8,16 @@ use acacia_import::{
 
 use crate::state::EditorState;
 
-use super::EditorProjectError;
 use super::asset_lifecycle::{
-    AssetLifecycleScan, asset_entries_from_store, import_project_file, load_asset_registry,
-    load_asset_registry_with_scan, refresh_data_asset_type_names, stale_source_paths_from_assets,
+    AssetLifecycleScan, asset_entries_from_store, begin_journaled_asset_write, committed_generation,
+    import_project_file, load_asset_registry, load_asset_registry_with_scan, refresh_data_asset_type_names,
+    stale_source_paths_from_assets,
 };
 use super::paths::{
-    normalize_asset_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
-    source_path_from_registry_path,
+    editor_asset_trash_file, normalize_asset_path, open_project_dir_from_state, parse_asset_id,
+    resolve_asset_source_file, source_path_from_registry_path,
 };
+use super::{AssetFileMove, AssetFilesystemOperation, EditorProjectError};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectImportOptions {
@@ -82,13 +83,16 @@ pub fn imported_project_asset_ids(
     published_asset_ids(&store, service.target(), source_paths)
 }
 
+/// Import the source of `asset_id` again, from scratch, as one undo step:
+/// undo puts back the import generation it replaced, with the settings and
+/// imported data the asset had, and redo the new one.
 pub fn reimport_project_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
-) -> Result<AssetId, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, AssetId), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let write = ProjectImportStore::begin_write(&project_dir)?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
     let entry = write
         .registry()
@@ -101,7 +105,13 @@ pub fn reimport_project_asset(
     drop(write);
 
     let outcome = import_project_file(service, &source_file, ProjectImportOptions::new(true))?;
-    state.set_assets(load_asset_registry(service, &project_dir)?);
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
+    let label = format!("Reimport {source_path}");
+    let transaction_id = state.record_asset_filesystem_edit(
+        label.clone(),
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
+    );
     state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(&outcome));
     let downstream = downstream_sources(&service.dependency_index()?, &source_key);
     state.clear_asset_import_diagnostics_for_paths(&downstream);
@@ -110,7 +120,10 @@ pub fn reimport_project_asset(
         format!("Reimported asset {source_path} with importer {}.", outcome.importer_id),
         "assets",
     );
-    Ok(outcome.asset_id)
+    let mut operation = AssetFilesystemOperation::unchanged(label, project_dir, before_generation_sha256);
+    operation.transaction_id = transaction_id;
+    operation.after_generation_sha256 = after_generation_sha256;
+    Ok((operation, outcome.asset_id))
 }
 
 /// What a reimport of `source` rebuilt along with it, which settles any failure
@@ -135,7 +148,7 @@ fn downstream_sources(index: &BTreeMap<String, Vec<String>>, source: &str) -> Ve
 /// Mirrors the manual-import completion tail ([`import_project_asset_with_options`]
 /// / [`reimport_project_asset`]): reload the project import store, refresh the editor's
 /// in-memory asset list, and log to the console. A manual, user-invoked import
-/// ends the undo history; this one keeps every step it leaves valid. It
+/// is an undo step of its own; this one keeps every step it leaves valid. It
 /// published a new import generation, so the recorded asset file operations
 /// that replay from `asset_replays_from` are stranded unless that is still the
 /// project's generation.
@@ -196,29 +209,33 @@ pub(crate) fn stale_project_asset_sources(
     Ok(stale_source_paths)
 }
 
+/// Import every stale source again, as one undo step when there is one.
 pub fn reimport_stale_project_assets(
     service: &ProjectImportService,
     state: &mut EditorState,
-) -> Result<Vec<AssetId>, EditorProjectError> {
+) -> Result<(Option<AssetFilesystemOperation>, Vec<AssetId>), EditorProjectError> {
     let stale_source_paths = stale_project_asset_sources(service, state)?;
-    let imported = import_project_asset_sources(service, state, &stale_source_paths, true)?;
+    let (operation, imported) = import_project_asset_sources(service, state, &stale_source_paths, true)?;
     if !imported.is_empty() {
         state.report_info(format!("Reimported {} stale assets.", imported.len()), "assets");
     }
-    Ok(imported)
+    Ok((operation, imported))
 }
 
-/// Import `source_paths` in one batch, from scratch when `force` holds, and
-/// answer with the asset each was imported to, in their order. A source that
-/// fails leaves every asset as it was.
+/// Import `source_paths` in one batch, from scratch when `force` holds, as
+/// one undo step, and answer with that step and the asset each was imported
+/// to, in their order; no step when there is nothing to import. A source that
+/// fails leaves every asset as it was. Undo puts back the import generation
+/// the batch replaced and moves each source it registered for the first
+/// time into the editor trash; redo brings both back.
 pub(crate) fn import_project_asset_sources(
     service: &ProjectImportService,
     state: &mut EditorState,
     source_paths: &[String],
     force: bool,
-) -> Result<Vec<AssetId>, EditorProjectError> {
+) -> Result<(Option<AssetFilesystemOperation>, Vec<AssetId>), EditorProjectError> {
     if source_paths.is_empty() {
-        return Ok(Vec::new());
+        return Ok((None, Vec::new()));
     }
     let project_dir = open_project_dir_from_state(state)?;
     let source_paths = source_paths
@@ -229,6 +246,12 @@ pub(crate) fn import_project_asset_sources(
         .iter()
         .map(|path| project_dir.join(path))
         .collect::<Vec<_>>();
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
+    let registered: BTreeSet<&String> = source_paths
+        .iter()
+        .filter(|path| write.registry().lookup_by_path(path).is_some())
+        .collect();
+    drop(write);
     let cancellation = ImportBatchCancellation::new();
     let completion =
         service.import_files_with_progress(&source_files, ImportOptions { force }, &cancellation, |_| {})?;
@@ -243,19 +266,43 @@ pub(crate) fn import_project_asset_sources(
         }
     };
     let store = ProjectImportStore::open_generation(&project_dir, &generation_sha256)?;
-    state.set_assets(asset_entries_from_store(
-        service,
-        &project_dir,
-        &store,
-        AssetLifecycleScan::Fast,
-    )?);
+    let moves = source_paths
+        .iter()
+        .zip(&source_files)
+        .filter(|(path, _)| !registered.contains(path))
+        .filter_map(|(path, file)| {
+            let entry = store.registry().lookup_by_path(path)?;
+            Some(AssetFileMove {
+                from: editor_asset_trash_file(&project_dir, entry),
+                to: file.clone(),
+            })
+        })
+        .collect();
+    let label = match source_paths.as_slice() {
+        [path] => format!("Import {path}"),
+        many => format!("Import {} assets", many.len()),
+    };
+    let transaction_id = state.record_asset_filesystem_edit(
+        label.clone(),
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
+    );
     state.clear_asset_import_diagnostics_for_outcomes(&outcomes);
     state.clear_asset_import_diagnostics_for_paths(&source_paths);
     if let Some(manifest) = store.manifest(service.target()) {
         state.sync_compiled_asset_diagnostics(manifest, &compiled_diagnostics);
     }
     refresh_data_asset_type_names(state, &project_dir);
-    published_asset_ids(&store, service.target(), &source_paths)
+    let imported = published_asset_ids(&store, service.target(), &source_paths)?;
+    let operation = AssetFilesystemOperation {
+        transaction_id,
+        label,
+        project_dir,
+        before_generation_sha256,
+        after_generation_sha256: generation_sha256,
+        moves,
+        rewrites: Vec::new(),
+    };
+    Ok((Some(operation), imported))
 }
 
 fn sync_store_compiled_diagnostics(

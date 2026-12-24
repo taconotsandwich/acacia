@@ -4,6 +4,7 @@ use std::path::Path;
 use acacia_api_manifest::DescriptorManifest;
 
 use super::component_editors::ComponentEditorDomain;
+use super::custom_operations::CustomOperationDomain;
 use super::project_context::ComponentManifestRefreshError;
 
 type ManifestResolverFn =
@@ -21,6 +22,7 @@ impl fmt::Debug for ManifestResolver {
 #[derive(Debug, Default)]
 pub(super) struct ExtensionDomain {
     component_editors: ComponentEditorDomain,
+    custom_operations: CustomOperationDomain,
     component_manifest_fallback: Option<DescriptorManifest>,
     component_manifest_resolver: Option<ManifestResolver>,
 }
@@ -39,6 +41,10 @@ impl ExtensionDomain {
 
     pub(super) fn component_editors_mut(&mut self) -> &mut ComponentEditorDomain {
         &mut self.component_editors
+    }
+
+    pub(super) fn custom_operations_mut(&mut self) -> &mut CustomOperationDomain {
+        &mut self.custom_operations
     }
 
     pub(super) fn set_manifest_fallback(&mut self, manifest: Option<DescriptorManifest>) {

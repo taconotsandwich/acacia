@@ -37,6 +37,8 @@ pub mod asset_document;
 mod asset_field_dispatch;
 #[path = "project/asset_field_edit.rs"]
 mod asset_field_edit;
+#[path = "project/asset_folders.rs"]
+mod asset_folders;
 #[path = "project/asset_import.rs"]
 mod asset_import;
 #[path = "project/asset_lifecycle.rs"]
@@ -100,6 +102,9 @@ pub use asset_create::{create_data_asset, create_material_asset};
 pub use asset_document::{AssetDocument, OnImportFailure, SourceRewrite};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 pub use asset_field_edit::{DataFieldEdit, edit_project_data_fields_journaled};
+pub(crate) use asset_folders::{
+    create_asset_folder_journaled, delete_asset_folder_journaled, record_asset_folder_journaled,
+};
 pub use asset_import::{
     ProjectImportOptions, apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
     imported_project_asset_ids, project_asset_import_source, reimport_project_asset, reimport_stale_project_assets,

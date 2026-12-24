@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::EditorState;
 use super::command_state::{EditorCommand, SelectionState};
 use super::console::ConsoleEntry;
@@ -148,6 +150,33 @@ impl EditorState {
     pub(super) fn execute_command(&mut self, command: EditorCommand) {
         if let Some(command) = self.hold_world_command(command) {
             self.run_command(command);
+        }
+    }
+
+    /// Record a custom step of the editor extension code labelled `label`;
+    /// its commands live in the session's custom journal under the id this
+    /// returns.
+    pub(crate) fn record_custom_edit(&mut self, label: String) -> EditorTransactionId {
+        let transaction_id = EditorTransactionId::new();
+        self.execute_command(EditorCommand::Journaled { transaction_id, label });
+        transaction_id
+    }
+
+    /// Put a barrier in the history behind the steps that hold any of
+    /// `unplayable`, which can no longer replay: undo stops after the newest
+    /// such step, and redo before the next one. What the open scopes
+    /// recorded undoes as one step, so one such edit there drops them all.
+    pub(crate) fn drop_history_behind(&mut self, unplayable: &HashSet<EditorTransactionId>) {
+        let holds = |command: &EditorCommand| command.transaction_ids().iter().any(|id| unplayable.contains(id));
+        let history = &mut self.history;
+        if let Some(newest) = history.undo_stack.iter().rposition(holds) {
+            history.undo_stack.drain(..=newest);
+        }
+        if let Some(next) = history.redo_stack.iter().rposition(holds) {
+            history.redo_stack.drain(..=next);
+        }
+        if history.scopes.recorded_commands().any(holds) {
+            history.scopes.forget_recorded();
         }
     }
 

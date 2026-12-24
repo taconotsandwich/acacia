@@ -101,15 +101,18 @@ impl EditorSession {
         self.import_assets(&[path.to_string()], false).0
     }
 
-    /// Import `paths` in one batch, from scratch when `force` holds, and answer
-    /// with the asset each was imported to, in their order. A path that cannot
-    /// be imported leaves every asset as it was.
+    /// Import `paths` in one batch, from scratch when `force` holds, as one
+    /// undo step, and answer with the asset each was imported to, in their
+    /// order. A path that cannot be imported leaves every asset as it was.
     pub fn import_assets(&mut self, paths: &[String], force: bool) -> (EditorCommandResult, Option<Vec<AssetId>>) {
         let imported = self.project_import_service().and_then(|service| {
             project::import_project_asset_sources(&service, &mut self.workspace.state, paths, force)
         });
         match imported {
-            Ok(imported) => {
+            Ok((operation, imported)) => {
+                if let Some(operation) = operation {
+                    self.workspace.record_asset_operation(operation);
+                }
                 self.previews_imports_replaced(&imported);
                 let message = match paths {
                     [path] => format!("Imported asset {path}."),
@@ -124,6 +127,7 @@ impl EditorSession {
                             EditorRefreshHint::Assets,
                             EditorRefreshHint::Console,
                             EditorRefreshHint::Jobs,
+                            EditorRefreshHint::History,
                         ],
                     ),
                     Some(imported),
@@ -159,7 +163,8 @@ impl EditorSession {
         };
         let result = project::reimport_project_asset(&service, &mut self.workspace.state, asset_id);
         match result {
-            Ok(reimported) => {
+            Ok((operation, reimported)) => {
+                self.workspace.record_asset_operation(operation);
                 self.previews_imports_replaced(&[reimported]);
                 EditorCommandResult::succeeded(
                     format!("Reimported asset {asset_id}."),
@@ -168,6 +173,7 @@ impl EditorSession {
                         EditorRefreshHint::Assets,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::Jobs,
+                        EditorRefreshHint::History,
                     ],
                 )
             }
@@ -192,7 +198,10 @@ impl EditorSession {
         };
         let result = project::reimport_stale_project_assets(&service, &mut self.workspace.state);
         match result {
-            Ok(imported) => {
+            Ok((operation, imported)) => {
+                if let Some(operation) = operation {
+                    self.workspace.record_asset_operation(operation);
+                }
                 self.previews_imports_replaced(&imported);
                 let status = if imported.is_empty() {
                     EditorCommandStatus::NoOp
@@ -208,6 +217,7 @@ impl EditorSession {
                         EditorRefreshHint::Assets,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::Jobs,
+                        EditorRefreshHint::History,
                     ],
                     history_replay: None,
                 }

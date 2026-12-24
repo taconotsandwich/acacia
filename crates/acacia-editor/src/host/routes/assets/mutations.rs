@@ -1,16 +1,11 @@
-use crate::session::EditorSession;
-use crate::{
-    asset_tree::normalize_folder_arg,
-    host::{
-        route_args::{asset_refresh_options_arg, list_string_arg, string_arg, string_args},
-        values::{
-            AssetImportRequest, asset_folder_path, asset_import_report, asset_import_request,
-            asset_refresh_outcome_value, command_response,
-        },
+use crate::host::{
+    route_args::{asset_refresh_options_arg, list_string_arg, string_arg, string_args},
+    values::{
+        AssetImportRequest, asset_import_report, asset_import_request, asset_refresh_outcome_value, command_response,
     },
-    session::EditorCommandResult,
 };
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use crate::session::EditorSession;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
     /// A bare session imports before it answers.
@@ -96,26 +91,9 @@ impl EditorSession {
 
     pub(super) fn delete_asset_folder_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = match string_arg(request, "path") {
-            Ok(path) => normalize_folder_arg(&path),
-            Err(response) => return response,
-        };
-        let snapshot = self.snapshot();
-        let folder_path = match asset_folder_path(&snapshot, &path) {
             Ok(path) => path,
             Err(response) => return response,
         };
-        match std::fs::remove_dir(&folder_path) {
-            Ok(()) => command_response(
-                EditorCommandResult::succeeded(
-                    format!("Deleted asset folder {path}."),
-                    "assets",
-                    vec![crate::session::EditorRefreshHint::Assets],
-                ),
-                None,
-            ),
-            Err(err) => {
-                EditorHostResponse::error(EditorHostErrorKind::IO, format!("Delete asset folder failed: {err}"))
-            }
-        }
+        command_response(self.delete_asset_folder(&path), None)
     }
 }

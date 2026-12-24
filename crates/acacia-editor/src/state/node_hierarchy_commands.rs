@@ -4,7 +4,38 @@ use super::error::DIMENSION_EDGE_RULE;
 use super::inspector::DropPosition;
 use super::node_placement::DimensionEdgeFraming;
 use super::node_validation::validate_node_graph;
-use super::{EditorState, EditorStateError, dimension_label};
+use super::{EditorState, EditorStateError, Node, dimension_label};
+
+/// Where a reparented node goes among its new siblings, and which of its
+/// transforms it keeps.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ReparentPlacement {
+    /// Its index among the new parent's children; `None` puts it last.
+    pub(crate) sibling_index: Option<usize>,
+    /// Keep its world transform, so it stays where it is in the world,
+    /// rather than its local one.
+    pub(crate) keep_world: bool,
+}
+
+/// Put `node_id`, already under `parent`, at `slot` among `parent`'s
+/// children in `nodes`, past the last when `slot` is past it, and number
+/// the children's orders from zero.
+pub(super) fn place_among_siblings(nodes: &mut [Node], node_id: &str, parent: Option<&str>, slot: usize) {
+    let mut siblings: Vec<(i32, String)> = nodes
+        .iter()
+        .filter(|node| node.parent_id.as_deref() == parent && node.id != node_id)
+        .map(|node| (node.order, node.id.clone()))
+        .collect();
+    siblings.sort_by_key(|(order, _)| *order);
+    let mut ordered: Vec<String> = siblings.into_iter().map(|(_, id)| id).collect();
+    ordered.insert(slot.min(ordered.len()), node_id.to_string());
+    for (order, id) in ordered.iter().enumerate() {
+        if let Some(node) = nodes.iter_mut().find(|node| node.id == *id) {
+            node.order = i32::try_from(order).unwrap_or(i32::MAX);
+            node.refresh_inspector_fields();
+        }
+    }
+}
 
 impl EditorState {
     /// Move `source_id` to sit before, inside, or after `target_id` in one
@@ -127,6 +158,18 @@ impl EditorState {
     }
 
     pub fn reparent_node(&mut self, child_id: &str, new_parent_id: Option<&str>) -> Result<(), EditorStateError> {
+        self.reparent_node_placed(child_id, new_parent_id, ReparentPlacement::default())
+    }
+
+    /// Reparent `child_id` under `new_parent_id` in one undoable command, at
+    /// `placement`'s sibling index or after the new siblings, keeping its
+    /// world transform when `placement` asks to and its local one otherwise.
+    pub(crate) fn reparent_node_placed(
+        &mut self,
+        child_id: &str,
+        new_parent_id: Option<&str>,
+        placement: ReparentPlacement,
+    ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == child_id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{child_id}' no longer exists."),
@@ -145,7 +188,7 @@ impl EditorState {
             return Err(EditorStateError::InvalidParentNodeId(new_parent_id.to_string()));
         }
 
-        if self.nodes[index].parent_id.as_deref() == new_parent_id {
+        if self.nodes[index].parent_id.as_deref() == new_parent_id && placement.sibling_index.is_none() {
             return Ok(());
         }
 
@@ -173,14 +216,22 @@ impl EditorState {
             return Err(err);
         }
 
-        let order = self.next_sibling_order(new_parent_id);
         let child_name = self.nodes[index].label_for_status();
 
         let mut after = self.current_world_state();
+        if placement.keep_world {
+            self.keep_world_transform(&mut after.nodes, child_id, new_parent_id)?;
+        }
         after.nodes[index].parent_id = new_parent_id.map(str::to_string);
-        after.nodes[index].order = order;
+        match placement.sibling_index {
+            None => after.nodes[index].order = self.next_sibling_order(new_parent_id),
+            Some(slot) => place_among_siblings(&mut after.nodes, child_id, new_parent_id, slot),
+        }
         after.nodes[index].refresh_inspector_fields();
         validate_node_graph(&after.nodes)?;
+        if after.nodes == self.nodes {
+            return Ok(());
+        }
         after.viewport_status = format!("Reparented node: {child_name}");
 
         self.execute_command(EditorCommand::World {

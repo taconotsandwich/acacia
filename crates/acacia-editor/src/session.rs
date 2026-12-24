@@ -24,12 +24,15 @@ pub use component_editors::{
     ComponentEditorHook, ComponentEditorHookError, ComponentEditorHooks, ComponentEditorOutcome,
     ComponentEditorRefusal, ComponentEditorTarget, ComponentFieldEdit,
 };
+pub use custom_operations::{CustomOperation, CustomOperationCommands, CustomOperationError};
 #[path = "session/build.rs"]
 mod build;
 #[path = "session/component_editor_guis.rs"]
 mod component_editor_guis;
 #[path = "session/component_editors.rs"]
 mod component_editors;
+#[path = "session/custom_operations.rs"]
+mod custom_operations;
 mod domains;
 pub mod edit_context;
 #[path = "session/extensions.rs"]

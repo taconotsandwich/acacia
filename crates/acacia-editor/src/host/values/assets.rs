@@ -91,16 +91,6 @@ pub(crate) fn read_editor_import_manifest(
         .unwrap_or_else(|| ImportManifest::new(target)))
 }
 
-pub(crate) fn asset_folder_path(snapshot: &EditorPanelSnapshot, folder: &str) -> Result<PathBuf, EditorHostResponse> {
-    if folder.is_empty() {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            "Asset folder path cannot be empty.",
-        ));
-    }
-    asset_folder_path_allow_root(snapshot, folder)
-}
-
 pub(crate) fn asset_folder_path_allow_root(
     snapshot: &EditorPanelSnapshot,
     folder: &str,

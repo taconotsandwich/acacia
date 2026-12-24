@@ -131,7 +131,7 @@ impl super::EditorState {
         old: Option<&str>,
         new: &str,
     ) -> Result<impl FnOnce(&mut Self) + use<>, super::EditorStateError> {
-        let mut command = super::command_state::EditorCommand::Settings {
+        let mut command = super::command_state::EditorCommand::Journaled {
             transaction_id,
             label: label.to_string(),
         };

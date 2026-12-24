@@ -83,6 +83,19 @@ pub(super) fn editor_asset_trash_file(project_dir: &Path, entry: &RegistryEntry)
         .join(format!("{}-{}", entry.id(), asset_name(entry.path())))
 }
 
+/// Where the editor trash keeps `folder` while undo step `transaction_id`
+/// has it out of the project.
+pub(super) fn editor_folder_trash_dir(
+    project_dir: &Path,
+    transaction_id: crate::EditorTransactionId,
+    folder: &Path,
+) -> PathBuf {
+    let name = folder.file_name().unwrap_or_default().to_string_lossy();
+    acacia_paths::project_cache_dir(project_dir)
+        .join("editor-trash")
+        .join(format!("{transaction_id}-{name}"))
+}
+
 /// The absolute source file of the registered asset `asset_id`, while that
 /// file exists.
 pub(crate) fn registered_asset_source_file(state: &EditorState, asset_id: &str) -> Option<PathBuf> {
