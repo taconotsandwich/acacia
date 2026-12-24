@@ -8,6 +8,8 @@
 /// - Group layers: returns [`TiledParseError::Unsupported`] with `"group"`.
 use std::collections::BTreeMap;
 
+use acacia_core::Color32;
+
 pub use crate::tiled_object::{ObjectShape, PropertyValue, TiledObject};
 use crate::tiled_tileset::TiledTileset;
 
@@ -68,6 +70,9 @@ pub struct TileLayer {
     pub offset_y: f64,
     pub opacity: f64,
     pub visible: bool,
+    /// The layer's `tintcolor`, which every tile's color multiplies by;
+    /// `None` when the layer has none.
+    pub tint_color: Option<Color32>,
     /// Row-major tile gids (`0` = empty). Flip bits (high bits 28–31) are
     /// preserved as-is; consumers strip them if not needed.
     pub data: Vec<u32>,

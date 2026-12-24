@@ -5,9 +5,9 @@ using TileCell2D = Acacia.Engine.Tilemap2D.TileCell2D;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// The managed <see cref="TileCell2D"/> value: its ids, its flips, the flip
-/// bits it crosses the native boundary with, and the point transform the
-/// Rust <c>TileCell2D::transform_point</c> applies.
+/// The managed <see cref="TileCell2D"/> value: its ids, its flips and tint,
+/// the flip bits it crosses the native boundary with, and the point transform
+/// the Rust <c>TileCell2D::transform_point</c> applies.
 /// </summary>
 public class TileCell2DTests
 {
@@ -65,9 +65,33 @@ public class TileCell2DTests
         Assert.Equal(0, TileCell2D.Empty.Flips);
 
         for (byte flips = 0; flips < 8; flips++)
-            Assert.Equal(flips, TileCell2D.FromNative(5, flips).Flips);
-        Assert.Equal(TileCell2D.Transformed(5, true, false, true), TileCell2D.FromNative(5, 5));
-        Assert.Equal(TileCell2D.Empty, TileCell2D.FromNative(-1, 0));
+            Assert.Equal(flips, TileCell2D.FromNative(5, flips, 0).Flips);
+        Assert.Equal(TileCell2D.Transformed(5, true, false, true), TileCell2D.FromNative(5, 5, 0));
+        Assert.Equal(TileCell2D.Empty, TileCell2D.FromNative(-1, 0, 0));
+    }
+
+    [Fact]
+    public void TheTintIsKeptBesideTheTileAndItsFlips()
+    {
+        TileCell2D flipped = TileCell2D.Transformed(9, true, false, true);
+        Assert.Equal((byte)0, flipped.Tint);
+        TileCell2D tinted = flipped with { Tint = 200 };
+        Assert.Equal((byte)200, tinted.Tint);
+        Assert.Equal((9, true, false, true), Parts(tinted));
+        Assert.NotEqual(flipped, tinted);
+        Assert.Equal(flipped, tinted with { Tint = 0 });
+        Assert.Equal(tinted, TileCell2D.FromNative(9, 5, 200));
+        Assert.Equal((byte)255, (new TileCell2D(0) with { Tint = 255 }).Tint);
+    }
+
+    [Fact]
+    public void AnEmptyCellIgnoresATint()
+    {
+        TileCell2D tinted = TileCell2D.Empty with { Tint = 7 };
+        Assert.Equal(TileCell2D.Empty, tinted);
+        Assert.Equal((byte)0, tinted.Tint);
+        Assert.Equal(TileCell2D.Empty, default(TileCell2D) with { Tint = 1 });
+        Assert.Equal(TileCell2D.Empty, TileCell2D.FromNative(-1, 0, 9));
     }
 
     [Fact]

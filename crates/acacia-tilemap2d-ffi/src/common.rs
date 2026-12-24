@@ -64,13 +64,14 @@ const FLIP_VERTICAL: u8 = 1 << 1;
 const FLIP_DIAGONAL: u8 = 1 << 2;
 const FLIP_BITS: u8 = FLIP_HORIZONTAL | FLIP_VERTICAL | FLIP_DIAGONAL;
 
-/// The cell `tile_id` and `flips` name: empty for `-1`, else the id `real_id`
-/// accepts with the flips. Clearing never calls `real_id`, so it needs no
-/// tileset. Flip bits past the three flips, or flips on an empty cell, are
-/// `InvalidArgument`.
+/// The cell `tile_id`, `flips` and `tint` name: empty for `-1`, else the id
+/// `real_id` accepts with the flips and the tint palette index. Clearing
+/// never calls `real_id`, so it needs no tileset. Flip bits past the three
+/// flips, or flips or a tint on an empty cell, are `InvalidArgument`.
 pub(super) fn cell_from(
     tile_id: i32,
     flips: u8,
+    tint: u8,
     real_id: impl FnOnce(i32) -> Result<u32, StatusCode>,
 ) -> Result<TileCell2D, StatusCode> {
     if flips & !FLIP_BITS != 0 {
@@ -82,6 +83,10 @@ pub(super) fn cell_from(
             set_last_error("an empty cell has no flips");
             return Err(StatusCode::InvalidArgument);
         }
+        if tint != 0 {
+            set_last_error("an empty cell has no tint");
+            return Err(StatusCode::InvalidArgument);
+        }
         return Ok(TileCell2D::EMPTY);
     }
     Ok(TileCell2D::transformed(
@@ -89,7 +94,8 @@ pub(super) fn cell_from(
         flips & FLIP_HORIZONTAL != 0,
         flips & FLIP_VERTICAL != 0,
         flips & FLIP_DIAGONAL != 0,
-    ))
+    )
+    .with_tint(tint))
 }
 
 pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap2D, cell: IVec2) -> TileCell2D {
@@ -101,26 +107,30 @@ pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap2D, cell: I
     tilemap.get_tile(cell)
 }
 
-/// The two outputs of a cell read: the tile id and its flip bits.
+/// The three outputs of a cell read: the tile id, its flip bits and its tint
+/// palette index.
 pub(super) struct TileOut<'a> {
     tile: Out<'a, i32>,
     flips: Out<'a, u8>,
+    tint: Out<'a, u8>,
 }
 
 impl<'a> TileOut<'a> {
     /// The outputs, or `InvalidArgument` naming the first missing one.
-    pub(super) fn new(tile: Out<'a, i32>, flips: Out<'a, u8>) -> Result<Self, StatusCode> {
-        if tile.is_null() {
-            return Err(report("out_tile", ArgError::Null { len: None }));
+    pub(super) fn new(tile: Out<'a, i32>, flips: Out<'a, u8>, tint: Out<'a, u8>) -> Result<Self, StatusCode> {
+        let nulls = [
+            (tile.is_null(), "out_tile"),
+            (flips.is_null(), "out_flips"),
+            (tint.is_null(), "out_tint"),
+        ];
+        if let Some((_, name)) = nulls.into_iter().find(|&(null, _)| null) {
+            return Err(report(name, ArgError::Null { len: None }));
         }
-        if flips.is_null() {
-            return Err(report("out_flips", ArgError::Null { len: None }));
-        }
-        Ok(Self { tile, flips })
+        Ok(Self { tile, flips, tint })
     }
 
-    /// Write `tile` as its id (`-1` for an empty cell) and its flip bits
-    /// (`0` for an empty cell).
+    /// Write `tile` as its id (`-1` for an empty cell), its flip bits and its
+    /// tint palette index (both `0` for an empty cell).
     pub(super) fn write(self, tile: TileCell2D) -> StatusCode {
         self.tile
             .write(tile.tile_id().and_then(|id| i32::try_from(id).ok()).unwrap_or(-1));
@@ -135,6 +145,7 @@ impl<'a> TileOut<'a> {
             }
         }
         self.flips.write(flips);
+        self.tint.write(tile.tint());
         StatusCode::Ok
     }
 }

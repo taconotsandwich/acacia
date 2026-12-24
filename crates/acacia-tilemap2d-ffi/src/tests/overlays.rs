@@ -23,3 +23,30 @@ fn tile_writes_merge_by_cell_preserve_clears_and_reset_with_scope() {
     end_script_overlay();
     assert_eq!(overlay_get_tilemap_tile(entity, 1, 2), None);
 }
+
+#[test]
+fn tint_writes_keep_the_last_color_and_palette_per_entity_and_reset_with_scope() {
+    use acacia_core::Color;
+
+    let entity = Entity::new(47, 1);
+    let other = Entity::new(48, 1);
+    begin_script_overlay();
+    assert_eq!(overlay_get_tilemap_color(entity), None);
+    assert_eq!(overlay_read_tilemap_tint_palette(entity, <[Color]>::len), None);
+
+    overlay_record_tilemap_color(entity, Color::RED);
+    overlay_record_tilemap_color(entity, Color::BLUE);
+    overlay_record_tilemap_tint_palette(entity, vec![Color::WHITE, Color::GREEN]);
+    overlay_record_tilemap_tint_palette(entity, vec![Color::WHITE]);
+    assert_eq!(overlay_get_tilemap_color(entity), Some(Color::BLUE));
+    assert_eq!(
+        overlay_read_tilemap_tint_palette(entity, <[Color]>::to_vec),
+        Some(vec![Color::WHITE])
+    );
+    assert_eq!(overlay_get_tilemap_color(other), None);
+    assert_eq!(overlay_read_tilemap_tint_palette(other, <[Color]>::len), None);
+
+    end_script_overlay();
+    assert_eq!(overlay_get_tilemap_color(entity), None);
+    assert_eq!(overlay_read_tilemap_tint_palette(entity, <[Color]>::len), None);
+}

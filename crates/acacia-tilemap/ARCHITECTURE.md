@@ -21,12 +21,12 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `tilemap`, `tile_data` | `Tilemap2D`, `TilemapProjection` and the isometric maps (`iso_grid_to_local`); `TileCell2D`, the `TileData2D` asset and `TileData2DLoader`; revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
+| `tilemap`, `tile_data` | `Tilemap2D`, `TilemapProjection` and the isometric maps (`iso_grid_to_local`); `TileCell2D`, the `TileData2D` asset and `TileData2DLoader`; cell tints, the tint palette, the layer color and `TilemapTintError` (`src/tilemap/tint.rs`); revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
 | `tileset`, `loader` | `Tileset2D`, `TileDef2D`, `TileCollision2D`, `TileNavigation2D`, `TileNavigationShape2D` and their `Stored*` forms; `Tileset2DLoader` |
 | `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `TilemapAnimationClipLoader`, the animator's node descriptor |
 | `tilemap_serde`, `hydration`, `hydration_shared`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_2d_tiles_system` over the 2D and 3D shared helper; `TilemapPlugin2D` |
 | `visible_range`, `camera_viewport`, `frame_prep`, `sort` | `visible_tile_range`; `prepare_tilemap` and `prepare_tilemap_frame_system` into `TilemapPreparedFrame`, tile animation lookup tables (`src/frame_prep/animation.rs`); `encode_tilemap_sort_key` |
-| `pipeline`, `render_resources`, `atlas_upload`, `gpu_frame`, `render_contributor`, `render_plugin` | Pipelines and bind group layouts, `TilemapRenderResources`, tileset atlas upload, `TilemapGpuPreparedFrame` and each tilemap's resident cell grid (`src/gpu_frame/cell_grid.rs`), `TILEMAP_DRAW_CONTRIBUTOR`, `TilemapRenderPlugin2D` |
+| `pipeline`, `render_resources`, `atlas_upload`, `gpu_frame`, `render_contributor`, `render_plugin` | Pipelines and bind group layouts, `TilemapRenderResources`, tileset atlas upload, `TilemapGpuPreparedFrame` and each tilemap's resident cell grid (`src/gpu_frame/cell_grid.rs`) and tint table (`src/gpu_frame/tint_table.rs`), `TILEMAP_DRAW_CONTRIBUTOR`, `TilemapRenderPlugin2D` |
 | `collision`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_2d_colliders_system`), the greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
 | `tilemap3d` | `Tilemap3D`, `TileCell3D`, `Chunk3D`, `TileData3D`, `CellOrientation`, `Tileset3D`, loaders, raycast, hydration, `TilemapPlugin3D`; `render` (`TilemapRenderPlugin3D`), `collision` (chunk trimeshes), `navigation` |
 | `src/shaders/` | `tilemap.wgsl`; `build.rs` minifies it and the shared `shaders/common` modules into `OUT_DIR` |
@@ -35,15 +35,15 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 ## Key types
 
 - `Tilemap2D`: one layer (`Tileset2D` and `TileData2D` handles, cell bounds,
-  row-major `TileCell2D`s, sort layer and order, `TilemapProjection`, `revision`).
-  With `render` it marks touched local rows in a per-value `DirtyHistory`.
-- `TileCell2D`: packed `u64` (tile id, occupied and three flip bits).
+  row-major `TileCell2D`s, sort layer and order, `TilemapProjection`, tint palette,
+  layer `color`, `revision`). With `render` it marks touched rows in a `DirtyHistory`.
+- `TileCell2D`: packed `u64` (tile id, occupied, three flip bits, 8-bit tint index).
   `TileCell3D` holds an orientation index instead of flips.
 - `TilemapPreparedFrame`: visible layers as `CollectedTilemap` (entity,
   info uniform with visible range, lookup tables, sort key) plus
   `TilemapUploadKeys`; never reads cells.
-- `TilemapGpuPreparedFrame`: per-entity slot holding the full cell grid in
-  a storage buffer (8 bytes per cell) while the entity has `Tilemap2D`.
+- `TilemapGpuPreparedFrame`: per-entity slot holding the full cell grid in a storage
+  buffer (8 bytes per cell) and the 256-entry tint table while the entity has `Tilemap2D`.
 - `Tilemap3D`, `TileData3D`: 16x16x16 `Chunk3D`s where set; edits stamp
   touched chunks. `Tileset3D` gives tile mesh parts, collision and nav.
 
@@ -86,10 +86,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    storage binding limit warn once and skip drawing. The shader draws orthogonal ranges row-major
    and isometric ones back-to-front (`gx + gy`, `gy`, `gx`), collapsing empty cells to degenerate
    triangles.
-8. Encodings are canonical: reserved `TileCell2D` bits fail, `TileData3D`
-   chunks are sorted without empty ones, and
-   `src/tests/fixtures/cell_orientations.txt` pins the 24 orientations
-   shared with managed `CellOrientation` tests.
+8. Encodings are canonical: reserved `TileCell2D` bits (44-63) fail, `TileData3D` chunks are sorted
+   without empty ones, and `src/tests/fixtures/cell_orientations.txt` pins the 24 orientations shared
+   with managed `CellOrientation` tests.
 9. Pipelines come from `ShaderLibrary` in `ShaderVariantCache`;
    `TILEMAP_SHADER_SRC` compiles only with `shader-authoring`. Missing
    cache, `SpriteRenderResources` or `GpuDevice` skips pipeline builds.
@@ -99,16 +98,17 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
     (`edge-feature-purity`).
 11. `TileData3D::box_fill` reserves the chunks and cells of a script's fill before it changes anything,
     failing with `TilemapBoundsError3D::Allocation` when refused; `Overflow` reports bounds past `i32`.
+12. A cell's tint indexes the palette (at most 256 colors, white first, white past its end). The slot's
+    tint table holds palette times layer `color` in linear light, rebuilt when either changes, and the
+    shader multiplies the texel by it. A tint edit marks its render row, never a collision chunk.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`, `acacia-node`,
-  `acacia-api-desc`, `acacia-binary`; `acacia-render2d`, `acacia-animation2d`
-  for 2D; `acacia-gpu`, `acacia-rhi`, `acacia-render`, `acacia-shader`,
-  `acacia-image` to draw 2D; `acacia-render3d`, `acacia-mesh` for 3D;
-  `acacia-physics2d`, `acacia-physics3d`, `acacia-navigation`,
-  `acacia-navigation2d`, `acacia-navigation3d`; `thiserror`;
-  `acacia-wgsl-minify`.
+- `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`, `acacia-node`, `acacia-api-desc`,
+  `acacia-binary`; `acacia-render2d`, `acacia-animation2d` for 2D; `acacia-gpu`, `acacia-rhi`,
+  `acacia-render`, `acacia-shader`, `acacia-image` to draw 2D; `acacia-render3d`, `acacia-mesh` for 3D;
+  `acacia-physics2d`, `acacia-physics3d`, `acacia-navigation`, `acacia-navigation2d`,
+  `acacia-navigation3d`; `thiserror`; `acacia-wgsl-minify`.
 - Dependents: `acacia-runtime`, `acacia` (`tilemap2d`, `tilemap3d`),
   `acacia-editor-manifest`, `acacia-build`, tilemap satellite crates,
   `acacia-rendering-editor` and `acacia-editor-test-support`.

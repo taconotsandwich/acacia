@@ -1,5 +1,6 @@
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
+use acacia_core::Color32;
 use acacia_core::RectInt;
 use acacia_import_core::typed::write_output;
 use acacia_tilemap::tile_data::{TileCell2D, TileData2D};
@@ -28,6 +29,7 @@ pub(super) struct TileLayerNodeInfo {
     pub(super) tileset_id: AssetId,
     pub(super) sort_order: i16,
     pub(super) projection: TilemapProjection,
+    pub(super) tint_color: Option<Color32>,
 }
 
 pub(super) fn emit_tile_layer_data(
@@ -148,6 +150,7 @@ pub(super) fn emit_tile_layer_data(
                     tileset_id: ts.tileset_id,
                     sort_order: layer_sort_idx,
                     projection,
+                    tint_color: tile_layer.tint_color,
                 });
                 layer_sort_idx = layer_sort_idx.saturating_add(1);
                 emitted_for_layer += 1;

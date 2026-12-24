@@ -39,6 +39,7 @@ mod bounds;
 mod codec;
 mod navigation;
 mod properties;
+mod tint;
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -63,15 +64,23 @@ fn cell_bounds(entity: FfiEntity) -> (i32, i32, i32, i32) {
     (x.get(), y.get(), width.get(), height.get())
 }
 
-/// The cell value at `(x, y)`: its tile id and flip bits.
-fn cell_at(entity: FfiEntity, x: i32, y: i32) -> (i32, u8) {
+/// The cell value at `(x, y)`: its tile id, flip bits and tint.
+fn tinted_cell_at(entity: FfiEntity, x: i32, y: i32) -> (i32, u8, u8) {
     let mut tile = Slot::new(i32::MIN);
     let mut flips = Slot::new(u8::MAX);
+    let mut tint = Slot::new(u8::MAX);
     assert_eq!(
-        acacia_tilemap2d_get_tile(entity, x, y, tile.out(), flips.out()),
+        acacia_tilemap2d_get_tile(entity, x, y, tile.out(), flips.out(), tint.out()),
         StatusCode::Ok
     );
-    (tile.get(), flips.get())
+    (tile.get(), flips.get(), tint.get())
+}
+
+/// The cell value at `(x, y)`, of an untinted cell: its tile id and flip bits.
+fn cell_at(entity: FfiEntity, x: i32, y: i32) -> (i32, u8) {
+    let (tile, flips, tint) = tinted_cell_at(entity, x, y);
+    assert_eq!(tint, 0, "cell ({x}, {y}) holds tile {tile} tinted");
+    (tile, flips)
 }
 
 /// The tile id at `(x, y)`, of a cell with no flips.
@@ -178,8 +187,9 @@ fn missing_component_reports_component_not_found() {
         let entity = acacia_entity_create();
         let mut tile = Slot::new(0i32);
         let mut flips = Slot::new(0u8);
+        let mut tint = Slot::new(0u8);
         assert_eq!(
-            acacia_tilemap2d_get_tile(entity, 0, 0, tile.out(), flips.out()),
+            acacia_tilemap2d_get_tile(entity, 0, 0, tile.out(), flips.out(), tint.out()),
             StatusCode::ComponentNotFound
         );
     })
@@ -194,16 +204,22 @@ fn get_tile_names_the_missing_output() {
         let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::EMPTY]);
         let mut tile = Slot::new(0i32);
         let mut flips = Slot::new(0u8);
+        let mut tint = Slot::new(0u8);
         assert_eq!(
-            acacia_tilemap2d_get_tile(entity, 0, 0, Out::null(), flips.out()),
+            acacia_tilemap2d_get_tile(entity, 0, 0, Out::null(), flips.out(), tint.out()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_tile: null pointer");
         assert_eq!(
-            acacia_tilemap2d_get_tile(entity, 0, 0, tile.out(), Out::null()),
+            acacia_tilemap2d_get_tile(entity, 0, 0, tile.out(), Out::null(), tint.out()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_flips: null pointer");
+        assert_eq!(
+            acacia_tilemap2d_get_tile(entity, 0, 0, tile.out(), flips.out(), Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out_tint: null pointer");
     })
     .expect("no world is bound");
 }
@@ -216,10 +232,10 @@ fn set_tile_keeps_each_flip_and_get_tile_reads_them() {
         let entity = spawn_tilemap(tileset, UVec2::new(4, 1), vec![TileCell2D::EMPTY; 4]);
         let e = acacia_core::Entity::from(entity);
 
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 1, 1), StatusCode::Ok);
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 1, 0, 0, 2), StatusCode::Ok);
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 2, 0, 1, 4), StatusCode::Ok);
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 3, 0, 0, 7), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 1, 1, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 1, 0, 0, 2, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 2, 0, 1, 4, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 3, 0, 0, 7, 0), StatusCode::Ok);
         assert_eq!(cell_at(entity, 0, 0), (1, 1));
         assert_eq!(cell_at(entity, 1, 0), (0, 2));
         assert_eq!(cell_at(entity, 2, 0), (1, 4));
@@ -247,18 +263,18 @@ fn set_tile_keeps_each_flip_and_get_tile_reads_them() {
 
         // Bits past the three flips, and flips on a clear, are refused.
         assert_eq!(
-            acacia_tilemap2d_set_tile(entity, 0, 0, 1, 8),
+            acacia_tilemap2d_set_tile(entity, 0, 0, 1, 8, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "flips 0x08 set bits past the three flips");
         assert_eq!(
-            acacia_tilemap2d_set_tile(entity, 0, 0, -1, 1),
+            acacia_tilemap2d_set_tile(entity, 0, 0, -1, 1, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "an empty cell has no flips");
         assert_eq!(cell_at(entity, 0, 0), (1, 1));
 
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1, 0, 0), StatusCode::Ok);
         assert_eq!(cell_at(entity, 0, 0), (-1, 0));
     })
     .expect("no world is bound");
@@ -273,10 +289,10 @@ fn set_tile_writes_and_get_tile_reads_immediately() {
 
         assert_eq!(tile_at(entity, 0, 0), -1);
 
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 1, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 1, 0, 0), StatusCode::Ok);
         assert_eq!(tile_at(entity, 0, 0), 1);
 
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1, 0, 0), StatusCode::Ok);
         assert_eq!(tile_at(entity, 0, 0), -1);
 
         // A cell outside the bounds reads empty.
@@ -284,11 +300,11 @@ fn set_tile_writes_and_get_tile_reads_immediately() {
 
         // Unknown ids are rejected up front.
         assert_eq!(
-            acacia_tilemap2d_set_tile(entity, 0, 0, 2, 0),
+            acacia_tilemap2d_set_tile(entity, 0, 0, 2, 0, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tilemap2d_set_tile(entity, 0, 0, -2, 0),
+            acacia_tilemap2d_set_tile(entity, 0, 0, -2, 0, 0),
             StatusCode::InvalidArgument
         );
     })
@@ -303,11 +319,11 @@ fn set_tile_requires_loaded_tileset_only_for_real_ids() {
         let entity = spawn_tilemap(bare, UVec2::new(1, 1), vec![TileCell2D::new(0)]);
 
         assert_eq!(
-            acacia_tilemap2d_set_tile(entity, 0, 0, 0, 0),
+            acacia_tilemap2d_set_tile(entity, 0, 0, 0, 0, 0),
             StatusCode::InvalidArgument
         );
         // Clearing needs no id validation, so it works without the asset.
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1, 0, 0), StatusCode::Ok);
 
         assert_eq!(tile_at(entity, 0, 0), -1);
     })
@@ -442,16 +458,16 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 0, 6), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 0, 6, 0), StatusCode::Ok);
 
         // Bad writes are still rejected at call time in deferred mode: growth
         // past i32 and an id outside the tileset.
         assert_eq!(
-            acacia_tilemap2d_set_tile(entity, i32::MAX, 0, 0, 0),
+            acacia_tilemap2d_set_tile(entity, i32::MAX, 0, 0, 0, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tilemap2d_set_tile(entity, 0, 0, 9, 0),
+            acacia_tilemap2d_set_tile(entity, 0, 0, 9, 0, 0),
             StatusCode::InvalidArgument
         );
 

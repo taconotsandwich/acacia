@@ -8,8 +8,9 @@ Package: `acacia-tilemap`. Zone: runtime.
 ## Responsibilities
 
 - Exports cell reads and writes, cell bounds, the projection, collision,
-  navigation and property queries against the loaded `Tileset2D`, and
-  world-to-cell conversion through the shared `TilemapProjection` math.
+  navigation and property queries against the loaded `Tileset2D`,
+  world-to-cell conversion through the shared `TilemapProjection` math, and
+  the tint: a cell's palette index, the tint palette and the layer color.
 - Exports the `TileData2D` codec: decode, edit and encode asset bytes
   through `u64` handles.
 - Holds no tilemap logic of its own.
@@ -20,7 +21,8 @@ Package: `acacia-tilemap`. Zone: runtime.
 |---|---|
 | `cells`, `properties`, `coordinates` | Tiles, bounds, projection, collision and navigation checks; `bool`, `i64`, `f64` and string tile properties; `acacia_tilemap2d_tile_to_world` and `acacia_tilemap2d_world_to_tile` |
 | `codec` | The `acacia_tilemap2d_tile_data_*` handle exports |
-| `common`, `overlays`, `component_probe` | Tilemap and tileset lookup, tile id and flip bit checks and the deferred-read path; a script's pending tile writes; the component-existence probe |
+| `tint` | `acacia_tilemap2d_set_tint`, the layer color and the tint palette, checked through `acacia_tilemap::engine::tilemap2d` |
+| `common`, `overlays`, `component_probe` | Tilemap and tileset lookup, tile id, flip bit and tint checks and the deferred-read path; a script's pending tile, color and palette writes; the component-existence probe |
 | `api/tilemap.toml` | The export descriptors `acacia-bindgen` reads through `API_SOURCE_DIRS` |
 
 ## Key types
@@ -35,12 +37,15 @@ Package: `acacia-tilemap`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
 2. A cell crosses the boundary as an `i32` tile id, `-1` for an empty
-   cell, and a `u8` of flip bits (horizontal 1, vertical 2, diagonal 4),
-   built and read through `TileCell2D`. A write outside the tileset's
-   range, other flip bits or flips on a clear is `InvalidArgument`.
-3. During script dispatch a tile write, flips included, is recorded in the
-   overlay (`overlay_record_tilemap_tile`) and queued with `push_world_command`;
-   reads check the overlay first, so a script sees its own pending writes.
+   cell, a `u8` of flip bits (horizontal 1, vertical 2, diagonal 4) and a
+   `u8` tint palette index, built and read through `TileCell2D`. A write
+   outside the tileset's range, other flip bits, or flips or a tint on a
+   clear is `InvalidArgument`. Colors cross as sRGB `Color`s; a palette of
+   more than 256 is refused before it is read.
+3. During script dispatch a tile write, flips and tint included, is recorded
+   in the overlay (`overlay_record_tilemap_tile`) and queued with
+   `push_world_command`, as are the layer color and the tint palette; reads
+   check the overlay first, so a script sees its own pending writes.
    A queued bounds edit that fails at the flush is dropped.
 4. World conversion uses the tilemap's world pose, the tileset's tile
    size and the world's `PixelsPerUnit`, as the renderer and collider
@@ -60,11 +65,11 @@ Package: `acacia-tilemap`. Zone: runtime.
 ## Testing
 
 - `tests/integration/ffi.rs` with a module per area (`bounds`, `codec`,
-  `navigation`, `properties`); `domain_table_registers_every_no_mangle_export`
+  `navigation`, `properties`, `tint`); `domain_table_registers_every_no_mangle_export`
   holds invariant 1. `src/tests/` covers the probe and the overlay.
 - `dotnet/Acacia/Engine/Tests/Tilemap2DApiTests.cs` checks the C# surface
-  and its argument validation; `TileCell2DTests.cs` the cell value and its
-  flip bits; `TileData2DTests.cs` the codec through the exports.
+  and its argument validation; `TileCell2DTests.cs` the cell value, its
+  flip bits and its tint; `TileData2DTests.cs` the codec through the exports.
 - Steps: `breadth.acacia-tilemap2d-ffi`, `fast.bindgen-consistency`.
 
 ## Entry points

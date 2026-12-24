@@ -13,8 +13,11 @@ pub mod tilemap2d {
     use crate::{TileData2D, TileData2DDecodeError};
     #[cfg(feature = "tilemap2d")]
     use crate::{
-        TileDef2D, Tilemap2D, TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, Tileset2D,
+        TileDef2D, Tilemap2D, TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, TilemapTintError,
+        Tileset2D,
     };
+    #[cfg(feature = "tilemap2d")]
+    use acacia_core::Color;
 
     pub fn tile_data_2d_to_bytes(data: &TileData2D) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         data.encode_bytes()
@@ -101,6 +104,33 @@ pub mod tilemap2d {
     #[cfg(feature = "tilemap2d")]
     pub fn tilemap_animation_clip_frame_at(clip: &TilemapAnimationClip, time: f32) -> usize {
         clip.frame_index_at(time)
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn check_tilemap_2d_color(_tilemap: &Tilemap2D, color: Color) -> Result<Color, TilemapTintError> {
+        TilemapTintError::check_color(color)?;
+        Ok(color)
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn apply_tilemap_2d_color(tilemap: &mut Tilemap2D, color: Color) {
+        tilemap.set_color(color).expect("validated color must apply");
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn check_tilemap_2d_tint_palette(
+        _tilemap: &Tilemap2D,
+        palette: &[Color],
+    ) -> Result<Vec<Color>, TilemapTintError> {
+        TilemapTintError::check_palette(palette)?;
+        Ok(palette.to_vec())
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn apply_tilemap_2d_tint_palette(tilemap: &mut Tilemap2D, palette: Vec<Color>) {
+        tilemap
+            .set_tint_palette(&palette)
+            .expect("validated tint palette must apply");
     }
 }
 

@@ -6,7 +6,9 @@ namespace Acacia.Engine.Tilemap2D;
 /// <summary>A 2D tile grid rendered from a shared tileset.</summary>
 /// <remarks>
 /// Cell reads and writes use <see cref="TileCell2D"/> values: a tile id with
-/// its flips, or <see cref="TileCell2D.Empty"/>.
+/// its flips and tint, or <see cref="TileCell2D.Empty"/>. A tile's color is
+/// its texel times its <see cref="TintPalette"/> color times
+/// <see cref="Color"/>.
 /// Tiles live inside <see cref="CellBounds"/>: every cell outside reads as
 /// empty, and writing a tile outside grows the bounds to hold it.
 /// Collision, property, and coordinate-conversion queries read the tilemap's
@@ -99,13 +101,21 @@ public sealed partial class Tilemap2D : Component2D
     {
         int tile;
         byte flips;
+        byte tint;
         ThrowIfFailed(
-            NativeMethods.acacia_tilemap2d_get_tile(Entity, cell.X, cell.Y, (IntPtr)(&tile), (IntPtr)(&flips))
+            NativeMethods.acacia_tilemap2d_get_tile(
+                Entity,
+                cell.X,
+                cell.Y,
+                (IntPtr)(&tile),
+                (IntPtr)(&flips),
+                (IntPtr)(&tint)
+            )
         );
-        return TileCell2D.FromNative(tile, flips);
+        return TileCell2D.FromNative(tile, flips, tint);
     }
 
-    /// <summary>Write the tile, flips included, at the cell;
+    /// <summary>Write the tile, flips and tint included, at the cell;
     /// <see cref="TileCell2D.Empty"/> clears it.</summary>
     /// <remarks>
     /// A tile outside <see cref="CellBounds"/> grows the bounds to hold the
@@ -114,7 +124,77 @@ public sealed partial class Tilemap2D : Component2D
     /// colliders are rebuilt before the next physics step.
     /// </remarks>
     public void SetTile(Vector2Int cell, TileCell2D tile) =>
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_tile(Entity, cell.X, cell.Y, tile.TileId, tile.Flips));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap2d_set_tile(Entity, cell.X, cell.Y, tile.TileId, tile.Flips, tile.Tint)
+        );
+
+    /// <summary>The <see cref="TintPalette"/> index of the tile at the cell;
+    /// 0 for an empty cell or one outside <see cref="CellBounds"/>.</summary>
+    public byte GetTint(Vector2Int cell) => GetTile(cell).Tint;
+
+    /// <summary>Draw the tile at the cell with <see cref="TintPalette"/>
+    /// index <paramref name="tint"/>.</summary>
+    /// <remarks>
+    /// An empty cell, as every cell outside <see cref="CellBounds"/> is, holds
+    /// no tile to tint and is left unchanged. The tint changes neither
+    /// colliders nor navigation.
+    /// </remarks>
+    public void SetTint(Vector2Int cell, byte tint) =>
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_tint(Entity, cell.X, cell.Y, tint));
+
+    /// <summary>The sRGB layer color every tile's color multiplies by, alpha
+    /// included. White, the default, leaves the tiles as drawn.</summary>
+    /// <exception cref="InvalidOperationException">The set color has a
+    /// channel that is not finite or lies outside 0 to 1.</exception>
+    public unsafe Color Color
+    {
+        get
+        {
+            Color color;
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_color(Entity, (IntPtr)(&color)));
+            return color;
+        }
+        set
+        {
+            Color color = value;
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_color(Entity, (IntPtr)(&color)));
+        }
+    }
+
+    /// <summary>The sRGB colors a cell's <see cref="TileCell2D.Tint"/>
+    /// indexes, index 0 first.</summary>
+    /// <remarks>
+    /// The palette holds at most 256 colors, one per tint index, and starts
+    /// with <see cref="Color.White"/>, the untinted tile; every index past its
+    /// end draws white. The getter returns a copy.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The set palette is null.</exception>
+    /// <exception cref="InvalidOperationException">The set palette holds more
+    /// than 256 colors, starts with a color other than white, or holds a
+    /// channel that is not finite or lies outside 0 to 1.</exception>
+    public unsafe Color[] TintPalette
+    {
+        get
+        {
+            Color* colors = stackalloc Color[MaxTintPaletteColors];
+            int length;
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap2d_get_tint_palette(
+                    Entity,
+                    (IntPtr)colors,
+                    MaxTintPaletteColors,
+                    (IntPtr)(&length)
+                )
+            );
+            return new ReadOnlySpan<Color>(colors, length).ToArray();
+        }
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            fixed (Color* colors = value)
+                ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_tint_palette(Entity, (IntPtr)colors, value.Length));
+        }
+    }
 
     /// <summary>Whether the cell holds a tile whose tileset definition has a collision shape.</summary>
     public unsafe bool CellHasCollision(Vector2Int cell)
@@ -307,6 +387,9 @@ public sealed partial class Tilemap2D : Component2D
         ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_to_world(Entity, tile.X, tile.Y, (IntPtr)world));
         return new Vector2(world->X, world->Y);
     }
+
+    // The most colors a tint palette holds: one per tint index.
+    private const int MaxTintPaletteColors = 256;
 
     private static void ThrowIfNegativeTileId(int tileId)
     {

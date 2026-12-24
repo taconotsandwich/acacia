@@ -382,6 +382,84 @@ fn cell_grid_words_preserve_every_transform_combination() {
 }
 
 #[test]
+fn cell_grid_words_carry_the_tint_above_the_flags() {
+    assert_eq!(TileCell2D::new(5).with_tint(1).gpu_words(), [5, 0x0108]);
+    assert_eq!(
+        TileCell2D::transformed(5, true, true, true).with_tint(255).gpu_words(),
+        [5, 0xFF0F]
+    );
+    assert_eq!(
+        TileCell2D::new(u32::MAX).with_tint(0x5A).gpu_words(),
+        [u32::MAX, 0x5A08]
+    );
+    assert_eq!(TileCell2D::EMPTY.with_tint(7).gpu_words(), [0, 0]);
+}
+
+#[test]
+fn cell_grid_rewrites_only_the_row_a_tint_changes() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut map = tilemap(rect(0, 0, 2, 3));
+    map.set_tile(IVec2::new(1, 2), TileCell2D::new(4)).unwrap();
+    let mut grid = TilemapCellGrid::new();
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (1, 0));
+
+    map.set_tint(IVec2::new(1, 2), 200);
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (1, 1));
+    assert_eq!(grid.written_cells, 6 + 2);
+    assert_eq!(resident_cells(&gpu, &grid, 6), expected_cells(&map));
+    assert_eq!(resident_cells(&gpu, &grid, 6)[5], [4, 0xC808]);
+}
+
+#[test]
+fn slot_upload_rewrites_the_tint_table_only_when_the_tint_changes() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let info_tiles_bgl = crate::pipeline::info_tiles_bind_group_layout(&gpu).unwrap();
+    let (mut tilemap, collected) = prepare_collected_tilemap(Entity::new(1, 0), IVec2::ONE, None);
+    let limit = storage_binding_limit(&gpu);
+    let mut scratch = Vec::new();
+    let mut slot = TilemapGpuSlot::new();
+    let mut upload = |slot: &mut TilemapGpuSlot, tilemap: &Tilemap2D| {
+        slot.upload(&gpu, &info_tiles_bgl, &collected, tilemap, limit, &mut scratch)
+            .unwrap()
+            .expect("a 1x1 cell grid fits a storage binding")
+    };
+
+    let first = upload(&mut slot, &tilemap);
+    assert_eq!(slot.tint.write_revision, 1);
+    assert_eq!(slot.tint.capacity, 4096, "one vec4 per tint index");
+
+    tilemap.set_tint(IVec2::ZERO, 3);
+    let second = upload(&mut slot, &tilemap);
+    assert_eq!(slot.tint.write_revision, 1, "a cell's tint index is in the cell grid");
+    assert!(Arc::ptr_eq(&first, &second));
+
+    tilemap
+        .set_tint_palette(&[acacia_core::Color::WHITE, acacia_core::Color::RED])
+        .unwrap();
+    upload(&mut slot, &tilemap);
+    assert_eq!(slot.tint.write_revision, 2);
+
+    tilemap.set_color(acacia_core::Color::new(1.0, 1.0, 1.0, 0.5)).unwrap();
+    let last = upload(&mut slot, &tilemap);
+    assert_eq!(slot.tint.write_revision, 3);
+    assert!(
+        Arc::ptr_eq(&first, &last),
+        "a rewrite keeps the buffer and its bind group"
+    );
+
+    let entries = slot.tint_table.entries();
+    assert_eq!(entries[0], [1.0, 1.0, 1.0, 0.5]);
+    assert_eq!(entries[1], [1.0, 0.0, 0.0, 0.5]);
+    assert_eq!(entries[255], [1.0, 1.0, 1.0, 0.5]);
+}
+
+#[test]
 fn dirty_rows_merge_into_contiguous_runs() {
     assert_eq!(
         row_runs(&[0, 1, 2, 5, 7, 8]).collect::<Vec<_>>(),

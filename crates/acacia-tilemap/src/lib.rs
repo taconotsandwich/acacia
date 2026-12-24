@@ -129,7 +129,7 @@ pub use tile_data::{
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
 #[cfg(feature = "tilemap2d")]
-pub use tilemap::{Tilemap2D, TilemapProjection, iso_grid_to_local, iso_local_to_grid};
+pub use tilemap::{Tilemap2D, TilemapProjection, TilemapTintError, iso_grid_to_local, iso_local_to_grid};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation::{
     TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, TilemapAnimator,

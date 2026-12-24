@@ -43863,21 +43863,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the cell value: the tile id (-1 = empty, as every cell outside the bounds is) and its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). During deferred dispatch the calling script's own pending writes are visible.</summary>
+    /// <summary>Read the cell value: the tile id (-1 = empty, as every cell outside the bounds is), its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell). During deferred dispatch the calling script's own pending writes are visible.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap2d_get_tile_native(Entity entity, int x, int y, IntPtr out_tile, IntPtr out_flips);
+    private static partial StatusCode acacia_tilemap2d_get_tile_native(Entity entity, int x, int y, IntPtr out_tile, IntPtr out_flips, IntPtr out_tint);
 
-    internal static StatusCode acacia_tilemap2d_get_tile(Entity entity, int x, int y, IntPtr out_tile, IntPtr out_flips)
+    internal static StatusCode acacia_tilemap2d_get_tile(Entity entity, int x, int y, IntPtr out_tile, IntPtr out_flips, IntPtr out_tint)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile, out_flips);
+            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile, out_flips, out_tint);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile, out_flips);
+            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile, out_flips, out_tint);
         }
         finally
         {
@@ -43887,25 +43887,145 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Write the tile id at a cell (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids, other flip bits, flips on a clear or a cell too far out to grow to fail with InvalidArgument.</summary>
+    /// <summary>Write the tile id at a cell (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids, other flip bits, flips or a tint on a clear or a cell too far out to grow to fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap2d_set_tile_native(Entity entity, int x, int y, int tile_id, byte flips);
+    private static partial StatusCode acacia_tilemap2d_set_tile_native(Entity entity, int x, int y, int tile_id, byte flips, byte tint);
 
-    internal static StatusCode acacia_tilemap2d_set_tile(Entity entity, int x, int y, int tile_id, byte flips)
+    internal static StatusCode acacia_tilemap2d_set_tile(Entity entity, int x, int y, int tile_id, byte flips, byte tint)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id, flips);
+            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id, flips, tint);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id, flips);
+            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id, flips, tint);
         }
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Draw the tile at a cell with tint palette index tint; an empty cell, as every cell outside the bounds is, is left unchanged. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_tint")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_tint_native(Entity entity, int x, int y, byte tint);
+
+    internal static StatusCode acacia_tilemap2d_set_tint(Entity entity, int x, int y, byte tint)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_tint_native(entity, x, y, tint);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_tint_native(entity, x, y, tint);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_tint", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the layer's sRGB color, which every tile's color multiplies by. During deferred dispatch the calling script's own pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_get_color_native(Entity entity, IntPtr out_color);
+
+    internal static StatusCode acacia_tilemap2d_get_color(Entity entity, IntPtr out_color)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_get_color_native(entity, out_color);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_get_color_native(entity, out_color);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Set the layer's sRGB color; each channel must be finite in 0..1. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_color_native(Entity entity, IntPtr color);
+
+    internal static StatusCode acacia_tilemap2d_set_color(Entity entity, IntPtr color)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_color_native(entity, color);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_color_native(entity, color);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the tint palette, index 0 first. out_len always receives its length (at most 256); the colors are copied into out_colors only when capacity holds them all. During deferred dispatch the calling script's own pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_tint_palette")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_get_tint_palette_native(Entity entity, IntPtr out_colors, int capacity, IntPtr out_len);
+
+    internal static StatusCode acacia_tilemap2d_get_tint_palette(Entity entity, IntPtr out_colors, int capacity, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_get_tint_palette_native(entity, out_colors, capacity, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_get_tint_palette_native(entity, out_colors, capacity, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_tint_palette", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Replace the tint palette with len sRGB colors. More than 256 colors, a first color other than white, or a channel outside 0..1 fail with InvalidArgument. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_tint_palette")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_tint_palette_native(Entity entity, IntPtr colors, int len);
+
+    internal static StatusCode acacia_tilemap2d_set_tint_palette(Entity entity, IntPtr colors, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_tint_palette_native(entity, colors, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_tint_palette_native(entity, colors, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_tint_palette", __ffiStart);
         }
     }
 
@@ -44272,21 +44392,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the cell value at a cell of a TileData2D handle: the tile id (-1 = empty, which every cell outside the bounds is) and its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell).</summary>
+    /// <summary>Read the cell value at a cell of a TileData2D handle: the tile id (-1 = empty, which every cell outside the bounds is), its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap2d_tile_data_get_tile_native(ulong data, int x, int y, IntPtr out_tile, IntPtr out_flips);
+    private static partial StatusCode acacia_tilemap2d_tile_data_get_tile_native(ulong data, int x, int y, IntPtr out_tile, IntPtr out_flips, IntPtr out_tint);
 
-    internal static StatusCode acacia_tilemap2d_tile_data_get_tile(ulong data, int x, int y, IntPtr out_tile, IntPtr out_flips)
+    internal static StatusCode acacia_tilemap2d_tile_data_get_tile(ulong data, int x, int y, IntPtr out_tile, IntPtr out_flips, IntPtr out_tint)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile, out_flips);
+            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile, out_flips, out_tint);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile, out_flips);
+            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile, out_flips, out_tint);
         }
         finally
         {
@@ -44296,21 +44416,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Write the tile id at a cell of a TileData2D handle (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). A tile outside the bounds grows them; the id is not checked against a tileset. Other flip bits or flips on a clear fail with InvalidArgument.</summary>
+    /// <summary>Write the tile id at a cell of a TileData2D handle (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell). A tile outside the bounds grows them; the id is not checked against a tileset. Other flip bits, or flips or a tint on a clear, fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap2d_tile_data_set_tile_native(ulong data, int x, int y, int tile_id, byte flips);
+    private static partial StatusCode acacia_tilemap2d_tile_data_set_tile_native(ulong data, int x, int y, int tile_id, byte flips, byte tint);
 
-    internal static StatusCode acacia_tilemap2d_tile_data_set_tile(ulong data, int x, int y, int tile_id, byte flips)
+    internal static StatusCode acacia_tilemap2d_tile_data_set_tile(ulong data, int x, int y, int tile_id, byte flips, byte tint)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id, flips);
+            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id, flips, tint);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id, flips);
+            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id, flips, tint);
         }
         finally
         {

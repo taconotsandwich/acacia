@@ -163,6 +163,8 @@ fn deserialize_with_missing_optional_fields_defaults_to_zero() {
     assert_eq!(m.sort_layer(), 0);
     assert_eq!(m.sort_order(), 0);
     assert!(m.tiles().is_empty());
+    assert_eq!(m.color(), Color::WHITE);
+    assert!(m.tint_palette().is_empty());
 }
 
 #[test]
@@ -199,6 +201,8 @@ TileData = "{tile_data_id}"
 SortLayer = 1
 SortOrder = -2
 Projection = "Isometric"
+Color = [1.0, 1.0, 1.0, 1.0]
+TintPalette = [[1.0, 1.0, 1.0, 1.0], [1.0, 0.5, 0.5, 1.0]]
 "#
     );
     let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse canonical TOML");
@@ -214,4 +218,145 @@ Projection = "Isometric"
     assert_eq!(m.sort_layer(), 1);
     assert_eq!(m.sort_order(), -2);
     assert_eq!(m.projection(), TilemapProjection::Isometric);
+    assert_eq!(m.color(), Color::WHITE);
+    assert_eq!(m.tint_palette(), [Color::WHITE, Color::new(1.0, 0.5, 0.5, 1.0)]);
+}
+
+fn tinted_table(color: acacia_binary::Value, palette: acacia_binary::Value) -> acacia_binary::Value {
+    let mut t = acacia_binary::Table::new();
+    t.insert("Projection".into(), acacia_binary::Value::String("Orthogonal".into()));
+    t.insert("Color".into(), color);
+    t.insert("TintPalette".into(), palette);
+    acacia_binary::Value::Table(t)
+}
+
+fn deserialize_message(value: &acacia_binary::Value) -> String {
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_2d_descriptor(&mut registry);
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let e = world.spawn();
+    match (d.deserialize_fn)(&mut world, e, value) {
+        Err(NodeError::ComponentDeserialize { message, .. }) => {
+            assert!(world.get_component::<Tilemap2D>(e).is_none());
+            message
+        }
+        other => panic!("{value:?} deserialized to {other:?}"),
+    }
+}
+
+#[test]
+fn color_and_tint_palette_round_trip() {
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_2d_descriptor(&mut registry);
+
+    let color = Color::new(0.5, 0.25, 1.0, 0.75);
+    let palette = [
+        Color::WHITE,
+        Color::new(1.0, 0.0, 0.0, 1.0),
+        Color::new(0.0, 0.5, 0.0, 0.5),
+    ];
+    let mut m = Tilemap2D::empty(
+        Handle::<Tileset2D>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
+        RectInt::default(),
+        0,
+        0,
+    );
+    m.set_color(color).unwrap();
+    m.set_tint_palette(&palette).unwrap();
+    let e = world.spawn();
+    world.add_component(e, m);
+
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
+    let palette_value = v
+        .as_table()
+        .and_then(|t| t.get("TintPalette"))
+        .and_then(|p| p.as_array());
+    assert_eq!(palette_value.map(Vec::len), Some(3));
+
+    let loaded = world.spawn();
+    (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
+    let m2 = world.get_component::<Tilemap2D>(loaded).unwrap();
+    assert_eq!(m2.color(), color);
+    assert_eq!(m2.tint_palette(), palette);
+}
+
+#[test]
+fn the_default_value_is_an_untinted_tilemap() {
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_2d_descriptor(&mut registry);
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+
+    let v = (d.default_fn.as_ref().unwrap())().unwrap();
+    let t = v.as_table().unwrap();
+    assert_eq!(t.get("Color"), Some(&Color::WHITE.encode_field()));
+    assert_eq!(t.get("TintPalette"), Some(&acacia_binary::Value::Array(Vec::new())));
+    let fields = &d.component_descriptor.fields;
+    assert_eq!(fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), FIELDS);
+    let field_type = |name: &str| fields.iter().find(|f| f.name == name).map(|f| f.ty.clone());
+    assert_eq!(field_type("Color"), Some(acacia_api_desc::FieldType::Color));
+    assert_eq!(
+        field_type("TintPalette"),
+        Some(acacia_api_desc::FieldType::Array {
+            element: Box::new(acacia_api_desc::FieldType::Color)
+        })
+    );
+
+    let e = world.spawn();
+    (d.deserialize_fn)(&mut world, e, &v).unwrap();
+    let m = world.get_component::<Tilemap2D>(e).unwrap();
+    assert_eq!(m.color(), Color::WHITE);
+    assert!(m.tint_palette().is_empty());
+}
+
+#[test]
+fn tint_fields_the_tilemap_refuses_fail_the_component() {
+    use acacia_binary::Value;
+
+    let white = || Color::WHITE.encode_field();
+    let colors = |colors: &[Color]| Value::Array(colors.iter().map(|c| c.encode_field()).collect());
+
+    assert_eq!(
+        deserialize_message(&tinted_table(
+            Color::new(1.5, 0.0, 0.0, 1.0).encode_field(),
+            colors(&[])
+        )),
+        format!(
+            "field 'Color' is refused: {}",
+            crate::TilemapTintError::ColorOutOfRange(Color::new(1.5, 0.0, 0.0, 1.0))
+        )
+    );
+    assert_eq!(
+        deserialize_message(&tinted_table(Value::Float(1.0), colors(&[]))),
+        "field 'Color' must be a 4-element color array"
+    );
+    assert_eq!(
+        deserialize_message(&tinted_table(white(), Value::Float(1.0))),
+        "field 'TintPalette' must be an array of colors"
+    );
+    assert_eq!(
+        deserialize_message(&tinted_table(white(), Value::Array(vec![Value::Float(1.0)]))),
+        "field 'TintPalette' must be a 4-element color array"
+    );
+    assert_eq!(
+        deserialize_message(&tinted_table(white(), colors(&[Color::BLACK]))),
+        format!(
+            "field 'TintPalette' is refused: {}",
+            crate::TilemapTintError::FirstColorNotWhite(Color::BLACK)
+        )
+    );
+    assert_eq!(
+        deserialize_message(&tinted_table(white(), colors(&[Color::WHITE; 257]))),
+        format!(
+            "field 'TintPalette' is refused: {}",
+            crate::TilemapTintError::TooManyColors(257)
+        )
+    );
 }

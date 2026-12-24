@@ -39,64 +39,6 @@ impl acacia_node::DescriptorFieldGroup for FontAssetField {
     }
 }
 
-/// Authors an sRGBA [`Color`] as `FieldType::Color`, defaulting to
-/// opaque white rather than transparent black.
-struct ColorRgbaField;
-
-impl acacia_node::DescriptorFieldGroup for ColorRgbaField {
-    type Value = Color;
-
-    fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
-        vec![acacia_api_desc::field_descriptor!(
-            field,
-            _display,
-            acacia_api_desc::FieldType::Color,
-        )]
-    }
-
-    fn encode_group(value: &Self::Value, field: &str, table: &mut acacia_binary::Table) {
-        table.insert(
-            field.to_string(),
-            acacia_binary::Value::Array(
-                [value.r, value.g, value.b, value.a]
-                    .iter()
-                    .map(DescriptorField::encode_field)
-                    .collect(),
-            ),
-        );
-    }
-
-    fn decode_group(
-        component: &str,
-        field: &str,
-        table: &acacia_binary::Table,
-    ) -> Result<Self::Value, acacia_node::NodeError> {
-        let Some(value) = table.get(field) else {
-            return Ok(Color::WHITE);
-        };
-        let Some(items) = value.as_array() else {
-            return Err(acacia_node::node_component::field_error(
-                component,
-                field,
-                "must be a 4-element color array",
-            ));
-        };
-        if items.len() != 4 {
-            return Err(acacia_node::node_component::field_error(
-                component,
-                field,
-                "must have 4 RGBA elements",
-            ));
-        }
-        Ok(Color::new(
-            f32::decode_field(component, field, &items[0])?,
-            f32::decode_field(component, field, &items[1])?,
-            f32::decode_field(component, field, &items[2])?,
-            f32::decode_field(component, field, &items[3])?,
-        ))
-    }
-}
-
 mod color_rgba_serde {
     use acacia_core::Color;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -131,7 +73,7 @@ pub struct TextRenderer {
     #[node_component(rename = "FontSize", default = 24.0_f32)]
     pub(crate) font_size: f32,
     #[serde(with = "color_rgba_serde")]
-    #[node_component(rename = "Color", group = ColorRgbaField)]
+    #[node_component(rename = "Color")]
     pub(crate) color: Color,
     #[node_component(rename = "SortLayer", default = 1_u8)]
     pub(crate) sort_layer: u8,

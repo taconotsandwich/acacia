@@ -114,8 +114,8 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_cell_bounds(
 }
 
 /// Read the cell value: the tile id (`-1` = empty, which every cell outside
-/// the bounds is) and its flip bits (horizontal 1, vertical 2, diagonal 4;
-/// `0` for an empty cell).
+/// the bounds is), its flip bits (horizontal 1, vertical 2, diagonal 4) and
+/// its tint palette index (both `0` for an empty cell).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(
@@ -124,9 +124,10 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(
     y: i32,
     out_tile: Out<'_, i32>,
     out_flips: Out<'_, u8>,
+    out_tint: Out<'_, u8>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let out = match TileOut::new(out_tile, out_flips) {
+        let out = match TileOut::new(out_tile, out_flips, out_tint) {
             Ok(out) => out,
             Err(status) => return status,
         };
@@ -138,9 +139,9 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(
 }
 
 /// Write the tile id at a cell (`-1` clears) with its flip bits (horizontal
-/// 1, vertical 2, diagonal 4; a clear takes `0`). A tile outside the bounds
-/// grows them to hold the cell. The id is not checked against a tileset: the
-/// data names none.
+/// 1, vertical 2, diagonal 4) and its tint palette index (a clear takes `0`
+/// for both). A tile outside the bounds grows them to hold the cell. The id
+/// is not checked against a tileset: the data names none.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_set_tile(
@@ -149,9 +150,10 @@ pub extern "C" fn acacia_tilemap2d_tile_data_set_tile(
     y: i32,
     tile_id: i32,
     flips: u8,
+    tint: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let tile = match cell_from(tile_id, flips, unchecked_tile_id) {
+        let tile = match cell_from(tile_id, flips, tint, unchecked_tile_id) {
             Ok(tile) => tile,
             Err(status) => return status,
         };

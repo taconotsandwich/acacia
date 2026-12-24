@@ -31,8 +31,8 @@ fn all_cell_state_and_bounds_round_trip() {
             TileCell2D::new(0),
             TileCell2D::new(u32::MAX),
             TileCell2D::transformed(42, true, false, true),
-            TileCell2D::transformed(7, true, true, true),
-            TileCell2D::EMPTY,
+            TileCell2D::transformed(7, true, true, true).with_tint(255),
+            TileCell2D::new(5).with_tint(1),
         ],
     )
     .unwrap();
@@ -101,7 +101,7 @@ fn payloads_without_bounds_are_refused() {
     let occupied = |tile_id| {
         Some(TileCellPayload {
             tile_id,
-            flags: (OCCUPIED_BIT >> 32) as u8,
+            flags: (OCCUPIED_BIT >> 32) as u16,
         })
     };
     for tiles in [
@@ -114,7 +114,7 @@ fn payloads_without_bounds_are_refused() {
     }
 }
 
-fn encoded_payload_cell(tile_id: u32, flags: u8) -> Vec<u8> {
+fn encoded_payload_cell(tile_id: u32, flags: u16) -> Vec<u8> {
     typed_payload::encode(
         TileData2D::TYPE_NAME,
         &RawTileData {
@@ -128,16 +128,92 @@ fn encoded_payload_cell(tile_id: u32, flags: u8) -> Vec<u8> {
 
 #[test]
 fn reserved_bits_are_rejected() {
-    let bytes = encoded_payload_cell(0, 1 << 7);
-    let error = load(&bytes).expect_err("reserved bit must fail");
-    assert!(error.to_string().contains("reserved bits"));
+    let occupied = (OCCUPIED_BIT >> 32) as u16;
+    for reserved in [1 << 12, 1 << 15] {
+        let bytes = encoded_payload_cell(0, occupied | reserved);
+        let error = load(&bytes).expect_err("reserved bit must fail");
+        assert!(error.to_string().contains("reserved bits"), "{reserved:#x}: {error}");
+    }
 }
 
 #[test]
 fn data_on_an_empty_cell_is_rejected() {
-    let bytes = encoded_payload_cell(1, 0);
-    let error = load(&bytes).expect_err("unoccupied data must fail");
-    assert!(error.to_string().contains("without the occupied bit"));
+    for (tile_id, flags) in [(1, 0), (0, 1 << 1), (0, 1 << 4)] {
+        let bytes = encoded_payload_cell(tile_id, flags);
+        let error = load(&bytes).expect_err("unoccupied data must fail");
+        assert!(error.to_string().contains("without the occupied bit"), "{error}");
+    }
+}
+
+#[test]
+fn every_tint_index_round_trips_on_every_transform() {
+    let tiles: Vec<TileCell2D> = (0..=u8::MAX)
+        .map(|tint| {
+            let bits = tint % 8;
+            TileCell2D::transformed(u32::from(tint) * 7, bits & 1 != 0, bits & 2 != 0, bits & 4 != 0).with_tint(tint)
+        })
+        .collect();
+    let original = TileData2D::new(rect(0, 0, 16, 16), tiles).unwrap();
+    let decoded = load(&original.encode_bytes().unwrap()).unwrap();
+    assert_eq!(decoded, original);
+    for (tint, cell) in (0..=u8::MAX).zip(decoded.tiles()) {
+        assert_eq!(cell.tint(), tint);
+        assert_eq!(cell.tile_id(), Some(u32::from(tint) * 7));
+    }
+}
+
+/// A cell whose flags are a single byte: room for the occupied bit, the
+/// flips and tint indices up to 7.
+#[derive(Serialize)]
+struct ByteFlagsCell {
+    tile_id: u32,
+    flags: u8,
+}
+
+#[derive(Serialize)]
+struct ByteFlagsTileData {
+    bounds_min: [i32; 2],
+    bounds_size: [i32; 2],
+    tiles: Vec<Option<ByteFlagsCell>>,
+}
+
+#[test]
+fn cells_whose_flags_fit_a_byte_encode_as_one_flag_byte() {
+    let cells: Vec<TileCell2D> = (0..16u8)
+        .map(|i| TileCell2D::transformed(u32::from(i), i & 1 != 0, i & 2 != 0, i & 4 != 0).with_tint(i / 2))
+        .collect();
+    let byte_flags = ByteFlagsTileData {
+        bounds_min: [0, 0],
+        bounds_size: [16, 1],
+        tiles: cells
+            .iter()
+            .map(|cell| {
+                Some(ByteFlagsCell {
+                    tile_id: cell.tile_id().unwrap(),
+                    flags: (cell.0 >> 32) as u8,
+                })
+            })
+            .collect(),
+    };
+    let byte_bytes = typed_payload::encode(TileData2D::TYPE_NAME, &byte_flags).unwrap();
+    let data = TileData2D::new(rect(0, 0, 16, 1), cells).unwrap();
+
+    assert_eq!(data.encode_bytes().unwrap(), byte_bytes);
+    assert_eq!(load(&byte_bytes).unwrap(), data);
+}
+
+#[test]
+fn tint_lives_beside_the_tile_and_its_flips() {
+    let cell = TileCell2D::transformed(u32::MAX, true, false, true);
+    assert_eq!(cell.tint(), 0);
+    let tinted = cell.with_tint(171);
+    assert_eq!(tinted.tint(), 171);
+    assert_eq!(tinted.tile_id(), Some(u32::MAX));
+    assert!(tinted.flip_horizontal() && !tinted.flip_vertical() && tinted.flip_diagonal());
+    assert_eq!(tinted.with_tint(0), cell);
+    assert_eq!(tinted.with_tint(85).tint(), 85);
+    assert_eq!(TileCell2D::EMPTY.with_tint(9), TileCell2D::EMPTY);
+    assert_eq!(TileCell2D::EMPTY.tint(), 0);
 }
 
 #[test]

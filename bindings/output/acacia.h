@@ -5064,8 +5064,13 @@ acacia_status_code acacia_tilemap2d_get_cell_bounds(acacia_entity entity, int32_
 acacia_status_code acacia_tilemap2d_resize_bounds(acacia_entity entity, int32_t x, int32_t y, int32_t width, int32_t height);
 acacia_status_code acacia_tilemap2d_compress_bounds(acacia_entity entity);
 acacia_status_code acacia_tilemap2d_get_projection(acacia_entity entity, uint8_t* out_projection);
-acacia_status_code acacia_tilemap2d_get_tile(acacia_entity entity, int32_t x, int32_t y, int32_t* out_tile, uint8_t* out_flips);
-acacia_status_code acacia_tilemap2d_set_tile(acacia_entity entity, int32_t x, int32_t y, int32_t tile_id, uint8_t flips);
+acacia_status_code acacia_tilemap2d_get_tile(acacia_entity entity, int32_t x, int32_t y, int32_t* out_tile, uint8_t* out_flips, uint8_t* out_tint);
+acacia_status_code acacia_tilemap2d_set_tile(acacia_entity entity, int32_t x, int32_t y, int32_t tile_id, uint8_t flips, uint8_t tint);
+acacia_status_code acacia_tilemap2d_set_tint(acacia_entity entity, int32_t x, int32_t y, uint8_t tint);
+acacia_status_code acacia_tilemap2d_get_color(acacia_entity entity, acacia_color* out_color);
+acacia_status_code acacia_tilemap2d_set_color(acacia_entity entity, const acacia_color* color);
+acacia_status_code acacia_tilemap2d_get_tint_palette(acacia_entity entity, acacia_color* out_colors, int32_t capacity, int32_t* out_len);
+acacia_status_code acacia_tilemap2d_set_tint_palette(acacia_entity entity, const acacia_color* colors, int32_t len);
 acacia_status_code acacia_tilemap2d_cell_has_collision(acacia_entity entity, int32_t x, int32_t y, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap2d_tile_has_collision(acacia_entity entity, int32_t tile_id, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap2d_cell_has_navigation(acacia_entity entity, int32_t x, int32_t y, uint8_t* out_has_navigation);
@@ -5081,8 +5086,8 @@ uint64_t acacia_tilemap2d_tile_data_decode(const uint8_t* bytes_ptr, int32_t byt
 void acacia_tilemap2d_tile_data_dispose(uint64_t data);
 acacia_status_code acacia_tilemap2d_tile_data_encode(uint64_t data, uint8_t* out_buf, int32_t buf_len, int32_t* out_len);
 acacia_status_code acacia_tilemap2d_tile_data_get_cell_bounds(uint64_t data, int32_t* out_x, int32_t* out_y, int32_t* out_width, int32_t* out_height);
-acacia_status_code acacia_tilemap2d_tile_data_get_tile(uint64_t data, int32_t x, int32_t y, int32_t* out_tile, uint8_t* out_flips);
-acacia_status_code acacia_tilemap2d_tile_data_set_tile(uint64_t data, int32_t x, int32_t y, int32_t tile_id, uint8_t flips);
+acacia_status_code acacia_tilemap2d_tile_data_get_tile(uint64_t data, int32_t x, int32_t y, int32_t* out_tile, uint8_t* out_flips, uint8_t* out_tint);
+acacia_status_code acacia_tilemap2d_tile_data_set_tile(uint64_t data, int32_t x, int32_t y, int32_t tile_id, uint8_t flips, uint8_t tint);
 acacia_status_code acacia_tilemap2d_tile_data_resize_bounds(uint64_t data, int32_t x, int32_t y, int32_t width, int32_t height);
 acacia_status_code acacia_tilemap2d_tile_data_compress_bounds(uint64_t data);
 acacia_status_code acacia_tilemap3d_get_cell_bounds(acacia_entity entity, int32_t* out_bounds);

@@ -47,6 +47,28 @@ public class Tilemap2DApiTests
     }
 
     [Fact]
+    public void TintsAreAPaletteIndexPerCellAPaletteAndALayerColor()
+    {
+        Assert.Equal(new[] { typeof(Vector2Int) }, ParameterTypes(nameof(TilemapComponent.GetTint)));
+        Assert.Equal(typeof(byte), typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.GetTint))!.ReturnType);
+        Assert.Equal(new[] { typeof(Vector2Int), typeof(byte) }, ParameterTypes(nameof(TilemapComponent.SetTint)));
+
+        PropertyInfo color = typeof(TilemapComponent).GetProperty(nameof(TilemapComponent.Color))!;
+        Assert.Equal(typeof(Color), color.PropertyType);
+        Assert.True(color.CanWrite);
+        PropertyInfo palette = typeof(TilemapComponent).GetProperty(nameof(TilemapComponent.TintPalette))!;
+        Assert.Equal(typeof(Color[]), palette.PropertyType);
+        Assert.True(palette.CanWrite);
+    }
+
+    [Fact]
+    public void TintPaletteRejectsNullBeforeNativeCall()
+    {
+        TilemapComponent tilemap = Detached();
+        Assert.Throws<ArgumentNullException>(() => tilemap.TintPalette = null!);
+    }
+
+    [Fact]
     public void CellBoundsAreARectIntThatResizeBoundsSets()
     {
         PropertyInfo bounds = typeof(TilemapComponent).GetProperty(nameof(TilemapComponent.CellBounds))!;

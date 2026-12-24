@@ -80,6 +80,38 @@ public class TileData2DTests
     }
 
     [Fact]
+    public void EachTintCrossesTheNativeBoundaryAndTheBytes()
+    {
+        if (!Available())
+            return;
+        TileCell2D[] cells =
+        {
+            new TileCell2D(1) with
+            {
+                Tint = 1,
+            },
+            TileCell2D.Transformed(2, true, false, true) with
+            {
+                Tint = 128,
+            },
+            new TileCell2D(3) with
+            {
+                Tint = 255,
+            },
+        };
+        using var data = new TileData2D();
+        for (int x = 0; x < cells.Length; x++)
+            data.SetTile(new Vector2Int(x, 0), cells[x]);
+
+        using var decoded = TileData2D.FromBytes(data.ToBytes());
+        for (int x = 0; x < cells.Length; x++)
+        {
+            Assert.Equal(cells[x], data.GetTile(new Vector2Int(x, 0)));
+            Assert.Equal(cells[x], decoded.GetTile(new Vector2Int(x, 0)));
+        }
+    }
+
+    [Fact]
     public void ResizeAndCompressBoundsKeepTheTilesInside()
     {
         if (!Available())

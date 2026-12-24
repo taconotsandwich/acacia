@@ -1,9 +1,30 @@
 use std::io::Read as IoRead;
 
+use acacia_core::Color32;
 use base64::Engine as _;
 use serde_json::Value;
 
 use super::{Orientation, RenderOrder, TiledParseError};
+
+/// Parses a Tiled color: `#RRGGBB`, or `#AARRGGBB` with alpha first, the
+/// leading `#` optional.
+pub(super) fn parse_tiled_color(field: &str, value: &str) -> Result<Color32, TiledParseError> {
+    let digits = value.strip_prefix('#').unwrap_or(value);
+    let rgba = match digits.len() {
+        6 => Some(digits.to_string()),
+        8 => digits
+            .get(2..)
+            .zip(digits.get(..2))
+            .map(|(rgb, alpha)| format!("{rgb}{alpha}")),
+        _ => None,
+    };
+    rgba.as_deref()
+        .and_then(Color32::from_hex)
+        .ok_or_else(|| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        })
+}
 
 pub(super) fn required_v1_json_version(value: &Value) -> Result<String, TiledParseError> {
     let version = match value.get("version") {

@@ -32,7 +32,9 @@
 //                      with sprite).
 // Group 1 binding 0 = TilemapInfo uniform.
 // Group 1 binding 1 = resident cell grid (`array<vec2<u32>>`, one
-//                      `[tile_id, flags]` pair per cell of the bounds).
+//                      `[tile_id, flags]` pair per cell of the bounds;
+//                      flags bits 0-3 are the flips and occupied, bits
+//                      8-15 the tint index).
 // Group 1 binding 2 = per-tile UV lookup table (`array<vec4<f32>>`, length =
 //                      info.tile_uv_count, indexed by tile id, entries are
 //                      `[u_min, v_min, u_max, v_max]` in normalised atlas
@@ -41,6 +43,9 @@
 //                      info.tile_uv_count, indexed by tile id, entries are
 //                      `[anchor_off_x, anchor_off_y, world_w, world_h]` in
 //                      world units).
+// Group 1 binding 4 = tint table (`array<vec4<f32>, 256>`, indexed by a
+//                      cell's tint, entries are the linear palette color
+//                      times the linear layer color).
 // Group 2 binding 0 = atlas texture.
 // Group 2 binding 1 = atlas sampler.
 
@@ -66,6 +71,7 @@ const PROJECTION_ISOMETRIC: u32 = 1u;
 @group(1) @binding(1) var<storage, read> cells: array<vec2<u32>>;
 @group(1) @binding(2) var<storage, read> tile_uvs: array<vec4<f32>>;
 @group(1) @binding(3) var<storage, read> tile_geom: array<vec4<f32>>;
+@group(1) @binding(4) var<storage, read> tint_table: array<vec4<f32>, 256>;
 @group(2) @binding(0) var atlas_texture: texture_2d<f32>;
 @group(2) @binding(1) var atlas_sampler: sampler;
 
@@ -73,6 +79,7 @@ const CELL_FLIP_HORIZONTAL: u32 = 1u;
 const CELL_FLIP_VERTICAL: u32 = 2u;
 const CELL_FLIP_DIAGONAL: u32 = 4u;
 const CELL_OCCUPIED: u32 = 8u;
+const CELL_TINT_SHIFT: u32 = 8u;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -83,6 +90,8 @@ struct VertexOutput {
     // bleed under Nearest sampling on a gutter-less tilesheet).
     @location(2) uv_min: vec2<f32>,
     @location(3) uv_max: vec2<f32>,
+    // The cell's linear tint, constant over the quad.
+    @location(4) tint: vec4<f32>,
 };
 
 // `n * (n + 1) / 2`: cells on the first `n` diagonals of a range at least
@@ -169,6 +178,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
         out.is_empty = 1.0;
         out.uv_min = vec2<f32>(0.0, 0.0);
         out.uv_max = vec2<f32>(0.0, 0.0);
+        out.tint = vec4<f32>(0.0, 0.0, 0.0, 0.0);
         return out;
     }
 
@@ -237,6 +247,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     out.is_empty = 0.0;
     out.uv_min = uv_min;
     out.uv_max = uv_max;
+    out.tint = tint_table[(cell_flags >> CELL_TINT_SHIFT) & 0xFFu];
     return out;
 }
 
@@ -265,11 +276,15 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     // Atlas textures are uploaded as sRGB textures. Store-time sRGB conversion
     // happens automatically only on sRGB render targets; browser canvas targets
     // can be non-sRGB, so those pipelines encode explicitly here.
+    // The cell's tint multiplies the texel in linear light, as a sprite's
+    // tint does.
     let sampled = textureSample(atlas_texture, atlas_sampler, uv);
+    let rgb = sampled.rgb * in.tint.rgb;
+    let alpha = sampled.a * in.tint.a;
 #ifdef TARGET_NEEDS_SRGB_ENCODE
-    let encoded = linear_to_srgb(sampled.rgb);
+    let encoded = linear_to_srgb(rgb);
 #else
-    let encoded = sampled.rgb;
+    let encoded = rgb;
 #endif
     // The tilemap pipeline blends premultiplied (`One, OneMinusSrcAlpha`), but
     // the atlas is straight (non-premultiplied) alpha. Premultiply here so a
@@ -279,7 +294,7 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     // edges. Premultiplication also makes partially-transparent edges composite
     // with a correct `over` operator.
     var out: FragmentOutput;
-    out.color = vec4<f32>(encoded * sampled.a, sampled.a);
+    out.color = vec4<f32>(encoded * alpha, alpha);
 #ifdef LIT_TARGET
     // A tile is flat and faces the viewer, as a sprite without a normal map.
     out.normal = vec4<f32>(0.0, 0.0, 1.0, 1.0);

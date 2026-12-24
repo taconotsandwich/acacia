@@ -178,6 +178,108 @@ fn flip_bits_preserved_in_gid() {
     assert_eq!(layer.data[0], 0x8000_0001);
 }
 
+fn tmx_tile_layer_tint(tint: &str) -> Result<Option<acacia_core::Color32>, TiledParseError> {
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+ width="1" height="1" tilewidth="16" tileheight="16" infinite="0">
+<layer id="1" name="Tinted" width="1" height="1" {tint}>
+    <data encoding="csv">1</data>
+</layer>
+</map>"#
+    );
+    let map = from_tmx_str(&xml)?;
+    let Layer::Tile(ref layer) = map.layers[0] else {
+        panic!("expected tile layer");
+    };
+    Ok(layer.tint_color)
+}
+
+fn tmj_tile_layer_tint(tint: &str) -> Result<Option<acacia_core::Color32>, TiledParseError> {
+    let json = format!(
+        r#"{{
+    "version": "1.10", "orientation": "orthogonal", "renderorder": "right-down",
+    "width": 1, "height": 1, "tilewidth": 16, "tileheight": 16, "infinite": false,
+    "tilesets": [],
+    "layers": [{{
+        "type": "tilelayer", "id": 1, "name": "Tinted", "width": 1, "height": 1,
+        {tint}
+        "encoding": "csv", "data": [1]
+    }}]
+}}"#
+    );
+    let map = from_tmj_str(&json)?;
+    let Layer::Tile(ref layer) = map.layers[0] else {
+        panic!("expected tile layer");
+    };
+    Ok(layer.tint_color)
+}
+
+#[test]
+fn a_tile_layer_without_tintcolor_has_no_tint() {
+    assert_eq!(tmx_tile_layer_tint("").unwrap(), None);
+    assert_eq!(tmj_tile_layer_tint("").unwrap(), None);
+}
+
+#[test]
+fn tintcolor_reads_rrggbb_and_aarrggbb_with_alpha_first() {
+    use acacia_core::Color32;
+    let opaque = Color32::new(0x12, 0x34, 0xAB, 255);
+    let translucent = Color32::new(0x34, 0x56, 0x78, 0x80);
+    assert_eq!(tmx_tile_layer_tint(r##"tintcolor="#1234ab""##).unwrap(), Some(opaque));
+    assert_eq!(
+        tmx_tile_layer_tint(r##"tintcolor="#80345678""##).unwrap(),
+        Some(translucent)
+    );
+    assert_eq!(
+        tmx_tile_layer_tint(r#"tintcolor="80345678""#).unwrap(),
+        Some(translucent)
+    );
+    assert_eq!(
+        tmj_tile_layer_tint(r##""tintcolor": "#1234AB","##).unwrap(),
+        Some(opaque)
+    );
+    assert_eq!(
+        tmj_tile_layer_tint(r##""tintcolor": "#80345678","##).unwrap(),
+        Some(translucent)
+    );
+}
+
+#[test]
+fn a_tintcolor_that_is_not_a_tiled_color_is_rejected() {
+    // Eight bytes whose alpha digits would split the two-byte `é`.
+    let split_char = "#a\u{e9}bcdef";
+    for value in [
+        "#fff",
+        "#ffff",
+        "#12345",
+        "#1234567",
+        "#123456789",
+        "#12345g",
+        split_char,
+        "red",
+    ] {
+        assert!(
+            matches!(
+                tmx_tile_layer_tint(&format!(r#"tintcolor="{value}""#)),
+                Err(TiledParseError::InvalidValue { ref field, .. }) if field == "layer.tintcolor"
+            ),
+            "{value}"
+        );
+        assert!(
+            matches!(
+                tmj_tile_layer_tint(&format!(r#""tintcolor": "{value}","#)),
+                Err(TiledParseError::InvalidValue { ref field, .. }) if field == "layer.tintcolor"
+            ),
+            "{value}"
+        );
+    }
+    assert!(matches!(
+        tmj_tile_layer_tint(r#""tintcolor": 16777215,"#),
+        Err(TiledParseError::InvalidValue { field, .. }) if field == "layer.tintcolor"
+    ));
+}
+
 #[test]
 fn tmx_layer_without_id_is_rejected() {
     let xml = r#"<?xml version="1.0" encoding="UTF-8"?>

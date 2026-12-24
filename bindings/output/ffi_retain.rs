@@ -3575,13 +3575,23 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_get_cell_bounds();
         #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap2d_get_color();
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_get_projection();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_get_tile();
         #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap2d_get_tint_palette();
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_resize_bounds();
         #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap2d_set_color();
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_set_tile();
+        #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap2d_set_tint();
+        #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap2d_set_tint_palette();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_tile_data_compress_bounds();
         #[cfg(feature = "acacia-tilemap")]
@@ -7865,13 +7875,23 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_get_cell_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap2d_get_color as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_get_projection as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_get_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap2d_get_tint_palette as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_resize_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap2d_set_color as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_set_tile as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap2d_set_tint as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap2d_set_tint_palette as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_tile_data_compress_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]

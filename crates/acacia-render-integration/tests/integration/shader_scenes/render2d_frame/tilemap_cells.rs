@@ -453,3 +453,113 @@ fn animated_cells_draw_their_frame_at_each_clock_time() {
         });
     }
 }
+
+/// The tile every cell of the tint scene holds.
+const TINTED_TILE: u32 = 47;
+
+/// The linear, premultiplied colour the tile draws when tinted by `tint`, a
+/// linear colour: the texel times the tint in linear light.
+fn tinted_source(tint: glam::Vec4) -> glam::Vec4 {
+    let [r, g, b, a] = block_colour(TINTED_TILE);
+    let texel = acacia_core::Color32::new(r, g, b, a).to_color().to_linear() * tint;
+    (texel.truncate() * texel.w).extend(texel.w)
+}
+
+/// The colour a pixel shows once `sources`, linear premultiplied colours,
+/// draw in order over the clear colour with the tilemap's premultiplied
+/// `One, OneMinusSrcAlpha` blend, which an sRGB target applies in linear
+/// light.
+fn composited(sources: impl IntoIterator<Item = glam::Vec4>) -> [u8; 4] {
+    let clear = glam::Vec4::new(0.0, 0.0, 0.0, 1.0);
+    let linear = sources
+        .into_iter()
+        .fold(clear, |below, source| source + below * (1.0 - source.w));
+    let shown = acacia_core::Color::from_linear(linear).to_color32();
+    [shown.r, shown.g, shown.b, shown.a]
+}
+
+#[test]
+fn tinted_cells_multiply_the_texel_by_their_palette_color_and_the_layer_color() {
+    use acacia_core::Color;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let bounds = RectInt::new(IVec2::ZERO, IVec2::splat(10));
+    let mut scene = Scene::new(&gpu, ORTHOGONAL, bounds);
+    // Index 3 lies past the palette's end, so it draws the layer colour alone.
+    let palette = [
+        Color::WHITE,
+        Color::new(1.0, 0.25, 0.25, 1.0),
+        Color::new(0.5, 1.0, 1.0, 0.5),
+    ];
+    let layer = Color::new(0.75, 1.0, 0.5, 1.0);
+    let tint_of = |cell: IVec2| ((cell.x + 2 * cell.y) % 4) as u8;
+    {
+        let tilemap = scene.app.world.get_component_mut::<Tilemap2D>(scene.tilemap).unwrap();
+        tilemap.set_tint_palette(&palette).unwrap();
+        tilemap.set_color(layer).unwrap();
+        for y in 0..10 {
+            for x in 0..10 {
+                let cell = IVec2::new(x, y);
+                tilemap
+                    .set_tile(cell, TileCell2D::new(TINTED_TILE).with_tint(tint_of(cell)))
+                    .unwrap();
+            }
+        }
+    }
+    let sources: Vec<glam::Vec4> = (0..4)
+        .map(|index| {
+            let tint = palette.get(index).map_or(glam::Vec4::ONE, |colour| colour.to_linear());
+            tinted_source(tint * layer.to_linear())
+        })
+        .collect();
+
+    let camera = Vec2::splat(20.0);
+    let pixels = scene.render(camera);
+    let frame = scene.app.world.resource::<TilemapPreparedFrame>();
+    let origin: Vec2 = frame.tilemaps[0].info.origin.into();
+    let cell_size = ORTHOGONAL.cell.as_vec2();
+    let mut tints_seen = [false; 4];
+    let mut mismatches = Vec::new();
+    for py in 0..SIZE {
+        for px in 0..SIZE {
+            let point = camera + Vec2::new(px as f32 + 0.5 - (SIZE / 2) as f32, (SIZE / 2) as f32 - py as f32 - 0.5);
+            // Orthogonal cells draw row-major, each over the ones before it,
+            // so a translucent tint shows the cells beneath it.
+            let covering: Vec<IVec2> = (0..10)
+                .flat_map(|y| (0..10).map(move |x| IVec2::new(x, y)))
+                .filter(|cell| {
+                    let centre = origin + (cell.as_vec2() + 0.5) * cell_size;
+                    (centre - QUAD * 0.5).cmple(point).all() && point.cmplt(centre + QUAD * 0.5).all()
+                })
+                .collect();
+            if let Some(&top) = covering.last() {
+                tints_seen[tint_of(top) as usize] = true;
+            }
+            let expected = composited(covering.iter().map(|&cell| sources[tint_of(cell) as usize]));
+            let start = ((py * SIZE + px) * 4) as usize;
+            let actual = &pixels[start..start + 4];
+            if actual
+                .iter()
+                .zip(expected)
+                .any(|(&a, b)| a.abs_diff(b) > CHANNEL_TOLERANCE)
+            {
+                mismatches.push((px, py, expected, [actual[0], actual[1], actual[2], actual[3]]));
+            }
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} pixels differ from their cell's tint, first {:?}",
+        mismatches.len(),
+        SIZE * SIZE,
+        &mismatches[..mismatches.len().min(8)]
+    );
+    assert_eq!(tints_seen, [true; 4], "the view shows every tint");
+    let alone: Vec<[u8; 4]> = sources.iter().map(|&source| composited([source])).collect();
+    assert!(
+        alone.windows(2).all(|pair| pair[0] != pair[1]),
+        "every tint draws its own colour: {alone:?}"
+    );
+}

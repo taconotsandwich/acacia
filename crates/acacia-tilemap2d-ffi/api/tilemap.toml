@@ -1,8 +1,8 @@
 # Tilemap2D component FFI: cell reads/writes, cell bounds, collision queries,
-# tile-property lookups, and grid<->world coordinate conversion, plus the
+# tile-property lookups, grid<->world coordinate conversion and tinting, plus the
 # TileData2D codec over generational u64 handles. All tile ids cross the boundary as i32
 # with -1 meaning "empty cell"; a cell's flips cross beside the id as u8 flip bits
-# (1 horizontal, 2 vertical, 4 diagonal).
+# (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index as a u8.
 
 [[functions]]
 name = "acacia_tilemap2d_get_cell_bounds"
@@ -54,8 +54,9 @@ params = [
     { name = "y", type = "i32" },
     { name = "out_tile", type = "*mut i32" },
     { name = "out_flips", type = "*mut u8" },
+    { name = "out_tint", type = "*mut u8" },
 ]
-doc = "Read the cell value: the tile id (-1 = empty, as every cell outside the bounds is) and its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). During deferred dispatch the calling script's own pending writes are visible."
+doc = "Read the cell value: the tile id (-1 = empty, as every cell outside the bounds is), its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell). During deferred dispatch the calling script's own pending writes are visible."
 
 [[functions]]
 name = "acacia_tilemap2d_set_tile"
@@ -66,8 +67,59 @@ params = [
     { name = "y", type = "i32" },
     { name = "tile_id", type = "i32" },
     { name = "flips", type = "u8" },
+    { name = "tint", type = "u8" },
 ]
-doc = "Write the tile id at a cell (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids, other flip bits, flips on a clear or a cell too far out to grow to fail with InvalidArgument."
+doc = "Write the tile id at a cell (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids, other flip bits, flips or a tint on a clear or a cell too far out to grow to fail with InvalidArgument."
+
+[[functions]]
+name = "acacia_tilemap2d_set_tint"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "tint", type = "u8" },
+]
+doc = "Draw the tile at a cell with tint palette index tint; an empty cell, as every cell outside the bounds is, is left unchanged. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_get_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_color", type = "*mut Color" },
+]
+doc = "Read the layer's sRGB color, which every tile's color multiplies by. During deferred dispatch the calling script's own pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap2d_set_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "color", type = "*const Color" },
+]
+doc = "Set the layer's sRGB color; each channel must be finite in 0..1. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_get_tint_palette"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_colors", type = "*mut Color" },
+    { name = "capacity", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+]
+doc = "Read the tint palette, index 0 first. out_len always receives its length (at most 256); the colors are copied into out_colors only when capacity holds them all. During deferred dispatch the calling script's own pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap2d_set_tint_palette"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "colors", type = "*const Color" },
+    { name = "len", type = "i32" },
+]
+doc = "Replace the tint palette with len sRGB colors. More than 256 colors, a first color other than white, or a channel outside 0..1 fail with InvalidArgument. Defers during script dispatch."
 
 [[functions]]
 name = "acacia_tilemap2d_cell_has_collision"
@@ -242,8 +294,9 @@ params = [
     { name = "y", type = "i32" },
     { name = "out_tile", type = "*mut i32" },
     { name = "out_flips", type = "*mut u8" },
+    { name = "out_tint", type = "*mut u8" },
 ]
-doc = "Read the cell value at a cell of a TileData2D handle: the tile id (-1 = empty, which every cell outside the bounds is) and its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell)."
+doc = "Read the cell value at a cell of a TileData2D handle: the tile id (-1 = empty, which every cell outside the bounds is), its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell)."
 
 [[functions]]
 name = "acacia_tilemap2d_tile_data_set_tile"
@@ -254,8 +307,9 @@ params = [
     { name = "y", type = "i32" },
     { name = "tile_id", type = "i32" },
     { name = "flips", type = "u8" },
+    { name = "tint", type = "u8" },
 ]
-doc = "Write the tile id at a cell of a TileData2D handle (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal; 0 for an empty cell). A tile outside the bounds grows them; the id is not checked against a tileset. Other flip bits or flips on a clear fail with InvalidArgument."
+doc = "Write the tile id at a cell of a TileData2D handle (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell). A tile outside the bounds grows them; the id is not checked against a tileset. Other flip bits, or flips or a tint on a clear, fail with InvalidArgument."
 
 [[functions]]
 name = "acacia_tilemap2d_tile_data_resize_bounds"

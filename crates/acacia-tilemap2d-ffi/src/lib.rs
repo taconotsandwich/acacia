@@ -6,8 +6,9 @@
 //! [`Tileset2D`](acacia_tilemap::Tileset2D), and convert between world space and grid
 //! cells through the same projection math the renderer and the collider
 //! generator use. Tile ids cross the boundary as `i32` with `-1`
-//! meaning "empty cell", and a cell's flips as a `u8` of flip bits. The
-//! managed `TileData2D` codec decodes, edits and
+//! meaning "empty cell", a cell's flips as a `u8` of flip bits and its tint
+//! palette index as a `u8`; the tint palette and layer color cross as sRGB
+//! `Color`s. The managed `TileData2D` codec decodes, edits and
 //! encodes `TileData2D` asset bytes through generational `u64` handles.
 //!
 //! This crate owns the tilemap domain's `#[unsafe(no_mangle)] extern "C"` exports. The
@@ -45,6 +46,12 @@ pub use properties::{
 mod coordinates;
 pub use coordinates::{acacia_tilemap2d_tile_to_world, acacia_tilemap2d_world_to_tile};
 
+mod tint;
+pub use tint::{
+    acacia_tilemap2d_get_color, acacia_tilemap2d_get_tint_palette, acacia_tilemap2d_set_color,
+    acacia_tilemap2d_set_tint, acacia_tilemap2d_set_tint_palette,
+};
+
 pub fn register() {
     struct Package;
     acacia_scripting_core::requested_assets::register::<Package>(&[
@@ -62,10 +69,15 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap2d_cell_has_navigation,
         acacia_tilemap2d_compress_bounds,
         acacia_tilemap2d_get_cell_bounds,
+        acacia_tilemap2d_get_color,
         acacia_tilemap2d_get_projection,
         acacia_tilemap2d_get_tile,
+        acacia_tilemap2d_get_tint_palette,
         acacia_tilemap2d_resize_bounds,
+        acacia_tilemap2d_set_color,
         acacia_tilemap2d_set_tile,
+        acacia_tilemap2d_set_tint,
+        acacia_tilemap2d_set_tint_palette,
         acacia_tilemap2d_tile_data_compress_bounds,
         acacia_tilemap2d_tile_data_decode,
         acacia_tilemap2d_tile_data_dispose,
