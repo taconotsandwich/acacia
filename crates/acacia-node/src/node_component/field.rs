@@ -9,7 +9,7 @@
 
 use acacia_api_desc::{FieldType, RoleScope};
 use acacia_binary::Value;
-use acacia_core::{Asset, AssetId, AssetRef, ClockId};
+use acacia_core::{Asset, AssetId, AssetRef, ClockId, Color};
 use acacia_loader::Handle;
 
 use crate::error::NodeError;
@@ -264,6 +264,42 @@ impl DescriptorField for [f32; 2] {
             f32::decode_field(component, field, &items[0])?,
             f32::decode_field(component, field, &items[1])?,
         ])
+    }
+}
+
+/// An sRGBA color is a `[r, g, b, a]` array on the wire, and an absent one
+/// is opaque white, the color that leaves what it tints unchanged.
+impl DescriptorField for Color {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::Color
+    }
+
+    fn descriptor_default() -> Self {
+        Color::WHITE
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::Array(alloc::vec![
+            self.r.encode_field(),
+            self.g.encode_field(),
+            self.b.encode_field(),
+            self.a.encode_field(),
+        ])
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(items) = value.as_array() else {
+            return Err(field_error(component, field, "must be a 4-element color array"));
+        };
+        let [r, g, b, a] = items.as_slice() else {
+            return Err(field_error(component, field, "must have 4 RGBA elements"));
+        };
+        Ok(Color::new(
+            f32::decode_field(component, field, r)?,
+            f32::decode_field(component, field, g)?,
+            f32::decode_field(component, field, b)?,
+            f32::decode_field(component, field, a)?,
+        ))
     }
 }
 

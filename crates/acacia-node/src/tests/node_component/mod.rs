@@ -441,6 +441,65 @@ fn vec2_array_fields_map_to_vec2_and_accept_numeric_pairs() {
 }
 
 #[test]
+fn color_fields_are_rgba_arrays_that_default_to_white() {
+    use acacia_binary::Value;
+    use acacia_core::Color;
+
+    assert_eq!(
+        <Color as DescriptorField>::descriptor_field_type(),
+        desc::FieldType::Color
+    );
+    assert_eq!(<Color as DescriptorField>::descriptor_default(), Color::WHITE);
+
+    let color = Color::new(0.25, 0.5, 0.75, 1.0);
+    assert_eq!(
+        color.encode_field(),
+        Value::Array(vec![
+            Value::Float(0.25),
+            Value::Float(0.5),
+            Value::Float(0.75),
+            Value::Float(1.0)
+        ])
+    );
+    assert_eq!(
+        Color::decode_field("Text", "Color", &color.encode_field()).unwrap(),
+        color
+    );
+    let from_ints = Value::Array(vec![
+        Value::Integer(1),
+        Value::Integer(0),
+        Value::Float(0.5),
+        Value::Integer(1),
+    ]);
+    assert_eq!(
+        Color::decode_field("Text", "Color", &from_ints).unwrap(),
+        Color::new(1.0, 0.0, 0.5, 1.0)
+    );
+
+    let message = |value: &Value| match Color::decode_field("Text", "Color", value) {
+        Err(NodeError::ComponentDeserialize { message, .. }) => message,
+        other => panic!("{value:?} decoded to {other:?}"),
+    };
+    assert_eq!(
+        message(&Value::Float(1.0)),
+        "field 'Color' must be a 4-element color array"
+    );
+    assert_eq!(
+        message(&Value::Array(vec![Value::Float(1.0); 3])),
+        "field 'Color' must have 4 RGBA elements"
+    );
+    assert_eq!(
+        message(&Value::Array(vec![Value::Float(1.0); 5])),
+        "field 'Color' must have 4 RGBA elements"
+    );
+    for bad in 0..4 {
+        let mut items = vec![Value::Float(1.0); 4];
+        items[bad] = Value::String("red".into());
+        assert_eq!(message(&Value::Array(items)), "field 'Color' must be a float");
+    }
+}
+
+#[test]
 fn registration_report_includes_default_and_absent_sections() {
     let clip = AssetId::new();
     let (world, entity) = world_with_sample(clip);
