@@ -80,14 +80,12 @@ Package: `acacia-animation3d`. Zone: runtime.
 3. A montage never replaces a slot's playback by accident: every play names
    a `SlotReplacement` or takes the montage's authored one, and a slot
    keeps at most `MAX_OUTGOING_MONTAGES_PER_SLOT` fading montages.
-4. A graph reload keeps what plays where it can: `transfer_state` matches
-   nodes by debug metadata, not state offsets; a playback whose channel
-   the reloaded graph lacks is lost.
+4. A graph reload keeps what plays where it can: `transfer_state` matches nodes by debug metadata, not state offsets; a
+   playback whose channel the reloaded graph lacks is lost.
 5. Skeleton bones are parent-before-child (`Skeleton::validate`); skinning
    and IK rely on it. Bone LOD compacts the evaluated skeleton, but
    authored bone indices and masks address the full one.
-6. `TransformAnimationTarget3D` binds to the nearest ancestor controller,
-   so each instance of a model drives its own.
+6. `TransformAnimationTarget3D` binds to the nearest ancestor controller, so each instance of a model drives its own.
 7. `AnimationGraphLoader` refuses a `FootPlacement` node unless the crate
    is built with `physics`.
 8. Checkpoints are canonical (`state_codec`), and restoring against
@@ -107,6 +105,7 @@ Package: `acacia-animation3d`. Zone: runtime.
     a loader handle's id, never its payload, and borrows the asset through the host's asset table. `set_graph_instance`
     binds the graph with `acacia_script_host::engine::store_loader_handle`, so the host makes and drops the handle;
     a checkpoint handle reaches its entries, which hold loader handles, only through the store's host vtable.
+    `Animator3D` implements `CallAccess` with what the calls reach, which `call_read` or `call_write` grants a script.
 
 ## Dependencies
 
@@ -136,7 +135,8 @@ Package: `acacia-animation3d`. Zone: runtime.
   spaces; `systems::timing_tests` and `systems::lod_tests` need `runtime`. `tests/fixtures/` holds golden descriptor
   encodings; `benches/` holds its criterion benches.
 - `components::script_world` tests run a `ScriptCtx` in a `ScriptHarness` whose asset seam reaches the test binary's
-  own asset table; the self dev-dependency turns `native-scripts` on in every test build.
+  own asset table, and from declared scripts written with `#[script]` of the `acacia-script-rs` dev-dependency; the
+  self dev-dependency turns `native-scripts` on in every test build.
 - Steps: `breadth.acacia-animation3d` (`authoring`), `formal.reachability.benchmark-workloads`,
   `gpu.animation-morph-target` (`acacia-rendering3d-shader-aot` `mesh_deform`), and exact-name steps in
   `.config/just/verify/animation.just` (`animation.playback.*`, `scheduling.*`, `identity.*`, `preview.*`) and

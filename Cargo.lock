@@ -189,6 +189,7 @@ dependencies = [
  "acacia-reflect",
  "acacia-render3d",
  "acacia-script-host",
+ "acacia-script-rs",
  "acacia-value",
  "criterion",
  "glam 0.34.2",
