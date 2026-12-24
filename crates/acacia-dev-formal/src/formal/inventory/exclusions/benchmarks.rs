@@ -377,6 +377,18 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-render-integration",
+        target: "game_frame",
+        target_kind: "example",
+        target_class: "example",
+        rationale: concat!(
+            "acacia-render-integration example `game_frame` is excluded from libtest correctness evidence ",
+            "because the benchmark registry owns its whole-frame CPU and GPU time measurements; Cargo test ",
+            "does not execute this example main and its measurement output has no qualifying libtest ",
+            "identity ledger.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
         target: "render_pass_costs",
         target_kind: "bench",
         target_class: "benchmark",
