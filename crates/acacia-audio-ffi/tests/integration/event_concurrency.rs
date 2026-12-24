@@ -103,11 +103,11 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
             assert_eq!(evt.source_id, u64::MAX);
             assert_eq!(evt.u32_0, 48_000);
             let mut r = ArenaReader::new(payload);
-            assert_eq!(r.read_u8(), Some(ConcurrencyDecisionKind::Rejected as u8));
+            assert_eq!(r.read_u8(), Some(AudioConcurrencyDecisionKind::Rejected as u8));
             assert_eq!(r.read_u8(), Some(1)); // Voice
             assert_eq!(r.read_u8(), Some(255)); // None
-            assert_eq!(r.read_u8(), Some(ConcurrencyScope::Group as u8));
-            assert_eq!(r.read_u8(), Some(ConcurrencyReason::CountLimit as u8));
+            assert_eq!(r.read_u8(), Some(AudioConcurrencyScope::Group as u8));
+            assert_eq!(r.read_u8(), Some(AudioConcurrencyReason::CountLimit as u8));
             assert_eq!(r.read_u8(), Some(0)); // PreventNew
             assert_eq!(r.read_str(), Some("對話"));
 

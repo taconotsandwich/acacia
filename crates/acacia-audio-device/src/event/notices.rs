@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AudioNotice {
-    ConcurrencyDecision(crate::ConcurrencyDecision),
+    ConcurrencyDecision(crate::AudioConcurrencyDecision),
     Marker {
         event: AudioEventId,
         marker: u32,
@@ -109,7 +109,7 @@ impl Notices {
         self.push_entry(notice, None);
     }
 
-    pub(super) fn push_concurrency(&mut self, decision: crate::ConcurrencyDecision, name: &str) {
+    pub(super) fn push_concurrency(&mut self, decision: crate::AudioConcurrencyDecision, name: &str) {
         debug_assert!(decision.name.is_empty());
         self.push_entry(AudioNotice::ConcurrencyDecision(decision), Some(name));
     }
@@ -318,12 +318,12 @@ pub fn publish_notice_to_engine_queue(
             .is_some(),
         AudioNotice::ConcurrencyDecision(decision) => {
             let (playback_kind, playback_id) = match decision.playback {
-                crate::ConcurrencyPlayback::Event(id) => (0u8, id.0),
-                crate::ConcurrencyPlayback::Voice(id) => (1u8, id.0),
+                crate::AudioConcurrencyPlayback::Event(id) => (0u8, id.0),
+                crate::AudioConcurrencyPlayback::Voice(id) => (1u8, id.0),
             };
             let (replacement_kind, replacement_id) = match decision.replacement {
-                Some(crate::ConcurrencyPlayback::Event(id)) => (0u8, id.0),
-                Some(crate::ConcurrencyPlayback::Voice(id)) => (1u8, id.0),
+                Some(crate::AudioConcurrencyPlayback::Event(id)) => (0u8, id.0),
+                Some(crate::AudioConcurrencyPlayback::Voice(id)) => (1u8, id.0),
                 None => (255u8, 0),
             };
             let draft = EventDraft {

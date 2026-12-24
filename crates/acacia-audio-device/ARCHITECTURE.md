@@ -44,7 +44,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `state::output`, `state::session` | Device and mode switching, `render`; `haptics`, `objects`, `soundfield`, `secondary`; the platform session |
 | `state::stream`, `state::pcm`, `state::delivery`, `state::command_sink` | Streamed and live voices, `MonitorHost`; PCM taps and recordings; deliveries; `ScheduleHost`, `MidiHost` |
 | `state::internal` | `AudioStateInternal`: what `acacia-audio-event` and `acacia-audio-ffi` call |
-| `event` | `concurrency` (`Concurrency`, `ConcurrencyDecision`), `ducking`, `notices` (`AudioNotice`, `Notices`) |
+| `event` | `concurrency` (`Concurrency`, `AudioConcurrencyDecision`), `ducking`, `notices` (`AudioNotice`, `Notices`) |
 | `command_capture` | `AudioCommandCapture`, `AudioCommandReplay`, the `Recorded*` aliases |
 | `mixer`, `plugin::mixer_settings` | Per-frame mixer systems; applying mixer settings and concurrency groups from config |
 | `processor`, `source_graph`, `pcm` | `AudioProcessorRegistry`; `SourceGraphLoader`, `AudioPlayable`; PCM tests |

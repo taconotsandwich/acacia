@@ -6,8 +6,8 @@ use acacia_audio_clock::BeatNotice;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
+use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_loader::Handle;
@@ -158,8 +158,8 @@ impl AudioEvents {
     pub(super) fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         {
             let mut concurrency = self.concurrency.lock();
-            concurrency.members.remove(&ConcurrencyPlayback::Event(id));
-            concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(id));
+            concurrency.members.remove(&AudioConcurrencyPlayback::Event(id));
+            concurrency.forced_stops.remove(&AudioConcurrencyPlayback::Event(id));
         }
         instance.state = EventState::Stopped;
         if let Some(observation) = instance

@@ -3,15 +3,15 @@ use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, AudioMemory};
 
-fn decision() -> crate::ConcurrencyDecision {
-    crate::ConcurrencyDecision {
-        kind: crate::ConcurrencyDecisionKind::Rejected,
-        playback: crate::ConcurrencyPlayback::Voice(acacia_audio_core::AudioVoiceId(1)),
+fn decision() -> crate::AudioConcurrencyDecision {
+    crate::AudioConcurrencyDecision {
+        kind: crate::AudioConcurrencyDecisionKind::Rejected,
+        playback: crate::AudioConcurrencyPlayback::Voice(acacia_audio_core::AudioVoiceId(1)),
         replacement: None,
         owner: 0,
-        scope: crate::ConcurrencyScope::Group,
+        scope: crate::AudioConcurrencyScope::Group,
         name: String::new(),
-        reason: crate::ConcurrencyReason::CountLimit,
+        reason: crate::AudioConcurrencyReason::CountLimit,
         rule: None,
         dsp_sample: 0,
         sample_rate: 48_000,

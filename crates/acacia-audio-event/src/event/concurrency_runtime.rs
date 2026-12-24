@@ -3,7 +3,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::{
-    ConcurrencyPlayback, ConcurrencyReason, ConcurrencyScope,
+    AudioConcurrencyPlayback, AudioConcurrencyReason, AudioConcurrencyScope,
     event::concurrency::{DecisionCause, Member, MemberSource, PlanError, Rejection, Victims},
 };
 use acacia_audio_event_model::StealingMode;
@@ -31,12 +31,12 @@ impl AudioEvents {
         let listeners = concurrency.listeners;
         concurrency.prune_finished();
         for (id, instance) in self.instances.iter_mut() {
-            if let Some(fade) = concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(*id)) {
+            if let Some(fade) = concurrency.forced_stops.remove(&AudioConcurrencyPlayback::Event(*id)) {
                 mark_stopping(instance, fade);
             }
         }
         concurrency.members.retain(|id, _| {
-            let ConcurrencyPlayback::Event(id) = id else {
+            let AudioConcurrencyPlayback::Event(id) = id else {
                 return true;
             };
             self.instances
@@ -44,7 +44,7 @@ impl AudioEvents {
                 .is_none_or(|instance| matches!(instance.state, EventState::Playing | EventState::Sustaining))
         });
         for (id, instance) in self.instances.iter() {
-            if let Some(current) = concurrency.members.get_mut(&ConcurrencyPlayback::Event(*id)) {
+            if let Some(current) = concurrency.members.get_mut(&AudioConcurrencyPlayback::Event(*id)) {
                 let order = current.order;
                 *current = member(instance, &listeners);
                 current.order = order;
@@ -67,15 +67,15 @@ impl AudioEvents {
                 StealingMode::None => {
                     let rejection = Rejection {
                         cause: DecisionCause {
-                            scope: ConcurrencyScope::Event,
+                            scope: AudioConcurrencyScope::Event,
                             name: incoming.definition.name.as_str(),
-                            reason: ConcurrencyReason::EventLimit,
+                            reason: AudioConcurrencyReason::EventLimit,
                             rule: None,
                         },
                         message: "event instance limit reached",
                     };
                     return Err(concurrency.reject(
-                        ConcurrencyPlayback::Event(id),
+                        AudioConcurrencyPlayback::Event(id),
                         incoming.concurrency_owner,
                         rejection,
                     ));
@@ -91,9 +91,9 @@ impl AudioEvents {
                 *victim.0,
                 incoming.definition.fade_out,
                 Some(DecisionCause {
-                    scope: ConcurrencyScope::Event,
+                    scope: AudioConcurrencyScope::Event,
                     name: incoming.definition.name.as_str(),
-                    reason: ConcurrencyReason::EventLimit,
+                    reason: AudioConcurrencyReason::EventLimit,
                     rule: Some(if incoming.definition.stealing == StealingMode::Oldest {
                         acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopOldest
                     } else {
@@ -109,14 +109,14 @@ impl AudioEvents {
             Ok(victims) => victims,
             Err(PlanError::Admission(error)) => return Err(error),
             Err(PlanError::Rejected(rejection)) => {
-                return Err(concurrency.reject(ConcurrencyPlayback::Event(id), incoming.owner, rejection));
+                return Err(concurrency.reject(AudioConcurrencyPlayback::Event(id), incoming.owner, rejection));
             }
         };
-        let undo = concurrency.admit(ConcurrencyPlayback::Event(id), incoming, &victims, now, rate)?;
+        let undo = concurrency.admit(AudioConcurrencyPlayback::Event(id), incoming, &victims, now, rate)?;
         concurrency.commit(undo, &victims);
         for (id, stop) in victims.iter() {
             let fade = stop.fade;
-            if let ConcurrencyPlayback::Event(event) = id
+            if let AudioConcurrencyPlayback::Event(event) = id
                 && let Some(victim) = self.instances.get_mut(event)
             {
                 mark_stopping(victim, fade);
@@ -130,12 +130,12 @@ impl AudioEvents {
     pub(super) fn update_concurrency_member(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         let mut concurrency = self.concurrency.lock();
         let listeners = concurrency.listeners;
-        if let Some(fade) = concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(id)) {
+        if let Some(fade) = concurrency.forced_stops.remove(&AudioConcurrencyPlayback::Event(id)) {
             mark_stopping(instance, fade);
         }
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
-            concurrency.members.remove(&ConcurrencyPlayback::Event(id));
-        } else if let Some(current) = concurrency.members.get_mut(&ConcurrencyPlayback::Event(id)) {
+            concurrency.members.remove(&AudioConcurrencyPlayback::Event(id));
+        } else if let Some(current) = concurrency.members.get_mut(&AudioConcurrencyPlayback::Event(id)) {
             let order = current.order;
             *current = member(instance, &listeners);
             current.order = order;
@@ -175,8 +175,8 @@ impl Drop for AudioEvents {
     fn drop(&mut self) {
         let mut concurrency = self.concurrency.lock();
         for id in self.instances.keys() {
-            concurrency.members.remove(&ConcurrencyPlayback::Event(*id));
-            concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(*id));
+            concurrency.members.remove(&AudioConcurrencyPlayback::Event(*id));
+            concurrency.forced_stops.remove(&AudioConcurrencyPlayback::Event(*id));
         }
     }
 }

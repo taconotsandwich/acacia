@@ -1,5 +1,5 @@
 use super::{AudioEvents, EventInstance};
-use acacia_audio_device::ConcurrencyPlayback;
+use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_mixer::event::ducking::DuckEnvelope;
 
 impl EventInstance {
@@ -14,7 +14,7 @@ impl AudioEvents {
         let mut concurrency = self.concurrency.lock();
         let gains = concurrency.ducking_gains();
         for (id, groups) in gains {
-            let ConcurrencyPlayback::Event(id) = id else {
+            let AudioConcurrencyPlayback::Event(id) = id else {
                 continue;
             };
             let Some(instance) = self.instances.get_mut(&id) else {
