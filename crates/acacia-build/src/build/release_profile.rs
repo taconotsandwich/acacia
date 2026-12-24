@@ -185,7 +185,7 @@ where
     F: FnOnce(Option<&str>) -> Result<bool, BuildError>,
 {
     if audio_web_worklet && (!release.build_std || release.toolchain.is_none()) {
-        return Err(web_worklet_build_config_error(None));
+        return Err(web_worklet_toolchain_error(release, None));
     }
     if release.optimize_for_size && !release.build_std {
         return Err(crate::error::HostBuildError::OptimizeForSizeRequiresBuildStd.into());
@@ -197,15 +197,16 @@ where
     match probe(release.toolchain.as_deref()) {
         Err(error @ BuildError::Process(_)) => Err(error),
         Ok(true) => Ok(()),
-        Ok(false) if audio_web_worklet => Err(web_worklet_build_config_error(None)),
-        Err(error) if audio_web_worklet => Err(web_worklet_build_config_error(Some(error))),
+        Ok(false) if audio_web_worklet => Err(web_worklet_toolchain_error(release, None)),
+        Err(error) if audio_web_worklet => Err(web_worklet_toolchain_error(release, Some(error))),
         Ok(false) => Err(build_std_toolchain_error(release, None)),
         Err(error) => Err(build_std_toolchain_error(release, Some(error))),
     }
 }
 
-fn web_worklet_build_config_error(probe_error: Option<BuildError>) -> BuildError {
+fn web_worklet_toolchain_error(release: &BuildReleaseSection, probe_error: Option<BuildError>) -> BuildError {
     crate::error::HostBuildError::WebWorkletNightlyRequired {
+        toolchain: release.toolchain.clone(),
         probe_error: probe_error.map(Box::new),
     }
     .into()
