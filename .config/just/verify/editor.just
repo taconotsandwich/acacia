@@ -85,6 +85,12 @@ editor-project-tests-enter-hooks:
 editor-project-tests-logs:
     cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib tests::logs
 
+# native plugin loading, replay and script manifests with built fixture plugins
+[private, group("test-framework")]
+[metadata("id=editor.project-tests-native-plugins", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+editor-project-tests-native-plugins:
+    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib tests::native_plugins
+
 # project test authoring sessions and production routes
 [private, group("test-framework")]
 [metadata("id=editor.project-tests-authoring", "timeout=1800", "host=dev-only-host", "kind=libtest")]
