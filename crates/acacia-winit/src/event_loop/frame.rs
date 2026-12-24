@@ -13,7 +13,9 @@ use acacia_window::{
     CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands,
     WindowId as AcaciaWindowId, WindowState, Windows,
 };
+use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
+use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{CursorIcon, Fullscreen};
 
@@ -219,13 +221,24 @@ impl AcaciaApp {
                     let width = width.max(1);
                     let height = height.max(1);
                     if let Some(window) = self.windows.get(&id) {
-                        let _ = window.request_inner_size(PhysicalSize::new(width, height));
+                        // The state takes the size the platform gives the
+                        // window, which may not be the one asked for, when
+                        // the resize is reported. A platform that answers at
+                        // once reports none, so its answer is handled as one.
+                        let native = window.id();
+                        let answer = window.request_inner_size(PhysicalSize::new(width, height));
+                        let windows = self.app.world.get_resource::<Windows>();
+                        let held = windows.and_then(|windows| windows.get(id).map(|state| [state.width, state.height]));
+                        if let Some(size) = super::windows::unreported_resize(held, answer) {
+                            self.window_event(event_loop, native, WindowEvent::Resized(size));
+                        }
+                    } else {
+                        self.update_window_state(id, |state| {
+                            state.width = width;
+                            state.height = height;
+                            state.resized = true;
+                        });
                     }
-                    self.update_window_state(id, |state| {
-                        state.width = width;
-                        state.height = height;
-                        state.resized = true;
-                    });
                 }
                 WindowCommand::SetFullscreen { id, mode } => {
                     if let Some(window) = self.windows.get(&id) {

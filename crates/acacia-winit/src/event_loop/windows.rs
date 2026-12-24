@@ -523,3 +523,13 @@ impl AcaciaApp {
 pub(super) fn opening_size(descriptor: &WindowDescriptor) -> winit::dpi::Size {
     PhysicalSize::new(descriptor.width, descriptor.height).into()
 }
+
+/// The resize a platform does not report for a size request it answered at
+/// once: its answer, unless the window state already holds that size or the
+/// answer names no extent.
+pub(super) fn unreported_resize(
+    held: Option<[u32; 2]>,
+    answer: Option<PhysicalSize<u32>>,
+) -> Option<PhysicalSize<u32>> {
+    answer.filter(|size| size.width > 0 && size.height > 0 && held != Some([size.width, size.height]))
+}
