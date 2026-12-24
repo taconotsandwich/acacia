@@ -221,7 +221,7 @@ impl NetRuntimeHandle {
 
     /// The driver's state while it closes the transport of a link that ended:
     /// the identity is gone and the session still runs.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "replication"))]
     pub(crate) fn clear_authoritative_client_id_for_test(&self) {
         self.inner.authoritative_client_id.store(0, Ordering::Release);
     }
