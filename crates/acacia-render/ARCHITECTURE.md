@@ -123,23 +123,23 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Features
 
-- `immediate`: adds `GizmosPlugin` (without `server`), the immediate
-  draw features and the selection outline; `acacia-runtime`'s
-  `acacia-rendering` turns it on.
+- `immediate`: adds `GizmosPlugin` (without `server`), the immediate draw features and the
+  selection outline; `acacia-runtime`'s `acacia-rendering` turns it on.
 - `parallel`: `acacia-ecs/parallel` for concurrent pass recording through `ReadyExecutor`.
 - `authoring`: TOML and project renderer compilation; tooling only.
 - `shader-authoring`: `shader_registry`, for the `-shader-aot` crates.
-- `profiler`, `profiler-gpu`: per-pass GPU timing.
+- `profiler` (`acacia-runtime`'s turns it on): at `Detailed` detail, the thread that runs the render system records
+  a CPU span per stage (`render.camera`, `render.output.warm`, `render.graph.record`, ...), the `render.graphs` count
+  of submitted graphs and the `gpu.pso_*` gauges; pass-recording workers add none. `profiler-gpu`: per-pass GPU timing.
 - `server` to `acacia-gpu` and `acacia-gizmos`; `dimension-2d`, `dimension-3d` to `acacia-ecs` and `acacia-zone`.
 
 ## Testing
 
-- `src/tests/` mirrors modules; GPU tests use `acacia-gpu-test-support`
-  (`src/tests/allocator/reuse.rs`: alias reuse, kept/`take_texture`,
-  resolve lifetimes). Mock-device tests (`lib.rs` `timestamp_test_support`)
-  cover timestamps, uploads, captures, `keyed_sort`, depth resolves,
-  execute and `src/tests/allocator/usage_and_memory.rs` (MSAA usage,
-  `MemoryIntent`, buffer `COPY_SRC`).
+- `src/tests/` mirrors modules; GPU tests use `acacia-gpu-test-support` (`src/tests/allocator/reuse.rs`:
+  alias reuse, kept/`take_texture`, resolve lifetimes). Mock-device tests (`lib.rs`
+  `timestamp_test_support`) cover timestamps, uploads, captures, `keyed_sort`, depth resolves, execute,
+  CPU spans (`src/tests/driver/cpu_spans.rs`, with `profiler`) and
+  `src/tests/allocator/usage_and_memory.rs` (MSAA usage, `MemoryIntent`, buffer `COPY_SRC`).
 - `tests/integration/`: `advanced_dag_acyclic`, `render_graph_phase_gate`
   (`insta` snapshot), `shader_registry` (`shader-authoring`).
 - Steps: `breadth.acacia-render` (GPU), `breadth.acacia-render.shader`, `gpu.render-{allocator,execute,phase-gate,timestamps}`, `isolation.render-timestamp-tests`.

@@ -3,6 +3,8 @@ use acacia_app::RenderLayerMask;
 use super::*;
 
 mod cameras;
+#[cfg(feature = "profiler")]
+pub(super) mod cpu_spans;
 mod frame_passes;
 mod pipeline_frame;
 mod preparation;

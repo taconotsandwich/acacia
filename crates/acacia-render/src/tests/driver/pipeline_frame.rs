@@ -57,7 +57,7 @@ impl crate::feature::AcaciaRenderFeature for MockComputeFeature {
 
 impl NativeRenderFeature for MockComputeFeature {}
 
-fn assembled_mock_world(target_kind: FrameTargetKind) -> (World, FrameTarget) {
+pub(super) fn assembled_mock_world(target_kind: FrameTargetKind) -> (World, FrameTarget) {
     let crate::timestamp_test_support::Fixture { gpu, raw: _raw } =
         crate::timestamp_test_support::Fixture::with_resources();
     let mut textures = TextureStore::new();
