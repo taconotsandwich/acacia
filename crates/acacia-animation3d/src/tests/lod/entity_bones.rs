@@ -27,14 +27,11 @@ fn socket_and_ragdoll_bones_are_kept_for_their_entity_only() {
     let body = world.spawn();
     world.insert(
         ragdoll,
-        RagdollMapping {
-            bones: vec![RagdollBoneBinding {
-                bone_index: 2,
-                body,
-                body_from_bone: BoneTransform::IDENTITY,
-                physics_weight: 1.0,
-            }],
-        },
+        RagdollMapping::default().with_bones(vec![RagdollBoneBinding {
+            bone_index: 2,
+            body,
+            physics_weight: 1.0,
+        }]),
     );
     scene.run();
     let finger = scene.app.world.get::<PoseOutput>(socketed).unwrap().local_transforms[4];

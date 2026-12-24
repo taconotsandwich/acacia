@@ -74,9 +74,7 @@ mod graph;
 pub(crate) use graph::write_graph;
 pub use graph::{acacia_animator3d_graph, acacia_animator3d_set_graph};
 pub(crate) mod ragdoll;
-pub use ragdoll::{
-    acacia_animator3d_configure_ragdoll, acacia_animator3d_ragdoll_state, acacia_animator3d_ragdoll_transition,
-};
+pub use ragdoll::{acacia_animator3d_ragdoll_state, acacia_animator3d_ragdoll_transition};
 pub(crate) mod lod;
 pub use lod::{
     acacia_animator3d_get_lod_level, acacia_animator3d_get_lod_mode, acacia_animator3d_set_lod_level,
@@ -466,7 +464,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animator3d_set_owned_bool,
         acacia_animator3d_set_owned_int,
         acacia_animator3d_set_owned_vec3,
-        acacia_animator3d_configure_ragdoll,
         acacia_animator3d_ragdoll_transition,
         acacia_animator3d_ragdoll_state,
         acacia_animation_get_streaming_budget,
@@ -511,7 +508,7 @@ acacia_scripting_core::domain_ffi_exports! {
 mod catalog_tests;
 
 pub mod ffi_types {
-    use acacia_scripting_core::{FfiEntity, FfiQuat};
+    use acacia_scripting_core::FfiQuat;
     use glam::Vec3;
 
     include!("ffi_types_animation3d.rs");

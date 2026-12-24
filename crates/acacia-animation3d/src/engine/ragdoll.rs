@@ -2,7 +2,7 @@
 //! checks before it starts, and the state a script reads back.
 
 use crate::components::Animator3D;
-use crate::ragdoll::{RagdollControl, RagdollState, RagdollTransitionError};
+use crate::ragdoll::{RagdollControl, RagdollMapping, RagdollState, RagdollTransitionError};
 use crate::update_mode::AnimationUpdateMode;
 
 /// The animator a ragdoll request runs on: present, and ticking on the fixed
@@ -16,16 +16,18 @@ pub fn check_animator(animator: Option<&Animator3D>, require_fixed: bool) -> Res
     Ok(())
 }
 
-/// A transition into or out of the ragdoll of a node with `animator` and
-/// `control`, blending over `seconds`.
+/// A transition into or out of the ragdoll of a node with `animator` and an
+/// authored `mapping`, blending over `seconds`. A node without a mapping is
+/// refused even when the `RagdollControl` the engine added beside its mapping
+/// outlived it, since no body would follow.
 pub fn check_transition(
     animator: Option<&Animator3D>,
-    control: Option<&RagdollControl>,
+    mapping: Option<&RagdollMapping>,
     seconds: f32,
 ) -> Result<f32, RagdollTransitionError> {
     check_animator(animator, true)?;
-    if control.is_none() {
-        return Err(RagdollTransitionError::Unconfigured);
+    if mapping.is_none() {
+        return Err(RagdollTransitionError::MissingMapping);
     }
     if !RagdollControl::valid_transition_seconds(seconds) {
         return Err(RagdollTransitionError::Duration);
@@ -39,11 +41,12 @@ pub fn apply_transition(control: &mut RagdollControl, simulate: bool, seconds: f
     control.begin_transition(simulate, seconds);
 }
 
-/// What a script reads of a ragdoll controller.
-pub fn state(control: &RagdollControl) -> RagdollState {
-    RagdollState {
+/// What a script reads of the ragdoll of a node with an authored `mapping` and
+/// its `control`: nothing without a mapping, even when a control outlived it.
+pub fn state(mapping: Option<&RagdollMapping>, control: Option<&RagdollControl>) -> Option<RagdollState> {
+    mapping.and(control).map(|control| RagdollState {
         phase: control.phase(),
         weight: control.weight(),
         owns_root_motion: control.owns_root_motion(),
-    }
+    })
 }

@@ -1,21 +1,23 @@
 //! Derived node descriptors and codecs for the animation components.
 //!
-//! All eight animation node components register through
+//! All nine animation node components register through
 //! `#[derive(NodeComponent)]`. Field-group adapters keep their authored shapes
 //! intact where those shapes differ from runtime storage: graph instances,
-//! finite scalar inputs, length-authored buffers and named morph-weight entries.
+//! finite scalar inputs, length-authored buffers, named morph-weight entries
+//! and ragdoll bone rows, whose bodies `with_entity_ref_rows` resolves.
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;
-use acacia_node::node_component::{field_error, group_key};
+use acacia_node::node_component::{field_error, group_key, with_entity_ref_rows};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, TransformAnimationTarget3D};
 use crate::graph::eval::GraphInstance;
 use crate::graph::node::AnimationGraph;
 use crate::morph::{MorphTargetRef, MorphWeights};
+use crate::ragdoll::{RagdollBoneBinding, RagdollMapping};
 use crate::skeleton::BoneTransform;
 use crate::skinning::SkinningData;
 
@@ -219,6 +221,84 @@ impl DescriptorFieldGroup for MorphWeightsTable {
     }
 }
 
+/// A ragdoll's bone rows: per row the skeleton bone, the rigid body it drives
+/// and the share of the simulated pose it takes. The codec writes `Body` blank
+/// and loads it as unassigned; [`register_ragdoll_mapping_descriptor`] saves
+/// and resolves it as the node it names.
+pub(crate) struct RagdollBonesTable;
+
+impl DescriptorFieldGroup for RagdollBonesTable {
+    type Value = Vec<RagdollBoneBinding>;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::Table {
+                    fields: vec![
+                        field_descriptor("BoneIndex", "Bone", desc::FieldType::U32),
+                        field_descriptor("Body", "Body", desc::FieldType::EntityRef),
+                        field_descriptor("PhysicsWeight", "Physics Weight", desc::FieldType::F32),
+                    ],
+                }),
+            },
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        let rows = value
+            .iter()
+            .map(|binding| {
+                let mut row = Table::new();
+                row.insert("BoneIndex".to_string(), binding.bone_index.encode_field());
+                row.insert("Body".to_string(), Value::String(String::new()));
+                row.insert("PhysicsWeight".to_string(), binding.physics_weight.encode_field());
+                Value::Table(row)
+            })
+            .collect();
+        table.insert(field.to_string(), Value::Array(rows));
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(Vec::new());
+        };
+        let rows = value
+            .as_array()
+            .ok_or_else(|| field_error(component, field, "must be an array of tables"))?;
+        rows.iter()
+            .enumerate()
+            .map(|(index, row)| {
+                let row_path = format!("{field}[{index}]");
+                let row = row
+                    .as_table()
+                    .ok_or_else(|| field_error(component, &row_path, "must be a table"))?;
+                Ok(RagdollBoneBinding {
+                    bone_index: row_key(component, &row_path, "BoneIndex", row, 0)?,
+                    body: Entity::PLACEHOLDER,
+                    physics_weight: row_key(component, &row_path, "PhysicsWeight", row, 1.0)?,
+                })
+            })
+            .collect()
+    }
+}
+
+/// One key of a table row, decoded with `{row_path}.{key}` as the path its
+/// errors quote, or `default` when the row leaves the key out.
+fn row_key<T: DescriptorField>(
+    component: &str,
+    row_path: &str,
+    key: &str,
+    row: &Table,
+    default: T,
+) -> Result<T, NodeError> {
+    match row.get(key) {
+        Some(value) => T::decode_field(component, &format!("{row_path}.{key}"), value),
+        None => Ok(default),
+    }
+}
+
 pub fn register_animation_node_descriptors(registry: &mut NodeComponentRegistry) {
     register_skeleton_ref_descriptor(registry);
     register_skin_ref_descriptor(registry);
@@ -228,6 +308,7 @@ pub fn register_animation_node_descriptors(registry: &mut NodeComponentRegistry)
     register_pose_output_descriptor(registry);
     register_skinning_data_descriptor(registry);
     register_transform_animation_target_3d_descriptor(registry);
+    register_ragdoll_mapping_descriptor(registry);
 }
 
 pub fn register_skeleton_ref_descriptor(registry: &mut NodeComponentRegistry) {
@@ -260,6 +341,24 @@ pub fn register_skinning_data_descriptor(registry: &mut NodeComponentRegistry) {
 
 pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(TransformAnimationTarget3D::node_component_registration());
+}
+
+/// The ragdoll's registration, with each bone row's `Body` saved as the node
+/// id of its rigid body and resolved to that node's entity on load.
+pub fn register_ragdoll_mapping_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_custom(with_entity_ref_rows::<RagdollMapping>(
+        RagdollMapping::node_component_registration(),
+        "Bones",
+        "Body",
+        |mapping, row| {
+            mapping
+                .bones()
+                .get(row)
+                .map(|binding| binding.body)
+                .filter(|body| *body != Entity::PLACEHOLDER)
+        },
+        RagdollMapping::set_bone_body,
+    ));
 }
 
 fn field_descriptor(name: &str, _display_name: &str, ty: desc::FieldType) -> desc::FieldDescriptor {

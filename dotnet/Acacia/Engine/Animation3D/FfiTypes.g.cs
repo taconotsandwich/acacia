@@ -42,13 +42,3 @@ public enum RagdollPhase : byte
     Recovering = 3,
 }
 
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiRagdollBoneBinding
-{
-    public Entity Body;
-    public uint BoneIndex;
-    public Vec3 OffsetPosition;
-    public Quat OffsetRotation;
-    public float PhysicsWeight;
-}
-

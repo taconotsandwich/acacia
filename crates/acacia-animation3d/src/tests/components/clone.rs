@@ -74,14 +74,11 @@ fn a_cloned_ragdoll_drives_the_copies_of_its_own_bodies() {
     let bone = |bone_index, body| RagdollBoneBinding {
         bone_index,
         body,
-        body_from_bone: BoneTransform::IDENTITY,
         physics_weight: 1.0,
     };
     world.insert(
         character,
-        RagdollMapping {
-            bones: vec![bone(0, body), bone(1, outside)],
-        },
+        RagdollMapping::default().with_bones(vec![bone(0, body), bone(1, outside)]),
     );
 
     let copy = world
@@ -92,9 +89,9 @@ fn a_cloned_ragdoll_drives_the_copies_of_its_own_bodies() {
         panic!("the copy has the body");
     };
     let mapping = world.get::<RagdollMapping>(copy).expect("the copy keeps its ragdoll");
-    assert_eq!(mapping.bones, vec![bone(0, body_copy), bone(1, outside)]);
+    assert_eq!(mapping.bones(), [bone(0, body_copy), bone(1, outside)]);
     assert_eq!(
-        world.get::<RagdollMapping>(character).unwrap().bones,
-        vec![bone(0, body), bone(1, outside)]
+        world.get::<RagdollMapping>(character).unwrap().bones(),
+        [bone(0, body), bone(1, outside)]
     );
 }

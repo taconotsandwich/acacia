@@ -52,6 +52,10 @@ pub struct AnimationSnapshot {
     presentation: AnimationPoseHistory,
     ragdoll: Option<RagdollControl>,
     mapping_identity: Option<u128>,
+    /// Where the mapping's bodies were placed against the controller. Not
+    /// part of its identity: a snapshot from before the first prepare holds
+    /// none and still restores.
+    body_placements: Vec<Option<glam::Mat4>>,
     physics_pose: Option<Vec<BoneTransform>>,
     physics_ready: bool,
     assets: SnapshotAssets,
@@ -117,6 +121,10 @@ impl AnimationSnapshot {
                 .get_component::<RagdollMapping>(entity)
                 .map(|value| crate::state_codec::identity(&*value))
                 .transpose()?,
+            body_placements: world
+                .get_component::<RagdollMapping>(entity)
+                .map(|value| value.body_placements().to_vec())
+                .unwrap_or_default(),
             physics_pose,
             physics_ready,
             assets,
@@ -175,6 +183,10 @@ impl AnimationSnapshot {
             .map(|value| crate::state_codec::identity(&*value))
             .transpose()?
             != self.mapping_identity
+            || (!self.body_placements.is_empty()
+                && world
+                    .get_component::<RagdollMapping>(entity)
+                    .is_none_or(|value| value.bones().len() != self.body_placements.len()))
             || world.get_component::<RagdollControl>(entity).is_some() != self.ragdoll.is_some()
             || world.get_component::<Transform3D>(entity).is_some() != self.local.is_some()
             || world.get_component::<WorldTransform3D>(entity).is_some() != self.global.is_some()
@@ -212,6 +224,9 @@ impl AnimationSnapshot {
         }
         if let Some(value) = &self.ragdoll {
             world.insert(entity, value.clone());
+        }
+        if let Some(mapping) = world.get_component_mut::<RagdollMapping>(entity) {
+            mapping.restore_body_placements(self.body_placements.clone());
         }
         if let Some(cache) = world.get_resource_mut::<AnimationEvaluationCache>() {
             let scratch = cache.entries.entry(entity).or_default();
@@ -255,10 +270,12 @@ impl AnimationSnapshot {
             || self.physics_pose.as_deref().is_some_and(|pose| !valid_pose(pose))
             || (self.presentation.initialized
                 && (!valid_pose(&self.presentation.current) || !valid_pose(&self.presentation.previous)))
+            || self.ragdoll.as_ref().is_some_and(|control| !control.valid_state())
             || self
-                .ragdoll
-                .as_ref()
-                .is_some_and(|control| !control.valid_state() || control.root_bone() as usize >= count)
+                .body_placements
+                .iter()
+                .flatten()
+                .any(|placement| !placement.is_finite())
             || self
                 .root_motion
                 .is_some_and(|delta| !delta.translation.is_finite() || !unit_rotation(delta.rotation))

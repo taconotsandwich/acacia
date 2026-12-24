@@ -3,8 +3,10 @@
 
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::GraphNode;
-use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollMapping};
-use acacia_animation3d::{AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, SkinningData};
+use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping};
+use acacia_animation3d::{
+    AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, Skeleton, SkinningData,
+};
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
 use acacia_ecs::{FixedTimestep, FrameExecution, Transform3D, WorldTransform3D};
@@ -55,6 +57,15 @@ fn set_transform(app: &mut App, entity: Entity, transform: BoneTransform) {
     );
 }
 
+/// The frame the scene's body sits in against its bone, which its mapping's
+/// first use works out from that placement.
+fn body_from_bone() -> Mat4 {
+    Mat4::from_rotation_translation(Quat::from_rotation_z(0.4), Vec3::Y * 0.5)
+}
+
+/// A fixed-update controller at x = 3 with scale 2, whose ragdoll maps its
+/// second bone to one body. The body sits on that bone's rest frame times
+/// `body_from_bone`, at (3, 3, 0) with the bone's world scale.
 fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
     let skeleton = loaded(acacia_animation3d::engine::skeleton_new(
         vec!["root".into(), "bone".into()],
@@ -107,26 +118,24 @@ fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
         app,
         body,
         BoneTransform {
-            translation: Vec3::new(3.0, 4.0, 0.0),
-            ..BoneTransform::IDENTITY
+            translation: Vec3::new(3.0, 3.0, 0.0),
+            rotation: Quat::from_rotation_z(0.4),
+            scale: Vec3::splat(2.0),
         },
     );
-    app.world.insert(
-        controller,
-        RagdollMapping {
-            bones: vec![RagdollBoneBinding {
-                bone_index: 1,
-                body,
-                body_from_bone: BoneTransform {
-                    translation: Vec3::Y * 0.5,
-                    rotation: Quat::from_rotation_z(0.4),
-                    ..BoneTransform::IDENTITY
-                },
-                physics_weight: weight,
-            }],
-        },
-    );
+    app.world.insert(controller, mapping(body, weight));
     (controller, body)
+}
+
+/// A ragdoll that maps bone 1, its recovery root, to `body`.
+fn mapping(body: Entity, weight: f32) -> RagdollMapping {
+    RagdollMapping::default()
+        .with_recovery_root_bone(1)
+        .with_bones(vec![RagdollBoneBinding {
+            bone_index: 1,
+            body,
+            physics_weight: weight,
+        }])
 }
 
 fn tick(app: &mut App) {
@@ -134,15 +143,96 @@ fn tick(app: &mut App) {
     app.schedule.run_frame(&mut app.world, FrameExecution::UpdateOnly);
 }
 
+/// Move `controller` one unit down, so the bone its body follows does too.
+fn lower(app: &mut App, controller: Entity) {
+    let transform = app.world.get_component_mut::<Transform3D>(controller).unwrap();
+    transform.set_local_position(transform.local_position() - Vec3::Y);
+}
+
+/// Start a transition the way a script does, through the checks every script
+/// language shares.
+fn request(app: &mut App, controller: Entity, simulate: bool, seconds: f32) {
+    let seconds = acacia_animation3d::engine::ragdoll::check_transition(
+        app.world.get::<Animator3D>(controller).as_deref(),
+        app.world.get::<RagdollMapping>(controller).as_deref(),
+        seconds,
+    )
+    .unwrap();
+    let control = app.world.get_component_mut::<RagdollControl>(controller).unwrap();
+    acacia_animation3d::engine::ragdoll::apply_transition(control, simulate, seconds);
+}
+
+fn body_position(app: &App, body: Entity) -> Vec3 {
+    app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap().0
+}
+
+/// Put `controller`'s skeleton back to loading, as a spawned prefab's is;
+/// loading the returned skeleton into the returned handle finishes it.
+fn hold_skeleton(app: &mut App, controller: Entity) -> (Handle<Skeleton>, Skeleton) {
+    let reference = app.world.get_component_mut::<SkeletonRef>(controller).unwrap();
+    let skeleton = reference.skeleton.get().unwrap().as_ref().clone();
+    let held = Handle::new(reference.skeleton.id());
+    assert!(acacia_loader::engine::handle_set_loading(&held));
+    reference.skeleton = held.clone();
+    (held, skeleton)
+}
+
+/// Set `body` moving and turning, so a simulated body leaves where it was
+/// authored.
+fn push(app: &mut App, body: Entity) {
+    let physics = app.world.resource_mut::<PhysicsWorld3D>();
+    physics.set_linear_velocity(body, Vec3::NEG_Y * 5.0);
+    physics.set_angular_velocity(body, Vec3::Z * 2.0);
+}
+
+fn set_update_mode(app: &mut App, controller: Entity, mode: AnimationUpdateMode) {
+    app.world
+        .get_component_mut::<Animator3D>(controller)
+        .unwrap()
+        .set_update_mode(mode);
+}
+
+/// `body` sits on its bone's frame times `body_from_bone` under a controller
+/// lowered once from where `scene` put it.
+#[track_caller]
+fn assert_on_the_lowered_bone(app: &App, body: Entity) {
+    let (position, rotation) = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
+    assert!(
+        position.abs_diff_eq(Vec3::new(3.0, 2.0, 0.0), 1e-4),
+        "body at {position}"
+    );
+    assert!(
+        rotation.abs_diff_eq(Quat::from_rotation_z(0.4), 1e-4),
+        "body turned {rotation}"
+    );
+}
+
+/// Tick `app` while the pushed `body` moves away from where it was authored.
+fn let_it_move(app: &mut App, body: Entity) {
+    tick(app);
+    push(app, body);
+    for _ in 0..3 {
+        tick(app);
+    }
+    let moved = body_position(app, body);
+    assert!(
+        !moved.abs_diff_eq(Vec3::new(3.0, 3.0, 0.0), 0.5),
+        "body stayed at {moved}"
+    );
+}
+
 #[test]
 fn kinematic_targets_reach_the_same_step_in_either_plugin_registration_order() {
     for physics_first in [false, true] {
         let mut app = app(physics_first);
-        let (_, body) = scene(&mut app, BodyType::Kinematic, 0.0);
+        let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
+        tick(&mut app);
+        assert!(body_position(&app, body).abs_diff_eq(Vec3::new(3.0, 3.0, 0.0), 1e-4));
+        lower(&mut app, controller);
         tick(&mut app);
         let physics = app.world.resource::<PhysicsWorld3D>();
         let (position, rotation) = physics.body_pose(body).unwrap();
-        assert!(position.abs_diff_eq(Vec3::new(3.0, 3.0, 0.0), 1e-4));
+        assert!(position.abs_diff_eq(Vec3::new(3.0, 2.0, 0.0), 1e-4));
         assert!(rotation.abs_diff_eq(Quat::from_rotation_z(0.4), 1e-4));
         assert!(
             physics
@@ -154,9 +244,31 @@ fn kinematic_targets_reach_the_same_step_in_either_plugin_registration_order() {
 }
 
 #[test]
+fn a_body_without_its_bones_world_scale_is_never_driven() {
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
+    set_transform(
+        &mut app,
+        body,
+        BoneTransform {
+            translation: Vec3::new(3.0, 3.0, 0.0),
+            ..BoneTransform::IDENTITY
+        },
+    );
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert!(body_position(&app, body).abs_diff_eq(Vec3::new(3.0, 3.0, 0.0), 1e-4));
+    assert!(!app.world.get::<RagdollControl>(controller).unwrap().owns_root_motion());
+}
+
+#[test]
 fn simulated_body_blends_back_after_the_step_and_redraw_does_not_advance_it() {
     let mut app = app(true);
     let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    tick(&mut app);
+    tick(&mut app);
+    request(&mut app, controller, true, 0.0);
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
@@ -164,11 +276,8 @@ fn simulated_body_blends_back_after_the_step_and_redraw_does_not_advance_it() {
     tick(&mut app);
     let (body_position, body_rotation) = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     assert!((body_position.x - 3.2).abs() < 1e-4);
-    let body_from_bone = app.world.get::<RagdollMapping>(controller).unwrap().bones[0]
-        .body_from_bone
-        .to_mat4();
     let expected_bone_world = Mat4::from_scale_rotation_translation(Vec3::splat(2.0), body_rotation, body_position)
-        * body_from_bone.inverse();
+        * body_from_bone().inverse();
     let pose = app
         .world
         .get::<PoseOutput>(controller)
@@ -206,6 +315,9 @@ fn omitted_lod_bone_can_still_receive_physics_and_publish_a_full_palette() {
         .unwrap()
         .set_lod_level(1);
     tick(&mut app);
+    tick(&mut app);
+    request(&mut app, controller, true, 0.0);
+    tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
         .set_linear_velocity(body, Vec3::X);
@@ -222,41 +334,121 @@ fn omitted_lod_bone_can_still_receive_physics_and_publish_a_full_palette() {
 #[test]
 fn multiply_owned_body_is_not_driven_by_an_arbitrary_controller() {
     let mut app = app(true);
-    let (_, body) = scene(&mut app, BodyType::Kinematic, 0.0);
-    let (other_controller, _) = scene(&mut app, BodyType::Kinematic, 0.0);
-    app.world
-        .get_component_mut::<RagdollMapping>(other_controller)
-        .unwrap()
-        .bones[0]
-        .body = body;
+    let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
+    let (other_controller, _) = scene(&mut app, BodyType::Kinematic, 1.0);
+    app.world.insert(other_controller, mapping(body, 1.0));
     tick(&mut app);
-    assert!(
-        app.world
-            .resource::<PhysicsWorld3D>()
-            .body_pose(body)
-            .unwrap()
-            .0
-            .abs_diff_eq(Vec3::new(3.0, 4.0, 0.0), 1e-4)
-    );
+    lower(&mut app, controller);
+    lower(&mut app, other_controller);
+    tick(&mut app);
+    assert!(body_position(&app, body).abs_diff_eq(Vec3::new(3.0, 3.0, 0.0), 1e-4));
 }
 
 #[test]
 fn frame_clock_controller_does_not_drive_a_fixed_physics_target() {
     let mut app = app(true);
-    let (controller, body) = scene(&mut app, BodyType::Kinematic, 0.0);
+    let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
     app.world
         .get_component_mut::<Animator3D>(controller)
         .unwrap()
         .set_update_mode(AnimationUpdateMode::Frame);
     tick(&mut app);
-    assert!(
-        app.world
-            .resource::<PhysicsWorld3D>()
-            .body_pose(body)
-            .unwrap()
-            .0
-            .abs_diff_eq(Vec3::new(3.0, 4.0, 0.0), 1e-4)
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert!(body_position(&app, body).abs_diff_eq(Vec3::new(3.0, 3.0, 0.0), 1e-4));
+}
+
+#[test]
+fn a_dynamic_body_that_moved_while_the_skeleton_loaded_follows_its_bone_as_authored() {
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    let (held, skeleton) = hold_skeleton(&mut app, controller);
+    let_it_move(&mut app, body);
+    assert!(acacia_loader::engine::handle_set_loaded(&held, skeleton));
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_dynamic_body_that_moved_while_the_animator_ran_on_the_frame_clock_follows_its_bone_as_authored() {
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    set_update_mode(&mut app, controller, AnimationUpdateMode::Frame);
+    let_it_move(&mut app, body);
+    set_update_mode(&mut app, controller, AnimationUpdateMode::Fixed);
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_body_outside_its_controller_follows_its_bone_as_authored_after_the_controller_moved_while_the_skeleton_loaded() {
+    let mut app = app(true);
+    // `scene` spawns the body at the root, not under its controller.
+    let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
+    let (held, skeleton) = hold_skeleton(&mut app, controller);
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert!(acacia_loader::engine::handle_set_loaded(&held, skeleton));
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_dynamic_body_that_moved_while_its_controller_was_inactive_follows_its_bone_as_authored() {
+    let mut app = app(true);
+    // `scene` spawns the body at the root, so it stays active.
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    app.world.set_active(controller, false);
+    let_it_move(&mut app, body);
+    app.world.set_active(controller, true);
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_dynamic_body_that_moved_while_another_row_had_no_transform_follows_its_bone_as_authored() {
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    let late = app.world.spawn();
+    app.world
+        .insert(late, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
+    app.world.insert(
+        controller,
+        RagdollMapping::default().with_recovery_root_bone(1).with_bones(vec![
+            RagdollBoneBinding {
+                bone_index: 1,
+                body,
+                physics_weight: 1.0,
+            },
+            RagdollBoneBinding {
+                bone_index: 0,
+                body: late,
+                physics_weight: 0.0,
+            },
+        ]),
     );
+    let_it_move(&mut app, body);
+    // On the root bone's rest frame, with its world scale.
+    set_transform(
+        &mut app,
+        late,
+        BoneTransform {
+            translation: Vec3::X * 3.0,
+            scale: Vec3::splat(2.0),
+            ..BoneTransform::IDENTITY
+        },
+    );
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
 }
 
 mod transitions;

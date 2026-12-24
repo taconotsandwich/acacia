@@ -68,8 +68,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_configure_diagnostics();
         #[cfg(feature = "acacia-animation3d")]
-        fn acacia_animator3d_configure_ragdoll();
-        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_diagnostics();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_bool();
@@ -4367,8 +4365,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_capture_checkpoint as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_configure_diagnostics as *const () as usize);
-    #[cfg(feature = "acacia-animation3d")]
-    black_box(acacia_animator3d_configure_ragdoll as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_diagnostics as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]

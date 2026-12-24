@@ -405,6 +405,56 @@ fn a_component_stored_by_name_refers_to_no_removed_node() {
     assert_eq!(line, expected);
 }
 
+const KNOTS: &str = "acacia.test.Knots";
+
+/// A registry of one component whose rows each refer to a node and hold an id
+/// that is not a reference.
+fn knots_registry() -> NodeComponentRegistry {
+    let mut descriptor = ComponentDescriptor::new(DescriptorKey::new(KNOTS).unwrap(), "Knots", ComponentDimension::Any);
+    let row = FieldType::Table {
+        fields: vec![
+            FieldDescriptor::new("Node", FieldType::EntityRef),
+            FieldDescriptor::new("Label", FieldType::String),
+        ],
+    };
+    descriptor.fields = vec![FieldDescriptor::new(
+        "Knots",
+        FieldType::Array { element: Box::new(row) },
+    )];
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        "Knots",
+        descriptor,
+        ComponentTypeId::of::<NodeRole>(),
+        Arc::new(|_, _, _| Ok(())),
+        Vec::new(),
+    ));
+    registry
+}
+
+#[test]
+fn a_row_that_names_a_removed_node_stays_and_names_no_node() {
+    let (removed, kept) = (id(1), id(2));
+    let row = |node: Value| {
+        Value::Table(Table::from_iter([
+            ("Node".to_string(), node),
+            ("Label".to_string(), text(removed)),
+        ]))
+    };
+    let knots = |rows| Value::Table(Table::from_iter([("Knots".to_string(), Value::Array(rows))]));
+    let mut line = node(3, "Line", None);
+    line.components
+        .insert(KNOTS.to_string(), knots(vec![row(text(removed)), row(text(kept))]));
+    let mut expected = node(3, "Line", None);
+    expected
+        .components
+        .insert(KNOTS.to_string(), knots(vec![row(text("")), row(text(kept))]));
+
+    empty_node_references(&mut line, &HashMap::from_iter([(removed, removed)]), &knots_registry());
+
+    assert_eq!(line, expected);
+}
+
 #[test]
 fn removed_nodes_are_named_in_file_order() {
     let mut nodes_file = file(vec![

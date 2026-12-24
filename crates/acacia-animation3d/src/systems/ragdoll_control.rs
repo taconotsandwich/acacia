@@ -1,14 +1,15 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{BodyType, Entity};
+use acacia_core::{AssetId, BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_ecs::{Active, FixedTimestep, IncludeInactive, World};
+use acacia_loader::AssetServer;
 use acacia_physics3d::Rigidbody3D;
 use glam::{Mat4, Vec3};
 
-use crate::components::{Animator3D, PoseOutput, SkeletonRef};
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, asset_can_arrive};
 use crate::graph::eval::PhysicsWorld3D;
 use crate::ragdoll::{RagdollControl, RagdollError, RagdollMapping};
 use crate::skeleton::{BoneTransform, Skeleton};
@@ -45,29 +46,49 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     if world.get_resource::<PhysicsWorld3D>().is_none() {
         return;
     }
+    let mut reports = HashSet::new();
+    place_bodies(world, &mut reports);
     let mut entities = Vec::new();
     world.query_each::<(Entity, &RagdollMapping, &Animator3D), Active, ()>(|(entity, _, _)| entities.push(entity));
     let mut owners = HashMap::<Entity, usize>::new();
     for &entity in &entities {
         if let Some(mapping) = world.get_component::<RagdollMapping>(entity) {
-            for binding in &mapping.bones {
+            for binding in mapping.bones() {
                 *owners.entry(binding.body).or_default() += 1;
             }
         }
     }
     let mut plans = Vec::new();
-    let mut reports = HashSet::new();
     for entity in entities {
         let Some(control) = world.get_component::<RagdollControl>(entity).map(|c| c.clone()) else {
             continue;
         };
+        // `place_bodies` reported why this mapping has no placements yet.
+        if !world
+            .get_component::<RagdollMapping>(entity)
+            .is_some_and(|mapping| mapping.has_body_placements())
+        {
+            continue;
+        }
         let fixed = world
             .get_component::<Animator3D>(entity)
             .is_some_and(|a| a.update_mode == AnimationUpdateMode::Fixed);
         if !fixed {
+            reports.insert((entity, "ragdoll coupling requires Fixed animation update mode".into()));
             continue;
         }
-        match plan(world, entity, control, &owners, dt) {
+        let skeleton = match controller_skeleton(world, entity) {
+            Ok(Some(skeleton)) => skeleton,
+            // A skeleton still loading is no fault: the plan waits for it.
+            Ok(None) => continue,
+            Err(error) => {
+                reports.insert((entity, error.to_string()));
+                continue;
+            }
+        };
+        match derive_body_offsets(world, entity, &skeleton)
+            .and_then(|()| plan(world, entity, skeleton, control, &owners, dt))
+        {
             Ok(plan) => plans.push(plan),
             Err(error) => {
                 reports.insert((entity, error.to_string()));
@@ -118,26 +139,95 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     cache.control_reports = reports;
 }
 
+/// Take where the bodies of every mapping, active or not, sit against its
+/// controller, row by row: a row keeps the placement from the first prepare
+/// that finds its body and the controller with a world transform, before
+/// any check that could hold the plan back and without the skeleton, so a
+/// body authored Dynamic has not fallen and a moved controller has not left
+/// its bodies behind. Physics builds no body without a world transform, so
+/// a row still waiting finds its body where it was authored; the plan waits
+/// for every row. An active mapping still waiting is reported, and reads
+/// where the bodies sit now, not where the last propagation left them. An
+/// inactive one is not reported and reads the world transforms as they
+/// stand, so it never makes the prepare propagate.
+fn place_bodies(world: &mut World, reports: &mut HashSet<(Entity, String)>) {
+    let mut unplaced = Vec::new();
+    world.query_each::<(Entity, &RagdollMapping), IncludeInactive, ()>(|(activity, (entity, mapping))| {
+        if !mapping.has_body_placements() {
+            unplaced.push((entity, activity));
+        }
+    });
+    if unplaced.iter().any(|(_, activity)| activity.is_active()) {
+        world.propagate_transforms_3d();
+    }
+    for (entity, activity) in unplaced {
+        let mut mapping = world.get_component::<RagdollMapping>(entity).unwrap().clone();
+        let placed = mapping.place_bodies(
+            world
+                .get_component::<WorldTransform3D>(entity)
+                .map(|global| global_transform_to_mat4(*global)),
+            |body| {
+                world
+                    .get_component::<WorldTransform3D>(body)
+                    .map(|body| global_transform_to_mat4(*body))
+            },
+        );
+        *world.get_component_mut::<RagdollMapping>(entity).unwrap() = mapping;
+        if let Err(error) = placed
+            && activity.is_active()
+        {
+            reports.insert((entity, error.to_string()));
+        }
+    }
+}
+
+/// Work out the body frames of a mapping once its skeleton is there, from
+/// the placements `place_bodies` took against the skeleton's rest pose.
+fn derive_body_offsets(world: &mut World, entity: Entity, skeleton: &Skeleton) -> Result<(), RagdollError> {
+    let offsets = {
+        let mapping = world.get_component::<RagdollMapping>(entity).unwrap();
+        if mapping.has_body_offsets() {
+            return Ok(());
+        }
+        mapping.rest_body_offsets(skeleton)?
+    };
+    world
+        .get_component_mut::<RagdollMapping>(entity)
+        .unwrap()
+        .set_body_offsets(offsets);
+    Ok(())
+}
+
+/// The controller's skeleton, `None` while its load can still finish, or why
+/// it has none: a missing, failed or unnamed skeleton never arrives.
+fn controller_skeleton(world: &World, entity: Entity) -> Result<Option<Arc<Skeleton>>, RagdollError> {
+    let reference = world.get_component::<SkeletonRef>(entity);
+    let handle = reference.as_ref().map(|reference| &reference.skeleton);
+    if let Some(skeleton) = handle.and_then(|handle| handle.get()) {
+        return Ok(Some(skeleton));
+    }
+    let pending = handle.is_some_and(|handle| {
+        handle.id() != AssetId::NIL
+            && world
+                .get_resource::<AssetServer>()
+                .is_some_and(|server| asset_can_arrive(handle, &server))
+    });
+    if pending {
+        Ok(None)
+    } else {
+        Err(RagdollError::Transform("missing controller skeleton".into()))
+    }
+}
+
 fn plan(
     world: &World,
     entity: Entity,
+    skeleton: Arc<Skeleton>,
     mut control: RagdollControl,
     owners: &HashMap<Entity, usize>,
     dt: f32,
 ) -> Result<ControlPlan, RagdollError> {
-    let skeleton = world
-        .get_component::<SkeletonRef>(entity)
-        .and_then(|reference| reference.skeleton.get())
-        .ok_or_else(|| RagdollError::Transform("missing controller skeleton".into()))?;
     let mapping = world.get_component::<RagdollMapping>(entity).unwrap();
-    mapping.validate(&skeleton)?;
-    if !mapping
-        .bones
-        .iter()
-        .any(|binding| binding.bone_index == control.root_bone() && binding.physics_weight > 0.0)
-    {
-        return Err(RagdollError::Root(control.root_bone()));
-    }
     if world.get_component::<Rigidbody3D>(entity).is_some() {
         return Err(RagdollError::Body(entity));
     }
@@ -158,7 +248,7 @@ fn plan(
         && let Some(scratch) = world.resource::<AnimationPhysicsCache>().entries.get(&entity)
         && scratch.animated.len() == skeleton.bone_count as usize
     {
-        let root = control.root_bone();
+        let root = mapping.recovery_root_bone();
         let visible = compute_model_space_bone(&skeleton, &pose.local_transforms, root);
         let animated = compute_model_space_bone(&skeleton, &scratch.animated, root);
         shift = matrix.transform_vector3(visible.w_axis.truncate() - animated.w_axis.truncate());
@@ -275,3 +365,7 @@ fn reanchor(world: &mut World, plan: &ControlPlan) {
     }
     runtime.previous_entity_global = Some(global_transform_to_mat4(global));
 }
+
+#[cfg(test)]
+#[path = "../tests/systems/ragdoll_control.rs"]
+mod tests;

@@ -56,7 +56,8 @@ None.
 
 ## Features
 
-- `acacia-animation3d`: enables `acacia-animation3d` (`runtime`).
+- `acacia-animation3d`: enables `acacia-animation3d` (`runtime`, and
+  `authoring` so the ragdoll tests build their mappings in code).
 - `acacia-audio`: enables `acacia-audio`; the physics features weakly
   forward their dimension and `physics-2d` or `physics-3d` to it.
 - `acacia-navigation2d`, `acacia-navigation3d`: enable `acacia-navigation`

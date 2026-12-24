@@ -25,7 +25,7 @@ impl Subscriber for ErrorCounter {
 }
 
 #[test]
-fn rejected_deferred_ragdoll_configure_emits_error_log() {
+fn rejected_deferred_ragdoll_transition_emits_error_log() {
     let mut world = acacia_ecs::World::new();
     let dead = world.spawn();
     world.despawn(dead);
@@ -33,10 +33,10 @@ fn rejected_deferred_ragdoll_configure_emits_error_log() {
     tracing::subscriber::with_default(ErrorCounter(errors.clone()), || {
         apply(
             &mut world,
-            AnimationCommand::ConfigureRagdoll {
+            AnimationCommand::TransitionRagdoll {
                 entity: dead,
-                root: 0,
-                mapping: acacia_animation3d::ragdoll::RagdollMapping::default(),
+                simulate: true,
+                seconds: 0.5,
             },
         );
     });

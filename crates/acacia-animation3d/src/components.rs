@@ -275,17 +275,9 @@ impl Animator3D {
     /// be the graph's yet. A graph that failed, or that nothing can load, is
     /// not pending: it never will arrive.
     pub(crate) fn is_graph_pending(&self, server: &AssetServer) -> bool {
-        let graph_id = self.graph_instance.graph_id();
-        if self.last_synced_graph.is_some() || graph_id == AssetId::NIL {
-            return false;
-        }
-        match self.graph_instance.graph.state() {
-            AssetState::Missing | AssetState::Failed => false,
-            AssetState::NotLoaded => {
-                server.has_catalog_entry(graph_id) || server.get_handle::<AnimationGraph>(graph_id).is_some()
-            }
-            _ => true,
-        }
+        self.last_synced_graph.is_none()
+            && self.graph_instance.graph_id() != AssetId::NIL
+            && asset_can_arrive(&self.graph_instance.graph, server)
     }
 
     pub(crate) fn set_graph_handle(&mut self, graph: Handle<AnimationGraph>) {
@@ -574,6 +566,17 @@ fn remap_parameters(
     }
 
     remapped
+}
+
+/// Whether the asset `handle` names can still arrive: it is loading, or it is
+/// not loaded and `server` knows how to load it. A failed or missing asset
+/// never will.
+pub(crate) fn asset_can_arrive<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServer) -> bool {
+    match handle.state() {
+        AssetState::Missing | AssetState::Failed => false,
+        AssetState::NotLoaded => server.has_catalog_entry(handle.id()) || server.get_handle::<T>(handle.id()).is_some(),
+        _ => true,
+    }
 }
 
 // ---------------------------------------------------------------------------

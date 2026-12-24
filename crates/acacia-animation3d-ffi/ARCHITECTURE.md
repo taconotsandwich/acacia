@@ -63,8 +63,9 @@ Package: `acacia-animation3d`. Zone: runtime.
 ## Features
 
 - `rendering3d`: the blend-shape exports, over `acacia-render3d`.
-- `physics3d`: ragdoll bodies checked against `acacia-physics3d`; without
-  it every ragdoll mapping is refused.
+- `physics3d`: `acacia-animation3d`'s `physics` ragdoll coupling; without
+  it every ragdoll transition is refused. A ragdoll's mapping is authored
+  on the prefab, never through the C ABI.
 - `test-fixtures`: the `acacia_test_animation_*` exports, which also load
   sprite clips through `acacia-animation2d` and `acacia-animation2d-ffi`.
 - `acacia-runtime` turns on all three; `benchmarks` exposes

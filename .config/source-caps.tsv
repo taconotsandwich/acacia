@@ -22,7 +22,7 @@ crates/acacia-animation3d-editor/src/routes.rs	-	9
 crates/acacia-animation3d-editor/src/shell/animation/retarget.rs	-	1
 crates/acacia-animation3d-editor/src/tests/project/retarget/transaction.rs	-	1
 crates/acacia-animation3d-editor/src/tests/project/retarget/transaction/fixture.rs	-	3
-crates/acacia-animation3d-ffi/src/commands/apply.rs	-	2
+crates/acacia-animation3d-ffi/src/commands/apply.rs	-	1
 crates/acacia-animation3d-ffi/src/tests/catalog.rs	-	1
 crates/acacia-animation3d/src/blend.rs	-	1
 crates/acacia-animation3d/src/clip/compression.rs	-	1

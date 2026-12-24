@@ -1,12 +1,12 @@
 use acacia_derive::Component;
 
-/// Fixed-step blend controller for a RagdollMapping. The root names the mapped
-/// bone used to retain the character's position when recovering (often pelvis,
-/// not skeleton bone zero). Recovery retains the controller's facing and scale;
-/// game code selects the get-up animation and facing, not the physics backend.
-#[derive(Debug, Clone, PartialEq, Component, serde::Serialize, serde::Deserialize)]
+/// Fixed-step blend state of a [`RagdollMapping`](super::RagdollMapping),
+/// which the engine adds beside every mapping and alone writes. Scripts start
+/// a transition through `Animator3D`. Recovery keeps the mapping's recovery
+/// root bone in place and retains the controller's facing and scale; game code
+/// selects the get-up animation and facing, not the physics backend.
+#[derive(Debug, Clone, Default, PartialEq, Component, serde::Serialize, serde::Deserialize)]
 pub struct RagdollControl {
-    root_bone: u16,
     weight: f32,
     start_weight: f32,
     target_weight: f32,
@@ -39,24 +39,6 @@ impl RagdollControl {
             && (!self.owns_root_motion || self.simulating)
     }
 
-    pub fn new(root_bone: u16) -> Self {
-        Self {
-            root_bone,
-            weight: 0.0,
-            start_weight: 0.0,
-            target_weight: 0.0,
-            elapsed: 0.0,
-            duration: 0.0,
-            simulating: false,
-            recovery_pending: false,
-            owns_root_motion: false,
-        }
-    }
-
-    pub fn root_bone(&self) -> u16 {
-        self.root_bone
-    }
-
     pub fn weight(&self) -> f32 {
         self.weight
     }
@@ -79,35 +61,19 @@ impl RagdollControl {
         self.owns_root_motion
     }
 
-    /// The next fixed tick hands bodies the current pose and kinematic velocity.
-    /// A zero duration requests an immediate handoff; positive durations blend.
-    pub fn enter(&mut self, seconds: f32) -> Result<(), super::RagdollError> {
-        self.transition(true, seconds)
-    }
-
-    /// Blend toward the still-running graph. At the start of recovery, retain
-    /// the visible root's position instead of dragging it back to the old origin.
-    /// Body simulation continues until the blend completes. Reversal starts at
-    /// the current weight and does not reset body pose or velocity.
-    pub fn recover(&mut self, seconds: f32) -> Result<(), super::RagdollError> {
-        self.transition(false, seconds)
-    }
-
-    fn transition(&mut self, simulate: bool, seconds: f32) -> Result<(), super::RagdollError> {
-        if !Self::valid_transition_seconds(seconds) {
-            return Err(super::RagdollError::Duration);
-        }
-        self.begin_transition(simulate, seconds);
-        Ok(())
-    }
-
     /// Whether `seconds` can time a transition: finite and not negative.
     pub(crate) fn valid_transition_seconds(seconds: f32) -> bool {
         seconds.is_finite() && seconds >= 0.0
     }
 
     /// Start blending toward simulation, or back to animation, over a
-    /// duration [`Self::valid_transition_seconds`] accepts.
+    /// duration [`Self::valid_transition_seconds`] accepts. Entering hands
+    /// the bodies the current pose and kinematic velocity on the next fixed
+    /// tick, at once for a zero duration. Recovery keeps the visible root's
+    /// position instead of dragging it back to the old origin, and simulation
+    /// continues until its blend completes. Reversing starts from the current
+    /// weight and keeps the bodies' pose and velocity; a repeated request
+    /// changes nothing.
     pub(crate) fn begin_transition(&mut self, simulate: bool, seconds: f32) {
         let target = if simulate { 1.0 } else { 0.0 };
         if self.target_weight == target {
