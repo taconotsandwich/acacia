@@ -34,13 +34,14 @@ fn scene(mode: AnimationUpdateMode) -> (World, Entity) {
 }
 
 /// The state export's phase, weight and root motion ownership of `entity`.
-///
-/// # Safety
-/// A world must be bound.
-unsafe fn read_state(entity: Entity) -> (StatusCode, (u8, f32, u8)) {
+fn read_state(entity: Entity) -> (StatusCode, (u8, f32, u8)) {
     let (mut phase, mut weight, mut owns) = (255, -1.0, 255);
-    // SAFETY: the three outputs are live locals.
-    let status = unsafe { acacia_animator3d_ragdoll_state(entity.into(), &mut phase, &mut weight, &mut owns) };
+    let status = acacia_animator3d_ragdoll_state(
+        entity.into(),
+        Out::from(&mut phase),
+        Out::from(&mut weight),
+        Out::from(&mut owns),
+    );
     (status, (phase, weight, owns))
 }
 
@@ -162,12 +163,7 @@ fn a_node_without_a_mapping_and_malformed_requests_are_refused() {
             );
         }
         assert_eq!(
-            acacia_animator3d_ragdoll_state(
-                entity.into(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut()
-            ),
+            acacia_animator3d_ragdoll_state(entity.into(), Out::null(), Out::null(), Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(read_state(entity), (StatusCode::Ok, (0, 0.0, 0)));

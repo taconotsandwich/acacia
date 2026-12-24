@@ -123,12 +123,9 @@ pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> 
 }
 
 /// Read the animator's simulation clock.
-///
-/// # Safety
-/// `out` must be writable and a valid world context must be set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             set_last_error("null output pointer");
@@ -140,13 +137,10 @@ pub unsafe extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, ou
             MISSING_ANIMATOR3D,
         ) {
             Ok(animator) => {
-                // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
-                unsafe {
-                    *out = match animator.update_mode() {
-                        acacia_animation3d::AnimationUpdateMode::Frame => 0,
-                        acacia_animation3d::AnimationUpdateMode::Fixed => 1,
-                    }
-                };
+                out.write(match animator.update_mode() {
+                    acacia_animation3d::AnimationUpdateMode::Frame => 0,
+                    acacia_animation3d::AnimationUpdateMode::Fixed => 1,
+                });
                 StatusCode::Ok
             }
             Err(status) => status,

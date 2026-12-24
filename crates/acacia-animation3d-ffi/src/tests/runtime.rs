@@ -99,7 +99,10 @@ fn budgets_and_cadence_round_trip_direct_and_deferred() {
             lookahead_seconds: 0.0,
             max_prefetch_segments: 0,
         };
-        assert_eq!(acacia_animation_get_streaming_budget(&mut budget), StatusCode::Ok);
+        assert_eq!(
+            acacia_animation_get_streaming_budget(Out::from(&mut budget)),
+            StatusCode::Ok
+        );
         assert_eq!((budget.lookahead_seconds, budget.max_prefetch_segments), (0.75, 23));
         let mut stats = FfiClipStreamingStats {
             referenced_bytes: 0,
@@ -109,7 +112,7 @@ fn budgets_and_cadence_round_trip_direct_and_deferred() {
             refused_prefetches: 0,
             loading_segments: 0,
         };
-        assert_eq!(acacia_animation_streaming_stats(&mut stats), StatusCode::Ok);
+        assert_eq!(acacia_animation_streaming_stats(Out::from(&mut stats)), StatusCode::Ok);
         assert_eq!((stats.referenced_bytes, stats.evicted_segments), (8_000_000_000, 11));
         enter_deferred();
         assert_eq!(acacia_animation_set_streaming_budget(0.5, 2), StatusCode::Ok);
@@ -125,15 +128,26 @@ fn budgets_and_cadence_round_trip_direct_and_deferred() {
         let mut buffer = [99; 4];
         let mut count = 0;
         assert_eq!(
-            acacia_animation_get_cadence(buffer.as_mut_ptr(), 4, &mut count),
+            acacia_animation_get_cadence(buffer.as_mut_ptr(), 4, Out::from(&mut count)),
             StatusCode::Ok
         );
         assert_eq!(count, 3);
         assert_eq!(buffer, [1, 3, 7, 99]);
         assert_eq!(
-            acacia_animation_get_cadence(buffer.as_mut_ptr(), 2, &mut count),
+            acacia_animation_get_cadence(buffer.as_mut_ptr(), 2, Out::from(&mut count)),
             StatusCode::InvalidArgument
         );
+        assert_eq!((count, buffer), (3, [1, 3, 7, 99]));
+        assert_eq!(
+            acacia_animation_get_cadence(std::ptr::null_mut(), 0, Out::from(&mut count)),
+            StatusCode::Ok
+        );
+        assert_eq!(count, 3);
+        assert_eq!(
+            acacia_animation_get_cadence(std::ptr::null_mut(), 4, Out::from(&mut count)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(count, 3);
         assert_eq!(
             acacia_animation_set_cadence([0].as_ptr(), 1),
             StatusCode::InvalidArgument
@@ -170,17 +184,20 @@ fn unavailable_resources_and_invalid_outputs_are_not_fabricated() {
             lookahead_seconds: 0.0,
             max_prefetch_segments: 0,
         };
-        assert_eq!(acacia_animation_get_streaming_budget(&mut budget), StatusCode::NotReady);
         assert_eq!(
-            acacia_animation_get_streaming_budget(std::ptr::null_mut()),
+            acacia_animation_get_streaming_budget(Out::from(&mut budget)),
+            StatusCode::NotReady
+        );
+        assert_eq!(
+            acacia_animation_get_streaming_budget(Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_animation_streaming_stats(std::ptr::null_mut()),
+            acacia_animation_streaming_stats(Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_animation_get_cadence(std::ptr::null_mut(), 0, std::ptr::null_mut()),
+            acacia_animation_get_cadence(std::ptr::null_mut(), 0, Out::null()),
             StatusCode::InvalidArgument
         );
     })
