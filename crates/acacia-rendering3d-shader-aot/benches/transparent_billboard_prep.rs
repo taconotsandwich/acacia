@@ -13,9 +13,12 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::primitives::cube_mesh;
+use acacia_render::material::MaterialPropertyKind;
 use acacia_render::{AcaciaRenderer, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
+use acacia_render3d::engine::{MaterialBindingLayouts, apply_set, check_set_uniform, property_check};
 use acacia_render3d::{
-    BillboardRenderer, Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
+    BillboardRenderer, Camera3D, CameraLens, MaterialId, MaterialOverrides, MeshFilter, MeshRenderer, ProjectionType,
+    RenderPlugin3D, unlit_material_keys,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use criterion::{Criterion, measurement::Measurement};
@@ -34,7 +37,31 @@ fn loaded<T: Asset>(value: T) -> Handle<T> {
     handle
 }
 
-fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, count: usize) -> (App, Entity) {
+/// What a scene draws: `count` billboards or cubes that share one material,
+/// one in `overridden_every` with its own base color.
+#[derive(Clone, Copy)]
+struct Objects {
+    billboards: bool,
+    count: usize,
+    overridden_every: Option<usize>,
+}
+
+/// Give `entity`, a renderer of `material`, its own base color.
+fn override_base_color(app: &mut App, entity: Entity, material: MaterialId) {
+    let (key, kind) = (unlit_material_keys::BASE_COLOR, MaterialPropertyKind::Color);
+    let property = property_check(&app.world.resource::<MaterialBindingLayouts>(), material, key, kind)
+        .expect("the unlit kind has a base color");
+    let overrides = &mut *app
+        .world
+        .get_component_mut::<MaterialOverrides>(entity)
+        .expect("a renderer carries its overrides");
+    let color = [0.9, 0.3, 0.2, 0.5].map(f32::to_bits);
+    let write = check_set_uniform(overrides, property, key, kind, color).expect("a finite color");
+    apply_set(overrides, write);
+}
+
+fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, objects: Objects) -> (App, Entity) {
+    let Objects { billboards, count, .. } = objects;
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     app.add_resource(ShaderVariantCache::new(shaders));
@@ -119,6 +146,9 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
             app.world
                 .add_component(entity, MeshRenderer::default().with_material(material));
         }
+        if objects.overridden_every.is_some_and(|every| index % every == 0) {
+            override_base_color(&mut app, entity, material);
+        }
     }
 
     app.run_frame(FrameExecution::UpdateAndRender);
@@ -130,10 +160,9 @@ fn measure_orbit(
     b: &mut criterion::Bencher<'_, Instructions>,
     gpu: &GpuDevice,
     shaders: &Arc<ShaderLibrary>,
-    billboards: bool,
-    count: usize,
+    objects: Objects,
 ) {
-    let (mut app, camera) = setup_app(gpu, Arc::clone(shaders), billboards, count);
+    let (mut app, camera) = setup_app(gpu, Arc::clone(shaders), objects);
     let mut frame = 0_u32;
     b.iter_custom(|iterations| {
         for _ in 0..iterations {
@@ -172,25 +201,37 @@ fn run(c: &mut Criterion<Instructions>) {
     let shaders = setup::load(&directory, &gpu).expect("load prepared shader library");
     acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
 
+    let shared = |billboards, count| Objects {
+        billboards,
+        count,
+        overridden_every: None,
+    };
     let mut group = c.benchmark_group("material-transparent-billboard-prep");
     group.sample_size(10);
     acacia_benchmark_support::criterion_case!(group, "material.transparent.orbit.256", |b| {
-        measure_orbit(b, &gpu, &shaders, false, 256);
+        measure_orbit(b, &gpu, &shaders, shared(false, 256));
     });
     acacia_benchmark_support::criterion_case!(group, "material.transparent.orbit.2000", |b| {
-        measure_orbit(b, &gpu, &shaders, false, 2_000);
+        measure_orbit(b, &gpu, &shaders, shared(false, 2_000));
     });
     acacia_benchmark_support::criterion_case!(group, "material.transparent.orbit.20000", |b| {
-        measure_orbit(b, &gpu, &shaders, false, 20_000);
+        measure_orbit(b, &gpu, &shaders, shared(false, 20_000));
     });
     acacia_benchmark_support::criterion_case!(group, "material.billboards.orbit.256", |b| {
-        measure_orbit(b, &gpu, &shaders, true, 256);
+        measure_orbit(b, &gpu, &shaders, shared(true, 256));
     });
     acacia_benchmark_support::criterion_case!(group, "material.billboards.orbit.2000", |b| {
-        measure_orbit(b, &gpu, &shaders, true, 2_000);
+        measure_orbit(b, &gpu, &shaders, shared(true, 2_000));
     });
     acacia_benchmark_support::criterion_case!(group, "material.billboards.orbit.20000", |b| {
-        measure_orbit(b, &gpu, &shaders, true, 20_000);
+        measure_orbit(b, &gpu, &shaders, shared(true, 20_000));
+    });
+    acacia_benchmark_support::criterion_case!(group, "material.billboards.orbit.2000.overridden-10", |b| {
+        let objects = Objects {
+            overridden_every: Some(10),
+            ..shared(true, 2_000)
+        };
+        measure_orbit(b, &gpu, &shaders, objects);
     });
     group.finish();
     gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");

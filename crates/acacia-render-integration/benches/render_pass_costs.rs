@@ -439,6 +439,60 @@ fn benchmark_suite(c: &mut Criterion) {
             time_passes(b, &mut app, &gpu, |name| name == "transparent");
         });
     }
+    // One object in 100, one in 10 and every object drawing its own base color.
+    let overridden = |mut app: App, every| {
+        scenes::overrides::override_base_color(&mut app, every);
+        scenes::start_timing(&mut app, &gpu);
+        app
+    };
+    {
+        let mut app = overridden(scenes::opaque_scene(&gpu, 2_000), 100);
+        criterion_case!(group, "render-pass.opaque.gbuffer.2000.overridden-1", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
+    {
+        let mut app = overridden(scenes::opaque_scene(&gpu, 2_000), 10);
+        criterion_case!(group, "render-pass.opaque.gbuffer.2000.overridden-10", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
+    {
+        let mut app = overridden(scenes::opaque_scene(&gpu, 2_000), 1);
+        criterion_case!(group, "render-pass.opaque.gbuffer.2000.overridden-100", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
+    {
+        let mut app = overridden(scenes::opaque_scene(&gpu, 20_000), 100);
+        criterion_case!(group, "render-pass.opaque.gbuffer.20000.overridden-1", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
+    {
+        let mut app = overridden(scenes::opaque_scene(&gpu, 20_000), 10);
+        criterion_case!(group, "render-pass.opaque.gbuffer.20000.overridden-10", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
+    {
+        let mut app = overridden(scenes::opaque_scene(&gpu, 20_000), 1);
+        criterion_case!(group, "render-pass.opaque.gbuffer.20000.overridden-100", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
+    {
+        let mut app = overridden(scenes::transparent_scene(&gpu, 2_000), 10);
+        criterion_case!(group, "render-pass.transparent.2000.overridden-10", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "transparent");
+        });
+    }
+    {
+        let mut app = overridden(scenes::billboard_scene(&gpu, 2_000), 10);
+        criterion_case!(group, "render-pass.billboards.2000.overridden-10", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "transparent");
+        });
+    }
     group.finish();
 
     gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");
