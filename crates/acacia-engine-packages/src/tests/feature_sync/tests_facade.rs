@@ -27,6 +27,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "dep:acacia-render2d",
                 "dimension-2d",
                 "acacia-tween?/camera-2d",
+                "acacia-ui?/rendering2d",
             ],
         ),
         (
