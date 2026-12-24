@@ -159,3 +159,43 @@ fn a_step_publishes_an_error_log_that_pauses_play() {
             .any(|entry| entry.message == "the lamp broke")
     );
 }
+
+#[test]
+fn a_step_that_changes_nothing_the_panels_show_publishes_nothing() {
+    let next = Arc::default();
+    let mut session = playing(&next);
+    let published = session.snapshot_handle();
+    session.step_play_mode(1).unwrap();
+    let version = published.version();
+    let builds = EditorSession::snapshot_builds();
+
+    session.step_play_mode(1).unwrap();
+    session.step_play_mode(1).unwrap();
+
+    assert_eq!(
+        published.version(),
+        version,
+        "an idle step left the published snapshot as it was"
+    );
+    assert_eq!(
+        EditorSession::snapshot_builds(),
+        builds + 2,
+        "each step builds the one snapshot it compares"
+    );
+}
+
+#[test]
+fn a_step_that_advanced_the_game_builds_the_snapshot_it_publishes_once() {
+    let next = Arc::default();
+    let mut session = playing(&next);
+    let published = session.snapshot_handle();
+    session.step_play_mode(1).unwrap();
+    let version = published.version();
+    let builds = EditorSession::snapshot_builds();
+    next.lock().unwrap().advances = true;
+
+    session.step_play_mode(1).unwrap();
+
+    assert_eq!(published.version(), version + 1);
+    assert_eq!(EditorSession::snapshot_builds(), builds + 1);
+}
