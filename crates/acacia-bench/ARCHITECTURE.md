@@ -63,7 +63,10 @@ listed by address.
 `compare` reads the latest current-source run against a named baseline,
 ends each verdict with the reference and current medians and the change
 between them and, with `--set-baseline` and a reason, promotes its
-conclusive samples.
+conclusive samples. A selection without its own baseline of the name uses
+the newest one another selection recorded for its targets, narrowed to
+them, and names the file: a baseline of `instructions` judges a run of
+one target.
 
 ## Invariants and decisions
 

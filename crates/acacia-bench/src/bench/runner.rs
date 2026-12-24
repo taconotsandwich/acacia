@@ -36,10 +36,11 @@ fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, h
     let key = &options.set;
     let mut artifact =
         super::prepare::build_at(root, selection, &options.set, options.engine_profile.as_deref(), home)?;
+    let targets = selection.targets.iter().map(|target| target.id.clone()).collect();
     let baseline = options
         .baseline
         .as_deref()
-        .map(|name| storage::reference_run(home, &options.set, name))
+        .map(|name| storage::reference_run(home, &options.set, name, &targets))
         .transpose()?
         .flatten();
     let attempt_id = storage::identity();

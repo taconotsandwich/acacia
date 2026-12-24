@@ -5,13 +5,13 @@ use std::{
     process::{Command, Output},
 };
 
+fn command(root: &Path, home: &Path, args: &[&str]) -> Command {
+    let mut command = super::command_help::benchmark_command();
+    command.current_dir(root).env("ACACIA_BENCH_HOME", home).args(args);
+    command
+}
 fn invoke(root: &Path, home: &Path, args: &[&str]) -> Output {
-    super::command_help::benchmark_command()
-        .current_dir(root)
-        .env("ACACIA_BENCH_HOME", home)
-        .args(args)
-        .output()
-        .unwrap()
+    command(root, home, args).output().unwrap()
 }
 fn expected(output: &Output, code: i32) {
     assert_eq!(
@@ -175,6 +175,28 @@ capabilities=["absent-host"]
     assert!(text.contains("re-run without --baseline"), "{text}");
     assert!(text.contains("--quiet"), "{text}");
     assert!(!text.contains("baseline=None"), "{text}");
+    for args in [
+        ["run", counter.id.as_str(), "--repeat=1", "--baseline=round-three"].as_slice(),
+        ["compare", counter.id.as_str(), "--baseline=round-three"].as_slice(),
+    ] {
+        let mut command = command(root, home, args);
+        for width in ["CARGO_BUILD_JOBS", "RUST_TEST_THREADS", "ACACIA_CHECK_JOBS"] {
+            command.env(width, "3");
+        }
+        let single = command.env("ACACIA_CHECK_RATIO", "1:1").output().unwrap();
+        expected(&single, 0);
+        let text = String::from_utf8_lossy(&single.stdout);
+        assert!(
+            text.contains(&format!("BASELINE {}: {}", counter.id, path.display())),
+            "{text}"
+        );
+        if args[0] == "compare" {
+            assert!(
+                text.contains(&format!("PASS {counter_case} (count) baseline=1 current=1")),
+                "{text}"
+            );
+        }
+    }
     let original = fs::read(&path).unwrap();
     let mut changed: toml::Value = toml::from_str(&registry).unwrap();
     let target = changed["targets"]

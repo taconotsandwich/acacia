@@ -443,7 +443,7 @@ fn entries(directory: &Path) -> Result<Vec<fs::DirEntry>, String> {
         .map_err(|error| format!("read {}: {error}", directory.display()))
 }
 
-fn manifests(directory: &Path, recursive: bool) -> Result<Vec<PathBuf>, String> {
+pub(super) fn manifests(directory: &Path, recursive: bool) -> Result<Vec<PathBuf>, String> {
     let mut paths = Vec::new();
     for entry in entries(directory)? {
         let path = entry.path();

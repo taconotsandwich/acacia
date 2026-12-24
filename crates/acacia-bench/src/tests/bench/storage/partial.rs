@@ -34,7 +34,7 @@ fn partial_baselines_keep_qualified_samples_and_reasons_for_omissions() {
     )
     .unwrap();
 
-    let baseline = read_baseline(home, "core", "main").unwrap();
+    let baseline = read_baseline(&baseline_path(home, "core", "main")).unwrap();
     assert_eq!(baseline.run.samples.len(), 1);
     assert_eq!(baseline.run.samples[0].id, "cpu.fixed-work");
     assert_eq!(baseline.run.absent["gpu.frame:gpu-nanoseconds"], "UNAVAILABLE gpu");
@@ -58,7 +58,7 @@ fn newly_available_and_new_cases_have_no_baseline_yet() {
         Some("Review available fixed work"),
     )
     .unwrap();
-    let baseline = read_baseline(home, "core", "main").unwrap();
+    let baseline = read_baseline(&baseline_path(home, "core", "main")).unwrap();
     let samples = vec![
         measurement(),
         Sample {
@@ -96,7 +96,7 @@ fn replacing_a_partial_baseline_preserves_its_reason_and_other_namespaces() {
     let home = &crate::test_support::namespace(directory.path());
     store_run(home, partial_samples());
     compare_all(home, "core", "source-inputs", "main", Some("Initial partial inventory")).unwrap();
-    let original = read_baseline(home, "core", "main").unwrap();
+    let original = read_baseline(&baseline_path(home, "core", "main")).unwrap();
     let network_run: Run = read(&home.join("runs/core.json")).unwrap();
     write(&home.join("runs/network.json"), &network_run).unwrap();
     compare_all(home, "network", "source-inputs", "main", Some("Network reference")).unwrap();
@@ -112,7 +112,7 @@ fn replacing_a_partial_baseline_preserves_its_reason_and_other_namespaces() {
         Some("Reviewed complete fixed work"),
     )
     .unwrap();
-    let replaced = read_baseline(home, "core", "main").unwrap();
+    let replaced = read_baseline(&baseline_path(home, "core", "main")).unwrap();
     assert_eq!(replaced.reason, "Reviewed complete fixed work");
     assert_eq!(
         replaced.history,
@@ -156,7 +156,7 @@ fn partial_baselines_omit_the_whole_limit_breaching_target_and_keep_the_rest() {
             .unwrap_err()
             .contains("absolute limit breached")
         );
-        let baseline = read_baseline(home, "core", "main").unwrap();
+        let baseline = read_baseline(&baseline_path(home, "core", "main")).unwrap();
         assert_eq!(baseline.run.samples.len(), 1);
         assert_eq!(baseline.run.samples[0].id, measurement().id);
         for key in ["time.frame:nanoseconds", "time.other:instructions"] {
@@ -203,7 +203,7 @@ fn a_tool_change_only_disqualifies_its_target_and_other_regressions_still_fail()
         Some("Reviewed independent CPU and media workloads"),
     )
     .unwrap();
-    let baseline = read_baseline(home, "core", "main").unwrap();
+    let baseline = read_baseline(&baseline_path(home, "core", "main")).unwrap();
 
     run.artifact
         .fingerprint
@@ -295,7 +295,7 @@ fn engine_profile_change_disqualifies_comparison_only_for_scoped_target() {
     );
     write(&path, &run).unwrap();
     assert!(compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
-    let baseline = read_baseline(home, "core", "reviewed").unwrap();
+    let baseline = read_baseline(&baseline_path(home, "core", "reviewed")).unwrap();
     assert!(
         environment_difference(&run.artifact, &baseline.run.artifact, "play-pacing", true)
             .unwrap()
@@ -351,7 +351,7 @@ fn a_failed_target_is_absent_from_an_otherwise_published_baseline() {
     write(&path, &run).unwrap();
     let error = compare_all(home, "core", "source-inputs", "partial", Some("keep completed targets")).unwrap_err();
     assert!(error.contains("workload failed"), "{error}");
-    let baseline = read_baseline(home, "core", "partial").unwrap();
+    let baseline = read_baseline(&baseline_path(home, "core", "partial")).unwrap();
     assert_eq!(baseline.run.samples.len(), 1);
     assert_eq!(baseline.run.samples[0].id, measurement().id);
     assert_eq!(

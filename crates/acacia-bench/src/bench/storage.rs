@@ -31,7 +31,7 @@ pub(super) mod retention;
 use super::metrics::{Metric, Sample, Verdict};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     env, fs,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
@@ -211,26 +211,73 @@ pub(super) fn baseline_path(home: &Path, selection: &str, name: &str) -> PathBuf
         .join(selection)
         .join(format!("{name}.json"))
 }
-fn read_baseline(home: &Path, selection: &str, name: &str) -> Result<Baseline, String> {
-    let path = baseline_path(home, selection, name);
-    let baseline: Baseline = read(&path)?;
+fn read_baseline(path: &Path) -> Result<Baseline, String> {
+    let baseline: Baseline = read(path)?;
     if baseline.reason.trim().is_empty() {
         return Err(format!("baseline {} has an empty reason", path.display()));
     }
     Ok(baseline)
 }
 
-pub(super) fn baseline_run(home: &Path, selection: &str, name: &str) -> Result<Run, String> {
-    Ok(read_baseline(home, selection, name)?.run)
+/// The baseline `name` that judges `targets`, measured as `selection`: the
+/// selection's own or, when it has none, the newest of that name another
+/// selection recorded for any of them, narrowed to them. One baseline of a
+/// whole set so serves a run of a single target.
+fn find_baseline(
+    home: &Path,
+    selection: &str,
+    name: &str,
+    targets: &BTreeSet<String>,
+) -> Result<Option<Baseline>, String> {
+    let own = baseline_path(home, selection, name);
+    if own.is_file() {
+        return read_baseline(&own).map(Some);
+    }
+    let file = format!("{name}.json");
+    let mut newest: Option<(PathBuf, Baseline)> = None;
+    for path in retention::manifests(&namespace::global(home).join("baselines"), true)? {
+        if path.file_name().is_none_or(|found| found != file.as_str()) {
+            continue;
+        }
+        let mut baseline = read_baseline(&path)?;
+        narrow(&mut baseline.run, targets);
+        if (!baseline.run.samples.is_empty() || !baseline.run.absent.is_empty())
+            && newest
+                .as_ref()
+                .is_none_or(|(_, previous)| baseline.recorded_at > previous.recorded_at)
+        {
+            newest = Some((path, baseline));
+        }
+    }
+    Ok(newest.map(|(path, baseline)| {
+        println!("BASELINE {selection}: {}", path.display());
+        baseline
+    }))
 }
 
-pub(super) fn reference_run(home: &Path, selection: &str, name: &str) -> Result<Option<Run>, String> {
+/// Leaves of `run` only what belongs to `targets`.
+fn narrow(run: &mut Run, targets: &BTreeSet<String>) {
+    let owners = &run.sample_targets;
+    let kept = |sample: &str| owners.get(sample).is_some_and(|target| targets.contains(target));
+    run.samples.retain(|sample| kept(&sample.id));
+    run.absent
+        .retain(|key, _| key.rsplit_once(':').is_some_and(|(sample, _)| kept(sample)));
+    run.artifact
+        .programs
+        .retain(|program| targets.contains(&program.target));
+}
+
+pub(super) fn reference_run(
+    home: &Path,
+    selection: &str,
+    name: &str,
+    targets: &BTreeSet<String>,
+) -> Result<Option<Run>, String> {
     let _shared = namespace::reserve_shared(&namespace::global(home))?;
-    if !baseline_path(home, selection, name).is_file() {
+    let Some(Baseline { mut run, .. }) = find_baseline(home, selection, name, targets)? else {
         println!("NO BASELINE YET {selection}: {name}");
         return Ok(None);
-    }
-    let mut run = baseline_run(home, selection, name)?;
+    };
     for (sample, reason) in &run.absent {
         println!("NO BASELINE YET {sample}: {reason}; re-run without --baseline, then set the baseline");
     }
@@ -265,11 +312,11 @@ pub(super) fn compare_run(
         return Err("latest benchmark attempt has no completed measurements".into());
     }
     validate_sample_targets(&run)?;
-    let path = baseline_path(home, selection, name);
     if let Some(reason) = reason {
-        return baseline::set_baseline(home, &path, run, reason);
+        return baseline::set_baseline(home, &baseline_path(home, selection, name), run, reason);
     }
-    if !path.is_file() {
+    let targets = run.sample_targets.values().cloned().collect();
+    let Some(baseline) = find_baseline(home, selection, name, &targets)? else {
         let mut failed = false;
         for sample in &run.samples {
             match super::metrics::absolute(sample)? {
@@ -289,8 +336,7 @@ pub(super) fn compare_run(
         } else {
             Ok(true)
         };
-    }
-    let baseline = read_baseline(home, selection, name)?;
+    };
     validate_sample_targets(&baseline.run)?;
     for sample in &mut run.samples {
         let target = &run.sample_targets[&sample.id];

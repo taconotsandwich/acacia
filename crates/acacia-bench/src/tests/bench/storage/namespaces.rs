@@ -24,7 +24,7 @@ fn new_cases_have_an_explicit_no_baseline_outcome() {
     let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
     compare_all(home, "core", "source-inputs", "main", Some("initial inventory")).unwrap();
-    let previous = read_baseline(home, "core", "main").unwrap();
+    let previous = read_baseline(&baseline_path(home, "core", "main")).unwrap();
     let run: Run = read(&home.join("runs/core.json")).unwrap();
     let current = Sample {
         id: "new.case".into(),
