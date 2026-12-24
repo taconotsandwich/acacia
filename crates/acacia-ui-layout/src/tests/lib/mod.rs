@@ -415,22 +415,6 @@ fn display_none_exclusion() {
 }
 
 #[test]
-fn dirty_flags_tracking() {
-    let mut tree = LayoutTree::new();
-    let node = tree.add_test_node(taffy::Style::default(), 0);
-
-    assert!(tree.is_dirty(node, DirtyFlags::STYLE_DIRTY));
-    assert!(tree.is_dirty(node, DirtyFlags::LAYOUT_DIRTY));
-
-    tree.clear_dirty(node);
-    assert!(!tree.is_dirty(node, DirtyFlags::STYLE_DIRTY));
-
-    tree.mark_dirty(node, DirtyFlags::PAINT_DIRTY);
-    assert!(tree.is_dirty(node, DirtyFlags::PAINT_DIRTY));
-    assert!(!tree.is_dirty(node, DirtyFlags::STYLE_DIRTY));
-}
-
-#[test]
 fn a_node_marked_for_layout_is_measured_again_and_one_left_alone_keeps_its_size() {
     let mut tree = LayoutTree::new();
     let container_style = ComputedStyle {
@@ -458,7 +442,7 @@ fn a_node_marked_for_layout_is_measured_again_and_one_left_alone_keeps_its_size(
     pass(&mut tree, 30.0);
     assert_eq!(tree.layout(leaf).height, 10.0);
 
-    tree.mark_dirty(leaf, DirtyFlags::LAYOUT_DIRTY);
+    tree.mark_dirty(leaf);
     pass(&mut tree, 30.0);
     assert_eq!(tree.layout(leaf).height, 30.0);
     assert_eq!(tree.layout(container).height, 30.0);

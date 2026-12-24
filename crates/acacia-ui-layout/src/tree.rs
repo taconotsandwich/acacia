@@ -7,7 +7,6 @@ use acacia_core::{Entity, Rect};
 use std::collections::{HashMap, HashSet};
 
 use crate::calc_style::{LayoutStyle, NodeCalc};
-use crate::dirty::DirtyFlags;
 use crate::table::{TableBox, TableGeometry};
 use inline::{InlineLayoutDelegate, InlineOutput};
 use table::TableSlot;
@@ -16,7 +15,6 @@ use taffy_view::LayoutTreeView;
 #[derive(Debug)]
 pub struct UINodeData {
     pub entity: Entity,
-    pub dirty: DirtyFlags,
     /// Revision of the border size read by embedded inline boxes.
     pub size_revision: u64,
     /// Revision of the resolved first-line baseline read by embedded inline boxes.
@@ -120,15 +118,6 @@ impl LayoutTree {
             .expect("stale layout node id")
     }
 
-    fn mark_taffy_dirty(&mut self, node: taffy::NodeId) {
-        let mut cursor = Some(node);
-        while let Some(id) = cursor {
-            let entry = self.node_mut(id);
-            entry.cache.clear();
-            cursor = entry.parent;
-        }
-    }
-
     fn new_layout_node(style: impl Into<LayoutStyle>, entity: Entity) -> LayoutNode {
         let (style, calc) = style.into().into_parts();
         LayoutNode {
@@ -138,7 +127,6 @@ impl LayoutTree {
             is_top_layer: false,
             data: UINodeData {
                 entity,
-                dirty: DirtyFlags::all(),
                 size_revision: 0,
                 baseline_revision: 0,
                 explicit_baseline: None,
@@ -207,7 +195,7 @@ impl LayoutTree {
         }
         self.node_mut(child).parent = Some(parent);
         self.node_mut(parent).children.push(child);
-        self.mark_taffy_dirty(parent);
+        self.mark_dirty(parent);
     }
 
     /// Replace `parent`'s children with `children`, in that order.
@@ -226,7 +214,7 @@ impl LayoutTree {
             self.node_mut(child).parent = Some(parent);
         }
         self.node_mut(parent).children = children.to_vec();
-        self.mark_taffy_dirty(parent);
+        self.mark_dirty(parent);
     }
 
     /// Put `child` at `index` among `parent`'s children, moving the ones at or
@@ -243,14 +231,14 @@ impl LayoutTree {
         let count = self.node(parent).children.len();
         self.node_mut(child).parent = Some(parent);
         self.node_mut(parent).children.insert(index.min(count), child);
-        self.mark_taffy_dirty(parent);
+        self.mark_dirty(parent);
     }
 
     /// Take `child` out of `parent`'s children, leaving the node itself alive.
     pub fn remove_child(&mut self, parent: taffy::NodeId, child: taffy::NodeId) {
         self.node_mut(parent).children.retain(|&entry| entry != child);
         self.node_mut(child).parent = None;
-        self.mark_taffy_dirty(parent);
+        self.mark_dirty(parent);
     }
 
     fn is_live(&self, id: taffy::NodeId) -> bool {
@@ -270,7 +258,7 @@ impl LayoutTree {
         self.changed.remove(&node);
         if let Some(parent) = self.node(node).parent {
             self.node_mut(parent).children.retain(|&entry| entry != node);
-            self.mark_taffy_dirty(parent);
+            self.mark_dirty(parent);
         }
         let hoisted = std::mem::take(&mut self.node_mut(node).hoisted_children);
         for child in hoisted {
@@ -299,7 +287,7 @@ impl LayoutTree {
             }
             entry.style = style;
             entry.calc = calc;
-            self.mark_taffy_dirty(node);
+            self.mark_dirty(node);
         }
     }
 
@@ -319,7 +307,7 @@ impl LayoutTree {
         };
         let changed = calc.set_anchored(measured);
         if changed {
-            self.mark_taffy_dirty(node);
+            self.mark_dirty(node);
         }
         changed
     }
@@ -332,7 +320,7 @@ impl LayoutTree {
         };
         let changed = calc.set_anchored_sizes(measured);
         if changed {
-            self.mark_taffy_dirty(node);
+            self.mark_dirty(node);
         }
         changed
     }
@@ -361,7 +349,7 @@ impl LayoutTree {
             None => entry.table = None,
         }
         entry.cache.clear();
-        self.mark_taffy_dirty(node);
+        self.mark_dirty(node);
     }
 
     /// The table `node` is a part of: the nearest layout ancestor marked
@@ -397,7 +385,7 @@ impl LayoutTree {
         let entry = self.node_mut(node);
         if entry.establishes_fixed_containing_block != claims {
             entry.establishes_fixed_containing_block = claims;
-            self.mark_taffy_dirty(node);
+            self.mark_dirty(node);
         }
     }
 
@@ -405,7 +393,7 @@ impl LayoutTree {
         let entry = self.node_mut(node);
         if entry.is_top_layer != top_layer {
             entry.is_top_layer = top_layer;
-            self.mark_taffy_dirty(node);
+            self.mark_dirty(node);
         }
     }
 
@@ -426,19 +414,15 @@ impl LayoutTree {
         (layout.border, layout.padding, layout.scrollbar_size)
     }
 
-    pub fn mark_dirty(&mut self, node: taffy::NodeId, flags: DirtyFlags) {
-        self.node_mut(node).data.dirty |= flags;
-        if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
-            self.mark_taffy_dirty(node);
+    /// Have the next pass lay `node` out again: drop the cached layout of
+    /// the node and of every ancestor, whose sizes can depend on it.
+    pub fn mark_dirty(&mut self, node: taffy::NodeId) {
+        let mut cursor = Some(node);
+        while let Some(id) = cursor {
+            let entry = self.node_mut(id);
+            entry.cache.clear();
+            cursor = entry.parent;
         }
-    }
-
-    pub fn clear_dirty(&mut self, node: taffy::NodeId) {
-        self.node_mut(node).data.dirty = DirtyFlags::empty();
-    }
-
-    pub fn is_dirty(&self, node: taffy::NodeId, flags: DirtyFlags) -> bool {
-        self.node(node).data.dirty.intersects(flags)
     }
 
     /// Logical viewport dimensions passed into the latest layout pass, when non-zero.
@@ -612,7 +596,7 @@ impl LayoutTree {
         };
         if changed {
             self.node_mut(node).data.explicit_baseline = baseline;
-            self.mark_taffy_dirty(node);
+            self.mark_dirty(node);
         }
         changed
     }
