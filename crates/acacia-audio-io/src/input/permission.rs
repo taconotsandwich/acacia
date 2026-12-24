@@ -3,7 +3,7 @@
 //! Android, iOS, macOS 14 and later, and the browser let the user decide
 //! whether an app may open the microphone. [`AudioInput::permission`]
 //! reports where that stands, [`AudioInput::request_permission`] asks, and the
-//! answer arrives as `AudioNotice::InputPermission` once the platform has it.
+//! answer arrives as an `AudioInputPermissionChanged` event once the platform has it.
 //! Linux and Windows have no such gate and always report `Granted`.
 //! Each platform module exposes one `Permission` type with `poll`, which
 //! reads the state the platform holds, and `request`, which asks the user.

@@ -52,7 +52,7 @@ pub(crate) mod reverb_zone_render_tests;
 
 pub use event::{
     AudioConcurrencyDecision, AudioConcurrencyDecisionKind, AudioConcurrencyPlayback, AudioConcurrencyReason,
-    AudioConcurrencyScope, AudioNotice, ConcurrencyDiagnostics, concurrency, ducking, notices,
+    AudioConcurrencyScope, ConcurrencyDiagnostics, concurrency, ducking, notices,
 };
 
 pub mod pcm;

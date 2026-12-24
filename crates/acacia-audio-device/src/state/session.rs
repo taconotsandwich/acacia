@@ -17,7 +17,7 @@ impl AudioState {
     }
 
     /// Request activation after an interruption that requires application consent.
-    /// Completion arrives as `AudioNotice::SessionStateChanged`. Does not clear
+    /// Completion arrives as an `AudioSessionChange` event. Does not clear
     /// the application's mixer pause. Refused while the OS interruption is active.
     pub fn resume_session(&self) -> Result<(), AudioError> {
         self.clock_handle().resume_session()

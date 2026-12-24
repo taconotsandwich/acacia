@@ -22,7 +22,8 @@ use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::{RuntimeReceiver, runtime_channel};
 use acacia_audio_core::{AudioChannelMixMatrix, AudioClip, AudioSpeakerLayout};
-use acacia_audio_device::{Audio, AudioNotice, AudioState};
+use acacia_audio_device::notices::{AudioOutputDeviceChanged, AudioOutputDeviceFailed};
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::AudioPlugin;
 use acacia_audio_event::plugin::output::audio_output_switch;
 use acacia_audio_io::AudioOutputFormat;
@@ -465,7 +466,8 @@ fn a_state_without_a_runtime_refuses_the_switch() {
 #[test]
 fn a_missing_device_keeps_its_text_and_an_open_output_crosses_with_its_format() {
     let (mut app, _control, _generation, _rx) = app_with_dead_runtime();
-    app.add_event::<AudioNotice>();
+    app.add_event::<AudioOutputDeviceChanged>();
+    app.add_event::<AudioOutputDeviceFailed>();
     app.add_system(Phase::EarlyUpdate, audio_output_switch);
 
     bound(&mut app.world, || {

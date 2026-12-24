@@ -6,7 +6,7 @@ use acacia_audio_io::input::testing::{SyntheticDevice, SyntheticMicrophone};
 
 use acacia_audio_core::AudioMemory;
 
-use crate::AudioNotice;
+use crate::notices::AudioInputDeviceLost;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal as _;
 use acacia_audio_core::{AudioError, AudioInputPermission};
 use acacia_audio_io::{AudioInput, AudioInputSession};
@@ -94,10 +94,10 @@ fn losing_the_device_closes_the_session_with_the_reason_and_says_so_once() {
     assert_eq!(session.error().as_deref(), Some("the cable came out"));
     assert!(!microphone.is_open());
     app.world.swap_events();
-    let notices = app.world.read_events::<AudioNotice>().unwrap();
+    let notices = app.world.read_events::<AudioInputDeviceLost>().unwrap();
     assert_eq!(
         notices.iter().cloned().collect::<Vec<_>>(),
-        [AudioNotice::InputDeviceLost { session: session.id() }]
+        [AudioInputDeviceLost { session: session.id() }]
     );
 }
 

@@ -1,7 +1,11 @@
 use crate::AudioEvents;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::{Audio, AudioMixer, AudioNotice, AudioState};
+use acacia_audio_device::notices::{
+    AudioBarEvent, AudioBeatEvent, AudioEventStopped, AudioMarker, AudioProgrammerRequest, AudioSubdivisionEvent,
+    EngineQueueNotice, PendingNotice,
+};
+use acacia_audio_device::{Audio, AudioConcurrencyDecision, AudioMixer, AudioState};
 pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
     let _ = mixer.update_snapshots();
 }
@@ -9,6 +13,32 @@ pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
 use acacia_ecs::Active;
 use acacia_ecs::{EventWriter, Res, ResMut};
 use acacia_loader::server::AssetServer;
+
+/// The writers of every event type an `AudioEvents` update raises, one per
+/// kind of [`PendingNotice`].
+pub(crate) type NoticeWriters<'w> = (
+    EventWriter<'w, AudioConcurrencyDecision>,
+    EventWriter<'w, AudioMarker>,
+    EventWriter<'w, AudioBeatEvent>,
+    EventWriter<'w, AudioBarEvent>,
+    EventWriter<'w, AudioSubdivisionEvent>,
+    EventWriter<'w, AudioProgrammerRequest>,
+    EventWriter<'w, AudioEventStopped>,
+);
+
+/// Sends `notice` as the event of its own type.
+pub(crate) fn send_notice(writers: &mut NoticeWriters<'_>, notice: PendingNotice) {
+    let (decisions, markers, beats, bars, subdivisions, requests, stops) = writers;
+    match notice {
+        PendingNotice::ConcurrencyDecision(decision) => decisions.send(decision),
+        PendingNotice::Marker(marker) => markers.send(marker),
+        PendingNotice::Beat(beat) => beats.send(beat),
+        PendingNotice::Bar(bar) => bars.send(bar),
+        PendingNotice::Subdivision(subdivision) => subdivisions.send(subdivision),
+        PendingNotice::ProgrammerRequest(request) => requests.send(request),
+        PendingNotice::EventStopped(stopped) => stops.send(stopped),
+    }
+}
 
 /// An event's reference to an asset, as an asset id or an asset key.
 pub(crate) fn resolve_asset<T: acacia_core::Asset>(
@@ -30,7 +60,7 @@ pub(crate) fn audio_event_update(
     mut mixer: ResMut<'_, AudioMixer>,
     mut beat: ResMut<'_, BeatClock>,
     assets: Res<'_, AssetServer>,
-    mut notices: EventWriter<'_, AudioNotice>,
+    mut notices: NoticeWriters<'_>,
     mut engine_events: Option<ResMut<'_, acacia_events::EngineEventQueue>>,
     time: Option<Res<'_, acacia_app::Time>>,
     #[cfg(feature = "dimension-3d")] positions_3d: acacia_ecs::Query<
@@ -77,31 +107,23 @@ pub(crate) fn audio_event_update(
         if let Some(queue) = engine_events.as_deref_mut() {
             events.publish_notice_to_engine_queue(queue, &notice, sample_rate);
         }
-        notices.send(notice);
+        send_notice(&mut notices, notice);
     }
 }
 
 pub(crate) fn audio_concurrency_flush(
     mut audio: Option<ResMut<'_, Audio>>,
-    beat: Option<Res<'_, BeatClock>>,
-    mut notices: EventWriter<'_, AudioNotice>,
+    mut decisions: EventWriter<'_, AudioConcurrencyDecision>,
     mut engine_events: Option<ResMut<'_, acacia_events::EngineEventQueue>>,
 ) {
     let Some(audio) = audio.as_deref_mut() else {
         return;
     };
     let state = AudioState::of_mut(audio);
-    let default_rate = beat.as_ref().map_or(0, |clock| clock.sample_rate());
     for decision in state.drain_concurrency_notices() {
-        let rate = if decision.sample_rate != 0 {
-            decision.sample_rate
-        } else {
-            default_rate
-        };
-        let notice = AudioNotice::ConcurrencyDecision(decision);
         if let Some(queue) = engine_events.as_deref_mut() {
-            acacia_audio_device::notices::publish_notice_to_engine_queue(queue, &notice, rate, None, false);
+            decision.publish(queue);
         }
-        notices.send(notice);
+        decisions.send(decision);
     }
 }

@@ -1,5 +1,5 @@
-use crate::AudioNotice;
 use crate::notices::audio_input_watch;
+use crate::notices::{AudioInputDeviceLost, AudioInputPermissionChanged};
 use acacia_audio_io::{AudioInput, AudioInputSession};
 
 use acacia_audio_mixer::input::types::AudioInputFormat;
@@ -68,7 +68,8 @@ fn sine(frames: usize, hz: f64, sample_rate: u32, channels: usize) -> Vec<f32> {
 
 fn watched(input: AudioInput) -> App {
     let mut app = App::new();
-    app.add_event::<AudioNotice>();
+    app.add_event::<AudioInputDeviceLost>();
+    app.add_event::<AudioInputPermissionChanged>();
     app.add_resource(input);
     app.add_system(Phase::EarlyUpdate, audio_input_watch);
     app

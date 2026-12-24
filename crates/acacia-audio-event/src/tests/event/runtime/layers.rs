@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
@@ -228,7 +228,7 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
     assert!(
         !h.events
             .drain_notices()
-            .any(|notice| matches!(notice, AudioNotice::Marker { .. }))
+            .any(|notice| matches!(notice, PendingNotice::Marker(_)))
     );
     producer.write_interleaved(&[0.5; 1400]);
     level(&h.render(48), 0.75);
@@ -238,7 +238,11 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
+            PendingNotice::Marker(AudioMarker {
+                index: marker,
+                dsp_sample,
+                ..
+            }) => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect();
@@ -315,7 +319,11 @@ fn parent_markers_fire_once_and_timeline_ends_with_the_longest_layer() {
         notices
             .iter()
             .filter_map(|notice| match notice {
-                AudioNotice::Marker { marker, dsp_sample, .. } => Some((*marker, *dsp_sample)),
+                PendingNotice::Marker(AudioMarker {
+                    index: marker,
+                    dsp_sample,
+                    ..
+                }) => Some((*marker, *dsp_sample)),
                 _ => None,
             })
             .collect::<Vec<_>>(),
@@ -324,7 +332,7 @@ fn parent_markers_fire_once_and_timeline_ends_with_the_longest_layer() {
     assert_eq!(
         notices
             .iter()
-            .filter(|notice| matches!(notice, AudioNotice::EventStopped { .. }))
+            .filter(|notice| matches!(notice, PendingNotice::EventStopped(_)))
             .count(),
         1
     );

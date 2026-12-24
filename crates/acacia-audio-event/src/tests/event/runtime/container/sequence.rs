@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::SelectionMode;
@@ -506,14 +506,14 @@ fn a_marker_fires_on_the_sequence_timeline() {
     let markers: Vec<_> = h
         .events
         .drain_notices()
-        .filter(|notice| matches!(notice, AudioNotice::Marker { .. }))
+        .filter(|notice| matches!(notice, PendingNotice::Marker(_)))
         .collect();
     assert_eq!(
         markers,
-        [AudioNotice::Marker {
+        [PendingNotice::Marker(AudioMarker {
             event: id,
-            marker: 0,
+            index: 0,
             dsp_sample: 7_200,
-        }]
+        })]
     );
 }

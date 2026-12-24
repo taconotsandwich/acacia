@@ -122,7 +122,7 @@ fn apply_event(world: &mut acacia_ecs::World, event: RecoveryEvent) {
             state.set_output_device(output.device, output.format.backend);
             state.set_output_format(Some(output.format));
             state.set_output_error(None);
-            world.send_event(acacia_audio_device::AudioNotice::OutputDeviceChanged);
+            world.send_event(acacia_audio_device::notices::AudioOutputDeviceChanged);
             return;
         }
         RecoveryEvent::Lost => "audio output stopped; attempting device recovery".to_owned(),
@@ -131,7 +131,7 @@ fn apply_event(world: &mut acacia_ecs::World, event: RecoveryEvent) {
     state.set_output_format(None);
     if state.output_error() != Some(&error) {
         state.set_output_error(Some(error));
-        world.send_event(acacia_audio_device::AudioNotice::OutputDeviceFailed);
+        world.send_event(acacia_audio_device::notices::AudioOutputDeviceFailed);
     }
 }
 

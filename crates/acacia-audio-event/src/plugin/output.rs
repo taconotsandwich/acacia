@@ -3,7 +3,7 @@
 
 use super::*;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioOutputDeviceChanged, AudioOutputDeviceFailed};
 use acacia_audio_device::state::output::validate_device_request;
 use acacia_audio_mixer::backend::AudioBackend;
 use acacia_ecs::{Command, Commands, ResMut, World};
@@ -249,7 +249,7 @@ impl Command for PollOutputRoute {
         if changed {
             #[cfg(not(target_arch = "wasm32"))]
             refresh_output_route(world);
-            world.send_event(AudioNotice::OutputDeviceChanged);
+            world.send_event(AudioOutputDeviceChanged);
         }
     }
 }
@@ -284,10 +284,10 @@ impl Command for SwitchOutputDevice {
         match switch_audio_output_device(world, self.0.device.as_deref(), self.0.backend) {
             Ok(()) => {
                 #[cfg(not(target_arch = "wasm32"))]
-                world.send_event(AudioNotice::OutputDeviceChanged);
+                world.send_event(AudioOutputDeviceChanged);
             }
             Err(_) => {
-                world.send_event(AudioNotice::OutputDeviceFailed);
+                world.send_event(AudioOutputDeviceFailed);
             }
         };
     }
@@ -317,13 +317,13 @@ impl Command for PollWebSelection {
         state.set_output_format(completion.format);
         state.set_output_device(completion.device, AudioBackend::WebAudio);
         if completion.generation == generation {
-            let notice = if completion.error.is_some() {
-                AudioNotice::OutputDeviceFailed
-            } else {
-                AudioNotice::OutputDeviceChanged
-            };
+            let failed = completion.error.is_some();
             state.set_output_error(completion.error);
-            world.send_event(notice);
+            if failed {
+                world.send_event(AudioOutputDeviceFailed);
+            } else {
+                world.send_event(AudioOutputDeviceChanged);
+            }
         }
     }
 }

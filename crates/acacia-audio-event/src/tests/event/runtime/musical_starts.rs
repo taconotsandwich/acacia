@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::SelectionMode;
@@ -54,11 +54,11 @@ fn quantized_single_and_multi_starts_move_and_report_the_rendered_marker_sample(
         level(&output[offset..], 0.5);
         h.tick();
         assert!(h.events.drain_notices().any(|notice| notice
-            == AudioNotice::Marker {
+            == PendingNotice::Marker(AudioMarker {
                 event: id,
-                marker: 0,
+                index: 0,
                 dsp_sample: at
-            }));
+            })));
         assert!((h.events.timeline_position(id) - (121 - at) as f64 / 48_000.0).abs() < 1e-9);
     }
 }
@@ -93,11 +93,11 @@ fn all_layers_follow_one_grid_and_begin_together_after_a_tempo_edit() {
     level(&output[48..], 0.75);
     h.tick();
     assert!(h.events.drain_notices().any(|notice| notice
-        == AudioNotice::Marker {
+        == PendingNotice::Marker(AudioMarker {
             event: id,
-            marker: 0,
+            index: 0,
             dsp_sample: 25
-        }));
+        })));
     assert!((h.events.timeline_position(id) - 16.0 / 48_000.0).abs() < 1e-9);
 }
 

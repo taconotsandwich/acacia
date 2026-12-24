@@ -215,7 +215,7 @@ impl AudioInput {
     }
 
     /// Ask the user for the microphone. An undetermined permission turns
-    /// `Pending` and the answer arrives as `AudioNotice::InputPermission`;
+    /// `Pending` and the answer arrives as an `AudioInputPermissionChanged` event;
     /// a granted or pending one needs nothing. Android asks again after one
     /// refusal; a permission the platform will not ask for any more fails
     /// with `AudioError::InputPermission(Denied)`, and the user has to grant

@@ -226,7 +226,23 @@ fn event_access_registry_resolves_all_registered_domains() {
     #[cfg(feature = "acacia-animation2d")]
     assert!(events.resolve("Animator2DFinishedEvent").is_some());
     #[cfg(feature = "acacia-audio")]
-    assert!(events.resolve("AudioNotice").is_some());
+    for name in [
+        "AudioConcurrencyDecision",
+        "AudioMarker",
+        "AudioBeatEvent",
+        "AudioBarEvent",
+        "AudioSubdivisionEvent",
+        "AudioProgrammerRequest",
+        "AudioEventStopped",
+        "AudioDeviceListChange",
+        "AudioInputDeviceLost",
+        "AudioInputPermissionChanged",
+        "AudioOutputDeviceChanged",
+        "AudioOutputDeviceFailed",
+        "AudioSessionChange",
+    ] {
+        assert!(events.resolve(name).is_some(), "{name} is not registered");
+    }
     #[cfg(feature = "acacia-particles2d")]
     {
         assert!(events.resolve("ParticleDeathEvent2D").is_some());

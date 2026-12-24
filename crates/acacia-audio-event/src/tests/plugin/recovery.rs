@@ -101,21 +101,16 @@ fn recovery_events_update_hardware_format_without_replacing_the_mixer_or_spammin
     apply_event(&mut app.world, RecoveryEvent::Failed("no device".into()));
     apply_event(&mut app.world, RecoveryEvent::Restored(output()));
     app.world.swap_events();
-    let notices = app.world.read_events::<acacia_audio_device::AudioNotice>().unwrap();
-    assert_eq!(
-        notices
-            .iter()
-            .filter(|notice| **notice == acacia_audio_device::AudioNotice::OutputDeviceFailed)
-            .count(),
-        2
-    );
-    assert_eq!(
-        notices
-            .iter()
-            .filter(|notice| **notice == acacia_audio_device::AudioNotice::OutputDeviceChanged)
-            .count(),
-        1
-    );
+    let failures = app
+        .world
+        .read_events::<acacia_audio_device::notices::AudioOutputDeviceFailed>()
+        .unwrap();
+    assert_eq!(failures.len(), 2);
+    let changes = app
+        .world
+        .read_events::<acacia_audio_device::notices::AudioOutputDeviceChanged>()
+        .unwrap();
+    assert_eq!(changes.len(), 1);
     let state_audio = app.world.resource::<acacia_audio_device::Audio>();
     let state = acacia_audio_device::AudioState::of(&state_audio);
     assert_eq!(state.output_format().unwrap().sample_rate, 44_100);

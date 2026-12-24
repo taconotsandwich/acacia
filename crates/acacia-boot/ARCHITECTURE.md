@@ -117,7 +117,7 @@ and reads `AppExit`.
   `LibcAllocator` as global allocator and `panic_abort`.
 - `dimension-2d`, `dimension-3d`: forwarded to the app, node and script
   crates. `tracing-max-off`: tracing's `release_max_level_off`.
-- `acacia-audio`: audio resources and `AudioNotice` for scripts.
+- `acacia-audio`: audio resources and the audio notice events for scripts.
   `test-fixtures`: `test_fixtures`, on through `acacia-boot-linkcheck`.
 - `acacia-build` turns on `tracing-max-off`, `bare` or `desktop`, and the
   dimension features of the project's packages.

@@ -7,7 +7,9 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioConcurrencyPlayback;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{
+    AudioBarEvent, AudioBeatEvent, AudioEventStopped, AudioMarker, AudioSubdivisionEvent, PendingNotice,
+};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_loader::Handle;
@@ -62,26 +64,26 @@ impl AudioEvents {
                     bar,
                     beat_in_bar,
                     dsp_sample,
-                } => AudioNotice::Beat {
+                } => PendingNotice::Beat(AudioBeatEvent {
                     beat,
                     bar,
                     beat_in_bar,
                     dsp_sample,
-                },
-                BeatNotice::Bar { bar, dsp_sample } => AudioNotice::Bar { bar, dsp_sample },
+                }),
+                BeatNotice::Bar { bar, dsp_sample } => PendingNotice::Bar(AudioBarEvent { bar, dsp_sample }),
                 BeatNotice::Subdivision {
                     quantization,
                     index,
                     bar,
                     beat,
                     dsp_sample,
-                } => AudioNotice::Subdivision {
+                } => PendingNotice::Subdivision(AudioSubdivisionEvent {
                     quantization,
                     index,
                     bar,
                     beat,
                     dsp_sample,
-                },
+                }),
             });
         }
         self.notices.record_dropped(
@@ -191,7 +193,8 @@ impl AudioEvents {
         instance.music = Default::default();
         instance.bank_leases = Default::default();
         instance.reset_parameters();
-        self.notices.push(AudioNotice::EventStopped { event: id });
+        self.notices
+            .push(PendingNotice::EventStopped(AudioEventStopped { event: id }));
     }
 
     pub(super) fn emit_markers(
@@ -215,11 +218,11 @@ impl AudioEvents {
             if (position > previous || (position == previous && !instance.initial_markers_sent))
                 && position <= instance.timeline
             {
-                self.notices.push(AudioNotice::Marker {
+                self.notices.push(PendingNotice::Marker(AudioMarker {
                     event: id,
-                    marker: index as u32,
+                    index: index as u32,
                     dsp_sample: sample.saturating_sub(((instance.timeline - position) * rate).round() as u64),
-                });
+                }));
             }
         }
         for (index, action) in instance.definition.timeline.actions.iter().enumerate() {

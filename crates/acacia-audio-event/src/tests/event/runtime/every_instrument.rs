@@ -2,7 +2,7 @@
 
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -243,7 +243,7 @@ fn every_instrument_creates_and_plays() {
                 assert!(
                     h.events
                         .drain_notices()
-                        .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { .. })),
+                        .any(|notice| matches!(notice, PendingNotice::ProgrammerRequest(_))),
                     "{tag}: asked for no clip",
                 );
                 let clip = h.clips[TONE].get().unwrap();

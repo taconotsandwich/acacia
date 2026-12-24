@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::EventTransition;
@@ -101,11 +101,11 @@ fn rendered_actions_are_ordered_once_and_do_not_leak_as_marker_notices() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker {
+            PendingNotice::Marker(AudioMarker {
                 event,
-                marker,
+                index: marker,
                 dsp_sample,
-            } => Some((event, marker, dsp_sample)),
+            }) => Some((event, marker, dsp_sample)),
             _ => None,
         })
         .collect();

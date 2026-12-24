@@ -1,9 +1,10 @@
-use super::super::{AudioNotice, audio_device_watch, audio_input_watch};
+use super::super::{AudioInputDeviceLost, AudioInputPermissionChanged, audio_device_watch, audio_input_watch};
 use acacia_app::App;
 use acacia_audio_clock::DspClock;
 use acacia_audio_io::input::session::SessionState;
 use acacia_audio_io::{
-    AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioInput, AudioInputMonitorOptions, AudioInputSession,
+    AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange, AudioDevices, AudioInput, AudioInputMonitorOptions,
+    AudioInputSession,
 };
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, capture_ring};
 use acacia_audio_mixer::input::types::AudioInputFormat;
@@ -39,7 +40,8 @@ fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, chann
 }
 fn watched(input: AudioInput) -> App {
     let mut app = App::new();
-    app.add_event::<AudioNotice>();
+    app.add_event::<AudioInputDeviceLost>();
+    app.add_event::<AudioInputPermissionChanged>();
     app.add_resource(input);
     app.add_system(Phase::EarlyUpdate, audio_input_watch);
     app
@@ -87,18 +89,18 @@ fn independent_sessions_keep_reads_positions_and_lost_notices_separate() {
     app.world.swap_events();
     let notices: Vec<_> = app
         .world
-        .read_events::<AudioNotice>()
+        .read_events::<AudioInputDeviceLost>()
         .unwrap()
         .iter()
         .cloned()
         .collect();
-    assert_eq!(notices, [AudioNotice::InputDeviceLost { session: left.id() }]);
+    assert_eq!(notices, [AudioInputDeviceLost { session: left.id() }]);
     assert!(!left.is_capturing());
     assert!(right.is_capturing());
     assert_eq!(right.error(), None);
     app.update();
     app.world.swap_events();
-    assert_eq!(app.world.read_events::<AudioNotice>().unwrap().iter().count(), 0);
+    assert_eq!(app.world.read_events::<AudioInputDeviceLost>().unwrap().len(), 0);
 }
 
 #[test]
@@ -134,7 +136,7 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
 #[test]
 fn the_watch_system_sends_one_notice_per_change() {
     let mut app = App::new();
-    app.add_event::<AudioNotice>();
+    app.add_event::<AudioDeviceListChange>();
     let devices = AudioDevices::new();
     let cache = Arc::clone(devices.cache());
     app.add_resource(devices);
@@ -144,12 +146,9 @@ fn the_watch_system_sends_one_notice_per_change() {
     // them in; swap here to read what the frame just sent.
     let notices = |app: &mut App| {
         app.world.swap_events();
-        app.world.read_events::<AudioNotice>().map_or(0, |events| {
-            events
-                .iter()
-                .filter(|notice| matches!(notice, AudioNotice::DeviceListChanged(_)))
-                .count()
-        })
+        app.world
+            .read_events::<AudioDeviceListChange>()
+            .map_or(0, |events| events.len())
     };
 
     app.update();
@@ -171,7 +170,7 @@ fn the_watch_system_sends_one_notice_per_change() {
 
     // No resource: the system stays quiet.
     let mut bare = App::new();
-    bare.add_event::<AudioNotice>();
+    bare.add_event::<AudioDeviceListChange>();
     bare.add_system(Phase::EarlyUpdate, audio_device_watch);
     bare.update();
     assert_eq!(notices(&mut bare), 0);

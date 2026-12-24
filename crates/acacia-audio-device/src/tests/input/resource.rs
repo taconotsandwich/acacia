@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_core::AudioError;
 
-use crate::AudioNotice;
 use crate::notices::audio_input_watch;
+use crate::notices::{AudioInputDeviceLost, AudioInputPermissionChanged};
 use acacia_audio_clock::AudioClock;
 use acacia_audio_io::{AudioInput, AudioInputSession};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
@@ -14,12 +14,9 @@ fn lost_notices(app: &mut App) -> usize {
     // A frame's events sit in the back buffer until the next frame swaps
     // them in; swap here to read what the frame just sent.
     app.world.swap_events();
-    app.world.read_events::<AudioNotice>().map_or(0, |events| {
-        events
-            .iter()
-            .filter(|notice| matches!(notice, AudioNotice::InputDeviceLost { .. }))
-            .count()
-    })
+    app.world
+        .read_events::<AudioInputDeviceLost>()
+        .map_or(0, |events| events.len())
 }
 
 #[test]
@@ -199,7 +196,8 @@ fn the_watch_system_reports_a_lost_device_once() {
 
     // An app without the resource sends nothing.
     let mut bare = App::new();
-    bare.add_event::<AudioNotice>();
+    bare.add_event::<AudioInputDeviceLost>();
+    bare.add_event::<AudioInputPermissionChanged>();
     bare.add_system(Phase::EarlyUpdate, audio_input_watch);
     bare.update();
     assert_eq!(lost_notices(&mut bare), 0);

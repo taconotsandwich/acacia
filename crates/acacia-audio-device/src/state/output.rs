@@ -114,8 +114,8 @@ impl AudioState {
 
     /// Ask for the output to move to `device`, an `AudioDeviceInfo::id`, or
     /// to the host default. The plugin applies it before the next frame's
-    /// update and sends `AudioNotice::OutputDeviceChanged` or
-    /// `AudioNotice::OutputDeviceFailed`; `output_error` keeps a failure.
+    /// update and sends `AudioOutputDeviceChanged` or
+    /// `AudioOutputDeviceFailed`; `output_error` keeps a failure.
     /// Live voices and mixer state survive device changes. Browser selection
     /// completes asynchronously; rapid pending requests coalesce to the latest
     /// target. Permission or device availability can still reject a supported request.

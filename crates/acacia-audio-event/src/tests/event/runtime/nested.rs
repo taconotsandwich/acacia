@@ -3,7 +3,7 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioEventStopped, AudioProgrammerRequest, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
@@ -123,7 +123,7 @@ fn nested_chain_resolves_in_one_update_and_reports_completion_together() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::EventStopped { event } => Some(event),
+            PendingNotice::EventStopped(AudioEventStopped { event }) => Some(event),
             _ => None,
         })
         .collect();
@@ -249,11 +249,10 @@ fn nested_programmer_request_names_the_owned_child() {
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
     assert_eq!(h.events.instance(child).unwrap().asset_reference(), "dialogue");
-    assert!(
-        h.events
-            .drain_notices()
-            .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if event == child))
-    );
+    assert!(h.events.drain_notices().any(|notice| matches!(
+        notice,
+        PendingNotice::ProgrammerRequest(AudioProgrammerRequest { event, .. }) if event == child
+    )));
     h.events
         .set_programmer_clip(child, &h.clips["tone"].get().unwrap())
         .unwrap();

@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioInputProcessingMode, AudioInputProcessingOptions,
-    AudioInputSession, AudioNotice, AudioPlugin,
+    AudioClock, AudioDevices, AudioInput, AudioInputDeviceLost, AudioInputOptions, AudioInputProcessingMode,
+    AudioInputProcessingOptions, AudioInputSession, AudioOutputDeviceChanged, AudioOutputDeviceFailed, AudioPlugin,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
@@ -217,16 +217,16 @@ pub fn tick() {
             return;
         };
         session.app.run_once();
-        if let Some(events) = session.app.world.read_events::<AudioNotice>() {
-            for notice in events.iter() {
-                match notice {
-                    AudioNotice::InputDeviceLost { .. } => session.lost_notices += 1,
-                    AudioNotice::OutputDeviceChanged => session.output_changed += 1,
-                    AudioNotice::OutputDeviceFailed => session.output_failed += 1,
-                    _ => {}
-                }
-            }
-        }
+        let world = &session.app.world;
+        session.lost_notices += world
+            .read_events::<AudioInputDeviceLost>()
+            .map_or(0, |events| events.len() as u64);
+        session.output_changed += world
+            .read_events::<AudioOutputDeviceChanged>()
+            .map_or(0, |events| events.len() as u64);
+        session.output_failed += world
+            .read_events::<AudioOutputDeviceFailed>()
+            .map_or(0, |events| events.len() as u64);
         let Some(input) = session.input.as_mut() else {
             return;
         };

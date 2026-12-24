@@ -7,7 +7,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use acacia_audio::{Audio, AudioBackend, AudioClock, AudioNotice, AudioRenderState, engine::AudioState};
+use acacia_audio::{
+    Audio, AudioBackend, AudioClock, AudioInputDeviceLost, AudioOutputDeviceChanged, AudioOutputDeviceFailed,
+    AudioRenderState, engine::AudioState,
+};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde_json::json;
 
@@ -39,29 +42,44 @@ fn assert_released() {
     })
 }
 
-fn wait_for_notice(app: &mut acacia_app::App, expected: AudioNotice) {
-    wait_for_notices(app, &[expected]);
+/// Updates `app` until `arrived` reports that every notice it watches for has come.
+fn wait_for_notices(app: &mut acacia_app::App, expected: &str, mut arrived: impl FnMut(&acacia_app::App) -> bool) {
+    crate::workloads::wait_until(&format!("PulseAudio did not deliver {expected}"), None, || {
+        app.update();
+        arrived(app).then_some(())
+    })
 }
 
-fn wait_for_notices(app: &mut acacia_app::App, expected: &[AudioNotice]) {
-    let mut seen = vec![false; expected.len()];
-    crate::workloads::wait_until(
-        &format!("PulseAudio did not deliver notices {expected:?}"),
-        None,
-        || {
-            app.update();
-            if let Some(notices) = app.world.read_events::<AudioNotice>() {
-                for (index, notice) in expected.iter().enumerate() {
-                    seen[index] |= notices.contains(notice);
-                }
-            }
-            if seen.iter().all(|found| *found) {
-                return Some(());
-            }
+fn wait_for_output_change(app: &mut acacia_app::App) {
+    wait_for_notices(app, "an output device change", |app| {
+        app.world
+            .read_events::<AudioOutputDeviceChanged>()
+            .is_some_and(|changes| !changes.is_empty())
+    });
+}
 
-            None
-        },
-    )
+fn wait_for_output_failure(app: &mut acacia_app::App) {
+    wait_for_notices(app, "an output device failure", |app| {
+        app.world
+            .read_events::<AudioOutputDeviceFailed>()
+            .is_some_and(|failures| !failures.is_empty())
+    });
+}
+
+/// Updates `app` until both the output failure and the loss of input `session` have come.
+fn wait_for_output_and_input_loss(app: &mut acacia_app::App, session: acacia_audio::AudioInputSessionId) {
+    let (mut failed, mut lost) = (false, false);
+    wait_for_notices(app, "the output failure and the input loss", |app| {
+        failed |= app
+            .world
+            .read_events::<AudioOutputDeviceFailed>()
+            .is_some_and(|failures| !failures.is_empty());
+        lost |= app
+            .world
+            .read_events::<AudioInputDeviceLost>()
+            .is_some_and(|losses| losses.contains(&AudioInputDeviceLost { session }));
+        failed && lost
+    });
 }
 
 #[test]
@@ -80,7 +98,7 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
         let before = app.world.resource::<AudioClock>().0.current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "move", "name": name}));
-        wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+        wait_for_output_change(&mut app);
         backend_signal::read_signal(&mut app, &mut capture);
         buffering::assert_duplex(&app, &capture);
         let state_audio = app.world.resource::<Audio>();
@@ -148,9 +166,9 @@ fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
         let before = app.world.resource::<AudioClock>().0.current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "stop", "crash": true}));
-        wait_for_notice(&mut app, AudioNotice::OutputDeviceFailed);
+        wait_for_output_failure(&mut app);
         control(json!({"action": "start", "rate": rate}));
-        wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+        wait_for_output_change(&mut app);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             backend_signal::read_signal(&mut app, &mut capture);
             buffering::assert_duplex(&app, &capture);
@@ -443,7 +461,7 @@ fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
     buffering::assert_duplex(&app, &capture);
     let before = app.world.resource::<AudioClock>().0.current_samples();
     control(json!({"action": "remove_sink", "name": "acacia_auto_move"}));
-    wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+    wait_for_output_change(&mut app);
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
     assert_eq!(
@@ -481,13 +499,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     let before = clock.0.current_samples();
     let position = monitor.played_seconds();
     control(json!({"action": "remove_sink", "name": "acacia_last"}));
-    wait_for_notices(
-        &mut app,
-        &[
-            AudioNotice::OutputDeviceFailed,
-            AudioNotice::InputDeviceLost { session: capture.id() },
-        ],
-    );
+    wait_for_output_and_input_loss(&mut app, capture.id());
     assert!(capture.error().is_some());
     assert!(capture.format().is_none());
     drop(capture);
@@ -495,7 +507,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     AudioState::of_mut(app.world.resource_mut::<Audio>())
         .switch_output_device(Some("pulseaudio:acacia_last"), Some(AudioBackend::PulseAudio))
         .unwrap();
-    wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+    wait_for_output_change(&mut app);
     let mut capture = app
         .world
         .resource_mut::<AudioInput>()

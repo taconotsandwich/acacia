@@ -36,6 +36,9 @@ fn default_device(list: &[AudioDeviceInfo], kind: AudioDeviceKind) -> Option<&st
         .map(|device| device.id.as_str())
 }
 
+/// Scripts read each change as an event of this type.
+impl acacia_ecs::Event for AudioDeviceListChange {}
+
 impl AudioDeviceListChange {
     pub fn added(&self) -> impl Iterator<Item = &AudioDeviceInfo> {
         self.current

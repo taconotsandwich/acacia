@@ -41,7 +41,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `event::parameters`, `event::globals`, `event::layers` | `GameSyncs`, owners, state groups, bus bindings and meters; global parameters; layer control |
 | `event::music`, `event::transition_runtime`, `event::nested`, `event::reference`, `event::residency` | Music cursors, jumps and switches; transitions; child events; cycle refusal; bank retention |
 | `event::snapshot_runtime`, `event::concurrency_runtime`, `event::ducking`, `event::routing`, `event::listeners` | Snapshot events; owners and concurrency; ducking; routes; listener selection |
-| `event::systems`, `event::forward` | `audio_event_update`, `audio_snapshot_update`, `audio_concurrency_flush`; notices to the `EngineEventQueue` |
+| `event::systems`, `event::forward` | `audio_event_update`, `audio_snapshot_update`, `audio_concurrency_flush`; each notice kind sent as its own event and published to the `EngineEventQueue` |
 | `inspection`, `live_update`, `session` | `AudioInspection` and its parts, `inspection::provider` (`AudioInspectionError`); `AudioLiveEdit`, `AudioLiveContext`, `AudioLiveCaptureHost`; platform session notices |
 | `workloads`, `codec_seek_workload` | Benchmark workloads (`benchmarks`, `wav`, `flac`) |
 

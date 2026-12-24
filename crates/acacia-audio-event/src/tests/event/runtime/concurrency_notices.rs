@@ -7,8 +7,8 @@ use acacia_audio_device::AudioConcurrencyDecisionKind;
 use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::AudioConcurrencyReason;
 use acacia_audio_device::AudioConcurrencyScope;
-use acacia_audio_device::AudioNotice;
 use acacia_audio_device::ConcurrencyDiagnostics;
+use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
@@ -111,7 +111,7 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::ConcurrencyDecision(decision) => Some(decision),
+            PendingNotice::ConcurrencyDecision(decision) => Some(decision),
             _ => None,
         })
         .collect();
@@ -175,7 +175,7 @@ fn notice_queue_is_bounded_and_publishes_all_retained_decisions_to_engine_queue(
         assert_eq!(decision.reason, AudioConcurrencyReason::UnknownGroup);
         assert!(h.events.publish_notice_to_engine_queue(
             &mut queue,
-            &AudioNotice::ConcurrencyDecision(decision),
+            &PendingNotice::ConcurrencyDecision(decision),
             48_000,
         ));
     }

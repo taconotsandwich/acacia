@@ -11,7 +11,7 @@ use std::time::Duration;
 use acacia_app::App;
 use acacia_audio::{
     Audio, AudioBank, AudioBankAsset, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioEvent,
-    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, AudioPlugin,
+    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin, AudioProgrammerRequest,
     AudioSnapshot, AudioVoiceInspection, Quantization, engine::AudioState,
 };
 use acacia_audio_session_editor::document::parse_valid;
@@ -215,11 +215,10 @@ impl Stage {
         let asked = (0..1000).any(|_| {
             self.app.update();
             std::thread::sleep(Duration::from_millis(1));
-            self.app.world.read_events::<AudioNotice>().is_some_and(|notices| {
-                notices
-                    .iter()
-                    .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if *event == id))
-            })
+            self.app
+                .world
+                .read_events::<AudioProgrammerRequest>()
+                .is_some_and(|requests| requests.iter().any(|request| request.event == id))
         });
         assert!(asked, "the instrument never asked for its sound");
     }

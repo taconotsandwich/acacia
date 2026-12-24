@@ -2,7 +2,7 @@ use super::AudioEvents;
 use super::{instance::EventInstance, instance::EventState};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 mod layered;
@@ -211,11 +211,11 @@ impl AudioEvents {
                             instance.timeline_actions.push(action, marker.dsp_sample);
                         }
                     } else {
-                        self.notices.push(AudioNotice::Marker {
+                        self.notices.push(PendingNotice::Marker(AudioMarker {
                             event: id,
-                            marker: marker.index,
+                            index: marker.index,
                             dsp_sample: marker.dsp_sample,
-                        });
+                        }));
                     }
                 }
                 let dropped = voice.monitor.dropped_markers();

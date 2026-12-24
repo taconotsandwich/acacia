@@ -9,7 +9,8 @@ use crate::{AudioPlugin, switch_audio_output_device};
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::{RuntimeReceiver, runtime_channel};
 use acacia_audio_core::AudioError;
-use acacia_audio_device::{Audio, AudioNotice, AudioState};
+use acacia_audio_device::notices::{AudioOutputDeviceChanged, AudioOutputDeviceFailed};
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_io::AudioOutputFormat;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
@@ -22,12 +23,9 @@ use super::audio_output_switch;
 /// buffer until the next frame swaps them in.
 fn failed_notices(app: &mut App) -> usize {
     app.world.swap_events();
-    app.world.read_events::<AudioNotice>().map_or(0, |events| {
-        events
-            .iter()
-            .filter(|notice| **notice == AudioNotice::OutputDeviceFailed)
-            .count()
-    })
+    app.world
+        .read_events::<AudioOutputDeviceFailed>()
+        .map_or(0, |events| events.len())
 }
 
 pub(crate) fn offline_app() -> App {
@@ -209,7 +207,8 @@ fn selecting_a_server_moved_device_must_apply_the_new_request() {
 #[test]
 fn a_missing_device_fails_with_a_notice_and_leaves_the_state_usable() {
     let (mut app, control, generation, mut rx) = app_with_dead_runtime();
-    app.add_event::<AudioNotice>();
+    app.add_event::<AudioOutputDeviceChanged>();
+    app.add_event::<AudioOutputDeviceFailed>();
     app.add_system(Phase::EarlyUpdate, audio_output_switch);
     AudioState::of_mut(app.world.resource_mut::<Audio>())
         .switch_output_device(Some("acacia-test:no-such-device"), None)

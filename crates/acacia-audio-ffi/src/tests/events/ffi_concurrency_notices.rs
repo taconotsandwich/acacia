@@ -3,17 +3,18 @@ use acacia_audio_clock::DspClock;
 use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use acacia_audio_device::event::concurrency::SharedConcurrency;
+use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_device::{
     AudioConcurrencyDecision, AudioConcurrencyDecisionKind, AudioConcurrencyPlayback, AudioConcurrencyReason,
-    AudioConcurrencyScope, AudioNotice, AudioState,
+    AudioConcurrencyScope, AudioState,
 };
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_events::{ArenaReader, EngineEventQueue, EventId};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
 
-fn notice(index: usize) -> AudioNotice {
-    AudioNotice::ConcurrencyDecision(AudioConcurrencyDecision {
+fn notice(index: usize) -> PendingNotice {
+    PendingNotice::ConcurrencyDecision(AudioConcurrencyDecision {
         kind: AudioConcurrencyDecisionKind::Rejected,
         playback: AudioConcurrencyPlayback::Voice(AudioVoiceId(index as u32)),
         replacement: None,

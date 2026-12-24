@@ -1,5 +1,5 @@
 use super::{AdmissionUndo, AudioConcurrencyPlayback, Concurrency};
-use crate::AudioNotice;
+use crate::notices::{EngineQueueNotice, PendingNotice};
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -225,7 +225,7 @@ impl crate::AudioState {
             .decisions
             .drain()
             .map(|notice| match notice {
-                AudioNotice::ConcurrencyDecision(decision) => decision,
+                PendingNotice::ConcurrencyDecision(decision) => decision,
                 _ => unreachable!("concurrency decision queue"),
             })
             .collect::<Vec<_>>()
@@ -236,14 +236,7 @@ impl crate::AudioState {
     pub fn flush_concurrency_to_engine_queue(&mut self, queue: &mut acacia_events::EngineEventQueue) -> usize {
         let mut count = 0;
         for decision in self.drain_concurrency_notices() {
-            let rate = decision.sample_rate;
-            if crate::event::notices::publish_notice_to_engine_queue(
-                queue,
-                &AudioNotice::ConcurrencyDecision(decision),
-                rate,
-                None,
-                false,
-            ) {
+            if decision.publish(queue) {
                 count += 1;
             }
         }

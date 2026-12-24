@@ -6,7 +6,7 @@ use cpal::traits::{DeviceTrait, HostTrait};
 use super::*;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioOutputDeviceChanged, AudioOutputDeviceFailed};
 use acacia_audio_mixer::{AudioOutputMode, backend::AudioBackend, command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::voice::source::VoiceSource;
 
@@ -78,12 +78,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
         state.output_format().is_none() && state.output_error().is_some_and(|error| error.contains("wasapi"))
     });
     app.update();
-    assert!(
-        app.world
-            .read_events::<AudioNotice>()
-            .unwrap()
-            .contains(&AudioNotice::OutputDeviceFailed)
-    );
+    assert!(!app.world.read_events::<AudioOutputDeviceFailed>().unwrap().is_empty());
     let paused = clock.current_samples();
     {
         let process = PROCESS_AUDIO_RUNTIME.lock().unwrap();
@@ -103,12 +98,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
             .is_some_and(|format| format.backend == AudioBackend::CoreAudio)
     });
     app.update();
-    assert!(
-        app.world
-            .read_events::<AudioNotice>()
-            .unwrap()
-            .contains(&AudioNotice::OutputDeviceChanged)
-    );
+    assert!(!app.world.read_events::<AudioOutputDeviceChanged>().unwrap().is_empty());
     until(&mut app, |_| clock.current_samples() > paused);
     let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);

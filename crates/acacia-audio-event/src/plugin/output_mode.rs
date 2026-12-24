@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioOutputDeviceChanged, AudioOutputDeviceFailed};
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_ecs::{Command, World};
 
@@ -70,9 +70,9 @@ pub(super) struct SwitchOutputMode(pub(super) AudioOutputMode);
 impl Command for SwitchOutputMode {
     fn apply(self: Box<Self>, world: &mut World) {
         match switch_audio_output_mode(world, self.0) {
-            Ok(true) => world.send_event(AudioNotice::OutputDeviceChanged),
+            Ok(true) => world.send_event(AudioOutputDeviceChanged),
             Ok(false) => {}
-            Err(_) => world.send_event(AudioNotice::OutputDeviceFailed),
+            Err(_) => world.send_event(AudioOutputDeviceFailed),
         }
     }
 }

@@ -5,8 +5,8 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioConcurrencyPlayback;
-use acacia_audio_device::AudioNotice;
 use acacia_audio_device::event::notices::Notices;
+use acacia_audio_device::notices::{AudioEventStopped, AudioMarker, AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_audio_event_model::parameter_value::invalid;
@@ -386,27 +386,28 @@ impl AudioEvents {
     pub fn timeline_position(&self, id: AudioEventId) -> f64 {
         self.instance(id).map_or(0.0, EventInstance::timeline_position)
     }
-    pub fn drain_notices(&mut self) -> impl Iterator<Item = AudioNotice> + '_ {
+    pub fn drain_notices(&mut self) -> impl Iterator<Item = PendingNotice> + '_ {
         let shared: Vec<_> = self.concurrency.lock().decisions.drain().collect();
         self.notices.drain().chain(shared)
     }
 
-    /// Encodes one [`AudioNotice`] produced or observed with this controller
+    /// Encodes one [`PendingNotice`] produced or observed with this controller
     /// into the unified [`acacia_events::EngineEventQueue`].
     pub fn publish_notice_to_engine_queue(
         &self,
         queue: &mut acacia_events::EngineEventQueue,
-        notice: &AudioNotice,
+        notice: &PendingNotice,
         sample_rate: u32,
     ) -> bool {
         let marker_info = match notice {
-            AudioNotice::Marker { event, marker, .. } => self
-                .marker(*event, *marker)
+            PendingNotice::Marker(AudioMarker { event, index, .. }) => self
+                .marker(*event, *index)
                 .map(|def| (def.name.as_str(), def.position_seconds)),
             _ => None,
         };
         let event_released = match notice {
-            AudioNotice::ProgrammerRequest { event, .. } | AudioNotice::EventStopped { event } => {
+            PendingNotice::ProgrammerRequest(AudioProgrammerRequest { event, .. })
+            | PendingNotice::EventStopped(AudioEventStopped { event }) => {
                 self.instance(*event).is_none_or(|instance| instance.is_released())
             }
             _ => false,

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_device::AudioNotice;
+use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -39,7 +39,7 @@ fn authored_processing_round_trips_and_drives_source_time_and_markers() {
     assert!(
         !h.events
             .drain_notices()
-            .any(|notice| matches!(notice, AudioNotice::Marker { .. }))
+            .any(|notice| matches!(notice, PendingNotice::Marker(_)))
     );
     h.render(1440);
     h.tick();
@@ -47,7 +47,11 @@ fn authored_processing_round_trips_and_drives_source_time_and_markers() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
+            PendingNotice::Marker(AudioMarker {
+                index: marker,
+                dsp_sample,
+                ..
+            }) => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect();

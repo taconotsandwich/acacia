@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_audio::{
     Audio, AudioClip, AudioClipLoadType, AudioEvent, AudioEventId, AudioEvents, AudioFade, AudioMixerSettings,
-    AudioNotice, EventState, Quantization, engine::AudioState,
+    AudioProgrammerRequest, EventState, Quantization, engine::AudioState,
 };
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
@@ -158,11 +158,10 @@ impl Audition {
     }
 
     fn heard_the_request(&self) -> bool {
-        self.app.world.read_events::<AudioNotice>().is_some_and(|notices| {
-            notices
-                .iter()
-                .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if *event == self.event))
-        })
+        self.app
+            .world
+            .read_events::<AudioProgrammerRequest>()
+            .is_some_and(|requests| requests.iter().any(|request| request.event == self.event))
     }
 
     pub(super) fn state(&self) -> AuditionState {

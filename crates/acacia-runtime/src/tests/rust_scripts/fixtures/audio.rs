@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_audio::{
-    Audio, AudioBusId, AudioClip, AudioClock, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioMixerSettings,
-    AudioNotice, AudioPlayOptions, BeatClock,
+    Audio, AudioBeatEvent, AudioBusId, AudioClip, AudioClock, AudioDevices, AudioEvents, AudioInput, AudioMixer,
+    AudioMixerSettings, AudioPlayOptions, BeatClock,
 };
 use acacia_script_rs::script::{Events, ScriptCtx, Update, script};
 
@@ -13,7 +13,7 @@ static STARTS: AtomicUsize = AtomicUsize::new(0);
 #[script(access(
     resource_write(Audio, AudioMixer, AudioInput),
     resource_read(AudioEvents, BeatClock, AudioClock, AudioMixerSettings, AudioDevices),
-    event_read(AudioNotice)
+    event_read(AudioBeatEvent)
 ))]
 #[derive(Default, Clone)]
 struct AudioProbe {
@@ -22,11 +22,8 @@ struct AudioProbe {
 
 impl Update for AudioProbe {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        for notice in Events::read::<AudioNotice>(cx).iter() {
-            if let AudioNotice::Beat {
-                bar: 7, beat_in_bar: 2, ..
-            } = notice
-            {
+        for beat in Events::read::<AudioBeatEvent>(cx).iter() {
+            if (beat.bar, beat.beat_in_bar) == (7, 2) {
                 BEATS.fetch_add(1, Ordering::SeqCst);
             }
         }

@@ -24,7 +24,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns source tracking (`AudioSourceTracking`, `AudioSourceKey`), source
   poses and velocities, listener occlusion, geometry occlusion queries,
   room paths and reflections.
-- Owns concurrency groups, ducking and `AudioNotice`s (`event`).
+- Owns concurrency groups, ducking and the notice events (`event`).
 - Owns command capture and replay (`AudioCommandCapture`,
   `AudioCommandReplay`) and the `Recorded*` aliases over `DeviceHost`.
 - Defines `DeviceHost` and the aliases bound to it: `AudioMixer`,
@@ -44,7 +44,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `state::output`, `state::session` | Device and mode switching, `render`; `haptics`, `objects`, `soundfield`, `secondary`; the platform session |
 | `state::stream`, `state::pcm`, `state::delivery`, `state::command_sink` | Streamed and live voices, `MonitorHost`; PCM taps and recordings; deliveries; `ScheduleHost`, `MidiHost` |
 | `state::internal` | `AudioStateInternal`: what `acacia-audio-event` and `acacia-audio-ffi` call |
-| `event` | `concurrency` (`Concurrency`, `AudioConcurrencyDecision`), `ducking`, `notices` (`AudioNotice`, `Notices`) |
+| `event` | `concurrency` (`Concurrency`, `AudioConcurrencyDecision`), `ducking`, `notices` (the notice event types, `PendingNotice`, `Notices`, `EngineQueueNotice`) |
 | `command_capture` | `AudioCommandCapture`, `AudioCommandReplay`, the `Recorded*` aliases |
 | `mixer`, `plugin::mixer_settings` | Per-frame mixer systems; applying mixer settings and concurrency groups from config |
 | `processor`, `source_graph`, `pcm` | `AudioProcessorRegistry`; `SourceGraphLoader`, `AudioPlayable`; PCM tests |
@@ -62,8 +62,11 @@ Package: `acacia-audio`. Zone: runtime.
   game passes it to `AudioInputSession::monitor`.
 - `AudioPlayable`: the sealed trait `play` accepts: `AudioClip`,
   `AudioSourceGraph`, or an `Arc` of either.
-- `Concurrency`: group limits, admissions, steals and the decisions
-  published as `AudioNotice::ConcurrencyDecision`.
+- `Concurrency`: group limits, admissions, steals and the
+  `AudioConcurrencyDecision` events. Each notice kind is its own ECS event
+  type (`AudioMarker`, `AudioBeatEvent` and the rest), registered by
+  `register_notice_events`; `Notices` queues the playback and clock kinds
+  as `PendingNotice`; `EngineQueueNotice` publishes a kind to C#.
 - `AudioCommandReplay`: renders a captured log offline and reads back
   its PCM, recordings and analysis taps.
 
@@ -114,8 +117,7 @@ reaping.
   `acacia-binary`, `acacia-graph` (`graph-authoring`); `cpal` (not
   wasm32-unknown-unknown), `glam`, `serde_json`, `crossbeam-channel`.
 - Dependents: `acacia-audio-event`, `acacia-audio-ffi`, `acacia-audio`;
-  optionally `acacia-audio-session-editor`;
-  `acacia-audio-import` in tests.
+  optionally `acacia-audio-session-editor`; `acacia-audio-import` in tests.
 
 ## Features
 
