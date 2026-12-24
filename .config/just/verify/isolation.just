@@ -173,6 +173,12 @@ isolation-profiler-feature-tests:
 isolation-render-timestamp-tests:
     cargo test --locked -p acacia-render --lib --features profiler-gpu,parallel -j2 gpu_profiler::tests::
 
+# CPU spans of the render system's stages
+[private, group("feature-isolation")]
+[metadata("id=isolation.render-cpu-span-tests", "timeout=900", "host=any", "kind=libtest")]
+isolation-render-cpu-span-tests:
+    cargo test --locked -p acacia-render --lib --features profiler-gpu,parallel -j2 driver::tests::cpu_spans::
+
 # runtime wasm32 featureless check
 [private, group("feature-isolation")]
 [metadata("id=isolation.runtime-wasm-featureless-check", "timeout=600", "host=web", "resource=runtime-wasm")]
