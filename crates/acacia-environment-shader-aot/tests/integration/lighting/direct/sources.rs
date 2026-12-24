@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
+use acacia_core::Color;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
@@ -72,11 +73,15 @@ impl Bulb {
         match self.kind {
             Kind::Sphere { power, radius } => scene.spawn(
                 PointLight3D::default()
-                    .with_color(color)
+                    .with_color(Color::new(color.x, color.y, color.z, 1.0))
+                    .unwrap()
                     .with_intensity(power)
+                    .unwrap()
                     .with_range(RANGE)
+                    .unwrap()
                     .with_casts_shadows(false)
-                    .with_source_radius(radius),
+                    .with_source_radius(radius)
+                    .unwrap(),
                 self.transform,
             ),
             Kind::Spot {
@@ -86,21 +91,30 @@ impl Bulb {
                 outer,
             } => scene.spawn(
                 SpotLight::default()
-                    .with_color(color)
+                    .with_color(Color::new(color.x, color.y, color.z, 1.0))
+                    .unwrap()
                     .with_intensity(power)
+                    .unwrap()
                     .with_range(RANGE)
-                    .with_inner_angle(inner)
+                    .unwrap()
                     .with_outer_angle(outer)
+                    .unwrap()
+                    .with_inner_angle(inner)
+                    .unwrap()
                     .with_casts_shadows(false)
-                    .with_source_radius(radius),
+                    .with_source_radius(radius)
+                    .unwrap(),
                 self.transform,
             ),
             Kind::Sun { illuminance, diameter } => scene.spawn(
                 DirectionalLight3D::default()
-                    .with_color(color)
+                    .with_color(Color::new(color.x, color.y, color.z, 1.0))
+                    .unwrap()
                     .with_intensity(illuminance)
+                    .unwrap()
                     .with_casts_shadows(false)
-                    .with_angular_diameter(diameter),
+                    .with_angular_diameter(diameter)
+                    .unwrap(),
                 self.transform,
             ),
         }

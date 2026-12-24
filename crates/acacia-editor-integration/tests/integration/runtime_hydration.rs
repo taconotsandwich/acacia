@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::Color;
 use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::write_test_manifest;
@@ -20,8 +21,10 @@ fn render3d_authoring_world() -> NodeFile {
     app.world.add_component(
         entity,
         acacia_light3d::DirectionalLight3D::default()
-            .with_color(glam::Vec3::new(1.0, 0.9, 0.8))
-            .with_intensity(2.5),
+            .with_color(Color::new(1.0, 0.9, 0.8, 1.0))
+            .unwrap()
+            .with_intensity(2.5)
+            .unwrap(),
     );
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();

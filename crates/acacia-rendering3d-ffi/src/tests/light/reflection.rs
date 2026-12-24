@@ -42,9 +42,13 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         .with_time_sliced(false)
         .with_influence(ReflectionProbeInfluence::Sphere)
         .with_center(glam::Vec3::new(1.0, 2.0, 3.0))
+        .unwrap()
         .with_size(glam::Vec3::new(8.0, 6.0, 4.0))
+        .unwrap()
         .with_radius(4.0)
+        .unwrap()
         .with_blend_distance(0.5)
+        .unwrap()
         .with_box_projection(false)
         .with_importance(5)
         .with_culling_mask(0x1234);
@@ -52,7 +56,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_reflection_probe_set(entity.into(), Some(&data)), StatusCode::Ok);
         data = get_probe(entity.into());
-        assert_eq!(decode(data), Ok(authored.clone()));
+        assert_eq!(decode(&data), Ok(authored.clone()));
         scope.with_mut(|world| {
             assert_eq!(
                 acacia_scripting_ffi::ffi::component_probe::managed_component_exists(world, entity, 70),

@@ -103,7 +103,7 @@ fn a_point_light_draws_its_range_sphere_and_the_circle_facing_the_view() {
     let mut world = world();
     let center = Vec3::new(1.0, 2.0, 3.0);
     let light = placed(&mut world, center, Quat::from_rotation_y(0.4));
-    world.add_component(light, PointLight3D::default().with_range(4.0));
+    world.add_component(light, PointLight3D::default().with_range(4.0).unwrap());
     let eye = Vec3::new(1.0, 2.0, 30.0);
     let segments = guides(&world, eye, &[light], Vec::new());
 
@@ -133,7 +133,7 @@ fn every_selected_light_takes_the_accent_and_the_rest_the_guide_color() {
     let mut world = world();
     let lamp = |world: &mut World, x: f32| {
         let light = placed(world, Vec3::new(x, 0.0, 0.0), Quat::IDENTITY);
-        world.add_component(light, PointLight3D::default().with_range(1.0));
+        world.add_component(light, PointLight3D::default().with_range(1.0).unwrap());
         light
     };
     let first = lamp(&mut world, -4.0);
@@ -166,8 +166,11 @@ fn a_spot_light_draws_its_cone_to_the_outer_circle_and_a_dim_dashed_inner_circle
         light,
         SpotLight::default()
             .with_range(5.0)
+            .unwrap()
             .with_inner_angle(0.2)
-            .with_outer_angle(0.5),
+            .unwrap()
+            .with_outer_angle(0.5)
+            .unwrap(),
     );
     let segments = guides(&world, Vec3::new(20.0, 10.0, 20.0), &[], Vec::new());
     let (outer, inner): (Vec<_>, Vec<_>) = segments.iter().partition(|(_, _, color)| *color == guide(false));
@@ -252,7 +255,7 @@ fn a_point_light_handle_drags_the_range_on_the_circle_facing_the_view() {
     let mut world = world();
     let center = Vec3::new(0.0, 0.0, -2.0);
     let light = placed(&mut world, center, Quat::IDENTITY);
-    world.add_component(light, PointLight3D::default().with_range(3.0));
+    world.add_component(light, PointLight3D::default().with_range(3.0).unwrap());
     let found = handles(&world, light, view_from(Vec3::new(0.0, 0.0, 20.0)));
     assert_eq!(found.len(), 4);
     let mut sides: Vec<Vec3> = found.iter().map(|handle| (handle.at - center) / 3.0).collect();
@@ -284,8 +287,11 @@ fn spot_light_handles_drag_the_range_at_the_tip_and_the_outer_angle_on_the_rim()
         light,
         SpotLight::default()
             .with_range(4.0)
+            .unwrap()
             .with_inner_angle(0.25)
-            .with_outer_angle(0.5),
+            .unwrap()
+            .with_outer_angle(0.5)
+            .unwrap(),
     );
     let found = handles(&world, light, view_from(Vec3::new(20.0, 0.0, 2.0)));
     let [range, outer] = found.as_slice() else {

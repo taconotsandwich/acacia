@@ -241,8 +241,10 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
         sun,
         DirectionalLight3D::default()
             .with_atmosphere_light(AtmosphereLight::Primary)
-            .with_color(Vec3::ONE)
+            .with_color(acacia_core::Color::WHITE)
+            .unwrap()
             .with_intensity(3.0)
+            .unwrap()
             .with_casts_shadows(casts_shadows),
     );
     app.world.add_component(
@@ -258,11 +260,15 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     app.world.add_component(
         lamp,
         PointLight3D::default()
-            .with_color(Vec3::ONE)
+            .with_color(acacia_core::Color::WHITE)
+            .unwrap()
             .with_intensity(POINT_POWER)
+            .unwrap()
             .with_range(10.0)
+            .unwrap()
             .with_casts_shadows(casts_shadows)
-            .with_source_radius(POINT_RADIUS),
+            .with_source_radius(POINT_RADIUS)
+            .unwrap(),
     );
     app.world.add_component(
         lamp,

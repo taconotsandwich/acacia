@@ -218,7 +218,9 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     let sun_towards = towards(20.0, 30.0);
     let primary = spawn_light(
         &mut app,
-        sun(AtmosphereLight::Primary, sun_color, 100_000.0).with_angular_diameter(5.0),
+        sun(AtmosphereLight::Primary, sun_color, 100_000.0)
+            .with_angular_diameter(5.0)
+            .unwrap(),
         sun_towards,
     );
     let moon_color = Vec3::new(0.8, 0.85, 1.0);

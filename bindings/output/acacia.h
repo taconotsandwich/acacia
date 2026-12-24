@@ -435,6 +435,21 @@ typedef uint8_t acacia_atmosphere_light;
 #define ACACIA_ATMOSPHERE_LIGHT_PRIMARY 1
 #define ACACIA_ATMOSPHERE_LIGHT_SECONDARY 2
 
+typedef uint8_t acacia_light3_d_error;
+#define ACACIA_LIGHT3_D_ERROR_COLOR_OUT_OF_RANGE 0
+#define ACACIA_LIGHT3_D_ERROR_INTENSITY_OUT_OF_RANGE 1
+#define ACACIA_LIGHT3_D_ERROR_RANGE_OUT_OF_RANGE 2
+#define ACACIA_LIGHT3_D_ERROR_SOURCE_RADIUS_OUT_OF_RANGE 3
+#define ACACIA_LIGHT3_D_ERROR_SHADOW_RESOLUTION_OUT_OF_RANGE 4
+#define ACACIA_LIGHT3_D_ERROR_ANGULAR_DIAMETER_OUT_OF_RANGE 5
+#define ACACIA_LIGHT3_D_ERROR_SPOT_ANGLE_OUT_OF_RANGE 6
+#define ACACIA_LIGHT3_D_ERROR_INNER_ANGLE_EXCEEDS_OUTER 7
+#define ACACIA_LIGHT3_D_ERROR_SIZE_OUT_OF_RANGE 8
+#define ACACIA_LIGHT3_D_ERROR_RADIUS_OUT_OF_RANGE 9
+#define ACACIA_LIGHT3_D_ERROR_CENTER_OUT_OF_RANGE 10
+#define ACACIA_LIGHT3_D_ERROR_BLEND_DISTANCE_OUT_OF_RANGE 11
+#define ACACIA_LIGHT3_D_ERROR_SPACING_OUT_OF_RANGE 12
+
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
     ACACIA_LINE_ALIGNMENT_TRANSFORM_Z = 1,
@@ -4419,6 +4434,7 @@ uint64_t acacia_launch_values_test_world_install(uint8_t with_values);
 int32_t acacia_layer_get_by_name(uint8_t domain, const uint8_t* name_ptr, int32_t name_len);
 int32_t acacia_layer_get_name(uint8_t domain, int32_t layer, uint8_t* out_buf, int32_t buf_len);
 acacia_status_code acacia_collision_preset_get(const uint8_t* ptr, int32_t len, uint32_t* membership, uint32_t* mask);
+uint8_t acacia_light3d_last_error(void);
 acacia_status_code acacia_directional_light3d_get(acacia_entity entity, acacia_directional_light3_d* out);
 acacia_status_code acacia_directional_light3d_set(acacia_entity entity, const acacia_directional_light3_d* data);
 acacia_status_code acacia_point_light3d_get(acacia_entity entity, acacia_point_light3_d* out);

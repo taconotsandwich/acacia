@@ -48,6 +48,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
                 .with_mode(ReflectionProbeMode::Realtime)
                 .with_time_sliced(false)
                 .with_blend_distance(0.0)
+                .unwrap()
                 .with_box_projection(false),
             acacia_ecs::engine::world_transform_3d(Vec3::Z, glam::Quat::IDENTITY, glam::Vec3::ONE),
         );
@@ -120,6 +121,7 @@ fn probe(scene: &mut LitScene, update: ReflectionProbeUpdate, sliced: bool) -> E
             .with_time_sliced(sliced)
             .with_culling_mask(2)
             .with_blend_distance(0.0)
+            .unwrap()
             .with_box_projection(false),
         WorldTransform3D::default(),
     )

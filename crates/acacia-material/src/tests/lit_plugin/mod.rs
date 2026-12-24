@@ -101,15 +101,17 @@ fn plugin_registers_prepare_lights_system() {
 #[test]
 fn gpu_light_from_directional() {
     let light = DirectionalLight3D::default()
-        .with_color(Vec3::new(1.0, 0.9, 0.8))
-        .with_intensity(2.0);
+        .with_color(Color::new(1.0, 0.9, 0.8, 1.0))
+        .unwrap()
+        .with_intensity(2.0)
+        .unwrap();
     let transform = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
     // Forward is +Z rotated by identity = (0, 0, 1)
     let direction = transform.rotation() * Vec3::Z;
     let gpu_light = GpuLight3D {
         position_range: [0.0, 0.0, 0.0, 0.0],
         direction_type: [direction.x, direction.y, direction.z, 0.0],
-        color_intensity: [light.color().x, light.color().y, light.color().z, light.intensity()],
+        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],
@@ -121,9 +123,12 @@ fn gpu_light_from_directional() {
 #[test]
 fn gpu_light_from_point() {
     let light = PointLight3D::default()
-        .with_color(Vec3::ONE)
+        .with_color(Color::WHITE)
+        .unwrap()
         .with_intensity(800.0)
-        .with_range(20.0);
+        .unwrap()
+        .with_range(20.0)
+        .unwrap();
     let transform = acacia_ecs::engine::world_transform_3d(Vec3::new(5.0, 10.0, 15.0), Quat::IDENTITY, Vec3::ONE);
     let gpu_light = GpuLight3D {
         position_range: [
@@ -133,7 +138,7 @@ fn gpu_light_from_point() {
             light.range(),
         ],
         direction_type: [0.0, 0.0, 0.0, 1.0],
-        color_intensity: [light.color().x, light.color().y, light.color().z, light.intensity()],
+        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],
@@ -145,15 +150,20 @@ fn gpu_light_from_point() {
 #[test]
 fn gpu_light_from_spot() {
     let light = SpotLight::default()
-        .with_color(Vec3::ONE)
+        .with_color(Color::WHITE)
+        .unwrap()
         .with_intensity(800.0)
+        .unwrap()
         .with_range(20.0)
+        .unwrap()
         .with_inner_angle(0.436)
-        .with_outer_angle(0.698);
+        .unwrap()
+        .with_outer_angle(0.698)
+        .unwrap();
     let gpu_light = GpuLight3D {
         position_range: [0.0, 0.0, 0.0, light.range()],
         direction_type: [0.0, 0.0, -1.0, 2.0],
-        color_intensity: [light.color().x, light.color().y, light.color().z, light.intensity()],
+        color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
         spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],
@@ -214,7 +224,9 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
         spot_30,
         SpotLight::default()
             .with_inner_angle(20.0_f32.to_radians())
-            .with_outer_angle(outer_30),
+            .unwrap()
+            .with_outer_angle(outer_30)
+            .unwrap(),
     );
     world.add_component(spot_30, WorldTransform3D::identity());
 
@@ -224,7 +236,9 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
         spot_15,
         SpotLight::default()
             .with_inner_angle(10.0_f32.to_radians())
-            .with_outer_angle(outer_15),
+            .unwrap()
+            .with_outer_angle(outer_15)
+            .unwrap(),
     );
     world.add_component(spot_15, WorldTransform3D::identity());
 
@@ -256,7 +270,12 @@ fn prepare_lights_preserves_directional_illuminance() {
     };
     let authored_intensity = 12_345.0;
     let entity = world.spawn();
-    world.add_component(entity, DirectionalLight3D::default().with_intensity(authored_intensity));
+    world.add_component(
+        entity,
+        DirectionalLight3D::default()
+            .with_intensity(authored_intensity)
+            .unwrap(),
+    );
     world.add_component(entity, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
@@ -327,13 +346,13 @@ fn prepare_lights_uploads_source_sizes() {
         return;
     };
     let sun = world.spawn();
-    world.add_component(sun, DirectionalLight3D::default().with_angular_diameter(0.53));
+    world.add_component(sun, DirectionalLight3D::default().with_angular_diameter(0.53).unwrap());
     world.add_component(sun, WorldTransform3D::identity());
     let point = world.spawn();
-    world.add_component(point, PointLight3D::default().with_source_radius(0.25));
+    world.add_component(point, PointLight3D::default().with_source_radius(0.25).unwrap());
     world.add_component(point, WorldTransform3D::identity());
     let spot = world.spawn();
-    world.add_component(spot, SpotLight::default().with_source_radius(0.1));
+    world.add_component(spot, SpotLight::default().with_source_radius(0.1).unwrap());
     world.add_component(spot, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
@@ -361,7 +380,8 @@ fn prepare_lights_uploads_atmosphere_roles() {
             light,
             DirectionalLight3D::default()
                 .with_atmosphere_light(role)
-                .with_intensity(intensity),
+                .with_intensity(intensity)
+                .unwrap(),
         );
         world.add_component(light, WorldTransform3D::identity());
     }
@@ -394,7 +414,9 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
     let rect_rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     let rect_light = RectLight::default()
         .with_intensity(1_000.0)
+        .unwrap()
         .with_size(Vec2::new(2.0, 1.0))
+        .unwrap()
         .with_casts_shadows(false)
         .with_contact_shadows(true);
     let rect = world.spawn();
@@ -403,7 +425,7 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
         rect,
         acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, 3.0), rect_rotation, Vec3::ONE),
     );
-    let disc_light = DiscLight::default().with_radius(0.25);
+    let disc_light = DiscLight::default().with_radius(0.25).unwrap();
     let disc = world.spawn();
     world.add_component(disc, disc_light.clone());
     world.add_component(

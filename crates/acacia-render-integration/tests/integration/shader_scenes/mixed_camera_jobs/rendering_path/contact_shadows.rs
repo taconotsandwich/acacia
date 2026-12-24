@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Color;
 use acacia_material::ContactShadowConfig;
 
 #[derive(Clone, Copy, Debug)]
@@ -40,7 +41,9 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
             light,
             PointLight3D::default()
                 .with_intensity(200.0)
+                .unwrap()
                 .with_range(10.0)
+                .unwrap()
                 .with_casts_shadows(false)
                 .with_contact_shadows(enabled),
         );
@@ -49,7 +52,9 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
             light,
             DirectionalLight3D::default()
                 .with_intensity(2.0)
-                .with_color(if scene.secondary { Vec3::X } else { Vec3::ONE })
+                .unwrap()
+                .with_color(if scene.secondary { Color::RED } else { Color::WHITE })
+                .unwrap()
                 .with_casts_shadows(false)
                 .with_contact_shadows(enabled),
         );
@@ -67,7 +72,9 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
             other,
             DirectionalLight3D::default()
                 .with_intensity(2.0)
-                .with_color(Vec3::Y)
+                .unwrap()
+                .with_color(Color::GREEN)
+                .unwrap()
                 .with_casts_shadows(false)
                 .with_contact_shadows(enabled),
         );

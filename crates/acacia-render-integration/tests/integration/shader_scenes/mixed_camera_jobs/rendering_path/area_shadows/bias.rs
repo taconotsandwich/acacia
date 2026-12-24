@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Color;
 
 use acacia_ecs::Active;
 use acacia_light3d::SpotLight;
@@ -180,10 +181,14 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
         app.world.add_component(
             entity,
             SpotLight::default()
-                .with_color(Vec3::X)
+                .with_color(Color::RED)
+                .unwrap()
                 .with_intensity(4000.0)
+                .unwrap()
                 .with_range(30.0)
+                .unwrap()
                 .with_source_radius(0.0)
+                .unwrap()
                 .with_casts_shadows(true),
         );
         app.world.add_component(
@@ -210,7 +215,8 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
         app.world
             .get_component_mut::<RectLight>(entity)
             .unwrap()
-            .set_color(Vec3::Y);
+            .set_color(Color::GREEN)
+            .unwrap();
     }
     if blocked {
         shadow_occluder(&mut app, FACE + Vec3::new(-1.0, 0.0, 1.0), 1.0);

@@ -3,6 +3,7 @@
 pub use crate::AtmosphereLight;
 pub use crate::DirectionalLight3D;
 pub use crate::DiscLight;
+pub use crate::Light3DError;
 pub use crate::LightingBakeProfile;
 pub use crate::LightmapData;
 pub use crate::PointLight3D;

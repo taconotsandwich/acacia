@@ -106,6 +106,26 @@ impl FfiAtmosphereLight {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiLight3DError(pub u8);
+
+impl FfiLight3DError {
+    pub const COLOR_OUT_OF_RANGE: Self = Self(0);
+    pub const INTENSITY_OUT_OF_RANGE: Self = Self(1);
+    pub const RANGE_OUT_OF_RANGE: Self = Self(2);
+    pub const SOURCE_RADIUS_OUT_OF_RANGE: Self = Self(3);
+    pub const SHADOW_RESOLUTION_OUT_OF_RANGE: Self = Self(4);
+    pub const ANGULAR_DIAMETER_OUT_OF_RANGE: Self = Self(5);
+    pub const SPOT_ANGLE_OUT_OF_RANGE: Self = Self(6);
+    pub const INNER_ANGLE_EXCEEDS_OUTER: Self = Self(7);
+    pub const SIZE_OUT_OF_RANGE: Self = Self(8);
+    pub const RADIUS_OUT_OF_RANGE: Self = Self(9);
+    pub const CENTER_OUT_OF_RANGE: Self = Self(10);
+    pub const BLEND_DISTANCE_OUT_OF_RANGE: Self = Self(11);
+    pub const SPACING_OUT_OF_RANGE: Self = Self(12);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiDirectionalLight3D {
     pub color_r: f32,

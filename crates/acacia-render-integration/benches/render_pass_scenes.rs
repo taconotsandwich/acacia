@@ -303,6 +303,7 @@ pub(crate) fn shadow_scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
         light,
         DirectionalLight3D::default()
             .with_intensity(2.0)
+            .unwrap()
             .with_casts_shadows(!contact)
             .with_contact_shadows(contact),
     );
@@ -369,7 +370,9 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
     let lights = std::array::from_fn(|index| {
         let light = RectLight::default()
             .with_intensity(800.0)
+            .unwrap()
             .with_size(Vec2::new(2.0, 1.0))
+            .unwrap()
             .with_casts_shadows(false)
             .with_contact_shadows(false);
         let transform = acacia_ecs::Transform3D::identity()
@@ -444,6 +447,7 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
         light,
         DirectionalLight3D::default()
             .with_intensity(10_000.0)
+            .unwrap()
             .with_casts_shadows(false),
     );
     app.world.add_component(light, WorldTransform3D::default());

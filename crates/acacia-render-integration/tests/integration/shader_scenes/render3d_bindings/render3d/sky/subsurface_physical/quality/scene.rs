@@ -1,4 +1,5 @@
 use acacia_app::{App, FrameExecution};
+use acacia_core::Color;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::PointLight3D;
@@ -82,10 +83,14 @@ impl Scene {
             light,
             PointLight3D::default()
                 .with_intensity(0.0)
+                .unwrap()
                 .with_range(20.0 * scale)
-                .with_color(channel.map_or(Vec3::ONE, |c| {
-                    Vec3::from_array(std::array::from_fn(|i| if i == c { 1.0 } else { 0.0 }))
+                .unwrap()
+                .with_color(channel.map_or(Color::WHITE, |c| {
+                    let [r, g, b] = std::array::from_fn(|i| if i == c { 1.0 } else { 0.0 });
+                    Color::new(r, g, b, 1.0)
                 }))
+                .unwrap()
                 .with_casts_shadows(false),
         );
         app.world.add_component(
@@ -112,7 +117,8 @@ impl Scene {
             .world
             .get_component_mut::<PointLight3D>(self.light)
             .unwrap()
-            .set_intensity(if on { self.intensity } else { 0.0 });
+            .set_intensity(if on { self.intensity } else { 0.0 })
+            .unwrap();
         self.app.run_frame(FrameExecution::UpdateAndRender);
         gpu.poll_wait().unwrap();
         let table = self.app.world.resource::<DiffusionProfileTable>();

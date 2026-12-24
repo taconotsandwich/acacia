@@ -3,6 +3,7 @@
 //! does, from in front of the camera and from behind it, and light nothing
 //! behind them.
 
+use acacia_core::Color;
 use std::collections::HashMap;
 
 use glam::DVec3;
@@ -228,8 +229,10 @@ fn coat_hair_and_eye_area_lights_add_their_individual_hdr_contributions() {
     let point = |scene: &mut LitScene| {
         scene.spawn(
             PointLight3D::default()
-                .with_color(Vec3::new(0.3, 0.6, 1.0))
+                .with_color(Color::new(0.3, 0.6, 1.0, 1.0))
+                .unwrap()
                 .with_intensity(100.0)
+                .unwrap()
                 .with_casts_shadows(false),
             acacia_ecs::engine::world_transform_3d(Vec3::new(0.1, 0.4, 1.2), glam::Quat::IDENTITY, glam::Vec3::ONE),
         )

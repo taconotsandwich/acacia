@@ -1,4 +1,5 @@
 use acacia_app::{App, Plugin};
+use acacia_core::Color;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Entity, Phase, WorldTransform3D};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
@@ -56,7 +57,7 @@ fn atmosphere_role(role: AtmosphereLight) -> u32 {
 fn area_light(
     light_type: f32,
     transform: &WorldTransform3D,
-    color: Vec3,
+    color: Color,
     luminance: f32,
     half_extents: Vec2,
     range: f32,
@@ -68,7 +69,7 @@ fn area_light(
     GpuLight3D {
         position_range: [pos.x, pos.y, pos.z, range],
         direction_type: [normal.x, normal.y, normal.z, light_type],
-        color_intensity: [color.x, color.y, color.z, luminance],
+        color_intensity: [color.r, color.g, color.b, luminance],
         spot_angles: [0.0; 4],
         shape: [axis_x.x, axis_x.y, axis_x.z, half_extents.y],
         params,
@@ -121,7 +122,7 @@ pub fn prepare_lights(
             GpuLight3D {
                 position_range: [0.0, 0.0, 0.0, 0.0],
                 direction_type: [direction.x, direction.y, direction.z, 0.0],
-                color_intensity: [light.color().x, light.color().y, light.color().z, light.intensity()],
+                color_intensity: [light.color().r, light.color().g, light.color().b, light.intensity()],
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, (light.angular_diameter() * 0.5).to_radians()],
                 params: {
@@ -152,9 +153,9 @@ pub fn prepare_lights(
                 position_range: [pos.x, pos.y, pos.z, light.range()],
                 direction_type: [0.0, 0.0, 0.0, 1.0],
                 color_intensity: [
-                    light.color().x,
-                    light.color().y,
-                    light.color().z,
+                    light.color().r,
+                    light.color().g,
+                    light.color().b,
                     luminous_intensity(light.intensity(), -1.0),
                 ],
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
@@ -178,9 +179,9 @@ pub fn prepare_lights(
                 position_range: [pos.x, pos.y, pos.z, light.range()],
                 direction_type: [direction.x, direction.y, direction.z, 2.0],
                 color_intensity: [
-                    light.color().x,
-                    light.color().y,
-                    light.color().z,
+                    light.color().r,
+                    light.color().g,
+                    light.color().b,
                     luminous_intensity(light.intensity(), light.outer_angle().cos()),
                 ],
                 spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],

@@ -75,6 +75,7 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                 light,
                 DirectionalLight3D::default()
                     .with_intensity(2.0)
+                    .unwrap()
                     .with_casts_shadows(true),
             );
             app.world.add_component(
@@ -96,12 +97,14 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                     app.world
                         .get_component_mut::<acacia_light3d::SpotLight>(dummy)
                         .unwrap()
-                        .set_intensity(0.0);
+                        .set_intensity(0.0)
+                        .unwrap();
                 } else {
                     app.world
                         .get_component_mut::<PointLight3D>(dummy)
                         .unwrap()
-                        .set_intensity(0.0);
+                        .set_intensity(0.0)
+                        .unwrap();
                 }
             }
             let light = occlusion::local_shadow_scene(&mut app, spot, false, layered, 0.0);
@@ -116,12 +119,14 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                 app.world
                     .get_component_mut::<acacia_light3d::SpotLight>(light)
                     .unwrap()
-                    .set_intensity(16000.0);
+                    .set_intensity(16000.0)
+                    .unwrap();
             } else {
                 app.world
                     .get_component_mut::<PointLight3D>(light)
                     .unwrap()
-                    .set_intensity(16000.0);
+                    .set_intensity(16000.0)
+                    .unwrap();
             }
             let primary = app.world.spawn();
             app.world.add_component(

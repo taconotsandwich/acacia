@@ -37,14 +37,11 @@ public class ReflectionProbeTests
     }
 
     [Fact]
-    public void ProbeRejectsInvalidAuthoredValuesBeforeNativeCalls()
+    public void ProbeRejectsUndefinedEnumValuesBeforeNativeCalls()
     {
         var probe = new ReflectionProbe(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Mode = (ReflectionProbeMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Update = (ReflectionProbeUpdate)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Influence = (ReflectionProbeInfluence)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => probe.Size = Vector3.Zero);
-        Assert.Throws<ArgumentOutOfRangeException>(() => probe.Radius = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => probe.BlendDistance = -1);
     }
 }

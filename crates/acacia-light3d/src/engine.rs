@@ -1,14 +1,20 @@
-//! Engine-facing validation, decode, capture, and write helpers for 3D
-//! lighting components and baked lighting assets.
+//! Engine-facing decode, capture and write helpers for the 3D lighting
+//! components and baked lighting assets.
+//!
+//! Each `check_set_*` is the one copy of the rule for its field, and its
+//! `apply_set_*` writes what the check returned. The component setters and
+//! builders run the pair, so the C ABI, the editor and Rust scripts, which all
+//! write through them, refuse the same values.
 
 use acacia_binary::BinaryError;
-use acacia_core::Entity;
+use acacia_core::{Color, Entity};
 use acacia_ecs::World;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use crate::area::{DiscLight, RectLight};
 use crate::bake_profile::LightingBakeProfile;
 use crate::components::{DirectionalLight3D, PointLight3D, SpotLight};
+use crate::error::Light3DError;
 use crate::lightmap_data::LightmapData;
 use crate::probe_volume::ProbeVolume;
 use crate::probe_volume_data::{ProbeVolumeData, ProbeVolumeSample};
@@ -39,8 +45,7 @@ pub fn lightmap_data_decode(bytes: &[u8]) -> Result<LightmapData, BinaryError> {
     LightmapData::decode(bytes)
 }
 
-/// Whether a [`ProbeVolume`] has finite positive size/spacing and finite
-/// non-negative blend distance.
+/// Whether every setter of a [`ProbeVolume`] would take the value it has.
 pub fn probe_volume_is_valid(volume: &ProbeVolume) -> bool {
     volume.is_valid()
 }
@@ -84,195 +89,349 @@ pub fn request_reflection_probe_capture(world: &mut World, entity: Entity) -> bo
     ReflectionProbe::request_capture(world, entity)
 }
 
-/// Validation failure for a 3D light, reflection probe, or probe volume write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum Light3DWriteError {
-    #[error("{0} must be finite and in 0..=1")]
-    ColorChannelOutOfRange(&'static str),
-    #[error("{0} must be finite and non-negative")]
-    NegativeOrNonFinite(&'static str),
-    #[error("{0} must be finite and positive")]
-    NonPositiveOrNonFinite(&'static str),
-    #[error("light shadow flags must be 0 or 1")]
-    InvalidShadowFlags,
-    #[error("light shadow resolution must be greater than zero")]
-    ZeroShadowResolution,
-    #[error("invalid atmosphere light role")]
-    InvalidAtmosphereLight,
-    #[error("light angular diameter must not exceed 180 degrees")]
-    AngularDiameterTooLarge,
-    #[error("{0} must be finite and between 0 and PI radians")]
-    SpotAngleOutOfRange(&'static str),
-    #[error("spot light inner angle must not exceed outer angle")]
-    InnerAngleExceedsOuter,
-    #[error("invalid reflection probe mode, influence or dimensions")]
-    InvalidReflectionProbe,
-    #[error("invalid probe volume mode, size, spacing or blend distance")]
-    InvalidProbeVolume,
-}
-
-fn check_unit(value: f32, field: &'static str) -> Result<f32, Light3DWriteError> {
-    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-        return Err(Light3DWriteError::ColorChannelOutOfRange(field));
-    }
-    Ok(value)
-}
-
-fn check_color(color: Vec3) -> Result<Vec3, Light3DWriteError> {
-    check_unit(color.x, "light color red")?;
-    check_unit(color.y, "light color green")?;
-    check_unit(color.z, "light color blue")?;
-    Ok(color)
-}
-
-fn check_non_negative(value: f32, field: &'static str) -> Result<f32, Light3DWriteError> {
-    if !value.is_finite() || value < 0.0 {
-        return Err(Light3DWriteError::NegativeOrNonFinite(field));
-    }
-    Ok(value)
-}
-
-fn check_positive(value: f32, field: &'static str) -> Result<f32, Light3DWriteError> {
-    if !value.is_finite() || value <= 0.0 {
-        return Err(Light3DWriteError::NonPositiveOrNonFinite(field));
-    }
-    Ok(value)
-}
-
-fn check_spot_angle(value: f32, name: &'static str) -> Result<f32, Light3DWriteError> {
-    if !value.is_finite() || !(0.0..=std::f32::consts::PI).contains(&value) {
-        return Err(Light3DWriteError::SpotAngleOutOfRange(name));
-    }
-    Ok(value)
-}
-
-fn check_shadow_resolution(shadow_resolution: u32) -> Result<u32, Light3DWriteError> {
-    if shadow_resolution == 0 {
-        return Err(Light3DWriteError::ZeroShadowResolution);
-    }
-    Ok(shadow_resolution)
-}
-
-/// Check a replacement [`DirectionalLight3D`] for an existing component.
-pub fn check_replace_directional_light_3d(
-    _current: &DirectionalLight3D,
-    next: DirectionalLight3D,
-) -> Result<DirectionalLight3D, Light3DWriteError> {
-    check_color(next.color)?;
-    check_non_negative(next.intensity, "light intensity")?;
-    check_shadow_resolution(next.shadow_resolution)?;
-    if check_non_negative(next.angular_diameter, "light angular diameter")? > 180.0 {
-        return Err(Light3DWriteError::AngularDiameterTooLarge);
-    }
-    Ok(next)
-}
-
-/// Replace `target` with a validated [`DirectionalLight3D`].
-pub fn apply_replace_directional_light_3d(target: &mut DirectionalLight3D, validated: DirectionalLight3D) {
-    *target = validated;
-}
-
-/// Check a replacement [`PointLight3D`] for an existing component.
-pub fn check_replace_point_light_3d(
-    _current: &PointLight3D,
-    next: PointLight3D,
-) -> Result<PointLight3D, Light3DWriteError> {
-    check_color(next.color)?;
-    check_non_negative(next.intensity, "light intensity")?;
-    check_shadow_resolution(next.shadow_resolution)?;
-    check_non_negative(next.source_radius, "light source radius")?;
-    check_positive(next.range, "light range")?;
-    Ok(next)
-}
-
-/// Replace `target` with a validated [`PointLight3D`].
-pub fn apply_replace_point_light_3d(target: &mut PointLight3D, validated: PointLight3D) {
-    *target = validated;
-}
-
-/// Check a replacement [`SpotLight`] for an existing component.
-pub fn check_replace_spot_light(_current: &SpotLight, next: SpotLight) -> Result<SpotLight, Light3DWriteError> {
-    check_color(next.color)?;
-    check_non_negative(next.intensity, "light intensity")?;
-    check_shadow_resolution(next.shadow_resolution)?;
-    check_non_negative(next.source_radius, "light source radius")?;
-    check_positive(next.range, "light range")?;
-    let inner_angle = check_spot_angle(next.inner_angle, "spot light inner angle")?;
-    let outer_angle = check_spot_angle(next.outer_angle, "spot light outer angle")?;
-    if inner_angle > outer_angle {
-        return Err(Light3DWriteError::InnerAngleExceedsOuter);
-    }
-    Ok(next)
-}
-
-/// Replace `target` with a validated [`SpotLight`].
-pub fn apply_replace_spot_light(target: &mut SpotLight, validated: SpotLight) {
-    *target = validated;
-}
-
-/// Check a replacement [`RectLight`] for an existing component.
-pub fn check_replace_rect_light(_current: &RectLight, next: RectLight) -> Result<RectLight, Light3DWriteError> {
-    check_color(next.color)?;
-    check_non_negative(next.intensity, "light intensity")?;
-    check_shadow_resolution(next.shadow_resolution)?;
-    check_positive(next.size.x, "rect light width")?;
-    check_positive(next.size.y, "rect light height")?;
-    Ok(next)
-}
-
-/// Replace `target` with a validated [`RectLight`].
-pub fn apply_replace_rect_light(target: &mut RectLight, validated: RectLight) {
-    *target = validated;
-}
-
-/// Check a replacement [`DiscLight`] for an existing component.
-pub fn check_replace_disc_light(_current: &DiscLight, next: DiscLight) -> Result<DiscLight, Light3DWriteError> {
-    check_color(next.color)?;
-    check_non_negative(next.intensity, "light intensity")?;
-    check_shadow_resolution(next.shadow_resolution)?;
-    check_positive(next.radius, "disc light radius")?;
-    Ok(next)
-}
-
-/// Replace `target` with a validated [`DiscLight`].
-pub fn apply_replace_disc_light(target: &mut DiscLight, validated: DiscLight) {
-    *target = validated;
-}
-
-/// Check a replacement [`ReflectionProbe`] for an existing component.
-pub fn check_replace_reflection_probe(
-    _current: &ReflectionProbe,
-    next: ReflectionProbe,
-) -> Result<ReflectionProbe, Light3DWriteError> {
-    if !next.center.is_finite()
-        || !next.size.is_finite()
-        || next.size.min_element() <= 0.0
-        || !next.radius.is_finite()
-        || next.radius <= 0.0
-        || !next.blend_distance.is_finite()
-        || next.blend_distance < 0.0
+fn check_color(color: Color) -> Result<Color, Light3DError> {
+    if [color.r, color.g, color.b]
+        .iter()
+        .all(|channel| (0.0..=1.0).contains(channel))
     {
-        return Err(Light3DWriteError::InvalidReflectionProbe);
+        Ok(color)
+    } else {
+        Err(Light3DError::ColorOutOfRange)
     }
-    Ok(next)
 }
 
-/// Replace `target` with a validated [`ReflectionProbe`].
-pub fn apply_replace_reflection_probe(target: &mut ReflectionProbe, validated: ReflectionProbe) {
-    *target = validated;
-}
-
-/// Check a replacement [`ProbeVolume`] for an existing component.
-pub fn check_replace_probe_volume(_current: &ProbeVolume, next: ProbeVolume) -> Result<ProbeVolume, Light3DWriteError> {
-    if !next.is_valid() {
-        return Err(Light3DWriteError::InvalidProbeVolume);
+fn check_non_negative(value: f32, error: Light3DError) -> Result<f32, Light3DError> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        Err(error)
     }
-    Ok(next)
 }
 
-/// Replace `target` with a validated [`ProbeVolume`].
-pub fn apply_replace_probe_volume(target: &mut ProbeVolume, validated: ProbeVolume) {
-    *target = validated;
+fn check_positive(value: f32, error: Light3DError) -> Result<f32, Light3DError> {
+    if value.is_finite() && value > 0.0 {
+        Ok(value)
+    } else {
+        Err(error)
+    }
+}
+
+fn check_spot_angle(angle: f32) -> Result<f32, Light3DError> {
+    if (0.0..=std::f32::consts::PI).contains(&angle) {
+        Ok(angle)
+    } else {
+        Err(Light3DError::SpotAngleOutOfRange)
+    }
+}
+
+fn check_shadow_resolution(shadow_resolution: u32) -> Result<u32, Light3DError> {
+    if shadow_resolution == 0 {
+        Err(Light3DError::ShadowResolutionOutOfRange)
+    } else {
+        Ok(shadow_resolution)
+    }
+}
+
+pub fn check_set_directional_light_3d_color(
+    _current: &DirectionalLight3D,
+    color: Color,
+) -> Result<Color, Light3DError> {
+    check_color(color)
+}
+
+pub fn apply_set_directional_light_3d_color(target: &mut DirectionalLight3D, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
+}
+
+pub fn check_set_directional_light_3d_intensity(
+    _current: &DirectionalLight3D,
+    intensity: f32,
+) -> Result<f32, Light3DError> {
+    check_non_negative(intensity, Light3DError::IntensityOutOfRange)
+}
+
+pub fn apply_set_directional_light_3d_intensity(target: &mut DirectionalLight3D, intensity: f32) {
+    target.intensity = intensity;
+}
+
+pub fn check_set_directional_light_3d_angular_diameter(
+    _current: &DirectionalLight3D,
+    angular_diameter: f32,
+) -> Result<f32, Light3DError> {
+    if (0.0..=180.0).contains(&angular_diameter) {
+        Ok(angular_diameter)
+    } else {
+        Err(Light3DError::AngularDiameterOutOfRange)
+    }
+}
+
+pub fn apply_set_directional_light_3d_angular_diameter(target: &mut DirectionalLight3D, angular_diameter: f32) {
+    target.angular_diameter = angular_diameter;
+}
+
+pub fn check_set_directional_light_3d_shadow_resolution(
+    _current: &DirectionalLight3D,
+    shadow_resolution: u32,
+) -> Result<u32, Light3DError> {
+    check_shadow_resolution(shadow_resolution)
+}
+
+pub fn apply_set_directional_light_3d_shadow_resolution(target: &mut DirectionalLight3D, shadow_resolution: u32) {
+    target.shadow_resolution = shadow_resolution;
+}
+
+pub fn check_set_point_light_3d_color(_current: &PointLight3D, color: Color) -> Result<Color, Light3DError> {
+    check_color(color)
+}
+
+pub fn apply_set_point_light_3d_color(target: &mut PointLight3D, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
+}
+
+pub fn check_set_point_light_3d_intensity(_current: &PointLight3D, intensity: f32) -> Result<f32, Light3DError> {
+    check_non_negative(intensity, Light3DError::IntensityOutOfRange)
+}
+
+pub fn apply_set_point_light_3d_intensity(target: &mut PointLight3D, intensity: f32) {
+    target.intensity = intensity;
+}
+
+pub fn check_set_point_light_3d_range(_current: &PointLight3D, range: f32) -> Result<f32, Light3DError> {
+    check_positive(range, Light3DError::RangeOutOfRange)
+}
+
+pub fn apply_set_point_light_3d_range(target: &mut PointLight3D, range: f32) {
+    target.range = range;
+}
+
+pub fn check_set_point_light_3d_source_radius(
+    _current: &PointLight3D,
+    source_radius: f32,
+) -> Result<f32, Light3DError> {
+    check_non_negative(source_radius, Light3DError::SourceRadiusOutOfRange)
+}
+
+pub fn apply_set_point_light_3d_source_radius(target: &mut PointLight3D, source_radius: f32) {
+    target.source_radius = source_radius;
+}
+
+pub fn check_set_point_light_3d_shadow_resolution(
+    _current: &PointLight3D,
+    shadow_resolution: u32,
+) -> Result<u32, Light3DError> {
+    check_shadow_resolution(shadow_resolution)
+}
+
+pub fn apply_set_point_light_3d_shadow_resolution(target: &mut PointLight3D, shadow_resolution: u32) {
+    target.shadow_resolution = shadow_resolution;
+}
+
+pub fn check_set_spot_light_color(_current: &SpotLight, color: Color) -> Result<Color, Light3DError> {
+    check_color(color)
+}
+
+pub fn apply_set_spot_light_color(target: &mut SpotLight, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
+}
+
+pub fn check_set_spot_light_intensity(_current: &SpotLight, intensity: f32) -> Result<f32, Light3DError> {
+    check_non_negative(intensity, Light3DError::IntensityOutOfRange)
+}
+
+pub fn apply_set_spot_light_intensity(target: &mut SpotLight, intensity: f32) {
+    target.intensity = intensity;
+}
+
+pub fn check_set_spot_light_range(_current: &SpotLight, range: f32) -> Result<f32, Light3DError> {
+    check_positive(range, Light3DError::RangeOutOfRange)
+}
+
+pub fn apply_set_spot_light_range(target: &mut SpotLight, range: f32) {
+    target.range = range;
+}
+
+pub fn check_set_spot_light_inner_angle(current: &SpotLight, inner_angle: f32) -> Result<f32, Light3DError> {
+    let inner_angle = check_spot_angle(inner_angle)?;
+    if inner_angle > current.outer_angle {
+        return Err(Light3DError::InnerAngleExceedsOuter);
+    }
+    Ok(inner_angle)
+}
+
+pub fn apply_set_spot_light_inner_angle(target: &mut SpotLight, inner_angle: f32) {
+    target.inner_angle = inner_angle;
+}
+
+pub fn check_set_spot_light_outer_angle(current: &SpotLight, outer_angle: f32) -> Result<f32, Light3DError> {
+    let outer_angle = check_spot_angle(outer_angle)?;
+    if current.inner_angle > outer_angle {
+        return Err(Light3DError::InnerAngleExceedsOuter);
+    }
+    Ok(outer_angle)
+}
+
+pub fn apply_set_spot_light_outer_angle(target: &mut SpotLight, outer_angle: f32) {
+    target.outer_angle = outer_angle;
+}
+
+pub fn check_set_spot_light_source_radius(_current: &SpotLight, source_radius: f32) -> Result<f32, Light3DError> {
+    check_non_negative(source_radius, Light3DError::SourceRadiusOutOfRange)
+}
+
+pub fn apply_set_spot_light_source_radius(target: &mut SpotLight, source_radius: f32) {
+    target.source_radius = source_radius;
+}
+
+pub fn check_set_spot_light_shadow_resolution(
+    _current: &SpotLight,
+    shadow_resolution: u32,
+) -> Result<u32, Light3DError> {
+    check_shadow_resolution(shadow_resolution)
+}
+
+pub fn apply_set_spot_light_shadow_resolution(target: &mut SpotLight, shadow_resolution: u32) {
+    target.shadow_resolution = shadow_resolution;
+}
+
+pub fn check_set_rect_light_color(_current: &RectLight, color: Color) -> Result<Color, Light3DError> {
+    check_color(color)
+}
+
+pub fn apply_set_rect_light_color(target: &mut RectLight, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
+}
+
+pub fn check_set_rect_light_intensity(_current: &RectLight, intensity: f32) -> Result<f32, Light3DError> {
+    check_non_negative(intensity, Light3DError::IntensityOutOfRange)
+}
+
+pub fn apply_set_rect_light_intensity(target: &mut RectLight, intensity: f32) {
+    target.intensity = intensity;
+}
+
+pub fn check_set_rect_light_size(_current: &RectLight, size: Vec2) -> Result<Vec2, Light3DError> {
+    if !size.is_finite() || size.min_element() <= 0.0 {
+        return Err(Light3DError::SizeOutOfRange);
+    }
+    Ok(size)
+}
+
+pub fn apply_set_rect_light_size(target: &mut RectLight, size: Vec2) {
+    target.size = size;
+}
+
+pub fn check_set_rect_light_shadow_resolution(
+    _current: &RectLight,
+    shadow_resolution: u32,
+) -> Result<u32, Light3DError> {
+    check_shadow_resolution(shadow_resolution)
+}
+
+pub fn apply_set_rect_light_shadow_resolution(target: &mut RectLight, shadow_resolution: u32) {
+    target.shadow_resolution = shadow_resolution;
+}
+
+pub fn check_set_disc_light_color(_current: &DiscLight, color: Color) -> Result<Color, Light3DError> {
+    check_color(color)
+}
+
+pub fn apply_set_disc_light_color(target: &mut DiscLight, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
+}
+
+pub fn check_set_disc_light_intensity(_current: &DiscLight, intensity: f32) -> Result<f32, Light3DError> {
+    check_non_negative(intensity, Light3DError::IntensityOutOfRange)
+}
+
+pub fn apply_set_disc_light_intensity(target: &mut DiscLight, intensity: f32) {
+    target.intensity = intensity;
+}
+
+pub fn check_set_disc_light_radius(_current: &DiscLight, radius: f32) -> Result<f32, Light3DError> {
+    check_positive(radius, Light3DError::RadiusOutOfRange)
+}
+
+pub fn apply_set_disc_light_radius(target: &mut DiscLight, radius: f32) {
+    target.radius = radius;
+}
+
+pub fn check_set_disc_light_shadow_resolution(
+    _current: &DiscLight,
+    shadow_resolution: u32,
+) -> Result<u32, Light3DError> {
+    check_shadow_resolution(shadow_resolution)
+}
+
+pub fn apply_set_disc_light_shadow_resolution(target: &mut DiscLight, shadow_resolution: u32) {
+    target.shadow_resolution = shadow_resolution;
+}
+
+pub fn check_set_reflection_probe_center(_current: &ReflectionProbe, center: Vec3) -> Result<Vec3, Light3DError> {
+    if !center.is_finite() {
+        return Err(Light3DError::CenterOutOfRange);
+    }
+    Ok(center)
+}
+
+pub fn apply_set_reflection_probe_center(target: &mut ReflectionProbe, center: Vec3) {
+    target.center = center;
+}
+
+pub fn check_set_reflection_probe_size(_current: &ReflectionProbe, size: Vec3) -> Result<Vec3, Light3DError> {
+    if !size.is_finite() || size.min_element() <= 0.0 {
+        return Err(Light3DError::SizeOutOfRange);
+    }
+    Ok(size)
+}
+
+pub fn apply_set_reflection_probe_size(target: &mut ReflectionProbe, size: Vec3) {
+    target.size = size;
+}
+
+pub fn check_set_reflection_probe_radius(_current: &ReflectionProbe, radius: f32) -> Result<f32, Light3DError> {
+    check_positive(radius, Light3DError::RadiusOutOfRange)
+}
+
+pub fn apply_set_reflection_probe_radius(target: &mut ReflectionProbe, radius: f32) {
+    target.radius = radius;
+}
+
+pub fn check_set_reflection_probe_blend_distance(
+    _current: &ReflectionProbe,
+    blend_distance: f32,
+) -> Result<f32, Light3DError> {
+    check_non_negative(blend_distance, Light3DError::BlendDistanceOutOfRange)
+}
+
+pub fn apply_set_reflection_probe_blend_distance(target: &mut ReflectionProbe, blend_distance: f32) {
+    target.blend_distance = blend_distance;
+}
+
+pub fn check_set_probe_volume_size(_current: &ProbeVolume, size: Vec3) -> Result<Vec3, Light3DError> {
+    if !size.is_finite() || size.min_element() <= 0.0 {
+        return Err(Light3DError::SizeOutOfRange);
+    }
+    Ok(size)
+}
+
+pub fn apply_set_probe_volume_size(target: &mut ProbeVolume, size: Vec3) {
+    target.size = size;
+}
+
+pub fn check_set_probe_volume_spacing(_current: &ProbeVolume, spacing: f32) -> Result<f32, Light3DError> {
+    check_positive(spacing, Light3DError::SpacingOutOfRange)
+}
+
+pub fn apply_set_probe_volume_spacing(target: &mut ProbeVolume, spacing: f32) {
+    target.spacing = spacing;
+}
+
+pub fn check_set_probe_volume_blend_distance(_current: &ProbeVolume, blend_distance: f32) -> Result<f32, Light3DError> {
+    check_non_negative(blend_distance, Light3DError::BlendDistanceOutOfRange)
+}
+
+pub fn apply_set_probe_volume_blend_distance(target: &mut ProbeVolume, blend_distance: f32) {
+    target.blend_distance = blend_distance;
 }
 
 #[cfg(test)]

@@ -20,7 +20,10 @@ public sealed partial class ReflectionProbe : Component3D
     }
 
     private unsafe void WriteData(FfiReflectionProbe data) =>
-        ThrowIfFailed(NativeMethods.acacia_reflection_probe_set(Entity, (nint)(&data)));
+        Light3DException.ThrowIfFailed(
+            NativeMethods.acacia_reflection_probe_set(Entity, (nint)(&data)),
+            "Native ReflectionProbe call failed"
+        );
 
     public ReflectionProbeMode Mode
     {
@@ -78,7 +81,6 @@ public sealed partial class ReflectionProbe : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
             var data = ReadData();
             data.CenterX = value.X;
             data.CenterY = value.Y;
@@ -96,9 +98,6 @@ public sealed partial class ReflectionProbe : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequirePositive(value.X, nameof(value));
-            RuntimeReferenceGuards.RequirePositive(value.Y, nameof(value));
-            RuntimeReferenceGuards.RequirePositive(value.Z, nameof(value));
             var data = ReadData();
             data.SizeX = value.X;
             data.SizeY = value.Y;
@@ -112,7 +111,6 @@ public sealed partial class ReflectionProbe : Component3D
         get => ReadData().Radius;
         set
         {
-            value = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
             var data = ReadData();
             data.Radius = value;
             WriteData(data);
@@ -124,7 +122,6 @@ public sealed partial class ReflectionProbe : Component3D
         get => ReadData().BlendDistance;
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             var data = ReadData();
             data.BlendDistance = value;
             WriteData(data);

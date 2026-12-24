@@ -185,7 +185,9 @@ fn light_clusters_list_area_lights_where_they_reach() {
 fn behind_the_camera() -> (PointLight3D, Reach) {
     let light = PointLight3D::default()
         .with_intensity(300.0)
+        .unwrap()
         .with_range(10.0)
+        .unwrap()
         .with_casts_shadows(false);
     let reach = Reach {
         name: "point light behind the camera",

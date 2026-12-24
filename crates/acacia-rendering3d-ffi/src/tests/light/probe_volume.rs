@@ -29,14 +29,17 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
     let authored = ProbeVolume::default()
         .with_mode(ProbeVolumeMode::Baked)
         .with_size(glam::Vec3::new(8.0, 3.0, 6.0))
+        .unwrap()
         .with_spacing(1.5)
+        .unwrap()
         .with_blend_distance(0.5)
+        .unwrap()
         .with_priority(4);
     let mut data = encode(&authored);
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_probe_volume_set(entity.into(), Some(&data)), StatusCode::Ok);
         data = get_volume(entity.into());
-        assert_eq!(decode(data), Ok(authored.clone()));
+        assert_eq!(decode(&data), Ok(authored.clone()));
         scope.with_mut(|world| {
             assert_eq!(
                 acacia_scripting_ffi::ffi::component_probe::managed_component_exists(world, entity, 81),

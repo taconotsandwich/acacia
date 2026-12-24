@@ -47,7 +47,9 @@ fn lamp_at(app: &mut App, offset: Vec3, lumens: f32) {
         lamp,
         PointLight3D::default()
             .with_intensity(lumens)
+            .unwrap()
             .with_range(60.0)
+            .unwrap()
             .with_casts_shadows(false),
     );
     app.world.add_component(
@@ -210,6 +212,7 @@ fn overhead_sun(app: &mut App) {
         sun,
         DirectionalLight3D::default()
             .with_intensity(2.0)
+            .unwrap()
             .with_casts_shadows(false),
     );
     app.world.add_component(

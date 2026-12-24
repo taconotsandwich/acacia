@@ -16,6 +16,7 @@ pub mod components;
 mod data_source;
 pub mod engine;
 mod environment_lighting;
+mod error;
 pub mod ibl_filter;
 pub mod ibl_prefilter;
 pub mod lighting_lookup;
@@ -40,6 +41,7 @@ pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLigh
 #[cfg(any(feature = "authoring", test))]
 pub use data_source::LightingDataSourceError;
 pub use environment_lighting::{AtmosphereTransmittance, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting};
+pub use error::Light3DError;
 pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 pub use lighting_lookup::{BRDF_LUT_SIZE, LightingLookup};

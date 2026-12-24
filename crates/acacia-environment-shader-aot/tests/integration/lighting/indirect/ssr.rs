@@ -4,6 +4,7 @@ mod trace;
 use super::reflection_assets::{packed_probes, solid};
 use super::reflections::center;
 use crate::lighting::direct::scene::{LitScene, configs, shader_library};
+use acacia_core::Color;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{PointLight3D, ReflectionProbe};
 use acacia_material::PbrMaterial;
@@ -53,9 +54,12 @@ fn check_miss(gpu: &GpuDevice) {
         scene.paint(PbrMaterial::default().with_metallic(0.0).with_roughness(0.2));
         scene.spawn(
             PointLight3D::default()
-                .with_color(Vec3::X)
+                .with_color(Color::RED)
+                .unwrap()
                 .with_intensity(800.0)
+                .unwrap()
                 .with_range(10.0)
+                .unwrap()
                 .with_casts_shadows(false),
             acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 0.0, 2.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
         );

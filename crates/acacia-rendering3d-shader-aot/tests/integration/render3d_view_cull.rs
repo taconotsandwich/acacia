@@ -358,8 +358,11 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
             .with_time_sliced(false)
             .with_culling_mask(1 << 1)
             .with_size(Vec3::splat(30.0))
+            .unwrap()
             .with_radius(20.0)
+            .unwrap()
             .with_blend_distance(0.0)
+            .unwrap()
             .with_box_projection(false),
     );
     app.world.add_component(
@@ -494,16 +497,23 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
 
     let point = app.world.spawn();
-    app.world
-        .add_component(point, PointLight3D::default().with_range(25.0).with_casts_shadows(true));
+    app.world.add_component(
+        point,
+        PointLight3D::default()
+            .with_range(25.0)
+            .unwrap()
+            .with_casts_shadows(true),
+    );
     app.world.add_component(
         point,
         acacia_ecs::engine::world_transform_3d(Vec3::new(-4.0, 4.0, 4.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let spot = app.world.spawn();
-    app.world
-        .add_component(spot, SpotLight::default().with_range(30.0).with_casts_shadows(true));
+    app.world.add_component(
+        spot,
+        SpotLight::default().with_range(30.0).unwrap().with_casts_shadows(true),
+    );
     app.world.add_component(
         spot,
         acacia_ecs::engine::world_transform_3d(

@@ -175,6 +175,7 @@ impl Scene {
             light,
             DirectionalLight3D::default()
                 .with_intensity(10_000.0)
+                .unwrap()
                 .with_casts_shadows(false),
         );
         app.world.add_component(light, WorldTransform3D::default());

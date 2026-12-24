@@ -22,7 +22,10 @@ public sealed partial class DiscLight : Component3D
 
     private unsafe void WriteData(FfiDiscLight data)
     {
-        ThrowIfFailed(NativeMethods.acacia_disc_light_set(Entity, (nint)(&data)));
+        Light3DException.ThrowIfFailed(
+            NativeMethods.acacia_disc_light_set(Entity, (nint)(&data)),
+            "Native DiscLight call failed"
+        );
     }
 
     public Color Color
@@ -37,10 +40,6 @@ public sealed partial class DiscLight : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequireFiniteUnitColor(
-                new System.Numerics.Vector4(value.R, value.G, value.B, value.A),
-                nameof(value)
-            );
             unsafe
             {
                 FfiDiscLight data = ReadData();
@@ -64,7 +63,6 @@ public sealed partial class DiscLight : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
                 FfiDiscLight data = ReadData();
@@ -85,7 +83,6 @@ public sealed partial class DiscLight : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
             unsafe
             {
                 FfiDiscLight data = ReadData();
@@ -146,8 +143,6 @@ public sealed partial class DiscLight : Component3D
         }
         set
         {
-            if (value == 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
                 FfiDiscLight data = ReadData();

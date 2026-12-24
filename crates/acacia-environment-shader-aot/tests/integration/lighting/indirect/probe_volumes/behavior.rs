@@ -77,8 +77,11 @@ fn change_data(scene: &mut LitScene, entity: acacia_ecs::Entity, index: usize) {
 fn volume(priority: i32) -> ProbeVolume {
     ProbeVolume::default()
         .with_size(Vec3::splat(8.0))
+        .unwrap()
         .with_spacing(8.0)
+        .unwrap()
         .with_blend_distance(0.0)
+        .unwrap()
         .with_priority(priority)
 }
 
@@ -279,8 +282,11 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         let entity = scene.spawn(
             ProbeVolume::default()
                 .with_size(Vec3::splat(4.0))
+                .unwrap()
                 .with_spacing(4.0)
-                .with_blend_distance(0.0),
+                .unwrap()
+                .with_blend_distance(0.0)
+                .unwrap(),
             WorldTransform3D::default(),
         );
         attach_source(&mut scene, entity, Some(id), 0);
@@ -316,9 +322,9 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         }
         {
             let mut volume = scene.world_mut().get_component_mut::<ProbeVolume>(entity).unwrap();
-            volume.set_size(Vec3::new(2.0, 8.0, 8.0));
-            volume.set_spacing(8.0);
-            volume.set_blend_distance(1.0);
+            volume.set_size(Vec3::new(2.0, 8.0, 8.0)).unwrap();
+            volume.set_spacing(8.0).unwrap();
+            volume.set_blend_distance(1.0).unwrap();
         }
         change_data(&mut scene, entity, 2);
         let frame = scene.render();
@@ -338,7 +344,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         scene.orient_receiver(rotation, u32::MAX);
         let entity = scene.spawn(
-            volume(0).with_size(Vec3::new(4.0, 8.0, 2.0)),
+            volume(0).with_size(Vec3::new(4.0, 8.0, 2.0)).unwrap(),
             acacia_ecs::engine::world_transform_3d(Vec3::new(0.25, 0.0, 0.0), rotation, Vec3::new(0.01, 7.0, 2.0)),
         );
         attach_source(&mut scene, entity, Some(id), 3);

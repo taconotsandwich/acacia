@@ -271,21 +271,27 @@ pub(in crate::world_view) fn handles(world: &World, entity: Entity, view_proj: M
     Vec::new()
 }
 
+// A handle's limits lie within what the setters take, but for one light: a spot
+// loaded with an inner angle above `MAX_SPOT_ANGLE` refuses every outer angle
+// its handle can reach. A refused write leaves the light as it is, so that
+// handle does not move it, and cancelling a drag of a light loaded with a value
+// the setter refuses leaves the last value dragged to in the view.
+
 fn write_point_range(world: &mut World, entity: Entity, value: f32) {
     if let Some(mut light) = world.get_component_mut::<PointLight3D>(entity) {
-        light.set_range(value);
+        let _ = light.set_range(value);
     }
 }
 
 fn write_spot_range(world: &mut World, entity: Entity, value: f32) {
     if let Some(mut light) = world.get_component_mut::<SpotLight>(entity) {
-        light.set_range(value);
+        let _ = light.set_range(value);
     }
 }
 
 fn write_spot_outer_angle(world: &mut World, entity: Entity, value: f32) {
     if let Some(mut light) = world.get_component_mut::<SpotLight>(entity) {
-        light.set_outer_angle(value);
+        let _ = light.set_outer_angle(value);
     }
 }
 

@@ -32,7 +32,8 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
     .expect("the camera renderer applies");
     let light = app.world.spawn();
     app.world.register_component::<PointLight3D>("PointLight3D");
-    app.world.add_component(light, PointLight3D::default().with_range(12.0));
+    app.world
+        .add_component(light, PointLight3D::default().with_range(12.0).unwrap());
     app.world.add_component(
         light,
         acacia_ecs::Transform3D::identity()

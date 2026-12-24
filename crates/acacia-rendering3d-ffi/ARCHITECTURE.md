@@ -39,11 +39,15 @@ Package: `acacia-rendering3d`. Zone: runtime.
    influences, and go through `SkinInfluences::new` before any write.
 4. Each light kind, the reflection probe and the probe volume has its own
    get and set pair and record, with no kind tag. A set goes through
-   `checked_write::write_component` with the kind's `check_replace_*` and
-   `apply_replace_*` from `acacia_light3d::engine`, under the kind's own
-   overlay key: on an entity without the component it fails with
+   `set_record` (`light::record`), which builds the next component with the
+   kind's checked `with_*` builders and assigns it through
+   `checked_write::write_component_with_status` under the kind's own overlay
+   key: on an entity without the component it fails with
    `ComponentNotFound` and adds nothing. Rect and disc luminance and range
    are derived, so they have read-only getters and no record field.
+5. A set refuses with `InvalidArgument`. When a builder refused the value,
+   `acacia_light3d_last_error` returns its `Light3DError` by position; an
+   undefined enum or flag byte is this crate's own refusal and leaves 255.
 
 ## Dependencies
 

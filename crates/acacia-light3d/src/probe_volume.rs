@@ -2,6 +2,9 @@ use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::engine;
+use crate::error::Light3DError;
+
 /// The most probes along one axis of a probe volume.
 pub const MAX_PROBES_PER_AXIS: u32 = 64;
 
@@ -64,42 +67,54 @@ impl ProbeVolume {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vec3) {
-        self.size = size;
+    /// Set the size in metres. Refuses a side that is not a finite value
+    /// above 0.
+    pub fn set_size(&mut self, size: Vec3) -> Result<(), Light3DError> {
+        let size = engine::check_set_probe_volume_size(self, size)?;
+        engine::apply_set_probe_volume_size(self, size);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_size(mut self, size: Vec3) -> Self {
-        self.size = size;
-        self
+    /// This volume with the given size.
+    pub fn with_size(mut self, size: Vec3) -> Result<Self, Light3DError> {
+        self.set_size(size)?;
+        Ok(self)
     }
 
     pub fn spacing(&self) -> f32 {
         self.spacing
     }
 
-    pub fn set_spacing(&mut self, spacing: f32) {
-        self.spacing = spacing;
+    /// Set the probe spacing in metres. Refuses anything but a
+    /// finite value above 0.
+    pub fn set_spacing(&mut self, spacing: f32) -> Result<(), Light3DError> {
+        let spacing = engine::check_set_probe_volume_spacing(self, spacing)?;
+        engine::apply_set_probe_volume_spacing(self, spacing);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_spacing(mut self, spacing: f32) -> Self {
-        self.spacing = spacing;
-        self
+    /// This volume with the given probe spacing.
+    pub fn with_spacing(mut self, spacing: f32) -> Result<Self, Light3DError> {
+        self.set_spacing(spacing)?;
+        Ok(self)
     }
 
     pub fn blend_distance(&self) -> f32 {
         self.blend_distance
     }
 
-    pub fn set_blend_distance(&mut self, blend_distance: f32) {
-        self.blend_distance = blend_distance;
+    /// Set the blend distance in metres. Refuses a negative or
+    /// non-finite value.
+    pub fn set_blend_distance(&mut self, blend_distance: f32) -> Result<(), Light3DError> {
+        let blend_distance = engine::check_set_probe_volume_blend_distance(self, blend_distance)?;
+        engine::apply_set_probe_volume_blend_distance(self, blend_distance);
+        Ok(())
     }
 
-    #[must_use]
-    pub fn with_blend_distance(mut self, blend_distance: f32) -> Self {
-        self.blend_distance = blend_distance;
-        self
+    /// This volume with the given blend distance.
+    pub fn with_blend_distance(mut self, blend_distance: f32) -> Result<Self, Light3DError> {
+        self.set_blend_distance(blend_distance)?;
+        Ok(self)
     }
 
     pub fn priority(&self) -> i32 {
@@ -116,15 +131,12 @@ impl ProbeVolume {
         self
     }
 
-    /// Whether the size and spacing are positive and finite and the blend
-    /// distance is finite and not negative.
+    /// Whether every setter would take the value the volume has. A volume
+    /// loaded from a file goes through no setter.
     pub(crate) fn is_valid(&self) -> bool {
-        self.size.is_finite()
-            && self.size.min_element() > 0.0
-            && self.spacing.is_finite()
-            && self.spacing > 0.0
-            && self.blend_distance.is_finite()
-            && self.blend_distance >= 0.0
+        engine::check_set_probe_volume_size(self, self.size).is_ok()
+            && engine::check_set_probe_volume_spacing(self, self.spacing).is_ok()
+            && engine::check_set_probe_volume_blend_distance(self, self.blend_distance).is_ok()
     }
 
     /// The probes along each axis: one on each face of the box and the

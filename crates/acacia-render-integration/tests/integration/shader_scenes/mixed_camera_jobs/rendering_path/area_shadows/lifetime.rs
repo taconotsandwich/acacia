@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Color;
 
 use acacia_app::App;
 use acacia_ecs::{Entity, World};
@@ -224,39 +225,43 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
     let point = spawn_light(
         &mut app,
         PointLight3D::default()
-            .with_color(Vec3::new(1.0, 1.0, 1.0))
+            .with_color(Color::WHITE)
+            .unwrap()
             .with_casts_shadows(true),
     );
     entities.push((point, 1.0));
     let mut spots = Vec::new();
     for index in 0..2 {
-        let marker = 2.0 + index as f32;
+        let marker = (2.0 + index as f32) / 32.0;
         let entity = spawn_light(
             &mut app,
             SpotLight::default()
-                .with_color(Vec3::new(marker, 1.0, 1.0))
+                .with_color(Color::new(marker, 1.0, 1.0, 1.0))
+                .unwrap()
                 .with_casts_shadows(true),
         );
         entities.push((entity, marker));
         spots.push(entity);
     }
     for index in 0..7 {
-        let marker = 4.0 + index as f32;
+        let marker = (4.0 + index as f32) / 32.0;
         let entity = spawn_light(
             &mut app,
             RectLight::default()
-                .with_color(Vec3::new(marker, 1.0, 1.0))
+                .with_color(Color::new(marker, 1.0, 1.0, 1.0))
+                .unwrap()
                 .with_casts_shadows(true),
         );
         entities.push((entity, marker));
     }
     let mut discs = Vec::new();
     for index in 0..8 {
-        let marker = 11.0 + index as f32;
+        let marker = (11.0 + index as f32) / 32.0;
         let entity = spawn_light(
             &mut app,
             DiscLight::default()
-                .with_color(Vec3::new(marker, 1.0, 1.0))
+                .with_color(Color::new(marker, 1.0, 1.0, 1.0))
+                .unwrap()
                 .with_casts_shadows(true),
         );
         entities.push((entity, marker));

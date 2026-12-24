@@ -22,7 +22,10 @@ public sealed partial class RectLight : Component3D
 
     private unsafe void WriteData(FfiRectLight data)
     {
-        ThrowIfFailed(NativeMethods.acacia_rect_light_set(Entity, (nint)(&data)));
+        Light3DException.ThrowIfFailed(
+            NativeMethods.acacia_rect_light_set(Entity, (nint)(&data)),
+            "Native RectLight call failed"
+        );
     }
 
     public Color Color
@@ -37,10 +40,6 @@ public sealed partial class RectLight : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequireFiniteUnitColor(
-                new System.Numerics.Vector4(value.R, value.G, value.B, value.A),
-                nameof(value)
-            );
             unsafe
             {
                 FfiRectLight data = ReadData();
@@ -64,7 +63,6 @@ public sealed partial class RectLight : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
                 FfiRectLight data = ReadData();
@@ -86,7 +84,6 @@ public sealed partial class RectLight : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
             unsafe
             {
                 FfiRectLight data = ReadData();
@@ -148,8 +145,6 @@ public sealed partial class RectLight : Component3D
         }
         set
         {
-            if (value == 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
                 FfiRectLight data = ReadData();

@@ -1,6 +1,7 @@
 //! The area lights the direct-light tests hang in front of the wall, and
 //! the finishes they paint it in.
 
+use acacia_core::Color;
 use std::f32::consts::PI;
 
 use acacia_ecs::{Entity, WorldTransform3D};
@@ -32,17 +33,23 @@ pub(super) struct Lamp {
 impl Lamp {
     fn rect(&self, size: Vec2) -> RectLight {
         RectLight::default()
-            .with_color(self.color)
+            .with_color(Color::new(self.color.x, self.color.y, self.color.z, 1.0))
+            .unwrap()
             .with_intensity(POWER)
+            .unwrap()
             .with_size(size)
+            .unwrap()
             .with_casts_shadows(false)
     }
 
     fn disc(&self, radius: f32) -> DiscLight {
         DiscLight::default()
-            .with_color(self.color)
+            .with_color(Color::new(self.color.x, self.color.y, self.color.z, 1.0))
+            .unwrap()
             .with_intensity(POWER)
+            .unwrap()
             .with_radius(radius)
+            .unwrap()
             .with_casts_shadows(false)
     }
 

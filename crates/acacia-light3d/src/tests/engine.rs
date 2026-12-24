@@ -1,250 +1,211 @@
+use std::f32::consts::PI;
+use std::fmt::Debug;
+
 use super::*;
-use crate::components::AtmosphereLight;
-use crate::probe_volume::ProbeVolumeMode;
-use glam::Vec2;
 
-type Error = Light3DWriteError;
+/// The setter `set` refuses its value with `error` and leaves `start` as it
+/// was.
+#[track_caller]
+fn refuses<C: Clone + PartialEq + Debug>(
+    start: &C,
+    error: Light3DError,
+    set: impl FnOnce(&mut C) -> Result<(), Light3DError>,
+) {
+    let mut target = start.clone();
+    assert_eq!(set(&mut target), Err(error));
+    assert_eq!(&target, start);
+}
+
+/// The color, intensity and shadow resolution rules every light kind has.
+macro_rules! assert_shared_light_rules {
+    ($light:ty) => {{
+        let start = <$light>::default();
+        for bad in [
+            Color::new(1.1, 0.0, 0.0, 1.0),
+            Color::new(0.0, -0.1, 0.0, 1.0),
+            Color::new(0.0, 0.0, f32::NAN, 1.0),
+        ] {
+            refuses(&start, Light3DError::ColorOutOfRange, |light| light.set_color(bad));
+        }
+        for bad in [-0.1, f32::NAN, f32::INFINITY] {
+            refuses(&start, Light3DError::IntensityOutOfRange, |light| {
+                light.set_intensity(bad)
+            });
+        }
+        refuses(&start, Light3DError::ShadowResolutionOutOfRange, |light| {
+            light.set_shadow_resolution(0)
+        });
+
+        let mut light = start;
+        light.set_color(Color::new(1.0, 0.5, 0.0, 7.0)).unwrap();
+        light.set_intensity(0.0).unwrap();
+        light.set_shadow_resolution(1).unwrap();
+        assert_eq!(light.color(), Color::new(1.0, 0.5, 0.0, 1.0));
+        assert_eq!(light.intensity(), 0.0);
+        assert_eq!(light.shadow_resolution(), 1);
+        let built = <$light>::default()
+            .with_color(Color::new(1.0, 0.5, 0.0, 1.0))
+            .and_then(|light| light.with_intensity(0.0))
+            .and_then(|light| light.with_shadow_resolution(1));
+        assert_eq!(built, Ok(light));
+    }};
+}
 
 #[test]
-fn directional_replacement_keeps_valid_values_and_names_each_bad_field() {
-    let current = DirectionalLight3D::default();
-    let next = DirectionalLight3D::default()
-        .with_atmosphere_light(AtmosphereLight::Primary)
-        .with_color(Vec3::new(1.0, 0.5, 0.0))
-        .with_intensity(0.0)
-        .with_angular_diameter(180.0)
-        .with_shadow_resolution(1);
-    assert_eq!(
-        check_replace_directional_light_3d(&current, next.clone()),
-        Ok(next.clone())
-    );
-    let mut target = current.clone();
-    apply_replace_directional_light_3d(&mut target, next.clone());
-    assert_eq!(target, next);
-    for (bad, error) in [
-        (
-            next.clone().with_color(Vec3::new(1.1, 0.0, 0.0)),
-            Error::ColorChannelOutOfRange("light color red"),
-        ),
-        (
-            next.clone().with_color(Vec3::new(0.0, -0.1, 0.0)),
-            Error::ColorChannelOutOfRange("light color green"),
-        ),
-        (
-            next.clone().with_color(Vec3::new(0.0, 0.0, f32::NAN)),
-            Error::ColorChannelOutOfRange("light color blue"),
-        ),
-        (
-            next.clone().with_intensity(-0.1),
-            Error::NegativeOrNonFinite("light intensity"),
-        ),
-        (next.clone().with_shadow_resolution(0), Error::ZeroShadowResolution),
-        (
-            next.clone().with_angular_diameter(-0.1),
-            Error::NegativeOrNonFinite("light angular diameter"),
-        ),
-        (
-            next.clone().with_angular_diameter(180.1),
-            Error::AngularDiameterTooLarge,
-        ),
-    ] {
-        assert_eq!(check_replace_directional_light_3d(&current, bad), Err(error));
+fn every_light_refuses_a_bad_color_intensity_or_shadow_resolution() {
+    assert_shared_light_rules!(DirectionalLight3D);
+    assert_shared_light_rules!(PointLight3D);
+    assert_shared_light_rules!(SpotLight);
+    assert_shared_light_rules!(RectLight);
+    assert_shared_light_rules!(DiscLight);
+}
+
+#[test]
+fn a_directional_light_is_at_most_half_a_turn_wide() {
+    let start = DirectionalLight3D::default();
+    for bad in [-0.1, 180.1, f32::NAN] {
+        refuses(&start, Light3DError::AngularDiameterOutOfRange, |light| {
+            light.set_angular_diameter(bad)
+        });
+    }
+    for diameter in [0.0, 180.0] {
+        let light = start.clone().with_angular_diameter(diameter).unwrap();
+        assert_eq!(light.angular_diameter(), diameter);
     }
 }
 
 #[test]
-fn point_replacement_needs_a_positive_range_and_a_non_negative_source() {
-    let current = PointLight3D::default();
-    let next = PointLight3D::default()
+fn point_and_spot_lights_need_a_positive_range_and_a_non_negative_source() {
+    for bad in [0.0, -1.0, f32::INFINITY, f32::NAN] {
+        refuses(&PointLight3D::default(), Light3DError::RangeOutOfRange, |light| {
+            light.set_range(bad)
+        });
+        refuses(&SpotLight::default(), Light3DError::RangeOutOfRange, |light| {
+            light.set_range(bad)
+        });
+    }
+    for bad in [-0.1, f32::INFINITY, f32::NAN] {
+        refuses(
+            &PointLight3D::default(),
+            Light3DError::SourceRadiusOutOfRange,
+            |light| light.set_source_radius(bad),
+        );
+        refuses(&SpotLight::default(), Light3DError::SourceRadiusOutOfRange, |light| {
+            light.set_source_radius(bad)
+        });
+    }
+    let point = PointLight3D::default()
         .with_range(0.01)
-        .with_source_radius(0.0)
-        .with_intensity(5.0);
-    assert_eq!(check_replace_point_light_3d(&current, next.clone()), Ok(next.clone()));
-    let mut target = current.clone();
-    apply_replace_point_light_3d(&mut target, next.clone());
-    assert_eq!(target, next);
-    for (bad, error) in [
-        (
-            next.clone().with_range(0.0),
-            Error::NonPositiveOrNonFinite("light range"),
-        ),
-        (
-            next.clone().with_range(f32::INFINITY),
-            Error::NonPositiveOrNonFinite("light range"),
-        ),
-        (
-            next.clone().with_source_radius(-0.1),
-            Error::NegativeOrNonFinite("light source radius"),
-        ),
-        (
-            next.clone().with_intensity(f32::NAN),
-            Error::NegativeOrNonFinite("light intensity"),
-        ),
-        (next.clone().with_shadow_resolution(0), Error::ZeroShadowResolution),
-        (
-            next.clone().with_color(Vec3::new(2.0, 0.0, 0.0)),
-            Error::ColorChannelOutOfRange("light color red"),
-        ),
-    ] {
-        assert_eq!(check_replace_point_light_3d(&current, bad), Err(error));
-    }
+        .and_then(|light| light.with_source_radius(0.25))
+        .unwrap();
+    assert_eq!((point.range(), point.source_radius()), (0.01, 0.25));
+    let spot = SpotLight::default()
+        .with_range(0.01)
+        .and_then(|light| light.with_source_radius(0.25))
+        .unwrap();
+    assert_eq!((spot.range(), spot.source_radius()), (0.01, 0.25));
 }
 
 #[test]
-fn spot_replacement_orders_its_cone_angles_within_pi() {
-    let current = SpotLight::default();
-    let next = SpotLight::default()
-        .with_inner_angle(0.5)
+fn a_spot_light_orders_its_cone_angles_within_pi() {
+    let start = SpotLight::default()
         .with_outer_angle(0.5)
-        .with_range(3.0);
-    assert_eq!(check_replace_spot_light(&current, next.clone()), Ok(next.clone()));
-    let widest = next
-        .clone()
-        .with_inner_angle(0.0)
-        .with_outer_angle(std::f32::consts::PI);
-    assert_eq!(check_replace_spot_light(&current, widest.clone()), Ok(widest));
-    let mut target = current.clone();
-    apply_replace_spot_light(&mut target, next.clone());
-    assert_eq!(target, next);
-    for (bad, error) in [
-        (next.clone().with_inner_angle(0.6), Error::InnerAngleExceedsOuter),
-        (
-            next.clone().with_inner_angle(-0.1),
-            Error::SpotAngleOutOfRange("spot light inner angle"),
-        ),
-        (
-            next.clone().with_outer_angle(std::f32::consts::PI + 0.01),
-            Error::SpotAngleOutOfRange("spot light outer angle"),
-        ),
-        (
-            next.clone().with_range(-1.0),
-            Error::NonPositiveOrNonFinite("light range"),
-        ),
-        (
-            next.clone().with_source_radius(f32::NAN),
-            Error::NegativeOrNonFinite("light source radius"),
-        ),
-        (
-            next.clone().with_intensity(-1.0),
-            Error::NegativeOrNonFinite("light intensity"),
-        ),
-        (next.clone().with_shadow_resolution(0), Error::ZeroShadowResolution),
-        (
-            next.clone().with_color(Vec3::new(0.0, 1.5, 0.0)),
-            Error::ColorChannelOutOfRange("light color green"),
-        ),
-    ] {
-        assert_eq!(check_replace_spot_light(&current, bad), Err(error));
+        .and_then(|light| light.with_inner_angle(0.25))
+        .unwrap();
+    for bad in [-0.1, PI + 0.01, f32::NAN] {
+        refuses(&start, Light3DError::SpotAngleOutOfRange, |light| {
+            light.set_inner_angle(bad)
+        });
+        refuses(&start, Light3DError::SpotAngleOutOfRange, |light| {
+            light.set_outer_angle(bad)
+        });
     }
+    refuses(&start, Light3DError::InnerAngleExceedsOuter, |light| {
+        light.set_inner_angle(0.6)
+    });
+    refuses(&start, Light3DError::InnerAngleExceedsOuter, |light| {
+        light.set_outer_angle(0.2)
+    });
+
+    let mut light = start;
+    light.set_inner_angle(0.5).unwrap();
+    assert_eq!((light.inner_angle(), light.outer_angle()), (0.5, 0.5));
+    light.set_inner_angle(0.0).unwrap();
+    light.set_outer_angle(PI).unwrap();
+    assert_eq!((light.inner_angle(), light.outer_angle()), (0.0, PI));
+    light.set_outer_angle(0.0).unwrap();
+    assert_eq!((light.inner_angle(), light.outer_angle()), (0.0, 0.0));
 }
 
 #[test]
-fn area_replacements_need_a_positive_shape() {
-    let rect = RectLight::default().with_size(Vec2::new(0.5, 2.0));
-    assert_eq!(
-        check_replace_rect_light(&RectLight::default(), rect.clone()),
-        Ok(rect.clone())
-    );
-    let mut target = RectLight::default();
-    apply_replace_rect_light(&mut target, rect.clone());
-    assert_eq!(target, rect);
-    for (bad, error) in [
-        (
-            rect.clone().with_size(Vec2::new(0.0, 1.0)),
-            Error::NonPositiveOrNonFinite("rect light width"),
-        ),
-        (
-            rect.clone().with_size(Vec2::new(1.0, f32::NAN)),
-            Error::NonPositiveOrNonFinite("rect light height"),
-        ),
-        (
-            rect.clone().with_intensity(-1.0),
-            Error::NegativeOrNonFinite("light intensity"),
-        ),
-        (rect.clone().with_shadow_resolution(0), Error::ZeroShadowResolution),
-        (
-            rect.clone().with_color(Vec3::new(0.0, 0.0, 1.5)),
-            Error::ColorChannelOutOfRange("light color blue"),
-        ),
-    ] {
-        assert_eq!(check_replace_rect_light(&RectLight::default(), bad), Err(error));
+fn area_lights_need_a_positive_shape() {
+    for bad in [Vec2::new(0.0, 1.0), Vec2::new(1.0, f32::NAN), Vec2::INFINITY] {
+        refuses(&RectLight::default(), Light3DError::SizeOutOfRange, |light| {
+            light.set_size(bad)
+        });
     }
-
-    let disc = DiscLight::default().with_radius(0.25);
-    assert_eq!(
-        check_replace_disc_light(&DiscLight::default(), disc.clone()),
-        Ok(disc.clone())
-    );
-    let mut target = DiscLight::default();
-    apply_replace_disc_light(&mut target, disc.clone());
-    assert_eq!(target, disc);
-    for (bad, error) in [
-        (
-            disc.clone().with_radius(0.0),
-            Error::NonPositiveOrNonFinite("disc light radius"),
-        ),
-        (
-            disc.clone().with_intensity(f32::NAN),
-            Error::NegativeOrNonFinite("light intensity"),
-        ),
-        (disc.clone().with_shadow_resolution(0), Error::ZeroShadowResolution),
-        (
-            disc.clone().with_color(Vec3::new(-1.0, 0.0, 0.0)),
-            Error::ColorChannelOutOfRange("light color red"),
-        ),
-    ] {
-        assert_eq!(check_replace_disc_light(&DiscLight::default(), bad), Err(error));
+    for bad in [0.0, -1.0, f32::INFINITY, f32::NAN] {
+        refuses(&DiscLight::default(), Light3DError::RadiusOutOfRange, |light| {
+            light.set_radius(bad)
+        });
     }
+    let rect = RectLight::default().with_size(Vec2::new(0.5, 2.0)).unwrap();
+    assert_eq!(rect.size(), Vec2::new(0.5, 2.0));
+    let disc = DiscLight::default().with_radius(0.25).unwrap();
+    assert_eq!(disc.radius(), 0.25);
 }
 
 #[test]
-fn reflection_probe_replacement_needs_a_finite_positive_volume() {
-    let current = ReflectionProbe::default();
-    let next = ReflectionProbe::default()
-        .with_size(Vec3::splat(0.5))
-        .with_radius(0.5)
-        .with_blend_distance(0.0)
-        .with_culling_mask(3);
-    assert_eq!(check_replace_reflection_probe(&current, next.clone()), Ok(next.clone()));
-    let mut target = current.clone();
-    apply_replace_reflection_probe(&mut target, next.clone());
-    assert_eq!(target, next);
-    for bad in [
-        next.clone().with_center(Vec3::new(f32::NAN, 0.0, 0.0)),
-        next.clone().with_size(Vec3::new(1.0, f32::INFINITY, 1.0)),
-        next.clone().with_size(Vec3::new(1.0, 1.0, 0.0)),
-        next.clone().with_radius(f32::NAN),
-        next.clone().with_radius(0.0),
-        next.clone().with_blend_distance(f32::INFINITY),
-        next.clone().with_blend_distance(-0.1),
-    ] {
-        assert_eq!(
-            check_replace_reflection_probe(&current, bad),
-            Err(Error::InvalidReflectionProbe)
-        );
+fn a_reflection_probe_needs_a_finite_positive_volume() {
+    let start = ReflectionProbe::default();
+    refuses(&start, Light3DError::CenterOutOfRange, |probe| {
+        probe.set_center(Vec3::new(f32::NAN, 0.0, 0.0))
+    });
+    for bad in [Vec3::new(1.0, f32::INFINITY, 1.0), Vec3::new(1.0, 1.0, 0.0)] {
+        refuses(&start, Light3DError::SizeOutOfRange, |probe| probe.set_size(bad));
     }
+    for bad in [f32::NAN, 0.0] {
+        refuses(&start, Light3DError::RadiusOutOfRange, |probe| probe.set_radius(bad));
+    }
+    for bad in [f32::INFINITY, -0.1] {
+        refuses(&start, Light3DError::BlendDistanceOutOfRange, |probe| {
+            probe.set_blend_distance(bad)
+        });
+    }
+    let probe = start
+        .with_center(Vec3::NEG_ONE)
+        .and_then(|probe| probe.with_size(Vec3::splat(0.5)))
+        .and_then(|probe| probe.with_radius(0.75))
+        .and_then(|probe| probe.with_blend_distance(0.0))
+        .unwrap();
+    assert_eq!(probe.center(), Vec3::NEG_ONE);
+    assert_eq!(probe.size(), Vec3::splat(0.5));
+    assert_eq!(probe.radius(), 0.75);
+    assert_eq!(probe.blend_distance(), 0.0);
 }
 
 #[test]
-fn probe_volume_replacement_follows_the_volume_rule() {
-    let current = ProbeVolume::default();
-    let next = ProbeVolume::default()
-        .with_mode(ProbeVolumeMode::Baked)
+fn a_probe_volume_needs_a_positive_box_and_spacing() {
+    let start = ProbeVolume::default();
+    for bad in [Vec3::new(0.0, 1.0, 1.0), Vec3::new(1.0, f32::NAN, 1.0)] {
+        refuses(&start, Light3DError::SizeOutOfRange, |volume| volume.set_size(bad));
+    }
+    for bad in [0.0, f32::INFINITY] {
+        refuses(&start, Light3DError::SpacingOutOfRange, |volume| {
+            volume.set_spacing(bad)
+        });
+    }
+    for bad in [-1.0, f32::NAN] {
+        refuses(&start, Light3DError::BlendDistanceOutOfRange, |volume| {
+            volume.set_blend_distance(bad)
+        });
+    }
+    let volume = start
         .with_size(Vec3::new(4.0, 2.0, 1.0))
-        .with_spacing(0.5)
-        .with_priority(3);
-    assert_eq!(check_replace_probe_volume(&current, next.clone()), Ok(next.clone()));
-    let mut target = current.clone();
-    apply_replace_probe_volume(&mut target, next.clone());
-    assert_eq!(target, next);
-    for bad in [
-        next.clone().with_size(Vec3::new(0.0, 1.0, 1.0)),
-        next.clone().with_spacing(0.0),
-        next.clone().with_blend_distance(-1.0),
-    ] {
-        assert_eq!(
-            check_replace_probe_volume(&current, bad),
-            Err(Error::InvalidProbeVolume)
-        );
-    }
+        .and_then(|volume| volume.with_spacing(0.5))
+        .and_then(|volume| volume.with_blend_distance(0.0))
+        .unwrap();
+    assert_eq!(volume.size(), Vec3::new(4.0, 2.0, 1.0));
+    assert_eq!(volume.spacing(), 0.5);
+    assert_eq!(volume.blend_distance(), 0.0);
 }

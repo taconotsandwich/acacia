@@ -53,31 +53,43 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
                     entity,
                     DirectionalLight3D::default()
                         .with_intensity(2.0)
+                        .unwrap()
                         .with_casts_shadows(true),
                 ),
                 Source::Point => app.world.add_component(
                     entity,
                     PointLight3D::default()
                         .with_intensity(80000.0)
+                        .unwrap()
                         .with_range(100.0)
+                        .unwrap()
                         .with_casts_shadows(true),
                 ),
                 Source::Spot => app.world.add_component(
                     entity,
                     SpotLight::default()
                         .with_intensity(80000.0)
+                        .unwrap()
                         .with_range(100.0)
+                        .unwrap()
                         .with_casts_shadows(true),
                 ),
                 Source::Rect => app.world.add_component(
                     entity,
                     RectLight::default()
                         .with_intensity(80000.0)
-                        .with_size(Vec2::splat(10.0)),
+                        .unwrap()
+                        .with_size(Vec2::splat(10.0))
+                        .unwrap(),
                 ),
-                Source::Disc => app
-                    .world
-                    .add_component(entity, DiscLight::default().with_intensity(80000.0).with_radius(5.0)),
+                Source::Disc => app.world.add_component(
+                    entity,
+                    DiscLight::default()
+                        .with_intensity(80000.0)
+                        .unwrap()
+                        .with_radius(5.0)
+                        .unwrap(),
+                ),
                 Source::DiffuseSky | Source::SpecularSky => unreachable!(),
             }
             app.world.add_component(

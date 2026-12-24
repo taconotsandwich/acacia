@@ -116,7 +116,9 @@ impl Scene {
             DirectionalLight3D::default()
                 .with_atmosphere_light(AtmosphereLight::Primary)
                 .with_intensity(100_000.0)
-                .with_angular_diameter(SUN_DIAMETER),
+                .unwrap()
+                .with_angular_diameter(SUN_DIAMETER)
+                .unwrap(),
         );
         app.world.add_component(
             light,

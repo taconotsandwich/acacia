@@ -22,7 +22,10 @@ public sealed partial class SpotLight : Component3D
 
     private unsafe void WriteData(FfiSpotLight3D data)
     {
-        ThrowIfFailed(NativeMethods.acacia_spot_light3d_set(Entity, (nint)(&data)));
+        Light3DException.ThrowIfFailed(
+            NativeMethods.acacia_spot_light3d_set(Entity, (nint)(&data)),
+            "Native SpotLight call failed"
+        );
     }
 
     public Color Color
@@ -37,10 +40,6 @@ public sealed partial class SpotLight : Component3D
         }
         set
         {
-            RuntimeReferenceGuards.RequireFiniteUnitColor(
-                new System.Numerics.Vector4(value.R, value.G, value.B, value.A),
-                nameof(value)
-            );
             unsafe
             {
                 FfiSpotLight3D data = ReadData();
@@ -64,7 +63,6 @@ public sealed partial class SpotLight : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
                 FfiSpotLight3D data = ReadData();
@@ -86,7 +84,6 @@ public sealed partial class SpotLight : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
             unsafe
             {
                 FfiSpotLight3D data = ReadData();
@@ -108,12 +105,9 @@ public sealed partial class SpotLight : Component3D
         }
         set
         {
-            value = RequireSpotAngle(value, nameof(value));
             unsafe
             {
                 FfiSpotLight3D data = ReadData();
-                if (value > data.OuterAngle)
-                    throw new ArgumentOutOfRangeException(nameof(value), "Inner angle cannot exceed outer angle.");
                 data.InnerAngle = value;
                 WriteData(data);
             }
@@ -132,30 +126,13 @@ public sealed partial class SpotLight : Component3D
         }
         set
         {
-            value = RequireSpotAngle(value, nameof(value));
             unsafe
             {
                 FfiSpotLight3D data = ReadData();
-                if (value < data.InnerAngle)
-                    throw new ArgumentOutOfRangeException(
-                        nameof(value),
-                        "Outer angle cannot be smaller than inner angle."
-                    );
                 data.OuterAngle = value;
                 WriteData(data);
             }
         }
-    }
-
-    private static float RequireSpotAngle(float value, string paramName)
-    {
-        if (!float.IsFinite(value) || value < 0f || value > MathF.PI)
-            throw new ArgumentOutOfRangeException(
-                paramName,
-                value,
-                "Spot light angles must be finite values between 0 and PI radians."
-            );
-        return value;
     }
 
     public bool CastsShadows
@@ -209,8 +186,6 @@ public sealed partial class SpotLight : Component3D
         }
         set
         {
-            if (value == 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
             unsafe
             {
                 FfiSpotLight3D data = ReadData();
@@ -231,7 +206,6 @@ public sealed partial class SpotLight : Component3D
         }
         set
         {
-            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             unsafe
             {
                 FfiSpotLight3D data = ReadData();
