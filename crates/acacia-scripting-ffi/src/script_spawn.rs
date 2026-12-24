@@ -12,7 +12,9 @@ use acacia_scripting_core::script_commands::{self, CoreCommand, WorldCommand};
 use acacia_scripting_core::spawn::SpawnOptions;
 use uuid::Uuid;
 
-use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile, NodeInstantiationOptions, NodeRootPlacement};
+use acacia_node::{
+    NodeComponentRegistry, NodeDimension, NodeFile, NodeInstantiationOptions, NodeLoadPolicy, NodeRootPlacement,
+};
 
 mod placement;
 
@@ -51,10 +53,14 @@ pub fn enqueue_node_asset(world: &World, handle: u64, options: SpawnOptions) -> 
 }
 
 /// Enqueue owned asset data using the same materializer as ordinary node loading.
+///
+/// What the world's [`NodeLoadPolicy`] leaves out gets no reservation, and a
+/// file that policy refuses or takes the root out of fails here: a build's
+/// asset has neither, so its scripts learn of it at the call too.
 pub fn enqueue_node_file(
     world: &World,
     asset_id: AssetId,
-    file: NodeFile,
+    mut file: NodeFile,
     options: SpawnOptions,
 ) -> Result<Entity, StatusCode> {
     if !script_commands::is_deferred_for(world) {
@@ -63,8 +69,15 @@ pub fn enqueue_node_file(
             "node spawning requires a deferred world scope",
         ));
     }
-    if world.get_resource::<NodeComponentRegistry>().is_none() {
-        return Err(failure(StatusCode::InternalError, "NodeComponentRegistry not found"));
+    {
+        let registry = world
+            .get_resource::<NodeComponentRegistry>()
+            .ok_or_else(|| failure(StatusCode::InternalError, "NodeComponentRegistry not found"))?;
+        if let Some(policy) = world.get_resource::<NodeLoadPolicy>() {
+            policy
+                .apply(&mut file, &registry)
+                .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?;
+        }
     }
     if let Some(mut hooks) =
         WorldAccess::from_shared(world).get_resource_mut::<acacia_ecs::node_guard::NodeGuardHooks>()

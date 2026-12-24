@@ -94,9 +94,8 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
 9. A cloned entity's scripts are deep copies with managed handles
    neutralized, staged through `PendingScriptFields`, so a clone never
    aliases a live managed instance.
-10. `acacia_script_exchange` bounds the packet length and catches panics;
-    a panic or fatal status goes to `report_packet_fatal` instead of
-    unwinding across the C ABI.
+10. `acacia_script_exchange` bounds the packet length and catches panics; a panic or fatal status
+    goes to `report_packet_fatal` instead of unwinding across the C ABI.
 11. The `component_exists!` probe checks at compile time that the
     bindgen enablement flag matches `Component::ENABLEABLE`.
 12. Hook registries are keyed by owner `TypeId`; a second registration by
@@ -108,6 +107,7 @@ own become the phase's snapshot. `script_application_signals` runs at `Phase::Po
 14. `acacia_node_load` uses the shared `load_registered_node_file`.
 15. No launch value export puts a value, which can be a secret, in an error.
 16. A zone query buffer capacity the allocator refuses is `InvalidArgument` with the zone error.
+17. A node spawn applies the world's `NodeLoadPolicy` at the call, so Play refuses what a build does.
 
 ## Dependencies
 

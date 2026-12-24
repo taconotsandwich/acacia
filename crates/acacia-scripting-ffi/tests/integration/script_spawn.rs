@@ -1,7 +1,7 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile};
-use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension};
+use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile, NodeLoadPolicy};
+use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension, stable_component_payload};
 use acacia_scripting_core::script_commands::{CoreCommand, DeferredWorldScope, flush_core_commands, push_command};
 use acacia_scripting_core::{StatusCode, spawn::SpawnOptions};
 use acacia_scripting_ffi::script_spawn::{enqueue_node, enqueue_node_file};
@@ -86,6 +86,43 @@ fn callback_rollback_removes_reservations_and_pending_dimensions() {
     assert_eq!(world.alive_count(), 0);
     assert_eq!(node_dimension(&world, reserved.unwrap()), None);
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+}
+
+/// Gives the node at `index` of `file` the role `role`.
+fn with_role(mut file: NodeFile, index: usize, role: &str) -> NodeFile {
+    let role = acacia_binary::Value::String(role.into());
+    let (key, payload) = stable_component_payload("acacia.core.NodeRole", &[("role", role)]).unwrap();
+    file.nodes[index].components.insert(key, payload);
+    file
+}
+
+#[test]
+fn a_spawn_reserves_only_the_nodes_the_game_loads() {
+    for (policy, loaded) in [(NodeLoadPolicy::for_client([]), 1), (NodeLoadPolicy::for_server([]), 2)] {
+        let mut world = world();
+        world.insert_resource(policy);
+        let root = enqueue(&mut world, with_role(file(), 1, "server"), SpawnOptions::default());
+        assert_eq!(world.alive_count(), loaded);
+        assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+        assert_eq!(world.alive_count(), loaded);
+        assert!(acacia_node::is_node_entity(&world, root));
+    }
+}
+
+#[test]
+fn a_file_the_game_does_not_load_is_refused_at_the_call() {
+    let of_the_other_role = with_role(file(), 0, "server");
+    let without_a_role = with_role(file(), 0, "both");
+    for refused in [of_the_other_role, without_a_role] {
+        let mut world = world();
+        world.insert_resource(NodeLoadPolicy::for_client([]));
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let result = enqueue_node_file(scope.world(), AssetId::new(), refused, SpawnOptions::default());
+        assert_eq!(result, Err(StatusCode::InvalidArgument));
+        assert_eq!(scope.world().alive_count(), 0);
+        scope.commit();
+        assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    }
 }
 
 #[test]
