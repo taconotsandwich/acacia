@@ -262,6 +262,30 @@ fn offscreen_player_holds_the_cursor_the_input_api_asks_for() {
     assert_eq!(cursor.lock_mode, acacia_core::CursorLockMode::Locked);
 }
 
+/// The shape the input API gives the pointer reaches the window too, in a
+/// game with no UI to pass it on.
+#[cfg(feature = "acacia-input")]
+#[test]
+fn offscreen_player_holds_the_cursor_shape_the_input_api_asks_for() {
+    use acacia_input::cursor::{CursorIcon, CursorRequest};
+
+    let mut app = offscreen_player();
+    app.world.insert_resource(acacia_input::CursorState::new());
+    for (icon, shows) in [
+        (CursorIcon::Crosshair, true),
+        (CursorIcon::Hidden, false),
+        (CursorIcon::Default, true),
+    ] {
+        app.world
+            .resource_mut::<acacia_input::CursorState>()
+            .set_window_appearance(PRIMARY_WINDOW_ID.0, Some(&CursorRequest::Icon(icon)), false);
+        app.update();
+        let state = app.world.resource::<WindowState>().clone();
+        assert_eq!((state.cursor_icon, state.shows_cursor()), (icon, shows));
+        assert_eq!(app.world.resource::<Windows>().primary(), Some(&state));
+    }
+}
+
 #[test]
 fn offscreen_player_disables_custom_cursor_images() {
     let app = offscreen_player();
