@@ -83,9 +83,9 @@ pub use driver::{
     AcaciaRenderPipeline, AcaciaRenderPipelineFrame, KindCameras, PrepareRenderFrame, PrepareRenderOutput,
     RenderBeforeCameras, RenderFrame, RenderGraphExecuteError, RenderOutputDescriptor, RenderOutputPreparers,
     RenderPipelineCallback, RenderPipelineDiagnostics, RenderPipelineHost, RenderPipelineOverrideDiagnostic,
-    RenderPipelineOverrideError, RenderPipelineOverridePolicy, clear_render_pipeline_host, drive_render_pipeline,
-    frame_render_camera_by_address, install_render_pipeline, install_render_pipeline_host, output_render_extent,
-    render_pipeline_system,
+    RenderPipelineOverrideError, RenderPipelineOverridePolicy, clear_render_pipeline_host, draws_scene,
+    drive_render_pipeline, frame_render_camera_by_address, install_render_pipeline, install_render_pipeline_host,
+    output_render_extent, render_pipeline_system,
 };
 pub use error::RenderGraphError;
 pub use feature::{

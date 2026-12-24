@@ -499,6 +499,7 @@ impl crate::window_input::FrameSteps for RedrawSteps<'_> {
         host.sync_primary_canvas_backing_size();
 
         host.refresh_content_readiness();
+        host.request_changed_windows();
         let frames = if self.execution.renders() || host.surface_work.values().any(SurfaceWork::runnable) {
             host.acquire_window_frames()
         } else {

@@ -212,6 +212,38 @@ fn zero_delay_requests_a_frame_now() {
 }
 
 #[test]
+fn a_window_asked_for_alone_is_taken_once_and_asks_for_no_other() {
+    let demand = idle_on_demand();
+    let wakes = count_wakes(&demand);
+
+    demand.request_window_render(3);
+    demand.request_window_render(1);
+    demand.request_window_render(3);
+    assert_eq!(
+        wakes.load(Ordering::Relaxed),
+        2,
+        "a window already asked for wakes nothing"
+    );
+    assert!(demand.has_render_work());
+    assert!(!demand.has_update_work());
+
+    assert_eq!(demand.take_work(), NO_WORK, "no other window is asked for");
+    assert_eq!(demand.take_window_renders().into_iter().collect::<Vec<_>>(), [1, 3]);
+    assert!(!demand.has_render_work());
+    assert!(demand.take_window_renders().is_empty());
+}
+
+#[test]
+fn a_continuous_host_is_not_woken_for_one_window() {
+    let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::Continuous);
+    let wakes = count_wakes(&demand);
+
+    demand.request_window_render(1);
+
+    assert_eq!(wakes.load(Ordering::Relaxed), 0);
+}
+
+#[test]
 fn task_waker_requests_a_frame() {
     let demand = idle_on_demand();
     let wakes = count_wakes(&demand);

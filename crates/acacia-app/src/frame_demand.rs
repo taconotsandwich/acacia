@@ -5,6 +5,8 @@ use core::task::Waker;
 use core::time::Duration;
 
 #[cfg(feature = "std")]
+use alloc::collections::BTreeSet;
+#[cfg(feature = "std")]
 use std::sync::{Mutex, PoisonError};
 
 use acacia_ecs::Resource;
@@ -29,6 +31,9 @@ struct FrameDemandState {
     /// The earliest pending timed frame request.
     #[cfg(feature = "std")]
     timed_frame: Mutex<Option<ClockInstant>>,
+    /// The numbers of the windows asked for one by one.
+    #[cfg(feature = "std")]
+    window_renders: Mutex<BTreeSet<u64>>,
 }
 
 impl FrameDemand {
@@ -44,6 +49,8 @@ impl FrameDemand {
                 waker: Mutex::new(None),
                 #[cfg(feature = "std")]
                 timed_frame: Mutex::new(None),
+                #[cfg(feature = "std")]
+                window_renders: Mutex::new(BTreeSet::new()),
             }),
         }
     }
@@ -84,7 +91,7 @@ impl FrameDemand {
         }
     }
 
-    /// Request one rendered frame when rendering is on demand.
+    /// Request one rendered frame of every window when rendering is on demand.
     pub fn request_render(&self) {
         if !self.state.render_requested.swap(true, Ordering::AcqRel) && self.render_mode() == FrameRenderMode::OnDemand
         {
@@ -92,7 +99,33 @@ impl FrameDemand {
         }
     }
 
-    /// Request both one update and one rendered frame.
+    /// Request one rendered frame of one window when rendering is on demand,
+    /// by the number of its id. An update that changed what a window shows
+    /// asks for it here, and the frame it belongs to draws the window.
+    pub fn request_window_render(&self, window: u64) {
+        #[cfg(feature = "std")]
+        if self.window_renders().insert(window) && self.render_mode() == FrameRenderMode::OnDemand {
+            self.wake();
+        }
+        #[cfg(not(feature = "std"))]
+        {
+            let _ = window;
+            self.request_render();
+        }
+    }
+
+    /// Consume the windows asked for one by one.
+    #[cfg(feature = "std")]
+    pub fn take_window_renders(&self) -> BTreeSet<u64> {
+        core::mem::take(&mut *self.window_renders())
+    }
+
+    #[cfg(feature = "std")]
+    fn window_renders(&self) -> std::sync::MutexGuard<'_, BTreeSet<u64>> {
+        self.state.window_renders.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Request both one update and one rendered frame of every window.
     pub fn request_frame(&self) {
         let update_was_pending = self.state.update_requested.swap(true, Ordering::AcqRel);
         let render_was_pending = self.state.render_requested.swap(true, Ordering::AcqRel);
@@ -172,10 +205,22 @@ impl FrameDemand {
     pub fn has_render_work(&self) -> bool {
         self.render_mode() == FrameRenderMode::Continuous
             || self.state.render_requested.load(Ordering::Acquire)
+            || self.has_window_renders()
             || self.timed_frame_due()
     }
 
-    /// Consume the work due for one host-loop iteration.
+    #[cfg(feature = "std")]
+    fn has_window_renders(&self) -> bool {
+        !self.window_renders().is_empty()
+    }
+
+    #[cfg(not(feature = "std"))]
+    fn has_window_renders(&self) -> bool {
+        false
+    }
+
+    /// Consume the work due for one host-loop iteration, except the windows
+    /// asked for one by one ([`Self::take_window_renders`]).
     pub fn take_work(&self) -> FrameWork {
         let timed_frame = self.take_due_timed_frame();
         let update_requested = self.state.update_requested.swap(false, Ordering::AcqRel);

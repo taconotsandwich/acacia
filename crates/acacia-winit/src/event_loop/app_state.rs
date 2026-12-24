@@ -172,10 +172,20 @@ impl AcaciaApp {
             self.surface_work.entry(*id).or_default();
         }
         self.refresh_content_readiness();
+        self.request_changed_windows();
         surface_work::select_work(
             self.app.world.resource::<FrameDemand>().take_work(),
             &mut self.surface_work,
         )
+    }
+
+    /// Ask for the windows whose content was reported changed.
+    pub(super) fn request_changed_windows(&mut self) {
+        let asked = self.app.world.resource::<FrameDemand>().take_window_renders();
+        if !asked.is_empty() {
+            let draws_scene = acacia_render::draws_scene(&self.app.world);
+            surface_work::request_windows(&asked, draws_scene, &mut self.surface_work);
+        }
     }
 
     pub(super) fn refresh_content_readiness(&mut self) {
