@@ -36,10 +36,10 @@ Package: `acacia-physics2d`. Zone: runtime.
 
 ## Flow
 
-1. `PhysicsPlugin2D::build` registers the components and node
-   descriptors, registers `PhysicsSettings2D` as settings, and builds
-   `PhysicsWorlds2D` with a factory that makes a `RapierBackend2D` per
-   world. World 0 exists from the start.
+1. `PhysicsPlugin2D::build` registers the components and node descriptors,
+   installs `register_previous_pose_reader_2d`, registers `PhysicsSettings2D`
+   as settings, and builds `PhysicsWorlds2D` with a factory that makes a
+   `RapierBackend2D` per world. World 0 exists from the start.
 2. It adds the force buffer, routing, parent-transform and scratch
    resources, registers the 2D inspection reader and the three event
    types.

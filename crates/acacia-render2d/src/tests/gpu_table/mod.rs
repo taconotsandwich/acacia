@@ -364,3 +364,121 @@ fn normal_bindings_generation_change_marks_normal_mapped_slot_dirty() {
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.dirty_slot_count(), 1);
 }
+
+#[test]
+fn visual_pose_2d_updates_interpolated_parent_and_child_slots_across_overstep_frames() {
+    use acacia_ecs::engine::{PreviousPoseReader2D, PreviousPoseWatch2D, world_transform_2d};
+    use acacia_ecs::{Added, Changed, Children, FixedTimestep, Parent, Transform2D};
+
+    #[derive(Component, Clone, Copy)]
+    struct TestBody(bool);
+
+    #[derive(Component, Clone, Copy)]
+    struct TestPrev(WorldTransform2D);
+
+    fn read_prev(world: &World, entity: Entity) -> Option<WorldTransform2D> {
+        let row = world.query_one::<(&TestBody, &TestPrev), Active, ()>(entity)?;
+        let (body, prev) = row.get();
+        body.0.then_some(prev.0)
+    }
+
+    fn poll_prev(world: &World, watch: &mut PreviousPoseWatch2D) -> bool {
+        let mut any = false;
+        world.query_each_tracked::<Entity, Active, Added<TestBody>>(&mut watch.driver_added, |_| any = true);
+        world.query_each_tracked::<Entity, Active, Changed<TestBody>>(&mut watch.driver_changed, |_| any = true);
+        world.query_each_tracked::<Entity, Active, Added<TestPrev>>(&mut watch.previous_added, |_| any = true);
+        world.query_each_tracked::<Entity, Active, Changed<TestPrev>>(&mut watch.previous_changed, |_| any = true);
+        any
+    }
+
+    let mut world = base_world();
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<TestBody>("TestBody");
+    world.register_component::<TestPrev>("TestPrev");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    PreviousPoseReader2D::register::<TestBody, TestPrev>(&mut world, read_prev, poll_prev);
+
+    let tex = Some(GpuTextureId::from_parts(3, 1).unwrap());
+    let sprite = make_sprite(AssetId::new(), tex, SpriteAlphaEncoding::Premultiplied);
+
+    let mut fixed = FixedTimestep::with_fixed_delta(0.1);
+    fixed.accumulator = 0.025; // alpha = 0.25
+    world.insert_resource(fixed);
+
+    let parent = world.spawn();
+    let prev = world_transform_2d(Vec2::new(0.0, 0.0), 0.0, Vec2::ONE);
+    let curr = world_transform_2d(Vec2::new(20.0, 0.0), 0.0, Vec2::ONE);
+    world.add_component(parent, SpriteRenderer::new(sprite.clone()));
+    world.add_component(
+        parent,
+        Transform2D::identity().with_local_position(Vec2::new(20.0, 0.0)),
+    );
+    world.add_component(parent, curr);
+    world.add_component(parent, TestBody(true));
+    world.add_component(parent, TestPrev(prev));
+
+    let child = world.spawn();
+    let child_local = Transform2D::identity().with_local_position(Vec2::new(3.0, 0.0));
+    world.add_component(child, SpriteRenderer::new(sprite.clone()));
+    world.add_component(child, child_local);
+    world.add_component(child, curr.combined_with_local(&child_local));
+    world.set_parent(child, parent);
+
+    let static_entity = world.spawn();
+    world.add_component(static_entity, SpriteRenderer::new(sprite));
+    world.add_component(static_entity, world_transform_2d(Vec2::new(100.0, 0.0), 0.0, Vec2::ONE));
+
+    let mut table = SpriteGpuTable::new();
+    let mut atlases = SpriteAtlasIndex::new();
+    let mut normals = SpriteNormalIndex::new();
+
+    let rec_of = |table: &SpriteGpuTable, e: Entity| -> GpuSpriteRecord {
+        *table
+            .records()
+            .iter()
+            .find(|r| r.entity_index == e.index() && r.entity_gen == e.generation())
+            .expect("live sprite record for entity")
+    };
+
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert!((rec_of(&table, parent).r0[2] - 5.0).abs() < 1e-4);
+    assert!((rec_of(&table, child).r0[2] - 8.0).abs() < 1e-4);
+    assert!((rec_of(&table, static_entity).r0[2] - 100.0).abs() < 1e-4);
+
+    // Advance overstep accumulator WITHOUT running FixedUpdate (no Changed<WorldTransform2D>).
+    // Only the interpolated parent + child slots (2 slots) must be dirtied; static slot stays clean.
+    table.clear_dirty_slots();
+    world.resource_mut::<FixedTimestep>().accumulator = 0.075; // alpha = 0.75
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 2);
+    assert!((rec_of(&table, parent).r0[2] - 15.0).abs() < 1e-4);
+    assert!((rec_of(&table, parent).prev_r0[2] - 5.0).abs() < 1e-4);
+    assert!((rec_of(&table, child).r0[2] - 18.0).abs() < 1e-4);
+    assert!((rec_of(&table, child).prev_r0[2] - 8.0).abs() < 1e-4);
+
+    // Toggle interpolation off on TestBody: motion history from the previous frame
+    // settles to (15, 18) while r0 settles to authoritative (20, 23) (2 + 2 pushes,
+    // coalesced by upload; static_entity untouched).
+    table.clear_dirty_slots();
+    world.get_component_mut::<TestBody>(parent).unwrap().0 = false;
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 4);
+    assert!((rec_of(&table, parent).r0[2] - 20.0).abs() < 1e-4);
+    assert!((rec_of(&table, parent).prev_r0[2] - 15.0).abs() < 1e-4);
+    assert!((rec_of(&table, child).r0[2] - 23.0).abs() < 1e-4);
+    assert!((rec_of(&table, child).prev_r0[2] - 18.0).abs() < 1e-4);
+
+    // Next frame settles prev_r0 to (20, 23).
+    table.clear_dirty_slots();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 2);
+    assert!((rec_of(&table, parent).prev_r0[2] - 20.0).abs() < 1e-4);
+    assert!((rec_of(&table, child).prev_r0[2] - 23.0).abs() < 1e-4);
+
+    // Subsequent overstep changes with zero interpolated slots touch zero slots.
+    table.clear_dirty_slots();
+    world.resource_mut::<FixedTimestep>().accumulator = 0.05;
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 0);
+}

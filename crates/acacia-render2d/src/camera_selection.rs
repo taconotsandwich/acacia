@@ -96,12 +96,23 @@ pub fn active_camera_2d(world: &World) -> Option<(Entity, Camera2D)> {
 /// among the cameras an [`ExclusiveCamera2D`] admits.
 pub fn active_camera_2d_with_transform(world: &World) -> Option<(Entity, Camera2D, WorldTransform2D)> {
     let exclusive = ExclusiveCamera2D::of(world);
+    let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
+    let alpha = if any_previous {
+        acacia_ecs::engine::world_interpolation_alpha(world)
+    } else {
+        1.0
+    };
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
         if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
             && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
         {
-            selector.consider(entity, *camera, *transform);
+            let visual = if any_previous {
+                acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
+            } else {
+                *transform
+            };
+            selector.consider(entity, *camera, visual);
         }
     });
     selector.finish()
@@ -141,12 +152,19 @@ pub(crate) fn camera2d_job(world: &World, entity: Entity) -> Option<RenderCamera
     {
         return None;
     }
+    let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
     let row = world.query_one::<(&Camera2D, &WorldTransform2D), Active, ()>(entity)?;
     let (camera, transform) = row.get();
+    let visual = if any_previous {
+        let alpha = acacia_ecs::engine::world_interpolation_alpha(world);
+        acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
+    } else {
+        *transform
+    };
     Some(RenderCamera2D {
         entity,
         camera: *camera,
-        transform: *transform,
+        transform: visual,
     })
 }
 

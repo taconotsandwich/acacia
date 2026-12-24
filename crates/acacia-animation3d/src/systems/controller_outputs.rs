@@ -18,9 +18,9 @@ use super::evaluation::{
 #[cfg(feature = "runtime-render")]
 use super::evaluation::{MorphAnimationConsumerItem, SkinningAnimationConsumerItem, TransformAnimationTargetApplyItem};
 use super::evaluation_cache::{AnimationEntityEvaluationScratch, AnimationEvaluationCache};
-use super::presentation::interpolation_alpha;
 #[cfg(feature = "runtime-render")]
 use super::socket_attachments::local_transform_to_mat4;
+use acacia_ecs::engine::interpolation_alpha;
 
 pub(crate) fn collect_animation_controller_outputs(
     (controllers, boundaries): (

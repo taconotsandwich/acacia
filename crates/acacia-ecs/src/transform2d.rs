@@ -176,6 +176,30 @@ impl Default for WorldTransform2D {
     }
 }
 
+/// Blend `previous` toward `current` by `alpha` in `[0, 1]`, taking the
+/// shortest angular arc across the `+/- PI` wrap boundary.
+pub(crate) fn blend_2d(previous: &WorldTransform2D, current: &WorldTransform2D, alpha: f32) -> WorldTransform2D {
+    if !alpha.is_finite() {
+        return *current;
+    }
+    let t = alpha.clamp(0.0, 1.0);
+    if *previous == *current || t >= 1.0 {
+        return *current;
+    }
+    if t <= 0.0 {
+        return *previous;
+    }
+    let position = previous.position.lerp(current.position, t);
+    let scale = previous.scale.lerp(current.scale, t);
+    let delta_rot = Vec2::from_angle(current.rotation - previous.rotation).to_angle();
+    let rotation = previous.rotation + delta_rot * t;
+    WorldTransform2D {
+        position,
+        rotation,
+        scale,
+    }
+}
+
 /// Decompose a 2D affine into `(scale, angle, translation)`, the inverse
 /// of [`Affine2::from_scale_angle_translation`].
 ///
