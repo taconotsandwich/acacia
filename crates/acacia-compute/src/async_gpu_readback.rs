@@ -30,6 +30,10 @@ impl AsyncGpuReadback {
     /// Request a readback of `source`'s bytes as the GPU holds them when the
     /// copy runs. Data set since the last dispatch is uploaded first, so the
     /// request reads at least what [`ComputeBuffer::set_data`] wrote.
+    ///
+    /// A queued dispatch runs in `PreRender`, after the scripts, so a request
+    /// made in the same update can return the bytes from before it: request on
+    /// a later frame to read what the dispatch wrote.
     pub fn request_buffer(
         ctx: &mut ScriptCtx<'_>,
         source: &ComputeBuffer,
