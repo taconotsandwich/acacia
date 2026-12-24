@@ -66,14 +66,17 @@ pub mod __private {
 /// `Acacia.Engine.Mathematics`: the `acacia-core` scalar helpers, bounds,
 /// shapes, rays and their intersection tests, colors, seeded [`Random`] and
 /// [`Noise`]; the glam types that have a C# counterpart or that a script
-/// signature names; and [`Uuid`].
+/// signature names, and [`EulerRot`], which `Quat::from_euler` and
+/// `Quat::to_euler` take; and [`Uuid`].
 pub mod mathematics {
     pub use acacia_core::script::{
         Aabb3D, BoundsInt, Capsule, Circle, Color, Color32, Frustum, Geometry2D, Geometry3D, Noise, OrientedBox, Plane,
         Random, Ray, Ray2D, Rect, RectInt, Sphere, Triangle, approximately, delta_angle, inverse_lerp, lerp,
         lerp_angle, move_towards_angle, ping_pong, remap, smooth_damp, smooth_step,
     };
-    pub use glam::{Affine2, Affine3A, BVec2, BVec3, IVec2, IVec3, Mat3, Mat4, Quat, UVec2, Vec2, Vec3, Vec4};
+    pub use glam::{
+        Affine2, Affine3A, BVec2, BVec3, EulerRot, IVec2, IVec3, Mat3, Mat4, Quat, UVec2, Vec2, Vec3, Vec4,
+    };
     pub use uuid::Uuid;
 }
 
