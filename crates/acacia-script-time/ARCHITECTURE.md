@@ -27,8 +27,9 @@ Package: `acacia-core`. Zone: runtime.
 ## Key types
 
 - `TimeSnapshot`: copyable snapshot of scaled and unscaled delta and elapsed
-  time, fixed delta, frame count, fixed tick count and fixed elapsed time,
-  captured from `acacia_app::Time` for managed callback dispatch.
+  time, fixed delta, frame count, fixed tick count, fixed elapsed time and
+  the `"game"` clock's scale and pause, captured from `acacia_app::Time` for
+  managed callback dispatch.
 
 ## Flow
 
@@ -41,7 +42,9 @@ upserts two exclusive systems: `sync_fixed_delta_time` in `EarlyUpdate` under
 `NATIVE_SCRIPTS_FIXED_UPDATE_SET` and `NATIVE_SCRIPTS_DECLARED_FIXED_SET`.
 During managed lifecycle dispatch `acacia-scripting-ffi` wraps the callback in
 `with_script_time_snapshot`, and the managed time exports read
-`script_time_snapshot` before the world.
+`script_time_snapshot` before the world. The scale and pause exports change
+it with `set_script_time_snapshot`, and the scope gives back the snapshot as
+the callback left it, for the phase to apply to `Time`.
 
 ## Invariants and decisions
 
@@ -54,7 +57,8 @@ During managed lifecycle dispatch `acacia-scripting-ffi` wraps the callback in
 3. The fixed timestep must be finite and positive; `advance_fixed_tick`
    asserts it.
 4. `with_script_time_snapshot` restores the previous snapshot on drop, so
-   a panicking callback leaves no snapshot behind.
+   a panicking callback leaves no snapshot behind; `set_script_time_snapshot`
+   changes only the innermost scope's snapshot and does nothing outside one.
 
 ## Dependencies
 
@@ -74,7 +78,8 @@ During managed lifecycle dispatch `acacia-scripting-ffi` wraps the callback in
 ## Testing
 
 - `src/tests/time/` and `src/tests/schedule_sets/`; the driver tests in
-  `src/tests/time/driver_tests/` build an `App` and step it.
+  `src/tests/time/driver_tests/` build an `App` and step it, and
+  `src/tests/time/snapshot_tests/` (`managed`) test the snapshot scope.
 - Steps: `breadth.acacia-script-time` (all features), `net.script-clock`
   (the `time::` tests), `isolation.engine-no-std-aarch64-check`.
 

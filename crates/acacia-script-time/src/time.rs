@@ -19,6 +19,10 @@ pub struct TimeSnapshot {
     pub frame_count: u64,
     pub fixed_tick_count: u64,
     pub fixed_elapsed: f64,
+    /// The `"game"` clock's scale.
+    pub scale: f32,
+    /// Whether the `"game"` clock is paused.
+    pub paused: bool,
 }
 
 impl Default for TimeSnapshot {
@@ -32,6 +36,8 @@ impl Default for TimeSnapshot {
             frame_count: 0,
             fixed_tick_count: 0,
             fixed_elapsed: 0.0,
+            scale: 1.0,
+            paused: false,
         }
     }
 }
@@ -47,9 +53,13 @@ impl TimeSnapshot {
             frame_count: time.frame_count(),
             fixed_tick_count: time.fixed_tick_count(),
             fixed_elapsed: time.fixed_elapsed_time(),
+            scale: time.time_scale(),
+            paused: time.paused(),
         }
     }
 
+    /// A `Time` at this snapshot. A scale `Time` refuses (not finite, or
+    /// negative) leaves the `"game"` clock at normal speed.
     pub fn to_time(self) -> Time {
         let mut state = acacia_app::engine::TimeState::new();
         state.set_total_secs(self.elapsed);
@@ -60,14 +70,18 @@ impl TimeSnapshot {
         state.set_frame_count(self.frame_count);
         state.set_fixed_tick_count(self.fixed_tick_count);
         state.set_fixed_elapsed_secs(self.fixed_elapsed);
-        state.into_time()
+        let mut time = state.into_time();
+        time.set_paused(self.paused);
+        // A refused scale changes nothing, so the new clock keeps normal speed.
+        let _ = time.set_scale(self.scale);
+        time
     }
 }
 
 #[cfg(feature = "managed")]
 mod snapshot;
 #[cfg(feature = "managed")]
-pub use snapshot::{script_time_snapshot, with_script_time_snapshot};
+pub use snapshot::{script_time_snapshot, set_script_time_snapshot, with_script_time_snapshot};
 
 pub const SCRIPT_TIME_SET: &str = "acacia_script_time";
 
@@ -164,3 +178,7 @@ mod tests;
 #[cfg(all(test, feature = "host-time"))]
 #[path = "tests/time/driver_tests/mod.rs"]
 mod driver_tests;
+
+#[cfg(all(test, feature = "managed"))]
+#[path = "tests/time/snapshot_tests/mod.rs"]
+mod snapshot_tests;

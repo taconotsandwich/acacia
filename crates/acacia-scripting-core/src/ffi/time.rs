@@ -111,13 +111,24 @@ pub fn fixed_tick_count() -> u64 {
         .unwrap_or_else(|| read_time_snapshot(|time| time.fixed_tick_count))
 }
 
+/// Changes the snapshot of the managed phase running on this thread, if one
+/// is: the getters read the change back at once, and the phase applies it to
+/// `Time` when it finishes. Returns whether a phase was running.
+fn set_phase_clock(change: impl FnOnce(&mut TimeSnapshot)) -> bool {
+    let Some(mut time) = acacia_script_time::time::script_time_snapshot() else {
+        return false;
+    };
+    change(&mut time);
+    acacia_script_time::time::set_script_time_snapshot(time)
+}
+
 /// Get the current `"game"` clock time scale.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_get_scale() -> f32 {
     acacia_ffi_abi::guard(|| {
-        if acacia_script_time::time::script_time_snapshot().is_some() {
-            return 1.0;
+        if let Some(time) = acacia_script_time::time::script_time_snapshot() {
+            return time.scale;
         }
         access::read_resource_optional::<Time, _>(|time| time.time_scale())
             .flatten()
@@ -125,7 +136,9 @@ pub extern "C" fn acacia_time_get_scale() -> f32 {
     })
 }
 
-/// Set the `"game"` clock time scale.
+/// Set the `"game"` clock time scale. Set during a managed phase, it reads
+/// back at once and applies to `Time` when the phase finishes, so the next
+/// frame runs at it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_set_scale(scale: f32) -> StatusCode {
@@ -133,6 +146,9 @@ pub extern "C" fn acacia_time_set_scale(scale: f32) -> StatusCode {
         if !scale.is_finite() || scale < 0.0 {
             set_last_error("time scale must be finite and non-negative");
             return StatusCode::InvalidArgument;
+        }
+        if set_phase_clock(|time| time.scale = scale) {
+            return StatusCode::Ok;
         }
 
         match access::write_resource::<Time, _>(|time| time.set_scale(scale)) {
@@ -151,8 +167,8 @@ pub extern "C" fn acacia_time_set_scale(scale: f32) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_get_paused() -> bool {
     acacia_ffi_abi::guard(|| {
-        if acacia_script_time::time::script_time_snapshot().is_some() {
-            return false;
+        if let Some(time) = acacia_script_time::time::script_time_snapshot() {
+            return time.paused;
         }
         access::read_resource_optional::<Time, _>(|time| time.paused())
             .flatten()
@@ -160,19 +176,24 @@ pub extern "C" fn acacia_time_get_paused() -> bool {
     })
 }
 
-/// Pause or unpause the `"game"` clock.
+/// Pause or unpause the `"game"` clock. Set during a managed phase, it reads
+/// back at once and applies to `Time` when the phase finishes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_time_set_paused(paused: FfiBool) -> StatusCode {
-    acacia_ffi_abi::guard(
-        || match access::write_resource::<Time, _>(|time| time.set_paused(bool::from(paused))) {
+    acacia_ffi_abi::guard(|| {
+        let paused = bool::from(paused);
+        if set_phase_clock(|time| time.paused = paused) {
+            return StatusCode::Ok;
+        }
+        match access::write_resource::<Time, _>(|time| time.set_paused(paused)) {
             Ok(()) => StatusCode::Ok,
             Err(_) => {
                 set_last_error("no world pointer or Time resource set");
                 StatusCode::InternalError
             }
-        },
-    )
+        }
+    })
 }
 
 /// Add a custom clock to the engine clock table.

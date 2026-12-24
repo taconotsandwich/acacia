@@ -43,8 +43,8 @@ Package: `acacia-core`. Zone: runtime.
   mode, declared reads and writes) set by
   `acacia_script_set_lifecycle_descriptor`.
 - `ManagedLifecycleFrame`: what one phase's nodes share: the managed
-  callback, storage epoch, delta, entries per stage and type, the started
-  list and a cancelled flag.
+  callback, storage epoch, delta, time snapshot, entries per stage and type,
+  the started list, a cancelled flag and the clock sets of declared nodes.
 - `ScriptDispatchIndex`: the attached scripts in dispatch order, with
   per-phase entry lists and activity tracking; the lifecycle frame, the
   sequential runners and the activity transitions read it.
@@ -64,8 +64,9 @@ scripts, `acacia::managed::update::start-checkpoint`, Update nodes, and
 `acacia::managed::update::finish`; FixedUpdate and LateUpdate follow
 prepare, nodes, finish. Declared-access nodes (`ManagedDeclaredSystem`) run
 on workers; `WorldExclusive` types run `run_fallback_stage`. Export writes
-defer as script/domain commands flushed by `finish_lifecycle_phase`.
-`script_application_signals` runs at `Phase::PostRender`.
+defer as script/domain commands flushed by `finish_lifecycle_phase`, which applies
+declared nodes' clock sets too; a `WorldExclusive` node applies them first and its
+own become the phase's snapshot. `script_application_signals` runs at `Phase::PostRender`.
 
 ## Invariants and decisions
 
@@ -82,7 +83,7 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
    again after every assembly load or reload.
 5. A node panic sets the frame's cancelled flag; `abort_lifecycle_dispatch`
    (`SchedulePanicCleanup`) drops deferred controls, core and domain
-   commands (sequential runners mirror this via `ScriptDispatchWindow`).
+   commands and clock sets (sequential runners mirror this via `ScriptDispatchWindow`).
    UI dispatch flushes its command window before the default runs.
 6. `install_script_time` shares one script clock with the native Rust
    script host, so both see one time driver.
