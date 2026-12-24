@@ -1,7 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
-use acacia_app::{FrameExecution, Time, WindowMode};
+use acacia_app::{FrameExecution, Time};
 use acacia_ecs::FixedTimestep;
 use acacia_gpu::TextureStore;
 use acacia_gpu::device::GpuDevice;
@@ -15,7 +15,7 @@ use acacia_window::{
 };
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event_loop::ActiveEventLoop;
-use winit::window::{CursorIcon, Fullscreen};
+use winit::window::CursorIcon;
 
 #[cfg(not(target_os = "macos"))]
 use super::menu;
@@ -227,17 +227,9 @@ impl AcaciaApp {
                         state.resized = true;
                     });
                 }
-                WindowCommand::SetFullscreen { id, mode } => {
-                    if let Some(window) = self.windows.get(&id) {
-                        let fullscreen = match mode {
-                            WindowMode::Windowed => None,
-                            WindowMode::Borderless => Some(Fullscreen::Borderless(window.current_monitor())),
-                            WindowMode::Exclusive => None,
-                        };
-                        window.set_fullscreen(fullscreen);
-                    }
-                    self.update_window_state(id, |state| state.fullscreen = mode);
-                }
+                WindowCommand::SetFullscreen { id, mode } => self.apply_fullscreen(id, mode),
+                WindowCommand::SetMonitor { id, name } => self.apply_monitor(id, &name),
+                WindowCommand::SetVideoMode { id, mode } => self.apply_video_mode(id, mode),
                 WindowCommand::SetResizable { id, resizable } => {
                     if let Some(window) = self.windows.get(&id) {
                         window.set_resizable(resizable);

@@ -181,6 +181,14 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 state.pixels_per_inch = density;
             });
         }
+        // A move, a resize and a new scale are how a platform says a window
+        // changed monitor or mode, so that is when its answer is read.
+        if matches!(
+            event,
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            self.read_window_display(id);
+        }
 
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {

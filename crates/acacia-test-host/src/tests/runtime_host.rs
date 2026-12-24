@@ -299,3 +299,54 @@ fn window_commands_update_window_state_fields_during_host_lifecycle() {
     host.step().unwrap();
     assert_eq!(host.world().unwrap().resource::<WindowState>().title, "Stepped Title");
 }
+
+#[cfg(feature = "window")]
+#[test]
+fn a_window_reads_the_monitor_and_video_mode_the_host_was_asked_for() {
+    use acacia_app::WindowMode;
+    use acacia_window::*;
+
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    app.add_resource(WindowCommands::default());
+    let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+    let id = PRIMARY_WINDOW_ID;
+    let mode = VideoMode {
+        width: 1280,
+        height: 720,
+        refresh_rate_millihertz: 60_000,
+    };
+    let send = |host: &mut ApplicationHost, command: WindowCommand| {
+        let world = &mut host.app.as_mut().unwrap().world;
+        world.resource_mut::<WindowCommands>().queue.push(command);
+        host.step().unwrap();
+        let state = host.world().unwrap().resource::<WindowState>();
+        (state.monitor.clone(), state.fullscreen, state.video_mode)
+    };
+
+    let name = "DP-2".to_string();
+    assert_eq!(
+        send(&mut host, WindowCommand::SetMonitor { id, name }),
+        (Some("DP-2".to_string()), WindowMode::Windowed, None)
+    );
+    assert_eq!(
+        send(&mut host, WindowCommand::SetVideoMode { id, mode }),
+        (Some("DP-2".to_string()), WindowMode::Exclusive, Some(mode))
+    );
+    let exclusive = WindowCommand::SetFullscreen {
+        id,
+        mode: WindowMode::Exclusive,
+    };
+    assert_eq!(
+        send(&mut host, exclusive),
+        (Some("DP-2".to_string()), WindowMode::Exclusive, Some(mode))
+    );
+    let borderless = WindowCommand::SetFullscreen {
+        id,
+        mode: WindowMode::Borderless,
+    };
+    assert_eq!(
+        send(&mut host, borderless),
+        (Some("DP-2".to_string()), WindowMode::Borderless, None)
+    );
+}

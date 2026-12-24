@@ -3,8 +3,8 @@ use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
 use crate::{
-    CursorIcon, PRIMARY_WINDOW_ID, TextInputPurpose, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
-    WindowId, WindowTheme,
+    CursorIcon, PRIMARY_WINDOW_ID, TextInputPurpose, VideoMode, WindowClipboardRequestId, WindowCursorImage,
+    WindowDescriptor, WindowId, WindowTheme,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -46,6 +46,19 @@ pub enum WindowCommand {
     SetFullscreen {
         id: WindowId,
         mode: WindowMode,
+    },
+    /// Move the window to the monitor [`Monitors`](crate::Monitors) lists
+    /// under `name`: a fullscreen window covers it, any other is centred
+    /// on it.
+    SetMonitor {
+        id: WindowId,
+        name: String,
+    },
+    /// Put the window in exclusive fullscreen, holding its monitor in
+    /// `mode`.
+    SetVideoMode {
+        id: WindowId,
+        mode: VideoMode,
     },
     SetResizable {
         id: WindowId,
@@ -133,6 +146,8 @@ impl WindowCommand {
             | Self::SetMaximized { id, .. }
             | Self::SetDocumentEdited { id, .. }
             | Self::SetFullscreen { id, .. }
+            | Self::SetMonitor { id, .. }
+            | Self::SetVideoMode { id, .. }
             | Self::SetResizable { id, .. }
             | Self::SetPresentMode { id, .. }
             | Self::SetCursorVisible { id, .. }

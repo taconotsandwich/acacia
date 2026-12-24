@@ -217,6 +217,12 @@ impl Resource for IgnoredWindowCommands {}
 /// the input API asks for, are held on the game's window, where the host
 /// reads them. Every other command asks for something of a window the host
 /// owns, so it is ignored, said once for each kind.
+///
+/// The player has no monitors, and says so by reporting an empty list once
+/// it runs. From then on what a game asks of a monitor is refused where it
+/// asks. A request made before that, while the startup world's scripts
+/// attach, was taken as a windowed player takes one, so the window is left
+/// reading what came of it.
 #[cfg(feature = "internal-window")]
 fn take_window_commands(world: &mut World) {
     use acacia_window::{
@@ -229,6 +235,15 @@ fn take_window_commands(world: &mut World) {
         .map(|commands| std::mem::take(&mut commands.queue))
         .unwrap_or_default();
     for command in queued {
+        if let WindowCommand::SetMonitor { id, .. }
+        | WindowCommand::SetVideoMode { id, .. }
+        | WindowCommand::SetFullscreen {
+            id,
+            mode: acacia_app::WindowMode::Exclusive,
+        } = &command
+        {
+            leave_monitor_request(world, *id);
+        }
         let kind = match command {
             WindowCommand::ReadClipboardText { id, request }
             | WindowCommand::WriteClipboardText { id, request, .. } => {
@@ -258,6 +273,8 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetMaximized { .. } => "SetMaximized",
             WindowCommand::SetDocumentEdited { .. } => "SetDocumentEdited",
             WindowCommand::SetFullscreen { .. } => "SetFullscreen",
+            WindowCommand::SetMonitor { .. } => "SetMonitor",
+            WindowCommand::SetVideoMode { .. } => "SetVideoMode",
             WindowCommand::SetResizable { .. } => "SetResizable",
             WindowCommand::SetPresentMode { .. } => "SetPresentMode",
             WindowCommand::SetTextInputEnabled { .. } => "SetTextInputEnabled",
@@ -281,6 +298,35 @@ fn take_window_commands(world: &mut World) {
             hold_pointer(world, PRIMARY_WINDOW_ID, command);
         }
         acacia_window::report_input_cursor(world);
+    }
+    acacia_window::engine::report_monitors(world, Vec::new());
+}
+
+/// Write on window `id` what came of a request made of a monitor before the
+/// player said it has none: the window is on no monitor and holds no video
+/// mode, and exclusive fullscreen fell back to borderless, as a windowed
+/// player's backend falls back where the platform has no exclusive.
+#[cfg(feature = "internal-window")]
+fn leave_monitor_request(world: &mut World, id: acacia_window::WindowId) {
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
+
+    fn settle(state: &mut WindowState) {
+        state.monitor = None;
+        state.video_mode = None;
+        if state.fullscreen == acacia_app::WindowMode::Exclusive {
+            state.fullscreen = acacia_app::WindowMode::Borderless;
+        }
+    }
+    if let Some(state) = world
+        .get_resource_mut::<Windows>()
+        .and_then(|windows| windows.get_mut(id))
+    {
+        settle(state);
+    }
+    if id == PRIMARY_WINDOW_ID
+        && let Some(state) = world.get_resource_mut::<WindowState>()
+    {
+        settle(state);
     }
 }
 

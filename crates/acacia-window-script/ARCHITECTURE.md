@@ -26,6 +26,7 @@ Package: `acacia-window`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `window` | `Window`: lookup, creation, getters and setters |
+| `window::monitor` | `Window::monitor`, `set_monitor`, `video_mode` and `set_video_mode` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -36,8 +37,9 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Flow
 
-1. A setter checks its command against `Windows` and `PointerCapabilities`.
-   A refused write changes nothing.
+1. A setter checks its command against `Windows` and `PointerCapabilities`,
+   and one that asks something of a monitor against `Monitors`. A refused
+   write changes nothing.
 2. The write applies to the window's state, so the rest of the frame
    reads it: for the main window to `WindowState`, then copied into its
    `Windows` entry with `sync_primary_state`; for another window to its
@@ -62,11 +64,16 @@ Package: `acacia-window`. Zone: runtime.
 5. `Window` lives outside `acacia-window` because `acacia-script-host`
    with its `ui` feature depends on `acacia-window` through
    `acacia-ui-mount`, so the window crate cannot depend on it in turn.
+6. Only `set_monitor`, `set_video_mode` and `set_mode` to exclusive
+   fullscreen read `Monitors`, so a script that asks nothing of a monitor
+   declares no access to it. Without `Monitors`, or before a backend
+   reports, the request is queued for the backend to settle.
 
 ## Dependencies
 
-- `acacia-window` for the window resources, `WindowCommand`,
-  `WindowDescriptor`, `WindowError` and the `engine` checks and applies;
+- `acacia-window` for the window resources, `Monitors`, `VideoMode`,
+  `WindowCommand`, `WindowDescriptor`, `WindowError` and the `engine`
+  checks and applies;
   `acacia-app` for `WindowMode` and `PresentMode`; `acacia-core` for
   `CursorLockMode`; `acacia-script-host` (`std`) for `ScriptCtx`.
   External: `glam`.
@@ -74,8 +81,8 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/window.rs` runs each call in a `ScriptHarness` with the
-  window resources inserted, and without them.
+- `src/tests/window.rs` and `src/tests/window_monitor.rs` run each call in
+  a `ScriptHarness` with the window resources inserted, and without them.
 - Steps: `breadth.acacia-window-script`.
 
 ## Entry points

@@ -199,7 +199,20 @@ pub(crate) fn apply_commands(world: &mut World) {
                     .push(id, WindowEventKind::Resized { width, height });
             }
             WindowCommand::SetTitle { id, title } => update(world, id, |state| state.title = title),
-            WindowCommand::SetFullscreen { id, mode } => update(world, id, |state| state.fullscreen = mode),
+            // The host stands for a platform that does what it is asked: a
+            // test that wants monitors reports its own, and the window then
+            // reads the monitor and video mode it was given.
+            WindowCommand::SetFullscreen { id, mode } => update(world, id, |state| {
+                state.fullscreen = mode;
+                if mode != acacia_app::WindowMode::Exclusive {
+                    state.video_mode = None;
+                }
+            }),
+            WindowCommand::SetMonitor { id, name } => update(world, id, |state| state.monitor = Some(name)),
+            WindowCommand::SetVideoMode { id, mode } => update(world, id, |state| {
+                state.fullscreen = acacia_app::WindowMode::Exclusive;
+                state.video_mode = Some(mode);
+            }),
             WindowCommand::SetResizable { id, resizable } => update(world, id, |state| state.resizable = resizable),
             WindowCommand::SetPresentMode { id, mode } => update(world, id, |state| state.present_mode = mode),
             WindowCommand::SetCursorVisible { id, visible } => {

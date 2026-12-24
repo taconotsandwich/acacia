@@ -31,6 +31,7 @@ use super::{
     requested_exit_code,
 };
 
+mod display;
 mod frame_timing;
 mod monitor;
 mod monitors;

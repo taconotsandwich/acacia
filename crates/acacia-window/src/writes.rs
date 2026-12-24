@@ -3,9 +3,10 @@
 
 use acacia_ecs::World;
 
+use crate::monitor_writes::{check_monitor_command, record_monitor_command};
 use crate::{
-    PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, WindowCommand, WindowCommands, WindowDescriptor,
-    WindowId, WindowInputFrame, WindowInputFrames, WindowState, Windows,
+    Monitors, PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, VideoMode, WindowCommand, WindowCommands,
+    WindowDescriptor, WindowId, WindowInputFrame, WindowInputFrames, WindowState, Windows,
 };
 
 /// Why a window refused what a script asked of it.
@@ -28,6 +29,23 @@ pub enum WindowError {
     /// names the operation.
     #[error("{0}")]
     UnsupportedPointer(String),
+    /// No monitor the platform reports has the name.
+    #[error("no monitor is named {0:?}")]
+    UnknownMonitor(String),
+    /// The platform does not say where the named monitor is, so a window
+    /// that is not fullscreen cannot be moved to it.
+    #[error("the platform does not say where monitor {0:?} is, so only a fullscreen window can move to it")]
+    UnknownMonitorPosition(String),
+    /// The window's monitor does not list the video mode.
+    #[error(
+        "the window's monitor lists no video mode {}x{} at {} mHz",
+        .0.width, .0.height, .0.refresh_rate_millihertz
+    )]
+    UnsupportedVideoMode(VideoMode),
+    /// The window's monitor lists no video modes at all: the platform has
+    /// no exclusive fullscreen for it.
+    #[error("the window's monitor lists no video modes, so it has no exclusive fullscreen")]
+    UnsupportedExclusiveFullscreen,
 }
 
 /// A write to a window that [`check_window_command`] accepted.
@@ -99,8 +117,8 @@ pub fn window_ids(windows: Option<&Windows>) -> Vec<WindowId> {
 }
 
 /// Check the values `command` writes, which need no window to judge: a
-/// title must hold more than whitespace, and a size or minimum size must not
-/// be empty.
+/// title must hold more than whitespace, and a size, a minimum size or a
+/// video mode's size must not be empty.
 pub fn check_window_command_values(command: &WindowCommand) -> Result<(), WindowError> {
     match command {
         WindowCommand::SetTitle { title, .. } => check_title(title),
@@ -109,24 +127,30 @@ pub fn check_window_command_values(command: &WindowCommand) -> Result<(), Window
             size: Some([width, height]),
             ..
         } => check_size(*width, *height),
+        WindowCommand::SetVideoMode { mode, .. } => check_size(mode.width, mode.height),
         _ => Ok(()),
     }
 }
 
 /// Check `command`, a write to one of `windows`: its values as
-/// [`check_window_command_values`] does, then that the window exists, and
-/// that a cursor change other than a grab is one `capabilities` can make. A
-/// grab is not refused here: the platform falls back from one it cannot make.
+/// [`check_window_command_values`] does, then that the window exists, that
+/// a cursor change other than a grab is one `capabilities` can make, and
+/// that a monitor, a video mode or exclusive fullscreen is one `monitors`
+/// lists for the window. A grab is not refused here: the platform falls back
+/// from one it cannot make. Before a backend reports its monitors there is
+/// nothing to refuse by, and the backend settles what was asked.
 pub fn check_window_command(
     windows: &Windows,
     capabilities: PointerCapabilities,
+    monitors: Option<&Monitors>,
     command: WindowCommand,
 ) -> Result<CheckedWindowCommand, WindowError> {
     check_window_command_values(&command)?;
     let id = command.id();
-    if !windows.contains(id) {
+    let Some(state) = windows.get(id) else {
         return Err(WindowError::UnknownWindow(id));
-    }
+    };
+    check_monitor_command(monitors, state, &command)?;
     if let Some(operation) = command.pointer_operation()
         && !matches!(operation, PointerOperation::Grab(_))
     {
@@ -151,7 +175,9 @@ pub fn apply_window_command_state(state: &mut WindowState, command: &CheckedWind
         WindowCommand::SetMinSize { size, .. } => state.min_size = *size,
         WindowCommand::SetPosition { position, .. } => state.desktop_origin = Some(*position),
         WindowCommand::SetMaximized { maximized, .. } => state.maximized = *maximized,
-        WindowCommand::SetFullscreen { mode, .. } => state.fullscreen = *mode,
+        WindowCommand::SetFullscreen { .. } | WindowCommand::SetMonitor { .. } | WindowCommand::SetVideoMode { .. } => {
+            record_monitor_command(state, &command.0);
+        }
         WindowCommand::SetResizable { resizable, .. } => state.resizable = *resizable,
         WindowCommand::SetPresentMode { mode, .. } => state.present_mode = *mode,
         WindowCommand::SetTheme { theme, .. } => state.theme = *theme,
@@ -206,7 +232,8 @@ pub fn write_window(world: &mut World, command: WindowCommand) -> Result<(), Win
         let windows = world
             .get_resource::<Windows>()
             .ok_or(WindowError::MissingResource("Windows"))?;
-        check_window_command(&windows, capabilities, command)?
+        let monitors = world.get_resource::<Monitors>();
+        check_window_command(&windows, capabilities, monitors.as_deref(), command)?
     };
     if world.get_resource::<WindowCommands>().is_none() {
         return Err(WindowError::MissingResource("WindowCommands"));

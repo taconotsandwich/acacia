@@ -153,8 +153,28 @@ pub(super) struct ListedMonitors {
     /// The name each of `seen` is listed under, in the same order.
     names: Vec<String>,
     reported: bool,
+    platform: MonitorPlatform,
     #[cfg(not(target_arch = "wasm32"))]
     looked: Option<Instant>,
+}
+
+impl ListedMonitors {
+    /// What the platform lets a window ask of the monitors.
+    pub(super) fn platform(&self) -> MonitorPlatform {
+        self.platform
+    }
+
+    /// The handle of the monitor listed as `name`.
+    pub(super) fn handle(&self, name: &str) -> Option<&MonitorHandle> {
+        let index = self.names.iter().position(|listed| listed == name)?;
+        Some(&self.seen[index].handle)
+    }
+
+    /// The name `handle` is listed under.
+    pub(super) fn name(&self, handle: &MonitorHandle) -> Option<&str> {
+        let index = self.seen.iter().position(|seen| seen.handle == *handle)?;
+        Some(&self.names[index])
+    }
 }
 
 impl AcaciaApp {
@@ -187,10 +207,14 @@ impl AcaciaApp {
         self.monitors.names = list.iter().map(|monitor| monitor.name.clone()).collect();
         self.monitors.seen = seen;
         self.monitors.reported = true;
+        self.monitors.platform = platform;
         acacia_window::engine::report_monitors(&mut self.app.world, list);
     }
 
-    /// Look at the monitors again when the last look is old enough.
+    /// Look at the monitors again when the last look is old enough, and read
+    /// what every window's mode and monitor now are: a platform that moves a
+    /// window or changes its mode later than it was asked says so by no
+    /// event of its own.
     pub(super) fn poll_monitors(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -206,6 +230,10 @@ impl AcaciaApp {
             }
             self.monitors.looked = Some(now);
             self.refresh_monitors(event_loop);
+            let ids: Vec<_> = self.windows.keys().copied().collect();
+            for id in ids {
+                self.read_window_display(id);
+            }
         }
         #[cfg(target_arch = "wasm32")]
         let _ = event_loop;

@@ -3,6 +3,7 @@ mod accessibility;
 mod acquisition;
 mod app_state;
 mod clipboard;
+mod display;
 mod frame;
 mod frame_timing;
 mod handler;

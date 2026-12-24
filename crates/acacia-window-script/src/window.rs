@@ -7,10 +7,12 @@ use acacia_window::engine::{
     window_ids,
 };
 use acacia_window::{
-    PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowInputFrames,
-    WindowState, WindowTheme, Windows,
+    Monitors, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId,
+    WindowInputFrames, WindowState, WindowTheme, Windows,
 };
 use glam::{IVec2, UVec2, Vec2};
+
+mod monitor;
 
 /// A window of the game, the twin of C# `Window`.
 ///
@@ -23,7 +25,9 @@ use glam::{IVec2, UVec2, Vec2};
 ///
 /// A script that declares its access declares `Windows` and `WindowState`
 /// to read; to write, it declares them and `WindowCommands` to write and
-/// `PointerCapabilities` to read.
+/// `PointerCapabilities` to read. What asks something of a monitor, which is
+/// [`Self::set_monitor`], [`Self::set_video_mode`] and [`Self::set_mode`] to
+/// exclusive fullscreen, also declares `Monitors` to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Window {
     id: WindowId,
@@ -253,7 +257,12 @@ impl Window {
         self.read(ctx, |state| state.fullscreen)
     }
 
-    /// Show the window windowed or filling its monitor.
+    /// Show the window windowed or filling its monitor. Exclusive fullscreen
+    /// holds the monitor in the video mode [`Self::set_video_mode`] chose,
+    /// or the one the monitor is in, and is refused with
+    /// [`WindowError::UnsupportedExclusiveFullscreen`] where the window's
+    /// monitor lists no video modes: Wayland, the web and the mobile
+    /// platforms.
     pub fn set_mode(&self, ctx: &mut ScriptCtx<'_>, mode: WindowMode) -> Result<(), WindowError> {
         self.write(ctx, WindowCommand::SetFullscreen { id: self.id, mode })
     }
@@ -345,7 +354,9 @@ impl Window {
             let windows = ctx
                 .resource::<Windows>()
                 .ok_or(WindowError::MissingResource("Windows"))?;
-            (check_window_command(&windows, capabilities, command)?, windows.primary)
+            let monitors = asks_monitors(&command).then(|| ctx.resource::<Monitors>()).flatten();
+            let command = check_window_command(&windows, capabilities, monitors.as_deref(), command)?;
+            (command, windows.primary)
         };
         if ctx.resource::<WindowCommands>().is_none() {
             return Err(WindowError::MissingResource("WindowCommands"));
@@ -373,6 +384,20 @@ impl Window {
         apply_window_command_state(&mut state, command);
         Some(state.clone())
     }
+}
+
+/// Whether `command` asks something of a monitor, so that checking it reads
+/// the monitors.
+fn asks_monitors(command: &WindowCommand) -> bool {
+    matches!(
+        command,
+        WindowCommand::SetMonitor { .. }
+            | WindowCommand::SetVideoMode { .. }
+            | WindowCommand::SetFullscreen {
+                mode: WindowMode::Exclusive,
+                ..
+            }
+    )
 }
 
 fn pointer_capabilities(ctx: &ScriptCtx<'_>) -> PointerCapabilities {
