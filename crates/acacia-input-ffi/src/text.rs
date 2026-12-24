@@ -10,10 +10,13 @@
 
 use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_input::engine::InputState;
+use acacia_input::raw::{KeyboardState, TextInputPurpose};
 use acacia_input::{TextInputError, TextInputOptions};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
-use acacia_scripting_core::{StatusCode, report};
+use acacia_scripting_core::{FfiBool, StatusCode, report};
+
+use crate::ffi_types::FfiTextInputPurpose;
 
 fn area_from_ffi(
     x: f32,
@@ -30,6 +33,21 @@ fn area_from_ffi(
             Err(StatusCode::InvalidArgument)
         }
     }
+}
+
+/// The purpose a script asks for, or `None` for a value that names none.
+fn purpose_from_ffi(purpose: FfiTextInputPurpose) -> Option<TextInputPurpose> {
+    Some(match purpose {
+        FfiTextInputPurpose::TEXT => TextInputPurpose::Text,
+        FfiTextInputPurpose::NUMBER => TextInputPurpose::Number,
+        FfiTextInputPurpose::DECIMAL => TextInputPurpose::Decimal,
+        FfiTextInputPurpose::EMAIL => TextInputPurpose::Email,
+        FfiTextInputPurpose::URL => TextInputPurpose::Url,
+        FfiTextInputPurpose::PASSWORD => TextInputPurpose::Password,
+        FfiTextInputPurpose::SEARCH => TextInputPurpose::Search,
+        FfiTextInputPurpose::PHONE => TextInputPurpose::Phone,
+        _ => return None,
+    })
 }
 
 fn report_text_error(error: TextInputError) -> StatusCode {
@@ -59,8 +77,8 @@ fn with_sessions<T>(f: impl FnOnce(&mut InputState) -> T) -> Result<T, StatusCod
 
 /// Bring the game's claim on the primary window's text input in line with the
 /// open text sessions: claimed while any is open, composing where the newest
-/// one does. A world without input is left alone, and one without windows
-/// gets them only once a session is open.
+/// one does, for the kind of text it asks for. A world without input is left
+/// alone, and one without windows gets them only once a session is open.
 #[cfg(feature = "window")]
 pub fn claim_game_text_input(world: &mut acacia_ecs::World) {
     let Some(wanted) = world
@@ -76,9 +94,9 @@ pub fn claim_game_text_input(world: &mut acacia_ecs::World) {
         acacia_window_ffi::ensure_window_resources(world);
     }
     let primary = world.resource::<acacia_window::Windows>().primary;
-    let claim = wanted.map(|candidate_area| acacia_window::TextInputClaim {
+    let claim = wanted.map(|(candidate_area, purpose)| acacia_window::TextInputClaim {
         candidate_area,
-        ..Default::default()
+        purpose,
     });
     let held = world
         .get_resource::<acacia_window::TextInputClaims>()
@@ -93,6 +111,7 @@ pub fn claim_game_text_input(world: &mut acacia_ecs::World) {
 /// handle, or zero with the last error set. `has_area` is 1 when `x`, `y`,
 /// `width` and `height` give where it composes, in the primary window's
 /// physical pixels, and 0 to let the platform place its candidates.
+/// `purpose` is the kind of text it asks for.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_begin(
@@ -103,6 +122,7 @@ pub extern "C" fn acacia_input_text_session_begin(
     height: f32,
     has_area: u8,
     block_gameplay_keys: u8,
+    purpose: FfiTextInputPurpose,
 ) -> u64 {
     acacia_ffi_abi::guard(|| {
         let candidate_area = match area_from_ffi(x, y, width, height, has_area) {
@@ -113,9 +133,14 @@ pub extern "C" fn acacia_input_text_session_begin(
             set_last_error("invalid gameplay key blocking flag");
             return 0;
         }
+        let Some(purpose) = purpose_from_ffi(purpose) else {
+            set_last_error("invalid text input purpose");
+            return 0;
+        };
         let options = TextInputOptions {
             candidate_area,
             block_gameplay_keys: block_gameplay_keys == 1,
+            purpose,
         };
         match with_sessions(|input| input.begin_text_session(generation, options)) {
             Ok(Ok(handle)) => handle,
@@ -219,4 +244,31 @@ pub unsafe extern "C" fn acacia_input_text_composition(
 
 fn to_i32(value: usize) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
+}
+
+/// Read the keyboard text sessions read, false without a world with input.
+fn read_keyboard(read: impl FnOnce(&KeyboardState) -> bool) -> FfiBool {
+    let value = read_world(|world| {
+        let input = world.get_resource::<acacia_input::Input>()?;
+        Some(read(&InputState::of(&input).raw_state.keyboard))
+    })
+    .flatten()
+    .unwrap_or(false);
+    FfiBool::from(value)
+}
+
+/// Whether the player submitted the text this frame: Enter outside a
+/// composition, or Done on the engine UI's on-screen keyboard.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_input_text_submitted() -> FfiBool {
+    acacia_ffi_abi::guard(|| read_keyboard(KeyboardState::submitted_this_frame))
+}
+
+/// Whether the player cancelled the text this frame: Escape outside a
+/// composition, or Cancel on the engine UI's on-screen keyboard.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_input_text_cancelled() -> FfiBool {
+    acacia_ffi_abi::guard(|| read_keyboard(KeyboardState::cancelled_this_frame))
 }

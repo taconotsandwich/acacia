@@ -3,8 +3,8 @@ use acacia_input::engine::InputState;
 use acacia_input::ui_bridge::UIWindowContextClaim;
 use acacia_input_core::cursor::CursorRequest;
 use acacia_input_core::pointer::PointerCapabilities;
+use acacia_input_core::raw::TextInputPurpose;
 use acacia_ui_mount::{UITextEditCommand, UITextEditQueue};
-use acacia_window::TextInputPurpose;
 
 use super::frame_builder::{FallbackUIInputState, build_window_frames};
 use super::routing::route_window;
@@ -81,6 +81,7 @@ pub fn ui_input_system(world: &mut World) {
             topology_changed = true;
         }
     }
+    topology_changed |= osk::follow_game_text_input(world);
     let order = if topology_changed {
         acacia_ui_mount::systems::mount::routing_order(world)
     } else {

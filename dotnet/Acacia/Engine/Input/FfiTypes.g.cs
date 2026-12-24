@@ -39,3 +39,15 @@ public enum GesturePhase : byte
     Canceled = 3,
 }
 
+public enum TextInputPurpose : byte
+{
+    Text = 0,
+    Number = 1,
+    Decimal = 2,
+    Email = 3,
+    Url = 4,
+    Password = 5,
+    Search = 6,
+    Phone = 7,
+}
+

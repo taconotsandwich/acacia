@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use acacia_app::{PresentMode, WindowMode};
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
+use acacia_input_core::raw::TextInputPurpose;
 
 mod accessibility;
 mod clipboard;
@@ -56,7 +57,7 @@ pub use menu::{
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use text::{WindowComposition, WindowTextEvent};
-pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, TextInputPurpose, claim_text_input};
+pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, claim_text_input};
 pub use writes::WindowError;
 
 // Demonstrator for the workspace-wide `server` Cargo feature. A server

@@ -60,6 +60,21 @@ public sealed class TextInputSession : IDisposable
     public string CommittedThisFrame => IsActive ? ReadCommitted() : string.Empty;
 
     /// <summary>
+    /// Whether the player submitted the text this frame: pressed Enter, or a
+    /// phone keyboard's return key, outside a composition, or Done on the
+    /// engine's on-screen keyboard, whose text is committed in the same frame.
+    /// The session stays open until it is disposed.
+    /// </summary>
+    public bool SubmittedThisFrame => IsActive && ReadFlag(NativeMethods.acacia_input_text_submitted());
+
+    /// <summary>
+    /// Whether the player cancelled the text this frame: pressed Escape outside
+    /// a composition, or Cancel on the engine's on-screen keyboard, which
+    /// commits nothing. The session stays open until it is disposed.
+    /// </summary>
+    public bool CancelledThisFrame => IsActive && ReadFlag(NativeMethods.acacia_input_text_cancelled());
+
+    /// <summary>
     /// Moves where the input method composes, in the main window's physical
     /// pixels; the default rectangle lets the platform place its candidates.
     /// </summary>
@@ -88,6 +103,12 @@ public sealed class TextInputSession : IDisposable
         if (IsActive)
             _ = NativeMethods.acacia_input_text_session_end(_handle);
         _handle = 0;
+    }
+
+    private static bool ReadFlag(byte value)
+    {
+        InputGuards.RequireBoolByte(value, nameof(value));
+        return value != 0;
     }
 
     private static unsafe string ReadComposition(out byte[] bytes, out (int Start, int End)? selection)

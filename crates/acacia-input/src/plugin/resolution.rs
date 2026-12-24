@@ -21,6 +21,9 @@ pub(super) fn prepare_user_frame(
     if state.injected_frame.is_some() {
         return;
     }
+    if let Some(event) = presses(events, interner, state.scheme_used).next() {
+        state.last_pressed_device = Some(event.device_id);
+    }
     let (scheme, used) = detect_scheme(
         events,
         interner,

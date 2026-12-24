@@ -126,8 +126,9 @@ mod text;
 #[cfg(feature = "window")]
 pub use text::claim_game_text_input;
 pub use text::{
-    acacia_input_text_composition, acacia_input_text_session_begin, acacia_input_text_session_end,
-    acacia_input_text_session_set_candidate_area, acacia_input_text_sessions_end,
+    acacia_input_text_cancelled, acacia_input_text_composition, acacia_input_text_session_begin,
+    acacia_input_text_session_end, acacia_input_text_session_set_candidate_area, acacia_input_text_sessions_end,
+    acacia_input_text_submitted,
 };
 
 // ---------------------------------------------------------------------------
@@ -356,6 +357,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_text_session_end,
         acacia_input_text_sessions_end,
         acacia_input_text_composition,
+        acacia_input_text_submitted,
+        acacia_input_text_cancelled,
         acacia_input_touchscreen_available,
         acacia_input_touch_count,
         acacia_input_get_touch,

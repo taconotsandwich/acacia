@@ -285,20 +285,23 @@ impl AcaciaApp {
     /// and where its candidate window belongs. Reapplied whenever focus, the
     /// standing text-input request, or the candidate rectangle changes, so a
     /// window that loses focus stops capturing and drops its candidate window.
-    pub(super) fn apply_text_capture(&self, id: AcaciaWindowId) {
+    /// The window's state records whether the platform's own on-screen
+    /// keyboard shows, so the engine UI's keyboard stays closed while it does.
+    pub(super) fn apply_text_capture(&mut self, id: AcaciaWindowId) {
         let capture = crate::window_input::text_capture_for(
             self.window_focused(id),
             self.window_text_input_enabled(id),
             self.candidate_areas.get(&id).copied(),
+            crate::window_input::SOFT_KEYBOARD,
         );
+        let ime_purpose = match self.window_text_input_purpose(id) {
+            acacia_input_core::raw::TextInputPurpose::Password => winit::window::ImePurpose::Password,
+            _ => winit::window::ImePurpose::Normal,
+        };
         let Some(window) = self.windows.get(&id) else {
             return;
         };
         window.set_ime_allowed(capture.ime_allowed);
-        let ime_purpose = match self.window_text_input_purpose(id) {
-            acacia_window::TextInputPurpose::Password => winit::window::ImePurpose::Password,
-            _ => winit::window::ImePurpose::Normal,
-        };
         window.set_ime_purpose(ime_purpose);
         if let Some(area) = capture.candidate_area {
             window.set_ime_cursor_area(
@@ -306,6 +309,9 @@ impl AcaciaApp {
                 PhysicalSize::new(area.width, area.height),
             );
         }
+        self.update_window_state(id, |state| {
+            state.native_touch_osk_active = capture.soft_keyboard_shown;
+        });
     }
 
     pub(super) fn window_focused(&self, id: AcaciaWindowId) -> bool {
@@ -320,7 +326,7 @@ impl AcaciaApp {
         window_text_input_enabled_in_world(&self.app.world, id)
     }
 
-    fn window_text_input_purpose(&self, id: AcaciaWindowId) -> acacia_window::TextInputPurpose {
+    fn window_text_input_purpose(&self, id: AcaciaWindowId) -> acacia_input_core::raw::TextInputPurpose {
         self.app
             .world
             .get_resource::<Windows>()

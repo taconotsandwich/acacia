@@ -727,7 +727,7 @@ mod validation;
 
 pub use event_processing::process_raw_event;
 #[cfg(feature = "action-maps")]
-use event_processing::{apply_detected_scheme, detect_scheme};
+use event_processing::{apply_detected_scheme, detect_scheme, presses};
 
 // ---------------------------------------------------------------------------
 // input_poll system

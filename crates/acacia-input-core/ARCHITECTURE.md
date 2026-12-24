@@ -22,12 +22,12 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 |---|---|
 | `control_path` | `ControlId`, `ActionId`, `MapId`, `InputDeviceId`, `InputUser` and the `ControlPathInterner` |
 | `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, device and event types, `NullProvider` and `MockProvider` |
-| `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state (a contact slot's phase is `None` while it holds no contact, `0` in its `Finger<n>/Phase` control); the `Key` enum, `KEY_NAMES` and `KEY_PATHS` in `src/raw/keys.rs` |
+| `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state (a contact slot's phase is `None` while it holds no contact, `0` in its `Finger<n>/Phase` control); the `Key` enum, `KEY_NAMES` and `KEY_PATHS` in `src/raw/keys.rs`; `TextInputPurpose`, the kind of text a field or session asks for |
 | `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `GamepadStick`, `GamepadTrigger`, `InputTriggerEffect`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
-| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`) |
+| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `TextInputPurpose`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`) |
 
 ## Key types
 
@@ -53,6 +53,10 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
   control keeps the name of the layout that declares it ("Gamepad/South").
 - `RawDeviceState`: keyboard, mouse, gamepad, touch and generic control
   state for the current frame; `begin_frame` clears the per-frame edges.
+  The keyboard also holds the frame's text: what was committed, the
+  composition, whether the input method composed this frame, and whether
+  the player submitted or cancelled the text (`acacia-input` and the engine
+  UI's on-screen keyboard record those two; text sessions read them).
 - `WindowFramesFeed`: a window-neutral snapshot of each window's pointer,
   wheel, key and text events (a pointer edge says whether the platform
   cancelled the press), with the platform's double-click limits

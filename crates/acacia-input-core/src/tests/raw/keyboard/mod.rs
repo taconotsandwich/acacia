@@ -98,3 +98,42 @@ fn pushed_text_is_exposed_as_a_commit_event() {
         &[TextInputEvent::Commit("é".to_owned())]
     );
 }
+
+#[test]
+fn a_frame_is_composed_while_the_input_method_holds_or_reports_a_composition() {
+    let mut keyboard = KeyboardState::new();
+    keyboard.push_text_event(TextInputEvent::Preedit {
+        text: String::new(),
+        selection: None,
+    });
+    assert!(!keyboard.composed_this_frame(), "an empty composition composes nothing");
+
+    keyboard.push_text_event(TextInputEvent::Preedit {
+        text: "ni".to_owned(),
+        selection: None,
+    });
+    assert!(keyboard.composed_this_frame());
+    keyboard.begin_frame();
+    assert!(keyboard.composed_this_frame(), "a frame that begins composing");
+
+    keyboard.push_text_event(TextInputEvent::Commit("你".to_owned()));
+    assert!(
+        keyboard.composed_this_frame(),
+        "the frame the composition commits in is still composed"
+    );
+    keyboard.begin_frame();
+    assert!(!keyboard.composed_this_frame());
+}
+
+#[test]
+fn a_submit_and_a_cancel_last_one_frame() {
+    let mut keyboard = KeyboardState::new();
+    assert!(!keyboard.submitted_this_frame() && !keyboard.cancelled_this_frame());
+    keyboard.submit();
+    assert!(keyboard.submitted_this_frame() && !keyboard.cancelled_this_frame());
+    keyboard.begin_frame();
+    keyboard.cancel();
+    assert!(!keyboard.submitted_this_frame() && keyboard.cancelled_this_frame());
+    keyboard.begin_frame();
+    assert!(!keyboard.submitted_this_frame() && !keyboard.cancelled_this_frame());
+}

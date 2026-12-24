@@ -405,6 +405,16 @@ typedef uint8_t acacia_gesture_phase;
 #define ACACIA_GESTURE_PHASE_ENDED 2
 #define ACACIA_GESTURE_PHASE_CANCELED 3
 
+typedef uint8_t acacia_text_input_purpose;
+#define ACACIA_TEXT_INPUT_PURPOSE_TEXT 0
+#define ACACIA_TEXT_INPUT_PURPOSE_NUMBER 1
+#define ACACIA_TEXT_INPUT_PURPOSE_DECIMAL 2
+#define ACACIA_TEXT_INPUT_PURPOSE_EMAIL 3
+#define ACACIA_TEXT_INPUT_PURPOSE_URL 4
+#define ACACIA_TEXT_INPUT_PURPOSE_PASSWORD 5
+#define ACACIA_TEXT_INPUT_PURPOSE_SEARCH 6
+#define ACACIA_TEXT_INPUT_PURPOSE_PHONE 7
+
 typedef uint8_t acacia_joint_kind3_d;
 #define ACACIA_JOINT_KIND3_D_FIXED 0
 #define ACACIA_JOINT_KIND3_D_REVOLUTE 1
@@ -4304,11 +4314,13 @@ uint8_t acacia_input_keyboard_is_down(const uint8_t* key_ptr, int32_t key_len);
 uint8_t acacia_input_keyboard_is_held(const uint8_t* key_ptr, int32_t key_len);
 uint8_t acacia_input_keyboard_is_up(const uint8_t* key_ptr, int32_t key_len);
 int32_t acacia_input_keyboard_text(uint8_t* out_ptr, int32_t out_capacity);
-uint64_t acacia_input_text_session_begin(uint64_t generation, float x, float y, float width, float height, uint8_t has_area, uint8_t block_gameplay_keys);
+uint64_t acacia_input_text_session_begin(uint64_t generation, float x, float y, float width, float height, uint8_t has_area, uint8_t block_gameplay_keys, acacia_text_input_purpose purpose);
 acacia_status_code acacia_input_text_session_set_candidate_area(uint64_t handle, float x, float y, float width, float height, uint8_t has_area);
 acacia_status_code acacia_input_text_session_end(uint64_t handle);
 acacia_status_code acacia_input_text_sessions_end(uint64_t generation);
 int32_t acacia_input_text_composition(uint8_t* out_ptr, int32_t out_capacity, int32_t* out_selection);
+uint8_t acacia_input_text_submitted(void);
+uint8_t acacia_input_text_cancelled(void);
 uint8_t acacia_input_mouse_is_down(const uint8_t* button_ptr, int32_t button_len);
 uint8_t acacia_input_mouse_is_held(const uint8_t* button_ptr, int32_t button_len);
 uint8_t acacia_input_mouse_is_up(const uint8_t* button_ptr, int32_t button_len);

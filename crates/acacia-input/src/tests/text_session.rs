@@ -16,16 +16,20 @@ fn a_session_claims_text_until_it_ends() {
         .begin_text_input(TextInputOptions {
             candidate_area: Some(CHAT),
             block_gameplay_keys: true,
+            purpose: TextInputPurpose::Email,
         })
         .unwrap();
     assert!(session.is_active(&input));
     assert!(input.state.text_input_claimed());
     #[cfg(feature = "action-maps")]
     assert!(input.state.gameplay_keys_blocked());
-    assert_eq!(input.state.text_input_claim(), Some(Some(CHAT)));
+    assert_eq!(
+        input.state.text_input_claim(),
+        Some((Some(CHAT), TextInputPurpose::Email))
+    );
 
     session.set_candidate_area(&mut input, None).unwrap();
-    assert_eq!(input.state.text_input_claim(), Some(None));
+    assert_eq!(input.state.text_input_claim(), Some((None, TextInputPurpose::Email)));
 
     session.end(&mut input);
     assert!(!session.is_active(&input));
@@ -44,18 +48,41 @@ fn the_newest_session_places_the_candidates_and_any_blocking_one_blocks() {
         .begin_text_input(TextInputOptions {
             candidate_area: Some(CHAT),
             block_gameplay_keys: false,
+            ..TextInputOptions::default()
         })
         .unwrap();
     #[cfg(feature = "action-maps")]
     assert!(!input.state.gameplay_keys_blocked());
-    let search = input.begin_text_input(TextInputOptions::default()).unwrap();
+    let search = input
+        .begin_text_input(TextInputOptions {
+            purpose: TextInputPurpose::Search,
+            ..TextInputOptions::default()
+        })
+        .unwrap();
     assert_ne!(chat, search);
-    assert_eq!(input.state.text_input_claim(), Some(None));
+    assert_eq!(input.state.text_input_claim(), Some((None, TextInputPurpose::Search)));
     #[cfg(feature = "action-maps")]
     assert!(input.state.gameplay_keys_blocked());
     search.end(&mut input);
-    assert_eq!(input.state.text_input_claim(), Some(Some(CHAT)));
+    assert_eq!(
+        input.state.text_input_claim(),
+        Some((Some(CHAT), TextInputPurpose::Text))
+    );
     assert!(input.state.text_input_claimed());
+}
+
+#[test]
+fn the_newest_text_session_is_the_last_one_still_open() {
+    let mut state = InputState::new();
+    assert_eq!(state.newest_text_session(), None);
+    let chat = state.begin_text_session(1, TextInputOptions::default()).unwrap();
+    assert_eq!(state.newest_text_session(), Some(chat));
+    let search = state.begin_text_session(2, TextInputOptions::default()).unwrap();
+    assert_eq!(state.newest_text_session(), Some(search));
+    assert!(state.end_text_session(search));
+    assert_eq!(state.newest_text_session(), Some(chat));
+    assert!(state.end_text_session(chat));
+    assert_eq!(state.newest_text_session(), None);
 }
 
 #[test]
@@ -65,6 +92,7 @@ fn a_non_finite_area_is_refused() {
     let options = TextInputOptions {
         candidate_area: Some(bad),
         block_gameplay_keys: false,
+        ..TextInputOptions::default()
     };
     assert_eq!(input.begin_text_input(options), Err(TextInputError::NonFiniteArea));
     assert_eq!(input.state.text_input_claim(), None);
@@ -73,7 +101,7 @@ fn a_non_finite_area_is_refused() {
         session.set_candidate_area(&mut input, Some(bad)),
         Err(TextInputError::NonFiniteArea)
     );
-    assert_eq!(input.state.text_input_claim(), Some(None));
+    assert_eq!(input.state.text_input_claim(), Some((None, TextInputPurpose::Text)));
 }
 
 #[test]
@@ -118,4 +146,66 @@ fn an_active_session_reads_the_composition_and_committed_text() {
     assert_eq!(session.composition(&input), "");
     assert_eq!(session.composition_selection(&input), 0..0);
     assert_eq!(session.committed_this_frame(&input), "");
+}
+
+/// Drive a keyboard frame holding `keys`, as a test host does.
+fn hold(input: &mut Input, keys: &[&str]) {
+    input.state.drive_keyboard_held(keys);
+}
+
+#[test]
+fn enter_submits_and_escape_cancels_outside_a_composition() {
+    let mut input = Input::new();
+    let session = input.begin_text_input(TextInputOptions::default()).unwrap();
+    let ends = |input: &Input| (session.submitted_this_frame(input), session.cancelled_this_frame(input));
+    hold(&mut input, &["Enter"]);
+    assert_eq!(ends(&input), (true, false));
+    hold(&mut input, &["Enter"]);
+    assert_eq!(ends(&input), (false, false), "a held Enter submits once");
+    hold(&mut input, &["NumpadEnter"]);
+    assert_eq!(ends(&input), (true, false));
+    hold(&mut input, &["Escape"]);
+    assert_eq!(ends(&input), (false, true));
+    hold(&mut input, &[]);
+    assert_eq!(ends(&input), (false, false));
+
+    input.state.raw_state.keyboard.push_text_event(TextInputEvent::Preedit {
+        text: "ni".into(),
+        selection: None,
+    });
+    hold(&mut input, &["Enter"]);
+    assert_eq!(
+        ends(&input),
+        (false, false),
+        "the input method takes the Enter that commits its composition"
+    );
+    input
+        .state
+        .raw_state
+        .keyboard
+        .push_text_event(TextInputEvent::Commit("你".into()));
+    hold(&mut input, &["Escape"]);
+    assert_eq!(ends(&input), (false, true), "once it committed, Escape is the player's");
+
+    hold(&mut input, &["Enter"]);
+    assert!(input.state.raw_state.keyboard.submitted_this_frame());
+    session.end(&mut input);
+    assert_eq!(ends(&input), (false, false), "an ended session reads neither");
+}
+
+#[test]
+fn a_polled_enter_submits_in_its_frame() {
+    let mut input = Input::new();
+    let session = input.begin_text_input(TextInputOptions::default()).unwrap();
+    let mut provider = crate::provider::MockProvider::with_keyboard_and_mouse();
+    provider.enqueue(crate::QueuedInputEvent {
+        device_id: crate::InputDeviceId(0),
+        control_path: "Keyboard/Enter".into(),
+        value: crate::InputValue::Bool(true),
+    });
+    input.state.set_provider(Box::new(provider));
+    input.state.poll_tick(1.0 / 60.0).unwrap();
+    assert!(session.submitted_this_frame(&input));
+    input.state.poll_tick(1.0 / 60.0).unwrap();
+    assert!(!session.submitted_this_frame(&input));
 }

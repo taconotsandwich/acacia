@@ -3,13 +3,14 @@ use acacia_app::App;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_input::{Input, InputPlugin, engine::InputState};
+use acacia_input_core::raw::TextInputPurpose;
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentAssets, UIDocumentStore, UIWorldViews,
     set_presentation_class, try_presentation_focus,
 };
-use acacia_window::{PRIMARY_WINDOW_ID, TextInputPurpose, WindowState};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 fn compiled_gallery_handle(app: &mut App, markup: &str) -> Handle<NodeAsset> {
     let doc = acacia_ui_mount::test_support::document(markup);

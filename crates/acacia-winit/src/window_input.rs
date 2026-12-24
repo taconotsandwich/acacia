@@ -125,11 +125,18 @@ pub(crate) fn adapt_gameplay_text(
     }
 }
 
+/// Whether the platform's input method is an on-screen keyboard of its own,
+/// which shows whenever the input method is allowed: a phone's or tablet's.
+pub(crate) const SOFT_KEYBOARD: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
 /// What the platform is told about one window's text capture.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub(crate) struct WindowTextCapture {
     pub(crate) ime_allowed: bool,
     pub(crate) candidate_area: Option<Rect>,
+    /// Whether the platform shows its own on-screen keyboard for the window,
+    /// which the engine UI's keyboard steps aside for.
+    pub(crate) soft_keyboard_shown: bool,
 }
 
 /// Resolve one window's text capture.
@@ -137,11 +144,14 @@ pub(crate) struct WindowTextCapture {
 /// Only the focused window captures text: the platform hands the input method
 /// to whichever window holds focus, and a candidate window left standing over a
 /// blurred window would track a caret nobody is typing at. A window that asked
-/// for no text input captures nothing either, candidate rectangle or not.
+/// for no text input captures nothing either, candidate rectangle or not. On a
+/// platform whose input method is a `soft_keyboard`, that keyboard shows
+/// exactly while the window captures.
 pub(crate) fn text_capture_for(
     focused: bool,
     text_input_enabled: bool,
     candidate_area: Option<Rect>,
+    soft_keyboard: bool,
 ) -> WindowTextCapture {
     if !focused || !text_input_enabled {
         return WindowTextCapture::default();
@@ -149,6 +159,7 @@ pub(crate) fn text_capture_for(
     WindowTextCapture {
         ime_allowed: true,
         candidate_area,
+        soft_keyboard_shown: soft_keyboard,
     }
 }
 

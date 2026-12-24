@@ -36,6 +36,7 @@ pub(crate) mod key_repeat;
 mod keyboard_activation;
 mod modal_canvases;
 mod mounted_wheel;
+mod on_screen_keyboard_session;
 mod pointer_cancel;
 mod pointer_hover;
 mod press_focus;

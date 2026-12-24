@@ -55,6 +55,9 @@ pub struct UserState {
     pub(crate) fixed_history: VecDeque<crate::fixed::FixedFrameRecord>,
     pub active_scheme: Option<String>,
     pub scheme_used: bool,
+    /// The device the user pressed last, which says what the user plays
+    /// with when no control scheme says it.
+    pub(crate) last_pressed_device: Option<InputDeviceId>,
     pub pending_scheme_changes: Vec<ControlSchemeChanged>,
     pub pending_action_events: Vec<ActionPhaseEvent>,
     pub last_rebind_status: Option<InputRebindStatus>,
@@ -83,6 +86,7 @@ impl UserState {
             fixed_history: VecDeque::with_capacity(SNAPSHOT_HISTORY_CAPACITY),
             active_scheme: None,
             scheme_used: false,
+            last_pressed_device: None,
             pending_scheme_changes: Vec::new(),
             pending_action_events: Vec::new(),
             last_rebind_status: None,
@@ -119,6 +123,7 @@ impl UserState {
         fresh.binding_overrides = std::mem::take(&mut self.binding_overrides);
         fresh.active_scheme = self.active_scheme.take();
         fresh.scheme_used = self.scheme_used;
+        fresh.last_pressed_device = self.last_pressed_device;
         fresh.pending_scheme_changes = std::mem::take(&mut self.pending_scheme_changes);
         *self = fresh;
     }

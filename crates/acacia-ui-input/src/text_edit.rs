@@ -1,5 +1,5 @@
+use acacia_input_core::raw::TextInputPurpose;
 use acacia_text::TextComposition;
-use acacia_window::TextInputPurpose;
 
 use super::*;
 use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_composition};

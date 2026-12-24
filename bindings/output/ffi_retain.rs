@@ -2280,6 +2280,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_test_world_poll_providers();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_text_cancelled();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_text_composition();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_text_session_begin();
@@ -2289,6 +2291,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_input_text_session_set_candidate_area();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_text_sessions_end();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_text_submitted();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_touch_count();
         #[cfg(feature = "acacia-input")]
@@ -6614,6 +6618,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_test_world_poll_providers as *const () as usize);
     #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_text_cancelled as *const () as usize);
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_text_composition as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_text_session_begin as *const () as usize);
@@ -6623,6 +6629,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_text_session_set_candidate_area as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_text_sessions_end as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_text_submitted as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_touch_count as *const () as usize);
     #[cfg(feature = "acacia-input")]

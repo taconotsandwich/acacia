@@ -15,19 +15,7 @@ pub(super) fn detect_scheme(
     scheme_used: bool,
 ) -> (Option<String>, bool) {
     let available = |scheme: &&crate::mapping::ControlScheme| scheme.is_connected(layouts, devices);
-    let path = |event: &RawInputEvent| interner.resolve(event.control.0).unwrap_or_default();
-    let is_press = |event: &RawInputEvent| {
-        matches!(event.value, InputValue::Bool(true))
-            || (matches!(event.value, InputValue::Axis(value) if value == 1.0)
-                && path(event).starts_with("TouchScreen/Finger")
-                && path(event).ends_with("/Phase"))
-    };
-    let has_press = scheme_used || events.iter().any(is_press);
-    let presses = events
-        .iter()
-        .rev()
-        .filter(|event| is_press(event) || (has_press && event.value.as_bool()));
-    for event in presses {
+    for event in presses(events, interner, scheme_used) {
         let Some((_, layout)) = devices.iter().find(|(id, _)| *id == event.device_id) else {
             continue;
         };
@@ -55,6 +43,29 @@ pub(super) fn detect_scheme(
         .or_else(|| action_maps.schemes.iter().find(available))
         .map(|scheme| scheme.name.clone());
     (selected, scheme_used)
+}
+
+/// The events in which the user takes up a device, newest first: each
+/// press, and once the user has pressed (`pressed`, or a press among
+/// `events`) each control off rest, so a stick moved after a press counts.
+#[cfg(feature = "action-maps")]
+pub(super) fn presses<'a>(
+    events: &'a [RawInputEvent],
+    interner: &'a ControlPathInterner,
+    pressed: bool,
+) -> impl Iterator<Item = &'a RawInputEvent> {
+    let path = move |event: &RawInputEvent| interner.resolve(event.control.0).unwrap_or_default();
+    let is_press = move |event: &RawInputEvent| {
+        matches!(event.value, InputValue::Bool(true))
+            || (matches!(event.value, InputValue::Axis(value) if value == 1.0)
+                && path(event).starts_with("TouchScreen/Finger")
+                && path(event).ends_with("/Phase"))
+    };
+    let has_press = pressed || events.iter().any(is_press);
+    events
+        .iter()
+        .rev()
+        .filter(move |event| is_press(event) || (has_press && event.value.as_bool()))
 }
 
 #[cfg(feature = "action-maps")]

@@ -58,6 +58,7 @@ internal sealed partial class InputSession
 
     internal TextInputSession BeginText(in TextInputOptions options)
     {
+        EnumGuards.ThrowIfUndefined(options.Purpose, nameof(options));
         Mathematics.Rect area = options.CandidateArea;
         bool hasArea = area != default;
         ulong handle = NativeMethods.acacia_input_text_session_begin(
@@ -67,7 +68,8 @@ internal sealed partial class InputSession
             area.Width,
             area.Height,
             hasArea ? (byte)1 : (byte)0,
-            options.BlockGameplayKeys ? (byte)1 : (byte)0
+            options.BlockGameplayKeys ? (byte)1 : (byte)0,
+            options.Purpose
         );
         if (handle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Text input session begin failed"));

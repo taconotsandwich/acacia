@@ -25070,21 +25070,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Open a text input session for a script session and return its handle, or 0 with the last error set. has_area is 1 when x, y, width and height give where it composes, in the primary window's physical pixels.</summary>
+    /// <summary>Open a text input session for a script session and return its handle, or 0 with the last error set. has_area is 1 when x, y, width and height give where it composes, in the primary window's physical pixels. purpose is the kind of text it asks for.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_session_begin")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_input_text_session_begin_native(ulong generation, float x, float y, float width, float height, byte has_area, byte block_gameplay_keys);
+    private static partial ulong acacia_input_text_session_begin_native(ulong generation, float x, float y, float width, float height, byte has_area, byte block_gameplay_keys, TextInputPurpose purpose);
 
-    internal static ulong acacia_input_text_session_begin(ulong generation, float x, float y, float width, float height, byte has_area, byte block_gameplay_keys)
+    internal static ulong acacia_input_text_session_begin(ulong generation, float x, float y, float width, float height, byte has_area, byte block_gameplay_keys, TextInputPurpose purpose)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_input_text_session_begin_native(generation, x, y, width, height, has_area, block_gameplay_keys);
+            return acacia_input_text_session_begin_native(generation, x, y, width, height, has_area, block_gameplay_keys, purpose);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_input_text_session_begin_native(generation, x, y, width, height, has_area, block_gameplay_keys);
+            return acacia_input_text_session_begin_native(generation, x, y, width, height, has_area, block_gameplay_keys, purpose);
         }
         finally
         {
@@ -25177,6 +25177,50 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_composition", __ffiStart);
+        }
+    }
+
+    /// <summary>Whether the player submitted the text this frame: Enter outside a composition, or Done on the engine's on-screen keyboard.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_submitted")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_text_submitted_native();
+
+    internal static byte acacia_input_text_submitted()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_submitted_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_submitted_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_submitted", __ffiStart);
+        }
+    }
+
+    /// <summary>Whether the player cancelled the text this frame: Escape outside a composition, or Cancel on the engine's on-screen keyboard.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_text_cancelled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_text_cancelled_native();
+
+    internal static byte acacia_input_text_cancelled()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_text_cancelled_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_text_cancelled_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_text_cancelled", __ffiStart);
         }
     }
 

@@ -1,10 +1,10 @@
 use acacia_app::{PresentMode, WindowMode};
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
+use acacia_input_core::raw::TextInputPurpose;
 
 use crate::{
-    CursorIcon, PRIMARY_WINDOW_ID, TextInputPurpose, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
-    WindowId, WindowTheme,
+    CursorIcon, PRIMARY_WINDOW_ID, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor, WindowId, WindowTheme,
 };
 
 /// Commands the engine can issue to the window backend.
