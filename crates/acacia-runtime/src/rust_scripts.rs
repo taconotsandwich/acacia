@@ -433,6 +433,7 @@ mod wiring {
         resources.register::<acacia_app::AppExit>();
         resources.register::<acacia_app::FrameDemand>();
         resources.register::<acacia_app::LaunchValues>();
+        resources.register::<acacia_app::PlayerSettings>();
         resources.register::<acacia_app::Time>();
         resources.register::<acacia_ecs::FixedTimestep>();
         resources.register::<acacia_ecs::TagRegistry>();

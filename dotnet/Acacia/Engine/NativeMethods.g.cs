@@ -2116,6 +2116,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Read the most frames the player starts each second; zero or below is no cap.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_get_target_frame_rate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_get_target_frame_rate_native(IntPtr @out);
+
+    internal static StatusCode acacia_application_get_target_frame_rate(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_get_target_frame_rate_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_get_target_frame_rate_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_get_target_frame_rate", __ffiStart);
+        }
+    }
+
+    /// <summary>Cap the frames the player starts each second at rate; zero or below removes the cap.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_set_target_frame_rate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_set_target_frame_rate_native(int rate);
+
+    internal static StatusCode acacia_application_set_target_frame_rate(int rate)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_set_target_frame_rate_native(rate);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_set_target_frame_rate_native(rate);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_set_target_frame_rate", __ffiStart);
+        }
+    }
+
 #if !ACACIA_BROWSER
     /// <summary>Copy the host native library directory path into out_buf as UTF-8, or return required length.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_native_library_directory")]

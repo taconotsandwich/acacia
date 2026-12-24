@@ -163,6 +163,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(not(target_arch = "wasm32"))]
         fn acacia_application_native_library_directory();
         #[cfg(not(target_arch = "wasm32"))]
+        fn acacia_application_get_target_frame_rate();
         fn acacia_application_native_resource_directory();
         fn acacia_application_quit();
         fn acacia_application_request_frame();
@@ -174,6 +175,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_dependency_count_ref();
         fn acacia_asset_dependency_ref();
         fn acacia_asset_dependent_count_ref();
+        fn acacia_application_set_target_frame_rate();
         fn acacia_asset_dependent_ref();
         fn acacia_asset_group_dispose();
         fn acacia_asset_group_error_count();
@@ -4455,6 +4457,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_load_ref as *const () as usize);
     black_box(acacia_asset_path_ref as *const () as usize);
     black_box(acacia_asset_preload as *const () as usize);
+    black_box(acacia_application_get_target_frame_rate as *const () as usize);
     black_box(acacia_asset_reload_ref as *const () as usize);
     black_box(acacia_asset_resident_count as *const () as usize);
     black_box(acacia_asset_resolve_key as *const () as usize);
@@ -4466,6 +4469,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_ambisonic_decoding_matrix as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_application_set_target_frame_rate as *const () as usize);
     black_box(acacia_audio_ambisonic_encoding_matrix as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_ambisonic_rotation_matrix as *const () as usize);

@@ -8942,7 +8942,9 @@ acacia-script-rs	Acacia.Engine	method	Behavior	resume	trait	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	during	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	end_of_frame	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_fixed_update	assoc	script
+acacia-script-rs	Acacia.Engine	method	Application	set_target_frame_rate	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_frame	assoc	script
+acacia-script-rs	Acacia.Engine	method	Application	target_frame_rate	ctx|fallible	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	seconds	assoc	script
 acacia-script-rs	Acacia.Engine	method	BehaviorStep	until	assoc	script
 acacia-script-rs	Acacia.Engine	method	Debug	assert	ctx	script

@@ -1,20 +1,22 @@
-//! `Application` over the host's `AppExit` and `FrameDemand` resources.
+//! `Application` over the host's `AppExit`, `FrameDemand` and
+//! `PlayerSettings` resources.
 
 use alloc::sync::Arc;
 
-use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode};
+use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerSettings};
 use acacia_ecs::{World, WorldAccess};
 use acacia_scripting_core::StatusCode;
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::{Application, ScriptCtx, ScriptSeams};
 
-/// Seams exposing the two resources `Application` reads, as the runtime's
+/// Seams exposing the resources `Application` reaches, as the runtime's
 /// allowlist does.
 fn seams() -> ScriptSeams {
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<AppExit>();
     resources.register::<FrameDemand>();
+    resources.register::<PlayerSettings>();
     ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()))
 }
 
@@ -108,4 +110,35 @@ fn a_host_without_frame_demand_has_no_modes_and_refuses_requests() {
     assert_eq!(Application::request_update(&ctx), Err(StatusCode::NotReady));
     assert_eq!(Application::request_render(&ctx), Err(StatusCode::NotReady));
     assert_eq!(Application::request_frame(&ctx), Err(StatusCode::NotReady));
+}
+
+#[test]
+fn the_frame_rate_cap_reads_and_writes_the_player_settings() {
+    let mut world = World::new();
+    world.insert_resource(PlayerSettings::default());
+    let entity = world.spawn();
+    let seams = seams();
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_world(&mut world), &seams);
+
+    assert_eq!(Application::target_frame_rate(&ctx), Some(-1));
+    assert_eq!(Application::set_target_frame_rate(&mut ctx, 30), Ok(()));
+    assert_eq!(Application::target_frame_rate(&ctx), Some(30));
+    assert_eq!(Application::set_target_frame_rate(&mut ctx, 0), Ok(()));
+    assert_eq!(Application::target_frame_rate(&ctx), Some(0));
+    drop(ctx);
+    assert_eq!(world.resource::<PlayerSettings>().target_frame_rate, 0);
+}
+
+#[test]
+fn a_host_without_player_settings_has_no_cap_and_refuses_one() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let seams = seams();
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_world(&mut world), &seams);
+
+    assert_eq!(Application::target_frame_rate(&ctx), None);
+    assert_eq!(
+        Application::set_target_frame_rate(&mut ctx, 60),
+        Err(StatusCode::NotReady)
+    );
 }

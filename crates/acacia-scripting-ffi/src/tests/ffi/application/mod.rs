@@ -109,6 +109,52 @@ fn frame_requests_report_missing_demand() {
 }
 
 #[test]
+fn the_frame_rate_cap_reads_and_writes_the_player_settings() {
+    let mut world = World::new();
+    world.insert_resource(PlayerSettings::default());
+    enter_world(&mut world, |scope| {
+        let mut rate = 0;
+        assert_eq!(
+            acacia_application_get_target_frame_rate((&mut rate).into()),
+            StatusCode::Ok
+        );
+        assert_eq!(rate, -1);
+        assert_eq!(acacia_application_set_target_frame_rate(48), StatusCode::Ok);
+        assert_eq!(
+            acacia_application_get_target_frame_rate((&mut rate).into()),
+            StatusCode::Ok
+        );
+        assert_eq!(rate, 48);
+        scope.with_mut(|world| assert_eq!(world.resource::<PlayerSettings>().target_frame_rate, 48));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn the_frame_rate_cap_needs_player_settings_and_an_output() {
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        let mut rate = 7;
+        assert_eq!(
+            acacia_application_get_target_frame_rate((&mut rate).into()),
+            StatusCode::InternalError
+        );
+        assert_eq!(rate, 7);
+        assert_eq!(peek_last_error(), MISSING_PLAYER_SETTINGS);
+        assert_eq!(acacia_application_set_target_frame_rate(30), StatusCode::InternalError);
+    })
+    .expect("no world is bound");
+    world.insert_resource(PlayerSettings::default());
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_application_get_target_frame_rate(acacia_ffi_abi::Out::null()),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn packaged_macos_paths_follow_the_application_bundle() {
     let paths = packaged_native_payload_paths(
         std::path::Path::new("/Applications/Alias.app/Contents/MacOS/Alias"),

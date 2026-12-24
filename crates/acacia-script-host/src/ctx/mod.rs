@@ -40,8 +40,8 @@
 //!   [`options`](ScriptCtx::options), in the store the managed `SaveSystem` and
 //!   `Options` use. Both hand back handles that hold the store, not the world.
 //! - **Application** ([`application`]): [`Application`], the play state, quit
-//!   request and frame-demand policies over the host's `AppExit` and
-//!   `FrameDemand` resources.
+//!   request, frame-demand policies and frame-rate cap over the host's
+//!   `AppExit`, `FrameDemand` and `PlayerSettings` resources.
 //! - **Logging** ([`debug`]): [`Debug`], lines written through the host's
 //!   [`DebugSeam`] to the log path managed `Debug.Log` reaches.
 //!

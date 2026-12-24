@@ -13,8 +13,8 @@ Package: `acacia-core`. Zone: runtime.
 - Exports the core C ABI: script registration, attach, fields, packet exchange and the script harness; nodes, node assets, assets, data
   assets, zones, curves (`ffi::curve::scalar_curve_from_ffi` lends domain `-ffi` crates the C# `Curve<float>` wire
   decode), splines (stateless over managed points, plus a node's spline component copied out; `ffi::spline` lends
-  domain `-ffi` crates its 2D point wire codec and `read_spline2d`), layers, launch values, debug logging and profiler
-  scopes.
+  domain `-ffi` crates its 2D point wire codec and `read_spline2d`), layers, launch values, the application's play
+  state, frame demand and frame-rate cap, debug logging and profiler scopes.
 - Fires script teardown, clone and activity callbacks from ECS observers;
   gives domain `-ffi` crates hook registries and a deferred domain command
   buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.

@@ -73,6 +73,32 @@ public static class Application
         }
     }
 
+    /// <summary>
+    /// The most frames the player starts each second. A rate of zero or below sets no cap: frames follow the
+    /// display refresh while the present mode waits for it, and run uncapped while it does not. Setting it caps
+    /// frames from the next frame on and leaves the player settings saved with the game as they are.
+    /// </summary>
+    public static int TargetFrameRate
+    {
+        get
+        {
+            unsafe
+            {
+                int rate;
+                ThrowIfFrameRequestFailed(
+                    NativeMethods.acacia_application_get_target_frame_rate((nint)(&rate)),
+                    "Failed to read the target frame rate"
+                );
+                return rate;
+            }
+        }
+        set =>
+            ThrowIfFrameRequestFailed(
+                NativeMethods.acacia_application_set_target_frame_rate(value),
+                "Failed to set the target frame rate"
+            );
+    }
+
     /// <summary>Request one gameplay update when updates are on demand.</summary>
     public static void RequestUpdate() =>
         ThrowIfFrameRequestFailed(

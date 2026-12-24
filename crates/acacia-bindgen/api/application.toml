@@ -56,6 +56,18 @@ params = []
 doc = "Request one gameplay update and one rendered frame."
 
 [[functions]]
+name = "acacia_application_get_target_frame_rate"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut i32" }]
+doc = "Read the most frames the player starts each second; zero or below is no cap."
+
+[[functions]]
+name = "acacia_application_set_target_frame_rate"
+returns = "StatusCode"
+params = [{ name = "rate", type = "i32" }]
+doc = "Cap the frames the player starts each second at rate; zero or below removes the cap."
+
+[[functions]]
 name = "acacia_application_native_library_directory"
 targets = "native"
 returns = "i32"
