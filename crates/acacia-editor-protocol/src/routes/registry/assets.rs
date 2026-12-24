@@ -450,7 +450,8 @@ route_group! {
         kind: Command,
         scope: Session,
         agent: true,
-        description: "End the innermost asset editing batch; ending the outermost runs the imports it held as one import, one undo step.",
+        description: "End the innermost asset editing batch; ending the outermost runs the imports it held as one \
+            import, one undo step.",
         arguments: [
         ],
         result: "command result",
