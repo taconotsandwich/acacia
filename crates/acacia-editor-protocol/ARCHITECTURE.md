@@ -32,8 +32,8 @@ Package: none. Zone: runtime.
   the launcher reads in the directory `ACACIA_EDITOR_STARTUP_DIR` names.
 - Defines the single-instance launcher lock and socket name (`launcher`)
   over `launcher.lock` and `launcher.sock`, and `focus`. Serves the route
-  socket transport on Unix (`control`: `spawn`, `call`) for any handler; a
-  failed accept is tried again, so the server outlasts it.
+  socket transport on Unix (`control`: `spawn`, `call`) for any handler; it
+  waits in accept and reads with no timer, and tries a failed accept again.
 
 ## Layout
 
