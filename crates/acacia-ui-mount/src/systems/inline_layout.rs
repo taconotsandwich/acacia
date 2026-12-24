@@ -176,9 +176,7 @@ pub(super) fn prepare_inline_layout(world: &World, state: &mut MountedUIInstance
         }
         for run_index in 0..state.inline_layout.run_count(root) {
             let node = state.inline_layout.context_at(root, run_index).taffy_node;
-            state
-                .layout_tree
-                .mark_dirty(node, acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY);
+            state.layout_tree.mark_dirty(node);
         }
     }
     let hidden_nodes: Vec<taffy::NodeId> = {

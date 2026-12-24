@@ -328,7 +328,7 @@ fn vertical_align_places_cell_content_in_the_rows_height() {
     // The cell's border box still fills its row.
     assert_eq!(t.tree.layout(middle_cell).height, 40.0);
     // A second layout keeps the content where the first put it.
-    t.tree.mark_dirty(middle_cell, DirtyFlags::all());
+    t.tree.mark_dirty(middle_cell);
     t.compute();
     assert_eq!(t.tree.layout(middle).y, 15.0);
 }

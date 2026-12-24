@@ -173,7 +173,7 @@ pub(crate) fn sync_replaced_intrinsic_sizes(world: &mut World, state: &mut Mount
         if auto_sized {
             state.mark_dirty_slot(world, idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             if let Some(taffy_id) = taffy_node {
-                state.layout_tree.mark_dirty(taffy_id, DirtyFlags::LAYOUT_DIRTY);
+                state.layout_tree.mark_dirty(taffy_id);
             }
             if state.inline_layout.box_owner.contains_key(&idx) {
                 state.inline_layout.invalidate_inputs(idx);

@@ -9,7 +9,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Responsibilities
 
 - Owns `LayoutTree`, the tree `taffy` lays out, with `Entity`-keyed node
-  storage, per-node dirty flags, baselines and placed geometry.
+  storage, baselines and placed geometry.
 - Owns the conversion from `ComputedStyle` to `taffy::Style`
   (`computed_to_taffy`), with the CSS rules `taffy` does not model:
   `content-box` sizing, scrollbar gutters, `auto` overflow, inline
@@ -48,8 +48,8 @@ Package: `acacia-ui`. Zone: runtime.
   `taffy::Style` and carries `CalcId` handles for `calc()` lengths that
   mix lengths and percentages, plus the style they were built against.
 - `UINodeData`: the per-node context the measure closure sees: the owning
-  `Entity`, `DirtyFlags`, and the explicit, measured and resolved first
-  baselines with revision counters for size and baseline.
+  `Entity` and the explicit, measured and resolved first baselines with
+  revision counters for size and baseline.
 - `TableBox`: the part a node plays in a table (`set_table_box`); a
   `TableRole::Table` node lays out its subtree by table layout and keeps
   a `TableGeometry` (grid box, tracks, rows, cell slots, collapsed border
@@ -64,9 +64,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Flow
 
-1. The caller builds nodes with `add_node`, `add_child` or
-   `set_children`, and restyles them with `set_style`; any structural or
-   style change clears the `taffy` cache of the node and its ancestors.
+1. The caller builds nodes with `add_node`, `add_child` or `set_children` and restyles
+   them with `set_style`; a structural or style change clears the `taffy` cache of the
+   node and its ancestors, as `mark_dirty` does for a node whose content changed.
 2. `compute_with_inline` (or `compute_with_measure`, a delegate with no
    lines) resolves the root's deferred `calc()` against the viewport and
    runs `taffy::compute_root_layout` through `LayoutTreeView`. Each node

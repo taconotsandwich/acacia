@@ -343,7 +343,7 @@ impl LayoutTree {
         if entry.inline_context != inline {
             entry.inline_context = inline;
             entry.inline_last_baseline = None;
-            self.mark_taffy_dirty(node);
+            self.mark_dirty(node);
         }
     }
 
