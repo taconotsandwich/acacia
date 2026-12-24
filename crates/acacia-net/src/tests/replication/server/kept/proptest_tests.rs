@@ -22,6 +22,8 @@ enum Edit {
     /// Moves the first slot below the second, or out of its parent if it is the
     /// same. A node is in a later slot than its parent, so no cycle is made.
     Parent(usize, usize),
+    /// Gives the entity a role of its own, or takes it away.
+    Limit(usize, Option<&'static str>),
     Tick(Tick),
 }
 
@@ -41,6 +43,7 @@ fn edit() -> impl Strategy<Value = Edit> {
     let slot = || 0..SLOTS;
     let pair = || (slot(), slot()).prop_map(|(a, b)| (a.max(b), a.min(b)));
     let peer = || prop_oneof![Just(None), Just(Some(FIRST)), Just(Some(SECOND))];
+    let role = prop::sample::select(vec![None, Some("any"), Some("client"), Some("server")]);
     let ready = prop_oneof![
         1 => Just(&[][..]),
         1 => Just(&BOTH[..1]),
@@ -63,6 +66,7 @@ fn edit() -> impl Strategy<Value = Edit> {
         1 => pair().prop_map(|(slot, source)| Edit::Copy(slot, source)),
         1 => slot().prop_map(Edit::Leave),
         3 => pair().prop_map(|(child, parent)| Edit::Parent(child, parent)),
+        2 => (slot(), role).prop_map(|(slot, role)| Edit::Limit(slot, role)),
         6 => tick.prop_map(|(ready, blocked, lapsed, resynced, broken)| {
             Edit::Tick(Tick { ready, blocked, lapsed, resynced, broken })
         }),
@@ -132,6 +136,10 @@ impl Edited {
                 } else {
                     scene.world.set_parent(child, parent);
                 }
+            }
+            Edit::Limit(slot, role) => {
+                let Some(entity) = slots[slot] else { return };
+                scene.limit(entity, role);
             }
             Edit::Tick(tick) => self.tick(tick),
         }

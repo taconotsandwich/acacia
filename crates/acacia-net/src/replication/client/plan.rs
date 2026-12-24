@@ -126,6 +126,16 @@ pub(super) struct DespawnPlan {
     /// The release of the peer's scripts, checked but never applied: they go
     /// with the entity. A reserved entity has none.
     pub(super) cleanup: Option<EntityPlan>,
+    /// The nodes that only this client has and that go with the entity, each
+    /// after the ones below it.
+    pub(super) local_nodes: Vec<Entity>,
+}
+
+impl DespawnPlan {
+    /// Every entity that goes, in order.
+    pub(super) fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.local_nodes.iter().copied().chain([self.entity])
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

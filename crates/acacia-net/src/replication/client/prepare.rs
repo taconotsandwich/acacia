@@ -167,6 +167,7 @@ pub(super) fn prepare_peer_cleanup(
             entity,
             lease_state,
             cleanup,
+            local_nodes: super::nodes::local_nodes(world, &mappings, entity),
         });
     }
     if ownership_state
@@ -343,11 +344,12 @@ pub(super) fn prepare_batch(
             entity,
             lease_state: InboundEntityLeaseState::Active,
             cleanup: Some(cleanup),
+            local_nodes: super::nodes::local_nodes(world, &mappings, entity),
         });
         reference_mapping_updates.insert(*network_id, None);
         ownership_updates.insert(*network_id, None);
     }
-    preflight_entity_teardown(world, despawns.iter().map(|despawn| despawn.entity))?;
+    preflight_entity_teardown(world, despawns.iter().flat_map(DespawnPlan::entities))?;
 
     let mut spawns = Vec::with_capacity(batch.spawns().len());
     let mut new_spawn_count = 0usize;

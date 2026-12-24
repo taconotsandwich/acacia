@@ -20,6 +20,7 @@ use super::errors::ServerReplicationError;
 use super::membership::ServerEmitWork;
 use super::nodes::NodeInstances;
 use super::ordering::validate_script_dependencies;
+use super::roles::NodeRoles;
 
 /// A script of the world, by its type.
 type Attachment = (u64, RuntimeScriptStorage);
@@ -38,6 +39,7 @@ pub(super) struct KeptScripts {
     managed: Option<(u64, u64)>,
     /// The columns of the native script types.
     native: BTreeMap<u64, FollowedColumn>,
+    roles: NodeRoles,
     instances: NodeInstances,
     owners: FollowedColumn,
     references: FollowedColumn,
@@ -73,6 +75,7 @@ impl KeptScripts {
             registry: None,
             managed: None,
             native: native_columns(world, catalog),
+            roles: NodeRoles::new(),
             instances: NodeInstances::new(),
             owners: FollowedColumn::new(ComponentTypeId::of::<NetworkOwner>()),
             references: FollowedColumn::new(ComponentTypeId::of::<ScriptReferenceTable>()),
@@ -94,9 +97,10 @@ impl KeptScripts {
         self.check_runtime_types(world, catalog)?;
         let first = self.registry.is_none();
         let read = world.change_read(&self.changes);
-        let scripts = self.follow_scripts(world, catalog, read, work)?;
+        let moved = self.roles.follow(world, read, work);
+        let scripts = self.follow_scripts(world, catalog, &moved, read, work)?;
         work.script_changes += scripts.attached.len() + scripts.removed.len();
-        let membership = self.apply_scripts(world, scripts, read, work)?;
+        let membership = self.apply_scripts(world, scripts, &moved, read, work)?;
         self.follow_owners(world, read, work);
         let mut reference_tables = self.references.follow(world, read, true, work);
         if first {
@@ -145,10 +149,14 @@ impl KeptScripts {
         Ok(())
     }
 
+    /// The scripts that changed. Those of a node that is limited to one role
+    /// count as removed, so they also change with the nodes in `moved`, which
+    /// became limited or are not any more.
     fn follow_scripts(
         &mut self,
         world: &World,
         catalog: &ScriptReplicationCatalog,
+        moved: &HashSet<Entity>,
         read: ChangeRead,
         work: &mut ServerEmitWork,
     ) -> Result<ScriptChanges, ServerReplicationError> {
@@ -159,13 +167,17 @@ impl KeptScripts {
             (revisions.instance(), revisions.topology())
         });
         // The store tells that its attachments changed, but not which of them.
-        if self.managed != managed {
+        if self.managed != managed || !moved.is_empty() {
             self.managed = managed;
             self.compare_managed(world, catalog, store.as_deref(), &mut changes, work)?;
         }
+        let ids = identities(world)?;
         for (script_type_id, column) in &mut self.native {
-            for entity in column.follow(world, read, false, work) {
-                match world.component_added_at(entity, column.component()) {
+            let mut touched = column.follow(world, read, false, work);
+            touched.retain(|entity| !moved.contains(entity));
+            for entity in touched.into_iter().chain(moved.iter().copied()) {
+                let added = world.component_added_at(entity, column.component());
+                match added.filter(|_| !self.roles.is_limited(entity)) {
                     Some(added) => {
                         let runtime = RuntimeScriptStorage {
                             entity,
@@ -174,7 +186,10 @@ impl KeptScripts {
                         };
                         changes.attached.push((*script_type_id, runtime));
                     }
-                    None => changes.removed.push((entity, *script_type_id)),
+                    None if self.current.script_on(&ids, entity, *script_type_id).is_some() => {
+                        changes.removed.push((entity, *script_type_id));
+                    }
+                    None => {}
                 }
             }
         }
@@ -195,6 +210,9 @@ impl KeptScripts {
             let Some(schema) = catalog.record(script_type_id) else {
                 continue;
             };
+            if self.roles.is_limited(entity) {
+                continue;
+            }
             if self.native.contains_key(&script_type_id) {
                 return Err(ServerReplicationError::DuplicateAttachedScript { entity, script_type_id });
             }
@@ -219,8 +237,10 @@ impl KeptScripts {
 
         for (key, runtime) in &self.current.scripts {
             let script_type_id = key.script_type_id();
-            let attached = store
-                .is_some_and(|store| store.contains(runtime.entity, ScriptTypeId::from_raw_unchecked(script_type_id)));
+            let attached = !self.roles.is_limited(runtime.entity)
+                && store.is_some_and(|store| {
+                    store.contains(runtime.entity, ScriptTypeId::from_raw_unchecked(script_type_id))
+                });
             if !attached && !self.native.contains_key(&script_type_id) {
                 changes.removed.push((runtime.entity, script_type_id));
             }
@@ -236,20 +256,22 @@ impl KeptScripts {
         Ok(())
     }
 
-    /// Applies the changed scripts and node instances, and lets the entities
-    /// that they make or no longer make replicated join or leave. Returns
-    /// whether there are other members than before.
+    /// Applies the changed scripts and node instances and the nodes in `moved`,
+    /// whose role changed, and lets the entities that they make or no longer
+    /// make replicated join or leave. Returns whether there are other members
+    /// than before.
     fn apply_scripts(
         &mut self,
         world: &mut World,
         changes: ScriptChanges,
+        moved: &HashSet<Entity>,
         read: ChangeRead,
         work: &mut ServerEmitWork,
     ) -> Result<bool, ServerReplicationError> {
         let first = self.registry.is_none();
         let mut membership = first || !changes.removed.is_empty();
         let ids = identities(world)?;
-        let mut touched = BTreeSet::new();
+        let mut touched = moved.iter().copied().collect::<BTreeSet<_>>();
         for (entity, script_type_id) in changes.removed {
             let key = NetworkScriptKey::new(id_of(&ids, entity)?, script_type_id)?;
             self.current.scripts.remove(&key);
@@ -287,11 +309,9 @@ impl KeptScripts {
         let mut joined = Vec::new();
         let mut left = Vec::new();
         for entity in &touched {
-            let replicated = has_script(*entity)
-                || self
-                    .instances
-                    .root_of(*entity)
-                    .is_some_and(|root| replicated_roots.contains(&root));
+            let in_replicated = |root| replicated_roots.contains(&root);
+            let replicated = !self.roles.is_limited(*entity)
+                && (has_script(*entity) || self.instances.root_of(*entity).is_some_and(in_replicated));
             let kept = ids.id_for(*entity).filter(|id| current.entities.contains_key(id));
             match kept {
                 None if replicated => joined.push(*entity),
@@ -353,6 +373,7 @@ impl KeptScripts {
             let members = self
                 .instances
                 .members(root)
+                .filter(|member| !self.roles.is_limited(*member))
                 .map(|member| id_of(&ids, member))
                 .collect::<Result<BTreeSet<_>, _>>()?;
             for member in &members {

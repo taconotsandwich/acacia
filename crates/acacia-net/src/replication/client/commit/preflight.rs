@@ -1,7 +1,7 @@
 use super::super::super::entity::{InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings};
 use super::super::ClientApplyError;
 use super::super::entity::preflight_entity_teardown;
-use super::super::plan::{BatchPlan, EntityPlan, EntityTarget, ScriptStorageValue, SpawnLeasePlan};
+use super::super::plan::{BatchPlan, DespawnPlan, EntityPlan, EntityTarget, ScriptStorageValue, SpawnLeasePlan};
 use crate::core::net::ConnectionId;
 use acacia_ecs::World;
 use acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback;
@@ -46,7 +46,7 @@ pub(in super::super) fn preflight_commit_batch(
             ));
         }
     }
-    preflight_entity_teardown(world, plan.despawns.iter().map(|despawn| despawn.entity))?;
+    preflight_entity_teardown(world, plan.despawns.iter().flat_map(DespawnPlan::entities))?;
 
     super::super::nodes::preflight(world, peer, &plan.spawns)?;
     let mut spawn_targets = BTreeMap::new();

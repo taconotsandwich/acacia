@@ -46,12 +46,7 @@ impl FollowedColumn {
         }
         // Every holder of the world is in `holders` by now, so equal numbers
         // mean equal sets.
-        let rows = world
-            .archetypes()
-            .tables()
-            .filter(|table| table.has_component(self.component))
-            .map(|table| table.len())
-            .sum::<usize>();
+        let rows = rows_with(world, self.component);
         if self.holders.len() != rows {
             for change in world.iter_activity_changes(read) {
                 if change.despawned && self.holders.remove(&change.entity) {
@@ -71,4 +66,14 @@ impl FollowedColumn {
         }
         touched
     }
+}
+
+/// The number of entities that hold `component`.
+pub(super) fn rows_with(world: &World, component: ComponentTypeId) -> usize {
+    world
+        .archetypes()
+        .tables()
+        .filter(|table| table.has_component(component))
+        .map(|table| table.len())
+        .sum()
 }

@@ -1,7 +1,8 @@
+use acacia_binary::Value;
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 use acacia_loader::{AssetLoader, AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle, LoadContext};
-use acacia_node::{NodeAsset, NodeData, NodeFile, NodeHeader};
+use acacia_node::{NodeAsset, NodeComponent, NodeData, NodeFile, NodeHeader, NodeRole};
 use uuid::Uuid;
 
 pub fn file() -> NodeFile {
@@ -23,6 +24,19 @@ fn node(id: Uuid, parent: Option<Uuid>) -> NodeData {
         parent,
         ..NodeData::general(id, name)
     }
+}
+
+/// Puts `node` and the nodes below it in one role: "client" or "server".
+pub fn limit(node: &mut NodeData, role: &str) {
+    let fields = [("role", Value::String(role.into()))];
+    let (key, payload) = acacia_node::stable_component_payload(NodeRole::DESCRIPTOR_KEY, &fields).unwrap();
+    node.components.insert(key, payload);
+}
+
+/// The component that a node in one role has in a world.
+pub fn role(name: &str) -> NodeRole {
+    let fields = [("role".to_owned(), Value::String(name.into()))];
+    NodeRole::decode_component(&Value::Table(fields.into())).unwrap()
 }
 
 pub fn install(world: &mut World, file: NodeFile, waiting: bool) -> (AssetId, Handle<NodeAsset>) {

@@ -332,3 +332,387 @@ fn an_instance_that_its_asset_cannot_hold_is_refused() {
         assert_eq!(fixture.world.alive_count(), 0);
     }
 }
+
+/// A client with the asset of a root and its child, and of nodes in one role.
+struct Roles {
+    fixture: RequiredFixture,
+    asset: acacia_core::AssetId,
+    root: uuid::Uuid,
+    child: uuid::Uuid,
+    /// Only on clients, below the root.
+    banner: uuid::Uuid,
+    /// Only on clients with `spark` below it, below the child. It has a script.
+    effect: uuid::Uuid,
+    spark: uuid::Uuid,
+    /// Only on servers, below the child.
+    secret: uuid::Uuid,
+    _handle: acacia_loader::Handle<acacia_node::NodeAsset>,
+}
+
+/// A node that a client made: its place in the asset, that of its parent, and
+/// its network id.
+type Made = (uuid::Uuid, Option<uuid::Uuid>, Option<u64>);
+
+impl Roles {
+    fn new() -> Self {
+        let mut fixture = RequiredFixture::new();
+        let mut references = acacia_script_fields::ScriptReferenceFieldRegistry::new();
+        references.register_script("Game.Required", vec![]).unwrap();
+        fixture.world.insert_resource(references);
+        let mut file = node_assets::file();
+        let [root, child] = [0, 1].map(|index| file.nodes[index].id);
+        let mut add = |parent, role: Option<&str>| {
+            let mut node = acacia_node::NodeData::general(uuid::Uuid::new_v4(), "Role");
+            node.parent = Some(parent);
+            if let Some(role) = role {
+                node_assets::limit(&mut node, role);
+            }
+            let place = node.id;
+            file.nodes.push(node);
+            place
+        };
+        let banner = add(root, Some("client"));
+        let effect = add(child, Some("client"));
+        let spark = add(effect, None);
+        let secret = add(child, Some("server"));
+        let scripted = file.nodes.iter_mut().find(|node| node.id == effect).unwrap();
+        let fields = [("LocalValue".to_owned(), Value::Integer(92))];
+        scripted
+            .scripts
+            .insert("Game.Required".into(), Value::Table(fields.into()));
+        let (asset, handle) = node_assets::install(&mut fixture.world, file, false);
+        Self {
+            fixture,
+            asset,
+            root,
+            child,
+            banner,
+            effect,
+            spark,
+            secret,
+            _handle: handle,
+        }
+    }
+
+    fn apply(&mut self, batch: &SnapshotBatch) -> Result<(), ClientApplyError> {
+        let RequiredFixture {
+            world,
+            catalog,
+            client,
+            peer,
+            ..
+        } = &mut self.fixture;
+        client.apply_snapshot(world, *peer, catalog, batch).map(|_| ())
+    }
+
+    fn spawn(&mut self, sequence: u64, nodes: &[(u64, uuid::Uuid, u64, Option<u64>)]) {
+        self.apply(&spawn_batch(sequence, self.asset, nodes)).unwrap();
+    }
+
+    fn spawn_whole(&mut self) {
+        let [root, child] = [self.root, self.child];
+        self.spawn(1, &[(18, root, 18, None), (19, child, 18, Some(18))]);
+    }
+
+    fn despawn(&mut self, sequence: u64, node: u64) {
+        let batch = SnapshotBatch::new(
+            NonZeroU64::new(sequence).unwrap(),
+            Default::default(),
+            vec![],
+            vec![NetworkEntityId::new(node).unwrap()],
+            vec![],
+            vec![],
+        );
+        self.apply(&batch.unwrap()).unwrap();
+    }
+
+    /// The only node that was made from `place`.
+    fn node(&self, place: uuid::Uuid) -> Entity {
+        let world = &self.fixture.world;
+        let mut nodes = world.entities().filter(|node| {
+            let source = world.get_component::<NodeInstanceSource>(*node);
+            source.is_some_and(|source| source.source_node == place)
+        });
+        let node = nodes.next().unwrap();
+        assert_eq!(nodes.next(), None);
+        node
+    }
+
+    /// Gives the effect the script that its asset names.
+    fn attach_to_effect(&mut self) {
+        let effect = self.node(self.effect);
+        let world = &mut self.fixture.world;
+        assert!(world.remove_component::<PendingScriptFields>(effect));
+        insert_managed_script(world, effect, REQUIRED_SCRIPT_TYPE_ID, vec![0; 4], GCHandle(0x51));
+        TEARDOWN_DISPATCHES.with(|count| count.set(0));
+        ENTITY_DESTROYED_DISPATCHES.with(|count| count.set(0));
+        world.insert_resource(ScriptDispatcher {
+            dispatch_packet: Some(teardown_dispatch()),
+        });
+        world.insert_resource(ScriptDispatchScope::new(exact_once_dispatch_scope));
+    }
+
+    /// Every node of the client.
+    fn made(&self) -> Vec<Made> {
+        let world = &self.fixture.world;
+        let mappings = world.resource::<NetworkEntityMappings>();
+        let place = |node| world.get_component::<NodeInstanceSource>(node).unwrap().source_node;
+        let mut made = world
+            .entities()
+            .map(|node| {
+                let parent = world.get_component::<acacia_ecs::hierarchy::Parent>(node);
+                let id = mappings.inbound_identity(node).map(|(_, id)| id.value());
+                (place(node), parent.map(|parent| place(parent.0)), id)
+            })
+            .collect::<Vec<_>>();
+        made.sort();
+        made
+    }
+
+    /// The child with this id and the nodes that only a client has below it.
+    fn child_whole(&self, id: u64) -> Vec<Made> {
+        vec![
+            (self.child, Some(self.root), Some(id)),
+            (self.effect, Some(self.child), None),
+            (self.spark, Some(self.effect), None),
+        ]
+    }
+
+    fn root_whole(&self) -> Vec<Made> {
+        vec![(self.root, None, Some(18)), (self.banner, Some(self.root), None)]
+    }
+}
+
+fn sorted(parts: &[Vec<Made>]) -> Vec<Made> {
+    let mut made = parts.concat();
+    made.sort();
+    made
+}
+
+#[test]
+fn the_nodes_of_only_the_client_come_and_go_with_the_node_they_are_below() {
+    for policy in [false, true] {
+        let mut roles = Roles::new();
+        if policy {
+            let policy = acacia_node::NodeLoadPolicy::for_client([]);
+            roles.fixture.world.insert_resource(policy);
+        }
+        roles.spawn_whole();
+        let whole = sorted(&[roles.root_whole(), roles.child_whole(19)]);
+        assert_eq!(roles.made(), whole);
+        let world = &roles.fixture.world;
+        let instance_roots = world
+            .entities()
+            .map(|node| world.get_component::<NodeInstanceSource>(node).unwrap().instance_root)
+            .collect::<BTreeSet<_>>();
+        assert_eq!(instance_roots.len(), 1);
+
+        roles.spawn(2, &[(20, roles.child, 20, Some(18))]);
+        let both = sorted(&[roles.root_whole(), roles.child_whole(19), roles.child_whole(20)]);
+        assert_eq!(roles.made(), both);
+        roles.despawn(3, 19);
+        assert_eq!(roles.made(), sorted(&[roles.root_whole(), roles.child_whole(20)]));
+        roles.spawn(4, &[(19, roles.child, 19, Some(18))]);
+        assert_eq!(roles.made(), both);
+
+        roles.despawn(5, 20);
+        roles.despawn(6, 18);
+        let mut left = roles.child_whole(19);
+        left[0].1 = None;
+        assert_eq!(roles.made(), sorted(&[left]));
+        roles.despawn(7, 19);
+        assert!(roles.made().is_empty());
+    }
+}
+
+#[test]
+fn a_node_of_only_the_client_is_not_made_without_the_node_it_is_below() {
+    let mut roles = Roles::new();
+    roles.spawn(1, &[(18, roles.root, 18, None)]);
+    assert_eq!(roles.made(), sorted(&[roles.root_whole()]));
+}
+
+#[test]
+fn a_node_of_only_the_client_that_the_server_names_is_a_replica() {
+    let mut roles = Roles::new();
+    let nodes = [(18, roles.root, 18, None), (19, roles.effect, 18, Some(18))];
+    roles.spawn(1, &nodes);
+    let effect = vec![
+        (roles.effect, Some(roles.root), Some(19)),
+        (roles.spark, Some(roles.effect), None),
+    ];
+    assert_eq!(roles.made(), sorted(&[roles.root_whole(), effect]));
+}
+
+#[test]
+fn a_node_that_the_load_policy_leaves_out_cannot_be_named() {
+    let mut roles = Roles::new();
+    roles
+        .fixture
+        .world
+        .insert_resource(acacia_node::NodeLoadPolicy::for_client([]));
+    let nodes = [
+        (18, roles.root, 18, None),
+        (19, roles.child, 18, Some(18)),
+        (20, roles.secret, 18, Some(19)),
+    ];
+    let batch = spawn_batch(1, roles.asset, &nodes);
+    let Err(ClientApplyError::NodeAsset(reason)) = roles.apply(&batch) else {
+        panic!("a client does not make a node that only the server has");
+    };
+    assert_eq!(reason, "asset layout does not match the authoritative instance");
+    assert!(roles.made().is_empty());
+}
+
+#[test]
+fn an_asset_with_a_role_inside_the_other_one_is_refused() {
+    for policy in [false, true] {
+        let mut fixture = RequiredFixture::new();
+        let mut file = node_assets::file();
+        for (node, role) in file.nodes.iter_mut().zip(["client", "server"]) {
+            node_assets::limit(node, role);
+        }
+        let root = file.nodes[0].id;
+        let (asset, _handle) = node_assets::install(&mut fixture.world, file, false);
+        if policy {
+            fixture
+                .world
+                .insert_resource(acacia_node::NodeLoadPolicy::for_client([]));
+        }
+        let batch = spawn_batch(1, asset, &[(18, root, 18, None)]);
+        let applied = fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch);
+        let Err(ClientApplyError::NodeAsset(reason)) = applied else {
+            panic!("no game holds the child: {applied:?}");
+        };
+        assert!(reason.contains("so no game would hold 'Child'"), "{reason}");
+        assert_eq!(fixture.world.alive_count(), 0);
+    }
+}
+
+#[test]
+fn a_failed_batch_leaves_no_node_of_only_the_client_behind() {
+    let mut roles = Roles::new();
+    let invalid = [(18, roles.root, 18, Some(99)), (19, roles.child, 18, Some(18))];
+    let invalid = spawn_batch(1, roles.asset, &invalid);
+    assert!(roles.apply(&invalid).is_err());
+    assert_eq!(roles.fixture.world.alive_count(), 0);
+
+    roles.spawn_whole();
+    assert_eq!(roles.made(), sorted(&[roles.root_whole(), roles.child_whole(19)]));
+}
+
+#[test]
+fn a_client_that_loses_its_server_keeps_no_node_of_an_instance() {
+    let clear: [fn(&mut RequiredFixture) -> usize; 2] = [
+        |fixture| fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap(),
+        |fixture| fixture.client.reset(&mut fixture.world).unwrap(),
+    ];
+    for clear in clear {
+        let mut roles = Roles::new();
+        let own = roles.fixture.world.spawn();
+        roles.spawn_whole();
+        roles.attach_to_effect();
+        assert_eq!(clear(&mut roles.fixture), 2);
+        assert_eq!(roles.fixture.world.entities().collect::<Vec<_>>(), [own]);
+        let store = roles.fixture.world.resource::<ManagedScriptStore>();
+        assert_eq!(store.iter().count(), 0);
+    }
+}
+
+/// Only what was made with a replica goes with it.
+#[test]
+fn what_a_game_puts_below_a_replica_outlives_it() {
+    let mut roles = Roles::new();
+    roles.spawn_whole();
+    let world = &mut roles.fixture.world;
+    let replica = |world: &World, id| {
+        let mappings = world.resource::<NetworkEntityMappings>();
+        mappings
+            .resolve(roles.fixture.peer, NetworkEntityId::new(id).unwrap())
+            .unwrap()
+    };
+    let child = replica(world, 19);
+    let plain = world.spawn();
+    let below = world.spawn();
+    world.set_parent(plain, child);
+    let source = world
+        .get_component::<NodeInstanceSource>(child)
+        .map(|source| NodeInstanceSource {
+            instance_root: source.instance_root,
+            source_node: uuid::Uuid::new_v4(),
+            asset_id: source.asset_id,
+            source_path: String::new(),
+        });
+    world.add_component(below, source.unwrap());
+    world.set_parent(below, plain);
+    let placed = world.spawn();
+    let source = NodeInstanceSource {
+        instance_root: placed,
+        source_node: uuid::Uuid::new_v4(),
+        asset_id: None,
+        source_path: String::new(),
+    };
+    world.add_component(placed, source);
+    world.set_parent(placed, child);
+    roles.despawn(2, 19);
+    let world = &roles.fixture.world;
+    assert!([plain, below, placed].iter().all(|entity| world.is_alive(*entity)));
+    assert_eq!(world.alive_count(), 5);
+}
+
+#[test]
+fn the_scripts_of_a_node_of_only_the_client_end_with_it() {
+    let epoch = |roles: &Roles| roles.fixture.world.resource::<ScriptStorageEpoch>().get();
+    let scripts = |roles: &Roles| roles.fixture.world.resource::<ManagedScriptStore>().iter().count();
+    for attached in [false, true] {
+        let mut roles = Roles::new();
+        roles.spawn_whole();
+        if attached {
+            roles.attach_to_effect();
+        }
+        assert_eq!(scripts(&roles), usize::from(attached));
+        let before = epoch(&roles);
+        roles.despawn(2, 19);
+        assert_eq!(scripts(&roles), 0);
+        assert!(epoch(&roles) > before);
+        if attached {
+            // The end of the child and of the two nodes below it, and that of the script.
+            ENTITY_DESTROYED_DISPATCHES.with(|count| assert_eq!(count.get(), 3));
+            TEARDOWN_DISPATCHES.with(|count| assert_eq!(count.get(), 4));
+        }
+    }
+}
+
+#[test]
+fn a_node_of_only_the_client_ends_before_the_node_it_is_below() {
+    let mut roles = Roles::new();
+    roles.spawn_whole();
+    let ended = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = Arc::clone(&ended);
+    roles.fixture.world.register_despawn_observer(move |world, entity| {
+        let source = world.get_component::<NodeInstanceSource>(entity).unwrap();
+        seen.lock().unwrap().push(source.source_node);
+    });
+    roles.despawn(2, 19);
+    assert_eq!(*ended.lock().unwrap(), [roles.spark, roles.effect, roles.child]);
+}
+
+/// A script that ends can take other nodes with it.
+#[test]
+fn a_node_of_only_the_client_can_go_before_the_node_it_is_below() {
+    let mut roles = Roles::new();
+    roles.spawn_whole();
+    let [effect, spark] = [roles.effect, roles.spark].map(|place| roles.node(place));
+    let took_the_other = AtomicBool::new(false);
+    roles.fixture.world.register_despawn_observer(move |world, entity| {
+        for (gone, other) in [(spark, effect), (effect, spark)] {
+            if entity == gone && !took_the_other.swap(true, Ordering::SeqCst) {
+                assert!(world.despawn(other));
+            }
+        }
+    });
+    roles.despawn(2, 19);
+    assert_eq!(roles.made(), sorted(&[roles.root_whole()]));
+}

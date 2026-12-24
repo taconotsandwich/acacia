@@ -10,6 +10,7 @@ mod nodes;
 mod ordering;
 mod references;
 mod report;
+mod roles;
 mod snapshots;
 mod state;
 
