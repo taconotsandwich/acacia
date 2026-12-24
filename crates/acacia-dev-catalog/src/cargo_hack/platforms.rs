@@ -176,6 +176,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-audio-event"
         | "acacia-audio-plugin-api"
         | "acacia-behavior"
+        | "acacia-behavior-animation"
         | "acacia-behavior-ffi"
         | "acacia-binary"
         | "acacia-boot"

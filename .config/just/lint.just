@@ -116,6 +116,7 @@ _lint-runtime *args:
         -p acacia-audio-capture \
         -p acacia-audio-plugin-api \
         -p acacia-behavior \
+        -p acacia-behavior-animation \
         -p acacia-behavior-ffi \
         -p acacia-benchmark-support \
         -p acacia-binary \
@@ -329,6 +330,9 @@ _lint-runtime *args:
         --features acacia-audio/jack \
         --features acacia-audio/pipewire \
         --features acacia-audio/pulseaudio \
+        --features acacia-behavior-animation/animation2d \
+        --features acacia-behavior-animation/animation3d \
+        --features acacia-behavior-animation/graph-authoring \
         --features acacia-bindgen/ui \
         --features acacia-boot-linkcheck/bare \
         {{ if lint_host =~ "^(linux|macos)$" { "--features acacia-boot-linkcheck/desktop" } else { "" } }} \

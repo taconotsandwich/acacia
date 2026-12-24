@@ -1,0 +1,35 @@
+[package]
+name = "acacia-behavior-animation"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[features]
+animation2d = ["dep:acacia-animation2d"]
+animation3d = ["dep:acacia-animation3d", "dep:acacia-curve", "dep:acacia-value", "dep:glam"]
+graph-authoring = ["acacia-behavior/graph-authoring"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-behavior = { path = "../acacia-behavior", default-features = false }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+tracing.workspace = true
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"], optional = true }
+acacia-curve = { path = "../acacia-curve", default-features = false, features = ["std"], optional = true }
+acacia-value = { path = "../acacia-value", optional = true }
+glam = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The tests load pose clips and montages through the bytes an import writes.
+acacia-binary = { path = "../acacia-binary" }
+# The tests catalog the assets they load through a TOML catalog.
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+# The sprite clips the tests load name `Sprite` frames.
+acacia-render2d = { path = "../acacia-render2d", default-features = false }
+
+[lints]
+workspace = true

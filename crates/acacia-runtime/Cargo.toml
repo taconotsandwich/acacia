@@ -452,6 +452,7 @@ acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
     "dep:acacia-animation3d-ffi",
+    "acacia-behavior-animation?/animation3d",
 ]
 acacia-cameras = [
     "acacia-core",
@@ -505,6 +506,7 @@ acacia-video = [
 acacia-behavior = [
     "acacia-core",
     "dep:acacia-behavior",
+    "dep:acacia-behavior-animation",
     "dep:acacia-behavior-ffi",
 ]
 acacia-collections = [
@@ -627,6 +629,7 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
     "dep:acacia-animation2d-ffi",
+    "acacia-behavior-animation?/animation2d",
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
@@ -667,6 +670,7 @@ uuid.workspace = true
 xxhash-rust.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
+acacia-behavior-animation = { path = "../acacia-behavior-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }

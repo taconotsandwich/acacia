@@ -1274,6 +1274,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-behavior-animation"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-behavior",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-render2d",
+ "acacia-value",
+ "glam 0.34.2",
+ "tracing",
+]
+
+[[package]]
 name = "acacia-behavior-editor"
 version = "0.1.0"
 dependencies = [
@@ -5211,6 +5230,7 @@ dependencies = [
  "acacia-audio-ffi",
  "acacia-audio-mixer",
  "acacia-behavior",
+ "acacia-behavior-animation",
  "acacia-behavior-ffi",
  "acacia-binary",
  "acacia-cloth",
