@@ -62,7 +62,6 @@ dependencies = [
  "acacia-render3d",
  "acacia-script-rs",
  "acacia-shader",
- "acacia-storage",
  "acacia-terrain",
  "acacia-test",
  "acacia-text",
@@ -4171,7 +4170,6 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-storage",
- "serde_json",
  "tempfile",
  "thiserror 2.0.21",
 ]
@@ -5667,7 +5665,6 @@ dependencies = [
  "acacia-material",
  "acacia-node",
  "acacia-paths",
- "acacia-physics-core",
  "acacia-physics2d",
  "acacia-physics3d",
  "acacia-render",
