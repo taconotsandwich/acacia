@@ -15,7 +15,7 @@ use objc2_foundation::NSNotificationCenter;
 
 /// Route callbacks wake the device watcher without enumerating or activating
 /// the audio session from the notification thread.
-pub(super) struct Notifications {
+pub struct Notifications {
     tokens: Vec<Retained<ProtocolObject<dyn NSObjectProtocol>>>,
     active: Arc<AtomicBool>,
     #[cfg(feature = "test-support")]
@@ -23,7 +23,7 @@ pub(super) struct Notifications {
 }
 
 impl Notifications {
-    pub(super) fn new(thread: Thread) -> Result<Self, String> {
+    pub fn new(thread: Thread) -> Result<Self, String> {
         let mut owner = Self {
             tokens: Vec::with_capacity(3),
             active: Arc::new(AtomicBool::new(true)),
