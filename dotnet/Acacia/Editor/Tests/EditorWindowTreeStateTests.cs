@@ -64,6 +64,40 @@ public sealed class EditorWindowTreeStateTests
     }
 
     [Fact]
+    public void A_shutdown_refused_for_pending_work_still_saves_the_window_state()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "acacia-window-tree-state-" + Guid.NewGuid().ToString("N"));
+        var location = new EditorWindowStateLocation("project", Path.Combine(directory, "window-state.bin"));
+        var paths = new[] { typeof(StateWindow).Assembly.Location };
+        var gate = new TaskCompletionSource();
+        var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location);
+        try
+        {
+            first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
+            Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.Fill));
+            // An awaiting command keeps the session's code loaded.
+            first.Invoke(AwaitGate);
+
+            Assert.Throws<InvalidOperationException>(() => first.Dispose());
+
+            using var second = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location);
+            EditorWindow? restored = second.Windows.OpenWindow(StateWindow.Id);
+            Assert.NotNull(restored);
+            Assert.Equal(Filled, Call(restored, nameof(StateWindow.Describe)));
+        }
+        finally
+        {
+            gate.TrySetResult();
+            first.Tick();
+            first.Dispose();
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+
+        async void AwaitGate() => await gate.Task;
+    }
+
+    [Fact]
     public void A_failed_restore_leaves_the_window_as_it_was()
     {
         EditorWindowEntry entry = Assert.Single(

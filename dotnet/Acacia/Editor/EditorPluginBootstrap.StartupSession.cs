@@ -292,9 +292,15 @@ internal static partial class EditorPluginBootstrap
             var stopped = false;
             Invoke(() => stopped = _host.Context.TryStop());
             if (!stopped)
+            {
+                // The windows stay open, but their state is saved all the
+                // same: a shutdown that is refused does not come back to it.
+                if (_started && capture && _stateStore is not null)
+                    Invoke(() => WriteWindowState(CaptureOpenWindows()));
                 throw new InvalidOperationException(
                     "Editor code still has work pending; retry retirement after it settles"
                 );
+            }
 
             var captured = Array.Empty<EditorWindowState>();
             try
@@ -313,14 +319,7 @@ internal static partial class EditorPluginBootstrap
                             captured = closed
                                 .Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window))
                                 .ToArray();
-                            try
-                            {
-                                _stateStore?.Write(captured);
-                            }
-                            catch (Exception error)
-                            {
-                                EditorReports.Warn($"Acacia editor window state could not be saved: {error.Message}");
-                            }
+                            WriteWindowState(captured);
                         }
 
                         foreach (var viewport in _host.Overlays.OpenViewports)
@@ -624,6 +623,26 @@ internal static partial class EditorPluginBootstrap
             }
 
             return new EditorWindowState(id, declarationId, WindowTypeKey(type), payload);
+        }
+
+        // The state of each open window, in id order, leaving it open.
+        private EditorWindowState[] CaptureOpenWindows() =>
+            _host
+                .Windows.GetOpenWindowContents()
+                .OrderBy(open => open.Key, StringComparer.Ordinal)
+                .Select(open => Capture(open.Key, open.Value.DeclarationId, _host.Windows.OpenWindow(open.Key)!))
+                .ToArray();
+
+        private void WriteWindowState(EditorWindowState[] states)
+        {
+            try
+            {
+                _stateStore?.Write(states);
+            }
+            catch (Exception error)
+            {
+                EditorReports.Warn($"Acacia editor window state could not be saved: {error.Message}");
+            }
         }
 
         private static string WindowTypeKey(Type type) =>
