@@ -3,7 +3,7 @@
 //! the table's sync alone.
 
 use acacia_core::{Aabb3D, AssetId, Entity};
-use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
+use acacia_ecs::{ChangeReader, Component, ComponentTypeId, IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::{GpuBufferId, GpuTextureId};
 use acacia_loader::{AssetEvent, AssetServer, Handle};
 use acacia_mesh::Mesh;
@@ -455,4 +455,61 @@ fn a_still_scene_gives_the_sync_alone_nothing_to_build_again() {
 
     world.swap_events();
     assert_eq!(rebuilds(&mut world), Vec::<Entity>::new());
+}
+
+/// The entities with a `T` added or written since `reader` last looked.
+fn written<T: Component>(world: &World, reader: &mut ChangeReader) -> Vec<Entity> {
+    let read = world.change_read(reader);
+    let entities = world
+        .iter_component_changes_by_id(ComponentTypeId::of::<T>(), read)
+        .map(|change| change.entity)
+        .collect();
+    reader.advance_to(read.through());
+    entities
+}
+
+/// A loaded mesh spanning `-1..1` that names one coarser level, as an
+/// imported mesh does: the level's geometry is a subasset of its own.
+fn with_level_reference() -> Handle<Mesh> {
+    let handle = loading();
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+        positions: vec![[-1.0; 3], [1.0; 3]],
+        bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
+        lods: vec![acacia_mesh::LodLevel {
+            mesh: acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData::default()),
+            screen_threshold: 0.25,
+            source_vertices: Vec::new(),
+        }],
+        ..Default::default()
+    });
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, mesh));
+    handle
+}
+
+#[test]
+fn a_mesh_filter_is_written_only_in_the_frame_that_assigns_it_a_handle() {
+    let mut world = world();
+    spawn(&mut world, Vec3::ZERO, MeshFilter::new(loaded(-1.0, 1.0)));
+    spawn(&mut world, Vec3::X, MeshFilter::new(loading()));
+    let levelled = spawn(&mut world, Vec3::Y, MeshFilter::new(with_level_reference()));
+    let mut reader = ChangeReader::from_start();
+    assert_eq!(
+        written::<MeshFilter>(&world, &mut reader).len(),
+        3,
+        "every filter was added"
+    );
+
+    frame(&mut world);
+    assert_eq!(
+        written::<MeshFilter>(&world, &mut reader),
+        [levelled],
+        "the bridge gives this one its level handle"
+    );
+    assert_eq!(
+        world.get_component::<MeshFilter>(levelled).unwrap().lod_meshes().len(),
+        1
+    );
+
+    frame(&mut world);
+    assert_eq!(written::<MeshFilter>(&world, &mut reader), Vec::<Entity>::new());
 }

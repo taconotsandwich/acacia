@@ -6,7 +6,7 @@ use acacia_mesh::Mesh;
 use glam::{Quat, Vec3};
 
 use crate::camera3d::{Camera3D, ProjectionType};
-use crate::systems::sync_mesh_handle;
+use crate::systems::server_mesh_handle;
 use crate::visibility::{VisibilityBitset3D, bounding_sphere};
 
 fn make_camera() -> Camera3D {
@@ -34,19 +34,36 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
 }
 
 #[test]
-fn sync_mesh_handle_replaces_node_handle_with_server_handle() {
+fn server_mesh_handle_answers_the_server_handle_for_a_node_handle() {
     let server = AssetServer::new();
     let id = AssetId::new();
     let server_handle = server.load::<Mesh>(id);
     assert_eq!(server_handle.state(), AssetState::Failed);
 
-    let mut node_handle = Handle::<Mesh>::new(id);
+    let node_handle = Handle::<Mesh>::new(id);
     assert_eq!(node_handle.state(), AssetState::NotLoaded);
 
-    sync_mesh_handle(&server, &mut node_handle);
+    let node_handle = server_mesh_handle(&server, &node_handle).expect("the server holds a handle for the id");
 
     assert_eq!(node_handle.state(), AssetState::Failed);
     assert!(acacia_loader::engine::handle_error(&node_handle).is_some());
+}
+
+#[test]
+fn server_mesh_handle_leaves_a_loaded_a_nil_and_an_unknown_handle_as_they_are() {
+    let server = AssetServer::new();
+    assert!(server_mesh_handle(&server, &Handle::<Mesh>::new(AssetId::NIL)).is_none());
+    assert!(
+        server_mesh_handle(&server, &Handle::<Mesh>::new(AssetId::new())).is_none(),
+        "the server holds no handle and its catalog no entry"
+    );
+
+    let loaded = make_unit_mesh_handle();
+    let _held = server.load::<Mesh>(loaded.id());
+    assert!(
+        server_mesh_handle(&server, &loaded).is_none(),
+        "a handle that has loaded is kept over the server's"
+    );
 }
 
 #[test]

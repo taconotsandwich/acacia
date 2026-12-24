@@ -1,7 +1,8 @@
 use acacia_core::{AssetState, Entity, Frustum};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, RenderLayers, World, WorldTransform3D};
-use acacia_loader::AssetServer;
+use acacia_ecs::{Active, Mut, RenderLayers, World, WorldTransform3D};
+use acacia_loader::{AssetServer, Handle};
+use acacia_mesh::Mesh;
 use acacia_render::CullingParams;
 
 use crate::camera_selection3d::{ExclusiveCamera3D, select_main_camera_3d};
@@ -15,36 +16,40 @@ use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 /// Node files store stable mesh IDs. When a node is loaded, `MeshFilter` starts
 /// with an unloaded handle containing that ID; this pass replaces it with the
 /// server-owned handle so culling and GPU upload can observe the loaded mesh.
+/// A filter it assigns no handle is only read, so it does not count as
+/// changed.
 pub fn sync_referenced_mesh_assets(
     server: Option<acacia_ecs::Res<'_, AssetServer>>,
-    mut mesh_filters: Query<'_, &mut MeshFilter, Active>,
+    mut mesh_filters: Query<'_, Mut<MeshFilter>, Active>,
 ) {
     let Some(server) = server else {
         return;
     };
 
-    for filter in mesh_filters.iter_mut() {
-        sync_mesh_handle(&server, &mut filter.mesh);
-        for lod_mesh in &mut filter.lod_meshes {
-            sync_mesh_handle(&server, lod_mesh);
+    for mut filter in mesh_filters.iter_mut() {
+        if let Some(handle) = server_mesh_handle(&server, &filter.mesh) {
+            filter.mesh = handle;
+        }
+        // By index: walking the levels mutably would mark the filter changed.
+        for level in 0..filter.lod_meshes.len() {
+            if let Some(handle) = server_mesh_handle(&server, &filter.lod_meshes[level]) {
+                filter.lod_meshes[level] = handle;
+            }
         }
     }
 }
 
-fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<acacia_mesh::Mesh>) {
+/// The server's handle for the mesh `handle` names, when `handle` has not
+/// loaded: the one the server holds, else one it starts loading from its
+/// catalog. `None` leaves `handle` as it is.
+fn server_mesh_handle(server: &AssetServer, handle: &Handle<Mesh>) -> Option<Handle<Mesh>> {
     let id = handle.id();
     if id == acacia_core::AssetId::NIL || handle.state() == AssetState::Loaded {
-        return;
+        return None;
     }
-
-    if let Some(server_handle) = server.get_handle::<acacia_mesh::Mesh>(id) {
-        *handle = server_handle;
-        return;
-    }
-
-    if server.has_catalog_entry(id) {
-        *handle = server.load::<acacia_mesh::Mesh>(id);
-    }
+    server
+        .get_handle::<Mesh>(id)
+        .or_else(|| server.has_catalog_entry(id).then(|| server.load::<Mesh>(id)))
 }
 
 type CullRenderableQuery<'w> = Query<
