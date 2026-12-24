@@ -36,13 +36,24 @@ fn sprite_position(corner: vec2<f32>, pivot: vec2<f32>, row0: vec3<f32>, row1: v
     return vec2<f32>(dot(row0, local), dot(row1, local));
 }
 
-fn snap_sprite_world(world_pos: vec2<f32>, pixel_snap: vec4<f32>) -> vec2<f32> {
+fn sprite_position_snapped(
+    corner: vec2<f32>,
+    pivot: vec2<f32>,
+    row0: vec3<f32>,
+    row1: vec3<f32>,
+    pixel_snap: vec4<f32>,
+) -> vec2<f32> {
     if (pixel_snap.z > 0.0 && pixel_snap.w > 0.0) {
         let origin = pixel_snap.xy;
         let step = pixel_snap.zw;
-        return origin + round((world_pos - origin) / step) * step;
+        let bias = vec2<f32>(0.5 + (1.0 / 64.0));
+        let p00 = sprite_position(vec2<f32>(0.0, 0.0), pivot, row0, row1);
+        let snapped_p00 = origin + floor((p00 - origin) / step + bias) * step;
+        let dx = floor(vec2<f32>(row0.x, row1.x) / step + bias) * step;
+        let dy = floor(vec2<f32>(row0.y, row1.y) / step + bias) * step;
+        return snapped_p00 + dx * corner.x + dy * corner.y;
     }
-    return world_pos;
+    return sprite_position(corner, pivot, row0, row1);
 }
 
 fn sprite_flip_uv(uv_in: vec2<f32>, region_min: vec2<f32>, region_max: vec2<f32>, flags_atlas: u32) -> vec2<f32> {

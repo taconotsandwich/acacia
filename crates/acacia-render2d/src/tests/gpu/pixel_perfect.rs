@@ -1,0 +1,348 @@
+use super::*;
+
+fn block_on_gpu<F: std::future::Future>(gpu: &GpuDevice, future: F) -> F::Output {
+    let waker = std::task::Waker::noop();
+    let mut cx = std::task::Context::from_waker(waker);
+    let mut future = std::pin::pin!(future);
+    loop {
+        match future.as_mut().poll(&mut cx) {
+            std::task::Poll::Ready(output) => return output,
+            std::task::Poll::Pending => {
+                gpu.poll().expect("poll GPU device");
+                std::thread::yield_now();
+            }
+        }
+    }
+}
+
+fn upload_solid_white_sprite(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    width: u32,
+    height: u32,
+    pivot: Vec2,
+    ppu: f32,
+) -> Handle<Sprite> {
+    let texels = vec![255u8; (width * height * 4) as usize];
+    let handle = textures.create(
+        gpu,
+        &TextureDescriptor::new(
+            Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8UnormSrgb,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("render2d.gpu_test.pixel_perfect_atlas"),
+    );
+    textures
+        .write(
+            gpu,
+            handle,
+            &texels,
+            acacia_rhi::BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
+            },
+            Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        )
+        .expect("write solid white atlas");
+    let atlas = loaded(
+        AssetId::new(),
+        TextureAtlas {
+            gpu_texture: Some(handle),
+            width,
+            height,
+            filter_mode: acacia_core::FilterMode::Nearest,
+            alpha_mode: SpriteAlphaEncoding::Straight,
+            ..Default::default()
+        },
+    );
+    loaded(
+        AssetId::new(),
+        Sprite::from_atlas(
+            atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::new(width as f32, height as f32)),
+            pivot,
+            ppu,
+        ),
+    )
+}
+
+#[test]
+fn odd_width_sprite_preserves_seventeen_pixel_width_across_neighbouring_positions() {
+    use crate::camera2d::{Camera2D, PixelSnapMode, ScreenSize};
+    use crate::units::PixelsPerUnit;
+    use acacia_render::target_settings::RenderTargetSettings;
+    use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+
+    for ppu in [16.0_f32, 100.0_f32] {
+        // Test both raw whole-texel positions (0.0) and the exact half-texel tie point
+        // (+8.5 / 65535.0 texels, offsetting unorm16 0.5-pivot quantization).
+        for sub_offset in [0.0_f32, 8.5_f32 / 65535.0_f32] {
+            let mut first_columns = Vec::new();
+            for step_idx in [0, 1, 2] {
+                let mut textures = TextureStore::new();
+                let mut world = sprite_world();
+                world.register_component::<Camera2D>("Camera2D");
+                world.insert_resource(gpu.clone());
+                world.insert_resource(ScreenSize::new(64, 16));
+                world.insert_resource(PixelsPerUnit(ppu));
+                world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+                world.insert_resource(RenderTargetSettings::default());
+                let resources =
+                    SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8UnormSrgb, &mut textures)
+                        .expect("build sprite render resources");
+                world.insert_resource(resources);
+
+                let target_handle = textures.create(
+                    &gpu,
+                    &TextureDescriptor::new(
+                        Extent3d {
+                            width: 64,
+                            height: 16,
+                            depth_or_array_layers: 1,
+                        },
+                        TextureDimension::D2,
+                        TextureFormat::Rgba8UnormSrgb,
+                        TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+                    )
+                    .with_label("render2d.gpu_test.snap_odd_width_target"),
+                );
+                world.insert_resource(FrameTarget::imported(
+                    FrameTargetKind::Swapchain,
+                    target_handle,
+                    64,
+                    16,
+                    TextureFormat::Rgba8UnormSrgb,
+                ));
+
+                let cam = world.spawn();
+                world.add_component(cam, Camera2D::default().with_pixel_snap_mode(PixelSnapMode::Vertex));
+                world.add_component(cam, WorldTransform2D::default());
+
+                let sprite = upload_solid_white_sprite(&gpu, &mut textures, 17, 8, Vec2::splat(0.5), ppu);
+                let sprite_x = (step_idx as f32 + sub_offset) / ppu;
+                spawn_sprite(&mut world, sprite, Vec2::new(sprite_x, 0.0));
+
+                crate::view_uniform::prepare_sprite_view_uniform_system(&mut world);
+                crate::frame_prep::prepare_sprite_frame_system(&mut world);
+
+                let mut graph = RhiRenderGraph::new(64, 16);
+                graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target_handle);
+                acacia_render::engine::run_feature_passes(&crate::AcaciaSpritesFeature::default(), &mut graph, &world);
+                graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+
+                let mut pool = TexturePool::new();
+                let mut buffer_pool = BufferPool::new();
+                let mut buffers = BufferStore::new();
+                let pipeline_cache = PipelineCache::new();
+                let bind_groups = BindGroupStore::new();
+                let samplers = SamplerCache::new();
+                graph
+                    .execute_with_world(
+                        &gpu,
+                        &mut pool,
+                        &mut buffer_pool,
+                        &mut textures,
+                        &mut buffers,
+                        &pipeline_cache,
+                        &bind_groups,
+                        &samplers,
+                        &world,
+                    )
+                    .expect("execute odd-width sprite snap pass");
+
+                let pixels = block_on_gpu(
+                    &gpu,
+                    acacia_gpu::read_texture_rgba8(&gpu, textures.texture(target_handle).expect("target"), 64, 16),
+                );
+                let lit_xs: Vec<u32> = (0..64).filter(|&x| pixels[((8 * 64 + x) * 4) as usize] > 200).collect();
+                assert_eq!(
+                    lit_xs.len(),
+                    17,
+                    "ppu={ppu}, offset={sub_offset}, step={step_idx}: 17 px sprite must stay 17 px wide, got {}",
+                    lit_xs.len()
+                );
+                let first = lit_xs[0];
+                let last = *lit_xs.last().expect("non-empty lit columns");
+                assert_eq!(
+                    last - first + 1,
+                    17,
+                    "ppu={ppu}, offset={sub_offset}, step={step_idx}: lit columns must be contiguous: {lit_xs:?}"
+                );
+                first_columns.push(first);
+            }
+            assert_eq!(
+                first_columns,
+                vec![first_columns[0], first_columns[0] + 1, first_columns[0] + 2],
+                "ppu={ppu}, offset={sub_offset}: 17 px sprite must advance by 1 pixel per whole-texel step"
+            );
+        }
+    }
+}
+
+#[test]
+fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbox_bars() {
+    use crate::camera2d::{Camera2D, PixelFramingMode, PixelScalingMode, ScreenSize};
+    use crate::units::PixelsPerUnit;
+    use acacia_app::App;
+    use acacia_render::target_settings::RenderTargetSettings;
+    use acacia_render::{AcaciaRenderer, FrameTarget};
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+
+    let render_at_offset = |sub_texel_x: f32| -> Vec<u8> {
+        let mut app = App::new();
+        app.world.insert_resource(gpu.clone());
+        app.world.insert_resource(TextureStore::new());
+        app.world.insert_resource(BufferStore::new());
+        app.world.insert_resource(TexturePool::new());
+        app.world.insert_resource(BufferPool::new());
+        app.world.insert_resource(PipelineCache::new());
+        app.world.insert_resource(BindGroupStore::new());
+        app.world.insert_resource(SamplerCache::new());
+        app.world.insert_resource(RhiRenderGraph::new(64, 48));
+        app.world.insert_resource(AcaciaRenderer::new());
+        app.world.insert_resource(RenderTargetSettings::default());
+        app.world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+        app.world.insert_resource(ScreenSize::new(64, 48));
+        app.world.insert_resource(PixelsPerUnit(1.0));
+
+        app.add_plugin(crate::SpritePlugin)
+            .add_plugin(crate::RenderPlugin2D)
+            .add_plugin(crate::Camera2DJobsPlugin);
+        let _ = acacia_render::config::assemble_default_renderers(&mut app.world);
+
+        let target_handle = {
+            let textures = app.world.resource_mut::<TextureStore>();
+            textures.create(
+                &gpu,
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 64,
+                        height: 48,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Rgba8UnormSrgb,
+                    TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+                )
+                .with_label("render2d.gpu_test.pure2d_virtual_target"),
+            )
+        };
+        app.world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            target_handle,
+            64,
+            48,
+            TextureFormat::Rgba8UnormSrgb,
+        ));
+
+        // 16x8 reference resolution inside 64x48 letterboxes to 4x scale (64x32 at y=8..40),
+        // leaving 8 px red bars at top (y=0..8) and bottom (y=40..48).
+        let cam = app.world.spawn();
+        app.world.add_component(
+            cam,
+            Camera2D::default()
+                .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+                .with_reference_resolution(glam::UVec2::new(16, 8))
+                .with_framing_mode(PixelFramingMode::Letterbox)
+                .with_background_color([1.0, 0.0, 0.0, 1.0]),
+        );
+        app.world.add_component(cam, WorldTransform2D::default());
+
+        let (backdrop_sprite, single_texel_sprite) = {
+            let textures = app.world.resource_mut::<TextureStore>();
+            let bg = upload_solid_white_sprite(&gpu, textures, 16, 8, Vec2::splat(0.5), 1.0);
+            let dot = upload_solid_white_sprite(&gpu, textures, 1, 1, Vec2::ZERO, 1.0);
+            (bg, dot)
+        };
+
+        let bg_entity = app.world.spawn();
+        app.world.add_component(
+            bg_entity,
+            SpriteRenderer::new(backdrop_sprite)
+                .with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
+                .with_order(-1),
+        );
+        app.world.add_component(bg_entity, WorldTransform2D::default());
+
+        // A 1x1 virtual-texel white dot with bottom-left pivot (0, 0) at (sub_texel_x, 0.0)
+        // covers virtual pixel center (0.5, 0.5) for both sub_texel_x = 0.0 and 0.3, while
+        // missing adjacent virtual pixel centers (-0.5 and 1.5).
+        let dot_entity = app.world.spawn();
+        app.world
+            .add_component(dot_entity, SpriteRenderer::new(single_texel_sprite));
+        app.world.add_component(
+            dot_entity,
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(Vec2::new(sub_texel_x, 0.0))
+                .to_world(),
+        );
+
+        app.run_frame(acacia_app::FrameExecution::UpdateOnly);
+        app.run_frame(acacia_app::FrameExecution::RenderOnly);
+        acacia_render::render_pipeline_system(&mut app.world);
+
+        let textures = app.world.resource::<TextureStore>();
+        block_on_gpu(
+            &gpu,
+            acacia_gpu::read_texture_rgba8(&gpu, textures.texture(target_handle).expect("target"), 64, 48),
+        )
+    };
+
+    let aligned = render_at_offset(0.0);
+    let sub_texel = render_at_offset(0.3);
+    let pixel = |buf: &[u8], x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * 64 + x) * 4) as usize;
+        [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
+    };
+
+    // Top and bottom letterbox bars (y=0..8 and y=40..48) must hold the camera's red clear color.
+    assert_eq!(
+        pixel(&aligned, 32, 3),
+        [255, 0, 0, 255],
+        "top letterbox bar clear color"
+    );
+    assert_eq!(
+        pixel(&aligned, 32, 44),
+        [255, 0, 0, 255],
+        "bottom letterbox bar clear color"
+    );
+    // Active 64x32 viewport away from the white texel holds the blue backdrop.
+    assert_eq!(pixel(&aligned, 4, 12), [0, 0, 255, 255], "active canvas blue backdrop");
+
+    // Virtual texel (8, 3) (world [0, 1] x [0, 1]) upscales 4x into screen x=32..36, y=20..24:
+    // its >50% linear-light FWHM footprint (sRGB(0.5) = 188) spans 4 screen pixels on each axis.
+    let drawn_w = (0..64).filter(|&x| pixel(&aligned, x, 22)[0] > 188).count();
+    let drawn_h = (8..40).filter(|&y| pixel(&aligned, 34, y)[0] > 188).count();
+    assert_eq!(drawn_w, 4, "1 virtual texel at 4x scale must span 4 screen columns");
+    assert_eq!(drawn_h, 4, "1 virtual texel at 4x scale must span 4 screen rows");
+
+    // Sub-virtual-texel shift (+0.3 virtual texels) does not cross any 16x8 virtual pixel center,
+    // so rendering through a 16x8 intermediate target produces the exact same 64x48 output;
+    // drawing straight to 64x48 at 4x zoom shifts the white dot by 1 screen pixel instead.
+    let aligned_row: Vec<u8> = (28..40).map(|x| pixel(&aligned, x, 22)[0]).collect();
+    let sub_texel_row: Vec<u8> = (28..40).map(|x| pixel(&sub_texel, x, 22)[0]).collect();
+    assert_eq!(
+        aligned_row, sub_texel_row,
+        "PixelPerfectViewport without post chain must rasterize into its 16x8 virtual target"
+    );
+}

@@ -210,10 +210,10 @@ pub struct ScalingModeKey;
 impl DescriptorFieldGroup for ScalingModeKey {
     type Value = u8;
 
-    fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         vec![desc::field_descriptor!(
             field.to_string(),
-            display.to_string(),
+            _display.to_string(),
             PixelScalingMode::descriptor_field_type(),
         )]
     }
@@ -237,13 +237,13 @@ pub struct ReferenceResolutionKeys;
 impl DescriptorFieldGroup for ReferenceResolutionKeys {
     type Value = [u32; 2];
 
-    fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         ["Width", "Height"]
             .into_iter()
             .map(|axis| {
                 desc::field_descriptor!(
                     format!("{field}{axis}"),
-                    format!("{display} {axis}"),
+                    format!("{_display} {axis}"),
                     desc::FieldType::U32,
                 )
             })
@@ -277,10 +277,10 @@ pub struct FramingModeKey;
 impl DescriptorFieldGroup for FramingModeKey {
     type Value = u8;
 
-    fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         vec![desc::field_descriptor!(
             field.to_string(),
-            display.to_string(),
+            _display.to_string(),
             PixelFramingMode::descriptor_field_type(),
         )]
     }
@@ -304,10 +304,10 @@ pub struct PixelSnapModeKey;
 impl DescriptorFieldGroup for PixelSnapModeKey {
     type Value = u8;
 
-    fn group_fields(field: &str, display: &str) -> Vec<desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         vec![desc::field_descriptor!(
             field.to_string(),
-            display.to_string(),
+            _display.to_string(),
             PixelSnapMode::descriptor_field_type(),
         )]
     }

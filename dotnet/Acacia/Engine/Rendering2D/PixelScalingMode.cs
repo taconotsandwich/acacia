@@ -10,7 +10,9 @@ public enum PixelScalingMode : byte
 
     /// <summary>
     /// Renders into an explicit virtual render target derived from
-    /// <see cref="Camera2D.ReferenceResolution"/> and <see cref="Camera2D.FramingMode"/>.
+    /// <see cref="Camera2D.ReferenceResolution"/> and <see cref="Camera2D.FramingMode"/>, then
+    /// composites into the output viewport with a linear upscale filter (letterbox or pillarbox
+    /// bars take the camera background color).
     /// </summary>
     PixelPerfectViewport = 1,
 

@@ -15,7 +15,8 @@ public enum PixelSnapMode : byte
 
     /// <summary>
     /// Snaps both the camera projection origin and rendered sprite quad vertices to integer
-    /// multiples of the camera texel step.
+    /// multiples of the camera texel step (affects sprites only; tilemaps, 2D terrain, lines,
+    /// particles, and text are not vertex-snapped).
     /// </summary>
     Vertex = 2,
 }

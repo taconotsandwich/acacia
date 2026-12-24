@@ -1,7 +1,7 @@
 use acacia_core::{AssetId, Color, Entity};
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value, overlay_update_value};
 
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PendingCamera2D {
     pub zoom: f32,
     pub background_color_r: f32,

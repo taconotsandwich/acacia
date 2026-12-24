@@ -21,7 +21,8 @@ pub enum PixelScalingMode {
     Free,
     /// Renders into an explicit virtual render target derived from
     /// [`Camera2D::reference_resolution`] and [`Camera2D::framing_mode`], then composites into the
-    /// output viewport.
+    /// output viewport with a linear upscale filter (letterbox or pillarbox bars take the camera's
+    /// background colour).
     PixelPerfectViewport,
     /// Renders at output resolution with an integer pixel zoom multiplier derived from
     /// [`Camera2D::reference_resolution`] and [`Camera2D::framing_mode`].
@@ -56,7 +57,8 @@ pub enum PixelSnapMode {
     /// Snaps the camera's projection origin to integer multiples of the camera's texel step.
     Transform,
     /// Snaps both the camera's projection origin and rendered sprite quad vertices to integer
-    /// multiples of the camera's texel step.
+    /// multiples of the camera's texel step (affects sprites only; tilemaps, 2D terrain, lines,
+    /// particles and text are not vertex-snapped).
     Vertex,
 }
 
@@ -238,8 +240,9 @@ pub(crate) fn resolve_camera_2d_projection(
     let step = 1.0 / (ppu_val * zoom);
     let snap_mode = cam2d.pixel_snap_mode();
     let (center, vertex_pixel_snap) = if snap_mode != PixelSnapMode::None && cam_position.is_finite() && step > 0.0 {
-        let min_x = ((cam_position.x - half_w) / step).round() * step;
-        let min_y = ((cam_position.y - half_h) / step).round() * step;
+        let snap_axis = |coord: f32| ((coord / step) + 0.5 + (1.0 / 64.0)).floor() * step;
+        let min_x = snap_axis(cam_position.x - half_w);
+        let min_y = snap_axis(cam_position.y - half_h);
         let snapped = Vec2::new(min_x + half_w, min_y + half_h);
         let snap_uniform = if snap_mode == PixelSnapMode::Vertex {
             [min_x, min_y, step, step]

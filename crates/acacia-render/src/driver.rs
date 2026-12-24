@@ -399,7 +399,15 @@ impl RenderFrame<'_> {
         self.graph.clear();
         let viewport = resolve_output_viewport_pixels(&output, output_width, output_height);
         let settings = output_target_settings(self.target_settings, output.capture);
-        configure_graph_extents_for_output(self.graph, viewport, &settings, output.render_extent, output.capture);
+        let max_dimension = output_device_max_dimension(world);
+        configure_graph_extents_for_output(
+            self.graph,
+            viewport,
+            &settings,
+            output.render_extent,
+            output.capture,
+            max_dimension,
+        );
         self.graph.set_sample_count(self.target_settings.sample_count());
         // The camera clears its own view, but a viewport that leaves part of
         // the target to other cameras keeps the target's pixels, while the
@@ -719,12 +727,31 @@ pub fn output_render_extent(world: &mut World, output: &RenderOutputDescriptor) 
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
         .unwrap_or_default();
+    let max_dimension = output_device_max_dimension(world);
     Some(resolve_render_extent(
         viewport,
         &output_target_settings(&settings, output.capture),
         output.render_extent,
         output.capture,
+        max_dimension,
     ))
+}
+
+fn output_device_max_dimension(world: &World) -> u32 {
+    world
+        .get_resource::<GpuDevice>()
+        .map_or(u32::MAX, |gpu| gpu.limits().max_texture_dimension_2d)
+}
+
+fn clamp_render_extent(width: u32, height: u32, max_dimension: u32) -> (u32, u32) {
+    let (width, height) = (width.max(1), height.max(1));
+    let max_dimension = max_dimension.max(1);
+    if width <= max_dimension && height <= max_dimension {
+        return (width, height);
+    }
+    let scale = (max_dimension as f64) / (width.max(height) as f64);
+    let side = |length: u32| ((length as f64 * scale).round() as u32).clamp(1, max_dimension);
+    (side(width), side(height))
 }
 
 fn resolve_output_viewport_pixels(
@@ -751,11 +778,14 @@ fn resolve_render_extent(
     target_settings: &RenderTargetSettings,
     render_extent: Option<(u32, u32)>,
     capture: bool,
+    max_dimension: u32,
 ) -> (u32, u32) {
-    if !capture && let Some((width, height)) = render_extent {
-        return (width.max(1), height.max(1));
-    }
-    target_settings.scaled_extent(viewport.width, viewport.height)
+    let (width, height) = if !capture && let Some((width, height)) = render_extent {
+        (width, height)
+    } else {
+        target_settings.scaled_extent(viewport.width, viewport.height)
+    };
+    clamp_render_extent(width, height, max_dimension)
 }
 
 pub(crate) fn configure_graph_extents(
@@ -763,7 +793,7 @@ pub(crate) fn configure_graph_extents(
     viewport: crate::camera::CameraViewportPixels,
     target_settings: &RenderTargetSettings,
 ) {
-    configure_graph_extents_for_output(graph, viewport, target_settings, None, false);
+    configure_graph_extents_for_output(graph, viewport, target_settings, None, false, u32::MAX);
 }
 
 fn configure_graph_extents_for_output(
@@ -772,9 +802,11 @@ fn configure_graph_extents_for_output(
     target_settings: &RenderTargetSettings,
     render_extent: Option<(u32, u32)>,
     capture: bool,
+    max_dimension: u32,
 ) {
     graph.set_native_output_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-    let (render_width, render_height) = resolve_render_extent(viewport, target_settings, render_extent, capture);
+    let (render_width, render_height) =
+        resolve_render_extent(viewport, target_settings, render_extent, capture, max_dimension);
     graph.set_viewport_rect(viewport.x, viewport.y, render_width, render_height);
 }
 

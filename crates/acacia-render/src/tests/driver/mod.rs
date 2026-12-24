@@ -689,6 +689,71 @@ fn explicit_render_extent_and_clears_target_configure_letterboxed_output_graph()
     assert_eq!(frame.graph.color_load(PassId(1), output), LoadOp::Clear(clear));
 }
 
+#[test]
+fn render_extent_above_device_limit_clamps_proportionally_without_panicking() {
+    use crate::frame_target::{FrameTargetDescriptor, FrameTargetKind};
+
+    struct ComputeScratchFeature;
+
+    impl crate::feature::AcaciaRenderFeature for ComputeScratchFeature {
+        fn id(&self) -> &'static str {
+            "compute_scratch"
+        }
+
+        fn name(&self) -> &str {
+            "compute scratch"
+        }
+
+        fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+            let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+                graph.add_compute_pass("compute_scratch", |builder| {
+                    builder.write_color("scratch", acacia_rhi::TextureFormat::Rgba8Unorm);
+                    builder.set_side_effect();
+                    builder.set_compute_execute(|_, _| {});
+                });
+            });
+        }
+    }
+
+    impl crate::engine::NativeRenderFeature for ComputeScratchFeature {}
+
+    let crate::timestamp_test_support::Fixture { gpu, raw: _raw } =
+        crate::timestamp_test_support::Fixture::with_resources();
+    let limit = gpu.limits().max_texture_dimension_2d;
+    let mut textures = TextureStore::new();
+    let target = FrameTargetDescriptor::new(
+        FrameTargetKind::Swapchain,
+        "oversized_reference_test",
+        64,
+        64,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+    )
+    .create(&gpu, &mut textures);
+
+    let mut world = World::new();
+    world.insert_resource(gpu);
+    world.insert_resource(textures);
+    world.insert_resource(BufferStore::new());
+    world.insert_resource(TexturePool::new());
+    world.insert_resource(BufferPool::new());
+    world.insert_resource(PipelineCache::new());
+    world.insert_resource(BindGroupStore::new());
+    world.insert_resource(SamplerCache::new());
+    let mut pipeline = AcaciaRenderer::new();
+    pipeline.add_feature(Box::new(ComputeScratchFeature));
+    world.insert_resource(pipeline);
+    world.insert_resource(target.clone());
+
+    let oversized = RenderOutputDescriptor::default().with_render_extent(Some((limit.saturating_mul(2), limit)));
+    assert_eq!(output_render_extent(&mut world, &oversized), Some((limit, limit / 2)));
+
+    let mut graph = RhiRenderGraph::new(64, 64);
+    let settings = RenderTargetSettings::default();
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
+    assert!(frame.render_output(&mut world, oversized));
+    assert_eq!(frame.graph.viewport_rect(), (0, 0, limit, limit / 2));
+}
+
 #[derive(Default)]
 struct GuardedPrepareCount(usize);
 

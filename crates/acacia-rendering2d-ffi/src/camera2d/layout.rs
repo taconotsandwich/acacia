@@ -44,6 +44,12 @@ pub(super) fn check_camera_2d_ffi(camera: FfiCamera2D) -> Result<ValidatedCamera
     })
 }
 
+impl Default for PendingCamera2D {
+    fn default() -> Self {
+        pending_from_ffi(camera_to_ffi(&Camera2D::default()))
+    }
+}
+
 pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
     PendingCamera2D {
         zoom: f.zoom,

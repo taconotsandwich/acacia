@@ -97,6 +97,7 @@ fn light_viewport(
         ],
         cam_uniform: [cam_pos.x, cam_pos.y, half_w, half_h],
         viewport: proj.active_viewport,
+        viewport_pixels: Some(proj.active_pixels),
     }
 }
 

@@ -41,8 +41,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
   GPU resources when a `GpuDevice` exists, adds the light pass to
   `AcaciaRenderer` and `CameraSourceKind::Camera2D`, and registers a
   baseline hook on `CameraRenderers` to reconcile its target at assembly.
-- `LightViewport2D`: the camera's world rectangle and viewport, used to
-  cull point lights and to rebuild world positions in the shader.
+- `LightViewport2D`: the camera's world rectangle, normalized viewport
+  and exact active pixel rectangle, used to cull point lights and to
+  rebuild world positions in the shader.
 - `GpuLight2D`: the 64-byte light record; the point light's falloff and
   shadow slot ride in `spot_angles`.
 - `AcaciaLightRenderFeature2D` (`acacia::light2d`): reads `sprite_color`,

@@ -201,6 +201,40 @@ fn pixel_snap_modes_quantize_camera_origin_across_even_and_odd_resolutions() {
     assert!(approx_eq(proj.vertex_pixel_snap[1], rect.min().y));
     assert!(approx_eq(proj.vertex_pixel_snap[2], 0.01));
     assert!(approx_eq(proj.vertex_pixel_snap[3], 0.01));
+
+    // Odd reference width (321): stepping camera position by 1 texel across min_x = 0
+    // (cam_x = 159..=162 texels) must advance min_x by 1 texel every step without a 2-texel jump.
+    for ppu_step in [16.0_f32, 100.0_f32] {
+        let step = 1.0 / ppu_step;
+        let mins: Vec<i32> = [159, 160, 161, 162]
+            .into_iter()
+            .map(|k| {
+                let r = viewport_rect(&cam, Vec2::new(k as f32 * step, 0.0), &screen, &PixelsPerUnit(ppu_step));
+                (r.min().x / step).round() as i32
+            })
+            .collect();
+        assert_eq!(
+            mins,
+            vec![-1, 0, 1, 2],
+            "ppu={ppu_step}: odd-width camera min_x across zero"
+        );
+    }
+}
+
+#[test]
+fn zero_reference_resolution_clamps_to_at_least_one_and_round_trips_node_serde() {
+    use acacia_node::NodeComponent;
+
+    let built = Camera2D::default().with_reference_resolution(UVec2::new(0, 180));
+    assert_eq!(built.reference_resolution(), UVec2::new(1, 180));
+
+    let mut mutated = Camera2D::default();
+    mutated.set_reference_resolution(UVec2::ZERO);
+    assert_eq!(mutated.reference_resolution(), UVec2::ONE);
+
+    let encoded = mutated.encode_component();
+    let decoded = Camera2D::decode_component(&encoded).expect("decode clamped Camera2D");
+    assert_eq!(decoded.reference_resolution(), UVec2::ONE);
 }
 
 #[path = "viewport.rs"]

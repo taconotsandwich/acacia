@@ -54,8 +54,6 @@ pub(crate) fn camera2d_render_output(
         CameraClearMode::Sky => CameraClearMode::SolidColor,
         mode => mode,
     };
-    // The first camera on a target clears all of it, so pixels no camera
-    // covers hold its background rather than the previous frame.
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
@@ -64,6 +62,8 @@ pub(crate) fn camera2d_render_output(
     let proj = resolve_camera_2d_projection(&camera.camera, camera.transform.position(), &target_size, &ppu);
     let letterboxed = proj.active_pixels != proj.base_pixels;
     let custom_framing = proj.render_extent.is_some() || letterboxed;
+    // The first camera on a target clears all of it, so pixels no camera
+    // covers hold its background rather than the previous frame.
     let viewport = if !custom_framing && clears_color && first_on_target {
         CameraViewport::FULL
     } else {

@@ -312,6 +312,9 @@ pub struct LightViewport2D {
     pub cam_uniform: [f32; 4],
     /// The part of its target the camera's viewport covers.
     pub viewport: acacia_render::CameraViewport,
+    /// Exact pixel rectangle of the camera's active viewport when integer
+    /// letterboxing or framing resolves pixel bounds directly.
+    pub viewport_pixels: Option<acacia_render::CameraViewportPixels>,
 }
 
 impl LightViewport2D {
@@ -323,7 +326,18 @@ impl LightViewport2D {
     /// let world_y = cam_uniform.y + (1.0 - uv.y * 2.0) * cam_uniform.w;
     /// ```
     pub fn uniform_over(&self, target_width: u32, target_height: u32, rect: (u32, u32, u32, u32)) -> [f32; 4] {
-        let camera = acacia_render::engine::viewport_pixel_rect(self.viewport, target_width, target_height);
+        let target_width = target_width.max(1);
+        let target_height = target_height.max(1);
+        let camera = match self.viewport_pixels {
+            Some(px) => {
+                let x = px.x.min(target_width - 1);
+                let y = px.y.min(target_height - 1);
+                let width = px.width.max(1).min(target_width - x);
+                let height = px.height.max(1).min(target_height - y);
+                acacia_render::CameraViewportPixels { x, y, width, height }
+            }
+            None => acacia_render::engine::viewport_pixel_rect(self.viewport, target_width, target_height),
+        };
         let [x, y, half_width, half_height] = self.cam_uniform;
         let (width, height) = (camera.width.max(1) as f32, camera.height.max(1) as f32);
         let (rect_x, rect_y, rect_width, rect_height) = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);

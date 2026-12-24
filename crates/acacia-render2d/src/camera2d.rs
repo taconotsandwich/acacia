@@ -276,12 +276,14 @@ impl Camera2D {
     }
 
     pub fn set_reference_resolution(&mut self, resolution: UVec2) {
-        self.reference_resolution = [resolution.x, resolution.y];
+        self.reference_resolution = [resolution.x.max(1), resolution.y.max(1)];
     }
 
     #[must_use]
     pub const fn with_reference_resolution(mut self, resolution: UVec2) -> Self {
-        self.reference_resolution = [resolution.x, resolution.y];
+        let width = if resolution.x == 0 { 1 } else { resolution.x };
+        let height = if resolution.y == 0 { 1 } else { resolution.y };
+        self.reference_resolution = [width, height];
         self
     }
 
