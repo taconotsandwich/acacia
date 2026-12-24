@@ -88,15 +88,14 @@ pub(crate) fn status(result: Result<(), ZoneError>) -> StatusCode {
 }
 fn run(call: impl FnOnce(&World, &mut ZoneHost) -> Result<(), ZoneError>) -> StatusCode {
     let result = write_world(|world| {
-        let Some(mut host) = world.remove_resource::<ZoneHost>() else {
-            return Err(error(
-                ZoneErrorCode::UnavailableContent,
-                "install zones before using the zone bridge",
-            ));
-        };
-        let result = call(world, &mut host);
-        world.insert_resource(host);
-        result
+        world
+            .resource_scope::<ZoneHost, _>(|world, host| call(world, host))
+            .unwrap_or_else(|| {
+                Err(error(
+                    ZoneErrorCode::UnavailableContent,
+                    "install zones before using the zone bridge",
+                ))
+            })
     })
     .unwrap_or_else(|| {
         Err(error(
@@ -373,16 +372,14 @@ pub extern "C" fn acacia_zone_type_release(binding: u64) -> StatusCode {
 }
 
 pub(crate) fn commit_script_schemas(world: &mut World) -> Result<(), ZoneError> {
-    let Some(mut host) = world.remove_resource::<ZoneHost>() else {
+    let Some(host) = world.get_resource_mut::<ZoneHost>() else {
         return Ok(());
     };
-    let result = match host.script_batch.take().and_then(|id| host.handles.remove(&id)) {
+    match host.script_batch.take().and_then(|id| host.handles.remove(&id)) {
         Some(HandleData::Registration(batch)) => batch.commit(),
         None => Ok(()),
         _ => Err(stale()),
-    };
-    world.insert_resource(host);
-    result
+    }
 }
 
 pub(crate) fn abort_script_schemas(world: &mut World) {

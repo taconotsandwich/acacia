@@ -244,6 +244,31 @@ fn zone_schema_ffi_registry_reads_loaded_profiles_and_reloads() {
 }
 
 #[test]
+fn a_zone_call_that_panics_keeps_the_handles_already_given_out() {
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_zone_install(), StatusCode::Ok);
+        let owner = b"ffi-zone-panic-tests";
+        let mut batch = 0u64;
+        assert_eq!(
+            // SAFETY: `owner` is valid for `owner.len()` bytes and `batch` is writable.
+            unsafe {
+                acacia_zone_registry_begin_registration(owner.as_ptr(), owner.len() as u32, Out::from(&mut batch))
+            },
+            StatusCode::Ok
+        );
+
+        assert_eq!(
+            acacia_ffi_abi::guard(|| run(|_, _| panic!("a zone call panics"))),
+            StatusCode::InternalError
+        );
+
+        assert_eq!(acacia_zone_registry_commit_registration(batch), StatusCode::Ok);
+    })
+    .unwrap();
+}
+
+#[test]
 fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
     let registry = acacia_zone::engine::runtime_zone_registry();
     let schema = custom_schema("ffi.zone.Concurrent");
