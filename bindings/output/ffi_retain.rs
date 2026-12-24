@@ -3274,25 +3274,25 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_fixed_arena_slot_lookup();
         fn acacia_script_fixed_fields_publish();
         fn acacia_script_get_enabled();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_application_signal();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_destroy();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_fixed_update();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_install();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_late_update();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_set_delta_time();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_set_fixed_delta_time();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_set_unscaled_delta_time();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_uninstall();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
         fn acacia_script_harness_update();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
@@ -7534,25 +7534,25 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_fixed_arena_slot_lookup as *const () as usize);
     black_box(acacia_script_fixed_fields_publish as *const () as usize);
     black_box(acacia_script_get_enabled as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_application_signal as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_destroy as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_fixed_update as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_install as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_late_update as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_set_delta_time as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_set_fixed_delta_time as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_set_unscaled_delta_time as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_uninstall as *const () as usize);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "test-fixtures"))]
     black_box(acacia_script_harness_update as *const () as usize);
     black_box(acacia_script_overlay_begin as *const () as usize);
     black_box(acacia_script_overlay_end as *const () as usize);

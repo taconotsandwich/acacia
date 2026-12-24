@@ -183,6 +183,11 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
     if function.name.starts_with("acacia_terrain3d_editor_") {
         return FfiRetentionFeatures::Feature("internal-terrain-authoring".to_string());
     }
+    // The script harness drives C# script tests; only a build for those tests
+    // links it, so a player carries none of its exports.
+    if function.name.starts_with("acacia_script_harness_") {
+        return FfiRetentionFeatures::Feature("test-fixtures".to_string());
+    }
     if function.name.starts_with("acacia_audio_source2d") || function.name.starts_with("acacia_audio_listener2d") {
         return FfiRetentionFeatures::All(vec!["acacia-audio".to_string(), "dimension-2d".to_string()]);
     }
