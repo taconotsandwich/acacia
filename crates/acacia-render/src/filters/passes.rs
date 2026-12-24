@@ -46,6 +46,7 @@ pub fn record_separable_blur(
         mask_view,
         &spec.region,
         bytemuck::bytes_of(&payload),
+        None,
     )
 }
 
@@ -62,6 +63,34 @@ pub fn record_color_matrix(
     mask: Option<FilterMask<'_>>,
     spec: &ColorMatrixSpec,
 ) -> Result<(), FilterGpuError> {
+    record_color_matrix_with_blend(
+        ctx,
+        gpu,
+        filters,
+        uniform,
+        target_format,
+        sample_count,
+        source,
+        mask,
+        spec,
+        None,
+    )
+}
+
+/// Records one color-matrix pass with an optional target blend state.
+#[allow(clippy::too_many_arguments)]
+pub fn record_color_matrix_with_blend(
+    ctx: &mut RenderPassContext<'_>,
+    gpu: &GpuDevice,
+    filters: &FilterGpu,
+    uniform: &FilterUniformSlot,
+    target_format: TextureFormat,
+    sample_count: u32,
+    source: &TextureView,
+    mask: Option<FilterMask<'_>>,
+    spec: &ColorMatrixSpec,
+    blend: Option<acacia_rhi::BlendState>,
+) -> Result<(), FilterGpuError> {
     let (mask_view, mask_uv, mask_mode) = resolve_mask(filters, mask);
     let payload = spec.to_uniform(mask_uv, mask_mode);
     record_two_tex_filter(
@@ -76,6 +105,7 @@ pub fn record_color_matrix(
         mask_view,
         &spec.region,
         bytemuck::bytes_of(&payload),
+        blend,
     )
 }
 
@@ -176,6 +206,21 @@ pub fn add_color_matrix_pass(
     spec: ColorMatrixSpec,
     uniform: FilterUniformSlot,
 ) {
+    add_color_matrix_pass_with_blend(graph, pass_name, source_name, target, mask, spec, uniform, None);
+}
+
+/// Adds a [`RhiRenderGraph`] pass running [`record_color_matrix_with_blend`].
+#[allow(clippy::too_many_arguments)]
+pub fn add_color_matrix_pass_with_blend(
+    graph: &mut RhiRenderGraph,
+    pass_name: &str,
+    source_name: &str,
+    target: FilterTarget,
+    mask: Option<FilterMaskResource>,
+    spec: ColorMatrixSpec,
+    uniform: FilterUniformSlot,
+    blend: Option<acacia_rhi::BlendState>,
+) {
     add_two_tex_filter_pass(
         graph,
         pass_name,
@@ -184,7 +229,7 @@ pub fn add_color_matrix_pass(
         mask,
         uniform,
         move |ctx, gpu, filters, slot, format, source, mask| {
-            record_color_matrix(ctx, gpu, filters, slot, format, 1, source, mask, &spec)
+            record_color_matrix_with_blend(ctx, gpu, filters, slot, format, 1, source, mask, &spec, blend)
         },
     );
 }
@@ -316,11 +361,12 @@ fn record_two_tex_filter(
     mask: &TextureView,
     region: &FilterRegion,
     bytes: &[u8],
+    blend: Option<acacia_rhi::BlendState>,
 ) -> Result<(), FilterGpuError> {
     if is_empty_scissor(region) {
         return Ok(());
     }
-    let pipeline = filters.pipeline(gpu, kind, target_format, sample_count)?;
+    let pipeline = filters.pipeline_with_blend(gpu, kind, target_format, sample_count, blend)?;
     let uniform_buffer = upload_slot(ctx, gpu, uniform, bytes)?;
     let bind_group = gpu
         .create_bind_group(&BindGroupDescriptor {

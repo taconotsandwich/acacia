@@ -36,6 +36,19 @@ fn sprite_position(corner: vec2<f32>, pivot: vec2<f32>, row0: vec3<f32>, row1: v
     return vec2<f32>(dot(row0, local), dot(row1, local));
 }
 
+fn sprite_snap_edge(raw_edge: vec2<f32>, step: vec2<f32>, bias: vec2<f32>) -> vec2<f32> {
+    let texels = raw_edge / step;
+    var snapped = floor(texels + bias);
+    if (snapped.x == 0.0 && snapped.y == 0.0 && (texels.x != 0.0 || texels.y != 0.0)) {
+        if (abs(texels.x) >= abs(texels.y)) {
+            snapped.x = select(-1.0, 1.0, texels.x >= 0.0);
+        } else {
+            snapped.y = select(-1.0, 1.0, texels.y >= 0.0);
+        }
+    }
+    return snapped * step;
+}
+
 fn sprite_position_snapped(
     corner: vec2<f32>,
     pivot: vec2<f32>,
@@ -49,8 +62,8 @@ fn sprite_position_snapped(
         let bias = vec2<f32>(0.5 + (1.0 / 64.0));
         let p00 = sprite_position(vec2<f32>(0.0, 0.0), pivot, row0, row1);
         let snapped_p00 = origin + floor((p00 - origin) / step + bias) * step;
-        let dx = floor(vec2<f32>(row0.x, row1.x) / step + bias) * step;
-        let dy = floor(vec2<f32>(row0.y, row1.y) / step + bias) * step;
+        let dx = sprite_snap_edge(vec2<f32>(row0.x, row1.x), step, bias);
+        let dy = sprite_snap_edge(vec2<f32>(row0.y, row1.y), step, bias);
         return snapped_p00 + dx * corner.x + dy * corner.y;
     }
     return sprite_position(corner, pivot, row0, row1);

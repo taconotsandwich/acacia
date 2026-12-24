@@ -368,7 +368,7 @@ impl AcaciaSpritesFeature {
         let job = current_camera2d_job(world);
 
         let mut fill = None;
-        match job {
+        let clears_output = match job {
             Some(job) if camera2d_clears_color(&job.camera) => {
                 let background = job.camera.background_color;
                 if lit {
@@ -378,17 +378,22 @@ impl AcaciaSpritesFeature {
                 } else {
                     fill = Some(camera2d_clear_color(background, format, space));
                 }
+                true
             }
-            Some(_) => {}
+            Some(_) => false,
             None => {
-                if let Some(Render2DView::Camera2D(camera)) = view
-                    && self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT
-                {
-                    let background = camera.camera.background_color;
-                    graph.set_clear_color(camera2d_clear_color(background, format, space));
+                if let Some(Render2DView::Camera2D(camera)) = view {
+                    let clears = camera2d_clears_color(&camera.camera);
+                    if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && clears {
+                        let background = camera.camera.background_color;
+                        graph.set_clear_color(camera2d_clear_color(background, format, space));
+                    }
+                    clears
+                } else {
+                    true
                 }
             }
-        }
+        };
         let job_native = job.map(|_| native);
         let depth_format = (matches!(view, Some(Render2DView::World3D { .. }))
             && pass_target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
@@ -547,6 +552,8 @@ impl AcaciaSpritesFeature {
                 let target_id = builder.write_color_with_clear(&pass_target, format, clear);
                 builder.write_color_with_clear(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT, clear);
                 target_id
+            } else if virtual_upscale && !clears_output {
+                builder.write_color_with_clear(&pass_target, format, acacia_rhi::Color::TRANSPARENT)
             } else {
                 builder.write_color(&pass_target, format)
             };
@@ -831,7 +838,8 @@ impl AcaciaSpritesFeature {
                 alpha_mode: acacia_render::ColorMatrixAlphaMode::HdrStraight,
                 region,
             };
-            acacia_render::filters::add_color_matrix_pass(
+            let blend = (!clears_output).then_some(acacia_rhi::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+            acacia_render::filters::add_color_matrix_pass_with_blend(
                 graph,
                 "sprites_upscale",
                 "sprites_virtual",
@@ -842,6 +850,7 @@ impl AcaciaSpritesFeature {
                 None,
                 spec,
                 self.upscale_uniform.clone(),
+                blend,
             );
         }
 

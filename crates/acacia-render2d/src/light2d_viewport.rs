@@ -84,6 +84,7 @@ fn light_viewport(
     ppu: &PixelsPerUnit,
 ) -> LightViewport2D {
     let proj = resolve_camera_2d_projection(camera, transform.position(), screen, ppu);
+    let letterboxed = proj.active_pixels != proj.base_pixels;
     let (half_w, half_h) = proj.half_extents;
     let cam_pos = proj.center;
 
@@ -97,7 +98,7 @@ fn light_viewport(
         ],
         cam_uniform: [cam_pos.x, cam_pos.y, half_w, half_h],
         viewport: proj.active_viewport,
-        viewport_pixels: Some(proj.active_pixels),
+        viewport_pixels: letterboxed.then_some(proj.active_pixels),
     }
 }
 

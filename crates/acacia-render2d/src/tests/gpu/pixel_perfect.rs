@@ -209,9 +209,27 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
     let shaders = render2d_shader_library();
 
     let render_at_offset = |sub_texel_x: f32| -> Vec<u8> {
+        let mut textures = TextureStore::new();
+        let target_handle = textures.create(
+            &gpu,
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: 64,
+                    height: 48,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8UnormSrgb,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("render2d.gpu_test.pure2d_virtual_target"),
+        );
+        let backdrop_sprite = upload_solid_white_sprite(&gpu, &mut textures, 16, 8, Vec2::splat(0.5), 1.0);
+        let single_texel_sprite = upload_solid_white_sprite(&gpu, &mut textures, 1, 1, Vec2::ZERO, 1.0);
+
         let mut app = App::new();
         app.world.insert_resource(gpu.clone());
-        app.world.insert_resource(TextureStore::new());
+        app.world.insert_resource(textures);
         app.world.insert_resource(BufferStore::new());
         app.world.insert_resource(TexturePool::new());
         app.world.insert_resource(BufferPool::new());
@@ -228,25 +246,9 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
         app.add_plugin(crate::SpritePlugin)
             .add_plugin(crate::RenderPlugin2D)
             .add_plugin(crate::Camera2DJobsPlugin);
+        app.world.register_component::<RenderLayers>("RenderLayers");
         let _ = acacia_render::config::assemble_default_renderers(&mut app.world);
 
-        let target_handle = {
-            let textures = app.world.resource_mut::<TextureStore>();
-            textures.create(
-                &gpu,
-                &TextureDescriptor::new(
-                    Extent3d {
-                        width: 64,
-                        height: 48,
-                        depth_or_array_layers: 1,
-                    },
-                    TextureDimension::D2,
-                    TextureFormat::Rgba8UnormSrgb,
-                    TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-                )
-                .with_label("render2d.gpu_test.pure2d_virtual_target"),
-            )
-        };
         app.world.insert_resource(FrameTarget::imported(
             FrameTargetKind::Swapchain,
             target_handle,
@@ -267,13 +269,6 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
                 .with_background_color([1.0, 0.0, 0.0, 1.0]),
         );
         app.world.add_component(cam, WorldTransform2D::default());
-
-        let (backdrop_sprite, single_texel_sprite) = {
-            let textures = app.world.resource_mut::<TextureStore>();
-            let bg = upload_solid_white_sprite(&gpu, textures, 16, 8, Vec2::splat(0.5), 1.0);
-            let dot = upload_solid_white_sprite(&gpu, textures, 1, 1, Vec2::ZERO, 1.0);
-            (bg, dot)
-        };
 
         let bg_entity = app.world.spawn();
         app.world.add_component(
@@ -344,5 +339,278 @@ fn pixel_perfect_viewport_without_post_chain_upscales_texels_and_clears_letterbo
     assert_eq!(
         aligned_row, sub_texel_row,
         "PixelPerfectViewport without post chain must rasterize into its 16x8 virtual target"
+    );
+}
+
+#[test]
+fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_and_scaled_free_modes() {
+    use crate::camera2d::{Camera2D, PixelFramingMode, PixelScalingMode, ScreenSize};
+    use crate::units::PixelsPerUnit;
+    use acacia_app::{App, RenderLayerMask};
+    use acacia_render::camera::CameraClearMode;
+    use acacia_render::target_settings::RenderTargetSettings;
+    use acacia_render::{AcaciaRenderer, FrameTarget};
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+
+    let run_case = |overlay_mode: PixelScalingMode, render_scale: f32, overlay_size: u32, overlay_x: f32| -> Vec<u8> {
+        let mut textures = TextureStore::new();
+        let target_handle = textures.create(
+            &gpu,
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: 64,
+                    height: 48,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8UnormSrgb,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("render2d.gpu_test.overlay_virtual_target"),
+        );
+        let base_sprite = upload_solid_white_sprite(&gpu, &mut textures, 16, 16, Vec2::splat(0.5), 1.0);
+        let overlay_sprite =
+            upload_solid_white_sprite(&gpu, &mut textures, overlay_size, overlay_size, Vec2::splat(0.5), 1.0);
+
+        let mut app = App::new();
+        app.world.insert_resource(gpu.clone());
+        app.world.insert_resource(textures);
+        app.world.insert_resource(BufferStore::new());
+        app.world.insert_resource(TexturePool::new());
+        app.world.insert_resource(BufferPool::new());
+        app.world.insert_resource(PipelineCache::new());
+        app.world.insert_resource(BindGroupStore::new());
+        app.world.insert_resource(SamplerCache::new());
+        app.world.insert_resource(RhiRenderGraph::new(64, 48));
+        app.world.insert_resource(AcaciaRenderer::new());
+        app.world.insert_resource(RenderTargetSettings {
+            render_scale,
+            ..RenderTargetSettings::default()
+        });
+        app.world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+        app.world.insert_resource(ScreenSize::new(64, 48));
+        app.world.insert_resource(PixelsPerUnit(1.0));
+
+        app.add_plugin(crate::SpritePlugin)
+            .add_plugin(crate::RenderPlugin2D)
+            .add_plugin(crate::Camera2DJobsPlugin);
+        app.world.register_component::<RenderLayers>("RenderLayers");
+        let _ = acacia_render::config::assemble_default_renderers(&mut app.world);
+
+        app.world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            target_handle,
+            64,
+            48,
+            TextureFormat::Rgba8UnormSrgb,
+        ));
+
+        let base_cam = app.world.spawn();
+        app.world.add_component(
+            base_cam,
+            Camera2D::default()
+                .with_priority(0)
+                .with_background_color([0.0, 1.0, 0.0, 1.0])
+                .with_culling_mask(RenderLayerMask::new(1 << 0)),
+        );
+        app.world.add_component(base_cam, WorldTransform2D::default());
+
+        let overlay_cam = app.world.spawn();
+        app.world.add_component(
+            overlay_cam,
+            Camera2D::default()
+                .with_priority(1)
+                .with_clear_mode(CameraClearMode::DontClear)
+                .with_scaling_mode(overlay_mode)
+                .with_reference_resolution(glam::UVec2::new(16, 8))
+                .with_framing_mode(PixelFramingMode::Letterbox)
+                .with_culling_mask(RenderLayerMask::new(1 << 1)),
+        );
+        app.world.add_component(overlay_cam, WorldTransform2D::default());
+
+        let base_entity = app.world.spawn();
+        app.world.add_component(
+            base_entity,
+            SpriteRenderer::new(base_sprite).with_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
+        );
+        app.world.add_component(base_entity, RenderLayers(1 << 0));
+        app.world.add_component(
+            base_entity,
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(Vec2::new(-16.0, 0.0))
+                .to_world(),
+        );
+
+        let overlay_entity = app.world.spawn();
+        app.world.add_component(
+            overlay_entity,
+            SpriteRenderer::new(overlay_sprite).with_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
+        );
+        app.world.add_component(overlay_entity, RenderLayers(1 << 1));
+        app.world.add_component(
+            overlay_entity,
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(Vec2::new(overlay_x, 0.0))
+                .to_world(),
+        );
+
+        app.run_frame(acacia_app::FrameExecution::UpdateOnly);
+        app.run_frame(acacia_app::FrameExecution::RenderOnly);
+        acacia_render::render_pipeline_system(&mut app.world);
+
+        let textures = app.world.resource::<TextureStore>();
+        block_on_gpu(
+            &gpu,
+            acacia_gpu::read_texture_rgba8(&gpu, textures.texture(target_handle).expect("target"), 64, 48),
+        )
+    };
+
+    let pixel = |buf: &[u8], x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * 64 + x) * 4) as usize;
+        [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
+    };
+
+    // Case 1: DontClear overlay camera with PixelPerfectViewport (16x8 letterboxed into 64x32).
+    let viewport_pixels = run_case(PixelScalingMode::PixelPerfectViewport, 1.0, 4, 4.0);
+    assert_eq!(
+        pixel(&viewport_pixels, 16, 24),
+        [0, 0, 255, 255],
+        "PixelPerfectViewport DontClear overlay must preserve base camera blue sprite where overlay draws nothing"
+    );
+    assert_eq!(
+        pixel(&viewport_pixels, 32, 24),
+        [0, 255, 0, 255],
+        "PixelPerfectViewport DontClear overlay must preserve base camera green clear where overlay draws nothing"
+    );
+    assert_eq!(
+        pixel(&viewport_pixels, 32, 3),
+        [0, 255, 0, 255],
+        "PixelPerfectViewport DontClear overlay must preserve base camera outside letterbox region"
+    );
+    assert_eq!(
+        pixel(&viewport_pixels, 48, 24),
+        [255, 0, 0, 255],
+        "PixelPerfectViewport DontClear overlay must draw its own red sprite over the base camera"
+    );
+
+    // Case 2: DontClear overlay camera with Free scaling at render_scale 0.5.
+    let scaled_free_pixels = run_case(PixelScalingMode::Free, 0.5, 16, 16.0);
+    assert_eq!(
+        pixel(&scaled_free_pixels, 16, 24),
+        [0, 0, 255, 255],
+        "Free DontClear overlay at render_scale 0.5 must preserve base camera blue sprite where overlay draws nothing"
+    );
+    assert_eq!(
+        pixel(&scaled_free_pixels, 32, 24),
+        [0, 255, 0, 255],
+        "Free DontClear overlay at render_scale 0.5 must preserve base camera green clear where overlay draws nothing"
+    );
+    assert_eq!(
+        pixel(&scaled_free_pixels, 48, 24),
+        [255, 0, 0, 255],
+        "Free DontClear overlay at render_scale 0.5 must draw its own red sprite over the base camera"
+    );
+}
+
+#[test]
+fn sub_half_texel_thin_sprite_stays_one_pixel_wide_under_vertex_snapping() {
+    use crate::camera2d::{Camera2D, PixelSnapMode, ScreenSize};
+    use crate::units::PixelsPerUnit;
+    use acacia_render::target_settings::RenderTargetSettings;
+    use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let shaders = render2d_shader_library();
+    let mut textures = TextureStore::new();
+    let mut world = sprite_world();
+    world.register_component::<Camera2D>("Camera2D");
+    world.insert_resource(gpu.clone());
+    world.insert_resource(ScreenSize::new(64, 16));
+    world.insert_resource(PixelsPerUnit(1.0));
+    world.insert_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+    world.insert_resource(RenderTargetSettings::default());
+    let resources = SpriteRenderResources::new(&gpu, &shaders, TextureFormat::Rgba8UnormSrgb, &mut textures)
+        .expect("build sprite render resources");
+    world.insert_resource(resources);
+
+    let target_handle = textures.create(
+        &gpu,
+        &TextureDescriptor::new(
+            Extent3d {
+                width: 64,
+                height: 16,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8UnormSrgb,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        )
+        .with_label("render2d.gpu_test.thin_sprite_snap_target"),
+    );
+    world.insert_resource(FrameTarget::imported(
+        FrameTargetKind::Swapchain,
+        target_handle,
+        64,
+        16,
+        TextureFormat::Rgba8UnormSrgb,
+    ));
+
+    let cam = world.spawn();
+    world.add_component(cam, Camera2D::default().with_pixel_snap_mode(PixelSnapMode::Vertex));
+    world.add_component(cam, WorldTransform2D::default());
+
+    let sprite = upload_solid_white_sprite(&gpu, &mut textures, 1, 8, Vec2::splat(0.5), 1.0);
+    let entity = world.spawn();
+    world.add_component(entity, SpriteRenderer::new(sprite));
+    world.add_component(
+        entity,
+        acacia_ecs::Transform2D::identity()
+            .with_local_scale(Vec2::new(0.25, 1.0))
+            .to_world(),
+    );
+
+    crate::view_uniform::prepare_sprite_view_uniform_system(&mut world);
+    crate::frame_prep::prepare_sprite_frame_system(&mut world);
+
+    let mut graph = RhiRenderGraph::new(64, 16);
+    graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target_handle);
+    acacia_render::engine::run_feature_passes(&crate::AcaciaSpritesFeature::default(), &mut graph, &world);
+    graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+    let mut buffers = BufferStore::new();
+    let pipeline_cache = PipelineCache::new();
+    let bind_groups = BindGroupStore::new();
+    let samplers = SamplerCache::new();
+    graph
+        .execute_with_world(
+            &gpu,
+            &mut pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            &pipeline_cache,
+            &bind_groups,
+            &samplers,
+            &world,
+        )
+        .expect("execute thin sprite snap pass");
+
+    let pixels = block_on_gpu(
+        &gpu,
+        acacia_gpu::read_texture_rgba8(&gpu, textures.texture(target_handle).expect("target"), 64, 16),
+    );
+    let lit_xs: Vec<u32> = (0..64).filter(|&x| pixels[((8 * 64 + x) * 4) as usize] > 200).collect();
+    assert_eq!(
+        lit_xs.len(),
+        1,
+        "0.25-texel thin sprite under PixelSnapMode::Vertex must stay 1 px wide rather than vanishing"
     );
 }
