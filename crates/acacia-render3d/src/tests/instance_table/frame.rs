@@ -41,14 +41,19 @@ fn run<Params>(world: &mut World, system: impl IntoSystem<Params>) {
     system.flush_commands(world);
 }
 
-/// One frame of the systems a record depends on, in the order the plugin
-/// schedules them, after the frame's events arrive.
-fn frame(world: &mut World) {
+/// The systems a record depends on, in the order the plugin schedules them,
+/// after the frame's events arrive.
+fn feed(world: &mut World) {
     world.swap_events();
     run(world, sync_referenced_mesh_assets);
     run(world, frustum_cull_system);
     run(world, lod_bridge_system);
     run(world, lod_select_system);
+}
+
+/// One frame: the systems that feed the table, then its sync.
+fn frame(world: &mut World) {
+    feed(world);
     sync_instance_table(world);
 }
 
@@ -512,4 +517,56 @@ fn a_mesh_filter_is_written_only_in_the_frame_that_assigns_it_a_handle() {
 
     frame(&mut world);
     assert_eq!(written::<MeshFilter>(&world, &mut reader), Vec::<Entity>::new());
+}
+
+#[test]
+fn a_frame_that_changes_nothing_gives_the_sync_no_record_to_build_again() {
+    let mut world = world();
+    world.insert_resource(FrameTarget::imported(
+        FrameTargetKind::Swapchain,
+        GpuTextureId::PLACEHOLDER,
+        1000,
+        1000,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+    ));
+    let camera = world.spawn();
+    world.insert(
+        camera,
+        Camera3D {
+            projection_type: ProjectionType::Perspective {
+                fov_y: std::f32::consts::FRAC_PI_2,
+                aspect: 1.0,
+                near: 0.1,
+                far: 100_000.0,
+            },
+            ..Default::default()
+        },
+    );
+    world.insert(camera, at(Vec3::new(0.0, 0.0, -2000.0)));
+    let coarse = spawn(
+        &mut world,
+        Vec3::new(0.0, 0.0, 5.0),
+        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![loaded(0.0, 0.5)]),
+    );
+    spawn(&mut world, Vec3::new(2.0, 0.0, 5.0), MeshFilter::new(loaded(-1.0, 1.0)));
+    let skinned = spawn(
+        &mut world,
+        Vec3::new(-2.0, 0.0, 5.0),
+        MeshFilter::new(loaded(-1.0, 1.0)),
+    );
+    world.insert(skinned, SkinnedMeshRenderer::default());
+
+    frame(&mut world);
+    frame(&mut world);
+    {
+        let table = table(&world);
+        assert_eq!(
+            table.record(table.slot_of(coarse).unwrap()).lod_level,
+            1,
+            "the scene draws a selected level"
+        );
+    }
+
+    feed(&mut world);
+    assert_eq!(rebuilds(&mut world), Vec::<Entity>::new());
 }

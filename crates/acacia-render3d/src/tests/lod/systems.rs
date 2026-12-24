@@ -615,3 +615,75 @@ fn an_imported_mesh_draws_its_base_up_close_and_each_level_one_boundary_further(
         "the second boundary sits at the band midpoint, got {crossfade}"
     );
 }
+
+/// The entities with a `T` added or written since `reader` last looked, in
+/// entity order.
+#[cfg(test)]
+fn lod_writes<T: acacia_ecs::Component>(
+    world: &acacia_ecs::World,
+    reader: &mut acacia_ecs::ChangeReader,
+) -> Vec<acacia_core::Entity> {
+    let read = world.change_read(reader);
+    let mut entities: Vec<_> = world
+        .iter_component_changes_by_id(acacia_ecs::ComponentTypeId::of::<T>(), read)
+        .map(|change| change.entity)
+        .collect();
+    entities.sort_unstable_by_key(|entity| entity.index());
+    reader.advance_to(read.through());
+    entities
+}
+
+#[test]
+fn lod_select_writes_a_level_and_a_fade_only_when_they_differ() {
+    use glam::{Quat, Vec3};
+
+    // Boundaries at 432 px and 162 px of a 1080 px viewport; a unit mesh at
+    // `distance` covers `sqrt(3) * 1080 / distance` pixels.
+    let mesh = make_unit_mesh_handle_with_thresholds(&[0.4, 0.15]);
+    let mut world = make_lod_world();
+    insert_frame_target(&mut world, 1920, 1080);
+    let camera = spawn_test_camera(&mut world);
+    // On the first boundary: level 0, halfway through its crossfade.
+    let on_boundary = 3f32.sqrt() * 1080.0 / 432.0;
+    let fading = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -on_boundary), mesh.clone(), 2);
+    // ~312 px: level 1, outside both bands.
+    let steady = spawn_visible_lod_entity(&mut world, Vec3::new(0.0, 0.0, -6.0), mesh, 2);
+    let none = Vec::<acacia_core::Entity>::new();
+    let mut levels = acacia_ecs::ChangeReader::from_start();
+    let mut fades = acacia_ecs::ChangeReader::from_start();
+    let level = |world: &acacia_ecs::World, entity| world.get_component::<LodIndex>(entity).unwrap().0;
+    let fade = |world: &acacia_ecs::World, entity| world.get_component::<LodCrossfade>(entity).unwrap().0;
+    let camera_at = |world: &mut acacia_ecs::World, z: f32| {
+        *world.get_component_mut::<WorldTransform3D>(camera).unwrap() =
+            acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, z), Quat::IDENTITY, Vec3::ONE);
+        run_lod_select(world);
+    };
+
+    run_lod_select(&mut world);
+    assert_eq!(lod_writes::<LodIndex>(&world, &mut levels), [fading, steady]);
+    assert_eq!(lod_writes::<LodCrossfade>(&world, &mut fades), [fading, steady]);
+    assert_eq!((level(&world, fading), level(&world, steady)), (0, 1));
+    let halfway = fade(&world, fading);
+    assert!((halfway - 0.5).abs() < 1e-3, "got {halfway}");
+    assert_eq!(fade(&world, steady), 0.0);
+
+    // Nothing moved: both hold what they have.
+    run_lod_select(&mut world);
+    assert_eq!(lod_writes::<LodIndex>(&world, &mut levels), none);
+    assert_eq!(lod_writes::<LodCrossfade>(&world, &mut fades), none);
+
+    // A step back inside the band moves one fade and no level.
+    camera_at(&mut world, 0.1);
+    assert_eq!(lod_writes::<LodIndex>(&world, &mut levels), none);
+    assert_eq!(lod_writes::<LodCrossfade>(&world, &mut fades), [fading]);
+    assert!(fade(&world, fading) > halfway);
+    assert_eq!((level(&world, fading), level(&world, steady)), (0, 1));
+
+    // ~77 px and ~72 px: both reach the last level, which has no fade. The
+    // one that was fading drops its fade, the other's zero stays as it is.
+    camera_at(&mut world, 20.0);
+    assert_eq!(lod_writes::<LodIndex>(&world, &mut levels), [fading, steady]);
+    assert_eq!(lod_writes::<LodCrossfade>(&world, &mut fades), [fading]);
+    assert_eq!((level(&world, fading), level(&world, steady)), (2, 2));
+    assert_eq!((fade(&world, fading), fade(&world, steady)), (0.0, 0.0));
+}
