@@ -1,4 +1,7 @@
+use std::cell::RefCell;
+
 use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::script_teardown::register_detach_hook;
 use {
     acacia_script_fields::reference_table::GCHandle,
     acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
@@ -12,7 +15,9 @@ use crate::managed_scripts::play::reload::{
     ManagedReloadIntent, collect_managed_reload_intents, detach_managed_scripts_for_reload,
     install_reload_pending_fields, rollback_failed_managed_reload_preserving_retry, stage_managed_scripts_for_reload,
 };
-use crate::managed_scripts::play::{ManagedPlayError, ManagedPlaySessionOwner, ManagedScriptRetrySnapshot};
+use crate::managed_scripts::play::{
+    ManagedPlayError, ManagedPlaySessionOwner, ManagedScriptRetrySnapshot, teardown_managed_play,
+};
 
 use super::{SCOPE_REPLACEMENT, entity_bits, install_test_dispatch, replace_before_dispatch_scope};
 use acacia_ecs::IncludeInactive;
@@ -421,4 +426,44 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
             )
     ));
     assert!(std::error::Error::source(&failed_message).is_some());
+}
+
+#[test]
+fn a_failed_reload_runs_the_detach_hook_once_even_when_its_teardown_is_refused() {
+    thread_local! {
+        static DETACHED: RefCell<Vec<(acacia_core::Entity, u64)>> = const { RefCell::new(Vec::new()) };
+    }
+    struct Package;
+    register_detach_hook::<Package>(|_, entity, _, attachment_identity| {
+        DETACHED.with_borrow_mut(|detached| detached.push((entity, attachment_identity)));
+    });
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    super::session::reset_generation_test_callbacks();
+    let mut world = acacia_ecs::World::new();
+    let script_type_id = ScriptTypeId::from_raw_unchecked(41);
+
+    for begin_exit_status in [43, 0] {
+        super::session::start_test_generation(&mut world);
+        super::session::register_generation_test_script(&mut world, script_type_id);
+        let entity = world.spawn();
+        let attachment = super::session::attach_generation_test_script(&mut world, entity, script_type_id, 505);
+        let retry_snapshot = ManagedScriptRetrySnapshot::capture(&world);
+        super::session::set_begin_exit_status(begin_exit_status);
+
+        let error = rollback_failed_managed_reload_preserving_retry(
+            &mut world,
+            crate::ManagedPlayReloadError::PrepareFailed { code: 7 },
+            &retry_snapshot,
+        );
+
+        let refused = begin_exit_status != 0;
+        assert_eq!(matches!(error, ManagedPlayError::ReloadRollbackFailed { .. }), refused);
+        assert_eq!(DETACHED.take(), [(entity, attachment)]);
+        super::session::set_begin_exit_status(0);
+        if refused {
+            teardown_managed_play(&mut world).expect("the teardown runs on a retry");
+        }
+        assert!(world.despawn(entity));
+        assert!(DETACHED.with_borrow(Vec::is_empty), "the attachment has ended");
+    }
 }

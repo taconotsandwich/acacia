@@ -1,5 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::IncludeInactive;
+use acacia_scripting_core::script_teardown::{preserve_first_panic, run_detach_hooks};
 use {
     acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields},
     acacia_scripting_core::ManagedScriptStore,
@@ -56,6 +57,9 @@ impl ManagedScriptRetrySnapshot {
         fields.set_enabled(&script_name, enabled);
     }
 
+    /// Puts the saved scripts back as placeholders in place of the current ones.
+    /// A script is still live here only when the teardown before was refused; its
+    /// attachment ends with its storage, so its detach hooks run.
     pub(super) fn restore(&self, world: &mut acacia_ecs::World) {
         let current = world
             .get_resource::<ManagedScriptStore>()
@@ -66,7 +70,9 @@ impl ManagedScriptRetrySnapshot {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
+        let mut failure = None;
         for (entity, script_type) in current {
+            preserve_first_panic(&mut failure, || run_detach_hooks(world, entity, script_type));
             if !self
                 .enabled
                 .iter()
@@ -111,6 +117,9 @@ impl ManagedScriptRetrySnapshot {
             } else {
                 world.add_component(*entity, saved.clone());
             }
+        }
+        if let Some(payload) = failure {
+            std::panic::resume_unwind(payload);
         }
     }
 }

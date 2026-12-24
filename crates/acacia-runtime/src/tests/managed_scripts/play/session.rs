@@ -61,6 +61,10 @@ pub(super) fn reset_generation_test_callbacks() {
     GENERATION_EXIT_STATUS.with(|status| status.set(0));
 }
 
+pub(super) fn set_begin_exit_status(code: i32) {
+    GENERATION_BEGIN_EXIT_STATUS.with(|status| status.set(code));
+}
+
 fn prepare_test_generation(world: &mut acacia_ecs::World) -> u64 {
     let owner = begin_managed_play_session().expect("begin managed play test generation");
     world.insert_resource(ManagedPlaySessionOwner(owner));
