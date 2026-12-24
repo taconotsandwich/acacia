@@ -1,16 +1,16 @@
 // -----------------------------------------------------------------------
-// Frame demand: an on-demand host draws only when something asks it to, so
-// explicit frame requests reach the host and a settled frame asks for nothing.
+// Frame demand: an on-demand host updates only when something asks it to, so
+// a script's request reaches the host and a settled frame asks for nothing.
 // -----------------------------------------------------------------------
 
 use std::time::Duration;
 
 use acacia_app::{FrameDemand, FrameRenderMode, FrameUpdateMode, FrameWork};
 
-/// One whole frame: an update and the render that shows it.
-const ONE_FRAME: FrameWork = FrameWork {
+/// One update, which draws the windows it changes.
+const ONE_UPDATE: FrameWork = FrameWork {
     update: true,
-    render: true,
+    render: false,
 };
 
 /// Nothing asked for.
@@ -40,7 +40,7 @@ fn a_settled_frame_asks_for_no_other() {
 }
 
 #[test]
-fn a_zero_delay_frame_request_asks_for_one_frame() {
+fn a_zero_delay_request_asks_for_one_update() {
     let (mut world, canvas) = world(BOUND);
     let demand = on_demand(&mut world);
 
@@ -48,37 +48,37 @@ fn a_zero_delay_frame_request_asks_for_one_frame() {
         let doc = document_from_world(&mut world, canvas);
         doc.set_binding(UIBindingId::from_name("score"), UIValue::Text("9".into()))
             .unwrap();
-        request_frame_after(&doc, Duration::ZERO);
+        request_update_after(&doc, Duration::ZERO);
     }
     frame(&mut world);
     assert_eq!(
         demand.take_work(),
-        ONE_FRAME,
-        "a zero-delay request asks the on-demand host for one frame"
+        ONE_UPDATE,
+        "a zero-delay request asks the on-demand host for one update"
     );
 
     frame(&mut world);
     assert_eq!(
         demand.take_work(),
         NO_FRAME,
-        "once the requested frame is taken nothing more is owed"
+        "once the requested update is taken nothing more is owed"
     );
 }
 
 #[test]
-fn a_frame_a_script_asks_for_ahead_reaches_the_host_once() {
+fn an_update_a_script_asks_for_ahead_reaches_the_host_once() {
     let (mut world, canvas) = world(BOUND);
     let demand = on_demand(&mut world);
 
     {
         let doc = document_from_world(&mut world, canvas);
-        request_frame_after(&doc, Duration::from_secs(9));
-        request_frame_after(&doc, Duration::from_secs(3));
+        request_update_after(&doc, Duration::from_secs(9));
+        request_update_after(&doc, Duration::from_secs(3));
     }
     frame(&mut world);
     let remaining = demand
-        .time_until_timed_frame()
-        .expect("the host holds the frame the script asked for");
+        .time_until_timed_update()
+        .expect("the host holds the update the script asked for");
     assert!(
         remaining > Duration::from_secs(2) && remaining <= Duration::from_secs(3),
         "the earliest request wins: {remaining:?}"

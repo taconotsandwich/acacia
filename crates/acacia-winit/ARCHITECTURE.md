@@ -81,9 +81,9 @@ event loop or window.
    the primary window exits the loop and a secondary is removed.
 5. A secondary window stays hidden until its first content frame is
    presented, and `WindowPreparation` can defer that frame.
-6. A window can be asked for alone, but a world whose cameras draw has all its windows drawn, the
-   scene going to a frame's first. Render demand survives until the window renders. A failed acquire
-   is retried once after recovery, then dropped until more work.
+6. A platform event asks for an update, which asks for the windows it changed. A world whose cameras
+   draw has all its windows drawn, the scene going to a frame's first. Render demand survives until
+   the window renders. A failed acquire is retried once after recovery, then dropped until more work.
 7. A cursor grab falls back from `Locked` to `Confined` to `None` when
    the platform refuses one.
 8. A native window opens at its descriptor's size in physical pixels. A

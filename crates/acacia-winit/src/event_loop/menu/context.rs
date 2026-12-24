@@ -106,7 +106,7 @@ impl AcaciaApp {
                 );
             }
         }
-        self.request_frame();
+        self.request_event_update();
     }
 }
 

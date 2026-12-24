@@ -42,6 +42,6 @@ pub fn ui_semantics_system(world: &mut World) {
         }
     });
     if changed && let Some(demand) = world.get_resource::<FrameDemand>() {
-        demand.request_frame();
+        demand.request_update();
     }
 }

@@ -161,7 +161,7 @@ impl Update for LauncherShell {
             .zip(doc.root())
         else {
             if text_edited {
-                acacia_ui_mount::engine::request_frame_after(&doc, std::time::Duration::ZERO);
+                acacia_ui_mount::engine::request_update_after(&doc, std::time::Duration::ZERO);
             }
             return;
         };
@@ -245,7 +245,7 @@ impl Update for LauncherShell {
             view.publish(&doc, &mut self.collections);
         }
         if text_edited {
-            acacia_ui_mount::engine::request_frame_after(&doc, std::time::Duration::ZERO);
+            acacia_ui_mount::engine::request_update_after(&doc, std::time::Duration::ZERO);
         }
         self.keys.focus(&doc);
         self.menu.apply(&doc);

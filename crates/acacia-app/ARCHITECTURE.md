@@ -58,9 +58,9 @@ Package: `acacia-core`. Zone: runtime.
 - `Time`: a clock table whose first two entries are the built-in game and real
   clocks; custom clocks step with the same raw delta at their own scale.
   `TimeState::fixed_step_secs` is what one fixed step is on a given clock.
-- `FrameDemand`: shared state; `take_work` consumes pending requests and a due timed frame, and
+- `FrameDemand`: shared state; `take_work` consumes pending requests and a due timed update, and
   continuous modes always yield work. `take_window_renders` consumes the windows asked for one by one,
-  named by number. `waker` and `set_waker` wake a sleeping host loop.
+  named by number. `waker` asks for an update; `set_waker` is how a sleeping host loop hears.
 - `SettingsProvider`: a resource with a `KEY`, a `SCOPE`, the `TYPE_NAME`
   of the C# class that reads the same file, and a decoder from a value
   table; `prepare_apply` validates before anything is written.

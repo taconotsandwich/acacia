@@ -1,11 +1,12 @@
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
+#[cfg(target_arch = "wasm32")]
+use std::rc::Rc;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 use std::task::Waker;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
-#[cfg(target_arch = "wasm32")]
-use std::{cell::Cell, rc::Rc};
 
 use acacia_app::{ApplicationFocus, ApplicationLifecycle, FrameDemand, FrameExecution, PlayerSettings};
 use acacia_ecs::World;
@@ -57,6 +58,7 @@ impl AcaciaApp {
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
             surface_work: BTreeMap::new(),
+            event_reported: Cell::new(false),
             event_proxy,
             input_queue,
             input_enabled,
@@ -107,6 +109,7 @@ impl AcaciaApp {
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
             surface_work: BTreeMap::new(),
+            event_reported: Cell::new(false),
             event_proxy,
             input_queue,
             input_enabled,
@@ -173,10 +176,14 @@ impl AcaciaApp {
         }
         self.refresh_content_readiness();
         self.request_changed_windows();
-        surface_work::select_work(
-            self.app.world.resource::<FrameDemand>().take_work(),
-            &mut self.surface_work,
-        )
+        let demand = self.app.world.resource::<FrameDemand>();
+        let timed = demand.time_until_timed_update().is_some_and(|left| left.is_zero());
+        let mut work = demand.take_work();
+        // What a camera draws has no mark that says an event, or work that fell
+        // due, changed it.
+        let reported = self.event_reported.take() || timed;
+        work.render |= reported && acacia_render::draws_scene(&self.app.world);
+        surface_work::select_work(work, &mut self.surface_work)
     }
 
     /// Ask for the windows whose content was reported changed.
@@ -211,6 +218,13 @@ impl AcaciaApp {
         self.app.world.resource::<FrameDemand>().request_frame();
     }
 
+    /// Ask for the update that reads what the platform just reported. The UI
+    /// asks for the windows that update changes, and a scene is drawn again.
+    pub(super) fn request_event_update(&self) {
+        self.event_reported.set(true);
+        self.app.world.resource::<FrameDemand>().request_update();
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn native_frame_interval(&self) -> Option<Duration> {
         let config = self.player_config();
@@ -226,7 +240,7 @@ impl AcaciaApp {
     pub(super) fn native_idle_control_flow(&self) -> winit::event_loop::ControlFlow {
         idle_control_flow(
             Instant::now(),
-            self.app.world.resource::<FrameDemand>().time_until_timed_frame(),
+            self.app.world.resource::<FrameDemand>().time_until_timed_update(),
         )
     }
 
@@ -262,7 +276,7 @@ impl AcaciaApp {
         if !self.input_enabled {
             return;
         }
-        self.request_frame();
+        self.request_event_update();
         let event = QueuedInputEvent {
             device_id: InputDeviceId(0),
             control_path: control_path.into(),
@@ -447,7 +461,7 @@ impl AcaciaApp {
 
     pub(super) fn push_window_event(&mut self, id: AcaciaWindowId, kind: WindowEventKind) {
         self.ensure_window_resources();
-        self.request_frame();
+        self.request_event_update();
         if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
             events.push(id, kind);
         }
@@ -493,7 +507,7 @@ pub(super) fn sync_application_focus(world: &mut World) {
 
 /// Record what the platform said about the application's lifecycle: `change`
 /// edits the [`ApplicationLifecycle`] resource, inserted first if the app has
-/// none. A frame is requested so the scripting hosts deliver the change while
+/// none. An update is requested so the scripting hosts deliver the change while
 /// the platform still lets the application run, though nothing is drawn.
 pub(super) fn report_application_lifecycle(world: &mut World, change: impl FnOnce(&mut ApplicationLifecycle)) {
     if world.get_resource::<ApplicationLifecycle>().is_none() {
@@ -501,7 +515,7 @@ pub(super) fn report_application_lifecycle(world: &mut World, change: impl FnOnc
     }
     change(world.resource_mut::<ApplicationLifecycle>());
     if let Some(demand) = world.get_resource::<FrameDemand>() {
-        demand.request_frame();
+        demand.request_update();
     }
 }
 

@@ -121,7 +121,7 @@ Package: `acacia-ui`. Zone: runtime.
     tops and bottoms, so a `line-height` of zero lays out as a line box of
     zero height, whatever the font size; `vertical-align: top` and `bottom`
     align to the line box's top and bottom edges, extending descent or ascent.
-20. `ui_semantics_system` asks an on-demand host for one more frame when a
+20. `ui_semantics_system` asks an on-demand host for one more update when a
     canvas, its focus or a box in it, a run of text included, settled
     elsewhere: scripts run before layout and read a moved box one frame
     later. A write that moves no box asks for none, being drawn by the frame

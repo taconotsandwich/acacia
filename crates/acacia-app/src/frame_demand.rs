@@ -28,9 +28,9 @@ struct FrameDemandState {
     render_requested: AtomicBool,
     #[cfg(feature = "std")]
     waker: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
-    /// The earliest pending timed frame request.
+    /// The earliest pending timed update request.
     #[cfg(feature = "std")]
-    timed_frame: Mutex<Option<ClockInstant>>,
+    timed_update: Mutex<Option<ClockInstant>>,
     /// The numbers of the windows asked for one by one.
     #[cfg(feature = "std")]
     window_renders: Mutex<BTreeSet<u64>>,
@@ -48,7 +48,7 @@ impl FrameDemand {
                 #[cfg(feature = "std")]
                 waker: Mutex::new(None),
                 #[cfg(feature = "std")]
-                timed_frame: Mutex::new(None),
+                timed_update: Mutex::new(None),
                 #[cfg(feature = "std")]
                 window_renders: Mutex::new(BTreeSet::new()),
             }),
@@ -83,7 +83,8 @@ impl FrameDemand {
         }
     }
 
-    /// Request one update when updates are on demand.
+    /// Request one update when updates are on demand. The frame draws the
+    /// windows the update asks for.
     pub fn request_update(&self) {
         if !self.state.update_requested.swap(true, Ordering::AcqRel) && self.update_mode() == FrameUpdateMode::OnDemand
         {
@@ -136,13 +137,12 @@ impl FrameDemand {
         }
     }
 
-    /// Request one update and one rendered frame once `delay` has passed, for
-    /// work that falls due later, such as a hover delay or a timeout. Only the
-    /// earliest pending deadline is kept, and frames that run before it leave
-    /// it pending.
-    pub fn request_frame_after(&self, delay: Duration) {
+    /// Request one update once `delay` has passed, for work that falls due
+    /// later, such as a hover delay or a timeout. Only the earliest pending
+    /// deadline is kept, and frames that run before it leave it pending.
+    pub fn request_update_after(&self, delay: Duration) {
         if delay.is_zero() {
-            self.request_frame();
+            self.request_update();
             return;
         }
         #[cfg(feature = "std")]
@@ -151,28 +151,28 @@ impl FrameDemand {
                 return;
             };
             {
-                let mut timed_frame = self.state.timed_frame.lock().unwrap_or_else(PoisonError::into_inner);
-                if timed_frame.is_some_and(|pending| pending <= deadline) {
+                let mut timed_update = self.state.timed_update.lock().unwrap_or_else(PoisonError::into_inner);
+                if timed_update.is_some_and(|pending| pending <= deadline) {
                     return;
                 }
-                *timed_frame = Some(deadline);
+                *timed_update = Some(deadline);
             }
             // A sleeping host must learn the new deadline to wake for it.
-            if self.update_mode() == FrameUpdateMode::OnDemand || self.render_mode() == FrameRenderMode::OnDemand {
+            if self.update_mode() == FrameUpdateMode::OnDemand {
                 self.wake();
             }
         }
         #[cfg(not(feature = "std"))]
-        self.request_frame();
+        self.request_update();
     }
 
-    /// Time left until the earliest timed frame request falls due: zero once
+    /// Time left until the earliest timed update request falls due: zero once
     /// it is due, `None` while none is pending.
-    pub fn time_until_timed_frame(&self) -> Option<Duration> {
+    pub fn time_until_timed_update(&self) -> Option<Duration> {
         #[cfg(feature = "std")]
         {
             self.state
-                .timed_frame
+                .timed_update
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .map(clock_until)
@@ -183,18 +183,19 @@ impl FrameDemand {
         }
     }
 
-    /// A task waker that requests one frame each time it is woken, so work
-    /// finishing on another thread reaches the screen at once.
+    /// A task waker that requests one update each time it is woken, so work
+    /// finishing on another thread is taken in at once. The update asks for
+    /// what it changes on screen.
     pub fn waker(&self) -> Waker {
-        Waker::from(Arc::new(FrameRequestWaker(self.clone())))
+        Waker::from(Arc::new(UpdateRequestWaker(self.clone())))
     }
 
     /// Whether an update is continuously enabled or explicitly pending.
     pub fn has_update_work(&self) -> bool {
-        self.has_untimed_update_work() || self.timed_frame_due()
+        self.has_untimed_update_work() || self.timed_update_due()
     }
 
-    /// [`Self::has_update_work`] without a timed frame that has come due. That
+    /// [`Self::has_update_work`] without a timed update that has come due. That
     /// deadline is on the wall clock, so a host running the app on a clock of its
     /// own asks this instead.
     pub fn has_untimed_update_work(&self) -> bool {
@@ -206,7 +207,6 @@ impl FrameDemand {
         self.render_mode() == FrameRenderMode::Continuous
             || self.state.render_requested.load(Ordering::Acquire)
             || self.has_window_renders()
-            || self.timed_frame_due()
     }
 
     #[cfg(feature = "std")]
@@ -222,31 +222,31 @@ impl FrameDemand {
     /// Consume the work due for one host-loop iteration, except the windows
     /// asked for one by one ([`Self::take_window_renders`]).
     pub fn take_work(&self) -> FrameWork {
-        let timed_frame = self.take_due_timed_frame();
+        let timed_update = self.take_due_timed_update();
         let update_requested = self.state.update_requested.swap(false, Ordering::AcqRel);
         let render_requested = self.state.render_requested.swap(false, Ordering::AcqRel);
-        let update = self.update_mode() == FrameUpdateMode::Continuous || update_requested || timed_frame;
-        let render = self.render_mode() == FrameRenderMode::Continuous || render_requested || timed_frame;
+        let update = self.update_mode() == FrameUpdateMode::Continuous || update_requested || timed_update;
+        let render = self.render_mode() == FrameRenderMode::Continuous || render_requested;
         FrameWork { update, render }
     }
 
-    fn timed_frame_due(&self) -> bool {
-        self.time_until_timed_frame()
+    fn timed_update_due(&self) -> bool {
+        self.time_until_timed_update()
             .is_some_and(|remaining| remaining.is_zero())
     }
 
     #[cfg(feature = "std")]
-    fn take_due_timed_frame(&self) -> bool {
-        let mut timed_frame = self.state.timed_frame.lock().unwrap_or_else(PoisonError::into_inner);
-        let due = timed_frame.is_some_and(|deadline| clock_until(deadline).is_zero());
+    fn take_due_timed_update(&self) -> bool {
+        let mut timed_update = self.state.timed_update.lock().unwrap_or_else(PoisonError::into_inner);
+        let due = timed_update.is_some_and(|deadline| clock_until(deadline).is_zero());
         if due {
-            *timed_frame = None;
+            *timed_update = None;
         }
         due
     }
 
     #[cfg(not(feature = "std"))]
-    fn take_due_timed_frame(&self) -> bool {
+    fn take_due_timed_update(&self) -> bool {
         false
     }
 
@@ -276,15 +276,15 @@ impl Default for FrameDemand {
 
 impl Resource for FrameDemand {}
 
-struct FrameRequestWaker(FrameDemand);
+struct UpdateRequestWaker(FrameDemand);
 
-impl Wake for FrameRequestWaker {
+impl Wake for UpdateRequestWaker {
     fn wake(self: Arc<Self>) {
-        self.0.request_frame();
+        self.0.request_update();
     }
 
     fn wake_by_ref(self: &Arc<Self>) {
-        self.0.request_frame();
+        self.0.request_update();
     }
 }
 

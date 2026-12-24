@@ -84,14 +84,14 @@ pub fn show_modal_at(element: &Element<'_, '_>, anchor: Option<Entity>) -> Resul
     })
 }
 
-/// Ask the app's [`acacia_app::FrameDemand`] for a frame after `delay`.
-pub fn request_frame_after(document: &Document<'_>, delay: Duration) {
+/// Ask the app's [`acacia_app::FrameDemand`] for an update after `delay`.
+pub fn request_update_after(document: &Document<'_>, delay: Duration) {
     document.with_world(|world| {
         if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
             if delay.is_zero() {
-                demand.request_frame();
+                demand.request_update();
             } else {
-                demand.request_frame_after(delay);
+                demand.request_update_after(delay);
             }
         }
     });

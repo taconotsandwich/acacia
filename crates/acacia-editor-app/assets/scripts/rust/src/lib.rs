@@ -12,7 +12,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
 use acacia_ui_api::{UIDocumentInstanceId, UIEvent, UIListenerOptions};
 use acacia_ui_mount::dom::{Document, UICollectionRows};
-use acacia_ui_mount::engine::{document_generation, request_frame_after};
+use acacia_ui_mount::engine::{document_generation, request_update_after};
 use acacia_window::{TextInputClaims, WindowCommands, WindowInputFrames, Windows};
 use dock::EditorDock;
 use game_text::GameTextInput;
@@ -511,7 +511,7 @@ impl Update for EditorShell {
         // Nothing but time dismisses a message or ends a flash, so the frame
         // that shows it is asked for ahead, as is the one a submenu opens on.
         if let Some(left) = self.next_frame_expiry(now, &session) {
-            request_frame_after(&doc, std::time::Duration::from_secs_f64(left));
+            request_update_after(&doc, std::time::Duration::from_secs_f64(left));
         }
         let follow_ups = self.follow_up.take();
         if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
