@@ -12,19 +12,22 @@
 //! back/elastic, cubic-bezier (including CSS named presets), and stepped curves.
 //! [`Curve<T>`] provides keyed interpolation (`Step`, `Linear`, `CubicSpline`, `CubicHermite`, and
 //! per-key `Ease`), extrapolation before and after its keys, dynamic [`ValueCurve`] (`Curve<Value>`)
-//! and optional custom/compressed curve storage backends.
+//! and optional custom/compressed curve storage backends. [`FloatCurve`] is the asset holding one
+//! scalar curve that other assets and node fields reference.
 
 extern crate alloc;
 
 #[cfg(test)]
 extern crate std;
 
+mod asset;
 pub mod curve;
 pub mod ease;
 pub mod engine;
 pub mod error;
 mod segment;
 
+pub use asset::FloatCurve;
 pub use curve::{
     Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveKeyIter, CurveValue, MAX_CURVE_KEYS,
     ValueCurve, find_segment_by, sample_linear_pairs, step_index_by,

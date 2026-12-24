@@ -1,9 +1,11 @@
-//! Engine-facing compressed curve backing, wire conversions, and easing
-//! analysis helpers that sit outside the game script API.
+//! Engine-facing compressed curve backing, wire conversions, easing
+//! analysis helpers and the reading of the `FloatCurve` asset, all outside
+//! the game script API.
 
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
+use crate::asset::FloatCurve;
 pub use crate::curve::sampling::{CurveKeySource, sample_keys, sample_keys_derivative, wrap_time};
 use crate::curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue};
 use crate::ease::{Ease, EaseDirection, EaseWire, StepPosition};
@@ -87,4 +89,11 @@ pub const fn ease_direction_from_u8(raw: u8) -> Option<EaseDirection> {
 /// Decode a [`StepPosition`] from its raw wire byte.
 pub const fn step_position_from_u8(raw: u8) -> Option<StepPosition> {
     StepPosition::from_u8_internal(raw)
+}
+
+/// Read a [`FloatCurve`] from its saved document, as the asset loader does:
+/// the document names the asset's type and schema, a curve with keys passes
+/// [`Curve::try_new`], and no key has both an ease and a tangent.
+pub fn read_float_curve<'de, D: serde::Deserializer<'de>>(document: D) -> Result<FloatCurve, D::Error> {
+    FloatCurve::read(document)
 }

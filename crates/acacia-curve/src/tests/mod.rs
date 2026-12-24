@@ -8,6 +8,7 @@ use proptest::prelude::*;
 
 use crate::{Curve, CurveError, CurveInterpolation, CurveKey, Ease, EaseDirection, StepPosition, ValueCurve};
 
+mod asset;
 mod curve;
 mod derivative;
 mod ease;
