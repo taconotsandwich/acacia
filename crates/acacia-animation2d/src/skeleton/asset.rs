@@ -377,14 +377,7 @@ fn validate_constraints(
                 });
             }
         }
-        let scalars = [
-            c.offset_rotation,
-            c.position,
-            c.spacing,
-            c.mix_rotate,
-            c.mix_x,
-            c.mix_y,
-        ];
+        let scalars = [c.offset_rotation, c.position, c.spacing, c.mix_rotate, c.mix_x, c.mix_y];
         if scalars.into_iter().any(|v| !v.is_finite()) {
             return Err(SkeletonValidationError::InvalidConstraintParameter(c.name.clone()));
         }
@@ -574,10 +567,7 @@ fn push_bone_op(ops: &mut Vec<UpdateOp2D>, bone: u16) {
     match ops.last_mut() {
         Some(UpdateOp2D::Bone(prev)) if *prev + 1 == bone => {
             let start = *prev;
-            *ops.last_mut().expect("checked Some") = UpdateOp2D::BoneRange {
-                start,
-                end: bone + 1,
-            };
+            *ops.last_mut().expect("checked Some") = UpdateOp2D::BoneRange { start, end: bone + 1 };
         }
         Some(UpdateOp2D::BoneRange { end, .. }) if *end == bone => {
             *end = bone + 1;

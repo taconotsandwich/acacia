@@ -28,7 +28,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 | `animator` | `Animator2D` (and its script calls with `native-scripts`), `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `Animator2DFinishedEvent`, `animator_2d_tick_system` |
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator_2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator_2d_descriptor` |
-| `skeleton` | `Skeleton2D`, `Skin2D`, `CustomSkinData2D`, 6 attachment kinds, update-plan compiler, `.acaciadata` codecs/loaders |
+| `skeleton` | `Skeleton2D`, `Skin2D`, `SkeletonPose2D`, 6 attachment kinds, update-plan compiler, `.acaciadata` codecs/loaders |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
 | `engine` | Engine-internal clip/animator accessors, constructors and `checked_write` validation/apply helpers |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -41,8 +41,9 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
   `PlaybackTable` of owned plays. `current_sprite` is what gets drawn.
 - `ClipPlaybackCursor`: the mutable view over playback fields that both
   `Animator2D` and `acacia-tilemap`'s tile animation advance.
-- `Skeleton2D`, `Skin2D` and `CustomSkinTable2D`: static 2D bone/slot/constraint
-  rig, skin attachment tables and `SlotTable`-backed runtime skin composition.
+- `Skeleton2D`, `Skin2D`, `CustomSkinTable2D` and `SkeletonPose2D`: static 2D
+  bone/slot/constraint rig, skin attachment tables, `SlotTable`-backed runtime
+  skin composition, rest/world bone evaluation and weighted vertex deformation.
 
 ## Flow
 

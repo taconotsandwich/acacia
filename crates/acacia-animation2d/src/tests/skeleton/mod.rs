@@ -13,6 +13,8 @@ use crate::skeleton::{
 #[cfg(any(feature = "authoring", feature = "render"))]
 use crate::skeleton::{encode_skeleton_2d, encode_skin_2d};
 
+mod pose;
+
 fn asset_id(n: u128) -> AssetId {
     AssetId::from_uuid(Uuid::from_u128(n))
 }
@@ -299,10 +301,7 @@ fn sample_stored_skeleton() -> StoredSkeleton2D {
             mix_global: false,
         }],
         named_skins: vec![("iron_armor".to_owned(), asset_id(201))],
-        named_clips: vec![
-            ("run".to_owned(), asset_id(302)),
-            ("idle".to_owned(), asset_id(301)),
-        ],
+        named_clips: vec![("run".to_owned(), asset_id(302)), ("idle".to_owned(), asset_id(301))],
     }
 }
 
@@ -526,8 +525,8 @@ fn validation_rejects_malformed_versions_hierarchy_indices_and_geometry() {
 #[cfg(feature = "render")]
 #[test]
 fn skeleton_and_skin_loaders_register_sprite_dependencies() {
-    use acacia_loader::loader::{AssetLoader, LoadContext};
     use crate::skeleton::{Skeleton2DLoader, Skin2DLoader};
+    use acacia_loader::loader::{AssetLoader, LoadContext};
 
     let stored = sample_stored_skeleton();
     let skel_bytes = encode_skeleton_2d(&stored).unwrap();

@@ -3,7 +3,7 @@
 use std::fmt;
 
 use acacia_core::{Color, NodePose2D};
-use glam::Vec2;
+use glam::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 
 pub const SKELETON2D_FORMAT_VERSION: u32 = 0;
@@ -75,6 +75,24 @@ impl BonePose2D {
             && self.trs.rotation.is_finite()
             && self.trs.scale.is_finite()
             && self.shear.is_finite()
+    }
+
+    /// Converts this local bone pose into a 2x3 affine matrix, delegating to
+    /// [`NodePose2D::to_affine`] when unsheared and applying X/Y shear angles
+    /// in radians when sheared.
+    pub fn to_affine(self) -> Affine2 {
+        if self.shear == Vec2::ZERO {
+            return self.trs.to_affine();
+        }
+        let rx = self.trs.rotation + self.shear.x;
+        let ry = self.trs.rotation + core::f32::consts::FRAC_PI_2 + self.shear.y;
+        let (sx_sin, sx_cos) = rx.sin_cos();
+        let (sy_sin, sy_cos) = ry.sin_cos();
+        Affine2::from_cols(
+            Vec2::new(sx_cos * self.trs.scale.x, sx_sin * self.trs.scale.x),
+            Vec2::new(sy_cos * self.trs.scale.y, sy_sin * self.trs.scale.y),
+            self.trs.position,
+        )
     }
 }
 
@@ -229,17 +247,26 @@ pub enum SkeletonValidationError {
     TooManyBones(usize),
     EmptyBoneName(u16),
     DuplicateBoneName(String),
-    InvalidParentOrder { bone: u16, parent: u16 },
+    InvalidParentOrder {
+        bone: u16,
+        parent: u16,
+    },
     InvalidBonePose(u16),
     TooManySlots(usize),
     EmptySlotName(u16),
     DuplicateSlotName(String),
-    SlotBoneOutOfRange { slot: u16, bone: u16 },
+    SlotBoneOutOfRange {
+        slot: u16,
+        bone: u16,
+    },
     InvalidSlotColor(u16),
     TooManyConstraints(usize),
     EmptyConstraintName,
     DuplicateConstraintName(String),
-    ConstraintTargetOutOfRange { name: String, index: u16 },
+    ConstraintTargetOutOfRange {
+        name: String,
+        index: u16,
+    },
     InvalidIKChain(String),
     InvalidConstraintParameter(String),
     InvalidSubassetDirectory(usize),
@@ -249,7 +276,10 @@ pub enum SkeletonValidationError {
     SkinConstraintOutOfRange(u16),
     SkinSlotOutOfRange(u16),
     EmptySkinEntryName(u16),
-    DuplicateSkinEntry { slot: u16, name: String },
+    DuplicateSkinEntry {
+        slot: u16,
+        name: String,
+    },
     InvalidAttachmentGeometry {
         slot: u16,
         name: String,
@@ -266,7 +296,10 @@ impl fmt::Display for SkeletonValidationError {
             Self::EmptyBoneName(b) => write!(f, "bone {b} has an empty name"),
             Self::DuplicateBoneName(name) => write!(f, "duplicate bone name '{name}'"),
             Self::InvalidParentOrder { bone, parent } => {
-                write!(f, "bone {bone} references parent {parent}, which is not an earlier bone")
+                write!(
+                    f,
+                    "bone {bone} references parent {parent}, which is not an earlier bone"
+                )
             }
             Self::InvalidBonePose(b) => write!(f, "bone {b} contains a non-finite transform or negative length"),
             Self::TooManySlots(n) => write!(f, "slot count {n} exceeds maximum {MAX_SLOTS_2D}"),
@@ -283,13 +316,22 @@ impl fmt::Display for SkeletonValidationError {
                 write!(f, "constraint '{name}' references out-of-range bone or slot {index}")
             }
             Self::InvalidIKChain(name) => {
-                write!(f, "IK constraint '{name}' must constrain 1 or 2 parent-child bones with bend -1 or 1")
+                write!(
+                    f,
+                    "IK constraint '{name}' must constrain 1 or 2 parent-child bones with bend -1 or 1"
+                )
             }
             Self::InvalidConstraintParameter(name) => {
-                write!(f, "constraint '{name}' contains non-finite parameters or non-positive physics fps")
+                write!(
+                    f,
+                    "constraint '{name}' contains non-finite parameters or non-positive physics fps"
+                )
             }
             Self::InvalidSubassetDirectory(n) => {
-                write!(f, "subasset directory count {n} exceeds cap or contains empty/duplicate entries")
+                write!(
+                    f,
+                    "subasset directory count {n} exceeds cap or contains empty/duplicate entries"
+                )
             }
             Self::TooManySkinEntries(n) => write!(f, "skin entry count {n} exceeds maximum {MAX_SKIN_ENTRIES_2D}"),
             Self::SkinSkeletonMismatch => write!(f, "skin belongs to another skeleton"),
@@ -301,7 +343,10 @@ impl fmt::Display for SkeletonValidationError {
                 write!(f, "duplicate skin entry '{name}' on slot {slot}")
             }
             Self::InvalidAttachmentGeometry { slot, name, reason } => {
-                write!(f, "attachment '{name}' on slot {slot} failed geometry validation: {reason}")
+                write!(
+                    f,
+                    "attachment '{name}' on slot {slot} failed geometry validation: {reason}"
+                )
             }
         }
     }

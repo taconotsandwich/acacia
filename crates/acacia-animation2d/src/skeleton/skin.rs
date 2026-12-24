@@ -100,11 +100,7 @@ impl Skin2D {
             if let Some(&idx) = stored.path_constraints.iter().find(|&&i| i >= c.path_constraints) {
                 return Err(SkeletonValidationError::SkinConstraintOutOfRange(idx));
             }
-            if let Some(&idx) = stored
-                .physics_constraints
-                .iter()
-                .find(|&&i| i >= c.physics_constraints)
-            {
+            if let Some(&idx) = stored.physics_constraints.iter().find(|&&i| i >= c.physics_constraints) {
                 return Err(SkeletonValidationError::SkinConstraintOutOfRange(idx));
             }
         }
@@ -201,7 +197,13 @@ impl Skin2D {
 
     pub fn attachment(&self, slot: u16, name: &str) -> Option<&ResolvedAttachment2D> {
         self.entries
-            .binary_search_by(|entry| entry.key.slot.cmp(&slot).then_with(|| entry.key.name.as_str().cmp(name)))
+            .binary_search_by(|entry| {
+                entry
+                    .key
+                    .slot
+                    .cmp(&slot)
+                    .then_with(|| entry.key.name.as_str().cmp(name))
+            })
             .ok()
             .map(|idx| &self.entries[idx].attachment)
     }

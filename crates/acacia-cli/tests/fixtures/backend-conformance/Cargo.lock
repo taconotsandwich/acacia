@@ -59,6 +59,7 @@ dependencies = [
  "acacia-node",
  "acacia-render2d",
  "acacia-script-host",
+ "glam 0.34.2",
  "serde",
  "uuid",
 ]

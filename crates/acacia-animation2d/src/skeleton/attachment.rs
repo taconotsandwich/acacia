@@ -72,9 +72,7 @@ impl VertexVertices2D {
                 }
                 let mut total_influences = 0usize;
                 for v in 0..count {
-                    let slice = influences
-                        .vertex(v)
-                        .ok_or("missing vertex slice in SkinInfluences")?;
+                    let slice = influences.vertex(v).ok_or("missing vertex slice in SkinInfluences")?;
                     if slice.is_empty() {
                         return Err("each weighted vertex must have at least one bone influence");
                     }
@@ -271,12 +269,7 @@ impl Attachment2D {
                     return Err(bad("mesh parent_mesh references invalid slot or empty key"));
                 }
                 let sprite = register_sprite(mesh.sprite);
-                let sequence_frames = mesh
-                    .sequence_frames
-                    .iter()
-                    .copied()
-                    .map(&mut register_sprite)
-                    .collect();
+                let sequence_frames = mesh.sequence_frames.iter().copied().map(&mut register_sprite).collect();
                 Ok(ResolvedAttachment2D::Mesh {
                     sprite,
                     uvs: mesh.uvs.clone(),
@@ -311,12 +304,13 @@ impl Attachment2D {
             Self::Path(path) => {
                 let vcount = path.vertices.validate(bone_count).map_err(bad)?;
                 if vcount < 6 || !vcount.is_multiple_of(3) {
-                    return Err(bad("path attachment must hold at least 2 knots (6 control vertices, multiple of 3)"));
+                    return Err(bad(
+                        "path attachment must hold at least 2 knots (6 control vertices, multiple of 3)",
+                    ));
                 }
                 let knot_count = vcount / 3;
                 let segment_count = if path.closed { knot_count } else { knot_count - 1 };
-                if path.lengths.len() != segment_count
-                    || path.lengths.iter().any(|&len| !len.is_finite() || len < 0.0)
+                if path.lengths.len() != segment_count || path.lengths.iter().any(|&len| !len.is_finite() || len < 0.0)
                 {
                     return Err(bad("path segment lengths must match segment count and be finite >= 0"));
                 }
