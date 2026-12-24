@@ -104,24 +104,6 @@ impl AcaciaRenderFeature for ResolveFeature {
 
 impl acacia_render::engine::NativeRenderFeature for ResolveFeature {}
 
-pub fn threadgroup_argument_count(source: &str, symbol: &str) -> usize {
-    source
-        .split_once(&format!("kernel void {symbol}("))
-        .expect("emitted compute entry point")
-        .1
-        .split_once(") {")
-        .expect("entry point signature")
-        .0
-        .lines()
-        .filter(|line| {
-            line.trim()
-                .trim_start_matches(',')
-                .trim_start()
-                .starts_with("threadgroup ")
-        })
-        .count()
-}
-
 pub fn set_names(registries: &[CrateRegistry]) -> BTreeSet<&'static str> {
     registries
         .iter()

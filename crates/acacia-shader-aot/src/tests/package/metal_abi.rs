@@ -1,6 +1,5 @@
 use super::*;
 use acacia_shader::ShaderVariantSet;
-use acacia_shader_test_support::threadgroup_argument_count;
 
 #[test]
 fn generated_symbol_prefixing_respects_tokens_and_a_final_identifier() {

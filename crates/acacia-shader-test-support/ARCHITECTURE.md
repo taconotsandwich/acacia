@@ -18,7 +18,7 @@ Package: `acacia-rendering`. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `shared_library`, `portable_gpu`, `shader_backend`, `loaded`, `texture`, `ResolveFeature`, `threadgroup_argument_count`, `set_names` |
+| `src/lib.rs` | `shared_library`, `portable_gpu`, `shader_backend`, `loaded`, `texture`, `ResolveFeature`, `set_names` |
 | `corpus` | `assert_registries_bake!`, `assert_registries_emit!`, `assert_wgpu_library`, `assert_ash_library`, `artifact_directory`, JSON round-trip asserts |
 | `emission` | `find_reflection!` and `binding_at!` over an emission report |
 | `light_layout` | `LIGHT_RECORD_SIZE` and `light_declaring_sets`: every declared `GpuLight3D` matches the uploaded layout |
@@ -51,8 +51,7 @@ Package: `acacia-rendering`. Zone: dev.
   `acacia-shader` (`authoring`), `acacia-gpu` (`editor-backend`),
   `acacia-gpu-test-support`, `acacia-rhi-wgpu`, `acacia-rhi-ash`,
   `acacia-render`, `acacia-loader` and `acacia-ecs` for GPU fixtures.
-- Dependents (dev only): `acacia-shader-aot` and every package's
-  `-shader-aot` crate.
+- Dependents (dev only): every package's `-shader-aot` crate.
 
 ## Testing
 

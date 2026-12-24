@@ -1,5 +1,7 @@
-use acacia_shader_aot::{package::metal::emit_variant, prepare_variant};
-use acacia_shader_test_support::threadgroup_argument_count;
+use acacia_shader_aot::{
+    package::metal::{emit_variant, threadgroup_argument_count},
+    prepare_variant,
+};
 use acacia_water::shader_registry::variant_sets;
 
 #[test]

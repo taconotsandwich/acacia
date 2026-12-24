@@ -5568,7 +5568,6 @@ dependencies = [
  "acacia-rhi-wgpu",
  "acacia-shader",
  "acacia-shader-groups",
- "acacia-shader-test-support",
  "naga",
  "rspirv",
  "serde",
