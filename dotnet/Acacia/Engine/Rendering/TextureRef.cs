@@ -76,6 +76,14 @@ public readonly struct TextureRef : IEquatable<TextureRef>
         return ffi;
     }
 
+    /// <summary>The reference the engine's C ABI wrote as <paramref name="ffi"/>.</summary>
+    internal static unsafe TextureRef FromFfi(FfiTextureRef ffi) =>
+        new(
+            (TextureKind)ffi.Kind,
+            ffi.Handle,
+            new AssetId(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(ffi.AssetId, 16)))
+        );
+
     public bool Equals(TextureRef other) => _kind == other._kind && _handle == other._handle && _asset == other._asset;
 
     public override bool Equals(object? obj) => obj is TextureRef other && Equals(other);

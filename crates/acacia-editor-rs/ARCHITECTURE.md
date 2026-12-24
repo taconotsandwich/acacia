@@ -29,7 +29,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root | Re-exports, `declarations`, and the `__private` items the macros expand to |
-| `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorDrawItem`) and saved window state |
+| `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorDrawItem`, `EditorImage`) and saved window state |
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
 | `tool`, `viewport`, `gizmos`, `handles` | Viewport tools, `SnapSettings`, gizmo drawing and handle interaction |
 | `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors and tools |

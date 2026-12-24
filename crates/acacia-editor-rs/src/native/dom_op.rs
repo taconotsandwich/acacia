@@ -21,6 +21,20 @@ pub struct EditorDrawItem {
     pub data: String,
 }
 
+/// A UI element image recorded across the editor session boundary: a sprite
+/// asset, or a texture by its kind and its asset id or handle bits.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum EditorImage {
+    Nil,
+    Asset { id: acacia_core::AssetId },
+    RenderAsset { id: acacia_core::AssetId },
+    Runtime { handle: u64 },
+    Render { handle: u64 },
+    Sprite { id: acacia_core::AssetId },
+}
+
 /// One typed DOM write recorded by Rust or C# editor code on the session thread
 /// and applied on the main thread before UI layout.
 #[doc(hidden)]
@@ -217,15 +231,10 @@ pub enum EditorDomOp {
         element: u64,
         items: Vec<EditorDrawItem>,
     },
-    SetRenderTexture {
+    SetImage {
         canvas: u64,
         element: u64,
-        texture: Option<u64>,
-    },
-    SetTexture {
-        canvas: u64,
-        element: u64,
-        texture: Option<u64>,
+        image: EditorImage,
     },
 }
 
@@ -272,8 +281,7 @@ impl EditorDomOp {
             | Self::ReplaceCollection { canvas, .. }
             | Self::ApplyCollectionDiff { canvas, .. }
             | Self::ReplaceDrawList { canvas, .. }
-            | Self::SetRenderTexture { canvas, .. }
-            | Self::SetTexture { canvas, .. } => *canvas,
+            | Self::SetImage { canvas, .. } => *canvas,
         }
     }
 
@@ -319,8 +327,7 @@ impl EditorDomOp {
             | Self::TogglePopover { element, .. }
             | Self::ScrollIntoView { element, .. }
             | Self::ReplaceDrawList { element, .. }
-            | Self::SetRenderTexture { element, .. }
-            | Self::SetTexture { element, .. } => Some(*element),
+            | Self::SetImage { element, .. } => Some(*element),
         }
     }
 }

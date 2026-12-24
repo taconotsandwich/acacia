@@ -87,6 +87,22 @@ public class TextureRefTests
     }
 
     [Fact]
+    public void FromFfi_ReadsBackWhatToFfiWrites()
+    {
+        TextureRef[] references =
+        [
+            TextureRef.Empty,
+            AssetRef<TextureAsset>.From(SomeId),
+            AssetRef<RenderTextureAsset>.From(SomeId),
+            RuntimeTexture.WrapBorrowed(0x0000_0003_0000_0001),
+            RenderTexture.WrapBorrowed(0x0000_0004_0000_0002),
+        ];
+
+        foreach (TextureRef reference in references)
+            Assert.Equal(reference, TextureRef.FromFfi(reference.ToFfi()));
+    }
+
+    [Fact]
     public void Equality_FollowsKindAndPayload()
     {
         TextureRef first = RuntimeTexture.WrapBorrowed(0x0000_0001_0000_0002);

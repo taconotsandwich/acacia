@@ -15,7 +15,7 @@ use acacia_ui_api::{
     DomRect, UIBindingId, UIBindingWrite, UICollectionChange, UICollectionId, UICollectionKey, UICollectionRecord,
     UIDocumentInstanceId, UIScrollAlignment, UITextRange, UIValue,
 };
-use acacia_ui_mount::UIDrawItem;
+use acacia_ui_mount::{UIDrawItem, UIImage};
 
 use crate::helpers::no_world_status;
 
@@ -260,11 +260,7 @@ pub trait UIDomFallback {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_render_texture(&self, _canvas: Entity, _element: Entity, _texture: Option<u64>) -> Result<(), StatusCode> {
-        Err(StatusCode::Unsupported)
-    }
-
-    fn set_texture(&self, _canvas: Entity, _element: Entity, _texture: Option<u64>) -> Result<(), StatusCode> {
+    fn set_image(&self, _canvas: Entity, _element: Entity, _image: UIImage) -> Result<(), StatusCode> {
         Err(StatusCode::Unsupported)
     }
 }

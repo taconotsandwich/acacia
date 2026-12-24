@@ -145,6 +145,37 @@ impl From<AssetRef<acacia_render2d::Sprite>> for UIImage {
     }
 }
 
+/// What a [`UIImage`] holds, spelled the same whichever packages are built,
+/// for the engine code that carries an image across the C ABI or a thread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UIImageParts {
+    /// A whole texture.
+    Texture(TextureRef),
+    /// A sprite asset, by id.
+    Sprite(AssetId),
+}
+
+/// What `image` holds.
+pub fn ui_image_parts(image: UIImage) -> UIImageParts {
+    match image {
+        UIImage::Texture(texture) => UIImageParts::Texture(texture),
+        #[cfg(feature = "rendering2d")]
+        UIImage::Sprite(sprite) => UIImageParts::Sprite(sprite.id()),
+    }
+}
+
+/// The image `parts` spell, or `None` for a sprite where the 2D rendering
+/// package is not built. A nil sprite id gives [`UIImage::nil`].
+pub fn ui_image_from_parts(parts: UIImageParts) -> Option<UIImage> {
+    match parts {
+        UIImageParts::Texture(texture) => Some(UIImage::Texture(texture)),
+        #[cfg(feature = "rendering2d")]
+        UIImageParts::Sprite(id) => Some(AssetRef::<acacia_render2d::Sprite>::new(id).into()),
+        #[cfg(not(feature = "rendering2d"))]
+        UIImageParts::Sprite(_) => None,
+    }
+}
+
 /// Why an element was not handed an image.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UIElementImageRefusal {

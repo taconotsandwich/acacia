@@ -1518,6 +1518,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiUIEvent, detail_kind) == 162);
     assert!(std::mem::offset_of!(FfiFfiUIEvent, collection_key_kind) == 163);
     assert!(std::mem::offset_of!(FfiFfiUIEvent, reserved) == 164);
+    assert!(std::mem::size_of::<FfiUIImage>() == 48);
+    assert!(std::mem::offset_of!(FfiUIImage, sprite) == 0);
+    assert!(std::mem::offset_of!(FfiUIImage, texture) == 16);
     assert!(std::mem::size_of::<FfiVideoSnapshot>() == 72);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, surface) == 0);
     assert!(std::mem::offset_of!(FfiVideoSnapshot, position) == 8);

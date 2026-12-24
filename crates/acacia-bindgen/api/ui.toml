@@ -203,25 +203,39 @@ params = [
 ]
 doc = "Mount a UICanvas at an element of another canvas, or draw it on its own window again with host 0."
 
-[[functions]]
-name = "acacia_ui_element_render_texture_set"
-returns = "StatusCode"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "element", type = "Entity" },
-    { name = "texture", type = "u64" },
+# One UIImage across the C ABI: a sprite asset's big-endian uuid bytes, all
+# zero when the image is a texture, and the texture, empty when it is a
+# sprite. Both empty is the image that shows nothing.
+[[types]]
+name = "UIImage"
+csharp_name = "FfiUIImage"
+generate_ffi = true
+kind = "struct"
+rust_module = "ui"
+fields = [
+    { name = "sprite", type = "[u8; 16]" },
+    { name = "texture", type = "TextureRef" },
 ]
-doc = "Show a RenderTexture in an element of a UICanvas, or with texture 0 stop showing it."
 
 [[functions]]
-name = "acacia_ui_element_texture_set"
+name = "acacia_ui_element_image_set"
 returns = "StatusCode"
 params = [
     { name = "canvas_entity", type = "Entity" },
     { name = "element", type = "Entity" },
-    { name = "texture", type = "u64" },
+    { name = "image", type = "*const UIImage" },
 ]
-doc = "Show an applied Rgba8UnormSrgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it."
+doc = "Show an image in an element of a UICanvas, or with the empty image stop showing the one it was handed."
+
+[[functions]]
+name = "acacia_ui_element_image_get"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_image", type = "*mut UIImage" },
+]
+doc = "Write the image an element of a UICanvas was handed and still shows, else the empty image, to out_image."
 
 # ---------------------------------------------------------------------------
 # Document

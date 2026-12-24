@@ -1,11 +1,12 @@
 use std::{any::Any, collections::BTreeMap, rc::Rc};
 
 use acacia_core::Entity;
+use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::{
     presentation::{
-        EditorDomForward, EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorDrawItem, PresentationEndpoint,
-        PresentationPayload, PresentationProvider, PresentationUIEvent, apply_editor_dom_ops,
+        EditorDomForward, EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorDrawItem, EditorImage,
+        PresentationEndpoint, PresentationPayload, PresentationProvider, PresentationUIEvent, apply_editor_dom_ops,
     },
     session_thread::{
         EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap, SessionHandle,
@@ -18,7 +19,21 @@ use acacia_ui_api::{
     UICommandError, UIDocumentInstanceId, UIScrollAlignment, UITextRange, UIValue,
 };
 use acacia_ui_ffi::{UIDomFallback, bind_dom_fallback, ui_error_status};
-use acacia_ui_mount::{UIDocumentStore, UIDrawItem};
+use acacia_ui_mount::{UIDocumentStore, UIDrawItem, UIImage, UIImageParts, ui_image_parts};
+
+/// The wire form of `image`.
+fn editor_image(image: UIImage) -> EditorImage {
+    match ui_image_parts(image) {
+        UIImageParts::Sprite(id) => EditorImage::Sprite { id },
+        UIImageParts::Texture(texture) => match texture_ref_parts(texture) {
+            TextureRefParts::Nil => EditorImage::Nil,
+            TextureRefParts::Asset(id) => EditorImage::Asset { id },
+            TextureRefParts::RenderAsset(id) => EditorImage::RenderAsset { id },
+            TextureRefParts::Runtime(handle) => EditorImage::Runtime { handle },
+            TextureRefParts::Render(handle) => EditorImage::Render { handle },
+        },
+    }
+}
 
 fn entity_bits(entity: Entity) -> u64 {
     if entity == Entity::PLACEHOLDER {
@@ -424,20 +439,11 @@ impl UIDomFallback for ProxyFallback {
         })
     }
 
-    fn set_render_texture(&self, canvas: Entity, element: Entity, texture: Option<u64>) -> Result<(), StatusCode> {
-        self.record(EditorDomOp::SetRenderTexture {
+    fn set_image(&self, canvas: Entity, element: Entity, image: UIImage) -> Result<(), StatusCode> {
+        self.record(EditorDomOp::SetImage {
             canvas: entity_bits(canvas),
             element: entity_bits(element),
-            texture,
-        })
-        .map(drop)
-    }
-
-    fn set_texture(&self, canvas: Entity, element: Entity, texture: Option<u64>) -> Result<(), StatusCode> {
-        self.record(EditorDomOp::SetTexture {
-            canvas: entity_bits(canvas),
-            element: entity_bits(element),
-            texture,
+            image: editor_image(image),
         })
         .map(drop)
     }

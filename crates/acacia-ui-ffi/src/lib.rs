@@ -33,7 +33,7 @@ pub use mount::{acacia_ui_canvas_mount_get, acacia_ui_canvas_mount_set};
 
 #[path = "ui/render_texture.rs"]
 mod render_texture;
-pub use render_texture::{acacia_ui_element_render_texture_set, acacia_ui_element_texture_set};
+pub use render_texture::{acacia_ui_element_image_get, acacia_ui_element_image_set};
 
 #[path = "ui/document.rs"]
 mod document;
@@ -141,8 +141,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_canvas_set_clock,
         acacia_ui_canvas_mount_get,
         acacia_ui_canvas_mount_set,
-        acacia_ui_element_render_texture_set,
-        acacia_ui_element_texture_set,
+        acacia_ui_element_image_get,
+        acacia_ui_element_image_set,
         acacia_ui_document_is_mounted,
         acacia_ui_document_get_instance,
         acacia_ui_document_root,
@@ -233,5 +233,7 @@ acacia_scripting_core::domain_ffi_exports! {
 mod tests;
 
 pub mod ffi_types {
+    use acacia_scripting_core::types::FfiTextureRef;
+
     include!("ffi_types_ui.rs");
 }

@@ -106,3 +106,10 @@ pub struct FfiFfiUIEvent {
     pub collection_key_kind: u8,
     pub reserved: u32,
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiUIImage {
+    pub sprite: [u8; 16],
+    pub texture: FfiTextureRef,
+}

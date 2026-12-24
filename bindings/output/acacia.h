@@ -259,6 +259,7 @@ typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
 typedef struct acacia_ffi_ui_canvas_mount acacia_ffi_ui_canvas_mount;
 typedef struct acacia_ffi_dom_rect acacia_ffi_dom_rect;
 typedef struct acacia_ffi_ui_event acacia_ffi_ui_event;
+typedef struct acacia_ui_image acacia_ui_image;
 typedef struct acacia_video_snapshot acacia_video_snapshot;
 typedef struct acacia_ffi_water_surface acacia_ffi_water_surface;
 typedef struct acacia_ffi_water_sample acacia_ffi_water_sample;
@@ -2941,6 +2942,11 @@ struct acacia_ffi_ui_event {
     uint32_t reserved;
 };
 
+struct acacia_ui_image {
+    uint8_t sprite[16];
+    acacia_texture_ref texture;
+};
+
 typedef uint8_t acacia_video_error_category;
 #define ACACIA_VIDEO_ERROR_CATEGORY_NONE 0
 #define ACACIA_VIDEO_ERROR_CATEGORY_SOURCE 1
@@ -5216,8 +5222,8 @@ acacia_status_code acacia_ui_canvas_set_clock(acacia_entity entity, const uint8_
 acacia_status_code acacia_ui_canvas_get_effective_clock(acacia_entity entity, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
 acacia_status_code acacia_ui_canvas_mount_get(acacia_entity entity, acacia_ffi_ui_canvas_mount* out_data);
 acacia_status_code acacia_ui_canvas_mount_set(acacia_entity entity, const acacia_ffi_ui_canvas_mount* data);
-acacia_status_code acacia_ui_element_render_texture_set(acacia_entity canvas_entity, acacia_entity element, uint64_t texture);
-acacia_status_code acacia_ui_element_texture_set(acacia_entity canvas_entity, acacia_entity element, uint64_t texture);
+acacia_status_code acacia_ui_element_image_set(acacia_entity canvas_entity, acacia_entity element, const acacia_ui_image* image);
+acacia_status_code acacia_ui_element_image_get(acacia_entity canvas_entity, acacia_entity element, acacia_ui_image* out_image);
 acacia_status_code acacia_ui_document_is_mounted(acacia_entity canvas, uint8_t* out_mounted);
 acacia_status_code acacia_ui_document_get_instance(acacia_entity canvas, uint64_t* out_instance);
 acacia_status_code acacia_ui_document_root(acacia_entity canvas, acacia_entity* out_element);
