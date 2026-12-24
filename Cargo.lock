@@ -6900,6 +6900,7 @@ dependencies = [
  "acacia-video",
  "ffmpeg-next",
  "goblin",
+ "pkg-config",
  "tempfile",
  "uuid",
 ]
