@@ -3,9 +3,8 @@
 //! fields a task type declares, and the reader its decode function asks.
 
 use acacia_core::{Asset, AssetId, AssetRef};
-use acacia_script_host::ctx::{Assets, ScriptCtx};
 
-use super::error::{BehaviorBindingProblem, BehaviorBindingProblemKind};
+use super::{AssetTypeLookup, BehaviorBindingProblem, BehaviorBindingProblemKind};
 
 /// The kind of a configuration field, by the managed `BehaviorTaskFieldKind` name.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -47,13 +46,13 @@ impl ConfigValue {
 
 /// A node's configuration: its fields in strictly ascending byte order.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct TaskConfig {
+pub(crate) struct TaskConfig {
     values: Vec<(String, ConfigValue)>,
 }
 
 impl TaskConfig {
     /// The configuration `bytes` encode, or `None` when they break the format.
-    pub(super) fn decode(bytes: &[u8]) -> Option<Self> {
+    pub(crate) fn decode(bytes: &[u8]) -> Option<Self> {
         let mut reader = Bytes(bytes);
         let count = reader.u32()?;
         if count as usize > bytes.len() {
@@ -208,7 +207,7 @@ impl BehaviorTaskField {
         &self,
         leaf: &str,
         config: &TaskConfig,
-        cx: &ScriptCtx<'_>,
+        asset_type: AssetTypeLookup<'_>,
         problems: &mut Vec<BehaviorBindingProblem>,
     ) {
         let problem = |kind, detail: String| {
@@ -240,7 +239,7 @@ impl BehaviorTaskField {
                 }
             }
             ConfigValue::AssetRef(asset) => {
-                let reason = match Assets::get_catalog_type(cx, *asset) {
+                let reason = match asset_type(*asset) {
                     Ok(type_name) if type_name == self.asset_type => return,
                     Ok(_) => String::from("."),
                     Err(error) => format!(": {error}"),
@@ -264,7 +263,7 @@ pub struct BehaviorTaskConfigReader<'a> {
 }
 
 impl<'a> BehaviorTaskConfigReader<'a> {
-    pub(super) fn new(config: &'a TaskConfig, fields: &'a [BehaviorTaskField]) -> Self {
+    pub(crate) fn new(config: &'a TaskConfig, fields: &'a [BehaviorTaskField]) -> Self {
         Self { config, fields }
     }
 

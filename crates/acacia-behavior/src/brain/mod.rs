@@ -2,8 +2,6 @@
 //! directly as the managed `AgentBrain` drives it through the C ABI.
 
 mod asset;
-mod blackboard;
-mod config;
 mod error;
 mod events;
 mod leaves;
@@ -21,11 +19,9 @@ use std::sync::Arc;
 use acacia_app::Time;
 use acacia_core::AssetRef;
 use acacia_script_host::callbacks::{FixedUpdate, OnDestroy, OnDisable, OnEnable, Update};
-use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::ctx::{Assets, ScriptCtx};
 
-pub use blackboard::{Blackboard, BlackboardKey};
-pub use config::{BehaviorTaskConfigReader, BehaviorTaskField};
-pub use error::{AgentBrainError, BehaviorContractError, BehaviorTaskTypeError};
+pub use error::{AgentBrainError, BehaviorContractError};
 pub use events::{
     FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, StateChangedEventArgs, TaskExitEventArgs,
 };
@@ -33,11 +29,11 @@ pub use leaves::{LeafProvider, LeafTable};
 pub use task::{BehaviorTask, BehaviorTaskContext, BehaviorTaskRegistry, BehaviorTaskType};
 
 use self::asset::load_graph;
-use self::config::TaskConfig;
-use self::error::{BehaviorBindingProblem, BehaviorBindingProblemKind};
 use self::leaves::Leaf;
-use self::task::{TaskActivations, TaskFactory};
+use self::task::TaskFactory;
+use crate::blackboard::Blackboard;
 use crate::graph::{RegionBody, RegionId, StateId};
+use crate::typed_task::{BehaviorBindingProblem, BehaviorBindingProblemKind, TaskActivations, TaskConfig};
 use crate::{
     BehaviorClock, BehaviorGraph, BehaviorOutcome, BehaviorOwner, BehaviorVm, ExecutionId, ExecutionPhase, ExitCause,
     LayerStatus, LeafKind, LeafRequest, LeafResult, PausePolicy, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
@@ -139,7 +135,7 @@ struct Runner<L> {
     revision: u64,
     /// The graph a swap in progress activates once the VM moves to its revision.
     candidate: Option<BoundGraph<L>>,
-    activations: TaskActivations,
+    activations: TaskActivations<dyn BehaviorTask>,
 }
 
 struct PendingSwap<L> {
@@ -510,6 +506,7 @@ impl<L: LeafProvider> AgentBrain<L> {
         }
         let mut registry = BehaviorTaskRegistry::default();
         L::register_task_types(&mut registry)?;
+        let asset_type = |asset| Assets::get_catalog_type(cx, asset).map_err(|error| error.to_string());
         let mut problems = Vec::new();
         let mut bindings = Vec::with_capacity(asset.required_leaves().len());
         for requirement in asset.required_leaves() {
@@ -521,7 +518,7 @@ impl<L: LeafProvider> AgentBrain<L> {
                         reason: format!("typed task node '{name}' carries configuration the runtime cannot read"),
                     })?;
                     match registry.get(name) {
-                        Some(task_type) => task_type.bind(&config, cx, &mut problems).map(Binding::Task),
+                        Some(task_type) => task_type.bind(&config, &asset_type, &mut problems).map(Binding::Task),
                         None => {
                             let message = format!("Task type '{name}' is not registered.");
                             let kind = BehaviorBindingProblemKind::MissingTaskType;
@@ -766,7 +763,11 @@ impl<L: LeafProvider> AgentBrain<L> {
                     .as_mut()
                     .ok_or(VmError::RuntimeInvariant("the brain has no execution"))?;
                 let mut context = BehaviorTaskContext::new(cx, execution, delta_time, scratch);
-                LeafResult::Task(runner.activations.tick(&factory, &mut context))
+                let (task, entered) = runner.activations.activate(execution, || factory());
+                if entered {
+                    task.enter(&mut context);
+                }
+                LeafResult::Task(task.tick(&mut context))
             }
             _ => return Err(VmError::RuntimeInvariant("the VM asked for a leaf of another kind").into()),
         };
@@ -819,9 +820,11 @@ impl<L: LeafProvider> AgentBrain<L> {
         };
         notify(held, || {
             let Self { runner, scratch, .. } = self;
-            if let Some(runner) = runner {
+            if let Some(runner) = runner
+                && let Some(mut task) = runner.activations.remove(exit.execution)
+            {
                 let mut context = BehaviorTaskContext::new(cx, exit.execution, 0.0, scratch);
-                runner.activations.exit(&mut context, exit.cause);
+                task.exit(&mut context, exit.cause);
             }
         });
         let mut index = 0;
@@ -838,9 +841,12 @@ impl<L: LeafProvider> AgentBrain<L> {
             value: feedback.outcome.value,
         };
         let Self { runner, scratch, .. } = self;
-        if let Some(runner) = runner {
+        if let Some(task) = runner
+            .as_mut()
+            .and_then(|runner| runner.activations.get_mut(args.execution))
+        {
             let mut context = BehaviorTaskContext::new(cx, args.execution, 0.0, scratch);
-            runner.activations.feedback(&mut context, args.kind, args.value);
+            task.feedback(&mut context, args.kind, args.value);
         }
         let mut index = 0;
         while let Some(&handler) = self.handlers.feedback.get(index) {

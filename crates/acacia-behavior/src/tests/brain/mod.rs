@@ -8,7 +8,6 @@ use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{FixedUpdate, OnDestroy, OnDisable, OnEnable, ScriptCtx, Update, script};
 
-use super::error::{BehaviorBindingProblem, BehaviorBindingProblemKind as Kind};
 use crate::authoring::BehaviorGraphDescriptorKeys as Keys;
 use crate::graph::authoring::tests::{Author, choice, compile_with, field, load_current_manifest, text, text_list};
 use crate::script::{
@@ -17,8 +16,7 @@ use crate::script::{
     ExecutionPhase, ExitCause, FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, LayerStatus,
     LeafProvider, LeafTable, StateChangedEventArgs, TaskExitEventArgs,
 };
-
-mod blackboard;
+use crate::typed_task::{BehaviorBindingProblem, BehaviorBindingProblemKind as Kind};
 
 const MANIFEST: &str = r#"{
   "tasks": [{

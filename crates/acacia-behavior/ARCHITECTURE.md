@@ -28,7 +28,8 @@ Package: `acacia-behavior`. Zone: runtime.
 | `snapshot` | `BehaviorSnapshot`, `BtNodeStatus`, `ActiveDelayTimer`, `StateChange` |
 | `ecs` | `BehaviorRuntimeSet` of generational slots, `BehaviorInstance`, `BehaviorOwner`, `BehaviorPlugin` |
 | `inspection` | `BehaviorInspectionProvider`, `BehaviorRecord`, `BehaviorCommand` and their payload names |
-| `brain` | `AgentBrain` for Rust scripts: `LeafTable` and `LeafProvider`, `BehaviorTask` and `BehaviorTaskContext`, `BehaviorTaskType`, `BehaviorTaskField`, `BehaviorTaskRegistry` and `BehaviorTaskConfigReader`, `Blackboard` and `BlackboardKey`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data` |
+| `brain` | `AgentBrain` for Rust scripts: `LeafTable` and `LeafProvider`, `BehaviorTask` and `BehaviorTaskContext`, `BehaviorTaskType` and `BehaviorTaskRegistry`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data` |
+| `typed_task`, `blackboard` | What a typed task binds and runs through in any host: `TaskConfig` (the configuration wire format), `BehaviorTaskField`, `BehaviorTaskConfigReader`, the identifier rule, binding problems and `TaskActivations`; `Blackboard` and `BlackboardKey` |
 | `engine`, `src/script.rs` | Cross-crate `BehaviorGraph` runtime decode/inspection helpers (`behavior_graph_*`); explicit opt-in script API re-exports |
 
 ## Key types
@@ -116,8 +117,8 @@ Package: `acacia-behavior`. Zone: runtime.
 - `inspection`: the `inspection` module and its provider, which
   `BehaviorPlugin` registers. Turned on by the `editor-host` feature of
   `acacia-runtime`, by `acacia-behavior-editor` and `acacia-graph-editor`.
-- `native-scripts`: the `brain` module and its `script` re-exports.
-  Turned on by the `script` feature of the `acacia` facade.
+- `native-scripts`: the `brain`, `typed_task` and `blackboard` modules and
+  their `script` re-exports; the `acacia` facade's `script` turns it on.
 
 ## Testing
 

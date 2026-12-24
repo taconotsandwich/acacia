@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "native-scripts")]
+mod blackboard;
+#[cfg(feature = "native-scripts")]
 mod brain;
 mod bt;
 mod ecs;
@@ -10,6 +12,8 @@ mod graph;
 pub mod inspection;
 mod model;
 mod snapshot;
+#[cfg(feature = "native-scripts")]
+mod typed_task;
 mod vm;
 
 /// The supported binary format of compiled behavior graphs.

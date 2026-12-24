@@ -18,9 +18,12 @@ pub use crate::RootCompletion;
 #[cfg(feature = "native-scripts")]
 pub use crate::VmError;
 #[cfg(feature = "native-scripts")]
+pub use crate::blackboard::{Blackboard, BlackboardKey};
+#[cfg(feature = "native-scripts")]
 pub use crate::brain::{
-    AgentBrain, AgentBrainError, BehaviorContractError, BehaviorTask, BehaviorTaskConfigReader, BehaviorTaskContext,
-    BehaviorTaskField, BehaviorTaskRegistry, BehaviorTaskType, BehaviorTaskTypeError, Blackboard, BlackboardKey,
-    FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, LeafProvider, LeafTable,
+    AgentBrain, AgentBrainError, BehaviorContractError, BehaviorTask, BehaviorTaskContext, BehaviorTaskRegistry,
+    BehaviorTaskType, FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, LeafProvider, LeafTable,
     StateChangedEventArgs, TaskExitEventArgs,
 };
+#[cfg(feature = "native-scripts")]
+pub use crate::typed_task::{BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError};
