@@ -1,8 +1,10 @@
-//! The shadow feature's settings, and the shadow configuration a 3D
-//! renderer applies to the world from them.
+//! The shadow feature's settings, the shadow configuration a 3D renderer
+//! applies to the world from them, and the configuration each output draws
+//! with once its camera's overrides are laid over them.
 
+use acacia_binary::Table;
 use acacia_core::{SettingBlock, SettingSchema};
-use acacia_ecs::World;
+use acacia_ecs::{Resource, World};
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{
@@ -15,6 +17,14 @@ use acacia_gpu::GpuDevice;
 use crate::draw::MaterialBindGroupStore;
 
 pub(super) const SHADOW: &str = "acacia::shadow";
+
+/// The shadow settings of the renderer `Camera3D` cameras draw with by
+/// default, as it saved them: the world's shadow configuration and each
+/// output's are resolved from them.
+#[derive(Default)]
+pub(crate) struct RendererShadowSettings(Table);
+
+impl Resource for RendererShadowSettings {}
 
 /// The schema of the shadow feature's settings. A setting a renderer leaves
 /// unset takes the default of its `quality` rather than the schema's.
@@ -116,20 +126,86 @@ pub(crate) fn apply_shadow_settings(world: &mut World, config: &AcaciaRendererCo
     else {
         if !draws_shadows(world) {
             world.remove_resource::<ShadowConfig>();
+            world.remove_resource::<RendererShadowSettings>();
         }
         return;
     };
-    let shadow = settings_block(&std::sync::Arc::new(settings_schema()), &feature.settings)
-        .and_then(|settings| shadow_config(&settings));
-    let shadow = match shadow {
+    let shadow = match resolve(&[&feature.settings]) {
         Ok(shadow) => shadow,
         Err(error) => {
             tracing::error!("renderer shadow settings: {error}");
             return;
         }
     };
+    world.insert_resource(RendererShadowSettings(feature.settings.clone()));
     world.insert_resource(shadow);
     rebuild_pipelines(world);
+}
+
+/// The shadow configuration the current output draws with: the renderer's
+/// shadow settings with its camera's overrides of them laid over, in the
+/// settings each output fits its cascades and uploads its uniforms with
+/// (max distance, cascade split, depth and normal bias, filter). The atlas
+/// size, cascade count and slope bias size the shadow maps and depth
+/// pipelines every output of the frame shares, so they stay the world's.
+/// `None` while the world draws no shadows.
+pub(crate) fn output_shadow_config(world: &World) -> Option<ShadowConfig> {
+    let frame = world.get_resource::<ShadowConfig>()?.clone();
+    let Some(camera) = camera_shadow_settings(world) else {
+        return Some(frame);
+    };
+    match resolve(&[&renderer_settings(world), &camera]) {
+        Ok(output) => Some(ShadowConfig {
+            max_distance: output.max_distance,
+            depth_bias: output.depth_bias,
+            normal_bias: output.normal_bias,
+            filter: output.filter,
+            cascade_split_lambda: output.cascade_split_lambda,
+            ..frame
+        }),
+        Err(error) => {
+            tracing::warn!("camera shadow overrides skipped: {error}");
+            Some(frame)
+        }
+    }
+}
+
+/// The current output camera's overrides of the shadow settings, as a
+/// settings table, or `None` when it overrides none.
+fn camera_shadow_settings(world: &World) -> Option<Table> {
+    let overrides = acacia_render::engine::current_camera_render_overrides(world)?;
+    let mut table = Table::new();
+    for field in settings_schema().fields {
+        let Some(value) = overrides.feature_setting(SHADOW, &field.name) else {
+            continue;
+        };
+        match acacia_render::engine::setting_value_to_binary_value(value) {
+            Ok(value) => {
+                table.insert(field.name, value);
+            }
+            Err(error) => tracing::warn!("camera shadow override {} skipped: {error}", field.name),
+        }
+    }
+    (!table.is_empty()).then_some(table)
+}
+
+/// The shadow configuration of the settings of `layers`, each later
+/// layer's settings in place of the earlier ones'.
+fn resolve(layers: &[&Table]) -> Result<ShadowConfig, FeatureSettingError> {
+    let mut settings = Table::new();
+    for layer in layers {
+        settings.extend(layer.iter().map(|(key, value)| (key.clone(), value.clone())));
+    }
+    settings_block(&std::sync::Arc::new(settings_schema()), &settings).and_then(|settings| shadow_config(&settings))
+}
+
+/// The shadow settings of the renderer `Camera3D` cameras draw with, or none
+/// when it names no shadow feature.
+fn renderer_settings(world: &World) -> Table {
+    world
+        .get_resource::<RendererShadowSettings>()
+        .map(|settings| settings.0.clone())
+        .unwrap_or_default()
 }
 
 /// Whether the pipeline `Camera3D` cameras draw with, the kind's own or

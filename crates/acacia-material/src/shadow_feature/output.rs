@@ -18,7 +18,7 @@ pub(crate) fn prepare_shadow_output(world: &mut World) {
     else {
         return;
     };
-    let Some(config) = world.get_resource::<ShadowConfig>().map(|config| config.clone()) else {
+    let Some(config) = output_shadow_config(world) else {
         return;
     };
     if world.get_resource::<ShadowState>().is_none()
@@ -58,7 +58,7 @@ fn upload_current_state(world: &mut World) {
     else {
         return;
     };
-    let Some(config) = world.get_resource::<ShadowConfig>().map(|config| config.clone()) else {
+    let Some(config) = output_shadow_config(world) else {
         return;
     };
     if world.get_resource::<ShadowState>().is_none()
