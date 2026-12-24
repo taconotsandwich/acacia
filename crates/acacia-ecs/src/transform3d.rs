@@ -14,6 +14,7 @@ use crate::{TransformMotionResets, TransformTeleportError};
 
 /// Parent-relative transform, written by gameplay code.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 pub struct Transform3D {
     pub(crate) position: Vec3,
     pub(crate) rotation: Quat,
@@ -148,6 +149,7 @@ impl Default for Transform3D {
 
 /// World-space transform, computed by the engine. Never written by gameplay.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[serde(default)]
 pub struct WorldTransform3D {
     pub(crate) position: Vec3,
     pub(crate) rotation: Quat,

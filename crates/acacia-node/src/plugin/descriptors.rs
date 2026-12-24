@@ -21,20 +21,20 @@ pub fn register_render_layers_node_descriptor(registry: &mut NodeComponentRegist
             component: "RenderLayers".to_string(),
             message: "expected value table".to_string(),
         })?;
-        let mask = table
-            .get("mask")
-            .and_then(acacia_binary::Value::as_integer)
-            .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: "RenderLayers".to_string(),
-                message: "field 'mask' must be an integer".to_string(),
-            })?;
-        if !(0..=u32::MAX as i64).contains(&mask) {
-            return Err(NodeError::ComponentDeserialize {
-                component: "RenderLayers".to_string(),
-                message: "field 'mask' must fit in u32".to_string(),
-            });
-        }
-        world.add_component(entity, RenderLayers(mask as u32));
+        let layers = match table.get("mask") {
+            Some(mask) => {
+                let mask = mask.as_integer().ok_or_else(|| NodeError::ComponentDeserialize {
+                    component: "RenderLayers".to_string(),
+                    message: "field 'mask' must be an integer".to_string(),
+                })?;
+                RenderLayers(u32::try_from(mask).map_err(|_| NodeError::ComponentDeserialize {
+                    component: "RenderLayers".to_string(),
+                    message: "field 'mask' must fit in u32".to_string(),
+                })?)
+            }
+            None => RenderLayers::default(),
+        };
+        world.add_component(entity, layers);
         Ok(())
     });
 
@@ -68,13 +68,19 @@ pub fn register_render_layers_node_descriptor(registry: &mut NodeComponentRegist
             let Some(layers) = world.get_component::<RenderLayers>(entity) else {
                 return Ok(None);
             };
-            let mut table = acacia_binary::Table::new();
-            table.insert("mask".to_string(), acacia_binary::Value::Integer(layers.0 as i64));
-            Ok(Some(acacia_binary::Value::Table(table)))
+            Ok(Some(render_layers_value(*layers)))
         });
-        descriptor.with_authoring(serialize_fn, None)
+        let default_fn: crate::registry::DefaultFn = Arc::new(|| Ok(render_layers_value(RenderLayers::default())));
+        descriptor.with_authoring(serialize_fn, Some(default_fn))
     };
     registry.register_custom(descriptor);
+}
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+fn render_layers_value(layers: RenderLayers) -> acacia_binary::Value {
+    let mut table = acacia_binary::Table::new();
+    table.insert("mask".to_string(), acacia_binary::Value::Integer(layers.0 as i64));
+    acacia_binary::Value::Table(table)
 }
 
 pub(crate) fn register_disabled_node_descriptor(registry: &mut NodeComponentRegistry) {
