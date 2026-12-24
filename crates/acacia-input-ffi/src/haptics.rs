@@ -1,6 +1,9 @@
 #[cfg(feature = "input-maps")]
 use super::user_access::write_user;
 use crate::ffi_types::FfiInputTriggerEffect;
+#[cfg(feature = "input-maps")]
+use acacia_ffi_abi::ArgError;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -46,6 +49,73 @@ pub extern "C" fn acacia_input_user_stop_rumble(user_index: i32) -> StatusCode {
                 }
             })
             .unwrap_or_else(|status| status)
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_input_rumble_get_enabled(out_enabled: Out<'_, u8>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        crate::with_input_maps!((out_enabled), StatusCode::Unsupported, {
+            if out_enabled.is_null() {
+                return report("out_enabled", ArgError::Null { len: None });
+            }
+            crate::read_input(|input| {
+                out_enabled.write(u8::from(input.rumble_enabled()));
+                StatusCode::Ok
+            })
+            .unwrap_or(StatusCode::InternalError)
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_input_rumble_set_enabled(enabled: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        crate::with_input_maps!((enabled), StatusCode::Unsupported, {
+            let enabled = match enabled {
+                0 => false,
+                1 => true,
+                _ => {
+                    set_last_error("rumble enabled must be 0 or 1");
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            crate::write_input(|input| {
+                input.set_rumble_enabled(enabled);
+                StatusCode::Ok
+            })
+            .unwrap_or(StatusCode::InternalError)
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_input_rumble_get_strength(out_strength: Out<'_, f32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        crate::with_input_maps!((out_strength), StatusCode::Unsupported, {
+            if out_strength.is_null() {
+                return report("out_strength", ArgError::Null { len: None });
+            }
+            crate::read_input(|input| {
+                out_strength.write(input.rumble_strength());
+                StatusCode::Ok
+            })
+            .unwrap_or(StatusCode::InternalError)
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_input_rumble_set_strength(strength: f32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        crate::with_input_maps!((strength), StatusCode::Unsupported, {
+            crate::write_input(|input| rumble_status(input.set_rumble_strength(strength)))
+                .unwrap_or(StatusCode::InternalError)
         })
     })
 }

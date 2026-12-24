@@ -4275,6 +4275,10 @@ uint8_t acacia_input_device_glyph(uint32_t device_id, uint32_t path, uint8_t* ou
 uint8_t acacia_input_binding_glyph(const acacia_input_binding_key* key, uint8_t* out_glyph);
 acacia_status_code acacia_input_user_rumble(int32_t user_index, float low, float high, double duration);
 acacia_status_code acacia_input_user_stop_rumble(int32_t user_index);
+acacia_status_code acacia_input_rumble_get_enabled(uint8_t* out_enabled);
+acacia_status_code acacia_input_rumble_set_enabled(uint8_t enabled);
+acacia_status_code acacia_input_rumble_get_strength(float* out_strength);
+acacia_status_code acacia_input_rumble_set_strength(float strength);
 int32_t acacia_input_test_world_haptics(uint8_t* out_ptr, int32_t capacity);
 acacia_status_code acacia_input_user_rumble_triggers(int32_t user_index, float left, float right, double duration);
 acacia_status_code acacia_input_user_rumble_curves(int32_t user_index, const acacia_ffi_curve_key* low_keys, uint32_t low_count, uint8_t low_interpolation, uint8_t low_pre_extrapolation, uint8_t low_post_extrapolation, const acacia_ffi_curve_key* high_keys, uint32_t high_count, uint8_t high_interpolation, uint8_t high_pre_extrapolation, uint8_t high_post_extrapolation);

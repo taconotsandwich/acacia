@@ -13,7 +13,7 @@ Package: `acacia-input`. Zone: runtime.
   device layouts, raw state, users, action maps and the events they produce.
 - Resolves bindings, composites, processors, interactions, contexts and
   control schemes into per-user actions recorded in an intent log; runs
-  rebinding, overrides, pairing, haptics, fixed-step frames and snapshots.
+  rebinding, overrides, pairing, haptics under the game's rumble setting, fixed-step frames and snapshots.
 - Provides surface gesture recognition, UI action arbitration, prompt and
   window cursor resolution over `WindowFramesFeed` and `CursorState`; play
   input accepts unidentified key transitions the window reports.
@@ -37,20 +37,15 @@ Package: `acacia-input`. Zone: runtime.
 
 ## Key types
 
-- `Input` / `engine::InputState`: `Input` is the script-facing world
-  resource with zero public fields; `InputState` (`of` / `of_mut`) holds
-  the engine state (`new` / `with_config`, `add_provider`, `set_provider`,
-  `add_layouts`, `poll_tick`, UI bridge).
-- `InputPlugin`: inserts the resources, registers `InputSettings` and the
-  events, and schedules `input_poll`.
-- `ActionMapSet`: the merged action maps and `ControlScheme`s; each
-  `ActionMap` holds `ActionDef`s and their `Binding`s.
-- `UserState`: one user's paired devices, active scheme, context stack,
-  binding overrides, interaction state and intent log.
-- `InputQueue`, `PendingInput`: the handle to an injection provider and
-  the held-state description play sessions apply to it each frame.
-- `FixedInput`: each user's frame of one map at a fixed step;
-  `InputPollError`: why an event or injected frame was rejected.
+- `Input` / `engine::InputState`: `Input` is the script-facing world resource with zero public fields;
+  `InputState` (`of` / `of_mut`) holds the engine state (`new` / `with_config`, `add_provider`, `set_provider`,
+  `add_layouts`, `poll_tick`, UI bridge, the rumble setting).
+- `InputPlugin`: inserts the resources, registers `InputSettings` and the events, and schedules `input_poll`.
+- `ActionMapSet`: the merged action maps and `ControlScheme`s; each `ActionMap` holds `ActionDef`s and their `Binding`s.
+- `UserState`: one user's paired devices, active scheme, context stack, binding overrides,
+  interaction state and intent log.
+- `InputQueue`, `PendingInput`: the handle to an injection provider and the held-state description play sessions apply to it each frame.
+- `FixedInput`: each user's frame of one map at a fixed step; `InputPollError`: why an event or injected frame was rejected.
 
 ## Flow
 
@@ -104,6 +99,9 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 12. A script's contexts, text sessions and fixed-step readers carry its
    session's tag, a C# generation from 1 or `RUST_SCRIPT_SESSION`;
    `end_script_session` ends one session's and leaves the others.
+13. The rumble setting covers every user's motor, motor curve, trigger motor and trigger effect calls: off, they
+   check their arguments and reach no device, and turning it off stops every held device; its strength multiplies
+   their intensities and effect strengths. The light bar is outside it, and play's end restores it.
 
 ## Dependencies
 
@@ -121,14 +119,10 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 
 ## Features
 
-- `action-maps` (default): the action layer and the `#[controls]` macro.
-  Runtime edges turn it off; `acacia-runtime` `input-maps` turns it on.
-- `gilrs` (default): `GilrsProvider` on Linux, macOS, Windows and wasm32,
-  added by `InputPlugin`. `acacia-runtime` `gamepad` turns it on.
-- `authoring`: `InputConfig::from_toml`, `from_asset_toml` and the
-  `InputSettings` authoring provider, for the editor and build.
-- `test-support`: exposes `provider_conformance` outside the crate's
-  unit tests; `provider_conformance_feature` uses it.
+- `action-maps` (default): the action layer and the `#[controls]` macro. Runtime edges turn it off; `acacia-runtime` `input-maps` turns it on.
+- `gilrs` (default): `GilrsProvider` on Linux, macOS, Windows and wasm32, added by `InputPlugin`. `acacia-runtime` `gamepad` turns it on.
+- `authoring`: `InputConfig::from_toml`, `from_asset_toml` and the `InputSettings` authoring provider, for the editor and build.
+- `test-support`: exposes `provider_conformance` outside the crate's unit tests; `provider_conformance_feature` uses it.
 
 ## Testing
 

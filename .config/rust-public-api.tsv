@@ -5163,10 +5163,14 @@ acacia-input	Acacia.Engine	method	Input	reset_all_bindings	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	reset_binding	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	rumble	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	rumble_curves	self|fallible	script
+acacia-input	Acacia.Engine	method	Input	rumble_enabled	self	script
+acacia-input	Acacia.Engine	method	Input	rumble_strength	self	script
 acacia-input	Acacia.Engine	method	Input	rumble_triggers	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	save_binding_overrides	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	scheme	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	set_light_bar_color	self|fallible	script
+acacia-input	Acacia.Engine	method	Input	set_rumble_enabled	self	script
+acacia-input	Acacia.Engine	method	Input	set_rumble_strength	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	set_scheme	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	set_trigger_effect	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	start_rebind	self|fallible	script

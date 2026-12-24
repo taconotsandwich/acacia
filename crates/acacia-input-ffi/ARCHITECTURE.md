@@ -18,7 +18,7 @@ Package: `acacia-input`. Zone: runtime.
 | `action_lookup`, `action_state`, `action_history`, `fixed` | Action ids, values, phases and history; fixed-step readers |
 | `control_reads`, `device_reads`, `device_inventory`, `raw_keyboard`, `raw_mouse`, `touch`, `gestures`, `platform_users`, `system` | Raw controls, device lists, pan/pinch gesture reads, the frame number and delta |
 | `users`, `schemes`, `contexts`, `names` | Users and pairing, control schemes, the context stack; interned names and layout queries |
-| `bindings`, `binding_overrides`, `rebinding`, `binding_display`, `haptics` | Binding inspection, overrides, interactive rebinding, glyphs; rumble, motor curves from C# `Curve<float>` keys, trigger motors, trigger effects and the light bar |
+| `bindings`, `binding_overrides`, `rebinding`, `binding_display`, `haptics` | Binding inspection, overrides, interactive rebinding, glyphs; rumble, motor curves from C# `Curve<float>` keys, trigger motors, trigger effects, the light bar and the game's rumble setting |
 | `providers`, `provider_*` | Managed providers: `ManagedDevice` streams, layouts, actions and the binding panel |
 | `cursor`, `text` | Custom cursors; C# text input sessions on the input state, tagged with their script session, and `claim_game_text_input`, the game's window text claim, which the runtime also runs each `LateUpdate` for Rust scripts |
 | `test_world`, `test_devices`, `test_haptics` | `acacia_input_test_world_*` exports for project tests; device frames carry button, axis, vector and quaternion values, and the haptics log names each output a call drove |

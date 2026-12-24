@@ -14,6 +14,26 @@ returns = "StatusCode"
 params = [{ name = "user_index", type = "i32" }]
 
 [[functions]]
+name = "acacia_input_rumble_get_enabled"
+returns = "StatusCode"
+params = [{ name = "out_enabled", type = "*mut u8" }]
+
+[[functions]]
+name = "acacia_input_rumble_set_enabled"
+returns = "StatusCode"
+params = [{ name = "enabled", type = "u8" }]
+
+[[functions]]
+name = "acacia_input_rumble_get_strength"
+returns = "StatusCode"
+params = [{ name = "out_strength", type = "*mut f32" }]
+
+[[functions]]
+name = "acacia_input_rumble_set_strength"
+returns = "StatusCode"
+params = [{ name = "strength", type = "f32" }]
+
+[[functions]]
 name = "acacia_input_test_world_haptics"
 returns = "i32"
 params = [

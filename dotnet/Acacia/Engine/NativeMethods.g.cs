@@ -25758,6 +25758,90 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_rumble_get_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_rumble_get_enabled_native(IntPtr out_enabled);
+
+    internal static StatusCode acacia_input_rumble_get_enabled(IntPtr out_enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_rumble_get_enabled_native(out_enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_rumble_get_enabled_native(out_enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_rumble_get_enabled", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_rumble_set_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_rumble_set_enabled_native(byte enabled);
+
+    internal static StatusCode acacia_input_rumble_set_enabled(byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_rumble_set_enabled_native(enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_rumble_set_enabled_native(enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_rumble_set_enabled", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_rumble_get_strength")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_rumble_get_strength_native(IntPtr out_strength);
+
+    internal static StatusCode acacia_input_rumble_get_strength(IntPtr out_strength)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_rumble_get_strength_native(out_strength);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_rumble_get_strength_native(out_strength);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_rumble_get_strength", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_rumble_set_strength")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_rumble_set_strength_native(float strength);
+
+    internal static StatusCode acacia_input_rumble_set_strength(float strength)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_rumble_set_strength_native(strength);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_rumble_set_strength_native(strength);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_rumble_set_strength", __ffiStart);
+        }
+    }
+
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_test_world_haptics")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_input_test_world_haptics_native(IntPtr out_ptr, int capacity);

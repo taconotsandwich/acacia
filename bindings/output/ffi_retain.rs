@@ -2242,6 +2242,14 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_remove_user();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_rumble_get_enabled();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_rumble_get_strength();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_rumble_set_enabled();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_rumble_set_strength();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_set_scheme();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_test_world_device_frame();
@@ -6481,6 +6489,14 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_rebind_start as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_remove_user as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_rumble_get_enabled as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_rumble_get_strength as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_rumble_set_enabled as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_rumble_set_strength as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_set_scheme as *const () as usize);
     #[cfg(feature = "acacia-input")]

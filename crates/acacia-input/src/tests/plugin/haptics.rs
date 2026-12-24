@@ -251,3 +251,97 @@ fn trigger_effects_hold_positions_and_strengths_within_the_pull() {
     }
     assert!(take_calls(&calls).is_empty());
 }
+
+#[test]
+fn rumble_off_checks_each_call_but_reaches_no_device_and_stops_what_plays() {
+    use UserRumbleCall::{LightBar, Start, Stop};
+    let (mut input, user, calls) = rumble_state();
+    let second = input.add_user().unwrap();
+    input.pair(second, InputDeviceId(11)).unwrap();
+    let half = std::time::Duration::from_millis(500);
+    let curve = step_curve(&[(0.0, 0.5), (1.0, 0.5)]);
+    input.rumble_curves(user, &curve, &curve).unwrap();
+    take_calls(&calls);
+    assert!(input.rumble_enabled());
+    input.set_rumble_enabled(false);
+    assert!(!input.rumble_enabled());
+    let stopped = take_calls(&calls);
+    assert_eq!(stopped.len(), 2);
+    assert!(stopped.contains(&Stop(InputDeviceId(10))) && stopped.contains(&Stop(InputDeviceId(11))));
+    input.poll_tick(0.25).unwrap();
+    assert!(take_calls(&calls).is_empty());
+
+    let pad = InputDeviceId(10);
+    let effect = crate::InputTriggerEffect::Resistance { start: 0.0, strength: 1.0 };
+    let color = acacia_core::Color::new(0.0, 0.5, 1.0, 1.0);
+    assert_eq!(input.rumble(user, 1.5, 0.0, half), Err(crate::InputRumbleError::InvalidIntensity));
+    let gone = crate::InputUser::from_index(9).unwrap();
+    let user_error = Err(crate::InputRumbleError::User(crate::InputUserError::InvalidUser));
+    assert_eq!(input.rumble_triggers(gone, 0.5, 0.5, half), user_error);
+    input.rumble(user, 0.5, 0.5, half).unwrap();
+    input.rumble_triggers(user, 0.5, 0.5, half).unwrap();
+    input.rumble_curves(user, &curve, &curve).unwrap();
+    input.set_trigger_effect(user, crate::GamepadTrigger::Left, effect).unwrap();
+    input.set_light_bar_color(user, color).unwrap();
+    assert_eq!(take_calls(&calls), [LightBar(pad, color)]);
+    input.poll_tick(0.25).unwrap();
+    assert!(take_calls(&calls).is_empty());
+
+    input.set_rumble_enabled(true);
+    assert!(take_calls(&calls).is_empty());
+    input.rumble(user, 0.5, 0.25, half).unwrap();
+    assert_eq!(take_calls(&calls), [Start(pad, 0.5, 0.25, 0.5)]);
+}
+
+#[test]
+fn rumble_strength_scales_motors_trigger_motors_curves_and_effects_but_not_the_light_bar() {
+    use crate::InputTriggerEffect::{Off, Resistance, Vibration, Weapon};
+    use UserRumbleCall::{Effect, LightBar, Start, Triggers};
+    let (mut input, user, calls) = rumble_state();
+    let pad = InputDeviceId(10);
+    let half = std::time::Duration::from_millis(500);
+    for strength in [-0.25, 1.5, f32::NAN] {
+        assert_eq!(input.set_rumble_strength(strength), Err(crate::InputRumbleError::InvalidIntensity));
+    }
+    assert_eq!(input.rumble_strength(), 1.0);
+    input.set_rumble_strength(0.5).unwrap();
+    assert_eq!(input.rumble_strength(), 0.5);
+    input.rumble(user, 1.0, 0.5, half).unwrap();
+    input.rumble_triggers(user, 0.25, 1.0, half).unwrap();
+    let trigger = crate::GamepadTrigger::Right;
+    let effects = [
+        Off,
+        Resistance { start: 0.25, strength: 1.0 },
+        Weapon { start: 0.25, end: 0.75, strength: 0.5 },
+        Vibration { start: 0.5, amplitude: 1.0, frequency: 40.0 },
+    ];
+    for effect in effects {
+        input.set_trigger_effect(user, trigger, effect).unwrap();
+    }
+    let color = acacia_core::Color::new(1.0, 1.0, 1.0, 1.0);
+    input.set_light_bar_color(user, color).unwrap();
+    assert_eq!(
+        take_calls(&calls),
+        [
+            Start(pad, 0.5, 0.25, 0.5),
+            Triggers(pad, 0.125, 0.5, 0.5),
+            Effect(pad, trigger, Off),
+            Effect(pad, trigger, Resistance { start: 0.25, strength: 0.5 }),
+            Effect(pad, trigger, Weapon { start: 0.25, end: 0.75, strength: 0.25 }),
+            Effect(pad, trigger, Vibration { start: 0.5, amplitude: 0.5, frequency: 40.0 }),
+            LightBar(pad, color),
+        ]
+    );
+
+    let curve = step_curve(&[(0.0, 1.0), (1.0, 1.0)]);
+    input.rumble_curves(user, &curve, &curve).unwrap();
+    assert_eq!(take_calls(&calls), [Start(pad, 0.5, 0.5, 1.0)]);
+    input.set_rumble_strength(0.25).unwrap();
+    input.poll_tick(0.5).unwrap();
+    assert_eq!(take_calls(&calls), [Start(pad, 0.25, 0.25, 0.5)]);
+
+    input.set_rumble_enabled(false);
+    input.end_play();
+    assert!(input.rumble_enabled());
+    assert_eq!(input.rumble_strength(), 1.0);
+}
