@@ -37,12 +37,12 @@ Package: none. Zone: runtime.
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks, `AssetHandle`, ...) with `script`;
   `testing` (`acacia-test`'s `script`): `#[acacia_test]` and the SDK its cases use, and `ScriptHarness`, the world a
   game's `cargo test` drives its scripts in, with `test-harness`.
-- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s `export_plugin!`,
-  `PluginHost` and, with `editor-assets`, `#[asset_importer]` over the native importer ABI). The
-  curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as C# keeps them in
-  `Acacia.Engine.Curves`.
-- `mathematics`: the `acacia-core` bounds, `Color`, `Color32`, `Frustum`, `Plane` and `Ray`, all of `glam` and
-  `Uuid`. `zones`: `acacia-zone`'s script module, on with `std`, which the crate needs; C# gates Zones on the core.
+- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s
+  `export_plugin!`, `PluginHost` and, with `editor-assets`, `#[asset_importer]` over the native importer ABI). The curve
+  types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as in C# `Acacia.Engine.Curves`.
+- `mathematics`: the `Acacia.Engine.Mathematics` items of `acacia-core`'s script module, `Uuid`, and the `glam`
+  types with a C# counterpart or in a script signature, and `EulerRot` for `Quat`'s Euler conversions. `zones`:
+  `acacia-zone`'s script module, on with `std`, which the crate needs; C# gates Zones on the core.
 - Optional modules take the names of their C# namespaces, not of their crates: `networking` is `acacia-net`,
   `tweening` `acacia-tween`, `lighting2d` and `lighting3d` `acacia-light2d` and `acacia-light3d`, `environments`
   `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).

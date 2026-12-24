@@ -63,18 +63,19 @@ pub mod __private {
     pub use acacia_zone::__private as zone;
 }
 
-/// `Acacia.Engine.Mathematics`: glam's linear-algebra types, the geometry
-/// bounds, colors and rays, and [`Uuid`].
+/// `Acacia.Engine.Mathematics`: the `acacia-core` scalar helpers, bounds,
+/// shapes, rays and their intersection tests, colors, seeded [`Random`] and
+/// [`Noise`]; the glam types that have a C# counterpart or that a script
+/// signature names, and [`EulerRot`], which `Quat::from_euler` and
+/// `Quat::to_euler` take; and [`Uuid`].
 pub mod mathematics {
-    pub use acacia_core::script::{Aabb3D, BoundsInt, Color, Color32, Frustum, Plane, Ray, Rect, RectInt};
+    pub use acacia_core::script::{
+        Aabb3D, BoundsInt, Capsule, Circle, Color, Color32, Frustum, Geometry2D, Geometry3D, Noise, OrientedBox, Plane,
+        Random, Ray, Ray2D, Rect, RectInt, Sphere, Triangle, approximately, delta_angle, inverse_lerp, lerp,
+        lerp_angle, move_towards_angle, ping_pong, remap, smooth_damp, smooth_step,
+    };
     pub use glam::{
-        Affine2, Affine3A, BVec2, BVec3, BVec3A, BVec4, BVec4A, DAffine2, DAffine3, DMat2, DMat3, DMat4, DQuat, DVec2,
-        DVec3, DVec4, EulerRot, I8Vec2, I8Vec3, I8Vec4, I16Vec2, I16Vec3, I16Vec4, I64Vec2, I64Vec3, I64Vec4, IVec2,
-        IVec3, IVec4, Mat2, Mat3, Mat3A, Mat4, Quat, U8Vec2, U8Vec3, U8Vec4, U16Vec2, U16Vec3, U16Vec4, U64Vec2,
-        U64Vec3, U64Vec4, UVec2, UVec3, UVec4, Vec2, Vec2Swizzles, Vec3, Vec3A, Vec3Swizzles, Vec4, Vec4Swizzles,
-        dmat2, dmat3, dmat4, dquat, dvec2, dvec3, dvec4, i8vec2, i8vec3, i8vec4, i16vec2, i16vec3, i16vec4, i64vec2,
-        i64vec3, i64vec4, ivec2, ivec3, ivec4, mat2, mat3, mat3a, mat4, quat, u8vec2, u8vec3, u8vec4, u16vec2, u16vec3,
-        u16vec4, u64vec2, u64vec3, u64vec4, uvec2, uvec3, uvec4, vec2, vec3, vec3a, vec4,
+        Affine2, Affine3A, BVec2, BVec3, EulerRot, IVec2, IVec3, Mat3, Mat4, Quat, UVec2, Vec2, Vec3, Vec4,
     };
     pub use uuid::Uuid;
 }
