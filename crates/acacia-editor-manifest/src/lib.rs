@@ -66,10 +66,10 @@ use acacia_ui::UIPlugin;
 #[cfg(feature = "editor-package-acacia-water")]
 use acacia_water::WaterPlugin;
 
-/// Assemble the manifest of built-in authoring components by harvesting the
-/// descriptors registered by the engine plugins during their headless `build`
-/// phase.
-pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeError> {
+/// A headless app with the plugin of every engine package this crate is
+/// compiled with, whose `build` registered the package's components and their
+/// descriptors.
+fn engine_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
 
@@ -161,6 +161,14 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(UIPlugin);
 
+    app
+}
+
+/// Assemble the manifest of built-in authoring components by harvesting the
+/// descriptors registered by the engine plugins during their headless `build`
+/// phase.
+pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeError> {
+    let app = engine_app();
     let registry = app.world.resource::<NodeComponentRegistry>();
     let mut manifest = DescriptorManifest::new();
     manifest.components = registry

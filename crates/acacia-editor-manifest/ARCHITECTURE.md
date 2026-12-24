@@ -50,7 +50,8 @@ Package: `acacia-editor`. Zone: tooling.
    plugin added is headless-safe; no `run` is invoked.
 2. A component's defaults come from the registry's `default_fn`, copied
    into `FieldDescriptor.default_value`; floats stay floats and integers
-   stay integers.
+   stay integers. It is the component an empty table decodes to, so the
+   editor and a script's requirement add the same one.
 3. Bare 2D `AssetRef` fields get their asset type from
    `TYPED_2D_ASSET_REFS`; a field that declares a type keeps it.
 4. Every component name is attributed to a catalogue package; unmatched
@@ -90,6 +91,9 @@ Package: `acacia-editor`. Zone: tooling.
 - `src/tests/mod.rs`: harvested component sets, defaults, dimensions,
   typed asset references and package attribution; `package_filter`,
   `enablement` and `dimension_marker_contract` beside it.
+- `src/tests/component_defaults.rs`: over every component the engine
+  plugins register, the default an empty table decodes to and the
+  descriptor key its name leads to.
 - `src/tests/native_manifest.rs` and `src/tests/native_refresh.rs`:
   lowering of a real `#[script]` and refresh outcomes on temporary
   projects; `src/tests/node_instances.rs`: an imported Node asset that

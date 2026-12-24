@@ -146,12 +146,15 @@ public partial class SourceGeneratorTests
     {
         const string userCode = """
             using Acacia.Engine;
+            using Acacia.Engine.Lighting3D;
             using Acacia.Engine.Navigation3D;
             using Acacia.Engine.Particles2D;
             using Acacia.Engine.Particles3D;
             using Acacia.Engine.Physics2D;
             using Acacia.Engine.Physics3D;
+            using Acacia.Engine.Rendering;
             using Acacia.Engine.Rendering3D;
+            using Acacia.Engine.Zones;
 
             namespace MyGame
             {
@@ -166,6 +169,14 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(ParticleSystem2D))]
                 [RequireComponent(typeof(CpuParticleSystem3D))]
                 [RequireComponent(typeof(GpuParticleSystem2D))]
+                [RequireComponent(typeof(RectLight))]
+                [RequireComponent(typeof(DiscLight))]
+                [RequireComponent(typeof(ReflectionProbe))]
+                [RequireComponent(typeof(ProbeVolume))]
+                [RequireComponent(typeof(TextRenderer))]
+                [RequireComponent(typeof(CameraRenderOverrides))]
+                [RequireComponent(typeof(Zone2D))]
+                [RequireComponent(typeof(Zone3D))]
                 public sealed partial class RequiresNativeWrappers : AcaciaScript
                 {
                 }
@@ -213,6 +224,14 @@ public partial class SourceGeneratorTests
         Assert.Contains("acacia.particles2d.ParticleSystem2D", source);
         Assert.Contains("acacia.particles3d.CpuParticleSystem3D", source);
         Assert.Contains("acacia.particles2d.GpuParticleSystem2D", source);
+        Assert.Contains("acacia.render3d.RectLight", source);
+        Assert.Contains("acacia.render3d.DiscLight", source);
+        Assert.Contains("acacia.render3d.ReflectionProbe", source);
+        Assert.Contains("acacia.render3d.ProbeVolume", source);
+        Assert.Contains("acacia.render.TextRenderer", source);
+        Assert.Contains("acacia.render.CameraRenderOverrides", source);
+        Assert.Contains("acacia.zone.Zone2D", source);
+        Assert.Contains("acacia.zone.Zone3D", source);
         Assert.DoesNotContain("acacia.render3d.ParticleSystem3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshAgent3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshSurface3D", source);

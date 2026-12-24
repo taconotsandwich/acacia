@@ -1,5 +1,6 @@
 use super::*;
 
+mod component_defaults;
 #[cfg(all(
     feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-rendering3d",
