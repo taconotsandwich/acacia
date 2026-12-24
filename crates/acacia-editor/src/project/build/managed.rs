@@ -357,7 +357,8 @@ pub(super) fn run_script_metadata_extraction(
         .weaver_dll
         .as_deref()
         .ok_or_else(|| EditorProjectError::WeaverUnavailable("Acacia.Weaver.dll".to_string()))?;
-    let assemblies = load_metadata_assemblies(metadata_assembly_list)?;
+    let assemblies = acacia_scripting_build::read_metadata_assembly_list(metadata_assembly_list)
+        .map_err(|error| EditorProjectError::ScriptMetadataFailed(error.to_string()))?;
     let dotnet = super::dotnet_sdk()?;
     let mut command = dotnet.command_in(output_dir);
     command.arg(weaver_dll).arg("--metadata");
@@ -417,43 +418,6 @@ pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), EditorProj
         std::fs::remove_file(path)?;
     }
     Ok(())
-}
-
-pub(in crate::project) fn load_metadata_assemblies(path: &Path) -> Result<Vec<PathBuf>, EditorProjectError> {
-    let text = std::fs::read_to_string(path).map_err(|error| {
-        EditorProjectError::ScriptMetadataFailed(format!(
-            "managed build did not produce metadata assembly list {}: {error}",
-            path.display()
-        ))
-    })?;
-    let mut assemblies = Vec::new();
-    for raw in text.lines() {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let assembly = PathBuf::from(trimmed);
-        if assembly.extension().and_then(|value| value.to_str()) != Some("dll") {
-            return Err(EditorProjectError::ScriptMetadataFailed(format!(
-                "metadata assembly list contains a non-DLL path: {}",
-                assembly.display()
-            )));
-        }
-        assemblies.push(assembly.canonicalize().map_err(|error| {
-            EditorProjectError::ScriptMetadataFailed(format!(
-                "metadata assembly {} is unavailable: {error}",
-                assembly.display()
-            ))
-        })?);
-    }
-    assemblies.sort();
-    assemblies.dedup();
-    if assemblies.is_empty() {
-        return Err(EditorProjectError::ScriptMetadataFailed(
-            "managed build metadata assembly list was empty".to_string(),
-        ));
-    }
-    Ok(assemblies)
 }
 
 fn managed_assembly_name(csproj: &Path) -> String {

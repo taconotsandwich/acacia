@@ -63,6 +63,7 @@ pub(super) fn build_web_csharp_project(
         package_defines: &package_defines,
         package_script_projects: &[],
         metadata_assembly_list,
+        editor_assembly: test_assemblies.as_ref().and_then(|tests| tests.editor_dll.as_deref()),
         test_assemblies: test_assemblies.as_ref(),
     };
     let sdk_args = sdk_props.msbuild_arguments()?;

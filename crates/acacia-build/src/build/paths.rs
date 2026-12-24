@@ -245,6 +245,18 @@ impl BuildPaths {
         self.cache_dir.join("script-metadata")
     }
 
+    /// The project's scripts as the editor compiles them, which the build's
+    /// import worker loads the project's managed importers from.
+    pub(crate) fn managed_importer_scripts_dir(&self) -> PathBuf {
+        self.cache_dir.join("managed-importers")
+    }
+
+    /// The assembly list of the build into
+    /// [`managed_importer_scripts_dir`](Self::managed_importer_scripts_dir).
+    pub(crate) fn managed_importer_assembly_list(&self) -> PathBuf {
+        self.script_metadata_dir().join("importer-assemblies.txt")
+    }
+
     pub(crate) fn web_bridge_dir(&self) -> PathBuf {
         self.cache_dir.join("web-bridge")
     }

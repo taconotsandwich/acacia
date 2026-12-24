@@ -146,6 +146,7 @@ fn package_script_projects_join_the_single_entry_build_graph() {
         package_defines: "",
         package_script_projects: &projects,
         metadata_assembly_list: &metadata,
+        editor_assembly: None,
         test_assemblies: None,
     }
     .property_pairs()
@@ -158,6 +159,34 @@ fn package_script_projects_join_the_single_entry_build_graph() {
         csproj.to_str(),
         "the entry build receives the resolved package project references"
     );
+}
+
+#[test]
+fn only_a_script_build_given_the_editor_assembly_references_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = dir.path().join("Acacia.Engine.dll");
+    let editor = dir.path().join("Acacia.Editor.dll");
+    let entry = dir.path().join("Game.csproj");
+    let metadata = dir.path().join("assemblies.txt");
+    let editor_property = |editor_assembly: Option<&Path>| {
+        managed::ManagedSdkBuildProps {
+            engine_assembly: &engine,
+            entry_project: &entry,
+            package_defines: "",
+            package_script_projects: &[],
+            metadata_assembly_list: &metadata,
+            editor_assembly,
+            test_assemblies: None,
+        }
+        .property_pairs()
+        .unwrap()
+        .into_iter()
+        .find(|(name, _)| name == "AcaciaEditorAssembly")
+        .map(|(_, value)| value)
+    };
+
+    assert_eq!(editor_property(Some(&editor)).as_deref(), editor.to_str());
+    assert_eq!(editor_property(None), None);
 }
 
 #[test]

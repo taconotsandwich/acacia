@@ -24,7 +24,7 @@ pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), BuildError
 pub(super) fn emit_script_metadata(
     ctx: &super::BuildContext,
     weaver_dll: &Path,
-    assembly_lists: &[PathBuf],
+    assembly_list: &Path,
     rust_output_dir: &Path,
     binary_output_dir: &Path,
 ) -> Result<Vec<PathBuf>, BuildError> {
@@ -35,7 +35,8 @@ pub(super) fn emit_script_metadata(
         .into());
     }
 
-    let assemblies = load_metadata_assemblies(assembly_lists)?;
+    let assemblies = acacia_scripting_build::read_metadata_assembly_list(assembly_list)
+        .map_err(crate::error::ManagedBuildError::MetadataAssemblyList)?;
     std::fs::create_dir_all(rust_output_dir)?;
     std::fs::create_dir_all(binary_output_dir)?;
 
@@ -71,50 +72,6 @@ pub(super) fn emit_script_metadata(
         "zone_schema_manifest.json",
     ] {
         require_metadata_output(&binary_output_dir.join(artifact))?;
-    }
-    Ok(assemblies)
-}
-
-pub(super) fn load_metadata_assemblies(assembly_lists: &[PathBuf]) -> Result<Vec<PathBuf>, BuildError> {
-    if assembly_lists.is_empty() {
-        return Err(crate::error::ManagedBuildError::MissingMetadataAssemblyList.into());
-    }
-
-    let mut assemblies = Vec::new();
-    for list in assembly_lists {
-        let text = std::fs::read_to_string(list).map_err(|source| {
-            crate::error::ManagedBuildError::ReadMetadataAssemblyList {
-                path: list.clone(),
-                source,
-            }
-        })?;
-        for raw in text.lines() {
-            let trimmed = raw.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            let path = PathBuf::from(trimmed);
-            if path.extension().and_then(|value| value.to_str()) != Some("dll") {
-                return Err(crate::error::ManagedBuildError::NonDllMetadataAssembly {
-                    list: list.clone(),
-                    path,
-                }
-                .into());
-            }
-            let canonical =
-                path.canonicalize()
-                    .map_err(|source| crate::error::ManagedBuildError::UnavailableMetadataAssembly {
-                        path: path.clone(),
-                        list: list.clone(),
-                        source,
-                    })?;
-            assemblies.push(canonical);
-        }
-    }
-    assemblies.sort();
-    assemblies.dedup();
-    if assemblies.is_empty() {
-        return Err(crate::error::ManagedBuildError::EmptyMetadataAssemblyLists.into());
     }
     Ok(assemblies)
 }

@@ -96,9 +96,10 @@ Package: `acacia-editor`. Zone: tooling.
    roots sit in the output root of `acacia_paths::engine_source_root`, the one engine source every
    build, tool lookup and managed importer fallback reads, so an install's snapshot is never
    written; a source without one fails the build (`EditorProjectError::Paths`). Each role has the
-   assembly list and metadata folder `acacia-paths` names. The editor, its managed importer loader
-   and App-host project test builds read the client's; a server's build changes no editor state,
-   builds no editor plugin and compiles no script with `ACACIA_EDITOR` or `Acacia.Editor`.
+   assembly list (read by `read_metadata_assembly_list`) and metadata folder `acacia-paths` names.
+   The editor, its managed importer loader (through `pin_managed_importers`) and App-host project
+   test builds read the client's; a server's build changes no editor state, builds no editor plugin
+   and compiles no script with `ACACIA_EDITOR` or `Acacia.Editor`.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`) intersects shared components and
     scripts by descriptor identity, collapses differing field values to `"-"`, and commits
     multi-target field edits, node actions (including Add Component) and `SetValue` on `nodes` as one
@@ -138,9 +139,8 @@ Package: `acacia-editor`. Zone: tooling.
   open reports, dock, panels, presentation, protocol replay and field descriptors.
 - `tests/integration/`: authored renderer document compilation, control parity,
   headless panel consumers and Game View custom sizes, scale and persistence.
-- Steps: `fast.editor-tests`, `isolation.editor-default-check`,
-  `isolation.editor-only-lint`, `replay.protocol-unit`,
-  `animation.preview.play-exit.every-preview`,
+- Steps: `fast.editor-tests`, `isolation.editor-default-check`, `isolation.editor-only-lint`,
+  `replay.protocol-unit`, `animation.preview.play-exit.every-preview`,
   `animation.preview.play-exit.dead-run`.
 
 ## Entry points

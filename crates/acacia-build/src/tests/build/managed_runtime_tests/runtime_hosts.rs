@@ -325,7 +325,7 @@ fn metadata_extraction_failure_preserves_the_last_complete_artifact_set() {
         managed_metadata::emit_script_metadata(
             &context,
             &weaver,
-            &[assembly_list],
+            &assembly_list,
             &rust_output,
             &binary_output,
         )

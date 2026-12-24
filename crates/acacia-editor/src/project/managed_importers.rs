@@ -2,9 +2,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use acacia_asset::{ImporterImplementation, ProjectImportStore, hash_file};
+use acacia_asset::{ImporterImplementation, ProjectImportStore};
 use acacia_import::{
-    ImportBatchCancellation, ImportOptions, ManagedImporterAssembly, ManagedImporterRuntime, ProjectImportService,
+    ImportBatchCancellation, ImportOptions, ManagedImporterPinError, ManagedImporterRuntime, ProjectImportService,
 };
 use acacia_paths::install::InstallLayout;
 
@@ -94,18 +94,15 @@ pub(super) fn managed_importer_runtime(
         .hostfxr_path()
         .map_err(|error| EditorProjectError::ManagedImporters(error.to_string()))?;
     let assembly_list = acacia_paths::editor_script_metadata_assembly_list(project_dir);
-    let paths = super::build::load_metadata_assemblies(&assembly_list)?;
-    let mut assemblies = paths
-        .into_iter()
-        .map(|path| {
-            ManagedImporterAssembly::new(utf8(&path)?, hash_file(&path)?)
-                .map_err(|error| EditorProjectError::ManagedImporters(error.to_string()))
-        })
-        .collect::<Result<Vec<_>, EditorProjectError>>()?;
-    assemblies.sort_by(|left, right| left.assembly_path().cmp(right.assembly_path()));
-    ManagedImporterRuntime::new(utf8(&hostfxr)?, utf8(&directory.canonicalize()?)?, assemblies)
+    let assemblies = acacia_scripting_build::read_metadata_assembly_list(&assembly_list)
+        .map_err(|error| EditorProjectError::ScriptMetadataFailed(error.to_string()))?;
+    acacia_import::pin_managed_importers(&hostfxr, &directory, &assemblies)
         .map(Some)
-        .map_err(|error| EditorProjectError::ManagedImporters(error.to_string()))
+        .map_err(|error| match error {
+            ManagedImporterPinError::HashAssembly { source, .. }
+            | ManagedImporterPinError::CanonicalizeEditorAssemblyDir { source, .. } => EditorProjectError::IO(source),
+            error => EditorProjectError::ManagedImporters(error.to_string()),
+        })
 }
 
 pub(super) fn refresh_managed_importers(
@@ -152,12 +149,6 @@ pub(super) fn refresh_managed_importers(
         )?;
     }
     Ok(())
-}
-
-fn utf8(path: &Path) -> Result<String, EditorProjectError> {
-    path.to_str()
-        .map(str::to_string)
-        .ok_or_else(|| EditorProjectError::ManagedImporters(format!("path is not UTF-8: {}", path.display())))
 }
 
 #[cfg(test)]

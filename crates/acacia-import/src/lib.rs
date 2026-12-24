@@ -5,6 +5,7 @@ mod authoring_registry;
 mod evaluation;
 #[cfg(any(test, feature = "import-worker"))]
 mod managed_importer;
+mod managed_importer_pin;
 mod morph_bindings;
 #[cfg(any(test, feature = "import-worker"))]
 mod node_importer;
@@ -73,6 +74,7 @@ pub(crate) use acaciadata_importer::AcaciaDataImporter;
 pub use action_cache::ActionCacheStats;
 pub use authoring_registry::{AuthoringComponents, OutsideComponent, OutsideRole, authoring_components};
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
+pub use managed_importer_pin::{ManagedImporterPinError, pin_managed_importers};
 pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, CompiledAssetDiagnostic, ImportActionTiming, ImportBatchAction,
     ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,

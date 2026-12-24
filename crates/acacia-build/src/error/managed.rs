@@ -60,29 +60,17 @@ pub enum ManagedBuildError {
         stderr: String,
     },
 
-    #[error("managed build produced no metadata assembly list")]
-    MissingMetadataAssemblyList,
+    #[error(transparent)]
+    MetadataAssemblyList(acacia_scripting_build::MetadataAssemblyListError),
 
-    #[error("managed build did not produce metadata assembly list {}: {source}", path.display())]
-    ReadMetadataAssemblyList {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
+    #[error(
+        "the project's managed importers need the Acacia.Editor.dll of the managed tool source beside {}",
+        engine.display()
+    )]
+    ImporterEditorAssemblyNotFound { engine: PathBuf },
 
-    #[error("metadata assembly list {} contains a non-DLL path: {}", list.display(), path.display())]
-    NonDllMetadataAssembly { list: PathBuf, path: PathBuf },
-
-    #[error("metadata assembly {} from {} is unavailable: {source}", path.display(), list.display())]
-    UnavailableMetadataAssembly {
-        path: PathBuf,
-        list: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-
-    #[error("managed build metadata assembly lists were empty")]
-    EmptyMetadataAssemblyLists,
+    #[error("pin the project's managed importers: {0}")]
+    PinManagedImporters(#[source] acacia_import::ManagedImporterPinError),
 
     #[error("Acacia.Weaver metadata extraction did not produce {}", path.display())]
     MissingWeaverOutput { path: PathBuf },
