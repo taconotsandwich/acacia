@@ -1,6 +1,6 @@
 use super::*;
 
-fn physics(app: &mut App) -> &mut PhysicsWorld3D {
+fn physics(app: &mut App) -> acacia_ecs::MutRef<'_, PhysicsWorld3D> {
     app.world.resource_mut::<PhysicsWorld3D>()
 }
 
@@ -24,7 +24,7 @@ fn position(app: &App, entity: Entity) -> Vec3 {
 fn a_velocity_set_before_the_body_is_built_moves_it_from_the_first_step() {
     let mut app = ticking_app();
     let entity = spawn_free(&mut app, Vec3::ZERO);
-    let physics = physics(&mut app);
+    let mut physics = physics(&mut app);
     assert_eq!(physics.linear_velocity(entity), None);
     assert_eq!(physics.angular_velocity(entity), None);
     physics.set_linear_velocity(entity, Vec3::X);

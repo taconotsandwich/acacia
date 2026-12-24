@@ -17,8 +17,8 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 /// Approve the project directory for the video sources Play reads.
 fn allow_project_sources(app: &mut App, setup: &PlaySetup<'_>) -> Result<(), PlayError> {
-    if let Some(video) = app.world.get_resource_mut::<VideoState>() {
-        video_allow_filesystem_root(video, setup.project_root);
+    if let Some(mut video) = app.world.get_resource_mut::<VideoState>() {
+        video_allow_filesystem_root(&mut video, setup.project_root);
     }
     Ok(())
 }

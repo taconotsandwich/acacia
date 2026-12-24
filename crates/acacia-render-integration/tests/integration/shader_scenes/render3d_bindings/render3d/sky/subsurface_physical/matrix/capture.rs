@@ -90,7 +90,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 .unwrap();
             let texture = crate::capture_outputs::initialize_capture(&mut scene.app.world, gpu, target);
             {
-                let pipeline = scene.app.world.resource_mut::<AcaciaRenderer>();
+                let mut pipeline = scene.app.world.resource_mut::<AcaciaRenderer>();
                 assert!(pipeline.remove_feature("test::subsurface_physical_probe"));
                 pipeline.add_feature(Box::new(acacia_shader_test_support::ResolveFeature));
             }
@@ -161,7 +161,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             assert_eq!(outside, 2 * 8 * 24);
             assert!(diffused >= 24, "actual diffused capture content");
             {
-                let pipeline = scene.app.world.resource_mut::<AcaciaRenderer>();
+                let mut pipeline = scene.app.world.resource_mut::<AcaciaRenderer>();
                 assert!(pipeline.remove_feature("test::resolve"));
                 assert!(pipeline.remove_feature("test::subsurface_physical_probe"));
             }

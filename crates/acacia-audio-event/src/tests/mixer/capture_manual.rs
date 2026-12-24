@@ -32,7 +32,7 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
         )
         .unwrap();
     let source = AudioClip::buffered(clip(RATE as usize), RATE, 2, u64::from(RATE), 1.0);
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(&source, &AudioPlayOptions::default())
         .unwrap();
     let mut expected = Vec::new();

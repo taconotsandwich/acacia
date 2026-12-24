@@ -369,7 +369,7 @@ pub(crate) fn dispatch_into(world: &mut World, sink: &mut impl crate::dispatch::
 
 pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::Sink, reset: bool) {
     measure_stage!(Delivery);
-    let Some(runtime) = world.get_resource_mut::<Tween>() else {
+    let Some(mut runtime) = world.get_resource_mut::<Tween>() else {
         return;
     };
     if runtime.dispatching && !reset || runtime.reset_dispatching {
@@ -389,7 +389,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     runtime.in_flight_notifications += 1;
     let mut delivery = crate::output::queue::OutputDelivery::vacant();
     for _ in 0..outputs {
-        let Some(runtime) = world
+        let Some(mut runtime) = world
             .get_resource_mut::<Tween>()
             .filter(|runtime| runtime.instance == instance)
         else {
@@ -401,7 +401,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         }
         delivery.dispatch(world, sink);
     }
-    if let Some(runtime) = world
+    if let Some(mut runtime) = world
         .get_resource_mut::<Tween>()
         .filter(|runtime| runtime.instance == instance)
     {
@@ -412,7 +412,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         let callback = world
             .get_resource_mut::<Tween>()
             .filter(|r| r.instance == instance && r.session == session)
-            .and_then(|r| {
+            .and_then(|mut r| {
                 let event = r.callbacks.pop_front()?;
                 r.in_flight_notifications += 1;
                 Some(event)
@@ -421,7 +421,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
             break;
         };
         let spare = callback.dispatch(world, sink);
-        if let Some(runtime) = world
+        if let Some(mut runtime) = world
             .get_resource_mut::<Tween>()
             .filter(|runtime| runtime.instance == instance)
         {
@@ -433,7 +433,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
             }
         }
     }
-    if let Some(runtime) = world
+    if let Some(mut runtime) = world
         .get_resource_mut::<Tween>()
         .filter(|runtime| runtime.instance == instance)
     {
@@ -529,12 +529,13 @@ pub(crate) fn register_retirement_callback<R>(
     if !id.is_valid() {
         return Err(TweenError::InvalidHandle);
     }
-    let Some(runtime) = world.get_resource_mut::<Tween>() else {
+    let Some(mut runtime) = world.get_resource_mut::<Tween>() else {
         return Ok(None);
     };
     if runtime.session != id.session {
         return Ok(None);
     }
+    let runtime = &mut *runtime;
     let Some(playback) = runtime.playbacks.get_mut(id.slot) else {
         return Ok(None);
     };
@@ -578,12 +579,13 @@ pub fn observe(world: &mut World, id: TweenId) -> Result<Option<Arc<PlaybackLeas
     if !id.is_valid() {
         return Err(TweenError::InvalidHandle);
     }
-    let Some(runtime) = world.get_resource_mut::<Tween>() else {
+    let Some(mut runtime) = world.get_resource_mut::<Tween>() else {
         return Ok(None);
     };
     if runtime.session != id.session {
         return Ok(None);
     }
+    let runtime = &mut *runtime;
     let budget = runtime.callback_budget.clone();
     let Some(playback) = runtime.playbacks.get_mut(id.slot) else {
         return Ok(None);

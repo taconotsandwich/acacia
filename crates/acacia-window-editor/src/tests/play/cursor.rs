@@ -24,7 +24,7 @@ fn the_cursor_is_the_one_the_game_asks_its_window_for() {
 
     {
         let world = backend.play_session_mut().unwrap().world_mut();
-        let commands = world.resource_mut::<WindowCommands>();
+        let mut commands = world.resource_mut::<WindowCommands>();
         commands.set_cursor_grab(CursorLockMode::Locked);
         commands.set_cursor_visible(false);
     }
@@ -43,7 +43,7 @@ fn the_cursor_is_the_one_the_game_asks_its_window_for() {
 
 fn lock(backend: &mut RuntimePlayBackend) {
     let world = backend.play_session_mut().unwrap().world_mut();
-    let commands = world.resource_mut::<WindowCommands>();
+    let mut commands = world.resource_mut::<WindowCommands>();
     commands.set_cursor_grab(CursorLockMode::Locked);
     commands.set_cursor_visible(false);
 }

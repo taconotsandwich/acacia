@@ -109,7 +109,7 @@ pub(super) fn build_signal_batch(
 /// out before any script is marked started, while contained (ordinary) script
 /// exceptions still leave every enabled script marked.
 pub(crate) fn mark_started(world: &mut World, started: &[DispatchAttachmentKey]) {
-    let Some(store) = world.get_resource_mut::<ManagedScriptStore>() else {
+    let Some(mut store) = world.get_resource_mut::<ManagedScriptStore>() else {
         return;
     };
     let revisions_before = store.revisions();
@@ -121,7 +121,7 @@ pub(crate) fn mark_started(world: &mut World, started: &[DispatchAttachmentKey])
         );
     }
     let revisions_after = store.revisions();
-    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>()
+    if let Some(mut index) = world.get_resource_mut::<ScriptDispatchIndex>()
         && index.accept_state_change(revisions_before, revisions_after)
     {
         index.mark_started(started);

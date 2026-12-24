@@ -121,7 +121,7 @@ pub fn net_interest_update(world: &mut acacia_ecs::World) {
         .filter(|bridge| bridge.status().generation != 0)
         .map(|bridge| (bridge.status().generation, bridge.peers()));
     {
-        let tracker = world.resource_mut::<InterestTracker>();
+        let mut tracker = world.resource_mut::<InterestTracker>();
         tracker.synchronize_entities(ownership);
         if let Some((generation, peers)) = session {
             tracker.synchronize_peers(generation, &peers);
@@ -168,7 +168,7 @@ pub fn net_interest_handle_disconnect(world: &mut acacia_ecs::World) {
     if to_remove.is_empty() {
         return;
     }
-    if let Some(tracker) = world.get_resource_mut::<InterestTracker>() {
+    if let Some(mut tracker) = world.get_resource_mut::<InterestTracker>() {
         for conn in to_remove {
             tracker.remove_client(conn);
         }

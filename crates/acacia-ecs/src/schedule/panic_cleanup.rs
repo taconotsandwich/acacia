@@ -25,7 +25,7 @@ impl SchedulePanicCleanup {
 impl Resource for SchedulePanicCleanup {}
 
 pub(super) fn run(world: &mut World) {
-    if let Some(fixed) = world.get_resource_mut::<FixedTimestep>() {
+    if let Some(mut fixed) = world.get_resource_mut::<FixedTimestep>() {
         fixed.in_fixed_update = false;
     }
     let callbacks = world

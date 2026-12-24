@@ -96,7 +96,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
     };
 
     let (mut changed, current_revision) = {
-        let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
+        let Some(mut font_system) = world.get_resource_mut::<FontSystem>() else {
             return;
         };
 
@@ -109,7 +109,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
         }
         (changed, font_system.revision())
     };
-    if let Some(font_assets) = world.get_resource_mut::<UIFontAssets>()
+    if let Some(mut font_assets) = world.get_resource_mut::<UIFontAssets>()
         && font_assets.last_font_revision != current_revision
     {
         font_assets.last_font_revision = current_revision;

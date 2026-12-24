@@ -169,7 +169,7 @@ fn section_headers_stay_inside_the_fields_list() {
 fn the_bottom_of_a_section_header_receives_clicks() {
     let (_temp, mut app, thread, entity) = header_fixture();
     {
-        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let mut dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
         dock.main_tree = None;
         let leaf = dock
             .frames

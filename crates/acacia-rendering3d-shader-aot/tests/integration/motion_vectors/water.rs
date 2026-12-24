@@ -74,7 +74,7 @@ fn set_wave_clock(world: &mut World) {
         |(entity, surface, pose)| surfaces.push((entity, surface.clone(), pose.position())),
     );
     acacia_water::engine::water_place(
-        world.resource_mut::<acacia_water::Water>(),
+        &mut world.resource_mut::<acacia_water::Water>(),
         surfaces
             .iter()
             .map(|(entity, surface, origin)| (*entity, surface, *origin)),
@@ -125,7 +125,7 @@ impl Scene {
         app.world.resource_mut::<AcaciaRenderer>().add_feature(Box::new(Jitter));
         let other_probe = acacia_shader_test_support::texture(
             gpu,
-            app.world.resource_mut::<TextureStore>(),
+            &mut app.world.resource_mut::<TextureStore>(),
             TextureFormat::Rgba8Unorm,
         );
         app.world

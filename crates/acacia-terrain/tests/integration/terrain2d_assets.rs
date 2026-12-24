@@ -156,7 +156,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     let mut app = App::new();
     app.add_plugin(TerrainPlugin2D);
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
         server.add_provider(provider);
     }

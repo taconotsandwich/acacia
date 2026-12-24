@@ -574,13 +574,13 @@ fn the_plugin_applies_requested_states_each_frame() {
         .unwrap();
     app.update();
     assert_eq!(applied(&app).as_deref(), Some("calm"));
-    let events = app.world.resource_mut::<AudioEvents>();
+    let mut events = app.world.resource_mut::<AudioEvents>();
     events.set_audio_state("music", "fight").unwrap();
     app.update();
     assert_eq!(applied(&app).as_deref(), Some("fight"));
 
     // The plugin resolves through the asset server, and a key it cannot find surfaces.
-    let events = app.world.resource_mut::<AudioEvents>();
+    let mut events = app.world.resource_mut::<AudioEvents>();
     events.set_audio_state("music", "boss").unwrap();
     app.update();
     assert_eq!(applied(&app).as_deref(), Some("fight"));

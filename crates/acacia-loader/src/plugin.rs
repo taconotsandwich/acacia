@@ -45,7 +45,7 @@ impl Plugin for AssetLoaderPlugin {
             app.add_resource(RefCountCleanupTick::default());
         }
         {
-            let server = app.world.resource_mut::<AssetServer>();
+            let mut server = app.world.resource_mut::<AssetServer>();
             server.connect_frame_demand(frame_demand);
             server.register_loader(BytesLoader);
             server.register_loader(TextLoader);

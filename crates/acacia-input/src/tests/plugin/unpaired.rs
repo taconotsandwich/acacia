@@ -140,7 +140,7 @@ fn rejected_injected_input_does_not_republish_the_previous_unpaired_press() {
     app.add_resource(UnpairedUseReads::default());
     app.add_system(Phase::Update, first_unpaired_use_reader);
     app.update();
-    InputState::of_mut(app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .primary_mut()
         .inject_frame_input(FrameInput {
             delta_actions: Vec::new(),

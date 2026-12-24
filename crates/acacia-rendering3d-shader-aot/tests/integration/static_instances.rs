@@ -35,7 +35,7 @@ fn static_batch_draws_every_instance_in_one_draw() {
     for index in 0..32 {
         let (alpha_mode, double_sided) = modes[index % modes.len()];
         {
-            let store = scene.app.world.resource_mut::<MaterialStore>();
+            let mut store = scene.app.world.resource_mut::<MaterialStore>();
             let material = store.get_mut::<UnlitMaterial>(scene.material).unwrap();
             material.set_alpha_mode(alpha_mode);
             material.set_double_sided(double_sided);
@@ -60,12 +60,8 @@ fn static_batch_draws_every_instance_in_one_draw() {
             0
         );
     }
-    let material = scene
-        .app
-        .world
-        .resource_mut::<MaterialStore>()
-        .get_mut::<UnlitMaterial>(scene.material)
-        .unwrap();
+    let mut material_store = scene.app.world.resource_mut::<MaterialStore>();
+    let material = material_store.get_mut::<UnlitMaterial>(scene.material).unwrap();
     let mut base_color = material.base_color();
     base_color.a = 0.25;
     material.set_base_color(base_color);

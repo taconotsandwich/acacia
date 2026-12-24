@@ -19,12 +19,12 @@ impl AcaciaApp {
             .app
             .world
             .get_resource_mut::<WindowMenus>()
-            .map(|menus| menus.take_context_requests())
+            .map(|mut menus| menus.take_context_requests())
             .unwrap_or_default();
         for request in requests {
             let result = self.show_native_context(&request);
             if let Err(error) = result
-                && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
+                && let Some(mut menus) = self.app.world.get_resource_mut::<WindowMenus>()
             {
                 menus.finish_context(request.window, request.id, Err(error));
             }
@@ -82,7 +82,7 @@ impl AcaciaApp {
         request: acacia_window::WindowContextMenuId,
     ) {
         self.native_menu.context_actions.retain(|_, (_, id, _)| *id != request);
-        if let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>() {
+        if let Some(mut menus) = self.app.world.get_resource_mut::<WindowMenus>() {
             menus.finish_context(window, request, Ok(None));
         }
         if self.windows.contains_key(&window) {

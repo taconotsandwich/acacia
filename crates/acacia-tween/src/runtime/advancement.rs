@@ -162,7 +162,7 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
 
 pub(crate) fn maintain(world: &mut World) {
     measure_stage!(Maintenance);
-    if let Some(runtime) = world.get_resource_mut::<Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
         runtime.play_headroom = 0;
     }
     #[cfg(feature = "profiler")]

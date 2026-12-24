@@ -44,7 +44,7 @@ pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale:
 fn configure(app: &mut App, kind: Kind, linked: bool, case: Case) {
     let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     assert_eq!(ids.len(), 1);
-    let store = app.world.resource_mut::<MaterialStore>();
+    let mut store = app.world.resource_mut::<MaterialStore>();
     let material = store.get_mut::<PbrMaterial>(ids[0]).unwrap();
     if !linked || matches!(kind, Kind::Profile0 | Kind::Hair) {
         let mut sub = material.subsurface();

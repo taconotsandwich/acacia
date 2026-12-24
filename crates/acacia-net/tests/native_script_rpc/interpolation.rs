@@ -47,7 +47,7 @@ fn write(fixture: &mut Fixture, entity: Entity, state: Motion) {
 fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
     let mut server = Fixture::new(SessionRole::Server);
     let mut client = Fixture::new(SessionRole::Client);
-    TimeState::of_mut(server.app.world.resource_mut::<Time>()).set_fixed_delta_secs(1.0);
+    TimeState::of_mut(&mut server.app.world.resource_mut::<Time>()).set_fixed_delta_secs(1.0);
     let entity = server.app.world.spawn();
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
@@ -71,7 +71,8 @@ fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
 }
 
 fn advance(server: &mut Fixture, client: &mut Fixture, entity: Entity) {
-    let time_state = TimeState::of_mut(server.app.world.resource_mut::<Time>());
+    let mut time = server.app.world.resource_mut::<Time>();
+    let time_state = TimeState::of_mut(&mut time);
     time_state.set_fixed_elapsed_secs(500.0);
     time_state.set_fixed_tick_count(500);
     write(
@@ -131,7 +132,8 @@ fn gaining_ownership_restores_latest_sample_and_discards_observer_history() {
 
 /// The server changes `health` alone, one tick after `advance`.
 fn change_health(server: &mut Fixture, client: &mut Fixture, entity: Entity) {
-    let time_state = TimeState::of_mut(server.app.world.resource_mut::<Time>());
+    let mut time = server.app.world.resource_mut::<Time>();
+    let time_state = TimeState::of_mut(&mut time);
     time_state.set_fixed_elapsed_secs(501.0);
     time_state.set_fixed_tick_count(501);
     let mut state = read(server, entity);

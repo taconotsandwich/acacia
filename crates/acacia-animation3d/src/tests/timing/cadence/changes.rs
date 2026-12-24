@@ -66,7 +66,7 @@ fn a_new_animator_evaluates_at_once_then_keeps_its_phase() {
     let (mut app, entity) = cadenced(SceneIds::new(), 2);
     align(&mut app, entity, 4);
     // One frame past the phase.
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.0);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.0);
     let expected = [0.1, 0.1, 0.1, 0.28];
     for (dt, expected) in [0.1, 0.05, 0.07, 0.06].into_iter().zip(expected) {
         tick(&mut app, dt, FrameExecution::UpdateOnly);
@@ -133,8 +133,8 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
             }
             Input::Speed => {}
             Input::Montage => {
-                let server = app.world.resource_mut::<AssetServer>();
-                crate::test_assets::load(server, montage_id, &montage);
+                let mut server = app.world.resource_mut::<AssetServer>();
+                crate::test_assets::load(&mut server, montage_id, &montage);
             }
         }
         align(&mut app, entity, 4);

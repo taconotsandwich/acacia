@@ -187,7 +187,7 @@ pub fn set_network_owner(
     validate_world_owner_change(world, entity, owner)?;
     let previous = world.get_component::<NetworkOwner>(entity).map(|owner| owner.0);
     if previous != owner
-        && let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>()
+        && let Some(mut progress) = world.get_resource_mut::<super::ScriptInputProgress>()
     {
         progress.clear_entity(entity);
     }

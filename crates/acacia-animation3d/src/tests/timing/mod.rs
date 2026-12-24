@@ -196,7 +196,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
         );
     }
     let skeleton = crate::test_assets::load(
-        app.world.resource_mut::<AssetServer>(),
+        &mut app.world.resource_mut::<AssetServer>(),
         ids.skeleton,
         &Skeleton::new(
             vec!["root".into()],
@@ -236,7 +236,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
         payload: TagPayload::None,
     });
     let clip_id = ids.clip;
-    crate::test_assets::load(app.world.resource_mut::<AssetServer>(), clip_id, &clip);
+    crate::test_assets::load(&mut app.world.resource_mut::<AssetServer>(), clip_id, &clip);
     let graph = loaded_as(
         ids.graph,
         AnimationGraph {
@@ -271,7 +271,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
 }
 
 fn tick(app: &mut App, dt: f32, execution: FrameExecution) {
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(dt);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(dt);
     app.schedule.run_frame(&mut app.world, execution);
 }
 
@@ -553,7 +553,7 @@ fn animators_on_three_clocks(mode: AnimationUpdateMode) -> (App, [Entity; 3], ac
 
     let real_e = spawn_with_clock(acacia_core::ClockId::REAL);
     let cutscene_e = spawn_with_clock(cutscene);
-    let time = app.world.resource_mut::<Time>();
+    let mut time = app.world.resource_mut::<Time>();
     time.add_clock(cutscene).unwrap();
     time.set_clock_scale(cutscene, 2.0).unwrap();
     (app, [game_e, real_e, cutscene_e], cutscene)

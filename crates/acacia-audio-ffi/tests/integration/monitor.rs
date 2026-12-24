@@ -37,7 +37,8 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
     });
     app.add_plugin(AudioPlugin::without_output());
     let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000);
-    let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
+    let mut audio = app.world.resource_mut::<Audio>();
+    let audio = AudioState::of_mut(&mut audio);
     let low = audio
         .play(
             &clip,
@@ -63,7 +64,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
         assert_eq!(read(handle).state, AudioRenderState::Virtualized as u8);
         assert_eq!(read(handle).position_seconds, 16.0 / 48_000.0);
         scope.with_mut(|world| {
-            AudioState::of_mut(world.resource_mut::<Audio>())
+            AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .stop(high, acacia_audio::AudioFade::NONE)
                 .unwrap();
             AudioState::of(&world.resource::<Audio>()).render(16).unwrap();
@@ -84,7 +85,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 0.002, 48_000);
-    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -100,7 +101,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
         assert_eq!(read(first).state, AudioRenderState::Pending as u8);
         scope.with_mut(|world| {
             AudioState::of(&world.resource::<Audio>()).render(128).unwrap();
-            AudioState::of_mut(world.resource_mut::<Audio>()).reconcile_voices();
+            AudioState::of_mut(&mut world.resource_mut::<Audio>()).reconcile_voices();
             assert!(
                 AudioState::of(&world.resource::<Audio>())
                     .voice_monitor(voice)
@@ -149,7 +150,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
 fn retained_monitor_reports_shutdown_and_rejects_missing_resources() {
     let (mut world, _rx) = super::support::voice_world();
     let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000);
-    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     let handle = enter_world(&mut world, |_| {

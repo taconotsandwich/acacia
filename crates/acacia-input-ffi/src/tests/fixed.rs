@@ -40,7 +40,8 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
         tick_count: u64::from(u32::MAX) + 8,
         ..Default::default()
     });
-    let input = InputState::of_mut(world.resource_mut::<Input>());
+    let mut input = world.resource_mut::<Input>();
+    let input = InputState::of_mut(&mut input);
     input
         .primary_mut()
         .context_stack
@@ -56,11 +57,11 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
         let second = acacia_input_fixed_reader_create(0, map.0);
         assert!(first != 0 && second != 0 && first != second);
         scope.with_mut(|world| {
-            InputState::of_mut(world.resource_mut::<Input>())
+            InputState::of_mut(&mut world.resource_mut::<Input>())
                 .drive_keyboard_held(&["Space"]);
         });
         scope.with_mut(|world| {
-            InputState::of_mut(world.resource_mut::<Input>())
+            InputState::of_mut(&mut world.resource_mut::<Input>())
                 .resolve_current_raw_state(0.125);
         });
         let mut tick = 0;
@@ -224,7 +225,8 @@ fn fixed_reader_ffi_preserves_custom_payloads_and_does_not_consume_small_buffers
         tick_count: 42,
         ..Default::default()
     });
-    let input = InputState::of_mut(world.resource_mut::<Input>());
+    let mut input = world.resource_mut::<Input>();
+    let input = InputState::of_mut(&mut input);
     let map = input.action_maps.maps["Test"].map_id;
     input
         .primary_mut()

@@ -105,14 +105,14 @@ impl Surface {
     fn present(&self, world: &mut World, canvas: Option<Entity>) {
         match self {
             Self::Window(id) => {
-                let canvases = world.resource_mut::<EditorWindowCanvases>();
+                let mut canvases = world.resource_mut::<EditorWindowCanvases>();
                 match canvas {
                     Some(canvas) => canvases.0.insert(id.clone(), canvas),
                     None => canvases.0.remove(id),
                 };
             }
             Self::Overlay { viewport, id } => {
-                let canvases = world.resource_mut::<EditorOverlayCanvases>();
+                let mut canvases = world.resource_mut::<EditorOverlayCanvases>();
                 match canvas {
                     Some(canvas) => {
                         canvases

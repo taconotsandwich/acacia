@@ -236,7 +236,7 @@ fn field_focused(world: &World, window: WindowId) -> bool {
 }
 
 fn record_game_session(world: &mut World, session: Option<u64>) {
-    if let Some(osk) = world.get_resource_mut::<UIOnScreenKeyboard>() {
+    if let Some(mut osk) = world.get_resource_mut::<UIOnScreenKeyboard>() {
         osk.game_session = session;
     }
 }
@@ -335,7 +335,7 @@ pub fn invoke_key(world: &mut World, window: WindowId, key_attr: &str) {
     }
 
     let outcome = {
-        let Some(osk) = world.get_resource_mut::<UIOnScreenKeyboard>() else {
+        let Some(mut osk) = world.get_resource_mut::<UIOnScreenKeyboard>() else {
             return;
         };
         let Some(session) = osk.sessions.get_mut(&window) else {
@@ -405,7 +405,7 @@ pub fn cancel_active(world: &mut World, window: WindowId) -> bool {
 fn close_session(world: &mut World, window: WindowId, closing: Closing) {
     let Some(session) = world
         .get_resource_mut::<UIOnScreenKeyboard>()
-        .and_then(|osk| osk.sessions.remove(&window))
+        .and_then(|mut osk| osk.sessions.remove(&window))
     else {
         return;
     };
@@ -427,7 +427,7 @@ fn close_session(world: &mut World, window: WindowId, closing: Closing) {
         session.previous_primary_inset,
     );
     UIDocumentStore::unmount(world, session.canvas);
-    if let Some(assets) = world.get_resource_mut::<UIDocumentAssets>() {
+    if let Some(mut assets) = world.get_resource_mut::<UIDocumentAssets>() {
         assets.remove(session.doc_id);
     }
     let _ = world.despawn(session.canvas);
@@ -440,10 +440,10 @@ fn close_session(world: &mut World, window: WindowId, closing: Closing) {
 /// keyboard text both script languages read, the way a platform input method
 /// does: they read it in the same frame, and the next poll starts afresh.
 fn tell_game(world: &mut World, events: impl IntoIterator<Item = TextInputEvent>) {
-    let Some(input) = world.get_resource_mut::<Input>() else {
+    let Some(mut input) = world.get_resource_mut::<Input>() else {
         return;
     };
-    let keyboard = &mut InputState::of_mut(input).raw_state.keyboard;
+    let keyboard = &mut InputState::of_mut(&mut input).raw_state.keyboard;
     for event in events {
         keyboard.push_text_event(event);
     }
@@ -453,10 +453,10 @@ fn tell_game(world: &mut World, events: impl IntoIterator<Item = TextInputEvent>
 /// and submits it, Cancel drops it and cancels, and a close because the last
 /// session ended only drops it.
 fn tell_game_closed(world: &mut World, closing: Closing, draft: String) {
-    let Some(input) = world.get_resource_mut::<Input>() else {
+    let Some(mut input) = world.get_resource_mut::<Input>() else {
         return;
     };
-    let keyboard = &mut InputState::of_mut(input).raw_state.keyboard;
+    let keyboard = &mut InputState::of_mut(&mut input).raw_state.keyboard;
     if closing == Closing::Done && !draft.is_empty() {
         keyboard.push_text_event(TextInputEvent::Commit(draft));
     }
@@ -471,6 +471,7 @@ fn tell_game_closed(world: &mut World, closing: Closing, draft: String) {
 fn apply_window_keyboard_inset(world: &mut World, window: WindowId) -> (Option<f32>, Option<f32>) {
     let previous_windows = world
         .get_resource_mut::<Windows>()
+        .as_deref_mut()
         .and_then(|windows| windows.get_mut(window))
         .map(|ws| {
             let prev = ws.keyboard_inset_bottom;
@@ -481,7 +482,7 @@ fn apply_window_keyboard_inset(world: &mut World, window: WindowId) -> (Option<f
     let previous_primary = world
         .get_resource_mut::<WindowState>()
         .filter(|ws| ws.id == window)
-        .map(|ws| {
+        .map(|mut ws| {
             let prev = ws.keyboard_inset_bottom;
             let scale = (ws.scale_factor as f32).max(0.0001);
             ws.keyboard_inset_bottom = prev.max(OSK_KEYBOARD_INSET_HEIGHT * scale);
@@ -497,13 +498,13 @@ fn restore_window_keyboard_inset(
     previous_primary: Option<f32>,
 ) {
     if let Some(prev) = previous_windows
-        && let Some(windows) = world.get_resource_mut::<Windows>()
+        && let Some(mut windows) = world.get_resource_mut::<Windows>()
         && let Some(ws) = windows.get_mut(window)
     {
         ws.keyboard_inset_bottom = prev;
     }
     if let Some(prev) = previous_primary
-        && let Some(ws) = world.get_resource_mut::<WindowState>()
+        && let Some(mut ws) = world.get_resource_mut::<WindowState>()
         && ws.id == window
     {
         ws.keyboard_inset_bottom = prev;

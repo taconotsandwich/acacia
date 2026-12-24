@@ -1,5 +1,4 @@
 use super::*;
-#[cfg(feature = "std")]
 use crate::query::mark_on_write::MutRef;
 
 impl World {
@@ -27,8 +26,9 @@ impl World {
             .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()))
     }
 
-    /// Get an exclusive reference to a resource. Panics if not present.
-    pub fn resource_mut<R: Resource>(&mut self) -> &mut R {
+    /// Exclusive access to a resource, which counts as changed on the first
+    /// write. Panics if not present.
+    pub fn resource_mut<R: Resource>(&mut self) -> MutRef<'_, R> {
         self.resources
             .get_mut::<R>()
             .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()))
@@ -38,7 +38,8 @@ impl World {
         self.resources.borrow::<R>()
     }
 
-    pub fn get_resource_mut<R: Resource>(&mut self) -> Option<&mut R> {
+    /// [`Self::resource_mut`], or nothing if the resource is not present.
+    pub fn get_resource_mut<R: Resource>(&mut self) -> Option<MutRef<'_, R>> {
         self.resources.get_mut::<R>()
     }
 

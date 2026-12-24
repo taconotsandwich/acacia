@@ -138,7 +138,7 @@ fn action_probe_app_with_order(input_first: bool) -> (App, Entity) {
 }
 
 fn drive_pointer(app: &mut App, position: [f32; 2], buttons: &[&str]) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(acacia_window::PRIMARY_WINDOW_ID, position, buttons);
 }

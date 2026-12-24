@@ -44,7 +44,7 @@ fn bus_of(app: &App, name: &str) -> acacia_audio::AudioBusId {
 
 fn play_on(app: &mut App, bus: &str, level: f32) -> AudioVoiceId {
     let bus = bus_of(app, bus);
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &dc(level),
             &AudioPlayOptions {
@@ -135,7 +135,8 @@ const PLACED: [(f32, u8, [f32; 3]); 3] = [
 /// voice took which path.
 fn marked(project: &Path) -> App {
     let mut app = booted(project);
-    let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
+    let mut audio = app.world.resource_mut::<Audio>();
+    let audio = AudioState::of_mut(&mut audio);
     audio
         .register_spatializer("marked", |_| Ok(Box::new(Marked([0.2, 0.7]))))
         .unwrap();
@@ -146,7 +147,7 @@ fn marked(project: &Path) -> App {
 fn place(app: &mut App, voice: usize, spatializer: Option<&str>) -> AudioVoiceId {
     let (level, priority, [x, y, z]) = PLACED[voice];
     let bus = bus_of(app, "Stems");
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &dc(level),
             &AudioPlayOptions {
@@ -302,7 +303,7 @@ fn played_share(project: &Path) -> f32 {
         frames as u64,
         frames as f64 / 48_000.0,
     );
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play_soundfield(&clip, FIELD, &AudioPlayOptions::default())
         .unwrap();
     let mut block = Vec::new();

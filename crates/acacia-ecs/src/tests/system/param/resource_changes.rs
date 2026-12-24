@@ -130,6 +130,24 @@ fn an_optional_exclusive_resource_tells_of_changes_too() {
 }
 
 #[test]
+fn the_worlds_own_exclusive_access_marks_on_the_first_write() {
+    let mut world = world();
+    let mut reader = system(&mut world, look);
+    reader.run(&mut world);
+
+    assert_eq!(world.resource_mut::<Score>().0, 1);
+    assert_eq!(world.get_resource_mut::<Score>().unwrap().0, 1);
+    reader.run(&mut world);
+
+    world.resource_mut::<Score>().0 = 2;
+    reader.run(&mut world);
+
+    world.get_resource_mut::<Score>().unwrap().0 = 3;
+    reader.run(&mut world);
+    assert_eq!(seen(&world), [true, false, true, true]);
+}
+
+#[test]
 fn a_guard_taken_from_the_world_marks_on_write_or_when_it_is_unwrapped() {
     let mut world = world();
     let mut reader = system(&mut world, look);

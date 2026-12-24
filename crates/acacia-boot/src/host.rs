@@ -65,14 +65,15 @@ impl Host {
         if let Some(code) = self.exit_code {
             return Err(TickError::Exited(code));
         }
-        acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>()).advance_before_schedule(delta);
+        acacia_app::engine::TimeState::of_mut(&mut self.app.world.resource_mut::<Time>())
+            .advance_before_schedule(delta);
         self.app.run_once();
 
         let failures = self
             .app
             .world
             .get_resource_mut::<AttachFailures>()
-            .map(|failures| core::mem::take(&mut failures.0))
+            .map(|mut failures| core::mem::take(&mut failures.0))
             .unwrap_or_default();
         if !failures.is_empty() {
             return Err(TickError::AttachFailures(failures));

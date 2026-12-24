@@ -80,14 +80,14 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
 fn at_fixed_step(app: &mut App, step: u64) {
     use acacia_app::Time;
     use acacia_app::engine::TimeState;
-    if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
+    if let Some(mut fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
         fixed.tick_count = step;
         return;
     }
     if app.world.get_resource::<Time>().is_none() {
         app.world.insert_resource(Time::new());
     }
-    TimeState::of_mut(app.world.resource_mut::<Time>()).set_fixed_tick_count(step);
+    TimeState::of_mut(&mut app.world.resource_mut::<Time>()).set_fixed_tick_count(step);
 }
 
 fn pump(server: &mut App, client: &mut App, registry: &NativeScriptRegistry) {

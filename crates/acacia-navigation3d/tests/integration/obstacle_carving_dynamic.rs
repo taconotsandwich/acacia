@@ -71,8 +71,8 @@ fn make_test_app() -> App {
         tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
-    let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), flat_quad_grid(10));
+    let mut nav = app.world.resource_mut::<NavigationWorld3D>();
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_quad_grid(10));
     app
 }
 
@@ -98,7 +98,7 @@ fn move_obstacle(app: &mut App, entity: acacia_core::Entity, new_pos: Vec3) {
 fn tick(app: &mut App, ticks: usize) {
     for _ in 0..ticks {
         {
-            let fs = app.world.resource_mut::<FixedTimestep>();
+            let mut fs = app.world.resource_mut::<FixedTimestep>();
             fs.accumulator = FIXED_DT;
             fs.delta_secs = FIXED_DT;
         }

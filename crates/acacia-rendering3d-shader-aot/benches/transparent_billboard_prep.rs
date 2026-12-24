@@ -58,7 +58,8 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
 
-    let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT).create(gpu, app.world.resource_mut::<TextureStore>());
+    let target =
+        FrameTargetDescriptor::game_view(WIDTH, HEIGHT).create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
 
     let camera = app.world.spawn();

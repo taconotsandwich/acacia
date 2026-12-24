@@ -34,9 +34,9 @@ fn segmented_scene() -> (App, Entity, SegmentedClip) {
 }
 
 fn load_segments(app: &mut App, baked: &SegmentedClip) {
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     for segment in &baked.segments {
-        load_segment(server, segment, None);
+        load_segment(&mut server, segment, None);
     }
 }
 
@@ -162,9 +162,9 @@ fn uncoupled_checkpoint_needs_no_pose_segment_and_replays_across_a_pending_one()
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let baked = segment_clip(&mut app, entity);
-    let server = app.world.resource_mut::<AssetServer>();
-    load_segment(server, &baked.segments[0], None);
-    let pending = load_segment(server, &baked.segments[1], Some(ids.clip));
+    let mut server = app.world.resource_mut::<AssetServer>();
+    load_segment(&mut server, &baked.segments[0], None);
+    let pending = load_segment(&mut server, &baked.segments[1], Some(ids.clip));
     for _ in 0..2 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     }
@@ -213,7 +213,7 @@ fn dropping_checkpoint_releases_segment_residency_after_player_despawn() {
     app.world.despawn(entity);
     // Advance both caches so the dead player's requests cannot mask a pin leak.
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.register_loader(BytesLoader);
     let pressure = server.load_from_bytes::<Bytes>(AssetId::new(), &vec![0; 2 * 1024 * 1024]);
     let config = AssetMemoryConfig {

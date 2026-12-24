@@ -614,7 +614,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
 
     fn sync_and_mount_play(app: &mut App, store: Arc<ProjectImportStore>, target: &ImportTarget) {
         acacia_loader::development::mount_project_imports(
-            app.world.resource_mut::<AssetServer>(),
+            &mut app.world.resource_mut::<AssetServer>(),
             store.clone(),
             target.clone(),
         )
@@ -872,10 +872,10 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         let mut app = build_3d_app(gpu.clone(), false);
         let _cube = spawn_camera_and_cube(&mut app, project.instance_id);
         let frame_target = {
-            let textures = app.world.resource_mut::<TextureStore>();
+            let mut textures = app.world.resource_mut::<TextureStore>();
             FrameTargetDescriptor::game_view(64, 64)
                 .with_debug_readback()
-                .create(&gpu, textures)
+                .create(&gpu, &mut textures)
         };
         app.world.insert_resource(frame_target);
         app.world.insert_resource(PrepareCounter::default());

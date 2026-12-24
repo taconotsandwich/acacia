@@ -148,7 +148,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
         }
     }
     let clip = AudioClip::buffered(vec![0.0; 48_000].into(), 48_000, 1, 48_000, 1.0);
-    let voice = AudioState::of_mut(app
+    let voice = AudioState::of_mut(&mut app
         .world.resource_mut::<Audio>())
         .play(
             &clip,
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn audio_probe_secondary(probe: *mut Probe, rate: i32) -> 
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
     let probe = unsafe { &mut *probe };
-    if let Err(error) = AudioState::of_mut(probe
+    if let Err(error) = AudioState::of_mut(&mut probe
         .app
         .world.resource_mut::<Audio>())
         .switch_output_device(None, Some(probe.backend))
@@ -269,7 +269,8 @@ pub unsafe extern "C" fn audio_probe_samples(probe: *mut Probe) -> u64 {
 
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_paused(probe: *mut Probe, value: i32) -> i32 {
-    let state = AudioState::of_mut(unsafe { &mut *probe }.app.world.resource_mut::<Audio>());
+    let mut audio = unsafe { &mut *probe }.app.world.resource_mut::<Audio>();
+    let state = AudioState::of_mut(&mut audio);
     if value >= 0 {
         state.set_paused(value != 0).unwrap();
     }

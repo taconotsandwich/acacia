@@ -179,7 +179,7 @@ impl Schedule {
         let mut iterations = 0u32;
         while world.resource::<FixedTimestep>().accumulator >= fixed_delta && iterations < max_iterations {
             {
-                let fixed = world.resource_mut::<FixedTimestep>();
+                let mut fixed = world.resource_mut::<FixedTimestep>();
                 fixed.in_fixed_update = true;
                 fixed.tick_count += 1;
             }

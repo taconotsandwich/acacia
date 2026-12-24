@@ -239,9 +239,9 @@ pub extern "C" fn acacia_nav2d_builder_bake(
             if world.get_resource::<NavigationWorld2D>().is_none() {
                 world.insert_resource(NavigationWorld2D::new());
             }
-            let nav_world = world.resource_mut::<NavigationWorld2D>();
-            engine::sync_area_costs(nav_world, &costs);
-            engine::load_nav_mesh(nav_world, agent_type_id, mesh);
+            let mut nav_world = world.resource_mut::<NavigationWorld2D>();
+            engine::sync_area_costs(&mut nav_world, &costs);
+            engine::load_nav_mesh(&mut nav_world, agent_type_id, mesh);
             StatusCode::Ok
         })
         .unwrap_or_else(no_world)

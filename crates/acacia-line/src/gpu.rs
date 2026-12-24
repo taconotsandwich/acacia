@@ -500,7 +500,7 @@ pub(crate) fn prepare_line_output_view(world: &mut World) {
         return;
     };
     let view = output_view(world);
-    if let Some(resources) = world.get_resource_mut::<LineGpuResources>() {
+    if let Some(mut resources) = world.get_resource_mut::<LineGpuResources>() {
         resources.prepare_view(&gpu, view);
     }
 }

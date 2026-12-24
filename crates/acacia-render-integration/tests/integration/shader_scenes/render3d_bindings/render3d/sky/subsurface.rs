@@ -46,7 +46,7 @@ fn setup(app: &mut App, enabled: bool, distance: f32) {
             material.set_roughness(1.0);
         }
     }
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     if enabled {
         pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));

@@ -96,7 +96,7 @@ fn receive(world: &mut World) {
     let Some(frame) = world.resource::<SessionHandle>().take_frame() else {
         return;
     };
-    let surfaces = world.resource_mut::<EditorSurfaces>();
+    let mut surfaces = world.resource_mut::<EditorSurfaces>();
     surfaces.viewport_view = (frame.viewport_view.0.index(), frame.viewport_view.1);
     surfaces.viewport_follows_game_camera_effects = frame.viewport_follows_game_camera_effects;
     if let Some(status) = frame.game_view_camera_status {
@@ -115,14 +115,14 @@ fn receive(world: &mut World) {
         .is_building = frame.is_building;
     if let Some(prompt) = frame.rebuild_prompt {
         // Actions already queued for this frame wait behind the prompt.
-        let platform = world.resource_mut::<acacia_editor_ui::platform::EditorPlatform>();
+        let mut platform = world.resource_mut::<acacia_editor_ui::platform::EditorPlatform>();
         platform
             .requests
             .push(acacia_editor_ui::platform::PlatformRequest::RebuildBeforePlay(prompt));
         platform.dialog_open = true;
     }
     if !frame.window_close_prompts.is_empty() {
-        let platform = world.resource_mut::<acacia_editor_ui::platform::EditorPlatform>();
+        let mut platform = world.resource_mut::<acacia_editor_ui::platform::EditorPlatform>();
         platform.requests.extend(
             frame
                 .window_close_prompts
@@ -139,7 +139,7 @@ fn receive(world: &mut World) {
                 acacia_editor_host::document_workflow::DocumentIntent::Quit,
             ));
     }
-    let frames = world.resource_mut::<SurfaceFrames>();
+    let mut frames = world.resource_mut::<SurfaceFrames>();
     frames.receive(SurfaceKind::World, Some(SurfaceKind::WorldOverlay), frame.world_frame);
     match frame.asset_preview {
         Some(AssetPreviewPicture::Rendered(picture)) => frames.receive(
@@ -187,7 +187,7 @@ fn tick(world: &mut World) {
         asset_preview: measured(SurfaceKind::AssetPreview),
         game_view: measured(SurfaceKind::GameView),
     };
-    let surfaces = world.resource_mut::<EditorSurfaces>();
+    let mut surfaces = world.resource_mut::<EditorSurfaces>();
     if surfaces.metrics != metrics {
         surfaces.metrics = metrics;
         world.resource::<SessionHandle>().set_surface_metrics(metrics);
@@ -196,7 +196,7 @@ fn tick(world: &mut World) {
     let kinds: Vec<_> = shown.iter().map(|(kind, _)| *kind).collect();
     let active = attach(world, &bindings, &kinds);
     let old = std::mem::replace(&mut world.resource_mut::<SurfaceFrames>().active, active.clone());
-    let sources = world.resource_mut::<UIDynamicImageSources>();
+    let mut sources = world.resource_mut::<UIDynamicImageSources>();
     for (_, id) in old {
         if !active.iter().any(|(_, live)| *live == id) {
             sources.unregister(id);

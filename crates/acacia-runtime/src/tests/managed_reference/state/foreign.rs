@@ -153,7 +153,7 @@ fn apply_pending_foreign_edits(
     reference_layout: &acacia_script_fields::field_map::FieldBlobEntry,
 ) {
     let edits = {
-        let Some(queue) = world.get_resource_mut::<PendingForeignEdits>() else {
+        let Some(mut queue) = world.get_resource_mut::<PendingForeignEdits>() else {
             return;
         };
         std::mem::take(&mut queue.edits)

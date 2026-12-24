@@ -14,7 +14,7 @@ fn fixture() -> (App, acacia_core::Entity, u64) {
     let (_, mut client) = pair();
     let (entity, _) = target(&mut client, 7);
     let bits = u64::from(entity.generation()) << 32 | u64::from(entity.index());
-    let store = client.world.resource_mut::<ManagedScriptStore>();
+    let mut store = client.world.resource_mut::<ManagedScriptStore>();
     store
         .insert(
             entity,

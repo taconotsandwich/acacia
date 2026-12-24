@@ -226,7 +226,8 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
-    let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
+    let target =
+        FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
 
     let camera = app.world.spawn();
@@ -360,7 +361,7 @@ fn light_clusters_build_their_pipeline_once() {
     };
     let mut app = lit_app(&gpu, true);
     let clusters = AcaciaLightClustersFeature::new();
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     assert!(
         pipeline.remove_feature("acacia::light_clusters"),
         "the plugins add the light clusters"

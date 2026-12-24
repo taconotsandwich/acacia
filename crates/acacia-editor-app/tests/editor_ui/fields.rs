@@ -73,7 +73,7 @@ fn unsigned_inspector_fields_refuse_a_signed_commit_without_restricting_drafts()
         };
         select_all(&mut app);
         let type_text = |app: &mut App, text: &str| {
-            let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+            let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
             frames.begin_frame();
             frames.ingest(&acacia_window::WindowEvent {
                 id: PRIMARY_WINDOW_ID,

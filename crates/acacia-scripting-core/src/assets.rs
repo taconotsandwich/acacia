@@ -53,7 +53,7 @@ fn asset_server(world: &World) -> Result<acacia_ecs::Borrow<'_, AssetServer>, As
 }
 
 /// The mutable counterpart, for the operations that change the server itself.
-fn asset_server_mut(world: &mut World) -> Result<&mut AssetServer, AssetOpError> {
+fn asset_server_mut(world: &mut World) -> Result<acacia_ecs::MutRef<'_, AssetServer>, AssetOpError> {
     world
         .get_resource_mut::<AssetServer>()
         .ok_or(AssetOpError::NoAssetServer)

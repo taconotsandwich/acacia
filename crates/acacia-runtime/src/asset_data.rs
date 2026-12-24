@@ -54,7 +54,7 @@ pub(crate) fn data_dir_candidates(
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn mount_asset_data(app: &mut App, data_dir: &std::path::Path) -> Result<(), RuntimeError> {
-    let server = app.world.resource_mut::<acacia_loader::AssetServer>();
+    let mut server = app.world.resource_mut::<acacia_loader::AssetServer>();
     let catalog_path = data_dir.join("catalog.bin");
     if catalog_path.exists() {
         let bytes = std::fs::read(&catalog_path)?;
@@ -71,7 +71,7 @@ pub(crate) fn mount_asset_data_web(
     catalog: acacia_loader::BinaryCatalog,
     provider: acacia_loader::PackedMemoryProvider,
 ) {
-    let server = app.world.resource_mut::<acacia_loader::AssetServer>();
+    let mut server = app.world.resource_mut::<acacia_loader::AssetServer>();
     server.add_catalog(catalog);
     if !provider.is_empty() {
         server.add_provider(provider);

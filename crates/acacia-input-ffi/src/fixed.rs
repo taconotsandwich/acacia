@@ -114,7 +114,8 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
                 // sequence: zero before the first fixed step or without a fixed clock.
                 let tick = fixed_tick_count() as u32;
                 write_world(|world| {
-                    let input = InputState::of_mut(world.get_resource_mut::<acacia_input::Input>()?);
+                    let mut input = world.get_resource_mut::<acacia_input::Input>()?;
+                    let input = InputState::of_mut(&mut input);
                     let prepared = input.prepare_fixed_frame(reader, tick).ok()?;
                     let count = i32::try_from(prepared.frame.actions.len()).ok()?;
                     let required =

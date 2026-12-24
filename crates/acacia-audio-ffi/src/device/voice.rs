@@ -176,7 +176,7 @@ pub fn with_audio_state_mut(
 ) -> StatusCode {
     match with_world_mut(|world| {
         match update(acacia_audio_device::AudioState::of_mut(
-            world.resource_mut::<acacia_audio_device::Audio>(),
+            &mut world.resource_mut::<acacia_audio_device::Audio>(),
         )) {
             Ok(()) => StatusCode::Ok,
             Err(error) => status_from_audio_error(error),

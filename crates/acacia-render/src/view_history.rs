@@ -337,7 +337,7 @@ fn release(textures: &mut Vec<(String, GpuTextureId)>, pool: &mut TexturePool) {
 /// pooled textures to return.
 fn with_texture_pool<R>(world: &mut World, f: impl FnOnce(&mut TexturePool) -> R) -> R {
     match world.get_resource_mut::<TexturePool>() {
-        Some(pool) => f(pool),
+        Some(mut pool) => f(&mut pool),
         None => f(&mut TexturePool::new()),
     }
 }

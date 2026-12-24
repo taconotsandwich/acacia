@@ -18,7 +18,7 @@ impl ClockSets {
         if self == Self::default() {
             return;
         }
-        let Some(time) = world.get_resource_mut::<Time>() else {
+        let Some(mut time) = world.get_resource_mut::<Time>() else {
             return;
         };
         if let Some(paused) = self.paused {

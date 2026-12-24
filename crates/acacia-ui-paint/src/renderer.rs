@@ -145,7 +145,7 @@ fn world_ui_pixel_matrix(world: &World, entry: &crate::UICanvasDrawEntry) -> Opt
 /// shared convention for callers that already hold one; this is the door for a
 /// plugin that holds only a world.
 pub fn install_authored_feature_constructors(world: &mut World) {
-    register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(world));
+    register_authored_feature_constructors(&mut RenderFeatureConstructorRegistry::ensure_in(world));
 }
 
 /// Put world UI, camera UI and the screen overlay into the world's pipeline,
@@ -156,13 +156,13 @@ pub fn install_authored_feature_constructors(world: &mut World) {
 /// A world assembled without a renderer simply has no pipeline, and the UI
 /// still mounts, lays out and paints into its draw lists.
 pub fn insert_ui_features(world: &mut World, overlay_target: &'static str) {
-    if let Some(pipeline) = world.get_resource_mut::<AcaciaRenderer>() {
-        insert_ui_features_into(pipeline, overlay_target);
+    if let Some(mut pipeline) = world.get_resource_mut::<AcaciaRenderer>() {
+        insert_ui_features_into(&mut pipeline, overlay_target);
     }
     if world.get_resource::<CameraRenderers>().is_none() {
         world.insert_resource(CameraRenderers::default());
     }
-    let renderers = world.resource_mut::<CameraRenderers>();
+    let mut renderers = world.resource_mut::<CameraRenderers>();
     renderers.register_kind_initializer(CameraSourceKind::Camera2D, insert_camera2d_ui_features);
     renderers.register_baseline_hook(reconcile_ui_features);
 }

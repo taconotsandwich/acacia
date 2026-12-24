@@ -30,9 +30,9 @@ fn spawn_motion_animator(app: &mut App, template: Entity) -> (Entity, Arc<Motion
         panic!("the motion scene's graph starts with its motion-matching node");
     };
     let template_id = std::mem::replace(db_id, database_id);
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     let copy = server.get_handle::<MotionDatabase>(template_id).unwrap().get().unwrap();
-    let database = crate::test_assets::load(server, database_id, copy.as_ref())
+    let database = crate::test_assets::load(&mut server, database_id, copy.as_ref())
         .get()
         .unwrap();
     animator.set_graph_handle(loaded(graph));

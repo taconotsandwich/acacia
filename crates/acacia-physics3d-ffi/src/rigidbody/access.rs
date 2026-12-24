@@ -83,9 +83,9 @@ pub(super) fn write_resource<R: Resource>(
     }
     write_or_defer(move |world| {
         if world.get_component::<Rigidbody3D>(entity).is_some()
-            && let Some(resource) = world.get_resource_mut::<R>()
+            && let Some(mut resource) = world.get_resource_mut::<R>()
         {
-            apply(resource);
+            apply(&mut resource);
         }
     })
 }
@@ -94,7 +94,7 @@ pub(super) fn write_resource<R: Resource>(
 /// from the component.
 pub(super) fn rebuild_body(entity: Entity) -> StatusCode {
     write_or_defer(move |world| {
-        if let Some(physics) = world.get_resource_mut::<PhysicsWorld3D>()
+        if let Some(mut physics) = world.get_resource_mut::<PhysicsWorld3D>()
             && physics.has_body(entity)
         {
             physics.remove_body(entity);

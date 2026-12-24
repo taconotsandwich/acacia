@@ -235,7 +235,7 @@ pub(super) fn queue_camera_uniforms(world: &mut acacia_ecs::World, uniforms: &Ca
 
 pub(super) fn flush_camera_uploads_for_job(world: &mut acacia_ecs::World) -> bool {
     if world.get_resource::<GpuDevice>().is_none() || world.get_resource::<FrameUploadBatch>().is_none() {
-        if let Some(camera) = world.get_resource_mut::<CameraUniformBuffer>() {
+        if let Some(mut camera) = world.get_resource_mut::<CameraUniformBuffer>() {
             camera.invalidate_snapshot();
         }
         return false;

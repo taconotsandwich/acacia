@@ -61,7 +61,7 @@ fn the_frame_end_after_a_glyph_was_turned_away_empties_the_atlas_for_the_next_fr
 
     glyph_atlas_frame_end_system(&mut world);
 
-    let atlas = world.resource_mut::<GlyphAtlas>();
+    let mut atlas = world.resource_mut::<GlyphAtlas>();
     assert_eq!(atlas.glyph_count(), 0);
     assert!(atlas.data().iter().all(|&texel| texel == 0));
     assert_ne!(
@@ -73,7 +73,7 @@ fn the_frame_end_after_a_glyph_was_turned_away_empties_the_atlas_for_the_next_fr
     assert!(atlas.is_dirty(), "the emptied texture is uploaded");
     assert_eq!((atlas.width(), atlas.height()), (32, 32));
     assert!(
-        place(atlas, &mut fonts, 3).is_ok(),
+        place(&mut atlas, &mut fonts, 3).is_ok(),
         "the glyph turned away fits the emptied atlas"
     );
 }

@@ -365,7 +365,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
 
     let camera = app.world.spawn();

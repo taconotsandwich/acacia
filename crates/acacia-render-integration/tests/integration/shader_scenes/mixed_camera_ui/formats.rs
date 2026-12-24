@@ -15,7 +15,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             acacia_rhi::TextureFormat::Bgra8UnormSrgb,
         )
         .with_debug_readback()
-        .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
+        .create(&gpu, &mut app.world.resource_mut::<acacia_gpu::TextureStore>());
         app.add_resource(window.clone());
         app.world
             .get_component_mut::<Camera3D>(camera3d)
@@ -28,7 +28,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
                 64,
                 acacia_gpu::TextureFormat::Rgba8UnormSrgb,
                 &gpu,
-                app.world.resource_mut::<acacia_gpu::TextureStore>(),
+                &mut app.world.resource_mut::<acacia_gpu::TextureStore>(),
             )
             .unwrap();
         app.add_resource(textures);
@@ -103,7 +103,7 @@ fn ui_follows_the_output_when_the_frame_target_changes_format() {
             format,
         )
         .with_debug_readback()
-        .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
+        .create(&gpu, &mut app.world.resource_mut::<acacia_gpu::TextureStore>());
         app.add_resource(target.clone());
         let pixels = render(&mut app, &target, &gpu);
         let got = pixel(&pixels, 32);

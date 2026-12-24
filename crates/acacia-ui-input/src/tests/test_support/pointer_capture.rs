@@ -12,7 +12,7 @@ pub fn report_pointer(
     position: [f32; 2],
     buttons: &[&str],
 ) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(window, position, buttons);
     route_frame(world);

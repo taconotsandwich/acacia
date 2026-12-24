@@ -86,7 +86,7 @@ fn pop_session_contexts_pops_only_that_session() {
 #[test]
 fn pop_session_contexts_pops_that_session_for_every_user() {
     let mut world = setup_world_with_input();
-    let other = InputState::of_mut(world.resource_mut::<Input>())
+    let other = InputState::of_mut(&mut world.resource_mut::<Input>())
         .add_user()
         .unwrap()
         .index()
@@ -165,16 +165,16 @@ fn get_frame_delta_no_world_returns_zero() {
 #[test]
 fn frame_time_reports_the_last_delta_instead_of_accumulated_time() {
     let mut world = setup_world_with_input();
-    InputState::of_mut(world.resource_mut::<Input>())
+    InputState::of_mut(&mut world.resource_mut::<Input>())
         .poll_tick(0.25)
         .unwrap();
-    InputState::of_mut(world.resource_mut::<Input>())
+    InputState::of_mut(&mut world.resource_mut::<Input>())
         .poll_tick(0.125)
         .unwrap();
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_input_get_frame_delta(), 0.125);
         scope.with_mut(|world| {
-            InputState::of_mut(world.resource_mut::<Input>())
+            InputState::of_mut(&mut world.resource_mut::<Input>())
                 .poll_tick(0.0)
                 .unwrap();
         });

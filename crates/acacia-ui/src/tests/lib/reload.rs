@@ -72,7 +72,7 @@ fn canvas_element_text(
 }
 
 fn seed_geometry_cache(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
-    let store = world.resource_mut::<UIDocumentStore>();
+    let mut store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).expect("canvas should be mounted");
     let root = state.root();
     state.geometry_cache.insert(root, NodeGeometry::default());

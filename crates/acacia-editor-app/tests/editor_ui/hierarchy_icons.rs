@@ -108,7 +108,7 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
         })
         .unwrap();
     {
-        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let mut dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
         dock.main_tree = None;
         let leaf = dock
             .frames

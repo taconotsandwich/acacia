@@ -65,7 +65,7 @@ pub fn set_enabled(world: &mut World, entity: Entity, script_type: ScriptTypeId,
     let previous = world.is_instance_enabled_by_id(entity, id, 0);
     world.set_instance_enabled_by_id(entity, id, 0, enabled);
     if previous != enabled
-        && let Some(store) = world.get_resource_mut::<crate::ManagedScriptStore>()
+        && let Some(mut store) = world.get_resource_mut::<crate::ManagedScriptStore>()
     {
         store.bump_dispatch_state_revision();
     }

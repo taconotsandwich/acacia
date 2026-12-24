@@ -71,7 +71,7 @@ impl TestScene {
         app.world.register_component::<RenderLayers>("RenderLayers");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
-            .create(gpu, app.world.resource_mut::<TextureStore>());
+            .create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
         let camera = app.world.spawn();
         app.world.add_component(

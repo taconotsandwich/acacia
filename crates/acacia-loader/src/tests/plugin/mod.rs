@@ -128,7 +128,7 @@ fn player_plugin_decodes_text_from_a_packed_group() {
 
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.add_catalog(catalog);
     server.add_provider(provider);
 
@@ -145,7 +145,7 @@ fn integration_plugin_load_and_tick() {
     app.add_plugin(AssetLoaderPlugin);
 
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.register_loader(TextLoader);
     }
 

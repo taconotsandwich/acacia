@@ -137,7 +137,8 @@ fn play_on(stage: &mut Stage, name: &str, on: &str) {
         looping: true,
         ..Default::default()
     };
-    let state = AudioState::of_mut(stage.app.world.resource_mut::<Audio>());
+    let mut audio = stage.app.world.resource_mut::<Audio>();
+    let state = AudioState::of_mut(&mut audio);
     state.play(&sound, &options).unwrap();
 }
 

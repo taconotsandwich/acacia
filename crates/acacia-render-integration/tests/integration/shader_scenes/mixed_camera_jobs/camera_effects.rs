@@ -104,7 +104,7 @@ fn set_lens(app: &mut App, camera3d: Entity, dof_enabled: bool, focus_distance: 
 /// blur what these tests read, and blur by at most `max_blur_radius` of the
 /// view height.
 fn add_depth_of_field(app: &mut App, max_blur_radius: f32) {
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.set_feature_enabled("acacia::anti_aliasing", false);
     pipeline.set_feature_enabled("acacia::bloom", false);
     pipeline.add_feature(Box::new(AcaciaDepthOfFieldFeature::with_config(DepthOfFieldConfig {

@@ -41,7 +41,7 @@ pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_cor
 }
 
 fn secondary(app: &mut App, point: [f32; 2]) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();

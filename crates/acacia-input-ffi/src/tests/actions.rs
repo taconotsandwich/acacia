@@ -136,7 +136,8 @@ fn is_pressed_with_world_no_intents_returns_false() {
 fn is_pressed_with_intent() {
     let (mut world, action_id) = setup_world_with_action("Jump");
     {
-        let input = InputState::of_mut(world.resource_mut::<Input>());
+        let mut input = world.resource_mut::<Input>();
+let input = InputState::of_mut(&mut input);
         input
             .primary_mut()
             .intent_log
@@ -189,7 +190,8 @@ fn get_value_no_world_writes_zero() {
 fn get_value_with_axis_intent() {
     let (mut world, action_id) = setup_world_with_action("Aim");
     {
-        let input = InputState::of_mut(world.resource_mut::<Input>());
+        let mut input = world.resource_mut::<Input>();
+let input = InputState::of_mut(&mut input);
         input
             .primary_mut()
             .intent_log
@@ -274,7 +276,8 @@ fn get_value_tagged_reads_pose_value() {
     let (mut world, action_id) =
         setup_world_with_typed_value_action("HandPose", "PassThrough", Some("Pose"));
     {
-        let input = InputState::of_mut(world.resource_mut::<Input>());
+        let mut input = world.resource_mut::<Input>();
+let input = InputState::of_mut(&mut input);
         input
             .primary_mut()
             .intent_log
@@ -312,7 +315,8 @@ fn get_value_custom_reads_matching_payload() {
         setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     {
-        let input = InputState::of_mut(world.resource_mut::<Input>());
+        let mut input = world.resource_mut::<Input>();
+let input = InputState::of_mut(&mut input);
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         input
             .primary_mut()
@@ -393,7 +397,8 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
     })
     .expect("no world is bound");
     {
-        let input = InputState::of_mut(world.resource_mut::<Input>());
+        let mut input = world.resource_mut::<Input>();
+let input = InputState::of_mut(&mut input);
         input
             .primary_mut()
             .intent_log
@@ -485,7 +490,8 @@ fn read_history_with_payloads_copies_custom_payload() {
         setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     {
-        let input = InputState::of_mut(world.resource_mut::<Input>());
+        let mut input = world.resource_mut::<Input>();
+let input = InputState::of_mut(&mut input);
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         input.time = 0.1;
         input

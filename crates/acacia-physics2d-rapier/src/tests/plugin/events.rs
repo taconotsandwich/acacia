@@ -257,7 +257,7 @@ fn drain_collision_events_returns_pending_then_empties() {
     // After app.update() runs publish_2d, the world's pending buffers are
     // already drained. Confirm:
     let drained = {
-        let worlds = app.world.resource_mut::<PhysicsWorlds2D>();
+        let mut worlds = app.world.resource_mut::<PhysicsWorlds2D>();
         worlds.get_mut(WorldId2D(0)).unwrap().drain_collision_events()
     };
     assert!(

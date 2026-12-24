@@ -13,7 +13,7 @@ fn node_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
 
 pub(super) fn open_context(app: &mut App, point: [f32; 2]) {
     for buttons in [&["RightButton"][..], &[][..]] {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
         app.update();

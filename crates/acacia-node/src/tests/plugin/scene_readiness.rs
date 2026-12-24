@@ -196,7 +196,7 @@ fn app_with_entries(entries_spec: &[SceneEntrySpec<'_>]) -> App {
             gates.push((*asset_id, gate.clone()));
         }
     }
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.register_loader(SceneDataLoader);
     server.add_catalog(catalog);
     server.add_provider(SceneProvider { data: provider, gates });

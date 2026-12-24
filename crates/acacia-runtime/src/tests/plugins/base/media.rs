@@ -92,7 +92,7 @@ fn boot() -> (App, FakePad) {
     app.world.resource_mut::<AudioMixerSettings>().output_mode = AudioOutputMode::Manual;
     start_audio_output(&mut app, &config);
     let pad = FakePad::new();
-    InputState::of_mut(app.world.resource_mut::<Input>()).add_provider(Box::new(pad.clone()));
+    InputState::of_mut(&mut app.world.resource_mut::<Input>()).add_provider(Box::new(pad.clone()));
     (app, pad)
 }
 
@@ -131,7 +131,7 @@ fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
     let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     let frames = 48_000;
     let clip = AudioClip::buffered(vec![0.5; frames].into(), 48_000, 1, frames as u64, 1.0);
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {

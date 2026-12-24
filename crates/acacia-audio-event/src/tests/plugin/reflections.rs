@@ -21,7 +21,7 @@ fn spawn_walled(app: &mut App, hall: AudioRoom, center: Vec3) -> Entity {
 
 fn reflecting_app() -> App {
     let mut app = offline_app();
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_reflection_settings(AudioReflectSettings {
             enabled: true,
             max_order: 1,
@@ -143,7 +143,7 @@ fn reflections_reach_the_mix_and_turning_them_off_takes_them_away() {
 
     let mut off = *AudioState::of(&app.world.resource::<Audio>()).reflection_settings();
     off.enabled = false;
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_reflection_settings(off)
         .unwrap();
     app.run_once();
@@ -168,7 +168,7 @@ fn a_voice_that_leaves_the_room_loses_its_taps() {
 #[test]
 fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
     let mut app = offline_app();
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_reflection_settings(AudioReflectSettings {
             enabled: true,
             max_order: 1,

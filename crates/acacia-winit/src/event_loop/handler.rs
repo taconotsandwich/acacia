@@ -289,7 +289,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     .app
                     .world
                     .get_resource_mut::<acacia_window::WindowCloseRequests>()
-                    .is_some_and(|requests| requests.request(id))
+                    .is_some_and(|mut requests| requests.request(id))
                 {
                     if let Some(window) = self.windows.get(&id) {
                         window.request_redraw();

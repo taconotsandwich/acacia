@@ -17,11 +17,11 @@ fn plugin_collects_and_advances_frames() {
         assert!(app.world.get_resource::<GizmoConfig>().is_some());
         assert!(app.world.get_resource::<GizmoRenderFrame>().is_some());
         {
-            let g3 = app.world.get_resource_mut::<Gizmos3D>().expect("Gizmos3D");
+            let mut g3 = app.world.get_resource_mut::<Gizmos3D>().expect("Gizmos3D");
             g3.line(Vec3::ZERO, Vec3::X, Color::RED);
         }
         {
-            let g2 = app.world.get_resource_mut::<Gizmos2D>().expect("Gizmos2D");
+            let mut g2 = app.world.get_resource_mut::<Gizmos2D>().expect("Gizmos2D");
             g2.line(Vec2::ZERO, Vec2::Y, Color::GREEN);
         }
         app.schedule.run_once(&mut app.world);
@@ -154,13 +154,13 @@ fn a_release_configuration_draws_nothing() {
             .is_enabled()
     );
     {
-        let g3 = app.world.get_resource_mut::<Gizmos3D>().expect("Gizmos3D");
+        let mut g3 = app.world.get_resource_mut::<Gizmos3D>().expect("Gizmos3D");
         g3.line(Vec3::ZERO, Vec3::X, Color::RED);
         g3.with_duration(5.0).wire_sphere(Vec3::ZERO, 1.0, Color::WHITE);
         assert!(g3.recorder.is_empty(), "a release build records no 3D call");
     }
     {
-        let g2 = app.world.get_resource_mut::<Gizmos2D>().expect("Gizmos2D");
+        let mut g2 = app.world.get_resource_mut::<Gizmos2D>().expect("Gizmos2D");
         g2.circle(Vec2::ZERO, 2.0, Color::GREEN);
         assert!(g2.recorder.is_empty(), "a release build records no 2D call");
     }

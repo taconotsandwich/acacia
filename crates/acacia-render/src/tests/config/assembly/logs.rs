@@ -81,7 +81,7 @@ fn a_registration_after_assembly_is_logged_with_its_id() {
             .register(RenderFeatureDescriptor::new("acacia::late", "LateFeatureAsset"), |_| {
                 Ok(presence("late"))
             });
-        let renderers = world.resource_mut::<CameraRenderers>();
+        let mut renderers = world.resource_mut::<CameraRenderers>();
         renderers.register_kind_initializer(CameraSourceKind::Camera3D, insert_late);
         renderers.insert_kind(CameraSourceKind::Camera2D, AcaciaRenderer::new());
         renderers.register_kind_settings(CameraSourceKind::Camera2D, apply_late);

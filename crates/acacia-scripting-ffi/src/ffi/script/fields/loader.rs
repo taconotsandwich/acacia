@@ -27,10 +27,10 @@ fn abort_registration_set() {
 
 fn abort_registration_set_in_world(world: &mut acacia_ecs::World) {
     crate::ffi::zone_schema::abort_script_schemas(world);
-    if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
+    if let Some(mut script_types) = world.get_resource_mut::<ScriptTypeMap>() {
         script_types.abort_registration_set();
     }
-    if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+    if let Some(mut lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
         lifecycle.abort_registration_set();
     }
 }
@@ -88,13 +88,13 @@ fn validate_and_commit_registration_set(world: &mut acacia_ecs::World, field_map
     }
     drop_quarantined_registrations(world, &registrations, &quarantined);
     apply_registration_storage(world, storage_layouts);
-    if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
+    if let Some(mut script_types) = world.get_resource_mut::<ScriptTypeMap>() {
         script_types.commit_registration_set();
     }
-    if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+    if let Some(mut lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
         lifecycle.commit_registration_set();
     }
-    if let Some(store) = world.get_resource_mut::<ManagedScriptStore>() {
+    if let Some(mut store) = world.get_resource_mut::<ManagedScriptStore>() {
         for removed in &removed_neutralized {
             store.remove(removed.entity, removed.type_id);
         }

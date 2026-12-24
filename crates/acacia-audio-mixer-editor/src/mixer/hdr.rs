@@ -178,7 +178,7 @@ impl ViewMix {
             looping: true,
             ..Default::default()
         };
-        let voice = AudioState::of_mut(app.world.resource_mut::<Audio>()).play(&clip, &options)?;
+        let voice = AudioState::of_mut(&mut app.world.resource_mut::<Audio>()).play(&clip, &options)?;
         Ok(Self { app, bus, voice })
     }
 
@@ -194,13 +194,13 @@ impl ViewMix {
     }
 
     fn with_window(&mut self, window: Option<HdrConfig>) -> Result<f32, MixerPlanError> {
-        AudioState::of_mut(self.app.world.resource_mut::<Audio>()).set_bus_hdr(self.bus, window)?;
+        AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).set_bus_hdr(self.bus, window)?;
         self.level_db()
     }
 
     fn point(&mut self, window: HdrConfig, input_db: f32) -> Result<WindowPoint, MixerPlanError> {
         let gain = 10.0_f32.powf(input_db / 20.0);
-        AudioState::of_mut(self.app.world.resource_mut::<Audio>()).set_volume(
+        AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).set_volume(
             self.voice,
             gain,
             AudioFade::default(),

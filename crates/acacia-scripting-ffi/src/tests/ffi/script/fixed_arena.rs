@@ -67,7 +67,7 @@ fn publish(records: &[[u64; FIXED_FIELD_PUBLISH_RECORD_WORDS]]) -> StatusCode {
 fn drain_journal(world: &mut World) -> Vec<ScriptFieldMutation> {
     world
         .get_resource_mut::<ScriptMutationJournal>()
-        .map(|journal| journal.drain().fields)
+        .map(|mut journal| journal.drain().fields)
         .unwrap_or_default()
 }
 

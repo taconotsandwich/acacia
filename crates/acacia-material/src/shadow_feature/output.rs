@@ -45,7 +45,7 @@ pub(crate) fn prepare_shadow_output(world: &mut World) {
 }
 
 pub(crate) fn restore_cascades(world: &mut World, cascades: Vec<CascadeData>) {
-    if let Some(state) = world.get_resource_mut::<ShadowState>() {
+    if let Some(mut state) = world.get_resource_mut::<ShadowState>() {
         state.cascades = cascades;
     }
     upload_current_state(world);

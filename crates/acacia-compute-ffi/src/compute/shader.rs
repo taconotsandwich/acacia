@@ -73,7 +73,7 @@ pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handl
                 set_last_error("shader module store missing");
                 return StatusCode::InternalError;
             };
-            let registry = world.resource_mut::<ComputeShaderRegistry>();
+            let mut registry = world.resource_mut::<ComputeShaderRegistry>();
             match registry.load_package(package, gpu, shader_modules) {
                 Ok(handle) => {
                     out_handle.write(handle.value());
@@ -103,7 +103,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
     let mut gpu_resources = take_compute_gpu_resources(world, true);
     let world = &mut *gpu_resources.world;
     let destroyed = {
-        let registry = world
+        let mut registry = world
             .get_resource_mut::<ComputeShaderRegistry>()
             .ok_or_else(|| "compute shader registry missing".to_string())?;
         if let Some(shader_modules) = gpu_resources.shader_modules.as_mut() {

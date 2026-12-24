@@ -73,7 +73,7 @@ fn collision_event_correctness() {
     app.update();
 
     {
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
+        let mut pw = app.world.resource_mut::<PhysicsWorld3D>();
         pw.set_linear_velocity(entity_a, Vec3::new(20.0, 0.0, 0.0));
         pw.set_linear_velocity(entity_b, Vec3::new(-20.0, 0.0, 0.0));
     }
@@ -134,7 +134,7 @@ fn revolute_joint_constrains_to_axis() {
     }
 
     {
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
+        let mut pw = app.world.resource_mut::<PhysicsWorld3D>();
         pw.set_angular_velocity(body_a, Vec3::new(0.0, 10.0, 0.0));
     }
 
@@ -270,7 +270,7 @@ fn force_collision_event_pipeline() {
     app.update();
 
     {
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
+        let mut pw = app.world.resource_mut::<PhysicsWorld3D>();
         pw.set_linear_velocity(body_a, Vec3::new(10.0, 0.0, 0.0));
     }
 

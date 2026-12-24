@@ -505,7 +505,7 @@ fn managed_clock_table_keeps_application_is_playing_at_zero_scale() {
     })
     .expect("no world should already be bound");
 
-    acacia_app::engine::TimeState::of_mut(world
+    acacia_app::engine::TimeState::of_mut(&mut world
         .resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.25);
 

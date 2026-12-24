@@ -208,7 +208,7 @@ fn constant_clip(amplitude: f32) -> AudioClip {
 
 fn play_at(app: &mut App, position: Vec3) -> AudioVoiceId {
     let clip = constant_clip(0.5);
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -521,7 +521,7 @@ fn a_listener_in_a_room_sends_to_the_room_reverb_bus() {
     let measure = |with_bus: bool| {
         let mut app = reverb_app();
         let clip = constant_clip(0.5);
-        AudioState::of_mut(app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -714,7 +714,7 @@ fn a_corner_sounds_from_the_virtual_position_with_the_curve_applied() {
     let routed = level(&mut app);
     close(routed, at_the_virtual_position * 0.8);
 
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_diffraction_settings(acacia_audio_spatial::schema::AudioDiffractionSettings {
             points: vec![(0.0, 0.0)],
             ..Default::default()

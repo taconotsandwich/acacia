@@ -10,7 +10,7 @@ use crate::replication::{ReplicationMessage, encode_replication_message};
 use super::state::RuntimeResources;
 
 pub(super) fn synchronize(world: &mut World, resources: &RuntimeResources) {
-    if let Some(clock) = world.get_resource_mut::<NetworkClock>() {
+    if let Some(mut clock) = world.get_resource_mut::<NetworkClock>() {
         clock.synchronize(
             resources.bridge.status().generation,
             &resources.runtime.initial_state.hydrated,
@@ -23,7 +23,7 @@ pub(super) fn poll(world: &mut World, resources: &RuntimeResources) {
     if resources.runtime.role() != SessionRole::Client {
         return;
     }
-    let Some(clock) = world.get_resource_mut::<NetworkClock>() else {
+    let Some(mut clock) = world.get_resource_mut::<NetworkClock>() else {
         return;
     };
     let now = Instant::now();
@@ -67,7 +67,7 @@ pub(super) fn receive(
     if !resources.runtime.initial_state.hydrated.contains(&peer) {
         return Err("clock sample arrived before initial state readiness".into());
     }
-    if let Some(clock) = world.get_resource_mut::<NetworkClock>() {
+    if let Some(mut clock) = world.get_resource_mut::<NetworkClock>() {
         clock.receive(peer, sample, Instant::now());
     }
     Ok(())

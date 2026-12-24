@@ -228,7 +228,7 @@ impl AnimationSnapshot {
         if let Some(mut mapping) = world.get_component_mut::<RagdollMapping>(entity) {
             mapping.restore_body_placements(self.body_placements.clone());
         }
-        if let Some(cache) = world.get_resource_mut::<AnimationEvaluationCache>() {
+        if let Some(mut cache) = world.get_resource_mut::<AnimationEvaluationCache>() {
             let scratch = cache.entries.entry(entity).or_default();
             // Held poses stand in only for pose segments still loading, and the
             // snapshot pins every segment whose pose feeds simulation.
@@ -242,7 +242,7 @@ impl AnimationSnapshot {
             };
         }
         #[cfg(feature = "physics")]
-        if let Some(cache) = world.get_resource_mut::<AnimationPhysicsCache>() {
+        if let Some(mut cache) = world.get_resource_mut::<AnimationPhysicsCache>() {
             cache.entries.remove(&entity);
             cache.controlled_ready.remove(&entity);
             if let Some(pose) = &self.physics_pose {

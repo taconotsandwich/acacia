@@ -175,9 +175,9 @@ fn install_nav_mesh_in_world(agent_type_id: NavAgentTypeId, mesh: acacia_navigat
         if world.get_resource::<NavigationWorld3D>().is_none() {
             world.insert_resource(NavigationWorld3D::new());
         }
-        let nav_world = world.resource_mut::<NavigationWorld3D>();
-        acacia_navigation3d::engine::sync_area_costs(nav_world, &costs);
-        acacia_navigation3d::engine::load_nav_mesh(nav_world, agent_type_id, mesh);
+        let mut nav_world = world.resource_mut::<NavigationWorld3D>();
+        acacia_navigation3d::engine::sync_area_costs(&mut nav_world, &costs);
+        acacia_navigation3d::engine::load_nav_mesh(&mut nav_world, agent_type_id, mesh);
         StatusCode::Ok
     })
     .unwrap_or_else(no_world)

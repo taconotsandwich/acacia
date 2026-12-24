@@ -120,7 +120,8 @@ fn an_opening_size_is_asked_for_only_by_a_smaller_window() {
         track(&mut world, PRIMARY_WINDOW_ID, sizes);
         keep(&mut world);
         // What the user makes of the window later is not undone.
-        let window = world.resource_mut::<Windows>().primary_mut().unwrap();
+        let mut windows = world.resource_mut::<Windows>();
+        let window = windows.primary_mut().unwrap();
         [window.width, window.height] = [1440, 900];
         keep(&mut world);
         world.resource::<WindowCommands>().queue[1..].to_vec()

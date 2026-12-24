@@ -64,9 +64,9 @@ fn stats(app: &App) -> (u32, u32, u32) {
 fn a_skipped_animator_keeps_its_segments_within_the_current_budget() {
     let ids = SceneIds::new();
     let (mut app, entity) = cadenced(ids, 2);
-    let server = app.world.resource_mut::<AssetServer>();
-    let baked = segment(server, ids.clip, 0.25);
-    serve(server, &baked.segments);
+    let mut server = app.world.resource_mut::<AssetServer>();
+    let baked = segment(&server, ids.clip, 0.25);
+    serve(&mut server, &baked.segments);
     set_budget(&mut app, 0.6, 256);
     align(&mut app, entity, 4);
     // Sampled at 0.3 in the second segment, travelling into the last two,

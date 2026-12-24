@@ -243,7 +243,7 @@ fn render_core_clears_immediate_primitives_after_frame() {
     let mut app = App::new();
     app.add_plugin(RenderCorePlugin);
     {
-        let g3 = app.world.resource_mut::<Gizmos3D>();
+        let mut g3 = app.world.resource_mut::<Gizmos3D>();
         g3.line(Vec3::ZERO, Vec3::X, CoreColor::WHITE);
         g3.with_depth_mode(GizmoDepthMode::Overlay)
             .triangle(Vec3::ZERO, Vec3::X, Vec3::Y, CoreColor::WHITE);

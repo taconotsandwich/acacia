@@ -198,7 +198,7 @@ fn tone() -> AudioClip {
 fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocumentError> {
     let reached = (BLOCKS * BLOCK) as f32 / RATE as f32;
     let id = {
-        let mixer = app.world.resource_mut::<AudioMixer>();
+        let mut mixer = app.world.resource_mut::<AudioMixer>();
         for layer in layers {
             mixer.register_snapshot(&layer.snapshot)?;
             mixer.activate_snapshot(&layer.snapshot.name, AudioFade::linear(reached / layer.weight))?;
@@ -213,7 +213,7 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocum
         looping: true,
         ..Default::default()
     };
-    AudioState::of_mut(app.world.resource_mut::<Audio>()).play(&tone(), &options)?;
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>()).play(&tone(), &options)?;
     let mut block = Vec::new();
     for _ in 0..BLOCKS {
         app.world.resource_mut::<AudioMixer>().update_snapshots()?;

@@ -295,8 +295,8 @@ fn set_zone<Z: ZoneFfiComponent>(entity: FfiEntity, data: In<'_, Z::Raw>, points
         if world.get_resource::<ZoneRevisions>().is_none() {
             world.insert_resource(ZoneRevisions::default());
         }
-        if let Some(revisions) = world.get_resource_mut::<ZoneRevisions>() {
-            Z::bump_rev(revisions, entity);
+        if let Some(mut revisions) = world.get_resource_mut::<ZoneRevisions>() {
+            Z::bump_rev(&mut revisions, entity);
         }
         StatusCode::Ok
     })

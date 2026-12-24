@@ -33,7 +33,7 @@ pub extern "C" fn acacia_render_texture_create(
             let mut gpu_resources =
                 RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
             let world = &mut *gpu_resources.world;
-            let reg = world.resource_mut::<RenderTextureRegistry>();
+            let mut reg = world.resource_mut::<RenderTextureRegistry>();
             let (created, limit) = if let (Some(gpu), Some(texture_store)) =
                 (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut())
             {
@@ -73,7 +73,7 @@ pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
         match with_world_mut(|world| {
             let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
             let world = &mut *gpu_resources.world;
-            let reg = world.resource_mut::<RenderTextureRegistry>();
+            let mut reg = world.resource_mut::<RenderTextureRegistry>();
             let h: Handle<RenderTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             let destroyed = if let Some(texture_store) = gpu_resources.textures.as_mut() {
                 reg.destroy_with_gpu_textures(h, texture_store)

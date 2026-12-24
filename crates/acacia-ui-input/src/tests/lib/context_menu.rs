@@ -40,7 +40,7 @@ fn anchor(world: &World, canvas: acacia_core::Entity, menu: Entity) -> UIPopupAn
 /// Report the cursor at `position` holding `buttons`, with Control held
 /// throughout.
 fn report_with_control(world: &mut World, position: [f32; 2], buttons: &[&str]) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
     window_keys(world, PRIMARY_WINDOW_ID, &["ControlLeft"]);

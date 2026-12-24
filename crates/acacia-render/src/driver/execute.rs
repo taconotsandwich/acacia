@@ -46,7 +46,7 @@ pub(crate) fn graph(graph: &mut RhiRenderGraph, world: &mut World) -> Result<(),
             Some(mut profiler) => {
                 match profiler.resolve(&gpu) {
                     Ok(completed) => {
-                        if let Some(pending) = world.get_resource_mut::<acacia_app::PendingGpuPassTimings>() {
+                        if let Some(mut pending) = world.get_resource_mut::<acacia_app::PendingGpuPassTimings>() {
                             pending.0.extend(completed);
                         }
                     }

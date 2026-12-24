@@ -75,7 +75,7 @@ impl Harness {
     /// A 4x2 runtime texture of `format`, backed by a stand-in GPU texture
     /// when `uploaded`: nothing here draws, so none has to exist.
     fn texture(&mut self, format: TextureFormat, uploaded: bool) -> u64 {
-        let registry = self.world.resource_mut::<RuntimeTextureRegistry>();
+        let mut registry = self.world.resource_mut::<RuntimeTextureRegistry>();
         let handle = registry
             .create(4, 2, format, &acacia_rhi::GraphicsLimits::default())
             .expect("a texture with area is created");

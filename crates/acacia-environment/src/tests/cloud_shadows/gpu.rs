@@ -178,8 +178,8 @@ fn qualify(gpu: &GpuDevice) {
         app.world.get_resource::<CloudShadowView>().is_some(),
         "the actual retained probe receiver binds its own planned field"
     );
-    let target =
-        acacia_render::FrameTargetDescriptor::game_view(1, 1).create(gpu, app.world.resource_mut::<TextureStore>());
+    let target = acacia_render::FrameTargetDescriptor::game_view(1, 1)
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.world.insert_resource(target.clone());
     app.world.resource::<CloudShadows>().encoded.store(0, Ordering::Release);
     prepare_view(&mut app.world);

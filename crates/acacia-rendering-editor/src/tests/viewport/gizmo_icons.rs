@@ -32,13 +32,13 @@ fn view() -> ViewportRenderer {
     renderer.app.world.register_component::<PointLight3D>("PointLight3D");
     renderer.editor_camera.frame(Vec3::ZERO, 5.0);
     renderer.editor_camera.set_angles(std::f32::consts::PI, 0.0);
-    let registry = renderer
+    let mut registry = renderer
         .app
         .world
         .get_resource_mut::<NodeComponentRegistry>()
         .expect("the World View loads nodes");
     if registry.get_by_name("PointLight3D").is_none() {
-        acacia_light3d::register_point_light_descriptor(registry);
+        acacia_light3d::register_point_light_descriptor(&mut registry);
     }
     renderer
 }
@@ -59,7 +59,7 @@ fn screen(renderer: &ViewportRenderer, position: Vec3) -> Vec2 {
     renderer.screen_position(position).expect("in front of the view")
 }
 
-fn gizmo_settings(renderer: &mut ViewportRenderer) -> &mut GizmoConfig {
+fn gizmo_settings(renderer: &mut ViewportRenderer) -> acacia_ecs::MutRef<'_, GizmoConfig> {
     renderer
         .app
         .world

@@ -345,7 +345,7 @@ fn a_copy_has_the_place_of_a_node_that_is_gone() {
     instance.sent();
 
     assert!(instance.fixture.world.despawn(child));
-    let store = instance.fixture.world.resource_mut::<ManagedScriptStore>();
+    let mut store = instance.fixture.world.resource_mut::<ManagedScriptStore>();
     store.remove_entity(child);
     attach_health(&mut instance.fixture, copy);
     instance.emit(&[EARLY, LATE]);
@@ -495,7 +495,7 @@ fn the_nodes_that_outlive_their_root_stay_and_are_each_an_instance_of_their_own(
     assert_eq!(sorted(sent.remove(&LATE).unwrap()), left);
     assert!(sent.is_empty());
 
-    let store = instance.fixture.world.resource_mut::<ManagedScriptStore>();
+    let mut store = instance.fixture.world.resource_mut::<ManagedScriptStore>();
     store.remove_entity(child);
     instance.emit(&[EARLY, LATE]);
     let mut despawned = drain_snapshot_batches(&instance.bridge)

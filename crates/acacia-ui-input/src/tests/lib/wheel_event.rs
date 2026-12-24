@@ -20,7 +20,7 @@ const ON_FLAT: [f32; 2] = [150.0, 30.0];
 /// Turn `wheel` over `at` with `keys` held, and route the frame.
 fn turn(world: &mut World, at: [f32; 2], keys: &[&str], wheel: WindowWheel) {
     {
-        let frames = world.resource_mut::<WindowInputFrames>();
+        let mut frames = world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, at, &[]);
         frames.drive_wheel(PRIMARY_WINDOW_ID, wheel);

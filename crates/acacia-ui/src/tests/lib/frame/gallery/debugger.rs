@@ -98,7 +98,7 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
 
     // Hover and press the primary gallery button.
     {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, [40.0, 52.0], &["LeftButton"]);
     }

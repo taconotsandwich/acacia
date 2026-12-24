@@ -219,7 +219,7 @@ pub fn defer_network_peer_disconnect(world: &World, peer: ConnectionId) -> Resul
 /// The authority's interest tracker, with its clients brought in line with
 /// the connected peers.
 #[cfg(feature = "script-bridge")]
-pub fn world_interest_tracker(world: &mut World) -> Result<&mut InterestTracker, InterestError> {
+pub fn world_interest_tracker(world: &mut World) -> Result<acacia_ecs::MutRef<'_, InterestTracker>, InterestError> {
     crate::interest::script::world_interest_tracker(world)
 }
 

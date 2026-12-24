@@ -99,7 +99,7 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     }
     pending.apply_to(InputState::of(&world.resource::<Input>()), &provider);
     pending.finish_frame();
-    InputState::of_mut(world.resource_mut::<Input>())
+    InputState::of_mut(&mut world.resource_mut::<Input>())
         .poll_tick(1.0 / 60.0)
         .unwrap();
     let input_res = world.resource::<Input>();
@@ -117,7 +117,7 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     queue(&mut world, &mut pending, &TestCommand::ReleaseAll).unwrap();
     pending.apply_to(InputState::of(&world.resource::<Input>()), &provider);
     pending.finish_frame();
-    InputState::of_mut(world.resource_mut::<Input>())
+    InputState::of_mut(&mut world.resource_mut::<Input>())
         .poll_tick(1.0 / 60.0)
         .unwrap();
     let input_res = world.resource::<Input>();

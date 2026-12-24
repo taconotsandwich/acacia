@@ -1,6 +1,6 @@
 use super::*;
 
-fn physics(app: &mut App) -> &mut PhysicsWorld3D {
+fn physics(app: &mut App) -> acacia_ecs::MutRef<'_, PhysicsWorld3D> {
     app.world.resource_mut::<PhysicsWorld3D>()
 }
 

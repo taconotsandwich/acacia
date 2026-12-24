@@ -24,7 +24,7 @@ fn playing_voice() -> (World, Receiver<AudioCommand>, u32) {
     let (mut world, rx) = voice_world();
     let data: Arc<[f32]> = vec![0.0f32; 48_000].into();
     let clip = AudioClip::buffered(data, 48_000, 1, 48_000, 1.0);
-    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     while rx.try_recv().is_ok() {}

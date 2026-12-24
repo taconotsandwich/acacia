@@ -65,11 +65,11 @@ pub extern "C" fn acacia_input_test_world_inject_button(
             let phase = crate::conversions::action_phase_from_ffi(phase);
             let pressed = matches!(phase, ActionPhase::Started | ActionPhase::Performed);
             let status = with_world_mut(|world| {
-                let Some(input) = world.get_resource_mut::<acacia_input::Input>() else {
+                let Some(mut input) = world.get_resource_mut::<acacia_input::Input>() else {
                     set_last_error("no input resource");
                     return StatusCode::InternalError;
                 };
-                let input = InputState::of_mut(input);
+                let input = InputState::of_mut(&mut input);
                 let Some(user) = u32::try_from(user_index).ok().and_then(|index| input.user_at(index)) else {
                     set_last_error("input user is invalid or has been removed");
                     return StatusCode::InvalidHandle;

@@ -203,7 +203,7 @@ impl Games {
     fn shortcut(&mut self, key: &str, command: &str) {
         self.keys(&[(PRIMARY_MODIFIER, true)]);
         if cfg!(target_os = "macos") {
-            let menus = self.app.world.resource_mut::<WindowMenus>();
+            let mut menus = self.app.world.resource_mut::<WindowMenus>();
             assert!(menus.activate(PRIMARY_WINDOW_ID, command, false));
         }
         self.keys(&[(key, true)]);
@@ -593,7 +593,7 @@ fn the_inspector_names_the_game_a_node_is_of() {
 
 /// The platform reports `events` for the editor's window in one frame.
 fn compose(games: &mut Games, events: &[WindowTextEvent]) {
-    let frames = games.app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = games.app.world.resource_mut::<WindowInputFrames>();
     for event in events {
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -635,7 +635,7 @@ fn the_text_a_person_composes_ends_in_the_game_it_began_in() {
     let blue = games.item("game-tabs", "blue", "game-tab");
     let point = hierarchy::center(&games.app, games.entity, blue);
     pointer_frame(&mut games.app, point, true);
-    let frames = games.app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = games.app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &[]);
     let mut switches = Vec::new();

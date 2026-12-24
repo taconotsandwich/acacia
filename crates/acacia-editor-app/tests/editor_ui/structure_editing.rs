@@ -24,7 +24,7 @@ fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, source.node).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();

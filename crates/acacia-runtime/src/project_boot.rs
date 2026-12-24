@@ -29,7 +29,8 @@ pub(crate) fn load_project(
         discover_data_dir(launch_value(&values, DATA_DIR).map(std::path::Path::new))
     });
     let (data_dir, mut config) = load_discovered_project(app, data_dir)?;
-    LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>()).set_all_if_unset(config.launch.iter().cloned());
+    LaunchValuesState::of_mut(&mut app.world.resource_mut::<LaunchValues>())
+        .set_all_if_unset(config.launch.iter().cloned());
     // A dedicated server has no view, so it leaves the key that names one alone.
     #[cfg(not(feature = "server"))]
     {

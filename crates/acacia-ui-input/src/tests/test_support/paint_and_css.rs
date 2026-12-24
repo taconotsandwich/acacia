@@ -5,7 +5,7 @@ pub fn drive_window_pointer(world: &mut World, position: [f32; 2], buttons: &[&s
     // A world with no window frames has no pointer to report: the clipboard
     // tests take the resource away to prove a field keeps text it cannot hand
     // over, and routing reads the frames the same way, through an option.
-    let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
+    let Some(mut frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
         return;
     };
     frames.begin_frame();
@@ -23,7 +23,7 @@ pub fn drive_window_wheel(
     buttons: &[&str],
     wheel: [f32; 2],
 ) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
     frames.drive_wheel(

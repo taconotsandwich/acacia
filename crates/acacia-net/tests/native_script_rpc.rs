@@ -225,11 +225,11 @@ impl Fixture {
     /// lives in the peer's clock.
     fn at_fixed_step(&mut self, step: u64) {
         let world = &mut self.app.world;
-        if let Some(fixed) = world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
+        if let Some(mut fixed) = world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
             fixed.tick_count = step;
             return;
         }
-        acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>()).set_fixed_tick_count(step);
+        acacia_app::engine::TimeState::of_mut(&mut world.resource_mut::<acacia_app::Time>()).set_fixed_tick_count(step);
     }
 
     fn send(&mut self, entity: Entity, commit: bool, send: impl FnOnce(&ScriptCtx<'_>)) {

@@ -156,7 +156,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
         assert_eq!(peek_last_error(), "mask: null pointer");
         rx.recv().unwrap();
         scope.with_mut(|world| {
-            AudioState::of_mut(world.resource_mut::<Audio>())
+            AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .stop(voice, acacia_audio_clock::AudioFade::NONE)
                 .unwrap();
         });

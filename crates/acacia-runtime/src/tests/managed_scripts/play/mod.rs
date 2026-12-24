@@ -28,7 +28,7 @@ fn replace_before_dispatch_scope(
     callback: &mut dyn FnMut(&mut acacia_ecs::World),
 ) -> bool {
     if let Some((entity, script_type_id, gc_handle)) = SCOPE_REPLACEMENT.with(Cell::take) {
-        let store = world.resource_mut::<ManagedScriptStore>();
+        let mut store = world.resource_mut::<ManagedScriptStore>();
         store
             .remove(entity, script_type_id)
             .expect("replace existing managed script");

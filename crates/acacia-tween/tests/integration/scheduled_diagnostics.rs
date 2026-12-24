@@ -63,7 +63,7 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
                 }
             }
             let index = phase as usize * 2 + acacia_tween::engine::clock_wire_code(clock).unwrap() as usize;
-            acacia_app::engine::TimeState::of_mut(app.world.get_resource_mut::<Time>().unwrap())
+            acacia_app::engine::TimeState::of_mut(&mut app.world.get_resource_mut::<Time>().unwrap())
                 .advance_seconds_before_schedule(0.125);
             app.update();
             assert_eq!(

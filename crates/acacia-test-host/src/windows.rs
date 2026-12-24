@@ -109,7 +109,7 @@ pub(crate) fn action(
         WindowTestAction::Close => {
             let deferred = world
                 .get_resource_mut::<WindowCloseRequests>()
-                .is_some_and(|requests| requests.request(id));
+                .is_some_and(|mut requests| requests.request(id));
             if !deferred {
                 close(world, id);
             }
@@ -158,10 +158,10 @@ fn close(world: &mut World, id: WindowId) {
     } else {
         world.resource_mut::<Windows>().remove(id);
     }
-    if let Some(frames) = world.get_resource_mut::<WindowInputFrames>() {
+    if let Some(mut frames) = world.get_resource_mut::<WindowInputFrames>() {
         frames.remove(id);
     }
-    if let Some(requests) = world.get_resource_mut::<WindowCloseRequests>() {
+    if let Some(mut requests) = world.get_resource_mut::<WindowCloseRequests>() {
         requests.forget(id);
     }
 }
@@ -180,7 +180,7 @@ pub(crate) fn apply_commands(world: &mut World) {
     }
     let commands = world
         .get_resource_mut::<WindowCommands>()
-        .map(|commands| std::mem::take(&mut commands.queue))
+        .map(|mut commands| std::mem::take(&mut commands.queue))
         .unwrap_or_default();
     for command in commands {
         match command {

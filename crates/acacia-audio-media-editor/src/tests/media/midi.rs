@@ -182,7 +182,7 @@ fn the_sampler_plays_on_the_bus_the_document_names() {
     load.document.bus = "SFX".to_owned();
     bench.load(&load);
     let (mut on_bus, mut elsewhere) = {
-        let mixer = bench.rig.app().world.resource_mut::<AudioMixer>();
+        let mut mixer = bench.rig.app().world.resource_mut::<AudioMixer>();
         let options = AudioPcmOptions {
             capacity_frames: 96_000,
         };

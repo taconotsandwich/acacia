@@ -87,7 +87,7 @@ fn runtime_texture_world() -> World {
 /// A 4x2 runtime texture of `format`, backed by a stand-in GPU texture when
 /// `uploaded`: nothing here draws, so none has to exist.
 fn runtime_texture(world: &mut World, format: acacia_gpu::TextureFormat, uploaded: bool) -> u64 {
-    let registry = world.resource_mut::<acacia_gpu::RuntimeTextureRegistry>();
+    let mut registry = world.resource_mut::<acacia_gpu::RuntimeTextureRegistry>();
     let handle = registry
         .create(4, 2, format, &acacia_rhi::GraphicsLimits::default())
         .expect("a texture with area is created");

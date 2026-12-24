@@ -45,7 +45,7 @@ pub fn load_skybox_cubemap(world: &mut World) {
     if !selected {
         clear_owned_sky(world);
         {
-            let state = state_mut(world);
+            let mut state = state_mut(world);
             state.pending = None;
             state.failed_faces = 0;
         }
@@ -182,7 +182,7 @@ pub fn load_skybox_cubemap(world: &mut World) {
 }
 
 fn record_payload(world: &mut World, sky: SkyCubemapSource, images: [Arc<Texture>; 6]) {
-    let state = state_mut(world);
+    let mut state = state_mut(world);
     state.applied_for = Some(sky);
     state.applied_images = Some(images);
 }
@@ -194,12 +194,12 @@ fn clear_owned_sky(world: &mut World) {
     if !owned {
         return;
     }
-    let state = state_mut(world);
+    let mut state = state_mut(world);
     state.applied_for = None;
     state.applied_images = None;
     let built = state.built_cubemap.take();
     if let Some(handle) = built
-        && let Some(textures) = world.get_resource_mut::<TextureStore>()
+        && let Some(mut textures) = world.get_resource_mut::<TextureStore>()
     {
         // Existing views and encoded draws retain the old GPU texture.
         let _ = textures.release(handle);
@@ -215,13 +215,13 @@ fn clear_owned_sky(world: &mut World) {
 
 fn teardown(world: &mut World) {
     clear_owned_sky(world);
-    if let Some(state) = world.get_resource_mut::<SkyboxLoadState>() {
+    if let Some(mut state) = world.get_resource_mut::<SkyboxLoadState>() {
         state.pending = None;
         state.failed_faces = 0;
     }
 }
 
-fn state_mut(world: &mut World) -> &mut SkyboxLoadState {
+fn state_mut(world: &mut World) -> acacia_ecs::MutRef<'_, SkyboxLoadState> {
     if world.get_resource::<SkyboxLoadState>().is_none() {
         world.insert_resource(SkyboxLoadState::default());
     }

@@ -372,7 +372,7 @@ fn the_screen_overlay_draws_under_the_immediate_overlay() {
         [[-64.0, -64.0], [0.0, -64.0], [0.0, 64.0], [-64.0, 64.0]].map(|[x, y]| glam::Vec3::new(x, y, 0.0));
     let blue = Color::new(0.0, 0.0, 1.0, 1.0);
     {
-        let gizmos = app.world.resource_mut::<Gizmos3D>();
+        let mut gizmos = app.world.resource_mut::<Gizmos3D>();
         let mut overlay = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
         overlay.triangle(a, b, c, blue);
         overlay.triangle(a, c, d, blue);

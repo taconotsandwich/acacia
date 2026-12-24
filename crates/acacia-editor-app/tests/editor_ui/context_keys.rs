@@ -9,7 +9,7 @@ use super::*;
 /// Holds `buttons` at `point` for a frame: a press, a drag or a release,
 /// depending on what was held before.
 fn held(app: &mut App, point: [f32; 2], buttons: &[&str]) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
     app.update();

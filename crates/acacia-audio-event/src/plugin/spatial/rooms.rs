@@ -63,11 +63,11 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.world.register_component::<AudioSurface>("AudioSurface");
     app.world
         .register_component::<MultiPositionEmitter>("MultiPositionEmitter");
-    let registry = app.world.resource_mut::<NodeComponentRegistry>();
-    register_audio_room_descriptor(registry);
-    register_audio_portal_descriptor(registry);
-    register_audio_surface_descriptor(registry);
-    register_multi_position_emitter_descriptor(registry);
+    let mut registry = app.world.resource_mut::<NodeComponentRegistry>();
+    register_audio_room_descriptor(&mut registry);
+    register_audio_portal_descriptor(&mut registry);
+    register_audio_surface_descriptor(&mut registry);
+    register_multi_position_emitter_descriptor(&mut registry);
     app.add_resource(RoomTones::default());
     app.add_resource(SurfaceMaterials::default());
     app.add_resource(ReverbSendRevision::default());

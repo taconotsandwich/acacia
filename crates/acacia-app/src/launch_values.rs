@@ -167,7 +167,7 @@ impl LaunchValuesState {
         {
             return Vec::new();
         }
-        Self::of_mut(world.resource_mut::<LaunchValues>())
+        Self::of_mut(&mut world.resource_mut::<LaunchValues>())
             .drain_published()
             .collect()
     }

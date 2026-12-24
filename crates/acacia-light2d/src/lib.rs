@@ -67,11 +67,11 @@ impl Plugin for LightPlugin2D {
         app.world.register_component::<ShadowCaster>("ShadowCaster");
 
         // Node-file descriptor registration (no-op when NodeComponentRegistry absent).
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_point_light_2d_descriptor(registry);
-            register_directional_light_2d_descriptor(registry);
-            register_ambient_light_descriptor(registry);
-            register_shadow_caster_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_point_light_2d_descriptor(&mut registry);
+            register_directional_light_2d_descriptor(&mut registry);
+            register_ambient_light_descriptor(&mut registry);
+            register_shadow_caster_descriptor(&mut registry);
         }
 
         // Marker resource so the sprite render feature can detect lighting is active.
@@ -105,13 +105,13 @@ impl Plugin for LightPlugin2D {
 
         // The sprite feature builds the shadow map when this output draws
         // lit sprites, before the light pass consumes it.
-        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
-            add_light_2d_render_features(pipeline);
+        if let Some(mut pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
+            add_light_2d_render_features(&mut pipeline);
         }
         if app.world.get_resource::<CameraRenderers>().is_none() {
             app.add_resource(CameraRenderers::default());
         }
-        let renderers = app.world.resource_mut::<CameraRenderers>();
+        let mut renderers = app.world.resource_mut::<CameraRenderers>();
         renderers.register_kind_initializer(CameraSourceKind::Camera2D, add_light_2d_render_features);
         renderers.register_baseline_hook(add_light_2d_render_features);
     }

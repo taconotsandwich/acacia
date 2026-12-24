@@ -35,7 +35,7 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
         assert_eq!(read(handle, &mut bytes[..1]), length);
         assert!(bytes.iter().all(|&byte| byte == 123));
         scope.with_mut(|world| {
-            AudioState::of_mut(world.resource_mut::<Audio>())
+            AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .set_master_volume(0.25)
                 .unwrap();
         });

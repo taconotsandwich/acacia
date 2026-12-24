@@ -8,7 +8,7 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
     if config.has_package("acacia-rendering")
         && !config.has_package("acacia-rendering3d")
-        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>()
+        && let Some(mut pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>()
     {
         let text_target = if pipeline.has_feature("acacia::composite") {
             "ldr"

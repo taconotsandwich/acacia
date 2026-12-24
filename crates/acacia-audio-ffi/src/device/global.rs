@@ -101,7 +101,7 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             if let Err(error) =
-                acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>())
+                acacia_audio_device::AudioState::of_mut(&mut world.resource_mut::<acacia_audio_device::Audio>())
                     .set_speed_of_sound(speed)
             {
                 return status_from_audio_error(error);
@@ -139,7 +139,7 @@ pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
 fn with_state_update(update: impl FnOnce(&mut AudioState) -> Result<(), acacia_audio_core::AudioError>) -> StatusCode {
     match with_world_mut(|world| {
         match update(acacia_audio_device::AudioState::of_mut(
-            world.resource_mut::<acacia_audio_device::Audio>(),
+            &mut world.resource_mut::<acacia_audio_device::Audio>(),
         )) {
             Ok(()) => StatusCode::Ok,
             Err(error) => status_from_audio_error(error),

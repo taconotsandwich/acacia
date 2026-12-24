@@ -221,7 +221,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
     let tilemap_tid = TypedComponentTypeId::<Tilemap2D>::of();
 
     let Some(camera) = camera else {
-        if let Some(frame) = world.get_resource_mut::<TilemapPreparedFrame>() {
+        if let Some(mut frame) = world.get_resource_mut::<TilemapPreparedFrame>() {
             frame.clear();
         }
         return;
@@ -402,7 +402,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
 
     scratch.prepared.sort_unstable_by_key(|c| c.sort_key);
 
-    let frame = match world.get_resource_mut::<TilemapPreparedFrame>() {
+    let mut frame = match world.get_resource_mut::<TilemapPreparedFrame>() {
         Some(existing) => existing,
         None => {
             world.insert_resource(TilemapPreparedFrame::new());

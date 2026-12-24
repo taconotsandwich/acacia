@@ -64,7 +64,7 @@ fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() 
     let control = AudioState::of(&app.world.resource::<Audio>())
         .runtime_lifecycle()
         .unwrap();
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_output_mode(AudioOutputMode::Realtime)
         .unwrap();
     assert!(AudioState::of(&app.world.resource::<Audio>()).output_mode_pending());
@@ -100,7 +100,8 @@ fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() 
 #[test]
 fn the_latest_mode_request_supersedes_an_unapplied_mode_or_device_request() {
     let mut app = app();
-    let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+    let mut audio = app.world.resource_mut::<Audio>();
+    let state = AudioState::of_mut(&mut audio);
     state
         .switch_output_device(Some("acacia-test:unavailable"), None)
         .unwrap();

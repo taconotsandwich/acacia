@@ -48,7 +48,7 @@ fn a_partial_script_writes_its_fields_and_leaves_the_others() {
         .resolve(fixture.peer, fixture.network_id)
         .unwrap();
     for (sequence, field, health, name) in [(2, 1, 5, "local"), (3, 2, 7, "Acacia")] {
-        let scripts = fixture.world.resource_mut::<ManagedScriptStore>();
+        let mut scripts = fixture.world.resource_mut::<ManagedScriptStore>();
         scripts
             .fixed_fields_mut(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
             .unwrap()

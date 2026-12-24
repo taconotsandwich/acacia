@@ -131,7 +131,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     let mut app = App::new();
     app.add_plugin(TilemapPlugin2D);
     {
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
         server.add_provider(provider);
     }

@@ -59,7 +59,7 @@ fn collect(world: &mut World) {
             prepared_viewable_atlases: viewable_sprite_atlases(world),
         }
     };
-    let total = world.resource_mut::<SpriteOutputCounters>();
+    let mut total = world.resource_mut::<SpriteOutputCounters>();
     total.prepared_atlases += output.prepared_atlases;
     total.prepared_placeholder_atlases += output.prepared_placeholder_atlases;
     total.prepared_viewable_atlases += output.prepared_viewable_atlases;

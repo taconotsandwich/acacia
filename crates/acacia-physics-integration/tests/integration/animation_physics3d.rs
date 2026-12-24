@@ -33,7 +33,7 @@ fn app(physics_first: bool) -> App {
         app.add_plugin(PhysicsPlugin3D);
     }
     app.world.resource_mut::<FixedTimestep>().fixed_delta_secs = 0.1;
-    let config = app.world.resource_mut::<PhysicsSettings3D>();
+    let mut config = app.world.resource_mut::<PhysicsSettings3D>();
     config.fixed_timestep = 0.1;
     config.gravity = Vec3::ZERO;
     app
@@ -139,7 +139,7 @@ fn mapping(body: Entity, weight: f32) -> RagdollMapping {
 }
 
 fn tick(app: &mut App) {
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.schedule.run_frame(&mut app.world, FrameExecution::UpdateOnly);
 }
 
@@ -181,7 +181,7 @@ fn hold_skeleton(app: &mut App, controller: Entity) -> (Handle<Skeleton>, Skelet
 /// Set `body` moving and turning, so a simulated body leaves where it was
 /// authored.
 fn push(app: &mut App, body: Entity) {
-    let physics = app.world.resource_mut::<PhysicsWorld3D>();
+    let mut physics = app.world.resource_mut::<PhysicsWorld3D>();
     physics.set_linear_velocity(body, Vec3::NEG_Y * 5.0);
     physics.set_angular_velocity(body, Vec3::Z * 2.0);
 }

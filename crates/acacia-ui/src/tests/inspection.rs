@@ -147,7 +147,7 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
 
     // Move and press the pointer over `#play-btn` (`y` near 12px inside `#hud`).
     {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, [20.0, 12.0], &["LeftButton"]);
     }
@@ -274,7 +274,7 @@ fn pressed_node_records_only_the_captured_canvas_on_a_window() {
     let (_, front_uuid) = spawn_canvas_with_id(&mut app, markup, 1, PRIMARY_WINDOW_ID, "assets/ui/front.html");
 
     {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, [20.0, 12.0], &["LeftButton"]);
     }

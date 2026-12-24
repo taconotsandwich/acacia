@@ -130,7 +130,7 @@ fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
             .add_component(second, CpuParticleSystem2D::from_ref(AssetRef::new(id)));
         app.world.add_component(second, WorldTransform2D::default());
         for frame in 0..3 {
-            acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+            acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
                 .advance_seconds_before_schedule(0.25);
             app.run_frame(FrameExecution::UpdateOnly);
             if gpu.is_some() {
@@ -194,7 +194,7 @@ fn each_dimension_publishes_its_own_event_type() {
     app.world.add_component(entity, spatial);
     app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(entity, WorldTransform3D::default());
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.5);
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.5);
     app.run_frame(FrameExecution::UpdateOnly);
     app.world.swap_events();
     let planar = app.world.read_events::<ParticleDeathEvent2D>().unwrap();
@@ -233,7 +233,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
     app.world.add_component(camera, WorldTransform3D::default());
     let target = acacia_render::FrameTargetDescriptor::game_view(64, 64)
         .with_debug_readback()
-        .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
+        .create(&gpu, &mut app.world.resource_mut::<acacia_gpu::TextureStore>());
     app.add_resource(target.clone());
     app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
     acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();

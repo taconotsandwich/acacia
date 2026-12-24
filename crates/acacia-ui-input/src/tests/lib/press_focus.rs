@@ -212,7 +212,7 @@ fn text_typed_with_the_press_that_focuses_a_field_lands_in_that_field() {
 
     // A slow frame leaves the press and the keys typed after it to arrive
     // together, before any frame has told the platform the window takes text.
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
     window_text(
@@ -229,7 +229,7 @@ fn text_typed_with_the_press_that_focuses_a_field_lands_in_that_field() {
     );
 
     // The keys typed while the focusing frame ran arrive with the release.
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, ON_FIELD, &[]);
     window_text(

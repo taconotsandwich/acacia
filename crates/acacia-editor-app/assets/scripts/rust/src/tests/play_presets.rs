@@ -119,7 +119,7 @@ impl Editor {
     }
 
     fn send(&mut self, events: impl IntoIterator<Item = WindowEventKind>) {
-        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for kind in events {
             frames.ingest(&WindowEvent {

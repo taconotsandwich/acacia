@@ -28,9 +28,9 @@ fn model_app() -> acacia_app::App {
         .register_component::<acacia_render3d::MeshFilter>("MeshFilter");
     app.world
         .register_component::<acacia_render3d::MeshRenderer>("MeshRenderer");
-    let registry = app.world.resource_mut::<acacia_node::NodeComponentRegistry>();
-    acacia_render3d::register_mesh_filter_descriptor(registry);
-    acacia_render3d::register_mesh_renderer_descriptor(registry);
+    let mut registry = app.world.resource_mut::<acacia_node::NodeComponentRegistry>();
+    acacia_render3d::register_mesh_filter_descriptor(&mut registry);
+    acacia_render3d::register_mesh_renderer_descriptor(&mut registry);
     app
 }
 

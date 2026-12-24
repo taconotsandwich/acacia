@@ -34,7 +34,7 @@ fn world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
 fn voice_send_ffi_preserves_taps_and_reports_rejected_changes() {
     let (mut world, rx) = world();
     let clip = acacia_audio::AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
-    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &Default::default())
         .unwrap();
     rx.recv().unwrap();

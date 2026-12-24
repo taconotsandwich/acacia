@@ -150,8 +150,8 @@ mod driver {
         let delta = fixed
             .map(|(delta, _)| delta)
             .unwrap_or_else(|| world.resource::<Time>().fixed_delta_time());
-        let time = world.resource_mut::<Time>();
-        TimeState::of_mut(time).advance_fixed_tick(delta, fixed.map(|(_, tick)| tick));
+        let mut time = world.resource_mut::<Time>();
+        TimeState::of_mut(&mut time).advance_fixed_tick(delta, fixed.map(|(_, tick)| tick));
     }
 
     /// Sync `FixedTimestep`'s fixed interval into [`Time`] every frame.
@@ -162,8 +162,8 @@ mod driver {
         else {
             return;
         };
-        if let Some(time) = world.get_resource_mut::<Time>() {
-            TimeState::of_mut(time).set_fixed_delta_secs(fixed_delta_time);
+        if let Some(mut time) = world.get_resource_mut::<Time>() {
+            TimeState::of_mut(&mut time).set_fixed_delta_secs(fixed_delta_time);
         }
     }
 }

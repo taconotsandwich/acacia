@@ -79,7 +79,7 @@ fn audio_inspection_provider_captures_when_paused_and_guards_runtime_and_queue_e
     let (mut world, rx) = audio_world(1);
     let registry = InspectionRegistry::from_world(&world);
     assert!(registry.domains().contains(&AUDIO_INSPECTION_DOMAIN));
-    AudioState::of_mut(world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .set_paused(true)
         .unwrap();
     assert!(rx.try_recv().is_ok());

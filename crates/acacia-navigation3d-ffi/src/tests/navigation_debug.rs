@@ -61,7 +61,7 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
 fn loaded_agent_types_truncated_reports_the_total_and_succeeds() {
     let mut world = world_with_nav(7);
     acacia_navigation3d::engine::load_nav_mesh(
-        world.resource_mut::<NavigationWorld3D>(),
+        &mut world.resource_mut::<NavigationWorld3D>(),
         NavAgentTypeId(8),
         simple_nav_mesh(),
     );

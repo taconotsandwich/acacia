@@ -44,7 +44,8 @@ fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
     assert_eq!(connected[0].device.name(), "Test pad");
     drop((unpaired, connected));
 
-    InputState::of_mut(app.world.resource_mut::<Input>()).set_provider(Box::new(MockProvider::with_devices(vec![])));
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
+        .set_provider(Box::new(MockProvider::with_devices(vec![])));
     app.update();
 
     let (disconnected_records, _) =
@@ -101,7 +102,7 @@ fn scheme_events_reach_both_consumers_once() {
             .unwrap()
             .is_empty()
     );
-    InputState::of_mut(app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .set_scheme(primary, "first")
         .unwrap();
     app.update();

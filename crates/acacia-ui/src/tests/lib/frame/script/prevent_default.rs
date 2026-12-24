@@ -10,7 +10,7 @@ html, body { margin: 0; }
 /// Hold the primary button down on `#box`, or let it go, for the next frame
 /// to route.
 fn pointer_on_box(world: &mut World, held: bool) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(
         PRIMARY_WINDOW_ID,

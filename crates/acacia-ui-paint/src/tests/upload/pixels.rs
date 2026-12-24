@@ -135,7 +135,7 @@ fn an_isolated_layer_is_sized_in_its_windows_pixels() {
     assert_eq!(plans[0].content, (40, 20), "two pixels to a layout pixel");
     assert_eq!(plans[0].raster_scale, [2.0; 2]);
 
-    if let Some(window) = world.get_resource_mut::<WindowState>() {
+    if let Some(mut window) = world.get_resource_mut::<WindowState>() {
         window.width = 40;
         window.height = 40;
         window.scale_factor = 1.0;

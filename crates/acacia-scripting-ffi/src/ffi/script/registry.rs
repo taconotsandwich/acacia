@@ -47,10 +47,10 @@ pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
                 .get_resource::<ScriptTypeMap>()
                 .is_some_and(|types| types.registration_set_active());
             if !registration_set_active {
-                if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
+                if let Some(mut script_types) = world.get_resource_mut::<ScriptTypeMap>() {
                     script_types.abort_registration_set();
                 }
-                if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+                if let Some(mut lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
                     lifecycle.abort_registration_set();
                 }
                 set_last_error("no staged script registration set to commit");
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
             if world.get_resource::<ManagedLifecycleRegistry>().is_none() {
                 world.insert_resource(ManagedLifecycleRegistry::new());
             }
-            let registry = world.resource_mut::<ManagedLifecycleRegistry>();
+            let mut registry = world.resource_mut::<ManagedLifecycleRegistry>();
             if registry.register(script_type_id, callback_bit, descriptor).is_err() {
                 set_last_error("managed lifecycle callback bit is invalid");
                 return StatusCode::InvalidArgument;
@@ -303,7 +303,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
                 }
 
                 // Register name -> type_id mapping in unsealed programmatic maps.
-                if let Some(fmr) = world.get_resource_mut::<FieldMapResource>() {
+                if let Some(mut fmr) = world.get_resource_mut::<FieldMapResource>() {
                     fmr.register_name(name, type_id.0);
                 }
             }

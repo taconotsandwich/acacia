@@ -298,7 +298,7 @@ fn a_script_attached_again_in_one_tick_keeps_nothing_on_the_client() {
             ..Player::default()
         },
     );
-    let managed = source.world.resource_mut::<ManagedScriptStore>();
+    let mut managed = source.world.resource_mut::<ManagedScriptStore>();
     let mut again = managed.remove(entity, MANAGED).unwrap();
     again.fixed_fields_mut().copy_from_slice(&36i32.to_le_bytes());
     managed.insert(entity, MANAGED, again, 4).unwrap();

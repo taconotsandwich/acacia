@@ -61,7 +61,7 @@ pub fn register_vfx_view<C: ParticleSystemComponent, G: ParticleSystemComponent<
         stage: stage_view,
         textures: collect_view_texture_ids::<C, G>,
     };
-    let registry = world.resource_mut::<VfxViewRegistry>();
+    let mut registry = world.resource_mut::<VfxViewRegistry>();
     if let Some(existing) = registry.entries.iter_mut().find(|entry| entry.dimension == dimension) {
         *existing = entry;
     } else {

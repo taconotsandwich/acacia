@@ -60,12 +60,12 @@ fn assert_replays<T: PartialEq + Debug>(
 fn streamed(pending: bool) -> (App, Entity, Handle<ClipSegment>) {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     let clip = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = clip.get().unwrap().segmented(ids.clip, "", 0.5).unwrap();
     assert!(acacia_loader::engine::handle_reload_with(&clip, baked.clip.clone()));
-    load_segment(server, &baked.segments[0], None);
-    let second = load_segment(server, &baked.segments[1], pending.then_some(ids.clip));
+    load_segment(&mut server, &baked.segments[0], None);
+    let second = load_segment(&mut server, &baked.segments[1], pending.then_some(ids.clip));
     (app, entity, second)
 }
 
@@ -139,7 +139,7 @@ fn a_pending_sampler_draws_its_held_pose_after_a_restore() {
 fn channel_scene() -> (App, Entity) {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     let source = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let mut late = source.get().unwrap().as_ref().clone();
     late.tags = vec![AnimationTag {
@@ -149,7 +149,7 @@ fn channel_scene() -> (App, Entity) {
         payload: TagPayload::None,
     }];
     let late_id = AssetId::new();
-    crate::test_assets::load(server, late_id, &late);
+    crate::test_assets::load(&mut server, late_id, &late);
     let id = AnimationNodeId;
     let clip = |node, clip: AssetId| AnimationNodeDescriptor::Clip {
         id: id(node),

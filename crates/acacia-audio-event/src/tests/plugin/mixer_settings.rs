@@ -114,7 +114,7 @@ impl Mix {
             ..Default::default()
         };
         let mut mix = mix;
-        AudioState::of_mut(mix.app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut mix.app.world.resource_mut::<Audio>())
             .play(&clip, &options)
             .unwrap();
         mix
@@ -339,7 +339,7 @@ impl Mix {
             },
             ..Default::default()
         };
-        AudioState::of_mut(self.app.world.resource_mut::<Audio>()).play(&clip, &options)
+        AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).play(&clip, &options)
     }
 
     fn group(&self, name: &str) -> Option<ConcurrencySettings> {
@@ -362,7 +362,7 @@ fn a_declared_group_holds_its_voices_once_the_plugin_builds() {
 #[test]
 fn a_changed_file_changes_and_removes_its_groups_and_leaves_a_scripts() {
     let mut mix = Mix::of(grouped(vec![group("Steps", 1), group("Voices", 2)]));
-    AudioState::of_mut(mix.app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut mix.app.world.resource_mut::<Audio>())
         .configure_concurrency("Script", ConcurrencySettings::default())
         .unwrap();
     mix.apply(grouped(vec![group("Steps", 3), group("Wind", 4)]));

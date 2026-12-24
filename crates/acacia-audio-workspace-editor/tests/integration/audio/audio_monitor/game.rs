@@ -178,7 +178,7 @@ impl Game {
 
     pub(in crate::audio_authoring) fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) {
         self.with_world(|world| {
-            AudioState::of_mut(world.resource_mut::<Audio>())
+            AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .set_bus_hdr(bus, config)
                 .unwrap();
         });
@@ -202,7 +202,7 @@ impl Game {
             ..Default::default()
         };
         self.with_world(|world| {
-            AudioState::of_mut(world.resource_mut::<Audio>())
+            AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .play(&clip, &options)
                 .unwrap()
         })
@@ -210,7 +210,7 @@ impl Game {
 
     pub(in crate::audio_authoring) fn silence(&mut self, voice: AudioVoiceId) {
         self.with_world(|world| {
-            AudioState::of_mut(world.resource_mut::<Audio>())
+            AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .stop(voice, AudioFade::NONE)
                 .unwrap()
         });
@@ -220,7 +220,8 @@ impl Game {
     pub(in crate::audio_authoring) fn frame(&mut self) {
         let mut core = self.core.lock().unwrap();
         {
-            let state = AudioState::of_mut(core.app.world.resource_mut::<Audio>());
+            let mut audio = core.app.world.resource_mut::<Audio>();
+            let state = AudioState::of_mut(&mut audio);
             state.render(RATE / 10).unwrap();
             state.reconcile_voices();
         }

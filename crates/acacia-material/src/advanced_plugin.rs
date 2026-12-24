@@ -91,7 +91,7 @@ impl Plugin for AdvancedRenderingPlugin {
         }
 
         let cfg = &self.config;
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
 
         // depth_copy is a prerequisite for anything that samples depth_linear.
         if cfg.needs_depth_copy() {

@@ -8,7 +8,7 @@ use extension_shortcuts::WINDOW;
 fn show_window(app: &mut App, thread: &SessionThread) {
     extension_shortcuts::install(app, thread, "F9");
     {
-        let dock = app.world.resource_mut::<EditorDock>();
+        let mut dock = app.world.resource_mut::<EditorDock>();
         let leaf = dock
             .frames
             .get_mut(&0)
@@ -130,7 +130,7 @@ fn a_focused_dock_tab_follows_its_selected_panel() {
     viewport::keys(&mut app, &[("F9", true), ("F9", false)]);
     assert_eq!(notifications::toasts(&app, entity).len(), 1);
     {
-        let dock = app.world.resource_mut::<EditorDock>();
+        let mut dock = app.world.resource_mut::<EditorDock>();
         let leaf = dock
             .frames
             .get_mut(&0)
@@ -170,7 +170,7 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
         .unwrap()
         .set_target_window(window);
     {
-        let dock = app.world.resource_mut::<EditorDock>();
+        let mut dock = app.world.resource_mut::<EditorDock>();
         let mut frame = dock.frames.remove(&0).unwrap();
         frame.owner = DockWindow::Floating(WINDOW.into());
         frame.leaves.retain(|leaf| leaf.selected_panel == WINDOW);

@@ -93,7 +93,7 @@ impl ReflectionBakeRequests {
 pub(super) fn take_requests(world: &mut World) -> VecDeque<PendingBake> {
     world
         .get_resource_mut::<ReflectionBakeRequests>()
-        .map(|requests| std::mem::take(&mut requests.pending))
+        .map(|mut requests| std::mem::take(&mut requests.pending))
         .unwrap_or_default()
 }
 

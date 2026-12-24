@@ -106,7 +106,7 @@ fn two_systems_both_read_every_action_event() {
 }
 
 fn u9_queue_events(app: &mut App, events: &[(u32, &str, InputValue)]) {
-    InputState::of_mut(app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .set_provider(Box::new(u9_provider(events)));
 }
 
@@ -203,7 +203,7 @@ fn rejected_injected_input_does_not_republish_previous_action_events() {
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Bool(true))]);
     app.update();
-    InputState::of_mut(app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .user_mut(user)
         .unwrap()
         .inject_frame_input(FrameInput {
@@ -410,7 +410,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
         control_path: "Keyboard/KeyQ".into(),
         value: InputValue::Bool(true),
     });
-    InputState::of_mut(app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .set_provider(Box::new(provider));
     app.update();
     let reads = app.world.resource::<U9ActionReads>();
@@ -448,7 +448,7 @@ interaction="Hold(0.4)"
         .into_iter()
         .filter(|device| device.id != InputDeviceId(10))
         .collect();
-    InputState::of_mut(app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .set_provider(Box::new(MockProvider::with_devices(devices)));
     app.update();
     let reads = app.world.resource::<U9ActionReads>();

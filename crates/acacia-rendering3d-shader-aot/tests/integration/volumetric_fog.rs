@@ -357,7 +357,7 @@ fn fog_app(
         SIZE,
         TextureFormat::Rgba8UnormSrgb,
     )
-    .create(gpu, app.world.resource_mut::<TextureStore>());
+    .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.world.insert_resource(target);
     let entity = app.world.spawn();
     app.world.add_component(entity, camera());

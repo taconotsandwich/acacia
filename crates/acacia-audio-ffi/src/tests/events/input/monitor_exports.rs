@@ -182,7 +182,7 @@ fn open_pcm(concurrency: &FfiAudioConcurrencyOptions, stream: &mut u64, voice: &
 fn monitor_and_pcm_exports_share_groups_owners_and_protection() {
     let (mut world, _writer, commands, session) = monitored_world();
     world.insert_resource(ManagedSubscriptions::default());
-    AudioState::of_mut(world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .configure_concurrency(
             "input",
             ConcurrencySettings {

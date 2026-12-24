@@ -19,11 +19,11 @@ fn an_enabled_overlay_draws_the_loaded_nav_mesh_at_z_zero() {
     ];
     let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(square, 0)]).expect("valid square");
     acacia_navigation2d::engine::load_nav_mesh(
-        app.world.resource_mut::<NavigationWorld2D>(),
+        &mut app.world.resource_mut::<NavigationWorld2D>(),
         NavAgentTypeId(0),
         nav_mesh,
     );
-    let config = app.world.resource_mut::<NavDebugConfig>();
+    let mut config = app.world.resource_mut::<NavDebugConfig>();
     config.enabled = true;
     config.flags = NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::POLYGON_EDGES;
 

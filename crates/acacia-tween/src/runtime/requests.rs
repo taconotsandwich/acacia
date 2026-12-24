@@ -108,7 +108,7 @@ impl Tween {
 /// Applies every queued request in the order a script made them.
 pub(crate) fn apply(world: &mut World) {
     let mut requests = match world.get_resource_mut::<Tween>() {
-        Some(runtime) if !runtime.requests.is_empty() => core::mem::take(&mut runtime.requests),
+        Some(mut runtime) if !runtime.requests.is_empty() => core::mem::take(&mut runtime.requests),
         _ => return,
     };
     for request in requests.drain(..) {
@@ -126,7 +126,7 @@ pub(crate) fn apply(world: &mut World) {
         }
     }
     // Hand the emptied queue back, so the next requests reuse its storage.
-    if let Some(runtime) = world.get_resource_mut::<Tween>()
+    if let Some(mut runtime) = world.get_resource_mut::<Tween>()
         && runtime.requests.is_empty()
     {
         runtime.requests = requests;
@@ -134,12 +134,12 @@ pub(crate) fn apply(world: &mut World) {
 }
 
 fn admit(world: &mut World, slot: SlotId, start: Start) -> Result<TweenHandle, TweenError> {
-    if let Some(runtime) = world.get_resource_mut::<Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
         runtime.admitting = Some(slot);
     }
     let result = start.play(world);
     // Admission takes the slot only once it places the playback.
-    if let Some(runtime) = world.get_resource_mut::<Tween>()
+    if let Some(mut runtime) = world.get_resource_mut::<Tween>()
         && let Some(slot) = runtime.admitting.take()
     {
         runtime.playbacks.release(slot);

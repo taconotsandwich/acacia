@@ -57,7 +57,7 @@ fn assert_scaled_depth(on_gpu: bool) {
                         .with_local_position(Vec3::new(-16.0, 0.0, if in_front { 20.0 } else { 0.0 }))
                         .to_world(),
                 );
-                acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+                acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
                     .advance_seconds_before_schedule(1.0 / 60.0);
                 let pixels = render(&mut app, &target, &gpu);
                 let got = pixel(&pixels, 24);

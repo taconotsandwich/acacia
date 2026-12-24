@@ -198,7 +198,7 @@ impl ScriptState {
             .ok_or("missing script storage publication")?;
         publication.invalidate(world, &mutations);
         {
-            let store = world
+            let mut store = world
                 .get_resource_mut::<ManagedScriptStore>()
                 .ok_or("missing managed script storage")?;
             store

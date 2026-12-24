@@ -20,7 +20,7 @@ pub(crate) fn sync_display_resources(world: &mut World, width: u32, height: u32,
 
     {
         let scale_factor = sanitize_scale_factor(scale_factor);
-        let state = if let Some(state) = world.get_resource_mut::<WindowState>() {
+        let state = if let Some(mut state) = world.get_resource_mut::<WindowState>() {
             let resized = state.width != width
                 || state.height != height
                 || (state.scale_factor - scale_factor).abs() > f64::EPSILON;
@@ -43,7 +43,7 @@ pub(crate) fn sync_display_resources(world: &mut World, width: u32, height: u32,
             state
         };
 
-        if let Some(windows) = world.get_resource_mut::<Windows>() {
+        if let Some(mut windows) = world.get_resource_mut::<Windows>() {
             windows.sync_primary_state(&state);
         } else {
             world.insert_resource(Windows::from_primary(state));

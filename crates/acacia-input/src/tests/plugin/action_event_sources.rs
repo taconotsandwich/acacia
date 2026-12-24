@@ -73,7 +73,7 @@ path = "Gamepad/South"
 }
 
 fn u9_mixed_queue(app: &mut App, with_pad: bool, events: &[(u32, &str, bool)]) {
-    InputState::of_mut(app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .set_provider(Box::new(u9_mixed_provider(with_pad, events)));
 }
 
@@ -202,7 +202,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
         control_path: "Mouse/Position".into(),
         value: InputValue::Vector2([0.0, 0.0]),
     });
-    InputState::of_mut(app.world.resource_mut::<Input>())
+    InputState::of_mut(&mut app.world.resource_mut::<Input>())
         .set_provider(Box::new(provider));
     app.update();
     let reads = app.world.resource::<U9ActionReads>();

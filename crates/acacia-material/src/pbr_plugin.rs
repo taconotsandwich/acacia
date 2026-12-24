@@ -31,7 +31,7 @@ impl Plugin for PbrPlugin {
             "PrepareBakedIndirect",
             crate::baked_indirect::prepare,
         );
-        if let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>() {
+        if let Some(mut pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>() {
             pipeline.add_feature(Box::new(crate::AcaciaReflectionProbesFeature));
         }
         app.add_resource(SkyboxLoadState::default());

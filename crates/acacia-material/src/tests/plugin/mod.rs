@@ -103,7 +103,7 @@ fn plugin_shapes_deferred_split_and_forward_hiz_by_path() {
     ));
 
     let drawn_ids = |app: &mut App, path: RenderingPath| -> Vec<&'static str> {
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(path));
         assert!(pipeline.validate().is_ok());
         pipeline

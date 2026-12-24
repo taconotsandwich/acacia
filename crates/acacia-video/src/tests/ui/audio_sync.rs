@@ -32,7 +32,7 @@ fn capture_audio_commands_with_capacity(
     app.world.insert_resource(TestAudioRenderer(std::sync::Mutex::new(
         acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config),
     )));
-    *acacia_audio::engine::AudioState::of_mut(app.world.resource_mut::<acacia_audio::Audio>()) =
+    *acacia_audio::engine::AudioState::of_mut(&mut app.world.resource_mut::<acacia_audio::Audio>()) =
         acacia_audio::engine::AudioState::new(command_tx, &config);
     command_rx
 }
@@ -89,7 +89,7 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
         "device time without audio must not advance video"
     );
     {
-        let renderer = app.world.resource_mut::<TestAudioRenderer>();
+        let mut renderer = app.world.resource_mut::<TestAudioRenderer>();
         let mixer = renderer.0.get_mut().unwrap();
         mixer
             .prepare_render(acacia_audio::RenderLimits::new(2400, 1), rate)
@@ -194,7 +194,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
     }
 
     let mut output = [0.0; RENDER_FRAMES];
-    let renderer = app.world.resource_mut::<TestAudioRenderer>();
+    let mut renderer = app.world.resource_mut::<TestAudioRenderer>();
     let mixer = renderer.0.get_mut().unwrap();
     mixer
         .prepare_render(RenderLimits::new(RENDER_FRAMES, 1), SAMPLE_RATE)

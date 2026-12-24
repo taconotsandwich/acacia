@@ -21,15 +21,15 @@ impl Plugin for TerrainPlugin2D {
         }
         app.world.register_component::<ShapeMeshCache>("ShapeMeshCache");
         app.world.register_component::<WorldTransform2D>("WorldTransform2D");
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_terrain_2d_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_terrain_2d_descriptor(&mut registry);
         }
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
         {
-            let server = app.world.resource_mut::<AssetServer>();
-            acacia_render2d::register_texture_atlas_data_loaders(server);
+            let mut server = app.world.resource_mut::<AssetServer>();
+            acacia_render2d::register_texture_atlas_data_loaders(&mut server);
             server.register_loader(acacia_render2d::SpriteLoader);
             server.register_loader(ShapeProfileLoader);
         }

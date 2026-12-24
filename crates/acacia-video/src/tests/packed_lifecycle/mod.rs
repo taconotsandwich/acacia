@@ -285,7 +285,7 @@ impl PlayerHarness {
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(VideoPlugin);
         {
-            let server = app.world.resource_mut::<AssetServer>();
+            let mut server = app.world.resource_mut::<AssetServer>();
             server.add_catalog(catalog);
             server.add_provider(LocalProvider::new(data_dir));
         }
@@ -413,6 +413,7 @@ impl PlayerHarness {
         self.app
             .world
             .resource_mut::<VideoState>()
+            .into_inner()
             .surface(self.surface)
             .expect("packed video surface remains addressable")
     }

@@ -9,7 +9,7 @@ pub(super) fn keys(app: &mut App, edges: &[(&str, bool)]) {
 /// Send key edges to `window`, routing its menu shortcuts as the host does
 /// before the update that reads them.
 pub(super) fn keys_in(app: &mut App, window: acacia_window::WindowId, edges: &[(&str, bool)]) {
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     for (key, pressed) in edges {
         frames.ingest(&WindowEvent {
@@ -110,7 +110,7 @@ fn a_camera_drag_releases_held_keys_when_a_modal_opens_or_focus_leaves() {
         let (mut app, thread, entity) = service_fixture();
         run_until_idle(&mut app);
         let world = menus::point(&app, entity, "world-input", None);
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
         app.update();
@@ -154,12 +154,8 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
     let world = menus::point(&app, entity, "world-input", None);
     click_at(&mut app, world);
     {
-        let frame = app
-            .world
-            .resource_mut::<acacia_editor_ui::dock::EditorDock>()
-            .frames
-            .get_mut(&0)
-            .unwrap();
+        let mut editor_dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let frame = editor_dock.frames.get_mut(&0).unwrap();
         for leaf in &mut frame.leaves {
             if leaf.selected_panel == "viewport" {
                 leaf.selected_panel = "game-view".into();

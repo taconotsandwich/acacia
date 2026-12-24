@@ -241,10 +241,10 @@ pub(super) fn reset_protocol_state(
     client: &mut ClientReplication,
     server: &mut ServerReplication,
 ) -> Result<(), String> {
-    if let Some(inbox) = world.get_resource_mut::<crate::rpc::ScriptRpcInbox>() {
+    if let Some(mut inbox) = world.get_resource_mut::<crate::rpc::ScriptRpcInbox>() {
         inbox.clear_pending();
     }
-    if let Some(outbox) = world.get_resource_mut::<crate::rpc::entity_send::ScriptRpcOutbox>() {
+    if let Some(mut outbox) = world.get_resource_mut::<crate::rpc::entity_send::ScriptRpcOutbox>() {
         outbox.clear_pending();
     }
     let client_result = client

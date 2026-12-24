@@ -197,7 +197,7 @@ mod ecs_tests {
 
         let log = Arc::new(Mutex::new(Vec::new()));
         {
-            let listeners = EventListeners::ensure_mut(&mut world);
+            let mut listeners = EventListeners::ensure_mut(&mut world);
             listeners.add(
                 root,
                 "click",
@@ -297,7 +297,7 @@ mod ecs_tests {
 
         let log = Arc::new(Mutex::new(Vec::new()));
         {
-            let listeners = EventListeners::ensure_mut(&mut world);
+            let mut listeners = EventListeners::ensure_mut(&mut world);
             listeners.add(parent, "click", ListenerOptions::default(), 1, recorder("parent", &log));
             listeners.add(child, "click", ListenerOptions::default(), 1, recorder("child", &log));
             assert_eq!(listeners.len(), 2);
@@ -323,7 +323,7 @@ mod ecs_tests {
         let log_for_added = Arc::clone(&log);
 
         {
-            let listeners = EventListeners::ensure_mut(&mut world);
+            let mut listeners = EventListeners::ensure_mut(&mut world);
             listeners.add(
                 target,
                 "click",
@@ -334,7 +334,7 @@ mod ecs_tests {
                     log: Arc::clone(&log),
                     action: Some(Box::new(move |world, _| {
                         let id = second_slot_ref.lock().unwrap().unwrap();
-                        let listeners = EventListeners::ensure_mut(world);
+                        let mut listeners = EventListeners::ensure_mut(world);
                         listeners.remove(target, id);
                         listeners.add(
                             target,
@@ -372,7 +372,7 @@ mod ecs_tests {
         let a = world.spawn();
         let b = world.spawn();
         let log = Arc::new(Mutex::new(Vec::new()));
-        let listeners = EventListeners::ensure_mut(&mut world);
+        let mut listeners = EventListeners::ensure_mut(&mut world);
         assert!(!listeners.has_any_on(a));
         let id_a = listeners.add(a, "click", ListenerOptions::default(), 10, recorder("a", &log));
         let id_b = listeners.add(b, "click", ListenerOptions::default(), 20, recorder("b", &log));

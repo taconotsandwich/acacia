@@ -76,7 +76,7 @@ fn mount_as(app: &mut App, type_name: &str, text: &str) -> AssetId {
     };
     let mut provider = MemoryProvider::new();
     provider.insert(id, bytes);
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.add_catalog(DocumentCatalog {
         entries: [entry],
         group,
@@ -119,7 +119,7 @@ fn ship(app: &mut App, data: &Path, text: &str) {
     std::fs::write(data.join("catalog.bin"), catalog).unwrap();
 
     let catalog = std::fs::read(data.join("catalog.bin")).unwrap();
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.add_catalog(BinaryCatalog::from_bytes(&catalog).unwrap());
     server.add_provider(LocalProvider::new(data));
 }
@@ -335,7 +335,7 @@ fn a_live_edit_holds_until_the_file_next_changes() {
         level_db: -3.0,
         ..*AudioState::of(&app.world.resource::<Audio>()).reflection_settings()
     };
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_reflection_settings(live)
         .unwrap();
     for _ in 0..5 {

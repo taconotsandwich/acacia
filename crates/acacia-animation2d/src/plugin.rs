@@ -69,8 +69,8 @@ impl Plugin for AnimationPlugin2D {
 
         // Silently no-ops when the NodeComponentRegistry resource isn't
         // present — e.g., headless tests that don't need .node round-trip.
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_animator_2d_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_animator_2d_descriptor(&mut registry);
         }
 
         if app.world.get_resource::<AssetServer>().is_none() {

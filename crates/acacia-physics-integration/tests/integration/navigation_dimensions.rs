@@ -36,7 +36,7 @@ fn make_stepped_app() -> App {
 
 /// Run exactly one FixedUpdate step.
 fn tick(app: &mut App) {
-    let timestep = app.world.resource_mut::<FixedTimestep>();
+    let mut timestep = app.world.resource_mut::<FixedTimestep>();
     timestep.accumulator = FIXED_DT;
     timestep.delta_secs = FIXED_DT;
     app.update();

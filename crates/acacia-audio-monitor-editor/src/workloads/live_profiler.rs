@@ -44,7 +44,8 @@ impl ProfilerWorkload {
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
         {
-            let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+            let mut audio = app.world.resource_mut::<Audio>();
+            let state = AudioState::of_mut(&mut audio);
             for voice in 0..VOICES {
                 let hz = 200.0 + voice as f32;
                 let samples: Arc<[f32]> = (0..RATE / 5)

@@ -59,7 +59,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     {
         let mut provider = MemoryProvider::new();
         provider.insert(data_id, bytes.clone());
-        let server = app.world.resource_mut::<AssetServer>();
+        let mut server = app.world.resource_mut::<AssetServer>();
         server.add_catalog(TomlCatalog::from_toml(&catalog(data_id, &bytes)).unwrap());
         server.add_provider(provider);
     }

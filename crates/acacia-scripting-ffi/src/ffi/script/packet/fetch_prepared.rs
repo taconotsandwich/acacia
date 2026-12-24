@@ -61,9 +61,8 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World, capacity: usize) 
     if response.len() > capacity {
         return Ok(response);
     }
-    let entry = world
-        .resource_mut::<PreparedTransactionRegistry>()
-        .get_mut(transaction_id)?;
+    let mut prepared_transaction_registry = world.resource_mut::<PreparedTransactionRegistry>();
+    let entry = prepared_transaction_registry.get_mut(transaction_id)?;
     require_entry_serial(entry, active_serial)?;
     entry.transaction.mark_fetched().map_err(map_transaction_error)?;
     Ok(response)

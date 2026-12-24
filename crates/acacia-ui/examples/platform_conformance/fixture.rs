@@ -126,7 +126,7 @@ impl Fixture {
     }
 
     pub fn frame(&mut self, events: &[(WindowId, WindowEventKind)]) {
-        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for (id, kind) in events {
             frames.ingest(&WindowEvent {
@@ -179,7 +179,7 @@ impl Fixture {
     }
 
     pub fn platform(&mut self) -> WindowAccessibilityUpdate {
-        let exchange = self.app.world.resource_mut::<WindowAccessibility>();
+        let mut exchange = self.app.world.resource_mut::<WindowAccessibility>();
         exchange.resend(SECONDARY);
         exchange.take_update(SECONDARY).unwrap()
     }

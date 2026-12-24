@@ -185,7 +185,7 @@ fn edit_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, 
             ("ShiftLeft", false),
         ],
     );
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,

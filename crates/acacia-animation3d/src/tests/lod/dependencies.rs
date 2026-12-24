@@ -8,8 +8,8 @@ fn bindings_follow_dependencies_as_they_load_and_reload() {
     let skeleton = body();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));
-    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
-    let mapping = crate::test_assets::load(scene.server(), AssetId::new(), &body_mirror());
+    let clip = crate::test_assets::load(&mut scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
+    let mapping = crate::test_assets::load(&mut scene.server(), AssetId::new(), &body_mirror());
     let database_id = AssetId::new();
     let mut graph = graph(id, clip.id());
     graph.nodes = vec![
@@ -30,7 +30,7 @@ fn bindings_follow_dependencies_as_they_load_and_reload() {
     assert_eq!(scene.bindings(), 1);
     // A database loading after the first frame adds its bones on the next.
     let loaded = crate::test_assets::load(
-        scene.server(),
+        &mut scene.server(),
         database_id,
         &database(id, &skeleton, clip.id(), vec![9]),
     );

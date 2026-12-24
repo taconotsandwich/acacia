@@ -303,7 +303,7 @@ pub(crate) fn update_gpu_water(world: &mut World) {
         })
         .unwrap_or_default();
     let drawn = {
-        let fields = world.resource_mut::<WaterGpuFields>();
+        let mut fields = world.resource_mut::<WaterGpuFields>();
         if let Err(error) = fields.update(&gpu, &library, surfaces, time, &resets) {
             tracing::error!("water cascades failed: {error}");
         }

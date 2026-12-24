@@ -107,7 +107,7 @@ fn ensure_repairs_unpaired_attachment_replacement() {
     let rebuilds = world.resource::<ScriptDispatchIndex>().rebuild_count();
 
     let replacement = slot(entity, 22, mask, true);
-    let store = world.resource_mut::<ManagedScriptStore>();
+    let mut store = world.resource_mut::<ManagedScriptStore>();
     store.neutralize(entity, script_type_id).unwrap();
     assert!(store.adopt_neutralized(entity, script_type_id, replacement, 0).unwrap());
     let replacement_identity = store.get(entity, script_type_id).unwrap().attachment_identity();
@@ -323,7 +323,7 @@ fn cloned_destination_replacement_drops_stale_live_dispatch_entry() {
     let mut world = empty_world(script_type_id, mask);
     let source = world.spawn();
     let destination = world.spawn();
-    let store = world.resource_mut::<ManagedScriptStore>();
+    let mut store = world.resource_mut::<ManagedScriptStore>();
     store
         .insert(
             source,

@@ -26,7 +26,7 @@ fn make_app() -> App {
 
 /// Run exactly one FixedUpdate step.
 fn tick(app: &mut App) {
-    let timestep = app.world.resource_mut::<FixedTimestep>();
+    let mut timestep = app.world.resource_mut::<FixedTimestep>();
     timestep.accumulator = FIXED_DT;
     timestep.delta_secs = FIXED_DT;
     app.update();
@@ -65,7 +65,7 @@ fn an_agent_plans_on_the_2d_world_nav_mesh() {
     ];
     let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(strip, 0)]).expect("valid strip");
     acacia_navigation2d::engine::load_nav_mesh(
-        app.world.resource_mut::<NavigationWorld2D>(),
+        &mut app.world.resource_mut::<NavigationWorld2D>(),
         NavAgentTypeId(0),
         nav_mesh,
     );
@@ -98,7 +98,7 @@ fn default_agent_turns_at_120_degrees_per_second() {
     ];
     let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(strip, 0)]).expect("valid strip");
     acacia_navigation2d::engine::load_nav_mesh(
-        app.world.resource_mut::<NavigationWorld2D>(),
+        &mut app.world.resource_mut::<NavigationWorld2D>(),
         NavAgentTypeId(0),
         nav_mesh,
     );

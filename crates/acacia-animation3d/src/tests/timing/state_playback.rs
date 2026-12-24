@@ -55,7 +55,7 @@ fn channel_scene() -> (App, Entity) {
     }
     let skeleton_id = AssetId::new();
     let skeleton = crate::test_assets::load(
-        app.world.resource_mut::<AssetServer>(),
+        &mut app.world.resource_mut::<AssetServer>(),
         skeleton_id,
         &Skeleton::new(
             vec!["root".into()],
@@ -66,12 +66,12 @@ fn channel_scene() -> (App, Entity) {
     );
     let (idle, tagged) = (AssetId::new(), AssetId::new());
     crate::test_assets::load(
-        app.world.resource_mut::<AssetServer>(),
+        &mut app.world.resource_mut::<AssetServer>(),
         idle,
         &clip_with(skeleton_id, Vec::new()),
     );
     crate::test_assets::load(
-        app.world.resource_mut::<AssetServer>(),
+        &mut app.world.resource_mut::<AssetServer>(),
         tagged,
         &clip_with(skeleton_id, vec![tag("range", 0.5, 0.75), tag("point", 0.25, 0.25)]),
     );

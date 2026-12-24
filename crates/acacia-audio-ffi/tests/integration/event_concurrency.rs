@@ -64,7 +64,7 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
     for with_events in [false, true] {
         let (mut world, _receiver) = audio_world();
         world.insert_resource(EngineEventQueue::new());
-        AudioState::of_mut(world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut world.resource_mut::<Audio>())
             .configure_concurrency("對話", ConcurrencySettings::default())
             .unwrap();
         assert!(world.get_resource::<AudioEvents>().is_none());
@@ -92,8 +92,8 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
             );
             scope.with_mut(|world| {
                 let mut state = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());
-                let queue = world.resource_mut::<EngineEventQueue>();
-                assert_eq!(state.flush_concurrency_to_engine_queue(queue), 1);
+                let mut queue = world.resource_mut::<EngineEventQueue>();
+                assert_eq!(state.flush_concurrency_to_engine_queue(&mut queue), 1);
                 world.insert_resource(state.into_audio());
             });
             let batch = drain_one();
@@ -118,8 +118,8 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
             assert_eq!(kept(1234, |out| play(clip, &other, out)).0, StatusCode::InvalidArgument);
             scope.with_mut(|world| {
                 let mut state = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());
-                let queue = world.resource_mut::<EngineEventQueue>();
-                assert_eq!(state.flush_concurrency_to_engine_queue(queue), 1);
+                let mut queue = world.resource_mut::<EngineEventQueue>();
+                assert_eq!(state.flush_concurrency_to_engine_queue(&mut queue), 1);
                 world.insert_resource(state.into_audio());
             });
             let batch = drain_one();

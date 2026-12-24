@@ -194,7 +194,7 @@ fn commit_entity_plan(
         if storage.insert {
             acacia_scripting_core::managed_component::attach(world, entity, script_type_id, storage.enabled);
         }
-        let store = world.resource_mut::<ManagedScriptStore>();
+        let mut store = world.resource_mut::<ManagedScriptStore>();
         if storage.insert {
             let fixed_size = fixed_fields.len();
             let slot = ScriptSlot::new(GCHandle(0), entity_bits(entity), callback_mask);
@@ -219,7 +219,7 @@ fn commit_entity_plan(
         }
     }
     {
-        let store = world.resource_mut::<ManagedScriptStore>();
+        let mut store = world.resource_mut::<ManagedScriptStore>();
         if entity_plan.dynamic_changed {
             if let Some(dynamic) = store.dynamic_fields_mut(entity) {
                 *dynamic = entity_plan.dynamic;

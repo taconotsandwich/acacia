@@ -43,7 +43,7 @@ fn main() {
     let options = AudioInputOptions::default();
     let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let mut input = {
-        let input = app
+        let mut input = app
             .world
             .get_resource_mut::<AudioInput>()
             .expect("the audio plugin registers the input");

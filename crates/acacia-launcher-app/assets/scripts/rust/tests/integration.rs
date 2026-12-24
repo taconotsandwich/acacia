@@ -227,7 +227,7 @@ impl Fixture {
     /// of `element`.
     fn hint(&mut self, element: Entity) -> Option<String> {
         let point = self.center(element);
-        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, point, &[]);
         self.app.update();
@@ -252,7 +252,7 @@ impl Fixture {
     /// Press and release the left button at `point` in the window.
     fn click_at(&mut self, point: [f32; 2]) {
         for buttons in [&["LeftButton"][..], &[][..]] {
-            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();
             frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
             self.app.update();
@@ -264,7 +264,7 @@ impl Fixture {
     fn double_click(&mut self, element: Entity) {
         let point = self.center(element);
         for buttons in [&["LeftButton"][..], &[][..], &["LeftButton"][..], &[][..]] {
-            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();
             frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
             self.app.update();
@@ -276,7 +276,7 @@ impl Fixture {
     fn secondary(&mut self, element: Entity) {
         let point = self.center(element);
         for buttons in [&["RightButton"][..], &[][..]] {
-            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();
             frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
             self.app.update();
@@ -298,7 +298,7 @@ impl Fixture {
     /// Press `key` and let it go with `held` down around it, in one frame, as
     /// the platform reports a chord. Keys are named as the device names them.
     fn press(&mut self, held: &[&str], key: &str) {
-        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         let edges = held
             .iter()
@@ -322,7 +322,7 @@ impl Fixture {
     /// Commit `text` from the platform's input method in one frame, as it
     /// reports typing that has finished composing.
     fn commit_text(&mut self, text: &str) {
-        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -344,7 +344,7 @@ impl Fixture {
     /// projects on disk.
     fn refocus(&mut self) {
         for focused in [false, true] {
-            let frames = self.app.world.resource_mut::<WindowInputFrames>();
+            let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();
             frames.ingest(&WindowEvent {
                 id: PRIMARY_WINDOW_ID,

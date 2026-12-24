@@ -118,7 +118,7 @@ pub(crate) fn queue_reserved_rpc(
             .rpc_budget
             .reserve(status.generation, payload.len())?,
     };
-    let inbox = world.get_resource_mut::<ScriptRpcInbox>().unwrap();
+    let mut inbox = world.get_resource_mut::<ScriptRpcInbox>().unwrap();
     inbox.synchronize(status.generation, &bridge.peers());
     let sequence = inbox.allocate_sequence()?;
     let input_tick = input_tick(world);
@@ -143,7 +143,7 @@ pub(crate) fn queue_reserved_rpc(
     } else {
         None
     };
-    let outbox = world.get_resource_mut::<ScriptRpcOutbox>().unwrap();
+    let mut outbox = world.get_resource_mut::<ScriptRpcOutbox>().unwrap();
     outbox.synchronize(status.generation);
     outbox.calls.push_back(PendingCall {
         _permit: permit,

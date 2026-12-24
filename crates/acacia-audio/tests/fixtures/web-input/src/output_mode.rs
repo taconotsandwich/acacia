@@ -38,7 +38,7 @@ pub fn set_output_mode(mode: u8) -> Result<(), JsValue> {
     let mode = acacia_audio::AudioOutputMode::try_from(mode).map_err(|error| JsValue::from_str(&error.to_string()))?;
     SESSION.with_borrow_mut(|slot| {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
-        acacia_audio::engine::AudioState::of_mut(session.app.world.resource_mut::<acacia_audio::Audio>())
+        acacia_audio::engine::AudioState::of_mut(&mut session.app.world.resource_mut::<acacia_audio::Audio>())
             .set_output_mode(mode)
             .map_err(|error| JsValue::from_str(&error.to_string()))
     })

@@ -85,7 +85,8 @@ impl Game {
     pub(super) fn frame(&mut self) {
         let run = &mut self.run;
         {
-            let state = AudioState::of_mut(run.app.world.resource_mut::<Audio>());
+            let mut audio = run.app.world.resource_mut::<Audio>();
+            let state = AudioState::of_mut(&mut audio);
             state.render(RATE / 10).unwrap();
             state.reconcile_voices();
         }
@@ -115,7 +116,7 @@ impl Game {
             looping: true,
             ..Default::default()
         };
-        AudioState::of_mut(self.run.app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut self.run.app.world.resource_mut::<Audio>())
             .play(&clip, &options)
             .unwrap()
     }

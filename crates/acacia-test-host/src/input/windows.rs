@@ -139,9 +139,9 @@ pub fn report_frame(world: &mut World, primary: &PendingInput) {
     input.primary(primary);
     let backend_events = world
         .get_resource_mut::<WindowEvents>()
-        .map(|events| std::mem::take(&mut events.queue))
+        .map(|mut events| std::mem::take(&mut events.queue))
         .unwrap_or_default();
-    if let Some(frames) = world.get_resource_mut::<WindowInputFrames>() {
+    if let Some(mut frames) = world.get_resource_mut::<WindowInputFrames>() {
         frames.begin_frame();
         for event in backend_events.into_iter().chain(input.events.drain(..)) {
             frames.ingest(&event);

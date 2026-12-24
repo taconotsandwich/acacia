@@ -6,7 +6,7 @@ pub(crate) use acacia_window::PRIMARY_WINDOW_ID;
 use crate::{host_frame, run_until_idle};
 
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
@@ -38,9 +38,9 @@ pub(crate) fn type_field(
         acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
     })
     .unwrap();
-    let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    let mut queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
-    let mut stream = acacia_ui_mount::UIActionSink::new(queue);
+    let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
     assert!(stream.push(
         entity,
         source.clone(),
@@ -60,7 +60,8 @@ pub(crate) mod asset_preview {
     use acacia_editor_ui::dock::EditorDock;
 
     pub(crate) fn show(app: &mut App, old: &str, panel: &str) {
-        let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+        let mut editor_dock = app.world.resource_mut::<EditorDock>();
+        let frame = editor_dock.frames.get_mut(&0).unwrap();
         let leaf = frame.leaves.iter_mut().find(|leaf| leaf.selected_panel == old).unwrap();
         leaf.selected_panel = panel.into();
         run_until_idle(app);
@@ -145,7 +146,7 @@ pub(crate) mod viewport {
     }
 
     fn keys_in(app: &mut App, window: acacia_window::WindowId, edges: &[(&str, bool)]) {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for (key, pressed) in edges {
             frames.ingest(&WindowEvent {

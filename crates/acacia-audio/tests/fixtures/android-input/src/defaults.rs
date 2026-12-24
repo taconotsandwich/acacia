@@ -56,7 +56,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         .map_err(|error| error.to_string())?;
     let frames = super::read_audio(&mut capture)?;
     require_clock_advance(&clock)?;
-    super::focus::check(env, &clock, app.world.resource_mut::<AudioInput>(), &mut capture)?;
+    super::focus::check(env, &clock, &mut app.world.resource_mut::<AudioInput>(), &mut capture)?;
     require_clock_advance(&clock)?;
     drop(capture);
     Ok(format!(

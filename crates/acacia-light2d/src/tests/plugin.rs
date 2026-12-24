@@ -65,11 +65,11 @@ fn light2d_target_reconciles_to_ldr_at_assembly_regardless_of_plugin_order() {
         app.add_resource(AcaciaRenderer::new());
         if light_first {
             app.add_plugin(LightPlugin2D);
-            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
             pipeline.add_feature(tonemap());
             pipeline.add_feature(composite());
         } else {
-            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
             pipeline.add_feature(tonemap());
             pipeline.add_feature(composite());
             app.add_plugin(LightPlugin2D);

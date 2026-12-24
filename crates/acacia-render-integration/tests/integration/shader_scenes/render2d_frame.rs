@@ -126,8 +126,8 @@ pub(super) fn white_atlas(app: &mut App, gpu: &GpuDevice) -> Handle<TextureAtlas
 
 /// A loaded 64x64 atlas of `texel`, an sRGB colour.
 pub(super) fn atlas(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) -> Handle<TextureAtlas> {
-    let textures = app.world.resource_mut::<TextureStore>();
-    let atlas_texture = texture(gpu, textures, TextureFormat::Rgba8UnormSrgb);
+    let mut textures = app.world.resource_mut::<TextureStore>();
+    let atlas_texture = texture(gpu, &mut textures, TextureFormat::Rgba8UnormSrgb);
     gpu.write_texture(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: textures.texture(atlas_texture).unwrap(),
@@ -182,7 +182,7 @@ fn tilemap_draw_matches_drawable_acquired_after_update_and_changed_between_frame
     let mut app = fixture(&gpu);
     let initial = texture(
         &gpu,
-        app.world.resource_mut::<TextureStore>(),
+        &mut app.world.resource_mut::<TextureStore>(),
         TextureFormat::Rgba8UnormSrgb,
     );
     app.world.insert_resource(FrameTarget::imported(
@@ -197,7 +197,7 @@ fn tilemap_draw_matches_drawable_acquired_after_update_and_changed_between_frame
         // Match the native window: simulation runs with no current drawable.
         app.world.remove_resource::<FrameTarget>();
         app.run_frame(FrameExecution::UpdateOnly);
-        let output = texture(&gpu, app.world.resource_mut::<TextureStore>(), format);
+        let output = texture(&gpu, &mut app.world.resource_mut::<TextureStore>(), format);
         app.world.insert_resource(FrameTarget::imported(
             FrameTargetKind::Swapchain,
             output,

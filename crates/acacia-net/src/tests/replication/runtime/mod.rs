@@ -87,7 +87,7 @@ fn bounded_error_snapshot_preserves_utf8_boundaries() {
 fn protocol_reset_releases_every_registered_entity() {
     let mut app = empty_metadata_app(SessionRole::Server);
     let entity = app.world.spawn();
-    let registry = app.world.resource_mut::<NetworkEntityRegistry>();
+    let mut registry = app.world.resource_mut::<NetworkEntityRegistry>();
     registry.reconcile([entity]).unwrap();
     let instance = registry.instance();
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
@@ -497,10 +497,10 @@ fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() 
         if !clock_first {
             install_script_time(&mut app);
         }
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
             .advance_before_schedule(Duration::from_millis(125));
         app.update();
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
             .advance_before_schedule(Duration::from_millis(125));
         app.update();
         assert_eq!(

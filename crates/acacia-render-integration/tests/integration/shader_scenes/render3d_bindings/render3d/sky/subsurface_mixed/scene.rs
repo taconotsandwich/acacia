@@ -138,7 +138,7 @@ fn setup(app: &mut App, row: Row, state: u32) {
     } else {
         spawn(app, back, Vec3::new(0.0, 0.0, 4.5), Vec3::new(3.5, 3.5, 0.2), 0.0);
     }
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     if state == 2 {
         pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));

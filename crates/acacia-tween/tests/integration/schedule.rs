@@ -186,7 +186,7 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     );
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     assert!(!acacia_tween::engine::handle_is_active(&unscaled, &app.world));
-    acacia_app::engine::TimeState::of_mut(app.world.get_resource_mut::<Time>().unwrap())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.get_resource_mut::<Time>().unwrap())
         .advance_seconds_before_schedule(0.125);
     app.update();
     assert_eq!(
@@ -316,9 +316,9 @@ fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
 
     // Pause custom clock without disturbing "real".
     {
-        let t = app.world.get_resource_mut::<Time>().unwrap();
+        let mut t = app.world.get_resource_mut::<Time>().unwrap();
         t.set_clock_paused(cutscene_id, true).unwrap();
-        acacia_app::engine::TimeState::of_mut(t).advance_seconds_before_schedule(0.25);
+        acacia_app::engine::TimeState::of_mut(&mut t).advance_seconds_before_schedule(0.25);
     }
     app.update();
     assert_eq!(

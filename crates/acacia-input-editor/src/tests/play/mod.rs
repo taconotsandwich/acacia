@@ -137,7 +137,7 @@ fn forwarded_gamepad_input_is_dropped() {
 #[test]
 fn debugger_reports_raw_input_and_devices_without_maps() {
     let mut backend = input_backend();
-    InputState::of_mut(backend.play_session_mut().unwrap().world_mut().resource_mut::<Input>())
+    InputState::of_mut(&mut backend.play_session_mut().unwrap().world_mut().resource_mut::<Input>())
         .set_text_input_claimed(true);
     backend.send_input(PlayInput::Keys(vec!["Space".into()])).unwrap();
     backend
@@ -270,7 +270,7 @@ fn one_unknown_key_name_does_not_block_the_others() {
 #[test]
 fn forwarded_composition_reaches_the_games_keyboard() {
     let mut backend = input_backend();
-    InputState::of_mut(backend.play_session_mut().unwrap().world_mut().resource_mut::<Input>())
+    InputState::of_mut(&mut backend.play_session_mut().unwrap().world_mut().resource_mut::<Input>())
         .set_text_input_claimed(true);
     let compose =
         |backend: &mut RuntimePlayBackend, step: PlayComposition| backend.send_input(PlayInput::Composition(step));

@@ -114,11 +114,11 @@ impl AnimationPreview {
         app.add_plugin(AnimationRuntimePlugin);
         install_animation_inspection(&mut app);
 
-        let server = app.world.resource_mut::<AssetServer>();
-        mount(server).map_err(|source| AnimationPreviewError::Mount(Arc::from(source)))?;
-        let graph_handle = load::<AnimationGraph>(server, graph)?;
+        let mut server = app.world.resource_mut::<AssetServer>();
+        mount(&mut server).map_err(|source| AnimationPreviewError::Mount(Arc::from(source)))?;
+        let graph_handle = load::<AnimationGraph>(&server, graph)?;
         let compiled = graph_handle.get().ok_or_else(|| unavailable(graph))?;
-        let skeleton = load::<Skeleton>(server, compiled.skeleton_id)?;
+        let skeleton = load::<Skeleton>(&server, compiled.skeleton_id)?;
         let bones = skeleton
             .get()
             .ok_or_else(|| unavailable(compiled.skeleton_id))?
@@ -167,7 +167,7 @@ impl AnimationPreview {
     /// Run one frame, `delta` seconds after the last.
     pub fn step(&mut self, delta: f32) {
         self.app.world.resource::<AssetServer>().process_dependencies();
-        acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
+        acacia_app::engine::TimeState::of_mut(&mut self.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(delta);
         self.app
             .schedule

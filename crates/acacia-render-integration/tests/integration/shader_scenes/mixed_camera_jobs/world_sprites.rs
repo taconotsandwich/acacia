@@ -19,7 +19,9 @@ const FEATURES: [&str; 4] = [
 /// referenced by its type, with the world sprites turned on when
 /// `world_sprites` is, and apply it.
 fn author(app: &mut App, world_sprites: bool) {
-    acacia_post::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
+    acacia_post::register_authored_feature_constructors(&mut RenderFeatureConstructorRegistry::ensure_in(
+        &mut app.world,
+    ));
     let mut renderer = Table::new();
     renderer.insert("type".into(), Value::String("AcaciaRenderer3DAsset".into()));
     renderer.insert("rendering_path".into(), Value::Integer(RenderingPath::Forward as i64));

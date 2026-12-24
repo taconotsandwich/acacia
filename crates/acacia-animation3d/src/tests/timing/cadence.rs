@@ -25,9 +25,9 @@ fn set_intervals(app: &mut App, frame_intervals: &[u8]) {
 /// Count update frames without running them until `entity`'s next update
 /// frame is due at `interval`.
 fn align(app: &mut App, entity: Entity, interval: u8) {
-    let time = app.world.resource_mut::<Time>();
+    let mut time = app.world.resource_mut::<Time>();
     while !cadence_due(time.frame_count() + 1, entity, interval) {
-        acacia_app::engine::TimeState::of_mut(time).advance_seconds_before_schedule(0.0);
+        acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.0);
     }
 }
 

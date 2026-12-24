@@ -172,8 +172,8 @@ impl Zone for Zone3D {
 pub(crate) fn install(world: &mut World) {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Zone3D>("Zone3D");
-    if let Some(registry) = world.get_resource_mut::<NodeComponentRegistry>() {
-        register(registry);
+    if let Some(mut registry) = world.get_resource_mut::<NodeComponentRegistry>() {
+        register(&mut registry);
     }
 }
 

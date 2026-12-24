@@ -102,7 +102,7 @@ pub(crate) fn attach(world: &mut World) {
     let bridge = world
         .get_resource::<ReplicationBridgeSession>()
         .map(|bridge| bridge.clone());
-    if let Some(net) = world.get_resource_mut::<NetSession>()
+    if let Some(mut net) = world.get_resource_mut::<NetSession>()
         && let Some(bridge) = bridge
         && transport.inbox.is_none()
     {

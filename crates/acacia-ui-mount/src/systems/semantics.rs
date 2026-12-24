@@ -33,7 +33,7 @@ pub fn ui_semantics_system(world: &mut World) {
             })
             .collect::<Vec<_>>()
     };
-    let changed = world.get_resource_mut::<UIDocumentStore>().is_some_and(|store| {
+    let changed = world.get_resource_mut::<UIDocumentStore>().is_some_and(|mut store| {
         if store.settled_marks == marks {
             false
         } else {

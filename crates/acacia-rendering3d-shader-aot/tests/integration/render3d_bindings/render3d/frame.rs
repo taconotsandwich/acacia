@@ -26,7 +26,7 @@ pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = FrameTargetDescriptor::game_view(321, 241)
         .with_debug_readback()
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera3D::default());

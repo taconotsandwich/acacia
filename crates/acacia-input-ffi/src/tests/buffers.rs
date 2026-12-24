@@ -6,7 +6,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 fn world_with_one_intent() -> (World, u64) {
     let (mut world, action_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     let type_id = acacia_input::custom_value_type_id("HandJoint");
-    let input = InputState::of_mut(world.resource_mut::<Input>());
+    let mut input = world.resource_mut::<Input>();
+    let input = InputState::of_mut(&mut input);
     let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
     input.time = 0.1;
     input.primary_mut().intent_log.push(acacia_input::InputIntent {
@@ -219,7 +220,8 @@ fn read_history_zero_byte_custom_payload_writes_minus_one_offset() {
     let (mut world, action_id) = setup_world_with_zero_byte_custom_value_action("Pulse", "Pulse");
     let type_id = acacia_input::custom_value_type_id("Pulse");
     {
-        let input = InputState::of_mut(world.resource_mut::<Input>());
+        let mut input = world.resource_mut::<Input>();
+        let input = InputState::of_mut(&mut input);
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         input.time = 0.2;
         input.primary_mut().intent_log.push(acacia_input::InputIntent {

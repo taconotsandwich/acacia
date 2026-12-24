@@ -127,7 +127,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     assert!(l0_both.contributions.iter().any(|c| c.bus == AudioBusId(10)));
 
     // Clear reverb sends on AudioState while audio voice drains -> slot retires instead of popping!
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .publish_reverb_sends(PreparedAudioReverbZones::default(), 99)
         .unwrap();
     let _ = AudioState::of(&app.world.resource::<Audio>()).render(256).unwrap();

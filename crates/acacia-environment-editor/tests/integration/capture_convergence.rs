@@ -11,7 +11,7 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
         return;
     };
     let mut renderer = ViewportRenderer::new_with_gpu(64, 32, gpu);
-    let pipeline = renderer.app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = renderer.app.world.resource_mut::<AcaciaRenderer>();
     assert!(pipeline.remove_feature("acacia::sky"));
     pipeline.add_feature(Box::new(acacia_material::AcaciaSkyFeature {
         clouds_quality: acacia_material::CloudQuality::High,

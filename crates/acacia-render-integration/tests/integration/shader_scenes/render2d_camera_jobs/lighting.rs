@@ -350,7 +350,11 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             add_render2d_plugins(&mut app);
             acacia_post::install_fullscreen_pipelines(&mut app.world);
             let (mut app, output) = camera_app_from(&gpu, app, format);
-            let ldr = texture(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>(), ldr_format);
+            let ldr = texture(
+                &gpu,
+                &mut app.world.resource_mut::<acacia_gpu::TextureStore>(),
+                ldr_format,
+            );
             let mut chain = AcaciaRenderer::new();
             chain.add_feature(Box::new(super::post_chain::CompositeLdrInput(ldr)));
             chain.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::camera_2d_layer(

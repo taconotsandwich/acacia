@@ -378,7 +378,8 @@ impl OpenSound {
 
     /// Start `at` seconds in, in place of any grain still sounding.
     pub(super) fn play(&mut self, at: f32) -> Result<(), String> {
-        let state = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
+        let mut audio = self.app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         if let Some(voice) = self.voice.take() {
             state.stop(voice, CUT).map_err(|error| error.to_string())?;
         }
@@ -421,7 +422,8 @@ impl OpenSound {
             return false;
         };
         let now = Instant::now();
-        let state = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
+        let mut audio = self.app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         if state.voice_state(voice) == AudioPlaybackState::Inactive {
             return false;
         }

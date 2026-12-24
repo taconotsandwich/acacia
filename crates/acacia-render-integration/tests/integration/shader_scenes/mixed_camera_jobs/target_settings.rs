@@ -301,7 +301,7 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 
     let instance_id = AssetId::new();
     let shader_id = material_shader.shader.id();
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.register_loader(ShaderLoader);
     server.add_catalog(ProjectCatalog(vec![
         entry::<Shader>(shader_id, "assets/shaders/blue.wgsl"),

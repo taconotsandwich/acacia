@@ -102,10 +102,10 @@ fn write_gravity(id: WorldId2D, gravity: Vec2) -> Result<(), StatusCode> {
 }
 
 fn apply_gravity(world: &mut World, id: WorldId2D, gravity: Vec2) {
-    if let Some(settings) = world.get_resource_mut::<PhysicsSettings2D>() {
-        apply_set_settings_gravity_2d(settings, id, gravity);
+    if let Some(mut settings) = world.get_resource_mut::<PhysicsSettings2D>() {
+        apply_set_settings_gravity_2d(&mut settings, id, gravity);
     }
-    if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
-        apply_set_gravity_2d(worlds, id, gravity);
+    if let Some(mut worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
+        apply_set_gravity_2d(&mut worlds, id, gravity);
     }
 }

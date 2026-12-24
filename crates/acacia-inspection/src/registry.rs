@@ -28,7 +28,7 @@ impl Resource for InspectionProviders {}
 /// Call it from a plugin's `build` on every target. A provider whose domain is
 /// registered twice is served by the factory registered last.
 pub fn register_provider(world: &mut World, factory: InspectionProviderFactory) {
-    if let Some(providers) = world.get_resource_mut::<InspectionProviders>() {
+    if let Some(mut providers) = world.get_resource_mut::<InspectionProviders>() {
         providers.factories.push(factory);
         return;
     }

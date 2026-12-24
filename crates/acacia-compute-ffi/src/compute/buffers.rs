@@ -57,7 +57,7 @@ pub extern "C" fn acacia_compute_buffer_create(
         };
 
         match with_world_mut(|world| {
-            let reg = world.resource_mut::<ComputeBufferRegistry>();
+            let mut reg = world.resource_mut::<ComputeBufferRegistry>();
             match reg.create(count as u32, stride as u32, bt) {
                 Some(handle) => {
                     out_handle.write(handle.value());
@@ -94,7 +94,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_set_data(handle: u64, data_ptr: *
         };
 
         match with_world_mut(|world| {
-            let reg = world.resource_mut::<ComputeBufferRegistry>();
+            let mut reg = world.resource_mut::<ComputeBufferRegistry>();
             let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.set_data(h, data) {
                 StatusCode::Ok
@@ -228,7 +228,7 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
             let mut gpu_resources = take_compute_buffer_gpu_resources(world, false);
             let world = &mut *gpu_resources.world;
             let destroyed = {
-                let reg = world.resource_mut::<ComputeBufferRegistry>();
+                let mut reg = world.resource_mut::<ComputeBufferRegistry>();
                 if let Some(buffer_store) = gpu_resources.buffers.as_mut() {
                     reg.destroy_with_gpu_buffer(h, buffer_store)
                 } else {
@@ -277,7 +277,7 @@ pub extern "C" fn acacia_readback_request_buffer(buffer_handle: u64, out_handle:
                 return StatusCode::InternalError;
             };
             let (gpu_buffer, size) = {
-                let buf_reg = world.resource_mut::<ComputeBufferRegistry>();
+                let mut buf_reg = world.resource_mut::<ComputeBufferRegistry>();
                 let Some(size) = buf_reg.get(buf_h).map(|entry| entry.data.len() as u64) else {
                     set_last_error("invalid compute buffer handle");
                     return StatusCode::InvalidArgument;
@@ -386,7 +386,7 @@ pub extern "C" fn acacia_readback_request_texture(
                     return StatusCode::InternalError;
                 }
             };
-            let Some(readback_reg) = world.get_resource_mut::<ReadbackRegistry>() else {
+            let Some(mut readback_reg) = world.get_resource_mut::<ReadbackRegistry>() else {
                 set_last_error("GPU texture readback requires ReadbackRegistry resource");
                 return StatusCode::InternalError;
             };
@@ -417,7 +417,7 @@ pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> 
         match with_world_mut(|world| {
             let gpu_resources = take_compute_buffer_gpu_resources(world, true);
             let world = &mut *gpu_resources.world;
-            let reg = world.resource_mut::<ReadbackRegistry>();
+            let mut reg = world.resource_mut::<ReadbackRegistry>();
             let h: Handle<ReadbackEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.poll(h, gpu_resources.gpu.as_ref()) {
                 Some(status) => {
@@ -484,7 +484,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8,
 pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
-            let reg = world.resource_mut::<ReadbackRegistry>();
+            let mut reg = world.resource_mut::<ReadbackRegistry>();
             let h: Handle<ReadbackEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.release(h) {
                 StatusCode::Ok

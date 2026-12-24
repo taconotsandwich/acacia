@@ -43,7 +43,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
         for shape in [Shape::Rect(Vec2::splat(0.2)), Shape::Disc(0.1)] {
             let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), extra);
             face_view(&mut app, camera, 12.0);
-            let config = app.world.resource_mut::<ShadowConfig>();
+            let mut config = app.world.resource_mut::<ShadowConfig>();
             config.filter = ShadowFilter::Hard;
             config.depth_bias = 0.0001;
             app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;

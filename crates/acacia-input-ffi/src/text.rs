@@ -62,8 +62,8 @@ fn report_text_error(error: TextInputError) -> StatusCode {
 /// add up to now.
 fn with_sessions<T>(f: impl FnOnce(&mut InputState) -> T) -> Result<T, StatusCode> {
     write_world(|world| {
-        let input = world.get_resource_mut::<acacia_input::Input>()?;
-        let result = f(InputState::of_mut(input));
+        let mut input = world.get_resource_mut::<acacia_input::Input>()?;
+        let result = f(InputState::of_mut(&mut input));
         #[cfg(feature = "window")]
         claim_game_text_input(world);
         Some(result)

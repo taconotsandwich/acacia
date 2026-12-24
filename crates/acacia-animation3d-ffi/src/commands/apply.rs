@@ -5,12 +5,12 @@ use super::AnimationCommand;
 pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
     match cmd {
         AnimationCommand::StreamingBudget(value) => {
-            if let Some(budget) = world.get_resource_mut::<acacia_animation3d::ClipStreamingBudget>() {
+            if let Some(mut budget) = world.get_resource_mut::<acacia_animation3d::ClipStreamingBudget>() {
                 *budget = value;
             }
         }
         AnimationCommand::EvaluationCadence(value) => {
-            if let Some(cadence) = world.get_resource_mut::<acacia_animation3d::AnimationEvaluationCadence>() {
+            if let Some(mut cadence) = world.get_resource_mut::<acacia_animation3d::AnimationEvaluationCadence>() {
                 cadence.frame_intervals = value;
             }
         }

@@ -123,7 +123,7 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
-    let target = target.create(gpu, app.world.resource_mut::<TextureStore>());
+    let target = target.create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
     let camera = app.world.spawn();
     app.world.add_component(
@@ -206,7 +206,7 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
         .collect();
     let steps = (PARTICLE_LIFETIME / PARTICLE_STEP) as usize + 15;
     for _ in 0..steps {
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(PARTICLE_STEP);
         app.run_frame(FrameExecution::UpdateOnly);
     }

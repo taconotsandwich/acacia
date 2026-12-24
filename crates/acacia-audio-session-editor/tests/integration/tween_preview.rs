@@ -47,7 +47,8 @@ fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
         assert_eq!(audio.voice_volume(voice), Some(0.5));
         assert_eq!(audio.voice_playback_rate(voice), Some(1.5));
     }
-    let audio = AudioState::of_mut(world.get_resource_mut::<Audio>().unwrap());
+    let mut audio = world.get_resource_mut::<Audio>().unwrap();
+    let audio = AudioState::of_mut(&mut audio);
     assert_eq!(audio.voice_volume(voice), Some(1.));
     assert_eq!(audio.voice_playback_rate(voice), Some(1.));
     let other = audio.play(&source, &AudioPlayOptions::default()).unwrap();

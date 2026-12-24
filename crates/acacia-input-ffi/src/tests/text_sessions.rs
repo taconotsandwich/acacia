@@ -7,7 +7,8 @@ use acacia_input::injection::{InputQueue, PendingInput};
 fn type_text(world: &mut World, queue: &InputQueue, text: &str) -> String {
     let mut pending = PendingInput::default();
     pending.queue_keyboard_text(text);
-    let input = InputState::of_mut(world.resource_mut::<Input>());
+    let mut input = world.resource_mut::<Input>();
+    let input = InputState::of_mut(&mut input);
     pending.apply_to(input, queue);
     input.poll_tick(1.0 / 60.0).unwrap();
     input.raw_state.keyboard.text_this_frame().to_owned()
@@ -18,7 +19,7 @@ fn type_text(world: &mut World, queue: &InputQueue, text: &str) -> String {
 #[test]
 fn injected_text_reaches_the_game_only_while_a_text_session_is_open() {
     let mut world = setup_world_with_input();
-    let queue = InputQueue::install(InputState::of_mut(world.resource_mut::<Input>()));
+    let queue = InputQueue::install(InputState::of_mut(&mut world.resource_mut::<Input>()));
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             assert_eq!(type_text(world, &queue, "a"), "", "no session, no text");
@@ -39,7 +40,7 @@ fn injected_text_reaches_the_game_only_while_a_text_session_is_open() {
 #[test]
 fn text_session_area_validation_and_composition_selection_bounds() {
     let mut world = setup_world_with_input();
-    InputState::of_mut(world.resource_mut::<Input>())
+    InputState::of_mut(&mut world.resource_mut::<Input>())
         .raw_state
         .keyboard
         .push_text_event(acacia_input::raw::TextInputEvent::Preedit {
@@ -120,7 +121,7 @@ fn submit_and_cancel_read_the_keyboards_frame() {
         assert_eq!(acacia_input_text_submitted(), FfiBool::FALSE);
         assert_eq!(acacia_input_text_cancelled(), FfiBool::FALSE);
         scope.with_mut(|world| {
-            InputState::of_mut(world.resource_mut::<Input>())
+            InputState::of_mut(&mut world.resource_mut::<Input>())
                 .raw_state
                 .keyboard
                 .submit()
@@ -128,7 +129,8 @@ fn submit_and_cancel_read_the_keyboards_frame() {
         assert_eq!(acacia_input_text_submitted(), FfiBool::TRUE);
         assert_eq!(acacia_input_text_cancelled(), FfiBool::FALSE);
         scope.with_mut(|world| {
-            let keyboard = &mut InputState::of_mut(world.resource_mut::<Input>()).raw_state.keyboard;
+            let mut input = world.resource_mut::<Input>();
+            let keyboard = &mut InputState::of_mut(&mut input).raw_state.keyboard;
             keyboard.begin_frame();
             keyboard.cancel();
         });

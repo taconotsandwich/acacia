@@ -129,7 +129,7 @@ impl Bench {
     /// Monitor at `volume` on `bus` while the microphone speaks, and read what
     /// comes out of each bus.
     fn hear(&mut self, volume: f32, bus: AudioBusId, other: AudioBusId) -> (f32, f32) {
-        let mixer = self.rig.app().world.resource_mut::<AudioMixer>();
+        let mut mixer = self.rig.app().world.resource_mut::<AudioMixer>();
         let options = AudioPcmOptions {
             capacity_frames: 96_000,
         };

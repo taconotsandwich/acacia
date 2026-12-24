@@ -26,7 +26,7 @@ fn listed() -> (Fixture, [String; 3]) {
     let mut fixture = Fixture::new();
     let keys = ["alpha", "beta", "gamma"].map(|name| create(&mut fixture, name).to_string_lossy().into_owned());
     {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         state.controller.sort_projects(ProjectSort::Name);
         state.revision += 1;
     }
@@ -247,7 +247,7 @@ fn escape_clears_the_project_filter() {
 fn delete_and_accelerator_backspace_request_legal_removals() {
     let (mut fixture, keys) = listed();
     let take_request = |fixture: &mut Fixture| {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         let request = state.delete_request.take();
         state.delete_open = false;
         request
@@ -285,7 +285,7 @@ fn delete_and_accelerator_backspace_request_legal_removals() {
     // An external present project offers both Remove from List and Move to Trash.
     let outside = fixture.directory.path().join("outside");
     {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         let root = state.controller.project_root().to_owned();
         state.controller.change_project_root(outside).unwrap();
         let external = state.controller.create("external").unwrap().path;

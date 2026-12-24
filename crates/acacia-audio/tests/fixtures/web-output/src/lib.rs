@@ -35,7 +35,7 @@ pub fn boot() -> Result<(), JsValue> {
             .map(|frame| (std::f32::consts::TAU * 440.0 * frame as f32 / 44_100.0).sin() * 0.05)
             .collect();
         let clip = AudioClip::buffered(data, 44_100, 1, 44_100, 1.0);
-        let voice = AudioState::of_mut(app
+        let voice = AudioState::of_mut(&mut app
             .world.resource_mut::<Audio>())
             .play(
                 &clip,

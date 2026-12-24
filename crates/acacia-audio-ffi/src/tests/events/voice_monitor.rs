@@ -25,7 +25,7 @@ fn managed_position_survives_completion_until_game_side_reconciliation() {
         assert_eq!(acacia_audio_voice_get_state(voice.0), 0);
         assert_eq!(acacia_audio_voice_get_position(voice.0), 2.0 / 48_000.0);
 
-        scope.with_mut(|world| AudioState::of_mut(world.resource_mut::<Audio>()).reconcile_voices());
+        scope.with_mut(|world| AudioState::of_mut(&mut world.resource_mut::<Audio>()).reconcile_voices());
         assert!(acacia_audio_voice_get_position(voice.0).is_nan());
     })
     .expect("no world is bound");

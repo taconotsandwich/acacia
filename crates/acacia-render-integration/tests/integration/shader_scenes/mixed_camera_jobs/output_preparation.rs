@@ -39,7 +39,7 @@ fn an_all_view_sprite_layer_still_prepares_sprites_in_a_camera3d_output() {
         return;
     };
     let (mut app, target, _, _) = world_space_app(&gpu, 1, unlit_blue(), NO_EXTRA);
-    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+    let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.set_feature_enabled(acacia_render2d::WORLD_SPRITES_FEATURE_ID, false);
     pipeline.remove_feature(acacia_render2d::SPRITES_FEATURE_ID);
     pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));

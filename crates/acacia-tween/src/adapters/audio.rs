@@ -75,8 +75,8 @@ impl AudioTarget {
         // Explicit endpoints are validated by accepts; finite easing overshoot
         // is constrained here, at the property boundary.
         let value = value.max(if self.pitch { f32::MIN_POSITIVE } else { 0. });
-        let audio = world.get_resource_mut::<Audio>().ok_or(TweenOutcome::TargetDestroyed)?;
-        let state = AudioState::of_mut(audio);
+        let mut audio = world.get_resource_mut::<Audio>().ok_or(TweenOutcome::TargetDestroyed)?;
+        let state = AudioState::of_mut(&mut audio);
         self.validate(state)?;
         let previous = if self.pitch {
             state.voice_playback_rate(self.voice)

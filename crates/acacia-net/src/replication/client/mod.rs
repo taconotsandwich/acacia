@@ -239,12 +239,12 @@ impl ClientReplication {
                 self.publish_commit(peer, committed);
                 self.last_applied.remove(&peer);
                 self.last_time.remove(&peer);
-                if let Some(interpolation) =
+                if let Some(mut interpolation) =
                     world.get_resource_mut::<super::script_interpolation::ScriptInterpolation>()
                 {
                     interpolation.clear_peer(peer);
                 }
-                if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
+                if let Some(mut progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
                     progress.clear_peer(peer);
                 }
                 self.known_peers.remove(&peer);
@@ -322,12 +322,12 @@ impl ClientReplication {
                 let storage_token = storage_publication.begin(world)?;
                 self.last_applied.clear();
                 self.last_time.clear();
-                if let Some(interpolation) =
+                if let Some(mut interpolation) =
                     world.get_resource_mut::<super::script_interpolation::ScriptInterpolation>()
                 {
                     interpolation.clear();
                 }
-                if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
+                if let Some(mut progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
                     progress.clear();
                 }
                 self.known_peers.clear();

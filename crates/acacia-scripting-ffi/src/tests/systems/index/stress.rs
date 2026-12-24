@@ -13,7 +13,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
 
     let script_type = ScriptTypeId::from_raw_unchecked(15);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
-    register(world.resource_mut::<ScriptTypeMap>(), script_type, mask);
+    register(&mut world.resource_mut::<ScriptTypeMap>(), script_type, mask);
 
     let mut entities = Vec::with_capacity(SCRIPT_COUNT);
     for index in 0..SCRIPT_COUNT {

@@ -66,7 +66,7 @@ pub(super) fn mount_controls(
 /// Route one frame in which the window's pointer is at `position` holding
 /// exactly `buttons`.
 pub(super) fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
     route_frame(world);

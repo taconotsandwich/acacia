@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
                 set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
-            let Some(overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
+            let Some(mut overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
                 set_last_error("AuthoredMaterialOverrideStore resource not found");
                 return StatusCode::InternalError;
             };
@@ -174,7 +174,7 @@ pub extern "C" fn acacia_project_material_set_texture(
                 set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
-            let Some(overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
+            let Some(mut overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
                 set_last_error("AuthoredMaterialOverrideStore resource not found");
                 return StatusCode::InternalError;
             };
@@ -262,7 +262,7 @@ pub extern "C" fn acacia_project_material_clear_overrides(
     acacia_ffi_abi::guard(|| {
         let material = material_id_from_halves(id_lo, id_hi);
         write_world(|world| {
-            let Some(overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
+            let Some(mut overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
                 set_last_error("AuthoredMaterialOverrideStore resource not found");
                 return StatusCode::InternalError;
             };

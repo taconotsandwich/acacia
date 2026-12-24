@@ -156,7 +156,7 @@ fn query_2d_trigger_mode_only_hits_trigger_and_skips_solid() {
     let solid = Entity::new(10, 1);
     let trigger = Entity::new(11, 1);
     {
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
         let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         let solid_circle = circle(1.0);
@@ -213,7 +213,7 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
     let mut world = setup_world();
     let wall = Entity::new(20, 1);
     {
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
         let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         pw.sync_entity(
@@ -392,7 +392,7 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
     let mut world = setup_world();
     let wall = Entity::new(30, 1);
     {
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
         let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         pw.sync_entity(
@@ -467,7 +467,7 @@ fn query_2d_overlap_box_orders_half_extents_before_angle() {
     let mut world = setup_world();
     let target = Entity::new(31, 1);
     {
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let mut worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
         let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         pw.sync_entity(target, &static_rb, Vec2::new(1.5, 0.0), 0.0, Some(&circle(0.25)));

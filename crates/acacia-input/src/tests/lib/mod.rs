@@ -97,7 +97,8 @@ fn prepared_apply_preserves_asset_maps_and_their_bindings() {
     settings.clone().prepare_apply(&world).unwrap()(&mut world);
     let asset = crate::config::InputConfig::from_asset_toml(ASSET).unwrap();
     {
-        let input = plugin::InputState::of_mut(world.resource_mut::<plugin::Input>());
+        let mut input = world.resource_mut::<plugin::Input>();
+        let input = plugin::InputState::of_mut(&mut input);
         let prepared = input.prepare_asset_maps("movement", &asset).unwrap();
         input.apply_prepared_asset_maps(prepared);
     }

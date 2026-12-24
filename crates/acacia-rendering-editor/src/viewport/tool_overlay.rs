@@ -166,7 +166,7 @@ impl ViewportRenderer {
         if tool_shapes.is_empty() {
             return;
         }
-        let Some(gizmos) = app.world.get_resource_mut::<Gizmos3D>() else {
+        let Some(mut gizmos) = app.world.get_resource_mut::<Gizmos3D>() else {
             return;
         };
         let mut scoped = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);

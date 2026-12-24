@@ -8,12 +8,12 @@ pub fn install(world: &mut acacia_ecs::World, width: u32, height: u32) -> Result
             .get_resource::<GpuDevice>()
             .ok_or_else(|| failure("no GPU adapter is available for the test"))?
             .clone();
-        let textures = world
+        let mut textures = world
             .get_resource_mut::<TextureStore>()
             .ok_or_else(|| failure("render texture store is missing"))?;
         FrameTargetDescriptor::game_view(width, height)
             .with_debug_readback()
-            .create(&gpu, textures)
+            .create(&gpu, &mut textures)
     };
     world.insert_resource(target);
     Ok(())

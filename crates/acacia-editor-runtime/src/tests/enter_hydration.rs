@@ -34,7 +34,7 @@ fn play_app_frames_complete_assets_with_loaded_dependencies() {
             labels: Vec::new(),
         });
         let (parent_handle, child_handle) = {
-            let server = app.world.resource_mut::<AssetServer>();
+            let mut server = app.world.resource_mut::<AssetServer>();
             // Register explicitly so this checks frame processing even when
             // the app has only a bare server with no loader plugin installed.
             server.register_loader(BytesLoader);

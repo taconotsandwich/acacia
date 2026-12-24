@@ -408,7 +408,7 @@ fn despawned_items_are_isolated_from_resize_popups_tooltips_focus_fonts_and_styl
     take();
     let (_, warnings) = capture_css_warnings(|| {
         {
-            let win = world.resource_mut::<acacia_window::WindowState>();
+            let mut win = world.resource_mut::<acacia_window::WindowState>();
             win.width = 640;
             win.height = 480;
         }

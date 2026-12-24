@@ -16,7 +16,7 @@ fn canvas(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
 }
 
 fn drive(app: &mut App, position: [f32; 2], buttons: &[&str]) {
-    let frames = app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
     app.update();
@@ -244,7 +244,7 @@ fn graph_wheel_zoom_keeps_the_surface_point_under_the_pointer() {
     let local = [90.0, 72.0];
     drive(&mut app, [bounds[0] + local[0], bounds[1] + local[1]], &[]);
     let wheel = |app: &mut App, lines: f32| {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,

@@ -108,7 +108,7 @@ pub(crate) fn skinned_frame(
 ) -> Option<GpuBufferId> {
     let mut uploads = FrameUploadBatch::new();
     let output = {
-        let store = world.resource_mut::<SkinnedMeshGpuStore>();
+        let mut store = world.resource_mut::<SkinnedMeshGpuStore>();
         store.begin_frame();
         store.prepare(
             entity,

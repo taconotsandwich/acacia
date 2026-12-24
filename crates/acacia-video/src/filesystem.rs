@@ -232,7 +232,7 @@ impl SettingsProvider for VideoFilesystemSettings {
             // builder's business rather than this policy's. Nothing is lost by
             // never removing: the default approves nothing, so the only root an
             // assignment could take away is one a host asked for on purpose.
-            if let Some(state) = world.get_resource_mut::<VideoState>() {
+            if let Some(mut state) = world.get_resource_mut::<VideoState>() {
                 for root in &self.roots {
                     state.allow_filesystem_root(root);
                 }

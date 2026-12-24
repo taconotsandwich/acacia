@@ -72,7 +72,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
     let tone = AudioClip::generated(AudioWaveform::Sine, 220.0, 2.0, RATE);
     let voices: Vec<_> = (0..4)
         .map(|index| {
-            AudioState::of_mut(app.world.resource_mut::<Audio>())
+            AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
                 .play(
                     &tone,
                     &AudioPlayOptions {
@@ -243,7 +243,8 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
     }
     let stream_underruns;
     {
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         for voice in voices {
             state.stop(voice, AudioFade::NONE).unwrap();
         }

@@ -336,7 +336,7 @@ impl KeptScripts {
             self.current.entities.remove(id);
             self.current.unsent_owners.remove(id);
         }
-        let ids = world
+        let mut ids = world
             .get_resource_mut::<NetworkEntityRegistry>()
             .expect("the registry was read above");
         if first {

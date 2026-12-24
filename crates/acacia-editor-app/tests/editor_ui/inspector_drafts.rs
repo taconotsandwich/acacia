@@ -201,7 +201,7 @@ fn key_in_the_focusing_frame_types_and_fires_no_shortcut() {
     };
     let name = shown(&app);
     let point = menus::point(&app, entity, "inspector-name", None);
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["LeftButton"]);
     for pressed in [true, false] {
@@ -243,7 +243,7 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
     let before = fields::element(&app, entity, row("before"), "field-value");
     let point = hierarchy::center(&app, entity, before);
     click_at(&mut app, point);
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,

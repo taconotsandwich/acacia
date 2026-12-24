@@ -57,7 +57,7 @@ fn scaled_panned_clicks_reach_the_same_game_pixel_at_each_display_scale() {
 }
 
 fn middle(play: &mut Play, point: [f32; 2], held: bool) {
-    let frames = play.app.world.resource_mut::<WindowInputFrames>();
+    let mut frames = play.app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, if held { &["MiddleButton"] } else { &[] });
     run_until_idle(&mut play.app);

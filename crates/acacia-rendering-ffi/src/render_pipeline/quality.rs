@@ -20,7 +20,7 @@ pub extern "C" fn acacia_render_pipeline_set_quality_level(level: i32) -> Status
             },
         };
         let set = write_world_status(|world| {
-            let Some(renderers) = world.get_resource_mut::<CameraRenderers>() else {
+            let Some(mut renderers) = world.get_resource_mut::<CameraRenderers>() else {
                 set_last_error("the camera renderers are not assembled, so they have no quality levels");
                 return Err(StatusCode::NotReady);
             };

@@ -111,7 +111,7 @@ fn resized_backdrop_capture_uses_its_source_attachment_extent() {
         },
     );
     let (mut world, feature) = configured_world(&gpu, list, FORMAT, CanvasMode::Overlay, |world| {
-        let entries = world.resource_mut::<UIOverlayDrawList>();
+        let mut entries = world.resource_mut::<UIOverlayDrawList>();
         entries.entries[0].screen_rect = Some([8, 4, 48, 48]);
         let mut next = entries.entries[0].clone();
         next.entity = acacia_core::Entity::new(1, 1);

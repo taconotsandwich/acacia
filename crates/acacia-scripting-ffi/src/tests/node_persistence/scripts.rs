@@ -424,7 +424,7 @@ fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
         false,
     )
     .unwrap();
-    let store = world.resource_mut::<ManagedScriptStore>();
+    let mut store = world.resource_mut::<ManagedScriptStore>();
     store.neutralize(entity, ScriptTypeId::from_raw_unchecked(type_id));
 
     let tree = save_node(&world, &registry, Uuid::new_v4(), "Clone", &[entity]).unwrap();

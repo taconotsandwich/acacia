@@ -94,7 +94,8 @@ fn rendered(text: &str) -> f32 {
     let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     let samples: Arc<[f32]> = vec![0.5; FRAMES].into();
     let clip = AudioClip::buffered(samples, 1_000, 1, FRAMES as u64, FRAMES as f64 / 1_000.0);
-    let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+    let mut audio = app.world.resource_mut::<Audio>();
+    let state = AudioState::of_mut(&mut audio);
     state
         .play(
             &clip,

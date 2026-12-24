@@ -52,7 +52,7 @@ fn record_ui_inspection_system(world: &mut World) {
             }
         }
     }
-    if let Some(recorder) = world.get_resource_mut::<UIInspectionRecorder>() {
+    if let Some(mut recorder) = world.get_resource_mut::<UIInspectionRecorder>() {
         recorder.frame = recorder.frame.saturating_add(1);
         recorder.pressed_by_canvas = pressed;
     }

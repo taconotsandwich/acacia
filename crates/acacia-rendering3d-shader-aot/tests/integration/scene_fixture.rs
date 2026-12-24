@@ -103,7 +103,7 @@ pub(crate) fn composed_mixed_app(
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
     let camera = app.world.spawn();
     app.world.add_component(
@@ -155,8 +155,9 @@ pub(crate) fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
 
 #[cfg(feature = "acacia-lighting2d")]
 pub(crate) fn atlas(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) -> Handle<TextureAtlas> {
-    let textures = app.world.resource_mut::<TextureStore>();
-    let atlas_texture = acacia_shader_test_support::texture(gpu, textures, acacia_rhi::TextureFormat::Rgba8UnormSrgb);
+    let mut textures = app.world.resource_mut::<TextureStore>();
+    let atlas_texture =
+        acacia_shader_test_support::texture(gpu, &mut textures, acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     gpu.write_texture(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: textures.texture(atlas_texture).unwrap(),

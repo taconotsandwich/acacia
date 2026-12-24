@@ -74,7 +74,8 @@ impl Scene {
         view.set_exposure(exposure);
         view.set_clear_color([0.0, 0.0, 0.0, 1.0]);
         app.world.resource_mut::<RenderTargetSettings>().render_scale = 1.0;
-        let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
+        let target =
+            FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
         app.add_resource(ScreenSize::new(SIZE, SIZE));
         let light = app.world.spawn();
@@ -94,7 +95,7 @@ impl Scene {
                 .with_local_position(Vec3::new(0.0, 0.0, 50.0 * scale))
                 .to_world(),
         );
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(acacia_render::RenderingPath::Deferred));
         pipeline.add_feature(Box::new(acacia_material::AcaciaSubsurfaceFeature::new()));
         let capture = probe.install(&mut app, gpu, SIZE);

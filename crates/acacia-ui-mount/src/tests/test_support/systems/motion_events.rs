@@ -30,6 +30,7 @@ pub fn moving(_outer: &str, _inner: &str) -> (World, Entity, [Entity; 3]) {
 pub fn state(world: &mut World, entity: Entity) -> &mut MountedUIInstance {
     world
         .resource_mut::<UIDocumentStore>()
+        .into_inner()
         .get_mut(entity)
         .expect("the canvas is mounted")
 }

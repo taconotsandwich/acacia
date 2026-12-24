@@ -193,7 +193,7 @@ fn prepare_app(app: &mut App) -> Result<(HeadlessLoopTiming, AppExit), HeadlessL
         app.world.insert_resource(FixedTimestep::default());
     }
 
-    let fixed = app.world.resource_mut::<FixedTimestep>();
+    let mut fixed = app.world.resource_mut::<FixedTimestep>();
     if !fixed.fixed_delta_secs.is_finite() || fixed.fixed_delta_secs <= 0.0 {
         return Err(HeadlessLoopError::InvalidFixedTimestep {
             fixed_delta_secs: fixed.fixed_delta_secs,
@@ -239,8 +239,8 @@ fn ensure_exit_resource(app: &mut App) -> AppExit {
 }
 
 fn advance_tick(app: &mut App, timing: HeadlessLoopTiming) -> Result<(), HeadlessLoopError> {
-    if let Some(time) = app.world.get_resource_mut::<Time>() {
-        acacia_app::engine::TimeState::of_mut(time).advance_seconds_before_schedule(timing.fixed_delta_secs);
+    if let Some(mut time) = app.world.get_resource_mut::<Time>() {
+        acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(timing.fixed_delta_secs);
     }
     app.world.resource_mut::<FixedTimestep>().delta_secs = timing.fixed_delta_secs;
     app.update_guarded().map_err(HeadlessLoopError::Tick)?;

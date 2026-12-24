@@ -42,7 +42,7 @@ fn node_plugin_full_round_trip() {
     app.world.register_component::<Children>("Children");
 
     {
-        let registry = app.world.resource_mut::<NodeComponentRegistry>();
+        let mut registry = app.world.resource_mut::<NodeComponentRegistry>();
         registry.register_with_fields::<CustomComponent>(
             "CustomComponent",
             vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
@@ -77,7 +77,7 @@ fn node_plugin_full_round_trip() {
     app2.world.register_component::<Parent>("Parent");
     app2.world.register_component::<Children>("Children");
     {
-        let registry = app2.world.resource_mut::<NodeComponentRegistry>();
+        let mut registry = app2.world.resource_mut::<NodeComponentRegistry>();
         registry.register_with_fields::<CustomComponent>(
             "CustomComponent",
             vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],

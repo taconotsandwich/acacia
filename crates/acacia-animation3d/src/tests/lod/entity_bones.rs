@@ -15,7 +15,7 @@ fn socket_and_ragdoll_bones_are_kept_for_their_entity_only() {
     let skeleton = skeleton();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));
-    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &clip(id, 0.0));
+    let clip = crate::test_assets::load(&mut scene.server(), AssetId::new(), &clip(id, 0.0));
     let graph = loaded_graph(graph(id, clip.id()));
     // Level 1 requires only the head.
     let [socketed, ragdoll, plain, other, outside] = [(); 5].map(|()| scene.spawn(&graph, id, 1));
@@ -54,7 +54,7 @@ fn full_detail_shares_one_binding_whatever_the_entity_bones() {
     let skeleton = skeleton();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));
-    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &clip(id, 0.0));
+    let clip = crate::test_assets::load(&mut scene.server(), AssetId::new(), &clip(id, 0.0));
     let graph = loaded_graph(graph(id, clip.id()));
     let [socketed, plain] = [(); 2].map(|()| scene.spawn(&graph, id, 0));
     let world = &mut scene.app.world;

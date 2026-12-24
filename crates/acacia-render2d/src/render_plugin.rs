@@ -32,8 +32,8 @@ pub struct RenderPlugin2D;
 impl Plugin for RenderPlugin2D {
     fn build(&self, app: &mut App) {
         let light2d_active = light2d_active(&app.world);
-        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
-            insert_sprites_features(pipeline, light2d_active);
+        if let Some(mut pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
+            insert_sprites_features(&mut pipeline, light2d_active);
         } else {
             tracing::warn!("RenderPlugin2D: AcaciaRenderer resource missing; sprites feature not registered");
         }
@@ -44,7 +44,7 @@ impl Plugin for RenderPlugin2D {
         // Register the authored sprite features this package owns. RenderPlugin2D is
         // only added when the composition includes acacia-rendering2d, so the
         // registry mirrors the compiled package composition by construction.
-        register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
+        register_authored_feature_constructors(&mut RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
     }
 }
 
@@ -76,7 +76,7 @@ impl Plugin for InterleavedCamera2DPlugin {
         if app.world.get_resource::<CameraRenderers>().is_none() {
             app.add_resource(CameraRenderers::default());
         }
-        let renderers = app.world.resource_mut::<CameraRenderers>();
+        let mut renderers = app.world.resource_mut::<CameraRenderers>();
         renderers.insert_kind(CameraSourceKind::Camera2D, chain);
         renderers.register_baseline_hook(reconcile_sprites_features);
         register_camera2d_jobs(&mut app.world);

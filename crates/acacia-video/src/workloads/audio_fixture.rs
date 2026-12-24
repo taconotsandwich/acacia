@@ -125,6 +125,7 @@ pub(crate) fn wait_for_voice(app: &mut acacia_app::App) {
 pub(crate) fn settings(app: &mut acacia_app::App, entity: acacia_core::Entity) -> crate::control::VideoSurface<'_> {
     app.world
         .resource_mut::<VideoState>()
+        .into_inner()
         .surface(crate::VideoSurfaceId::authored(entity, "clip").token())
         .expect("surface")
 }

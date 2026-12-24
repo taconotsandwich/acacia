@@ -50,7 +50,7 @@ pub fn install(app: &mut App) {
 
 fn sync(world: &mut World) {
     let handle = world.resource::<SessionHandle>().clone();
-    let mut state = std::mem::take(world.resource_mut::<DockWindows>());
+    let mut state = std::mem::take(&mut *world.resource_mut::<DockWindows>());
     if let Some(mut pending) = state.pending.take() {
         let result = pending
             .reply
@@ -235,7 +235,7 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
     }
     // The editor script draws these on the next frame; a layout that changed
     // here, after it ran, asks for that frame.
-    let dock = world.resource_mut::<EditorDock>();
+    let mut dock = world.resource_mut::<EditorDock>();
     dock.main_tree = Some(tree);
     if dock.frames != frames {
         dock.frames = frames;
@@ -257,7 +257,7 @@ const FLOATING_OFFSET: f64 = 72.0;
 /// main window, the one the panel opens beside, and no smaller than its
 /// minimum at whatever scale the panel's own window has.
 fn open_floating_window(world: &mut World, title: &str) -> WindowId {
-    let windows = world.resource_mut::<Windows>();
+    let mut windows = world.resource_mut::<Windows>();
     let scale = windows.primary().map_or(1.0, |main| main.scale_factor);
     let [width, height] = crate::window_sizes::physical(FLOATING_SIZE, scale);
     let descriptor = WindowDescriptor {

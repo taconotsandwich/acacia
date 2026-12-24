@@ -78,7 +78,7 @@ pub extern "C" fn acacia_input_provider_create(resolution: u8, panel: Option<Pan
 pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_world(|world| {
-            let Some(providers) = world.get_resource_mut::<Providers>() else {
+            let Some(mut providers) = world.get_resource_mut::<Providers>() else {
                 return StatusCode::InvalidHandle;
             };
             let Some(session) = providers.contexts.remove(&context) else {
@@ -92,7 +92,8 @@ pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
                 state.maps.clear();
                 state.reported.clear();
             }
-            let input = acacia_input::engine::InputState::of_mut(world.resource_mut::<acacia_input::Input>());
+            let mut input = world.resource_mut::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of_mut(&mut input);
             for device in session.devices.keys() {
                 input.providers.remove(InputDeviceId(*device));
             }
@@ -134,7 +135,8 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
                 return StatusCode::InvalidHandle;
             }
             let session = world.resource::<Providers>().contexts[&context].state.clone();
-            let input = acacia_input::engine::InputState::of_mut(world.resource_mut::<acacia_input::Input>());
+            let mut input = world.resource_mut::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of_mut(&mut input);
             let Some(layout) = name(input, layout_id).and_then(|name| input.layouts().get(name)) else {
                 return StatusCode::InvalidArgument;
             };
@@ -197,7 +199,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
 pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_world(|world| {
-            let Some(providers) = world.get_resource_mut::<Providers>() else {
+            let Some(mut providers) = world.get_resource_mut::<Providers>() else {
                 return StatusCode::InvalidHandle;
             };
             if providers
@@ -209,7 +211,7 @@ pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32)
                 return StatusCode::InvalidHandle;
             }
 
-            InputState::of_mut(world.resource_mut::<acacia_input::Input>())
+            InputState::of_mut(&mut world.resource_mut::<acacia_input::Input>())
                 .providers
                 .remove(InputDeviceId(device));
             StatusCode::Ok

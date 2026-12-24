@@ -53,7 +53,7 @@ fn line_at(output: &[f32]) -> &'static str {
 /// Start the event with these labels, and hear what it plays. A start the engine
 /// refused says why.
 fn say(stage: &mut Stage, root: AudioEventId, speaker: &str, mood: &str) -> Result<(String, Vec<f32>), String> {
-    let events = stage.events();
+    let mut events = stage.events();
     events
         .set_parameter_label(root, "speaker", speaker)
         .map_err(|error| error.to_string())?;

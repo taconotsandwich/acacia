@@ -32,7 +32,7 @@ fn a_standalone_text_scene_settles_its_font_registry_before_activation() {
         font,
         include_bytes!("../../../../acacia-text/fonts/JetBrainsMono-Regular.ttf").to_vec(),
     );
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.add_catalog(catalog);
     server.add_provider(provider);
     let scene = acacia_node::parse_node_file(&format!(

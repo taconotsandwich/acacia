@@ -269,7 +269,7 @@ impl Fixture {
             },
         );
         drop(textures);
-        let textures = self.app.world.resource_mut::<TextureStore>();
+        let mut textures = self.app.world.resource_mut::<TextureStore>();
         for (_, handle) in kept {
             textures.release(handle).unwrap();
         }

@@ -177,11 +177,12 @@ impl LitScene {
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<MeshFilter>("MeshFilter");
         app.world.register_component::<MeshRenderer>("MeshRenderer");
-        let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
+        let target =
+            FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, &mut app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
         let probe = Probe::new(gpu, shaders);
         app.add_resource(probe.clone());
-        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+        let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(config.path));
         pipeline.add_feature(Box::new(PixelProbe::RESOLVED));
         if config.clustered {

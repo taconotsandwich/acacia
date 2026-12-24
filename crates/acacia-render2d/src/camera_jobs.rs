@@ -181,7 +181,7 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
     let live_sprites = world
         .get_resource::<SpriteGpuTable>()
         .map_or(0, |table| table.live_count_for_mask(culling_mask));
-    if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
+    if let Some(mut frame) = world.get_resource_mut::<SpritePreparedFrame>() {
         frame.frame_sprites += live_sprites;
     }
 }

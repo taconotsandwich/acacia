@@ -214,7 +214,7 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
 
     // The select shows the controller's choice, not only the last click.
     {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         state
             .controller
             .change_graphics_backend(GraphicsBackendPreference::Native)
@@ -317,7 +317,7 @@ fn native_edit_menu_routes_commands_to_focused_launcher_field() {
 
     fixture.app.world.resource_mut::<WindowCommands>().queue.clear();
     {
-        let menus = fixture.app.world.resource_mut::<WindowMenus>();
+        let mut menus = fixture.app.world.resource_mut::<WindowMenus>();
         assert!(menus.activate(PRIMARY_WINDOW_ID, "select-all", true));
         assert!(menus.activate(PRIMARY_WINDOW_ID, "copy", true));
     }

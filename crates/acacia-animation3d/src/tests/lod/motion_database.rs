@@ -45,11 +45,11 @@ fn motion_query_reads_database_pose_bones_the_level_omits() {
     let skeleton = body();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));
-    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
+    let clip = crate::test_assets::load(&mut scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
     let database_id = AssetId::new();
     // Neither level 1 nor the first six bones hold the matched bones.
     crate::test_assets::load(
-        scene.server(),
+        &mut scene.server(),
         database_id,
         &database(id, &skeleton, clip.id(), vec![8, 7]),
     );

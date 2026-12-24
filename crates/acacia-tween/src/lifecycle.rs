@@ -27,7 +27,7 @@ pub struct TweenTerminated {
 impl Event for TweenTerminated {}
 
 pub(crate) fn reset(world: &mut World) {
-    if let Some(queue) = world.get_resource_mut::<EngineEventQueue>() {
+    if let Some(mut queue) = world.get_resource_mut::<EngineEventQueue>() {
         queue.map_open_domain(EventBlock::TWEEN_MASK, |record| {
             if record.event_id == EventId::TWEEN_OUTPUT.0 && record.u64_aux == 0 {
                 return;

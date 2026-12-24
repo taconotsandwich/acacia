@@ -82,19 +82,19 @@ impl UIMotionHost for TweenUIMotionHost {
     }
 
     fn sync_canvas_clock(&self, world: &mut World, canvas: Entity, clock: ClockId) {
-        if let Some(runtime) = world.get_resource_mut::<Tween>() {
+        if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.sync_canvas_clock(canvas, TweenClock::Clock(clock));
         }
     }
 
     fn clear_canvas(&self, world: &mut World, canvas: Entity) {
-        if let Some(runtime) = world.get_resource_mut::<Tween>() {
+        if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.clear_canvas(canvas);
         }
     }
 
     fn prune_element(&self, world: &mut World, canvas: Entity, element: Entity) {
-        if let Some(runtime) = world.get_resource_mut::<Tween>() {
+        if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.prune_element(canvas, element);
         }
     }

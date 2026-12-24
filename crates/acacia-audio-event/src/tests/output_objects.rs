@@ -470,7 +470,7 @@ fn app() -> App {
 fn place(app: &mut App, tone: f32, priority: u8) -> AudioVoiceId {
     let clip = voice(tone, priority, Vec3::ZERO).clip;
     let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {

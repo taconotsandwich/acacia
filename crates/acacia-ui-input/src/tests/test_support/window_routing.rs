@@ -20,7 +20,7 @@ pub fn type_text(world: &mut World, window: acacia_window::WindowId, text: &str)
 
 /// Report exactly these held keys to one window, preserving the current frame.
 pub fn window_keys(world: &mut World, window: acacia_window::WindowId, keys: &[&str]) {
-    let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
+    let Some(mut frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
         return;
     };
     let desired: Vec<String> = keys.iter().map(|key| format!("Keyboard/{key}")).collect();
@@ -57,7 +57,7 @@ pub(crate) fn pointer_on(
     position: [f32; 2],
     buttons: &[&str],
 ) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(window, position, buttons);
     step_ui_input(world);

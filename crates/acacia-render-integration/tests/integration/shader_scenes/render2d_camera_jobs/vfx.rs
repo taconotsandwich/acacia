@@ -54,7 +54,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                 TextureFormat::Bgra8UnormSrgb,
             )
             .with_debug_readback()
-            .create(&gpu, app.world.resource_mut::<TextureStore>());
+            .create(&gpu, &mut app.world.resource_mut::<TextureStore>());
             app.add_resource(window);
             let mut targets = acacia_gpu::RenderTextureRegistry::new();
             let target = targets
@@ -63,7 +63,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                     SIZE,
                     acacia_gpu::TextureFormat::Rgba8UnormSrgb,
                     &gpu,
-                    app.world.resource_mut::<TextureStore>(),
+                    &mut app.world.resource_mut::<TextureStore>(),
                 )
                 .unwrap();
             output = acacia_gpu::engine::RenderTextureState::of(targets.get(target).unwrap())
@@ -127,7 +127,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             );
             app.world.add_component(emitter, RenderLayers(1 << index));
         }
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(1.0 / 60.0);
         app.run_frame(FrameExecution::UpdateAndRender);
         let textures = app.world.resource::<TextureStore>();
@@ -254,7 +254,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
         app.world
             .add_component(emitter, RenderLayers(if in_2d { 2 } else { 1 }));
     }
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(1.0 / 60.0);
     let pixels = super::super::mixed_camera_jobs::render(&mut app, &target, &gpu);
     for (x, want) in [
@@ -342,7 +342,7 @@ fn assert_particle_order(on_gpu: bool) {
     }
     app.world.add_component(emitter, WorldTransform2D::default());
     const DT: f32 = 1.0 / 60.0;
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(DT);
     app.run_frame(FrameExecution::UpdateAndRender);
     let textures = app.world.resource::<TextureStore>();
@@ -411,7 +411,7 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
     for samples in [1, 4] {
         for scale in [0.5, 1.5] {
             let (mut app, output) = particle_app(&gpu, false, samples);
-            let settings = app.world.resource_mut::<RenderTargetSettings>();
+            let mut settings = app.world.resource_mut::<RenderTargetSettings>();
             settings.render_scale = scale;
             settings.sample_count = samples;
             let textures = app.world.resource::<TextureStore>();
@@ -472,7 +472,7 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
                 app.world.add_component(emitter, system);
             }
             app.world.add_component(emitter, WorldTransform2D::default());
-            acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+            acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
                 .advance_seconds_before_schedule(1.0 / 60.0);
             app.run_frame(FrameExecution::UpdateAndRender);
             let textures = app.world.resource::<TextureStore>();

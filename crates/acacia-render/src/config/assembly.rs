@@ -226,7 +226,7 @@ pub(crate) fn assemble_on(
     if world.get_resource::<CameraRenderers>().is_none() {
         world.insert_resource(CameraRenderers::default());
     }
-    let camera_renderers = world.resource_mut::<CameraRenderers>();
+    let mut camera_renderers = world.resource_mut::<CameraRenderers>();
     camera_renderers.assembled(baseline, kinds, renderers, default_ids);
     camera_renderers.assembled_at(manifest.clone(), level, substitutions);
     camera_renderers.set_live_kind(live_kind);
@@ -318,7 +318,7 @@ pub(crate) fn switch_quality_level(world: &mut World) {
     };
     let capabilities = device_capabilities(world);
     let level = quality_level(world, &manifest, capabilities.as_ref());
-    let renderers = world.resource_mut::<CameraRenderers>();
+    let mut renderers = world.resource_mut::<CameraRenderers>();
     if level == renderers.assembled_quality_level() {
         renderers.settle_quality_switch();
         return;

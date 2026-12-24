@@ -7,7 +7,7 @@ pub fn add_plugins(app: &mut App) {
 }
 
 pub fn add_pipeline_features(app: &mut App) {
-    let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() else {
+    let Some(mut pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() else {
         return;
     };
     pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIWorldSpaceFeature::default()));

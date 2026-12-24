@@ -178,7 +178,7 @@ fn insert(world: &mut World, path: &str, field: RegisteredField) -> Result<(), T
     if world.get_resource::<TweenRegistry>().is_none() {
         world.insert_resource(TweenRegistry::default());
     }
-    let registry = world.get_resource_mut::<TweenRegistry>().expect("inserted registry");
+    let mut registry = world.get_resource_mut::<TweenRegistry>().expect("inserted registry");
     let key = (field.component, Arc::from(path));
     if let Some(previous) = registry.fields.get(&key) {
         return if previous.shape == field.shape && previous.byte_offset == field.byte_offset {

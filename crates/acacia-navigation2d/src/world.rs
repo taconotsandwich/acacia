@@ -98,7 +98,7 @@ impl NavigationWorld2D {
         if world.get_resource::<Self>().is_none() {
             world.insert_resource(Self::new());
         }
-        let nav_world = world.resource_mut::<Self>();
+        let mut nav_world = world.resource_mut::<Self>();
         nav_world.sync_area_costs(&costs);
         nav_world.load_nav_mesh(agent_type_id, nav_mesh);
         Ok(())

@@ -157,9 +157,9 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), acacia_render3d::En
             .ok_or_else(|| GpuError::Command("cloud shadow preparation requires a GPU".into()))?;
         if state.device != Some(gpu.id()) {
             if let Some(volume) = &state.volume
-                && let Some(store) = world.get_resource_mut::<TextureStore>()
+                && let Some(mut store) = world.get_resource_mut::<TextureStore>()
             {
-                volume.retire(store);
+                volume.retire(&mut store);
             }
             state.device = Some(gpu.id());
             state.gpu = None;

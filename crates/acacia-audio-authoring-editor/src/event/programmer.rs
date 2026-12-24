@@ -109,7 +109,7 @@ impl Audition {
         }
         let manual = clip.is_none() || output == PreviewOutput::Manual || silent.is_some();
         let event = {
-            let events = app.world.resource_mut::<AudioEvents>();
+            let mut events = app.world.resource_mut::<AudioEvents>();
             let event = events.create(Arc::new(definition)).map_err(|error| error.to_string())?;
             events
                 .start(event, Quantization::Immediate)
@@ -186,7 +186,7 @@ impl Audition {
 
     /// Stop the event and let go of its instance.
     pub(super) fn stop(&mut self) -> Result<(), String> {
-        let events = self.app.world.resource_mut::<AudioEvents>();
+        let mut events = self.app.world.resource_mut::<AudioEvents>();
         events
             .stop(self.event, AudioFade::NONE)
             .map_err(|error| error.to_string())?;

@@ -30,7 +30,7 @@ pub fn install(app: &mut App) {
 
 fn update(world: &mut World) {
     if world.resource_mut::<NativeDialog>().get_mut().is_none() {
-        let state = world.resource_mut::<LauncherState>();
+        let mut state = world.resource_mut::<LauncherState>();
         let dialog = if let Some(target) = state.folder_request.take() {
             let root = match &target {
                 FolderTarget::PackageRoot => state.controller.package_root(),
@@ -80,7 +80,7 @@ fn update(world: &mut World) {
         .and_then(|pending| pending.poll(&demand));
     if let Some(answer) = answer {
         world.resource_mut::<NativeDialog>().set(None);
-        let launcher = world.resource_mut::<LauncherState>();
+        let mut launcher = world.resource_mut::<LauncherState>();
         match answer {
             Answer::Folder(target, path) => launcher.folder_result(target, path),
             Answer::Delete(request, removal) => launcher.delete_result(request, removal),

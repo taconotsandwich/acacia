@@ -158,12 +158,13 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
     let (mut app, thread, entity) = fixture_from(thread);
     // chrome::install enforces this primary-window minimum.
     {
-        let window = app.world.resource_mut::<Windows>().primary_mut().unwrap();
+        let mut windows = app.world.resource_mut::<Windows>();
+        let window = windows.primary_mut().unwrap();
         window.width = 1100;
         window.height = 720;
     }
     {
-        let window = app.world.resource_mut::<WindowState>();
+        let mut window = app.world.resource_mut::<WindowState>();
         window.width = 1100;
         window.height = 720;
     }
@@ -294,7 +295,7 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
         "fixture must require real scrolling"
     );
     {
-        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, center(grid), &[]);
         frames.drive_wheel(
@@ -370,7 +371,7 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
 }
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
@@ -439,7 +440,7 @@ mod field_focus {
     use super::*;
 
     fn type_text(app: &mut App, text: &str) {
-        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -479,7 +480,7 @@ mod viewport {
     /// Send key edges to `window`, routing its menu shortcuts as the host does
     /// before the update that reads them.
     fn keys_in(app: &mut App, window: acacia_window::WindowId, edges: &[(&str, bool)]) {
-        let frames = app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for (key, pressed) in edges {
             frames.ingest(&WindowEvent {

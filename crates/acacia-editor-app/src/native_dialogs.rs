@@ -153,7 +153,7 @@ fn update_with(world: &mut World, mut start_launcher: impl FnMut()) {
     }
     while pending.is_none() {
         let request = {
-            let platform = world.resource_mut::<EditorPlatform>();
+            let mut platform = world.resource_mut::<EditorPlatform>();
             if platform.requests.is_empty() {
                 break;
             }

@@ -297,7 +297,7 @@ fn a_frame_applies_the_owner_value_its_own_sync_tick_advanced() {
     definition.automation =
         vec![Automation::new("gain", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap()];
     {
-        let events = app.world.resource_mut::<AudioEvents>();
+        let mut events = app.world.resource_mut::<AudioEvents>();
         let owner = events.register_audio_owner().unwrap();
         let id = events.create(Arc::new(definition)).unwrap();
         events.set_audio_owner(id, owner).unwrap();

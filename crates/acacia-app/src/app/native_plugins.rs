@@ -244,7 +244,7 @@ impl App {
             self.world
                 .insert_resource(DylibRegistry(acacia_dylib::FunctionRegistry::new()));
         }
-        let registry = self.world.resource_mut::<DylibRegistry>();
+        let mut registry = self.world.resource_mut::<DylibRegistry>();
         // A scripting host that connects later may import this image for good, so
         // load a generation that leaves the source free for the next build.
         // SAFETY: `path` is one of the project's native plugins, which this
@@ -289,7 +289,7 @@ impl App {
             self.notify_plugin_unregistered(&import_name);
             self.world.resource_mut::<PluginLibraries>().names.remove(name);
         }
-        let registry = self.world.resource_mut::<DylibRegistry>();
+        let mut registry = self.world.resource_mut::<DylibRegistry>();
         registry.unload(name)
     }
 
@@ -362,7 +362,7 @@ impl App {
     /// No-op if no notifier/hook is registered.
     #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
     pub(crate) fn notify_plugin_unregistered(&mut self, name: &str) {
-        if let Some(paths) = self.world.get_resource_mut::<PluginImportPaths>() {
+        if let Some(mut paths) = self.world.get_resource_mut::<PluginImportPaths>() {
             paths.0.remove(name);
         }
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
@@ -381,7 +381,7 @@ impl App {
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
     pub fn reload_native_plugin(&mut self, name: &str, path: &Path) -> Result<(), acacia_dylib::DylibError> {
-        let registry = self
+        let mut registry = self
             .world
             .get_resource_mut::<DylibRegistry>()
             .ok_or_else(|| acacia_dylib::DylibError::NotLoaded { name: name.into() })?;
@@ -423,7 +423,7 @@ impl App {
     /// has for native plugins.
     #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
     pub fn process_lib_reloads(&mut self) {
-        let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() else {
+        let Some(mut watcher) = self.world.get_resource_mut::<DylibWatcher>() else {
             return;
         };
         let events = match watcher.0.poll() {
@@ -439,7 +439,7 @@ impl App {
             return;
         }
         if self.world.get_resource::<DylibRegistry>().is_none() {
-            if let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
+            if let Some(mut watcher) = self.world.get_resource_mut::<DylibWatcher>() {
                 watcher.0.request_rescan();
             }
             return;
@@ -454,7 +454,7 @@ impl App {
                 }
             }
         }
-        if retry && let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
+        if retry && let Some(mut watcher) = self.world.get_resource_mut::<DylibWatcher>() {
             watcher.0.request_rescan();
         }
     }

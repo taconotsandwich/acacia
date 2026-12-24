@@ -61,10 +61,10 @@ pub(super) fn drop_quarantined_registrations(
         .map(|(type_id, _, _)| *type_id)
         .collect::<Vec<_>>();
     for type_id in refused_types {
-        if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
+        if let Some(mut script_types) = world.get_resource_mut::<ScriptTypeMap>() {
             script_types.quarantine_staged_type(type_id);
         }
-        if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+        if let Some(mut lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
             lifecycle.quarantine_staged_type(type_id);
         }
     }
@@ -175,7 +175,7 @@ pub(super) fn prepare_registration_storage(
 }
 
 pub(super) fn apply_registration_storage(world: &mut acacia_ecs::World, layouts: Vec<RegistrationStorageLayout>) {
-    let script_types = world.resource_mut::<ScriptTypeMap>();
+    let mut script_types = world.resource_mut::<ScriptTypeMap>();
     for layout in layouts {
         if layout.blob_size == 0 {
             script_types.clear_field_blob(layout.type_id);

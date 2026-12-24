@@ -177,14 +177,14 @@ fn removal_replacement_and_hot_reload_reap_paused_delayed_and_forced_playback() 
                         acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
                     }
                     if authored {
-                        let store = world.get_resource_mut::<AuthoredMaterialStore>().unwrap();
+                        let mut store = world.get_resource_mut::<AuthoredMaterialStore>().unwrap();
                         if replace {
                             store.insert(id, scene::authored());
                         } else {
                             store.retain(|_| false);
                         }
                     } else {
-                        let store = world.get_resource_mut::<MaterialStore>().unwrap();
+                        let mut store = world.get_resource_mut::<MaterialStore>().unwrap();
                         if replace {
                             store.insert(id, PbrMaterial::default());
                         } else {
@@ -392,7 +392,7 @@ fn replaced_override_resources_invalidate_prepared_targets_and_malformed_layouts
     world.insert_resource(AuthoredMaterialOverrideStore::new());
     tick(&mut world, 0.1);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
-    let store = world.get_resource_mut::<AuthoredMaterialStore>().unwrap();
+    let mut store = world.get_resource_mut::<AuthoredMaterialStore>().unwrap();
     let asset = store.get_mut(id).unwrap();
     std::sync::Arc::make_mut(&mut asset.shader)
         .properties

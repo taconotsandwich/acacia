@@ -185,7 +185,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
-    let target = target.create(gpu, app.world.resource_mut::<TextureStore>());
+    let target = target.create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
     let camera = app.world.spawn();
     app.world.add_component(
@@ -585,7 +585,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
             .to_world(),
     );
 
-    let textures = app.world.resource_mut::<TextureStore>();
+    let mut textures = app.world.resource_mut::<TextureStore>();
     let texture = textures.create(
         gpu,
         &TextureDescriptor::new(
@@ -793,7 +793,7 @@ fn particle_scene_with_warmup(gpu: &GpuDevice, scale: ParticleScale, trail: bool
         .collect();
     let steps = (PARTICLE_LIFETIME / PARTICLE_STEP) as usize + 15;
     for _ in 0..steps {
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(PARTICLE_STEP);
         app.run_frame(FrameExecution::UpdateOnly);
     }
@@ -843,7 +843,7 @@ pub(crate) fn sprite_scene(gpu: &GpuDevice, count: u32, atlases: u32) -> App {
     let mut atlas_handles = Vec::with_capacity(atlases as usize);
     for atlas_idx in 0..atlases {
         let texture = {
-            let textures = app.world.resource_mut::<TextureStore>();
+            let mut textures = app.world.resource_mut::<TextureStore>();
             textures.create(
                 gpu,
                 &TextureDescriptor::new(

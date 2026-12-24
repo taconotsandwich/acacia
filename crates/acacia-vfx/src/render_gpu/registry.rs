@@ -45,7 +45,7 @@ pub fn register_gpu_particle_system<Cpu: ParticleSystemComponent, Gpu: ParticleS
     if world.get_resource::<GpuExecutorRegistry>().is_none() {
         world.insert_resource(GpuExecutorRegistry::default());
     }
-    let registry = world.resource_mut::<GpuExecutorRegistry>();
+    let mut registry = world.resource_mut::<GpuExecutorRegistry>();
     let entry = GpuExecutor {
         dimension,
         collect: collect_dimension::<Gpu>,

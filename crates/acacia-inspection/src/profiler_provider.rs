@@ -147,7 +147,7 @@ impl InspectionProvider for ProfilerInspectionProvider {
             .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?;
         match command {
             ProfilerInspectionCommand::SetConfig { config: next_config } => {
-                let config = world.get_resource_mut::<ProfilerConfigRes>().ok_or_else(|| {
+                let mut config = world.get_resource_mut::<ProfilerConfigRes>().ok_or_else(|| {
                     InspectionProviderError::MissingState("profiler config is not registered on this world".to_owned())
                 })?;
                 let prev_capacity = config.0.ring_buffer_capacity;
@@ -159,13 +159,13 @@ impl InspectionProvider for ProfilerInspectionProvider {
                 }
             }
             ProfilerInspectionCommand::SetEnabled { enabled } => {
-                let config = world.get_resource_mut::<ProfilerConfigRes>().ok_or_else(|| {
+                let mut config = world.get_resource_mut::<ProfilerConfigRes>().ok_or_else(|| {
                     InspectionProviderError::MissingState("profiler config is not registered on this world".to_owned())
                 })?;
                 config.0.enabled = enabled;
             }
             ProfilerInspectionCommand::Clear => {
-                let state = world.get_resource_mut::<ProfilerStateRes>().ok_or_else(|| {
+                let mut state = world.get_resource_mut::<ProfilerStateRes>().ok_or_else(|| {
                     InspectionProviderError::MissingState("profiler state is not registered on this world".to_owned())
                 })?;
                 state.0.clear();
@@ -197,7 +197,7 @@ fn record_count(frame: &ProfilerFrame) -> usize {
 }
 
 fn resize_state_capacity(world: &mut World, capacity: usize) {
-    let Some(state) = world.get_resource_mut::<ProfilerStateRes>() else {
+    let Some(mut state) = world.get_resource_mut::<ProfilerStateRes>() else {
         return;
     };
     let kept: Vec<ProfilerFrame> = state.0.frames().iter().cloned().collect();

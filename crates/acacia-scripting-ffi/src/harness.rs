@@ -46,7 +46,8 @@ impl ScriptHarness {
     /// [`DEFAULT_FIXED_DELTA_SECS`].
     pub(crate) fn new(mut app: App, dispatch_packet: ManagedScriptDispatchPacketFn) -> Self {
         app.world.resource_mut::<ScriptDispatcher>().dispatch_packet = Some(dispatch_packet);
-        let state = TimeState::of_mut(app.world.resource_mut::<Time>());
+        let mut time = app.world.resource_mut::<Time>();
+        let state = TimeState::of_mut(&mut time);
         state.set_delta_secs(DEFAULT_FIXED_DELTA_SECS);
         state.set_unscaled_delta_secs(DEFAULT_FIXED_DELTA_SECS);
         state.set_fixed_delta_secs(DEFAULT_FIXED_DELTA_SECS);
@@ -64,28 +65,28 @@ impl ScriptHarness {
 
     /// Set the frame delta later [`update`](Self::update) calls advance by.
     pub(crate) fn set_delta_time(&mut self, delta_time: f32) {
-        TimeState::of_mut(self.app.world.resource_mut::<Time>()).set_delta_secs(delta_time);
+        TimeState::of_mut(&mut self.app.world.resource_mut::<Time>()).set_delta_secs(delta_time);
     }
 
     /// Set the unscaled frame delta later [`update`](Self::update) calls advance by.
     pub(crate) fn set_unscaled_delta_time(&mut self, unscaled_delta_time: f32) {
-        TimeState::of_mut(self.app.world.resource_mut::<Time>()).set_unscaled_delta_secs(unscaled_delta_time);
+        TimeState::of_mut(&mut self.app.world.resource_mut::<Time>()).set_unscaled_delta_secs(unscaled_delta_time);
     }
 
     /// Set the fixed timestep later [`fixed_update`](Self::fixed_update) calls advance by.
     pub(crate) fn set_fixed_delta_time(&mut self, fixed_delta_time: f32) {
-        TimeState::of_mut(self.app.world.resource_mut::<Time>()).set_fixed_delta_secs(fixed_delta_time);
+        TimeState::of_mut(&mut self.app.world.resource_mut::<Time>()).set_fixed_delta_secs(fixed_delta_time);
     }
 
     /// Advance the frame clock by the delta time, then run the enable and
     /// disable transitions and the update pass: `Start` for scripts that have
     /// not started, then `Update`.
     pub(crate) fn update(&mut self) {
-        let time = self.app.world.resource_mut::<Time>();
+        let mut time = self.app.world.resource_mut::<Time>();
         let frame_count = time.frame_count() + 1;
         let elapsed = time.total_secs() + f64::from(time.delta_secs());
         let unscaled_elapsed = time.unscaled_total_secs() + f64::from(time.unscaled_delta_secs());
-        let state = TimeState::of_mut(time);
+        let state = TimeState::of_mut(&mut time);
         state.set_frame_count(frame_count);
         state.set_total_secs(elapsed);
         state.set_unscaled_total_secs(unscaled_elapsed);
@@ -96,9 +97,9 @@ impl ScriptHarness {
     /// Advance the fixed clock by the fixed delta time, then run
     /// `FixedUpdate` on started scripts.
     pub(crate) fn fixed_update(&mut self) {
-        let time = self.app.world.resource_mut::<Time>();
+        let mut time = self.app.world.resource_mut::<Time>();
         let fixed_delta_time = time.fixed_delta_time();
-        TimeState::of_mut(time).advance_fixed_tick(fixed_delta_time, None);
+        TimeState::of_mut(&mut time).advance_fixed_tick(fixed_delta_time, None);
         self.run_phase(Phase::FixedUpdate);
     }
 

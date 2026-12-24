@@ -10,7 +10,7 @@ impl ViewportRenderer {
     /// Restart the editor camera's output histories for a new authored snapshot.
     #[doc(hidden)]
     pub fn cut_editor_camera(&mut self) {
-        if let Some(store) = self.app.world.get_resource_mut::<ViewHistoryStore>() {
+        if let Some(mut store) = self.app.world.get_resource_mut::<ViewHistoryStore>() {
             store.cut_camera(self.camera);
         }
     }

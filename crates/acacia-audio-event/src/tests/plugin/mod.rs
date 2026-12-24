@@ -175,7 +175,8 @@ fn reinstall_preserves_existing_audio_state() {
     let entity = app.world.spawn();
     let voice_id = AudioVoiceId(7);
     {
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![voice_id]);
     }
 
@@ -325,13 +326,14 @@ fn cleanup_reuses_scratch_buffers() {
     let dead = app.world.spawn();
 
     {
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         acacia_audio_device::state::track_source(state, source3d_key(live), vec![AudioVoiceId(10)]);
         acacia_audio_device::state::track_source(state, source3d_key(dead), vec![AudioVoiceId(11)]);
     }
 
     {
-        let scratch = app.world.resource_mut::<AudioCleanupScratch>();
+        let mut scratch = app.world.resource_mut::<AudioCleanupScratch>();
         scratch.alive_entities.reserve(4);
         scratch.alive_sources.reserve(4);
         scratch.dead_entries.reserve(4);
@@ -365,7 +367,8 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     let tracked_voice = AudioVoiceId(10);
     let pooled_voice = AudioVoiceId(11);
     {
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![tracked_voice]);
 
         let voice = acacia_audio_voice::voice::scoring::VirtualVoice {
@@ -428,7 +431,8 @@ fn cleanup_noop_for_live_entities() {
 
     let vid = AudioVoiceId(42);
     {
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![vid]);
     }
 

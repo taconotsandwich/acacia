@@ -1,6 +1,7 @@
 use core::ops::{Deref, DerefMut};
 
 use super::fetch::RowMark;
+use crate::resource::ResourceMark;
 
 /// Exclusive access to one row's `T`, or to a resource, that marks it changed
 /// on its first write. Reading through it leaves the row unchanged for change
@@ -14,6 +15,7 @@ pub struct MutRef<'q, T> {
 /// What the first write through a [`MutRef`] does to say so.
 enum ChangeMark<'q> {
     Row(RowMark<'q>),
+    Resource(ResourceMark<'q>),
     /// The resource is out of the world, which marks it on its return when
     /// this is set.
     #[cfg(feature = "std")]
@@ -25,6 +27,14 @@ impl<'q, T> MutRef<'q, T> {
         Self {
             value,
             mark: Some(ChangeMark::Row(mark)),
+        }
+    }
+
+    /// Access to a resource that is in the world.
+    pub(crate) fn resource(value: &'q mut T, mark: ResourceMark<'q>) -> Self {
+        Self {
+            value,
+            mark: Some(ChangeMark::Resource(mark)),
         }
     }
 
@@ -43,6 +53,7 @@ impl<'q, T> MutRef<'q, T> {
     pub fn mark_changed(&mut self) {
         match self.mark.take() {
             Some(ChangeMark::Row(mark)) => mark.mark(),
+            Some(ChangeMark::Resource(mark)) => mark.mark(),
             #[cfg(feature = "std")]
             Some(ChangeMark::Scoped(written)) => *written = true,
             None => {}

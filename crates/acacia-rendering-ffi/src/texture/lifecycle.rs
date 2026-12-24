@@ -28,7 +28,7 @@ pub extern "C" fn acacia_runtime_texture_create(
 
         match with_world_mut(|world| {
             let limits = super::texture_limits(world);
-            let reg = world.resource_mut::<RuntimeTextureRegistry>();
+            let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
             match reg.create(width, height, fmt, &limits) {
                 Ok(handle) => {
                     out_handle.write(handle.value());
@@ -91,7 +91,7 @@ pub extern "C" fn acacia_runtime_texture_apply(handle: u64, _update_mipmaps: u8)
 pub(super) fn destroy(world: &mut World, handle: Handle<RuntimeTexture>) -> bool {
     let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
     let world = &mut *gpu_resources.world;
-    let reg = world.resource_mut::<RuntimeTextureRegistry>();
+    let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
     if let Some(texture_store) = gpu_resources.textures.as_mut() {
         reg.destroy_with_gpu_texture(handle, texture_store)
     } else {
@@ -106,7 +106,7 @@ pub(super) fn apply(world: &mut World, handle: Handle<RuntimeTexture>) -> Status
     let mut gpu_resources =
         RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
     let world = &mut *gpu_resources.world;
-    let reg = world.resource_mut::<RuntimeTextureRegistry>();
+    let mut reg = world.resource_mut::<RuntimeTextureRegistry>();
     if let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut()) {
         if reg.ensure_gpu_texture(handle, gpu, texture_store).is_some() {
             StatusCode::Ok

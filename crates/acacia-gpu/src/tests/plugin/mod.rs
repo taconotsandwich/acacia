@@ -139,14 +139,14 @@ fn compute_plugin_destroys_the_dropped_compute_shaders_and_buffers() {
     let metadata = ComputeShaderMetadata::new(vec![kernel], Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0).unwrap();
     let package = ComputeShaderPackage::new(shader, metadata).unwrap();
     let (kept_shader, dropped_shader) = {
-        let shaders = app.world.resource_mut::<ComputeShaderRegistry>();
+        let mut shaders = app.world.resource_mut::<ComputeShaderRegistry>();
         let kept = shaders.register_package(package.clone());
         let dropped = shaders.register_package(package);
         shaders.dropped_handles().push(dropped);
         (kept, dropped)
     };
     let (kept_buffer, dropped_buffer) = {
-        let buffers = app.world.resource_mut::<ComputeBufferRegistry>();
+        let mut buffers = app.world.resource_mut::<ComputeBufferRegistry>();
         let kept = buffers.create(1, 4, ComputeBufferType::Default).unwrap();
         let dropped = buffers.create(1, 4, ComputeBufferType::Default).unwrap();
         buffers.dropped_handles().push(dropped);

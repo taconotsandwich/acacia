@@ -96,10 +96,10 @@ impl BuiltinTarget {
     }
 
     pub(super) fn write(&self, world: &mut World, id: MaterialId, value: Value) -> Result<(), TweenOutcome> {
-        let store = world
+        let mut store = world
             .get_resource_mut::<MaterialStore>()
             .ok_or(TweenOutcome::TargetDestroyed)?;
-        self.validate(store, id)?;
+        self.validate(&store, id)?;
         let material = store.material_mut(id).ok_or(TweenOutcome::TargetDestroyed)?;
         // Alpha-mode changes invalidate an alpha-cutoff binding instead of
         // silently switching an opaque or blended material to cutoff mode.

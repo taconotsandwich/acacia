@@ -195,7 +195,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_resource(RhiRenderGraph::new(16, 16));
     app.add_resource(ScreenSize::new(16, 16));
-    let target = FrameTargetDescriptor::game_view(16, 16).create(&gpu, app.world.resource_mut::<TextureStore>());
+    let target = FrameTargetDescriptor::game_view(16, 16).create(&gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
     app.add_resource(PreparedCameras::default());
     let mut preparers = RenderOutputPreparers::default();

@@ -90,7 +90,7 @@ fn play_tone(app: &mut App, sample_rate: u32) {
         looping: true,
         ..AudioPlayOptions::default()
     };
-    match AudioState::of_mut(app.world.resource_mut::<Audio>()).play(&clip, &options) {
+    match AudioState::of_mut(&mut app.world.resource_mut::<Audio>()).play(&clip, &options) {
         Ok(voice) => println!("tone playing as {voice}"),
         Err(error) => println!("tone refused: {error}"),
     }

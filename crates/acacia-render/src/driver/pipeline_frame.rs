@@ -210,7 +210,7 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
             fell_back_to_default,
         };
         tracing::error!("custom render pipeline failed: {diagnostic}");
-        if let Some(diagnostics) = self.world.get_resource_mut::<RenderPipelineDiagnostics>() {
+        if let Some(mut diagnostics) = self.world.get_resource_mut::<RenderPipelineDiagnostics>() {
             diagnostics.record(diagnostic);
         } else {
             let mut diagnostics = RenderPipelineDiagnostics::default();

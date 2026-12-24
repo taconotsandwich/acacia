@@ -31,7 +31,7 @@ fn u8_read(
         tick: prepared.frame.tick,
         overrun: prepared.frame.overrun,
     };
-    InputState::of_mut(world.resource_mut::<Input>())
+    InputState::of_mut(&mut world.resource_mut::<Input>())
         .commit_fixed_frame(prepared)
         .unwrap();
     *input = InputState::from_input(world.remove_resource::<Input>().unwrap());

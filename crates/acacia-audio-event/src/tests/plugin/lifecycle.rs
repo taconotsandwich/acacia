@@ -196,7 +196,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
         .instances
         .push(voice_id);
     acacia_audio_device::state::track_source(
-        AudioState::of_mut(app.world.resource_mut::<Audio>()),
+        AudioState::of_mut(&mut app.world.resource_mut::<Audio>()),
         source3d_key(entity),
         vec![voice_id],
     );
@@ -245,7 +245,7 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     let key = source3d_key(removed_source);
     let voice_id = AudioVoiceId(29);
     acacia_audio_device::state::track_source(
-        AudioState::of_mut(app.world.resource_mut::<Audio>()),
+        AudioState::of_mut(&mut app.world.resource_mut::<Audio>()),
         key,
         vec![voice_id],
     );

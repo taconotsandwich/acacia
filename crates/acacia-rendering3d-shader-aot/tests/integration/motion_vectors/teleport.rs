@@ -61,7 +61,7 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
         install_probe(&mut app, &gpu);
         let other_probe = acacia_shader_test_support::texture(
             &gpu,
-            app.world.resource_mut::<TextureStore>(),
+            &mut app.world.resource_mut::<TextureStore>(),
             TextureFormat::Rgba8Unorm,
         );
         app.world

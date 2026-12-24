@@ -46,10 +46,10 @@ fn with_host_write<T>(f: impl FnOnce(&mut ZoneGeometryHost) -> Result<T, StatusC
         if world.get_resource::<ZoneGeometryHost>().is_none() {
             world.insert_resource(ZoneGeometryHost::default());
         }
-        let host = world
+        let mut host = world
             .get_resource_mut::<ZoneGeometryHost>()
             .expect("geometry host just inserted");
-        f(host)
+        f(&mut host)
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");

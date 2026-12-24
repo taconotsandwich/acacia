@@ -43,7 +43,7 @@ pub extern "C" fn acacia_terrain3d_release_tile(entity: FfiEntity, x: u32, y: u3
             if let Err(error) = released {
                 return tile_error_status(error);
             }
-            if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
+            if let Some(mut queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
                 queue.enqueue(e, coord);
             }
             StatusCode::Ok

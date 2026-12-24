@@ -41,7 +41,7 @@ fn sync(world: &mut World) {
             })
             .collect()
     };
-    let mut guis = std::mem::take(world.resource_mut::<Guis>());
+    let mut guis = std::mem::take(&mut *world.resource_mut::<Guis>());
     let mut changed = guis.mounted.sync(world, &session, desired, |world, store, id| {
         row_element(world, store, id)
     });
@@ -72,7 +72,7 @@ fn sync(world: &mut World) {
     }
     if heights_changed {
         guis.generation = guis.generation.wrapping_add(1);
-        if let Some(surfaces) = world.get_resource_mut::<crate::surfaces::EditorSurfaces>() {
+        if let Some(mut surfaces) = world.get_resource_mut::<crate::surfaces::EditorSurfaces>() {
             surfaces.component_gui_heights = guis.heights.clone();
             surfaces.component_gui_heights_generation = guis.generation;
         }

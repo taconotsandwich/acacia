@@ -102,10 +102,10 @@ pub(super) fn replication_apply(world: &mut World) {
     };
     let session_ready = synchronize_session(world, &mut resources);
     let generation = resources.bridge.status().generation;
-    if let Some(inbox) = world.get_resource_mut::<crate::rpc::ScriptRpcInbox>() {
+    if let Some(mut inbox) = world.get_resource_mut::<crate::rpc::ScriptRpcInbox>() {
         inbox.synchronize(generation, &resources.bridge.peers());
     }
-    if let Some(outbox) = world.get_resource_mut::<crate::rpc::entity_send::ScriptRpcOutbox>() {
+    if let Some(mut outbox) = world.get_resource_mut::<crate::rpc::entity_send::ScriptRpcOutbox>() {
         outbox.synchronize(generation);
     }
     if !session_ready || !synchronize_catalog(world, &mut resources) {

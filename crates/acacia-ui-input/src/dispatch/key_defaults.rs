@@ -35,7 +35,7 @@ pub(crate) fn key_defaults<'a>(
         });
     }
     if event.phase == UIEventPhase::End && event.key == "Space" {
-        if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
+        if let Some(mut store) = world.get_resource_mut::<UIDocumentStore>() {
             for &canvas in canvases {
                 if let Some(state) = store.get_mut(canvas) {
                     state.space_activation = None;

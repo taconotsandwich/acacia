@@ -31,7 +31,7 @@ pub(super) fn managed_server(
     set_network_owner(&mut server.world, entity, None).unwrap();
     pump(server, client, registry);
     assert_eq!(position(client, replica, registry), 0.0);
-    TimeState::of_mut(server.world.resource_mut::<Time>()).set_fixed_elapsed_secs(500.0);
+    TimeState::of_mut(&mut server.world.resource_mut::<Time>()).set_fixed_elapsed_secs(500.0);
     {
         enter_world(&mut server.world, |_| {
             assert_eq!((probe.set_position)(handle, 20.0), 0);
@@ -82,7 +82,7 @@ pub(super) fn managed_client(
         .world
         .add_boxed_component_by_id(entity, component, Box::new(actor))
         .unwrap();
-    TimeState::of_mut(server.world.resource_mut::<Time>()).set_fixed_elapsed_secs(500.0);
+    TimeState::of_mut(&mut server.world.resource_mut::<Time>()).set_fixed_elapsed_secs(500.0);
     for _ in 0..24 {
         server.update();
         client.update();

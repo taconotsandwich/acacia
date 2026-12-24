@@ -109,7 +109,7 @@ fn record_animators(world: &mut World) {
             current.insert(id, read_rows(animator, previous));
         });
     }
-    let recorder = world.resource_mut::<SpriteAnimationInspectionRecorder>();
+    let mut recorder = world.resource_mut::<SpriteAnimationInspectionRecorder>();
     for (entity, rows) in &current {
         let previous = recorder.animators.get(entity).cloned().unwrap_or_default();
         recorder.history.observe(frame, *entity, &previous, rows);

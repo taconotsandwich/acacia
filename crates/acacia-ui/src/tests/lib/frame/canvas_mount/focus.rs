@@ -41,7 +41,7 @@ fn tap(world: &mut World, held: &[&str], key: &str) {
     let mut down: Vec<&str> = held.to_vec();
     down.push(key);
     for keys in [down.as_slice(), held] {
-        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, [700.0, 500.0], &[]);
         window_keys(world, PRIMARY_WINDOW_ID, keys);

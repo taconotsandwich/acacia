@@ -150,7 +150,7 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     let nested = &snapshot.timeline_panel.as_ref().unwrap().tracks[1].id;
     let point = menus::point(&app, entity, "timeline-lanes", None);
     app.world.insert_resource(acacia_app::Time::new());
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &[]);
     frames.drive_wheel(
@@ -165,7 +165,7 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.2);
     run_until_idle(&mut app);
     let point = collection_point(&app, entity, "timeline-tracks", nested, "timeline-track-select");

@@ -22,7 +22,9 @@ fn add_plugins(app: &mut App) {
     // The shared post effects are owned by the neutral acacia-post package and
     // arrive with no plugin, so register them here alongside the 3D ones and
     // build their fullscreen pipelines from the same package.
-    acacia_post::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
+    acacia_post::register_authored_feature_constructors(&mut RenderFeatureConstructorRegistry::ensure_in(
+        &mut app.world,
+    ));
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     app.add_plugin(acacia_line::LinePlugin);
     // The cubemap sky the scene authors, built into the Skybox the sky pass
@@ -48,8 +50,8 @@ fn add_composite_feature(pipeline: &mut EditorViewportPipeline<'_>) {
 }
 
 fn with_pipeline(app: &mut App, apply: impl FnOnce(&mut EditorViewportPipeline<'_>)) {
-    if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
-        apply(&mut EditorViewportPipeline::new(pipeline));
+    if let Some(mut pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
+        apply(&mut EditorViewportPipeline::new(&mut pipeline));
     }
 }
 

@@ -128,7 +128,8 @@ fn a_blank_device_id_is_refused() {
             switch_audio_output_device(&mut offline.world, Some(blank), None),
             Err(AudioError::InvalidParameter { name: "device", .. })
         ));
-        let state = AudioState::of_mut(offline.world.resource_mut::<Audio>());
+        let mut audio = offline.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         assert!(matches!(
             state.switch_output_device(Some(blank), None),
             Err(AudioError::InvalidParameter { name: "device", .. })
@@ -139,7 +140,7 @@ fn a_blank_device_id_is_refused() {
 #[test]
 fn a_queued_request_fails_between_frames_with_a_notice() {
     let mut app = offline_app();
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .switch_output_device(Some("any"), None)
         .expect("the request queues");
     app.update();
@@ -168,7 +169,8 @@ fn asking_for_the_open_device_changes_nothing() {
         channels: 2,
     };
     {
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         state.set_output_device(Some(format.device_id.clone()), format.backend);
         state.set_output_format(Some(format.clone()));
     }
@@ -186,7 +188,8 @@ fn asking_for_the_open_device_changes_nothing() {
 fn selecting_a_server_moved_device_must_apply_the_new_request() {
     let (mut app, _, _, _rx) = app_with_dead_runtime();
     {
-        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
+        let mut audio = app.world.resource_mut::<Audio>();
+        let state = AudioState::of_mut(&mut audio);
         state.set_output_device(
             Some("acacia-test:original".into()),
             acacia_audio_mixer::backend::AudioBackend::CoreAudio,
@@ -211,7 +214,7 @@ fn a_missing_device_fails_with_a_notice_and_leaves_the_state_usable() {
     let (mut app, control, generation, mut rx) = app_with_dead_runtime();
     app.add_event::<AudioNotice>();
     app.add_system(Phase::EarlyUpdate, audio_output_switch);
-    AudioState::of_mut(app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .switch_output_device(Some("acacia-test:no-such-device"), None)
         .expect("the request queues");
 

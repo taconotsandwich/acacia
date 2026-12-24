@@ -63,7 +63,7 @@ fn frame_outcome_app(gpu: &acacia_gpu::GpuDevice) -> App {
     let target = FrameTargetDescriptor::game_view(16, 16)
         .with_debug_readback()
         .with_usage(acacia_rhi::TextureUsages::COPY_DST)
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+        .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
     app
 }

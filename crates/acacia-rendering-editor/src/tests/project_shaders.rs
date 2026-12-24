@@ -488,7 +488,7 @@ fn sync_world_shaders_settles_multi_step_pending_import_refreshes_before_prepari
     write_shader_library_bytes(project.path(), &target, Some(&encoded));
     let store = Arc::new(ProjectImportStore::open(project.path()).unwrap());
     acacia_loader::development::mount_project_imports(
-        world.resource_mut::<AssetServer>(),
+        &mut world.resource_mut::<AssetServer>(),
         Arc::clone(&store),
         target.clone(),
     )
@@ -542,7 +542,7 @@ fn prepare_world_after_hydration_prepares_for_hydrated_materials_or_loading_auth
     );
     let shader_id = shader_ids[0];
     let store = Arc::new(ProjectImportStore::open(project.path()).unwrap());
-    acacia_loader::development::mount_project_imports(world.resource_mut::<AssetServer>(), store, target).unwrap();
+    acacia_loader::development::mount_project_imports(&mut world.resource_mut::<AssetServer>(), store, target).unwrap();
     let shader_handle = world.resource::<AssetServer>().load::<Shader>(shader_id);
     assert_eq!(shader_handle.state(), AssetState::Loading);
 

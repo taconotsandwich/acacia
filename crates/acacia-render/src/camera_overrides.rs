@@ -883,7 +883,7 @@ impl CameraOverrideFeatureCache {
 /// Frame-end step: forget the override instances the frame's outputs did
 /// not use.
 pub(crate) fn end_camera_override_frame(world: &mut World) {
-    if let Some(cache) = world.get_resource_mut::<CameraOverrideFeatureCache>() {
+    if let Some(mut cache) = world.get_resource_mut::<CameraOverrideFeatureCache>() {
         cache.end_frame();
     }
 }

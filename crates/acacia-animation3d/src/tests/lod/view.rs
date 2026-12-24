@@ -13,7 +13,7 @@ fn view_scene() -> (Scene, Handle<AnimationGraph>, AssetId) {
     let mut scene = Scene::new(server(&skeleton, id));
     scene.app.add_plugin(crate::AnimationPlugin3D);
     scene.app.add_resource(VisibilityBitset3D::new());
-    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &clip(id, 0.0));
+    let clip = crate::test_assets::load(&mut scene.server(), AssetId::new(), &clip(id, 0.0));
     let graph = loaded_graph(graph(id, clip.id()));
     (scene, graph, id)
 }
@@ -22,7 +22,7 @@ fn view_scene() -> (Scene, Handle<AnimationGraph>, AssetId) {
 /// new animator's hierarchy: the view reads it the frame after.
 fn frames(scene: &mut Scene, count: usize) {
     for _ in 0..count {
-        acacia_app::engine::TimeState::of_mut(scene.app.world.resource_mut::<Time>())
+        acacia_app::engine::TimeState::of_mut(&mut scene.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(0.125);
         scene
             .app

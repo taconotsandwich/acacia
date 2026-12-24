@@ -153,7 +153,7 @@ keys = ["project://assets/scene-text.txt"]
     .unwrap();
     let mut provider = MemoryProvider::new();
     provider.insert(asset, b"ready for Awake".to_vec());
-    let server = app.world.resource_mut::<AssetServer>();
+    let mut server = app.world.resource_mut::<AssetServer>();
     server.register_loader(TextLoader);
     server.add_catalog(catalog);
     server.add_provider(provider);

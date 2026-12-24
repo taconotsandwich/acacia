@@ -6,6 +6,7 @@ use crate::{
     borrow::{Borrow, BorrowCell, BorrowMut},
     change_detection::{ChangeClock, ChangeCursor},
     id_map::IdMap,
+    query::mark_on_write::MutRef,
     system::param::ResMut,
 };
 
@@ -152,7 +153,8 @@ impl Resources {
         });
     }
 
-    pub fn get_mut<R: Resource>(&mut self) -> Option<&mut R> {
+    /// The resource, marked changed on its first write.
+    pub fn get_mut<R: Resource>(&mut self) -> Option<MutRef<'_, R>> {
         let key = TypeId::of::<R>();
         let position = match self.entries.get(self.recent) {
             Some(recent) if recent.key == key => self.recent,
@@ -163,8 +165,12 @@ impl Resources {
             }
         };
         let slot = &mut self.entries[position];
-        *slot.changed.get_mut() = self.clock.next_exclusive().value();
-        slot.cell.get_mut().value.downcast_mut::<R>()
+        let value = slot.cell.get_mut().value.downcast_mut::<R>()?;
+        let mark = ResourceMark {
+            changed: &slot.changed,
+            clock: &self.clock,
+        };
+        Some(MutRef::resource(value, mark))
     }
 
     /// Acquire a checked shared resource projection without requiring `&mut self`.

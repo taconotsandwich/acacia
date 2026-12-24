@@ -86,7 +86,7 @@ pub(super) fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, t
             ("ShiftLeft", false),
         ],
     );
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,

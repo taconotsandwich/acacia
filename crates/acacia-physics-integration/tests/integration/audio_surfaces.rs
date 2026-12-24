@@ -163,7 +163,7 @@ impl Scene {
     fn play(mut self, samples: Vec<f32>, surface_materials: bool) -> Playing {
         self.app.update();
         let clip = AudioClip::buffered(samples.into(), 48_000, 1, CLIP_FRAMES as u64, 0.0);
-        let voice = AudioState::of_mut(self.app.world.resource_mut::<Audio>())
+        let voice = AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -184,7 +184,7 @@ impl Scene {
 
 impl Playing {
     fn configure(&mut self, layer_mask: u32, surface_materials: bool) {
-        AudioState::of_mut(self.scene.app.world.resource_mut::<Audio>())
+        AudioState::of_mut(&mut self.scene.app.world.resource_mut::<Audio>())
             .set_geometry_occlusion(
                 self.voice,
                 Some(AudioGeometryOcclusion {

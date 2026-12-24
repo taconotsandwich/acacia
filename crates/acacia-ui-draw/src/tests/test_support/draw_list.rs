@@ -131,7 +131,7 @@ pub fn draw_list_text_snaps_normal_line_height_to_device_pixels() {
 
     let line_height_at = |world: &mut acacia_ecs::World, scale: f64| {
         {
-            let window = world.resource_mut::<acacia_window::WindowState>();
+            let mut window = world.resource_mut::<acacia_window::WindowState>();
             window.scale_factor = scale;
         }
         ui_frame_context_system(world);

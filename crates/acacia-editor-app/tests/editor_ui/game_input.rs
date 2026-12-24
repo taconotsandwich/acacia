@@ -67,7 +67,7 @@ impl Play {
 
     /// Turn the wheel `lines` lines with the pointer at `at`.
     fn wheel(&mut self, at: [f32; 2], lines: f32) {
-        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.drive_pointer(PRIMARY_WINDOW_ID, at, &[]);
         frames.drive_wheel(
             PRIMARY_WINDOW_ID,
@@ -83,7 +83,7 @@ impl Play {
     /// Move the mouse by `delta` as raw motion with its cursor at `at`, as the
     /// platform reports the movement of a cursor the window holds.
     fn motion(&mut self, at: [f32; 2], delta: [f32; 2]) {
-        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        let mut frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.drive_pointer(PRIMARY_WINDOW_ID, at, &[]);
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,

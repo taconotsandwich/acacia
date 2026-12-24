@@ -181,7 +181,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     app.world.insert_resource(time);
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     let still = read_capture(&app, gpu);
-    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
+    acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(5.0);
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     let moved = read_capture(&app, gpu);

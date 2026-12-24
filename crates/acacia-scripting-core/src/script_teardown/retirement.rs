@@ -51,7 +51,7 @@ pub fn unmark_entity_retiring(world: &mut World, entity: Entity) {
 
 pub fn clear_retiring_entities(world: &mut World) {
     let remove_state = {
-        let Some(state) = world.get_resource_mut::<ScriptRetirementState>() else {
+        let Some(mut state) = world.get_resource_mut::<ScriptRetirementState>() else {
             return;
         };
         state.entities.clear();
@@ -153,10 +153,10 @@ fn finish_attachment_retirement(world: &mut World, attachment: RetiringScriptAtt
 
 fn finish_retirement(world: &mut World, finish: impl FnOnce(&mut ScriptRetirementState)) {
     let empty = {
-        let Some(state) = world.get_resource_mut::<ScriptRetirementState>() else {
+        let Some(mut state) = world.get_resource_mut::<ScriptRetirementState>() else {
             return;
         };
-        finish(state);
+        finish(&mut state);
         state.entities.is_empty() && state.attachments.is_empty()
     };
     if empty {

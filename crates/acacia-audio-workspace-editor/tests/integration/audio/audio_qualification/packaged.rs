@@ -35,7 +35,7 @@ pub(super) fn ship(flow: &mut Flow, gain: f32) {
     reimport(flow, EVENT_PATH);
     let mut stage = Stage::with(flow.mixer());
     mount_project_imports(
-        stage.app.world.resource_mut::<AssetServer>(),
+        &mut stage.app.world.resource_mut::<AssetServer>(),
         Arc::new(ProjectImportStore::open(flow.editor.project.path()).unwrap()),
         ImportTarget::editor(),
     )
@@ -53,7 +53,7 @@ pub(super) fn ship(flow: &mut Flow, gain: f32) {
         std::thread::sleep(Duration::from_millis(1));
     };
 
-    let events = stage.app.world.resource_mut::<AudioEvents>();
+    let mut events = stage.app.world.resource_mut::<AudioEvents>();
     let playing = events.create(definition).unwrap();
     events.start(playing, Quantization::Immediate).unwrap();
     while stage.voices().is_empty() {

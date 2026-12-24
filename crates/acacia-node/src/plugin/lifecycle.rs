@@ -502,7 +502,7 @@ pub fn load_node_async(world: &mut World, node_path: &str) -> NodeLoadOperation 
         None => op.mark_failed(),
     }
 
-    let manager = world.resource_mut::<LoadedNodeRegistry>();
+    let mut manager = world.resource_mut::<LoadedNodeRegistry>();
     manager.push_operation(op.clone());
 
     op
@@ -511,6 +511,6 @@ pub fn load_node_async(world: &mut World, node_path: &str) -> NodeLoadOperation 
 /// Request unloading a loaded node by ID.
 /// The actual despawn happens at end-of-frame in the loaded-node system.
 pub fn unload_node(world: &mut World, node_id: Uuid) -> bool {
-    let manager = world.resource_mut::<LoadedNodeRegistry>();
+    let mut manager = world.resource_mut::<LoadedNodeRegistry>();
     manager.request_unload(node_id)
 }

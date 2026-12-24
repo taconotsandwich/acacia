@@ -18,7 +18,7 @@ fn check_pointer(world: &acacia_ecs::World, operation: PointerOperation) -> Resu
 }
 
 /// Ensure `CursorState` resource exists, inserting a default if absent.
-fn ensure_cursor_state(world: &mut acacia_ecs::world::World) -> &mut acacia_input::CursorState {
+fn ensure_cursor_state(world: &mut acacia_ecs::world::World) -> acacia_ecs::MutRef<'_, acacia_input::CursorState> {
     if world.get_resource::<acacia_input::CursorState>().is_none() {
         world.insert_resource(acacia_input::CursorState::new());
     }
@@ -86,8 +86,8 @@ pub extern "C" fn acacia_cursor_set_custom(
             #[cfg(not(feature = "window"))]
             let request: Option<CursorRequest> = None;
 
-            if let Some(input) = world.get_resource_mut::<acacia_input::Input>() {
-                acacia_input::engine::InputState::of_mut(input)
+            if let Some(mut input) = world.get_resource_mut::<acacia_input::Input>() {
+                acacia_input::engine::InputState::of_mut(&mut input)
                     .set_script_cursor_request(primary_window, request.clone());
             } else if request.is_some() {
                 let mut input = acacia_input::engine::InputState::new();
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_cursor_set_custom(
                 world.insert_resource(input.into_input());
             }
 
-            let cursor = ensure_cursor_state(world);
+            let mut cursor = ensure_cursor_state(world);
             cursor.set_custom(texture_handle, hotspot_x, hotspot_y, mode);
             if texture_handle == 0 {
                 cursor.reset_window_appearance(primary_window);

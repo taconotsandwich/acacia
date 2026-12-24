@@ -24,7 +24,7 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
         return;
     };
     let uniform = active_camera_view_uniform(world).unwrap_or_else(ViewUniform::zeroed);
-    let Some(resources) = world.get_resource_mut::<TerrainRenderResources>() else {
+    let Some(mut resources) = world.get_resource_mut::<TerrainRenderResources>() else {
         return;
     };
     if let Err(error) = resources.stream_view(&gpu, &uniform) {
@@ -74,7 +74,7 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
     }
 
     let gpu = world.get_resource::<GpuDevice>().expect("checked above").clone();
-    let resources = world.resource_mut::<TerrainRenderResources>();
+    let mut resources = world.resource_mut::<TerrainRenderResources>();
     for res in needed {
         if let Err(error) = resources.grid_mesh_for(&gpu, res) {
             tracing::warn!(%error, resolution = res, "failed to build terrain grid mesh");

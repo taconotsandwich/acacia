@@ -25,7 +25,7 @@ fn sync_navigation_overlay_state(world: &mut World, info: WorldViewInfo) {
     let enabled = info.navigation_overlay_visible
         && info.surface == WorldViewSurface::Editor
         && info.view_mode == ViewportViewMode::D3;
-    if let Some(config) = world.get_resource_mut::<acacia_navigation::debug::NavDebugConfig>() {
+    if let Some(mut config) = world.get_resource_mut::<acacia_navigation::debug::NavDebugConfig>() {
         config.enabled = enabled;
     }
 }

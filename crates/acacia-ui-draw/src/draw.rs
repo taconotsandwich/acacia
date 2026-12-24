@@ -145,7 +145,7 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
             refreshed_by_canvas.push((canvas, refreshed));
         }
     }
-    if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
+    if let Some(mut store) = world.get_resource_mut::<UIDocumentStore>() {
         for (canvas, refreshed) in refreshed_by_canvas {
             if let Some(state) = store.get_mut(canvas) {
                 for node in refreshed {

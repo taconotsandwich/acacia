@@ -50,12 +50,12 @@ impl Plugin for SpritePlugin {
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests
         // that don't need .node round-trip).
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_camera_2d_descriptor(registry);
-            register_ysort_descriptor(registry);
-            register_isometric_sort_descriptor(registry);
-            register_parallax_layer_descriptor(registry);
-            register_sprite_renderer_descriptor(registry);
+        if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+            register_camera_2d_descriptor(&mut registry);
+            register_ysort_descriptor(&mut registry);
+            register_isometric_sort_descriptor(&mut registry);
+            register_parallax_layer_descriptor(&mut registry);
+            register_sprite_renderer_descriptor(&mut registry);
         }
 
         // Resource defaults.
@@ -83,9 +83,9 @@ impl Plugin for SpritePlugin {
             app.add_resource(AssetServer::new());
         }
         {
-            let server = app.world.resource_mut::<AssetServer>();
+            let mut server = app.world.resource_mut::<AssetServer>();
             server.register_loader(SpriteLoader);
-            crate::register_texture_atlas_data_loaders(server);
+            crate::register_texture_atlas_data_loaders(&mut server);
         }
 
         #[cfg(feature = "ui-integration")]

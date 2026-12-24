@@ -233,7 +233,7 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
     )
     .with_debug_readback()
     .with_usage(TextureUsages::COPY_DST)
-    .create(gpu, app.world.resource_mut::<TextureStore>());
+    .create(gpu, &mut app.world.resource_mut::<TextureStore>());
     gpu.write_texture(
         TexelCopyTextureInfo {
             texture: app.world.resource::<TextureStore>().texture(frame.texture).unwrap(),

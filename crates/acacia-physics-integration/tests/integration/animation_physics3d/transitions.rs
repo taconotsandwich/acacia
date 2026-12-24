@@ -398,7 +398,7 @@ fn rolling_back_to_before_the_first_prepare_takes_the_same_placements_again() {
             scale: Vec3::splat(2.0),
         },
     );
-    let physics = app.world.resource_mut::<PhysicsWorld3D>();
+    let mut physics = app.world.resource_mut::<PhysicsWorld3D>();
     physics.set_linear_velocity(body, Vec3::ZERO);
     physics.set_angular_velocity(body, Vec3::ZERO);
     spawned.restore(&mut app.world).unwrap();

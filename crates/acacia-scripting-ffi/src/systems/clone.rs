@@ -39,7 +39,7 @@ fn reshell_cloned_scripts(world: &mut World, source: Entity, cloned: Entity) {
     }
 
     let cloned_scripts = match world.get_resource_mut::<ManagedScriptStore>() {
-        Some(store) => store.clone_entity_storage(source, cloned),
+        Some(mut store) => store.clone_entity_storage(source, cloned),
         None => return,
     };
     if cloned_scripts.is_empty() {

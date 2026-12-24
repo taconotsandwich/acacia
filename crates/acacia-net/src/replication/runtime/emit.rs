@@ -56,7 +56,7 @@ pub(super) fn offer_schema_to_servers(resources: &mut RuntimeResources) {
 
 pub(super) fn emit_server_snapshots(world: &mut World, resources: &mut RuntimeResources) {
     if !matches!(resources.runtime.role(), SessionRole::Server | SessionRole::Host) {
-        if let Some(journal) = world.get_resource_mut::<ScriptMutationJournal>() {
+        if let Some(mut journal) = world.get_resource_mut::<ScriptMutationJournal>() {
             journal.clear();
         }
         return;

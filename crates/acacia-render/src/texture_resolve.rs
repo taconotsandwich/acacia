@@ -137,7 +137,7 @@ fn render_asset_target(world: &mut World, id: AssetId) -> Result<u64, TextureRes
 fn runtime_texture(world: &mut World, texture: TextureRef, bits: u64) -> Result<GpuTextureId, TextureResolveError> {
     let handle = Handle::<RuntimeTexture>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
     with_gpu(world, |world, gpu, textures| {
-        let registry = world
+        let mut registry = world
             .get_resource_mut::<RuntimeTextureRegistry>()
             .ok_or(TextureResolveError::MissingResource("RuntimeTextureRegistry"))?;
         if registry.get(handle).is_none() {
@@ -152,7 +152,7 @@ fn runtime_texture(world: &mut World, texture: TextureRef, bits: u64) -> Result<
 fn render_texture(world: &mut World, texture: TextureRef, bits: u64) -> Result<GpuTextureId, TextureResolveError> {
     let handle = Handle::<RenderTexture>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
     with_gpu(world, |world, gpu, textures| {
-        let registry = world
+        let mut registry = world
             .get_resource_mut::<RenderTextureRegistry>()
             .ok_or(TextureResolveError::MissingResource("RenderTextureRegistry"))?;
         if registry.get(handle).is_none() {

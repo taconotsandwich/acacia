@@ -68,7 +68,7 @@ pub fn warm_output_pipeline(
     let reads_motion = pipeline.reads_motion(world);
     let jitters = pipeline.jitters(world);
     {
-        let context = world.resource_mut::<CurrentRenderCameraOutput>();
+        let mut context = world.resource_mut::<CurrentRenderCameraOutput>();
         context.motion_vectors = reads_motion;
         context.jitters = jitters;
     }

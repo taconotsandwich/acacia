@@ -81,7 +81,7 @@ fn hydrate_documents(
                 continue;
             }
         };
-        let Some(assets) = world.get_resource_mut::<acacia_ui_mount::UIDocumentAssets>() else {
+        let Some(mut assets) = world.get_resource_mut::<acacia_ui_mount::UIDocumentAssets>() else {
             continue;
         };
         assets.insert(asset_id, document);

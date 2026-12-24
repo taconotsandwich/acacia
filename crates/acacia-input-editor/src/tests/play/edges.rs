@@ -52,7 +52,7 @@ fn play_input_edges_reach_game_systems_for_exactly_one_frame() {
         app.add_resource(ObservedInput::default());
         app.add_system(Phase::Update, observe_input);
         // Typed text reaches the game while a text session holds text input.
-        acacia_input::engine::InputState::of_mut(app.world.resource_mut::<Input>()).set_text_input_claimed(true);
+        acacia_input::engine::InputState::of_mut(&mut app.world.resource_mut::<Input>()).set_text_input_claimed(true);
     }
     backend.send_input(PlayInput::Keys(vec!["KeyA".into()])).unwrap();
     backend

@@ -233,7 +233,7 @@ fn set_enabled_storage(
     acacia_scripting_core::managed_component::set_enabled(world, entity, script_type_id, new_enabled)
         .expect("script attachment must have an ECS component");
     let revisions_before = {
-        let store = world.resource_mut::<ManagedScriptStore>();
+        let mut store = world.resource_mut::<ManagedScriptStore>();
         let revisions_before = store.revisions();
         store
             .set_lifecycle_active(entity, script_type_id, new_lifecycle_active)
@@ -290,7 +290,7 @@ fn rollback_enabled_storage(world: &mut acacia_ecs::World, dispatch: &EnabledDis
     )
     .expect("validated script attachment must have an ECS component");
     let revisions_before = {
-        let store = world.resource_mut::<ManagedScriptStore>();
+        let mut store = world.resource_mut::<ManagedScriptStore>();
         let revisions_before = store.revisions();
         store
             .set_lifecycle_active(dispatch.entity, dispatch.script_type_id, dispatch.old_lifecycle_active)

@@ -159,7 +159,7 @@ fn install_render3d_domain(app: &mut App) {
     // Zones that reach a 3D camera blend their exposure into its own.
     crate::zone_overrides::ZoneOverrides::register(&mut app.world);
 
-    let viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
+    let mut viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
     viewport_providers.register_viewport_provider(camera_3d_viewports_into);
     viewport_providers.register_target_validator(is_camera_3d_target);
 
@@ -170,13 +170,13 @@ fn install_render3d_domain(app: &mut App) {
         .resource_mut::<CameraRenderers>()
         .register_kind_culler(CameraSourceKind::Camera3D, cull_3d_entities);
 
-    if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-        register_camera_descriptor(registry);
-        register_mesh_filter_descriptor(registry);
-        register_mesh_renderer_descriptor(registry);
-        register_billboard_renderer_descriptor(registry);
-        register_skinned_mesh_renderer_descriptor(registry);
-        register_decal_descriptor(registry);
+    if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
+        register_camera_descriptor(&mut registry);
+        register_mesh_filter_descriptor(&mut registry);
+        register_mesh_renderer_descriptor(&mut registry);
+        register_billboard_renderer_descriptor(&mut registry);
+        register_skinned_mesh_renderer_descriptor(&mut registry);
+        register_decal_descriptor(&mut registry);
     }
 }
 

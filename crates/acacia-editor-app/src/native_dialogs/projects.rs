@@ -47,7 +47,7 @@ pub(super) fn create(
         world.resource_mut::<EditorPlatform>().new_project.error = "The editor services are unavailable.".into();
         return None;
     };
-    let platform = world.resource_mut::<EditorPlatform>();
+    let mut platform = world.resource_mut::<EditorPlatform>();
     if update.close_form {
         platform.new_project.cancel();
         platform.project_window = None;

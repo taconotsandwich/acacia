@@ -253,7 +253,8 @@ fn input_prompts_inside_eager_and_virtual_collections_sync_resize_and_cleanup() 
 
     // Switch active input scheme to PlayStation and confirm eager + virtual prompts update and resize.
     {
-        let input = InputState::of_mut(app.world.resource_mut::<Input>());
+        let mut input = app.world.resource_mut::<Input>();
+        let input = InputState::of_mut(&mut input);
         let user = input.primary_user();
         input.set_scheme(user, "PlayStation").unwrap();
     }
@@ -314,7 +315,8 @@ fn input_prompts_inside_eager_and_virtual_collections_sync_resize_and_cleanup() 
 
     // Switching to KeyboardMouse hides the prompt <img> and shows text.
     {
-        let input = InputState::of_mut(app.world.resource_mut::<Input>());
+        let mut input = app.world.resource_mut::<Input>();
+        let input = InputState::of_mut(&mut input);
         let user = input.primary_user();
         input.set_scheme(user, "KeyboardMouse").unwrap();
     }

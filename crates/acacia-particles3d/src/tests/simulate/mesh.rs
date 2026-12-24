@@ -138,7 +138,7 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     }
     drop(emitter);
     {
-        let server = world.resource_mut::<AssetServer>();
+        let mut server = world.resource_mut::<AssetServer>();
         server.register_loader(MeshLoader);
         let handle = server.load_from_bytes::<Mesh>(mesh_id, &encode_mesh(&quad_mesh()).unwrap());
         assert_eq!(handle.state(), AssetState::Loaded);

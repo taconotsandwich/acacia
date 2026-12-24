@@ -12,7 +12,7 @@ use crate::parity::{create, select};
 fn icon_buttons_say_what_they_do() {
     let mut fixture = Fixture::new();
     let project = {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let mut state = fixture.app.world.resource_mut::<LauncherState>();
         let project = state.controller.create("first").unwrap();
         state.revision += 1;
         project.path

@@ -127,7 +127,7 @@ pub(crate) fn dispatch_script_rpcs(world: &mut World) {
         };
         if blocked.contains(&sender) || matches!(target, Target::Pending) {
             blocked.insert(sender);
-            if let Some(inbox) = world.get_resource_mut::<ScriptRpcInbox>() {
+            if let Some(mut inbox) = world.get_resource_mut::<ScriptRpcInbox>() {
                 inbox.retain_pending(invocation);
             }
             continue;

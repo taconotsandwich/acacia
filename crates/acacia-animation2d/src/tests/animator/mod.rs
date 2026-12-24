@@ -228,11 +228,11 @@ fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
     app.world.add_component(cutscene_e, cutscene_anim);
 
     {
-        let time = app.world.resource_mut::<Time>();
+        let mut time = app.world.resource_mut::<Time>();
         time.add_clock(cutscene).unwrap();
         time.set_clock_scale(cutscene, 2.0).unwrap();
         time.set_scale(0.0).unwrap();
-        acacia_app::engine::TimeState::of_mut(time).advance_seconds_before_schedule(0.25);
+        acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     }
 
     app.update();
@@ -242,9 +242,9 @@ fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
     assert_eq!(app.world.get_component::<Animator2D>(cutscene_e).unwrap().time(), 0.5);
 
     {
-        let time = app.world.resource_mut::<Time>();
+        let mut time = app.world.resource_mut::<Time>();
         time.set_clock_paused(cutscene, true).unwrap();
-        acacia_app::engine::TimeState::of_mut(time).advance_seconds_before_schedule(0.25);
+        acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     }
 
     app.update();

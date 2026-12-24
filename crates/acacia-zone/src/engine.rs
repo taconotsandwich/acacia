@@ -33,7 +33,7 @@ pub fn install_zones(world: &mut World) {
     crate::zone3d::install(world);
     Zones::install(world);
     let registry = world.resource::<ZoneOverrideRegistry>().clone();
-    if let Some(server) = world.get_resource_mut::<AssetServer>() {
+    if let Some(mut server) = world.get_resource_mut::<AssetServer>() {
         server.register_loader(crate::loader::ZoneProfileLoader::new(registry));
     }
 }

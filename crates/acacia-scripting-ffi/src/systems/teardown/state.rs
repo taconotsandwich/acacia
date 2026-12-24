@@ -47,7 +47,7 @@ pub fn begin_managed_play_teardown(world: &mut World, targets: &[(Entity, Script
 }
 
 pub fn end_managed_play_teardown(world: &mut World) {
-    if let Some(state) = world.get_resource_mut::<ScriptTeardownState>() {
+    if let Some(mut state) = world.get_resource_mut::<ScriptTeardownState>() {
         state.play_teardown = false;
         state.reserved_scripts.clear();
     }
@@ -77,7 +77,7 @@ pub(crate) fn begin_script_retirement(world: &mut World, entity: Entity, script_
 }
 
 pub(crate) fn finish_script_retirement(world: &mut World, entity: Entity, script_type_id: ScriptTypeId) {
-    if let Some(state) = world.get_resource_mut::<ScriptTeardownState>() {
+    if let Some(mut state) = world.get_resource_mut::<ScriptTeardownState>() {
         state.retiring_scripts.remove(&(entity, script_type_id));
     }
 }

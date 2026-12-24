@@ -55,10 +55,10 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
                     list.layers.set_boundary_clip(layer, clip);
                 }
                 let pixels = render_configured(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode, |world| {
-                    if let Some(entries) = world.get_resource_mut::<UIOverlayDrawList>() {
+                    if let Some(mut entries) = world.get_resource_mut::<UIOverlayDrawList>() {
                         entries.entries[0].layout_size = layout_size;
                     }
-                    if let Some(entries) = world.get_resource_mut::<UIScreenCameraDrawList>() {
+                    if let Some(mut entries) = world.get_resource_mut::<UIScreenCameraDrawList>() {
                         entries.entries[0].layout_size = layout_size;
                     }
                 });
@@ -121,10 +121,10 @@ fn render_at_twice_the_scale(gpu: &GpuDevice, list: UIDrawList, mode: CanvasMode
             scale_factor: 2.0,
             ..Default::default()
         });
-        if let Some(entries) = world.get_resource_mut::<UIOverlayDrawList>() {
+        if let Some(mut entries) = world.get_resource_mut::<UIOverlayDrawList>() {
             entries.entries[0].layout_size = layout_size;
         }
-        if let Some(entries) = world.get_resource_mut::<UIScreenCameraDrawList>() {
+        if let Some(mut entries) = world.get_resource_mut::<UIScreenCameraDrawList>() {
             entries.entries[0].layout_size = layout_size;
         }
     })

@@ -47,7 +47,7 @@ pub(crate) fn finish_capture(
     let result = if let Some(index) = scene {
         let result = copy_scene(world, kept[index].1, target, viewport);
         if source.release
-            && let Some(pool) = world.get_resource_mut::<TexturePool>()
+            && let Some(mut pool) = world.get_resource_mut::<TexturePool>()
         {
             let (_, texture) = kept.remove(index);
             pool.release(texture);

@@ -69,7 +69,7 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
         ),
     );
     let grid_material = MaterialId(acacia_core::AssetId::new());
-    if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
+    if let Some(mut store) = app.world.get_resource_mut::<MaterialStore>() {
         store.insert(grid_material, UnlitMaterial::default().with_base_color(Color::WHITE));
     }
     let grid_entity = app.world.spawn();

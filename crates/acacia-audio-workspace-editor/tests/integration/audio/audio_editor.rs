@@ -91,9 +91,8 @@ fn the_audio_window_mounts_in_the_dock_of_a_project_that_enables_the_package() {
     assert_eq!(view.error, None);
     assert_eq!(view.document.as_deref(), Some(DOCUMENT));
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
-    let leaf = app
-        .world
-        .resource_mut::<EditorDock>()
+    let mut editor_dock = app.world.resource_mut::<EditorDock>();
+    let leaf = editor_dock
         .frames
         .get_mut(&0)
         .unwrap()

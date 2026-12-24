@@ -28,7 +28,7 @@ fn a_resized_window_reflows_its_panels_within_one_frame() {
     settle_dock(&mut app.world, &thread.handle());
     driver::run_until_idle(&mut app);
     for scale in [1.0, 2.0] {
-        let windows = app.world.resource_mut::<Windows>();
+        let mut windows = app.world.resource_mut::<Windows>();
         let state = windows.primary_mut().unwrap();
         state.width = 1600;
         state.height = 1000;

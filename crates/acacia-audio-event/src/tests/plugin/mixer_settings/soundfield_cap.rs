@@ -55,7 +55,7 @@ fn played_share(mix: &mut Mix) -> f32 {
         FRAMES as u64,
         FRAMES as f64 / 48_000.0,
     );
-    AudioState::of_mut(mix.app.world.resource_mut::<Audio>())
+    AudioState::of_mut(&mut mix.app.world.resource_mut::<Audio>())
         .play_soundfield(&clip, FIELD, &AudioPlayOptions::default())
         .unwrap();
     let audio_audio = mix.app.world.resource::<Audio>();

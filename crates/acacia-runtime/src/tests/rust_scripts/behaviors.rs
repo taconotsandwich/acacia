@@ -55,7 +55,7 @@ fn hosted_play_runs_wait_mutate_wait_and_end_of_frame_through_installed_systems(
     run_native_boot_attach(&mut app).unwrap();
     let seams = ScriptSeams::default();
     for expected in [0, 1, 1, 3] {
-        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+        acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>())
             .advance_before_schedule(Duration::from_millis(125));
         app.run_once();
         let context = acacia_script_host::engine::new_script_ctx(

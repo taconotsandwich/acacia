@@ -23,8 +23,8 @@ fn row_context_survives_retirement_of_the_producing_frame() {
     world.swap_events();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_selection_actions_flush_system(&mut world);
-    let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
-    let mut sink = acacia_ui_mount::action_events::UIActionSink::new(queue);
+    let mut queue = world.resource_mut::<acacia_events::EngineEventQueue>();
+    let mut sink = acacia_ui_mount::action_events::UIActionSink::new(&mut queue);
     assert!(sink.push(
         canvas,
         acacia_ui_mount::UIActionSource {

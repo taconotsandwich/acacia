@@ -249,7 +249,7 @@ fn deferred_control_work_items(controls: &[DispatchControlBatch]) -> Option<usiz
 }
 
 pub(super) fn clear_deferred_control_calls(world: &mut World) {
-    if let Some(queue) = world.get_resource_mut::<DeferredManagedControlCalls>() {
+    if let Some(mut queue) = world.get_resource_mut::<DeferredManagedControlCalls>() {
         queue.calls.clear();
         queue.draining = false;
         queue.accepted_calls = 0;
@@ -259,7 +259,7 @@ pub(super) fn clear_deferred_control_calls(world: &mut World) {
 }
 
 pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
-    let Some(queue) = world.get_resource_mut::<DeferredManagedControlCalls>() else {
+    let Some(mut queue) = world.get_resource_mut::<DeferredManagedControlCalls>() else {
         return true;
     };
     if queue.draining {
@@ -282,12 +282,12 @@ pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
             }
             let next = world
                 .get_resource_mut::<DeferredManagedControlCalls>()
-                .and_then(|queue| queue.calls.pop_front());
+                .and_then(|mut queue| queue.calls.pop_front());
             let Some(call) = next else {
                 break;
             };
             if !dispatch_controls_owned(world, call.controls, call.completion, false, None) {
-                let queue = world
+                let mut queue = world
                     .get_resource_mut::<DeferredManagedControlCalls>()
                     .expect("deferred managed control queue disappeared while draining");
                 if queue.failure.is_none() {

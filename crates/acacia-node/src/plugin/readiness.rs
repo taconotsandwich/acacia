@@ -30,7 +30,7 @@ impl SceneAssetReferences {
         if world.get_resource::<Self>().is_none() {
             world.insert_resource(Self::default());
         }
-        let sources = world.resource_mut::<Self>();
+        let mut sources = world.resource_mut::<Self>();
         if !sources
             .collectors
             .iter()
@@ -224,7 +224,7 @@ impl SceneAssets {
             if world.get_resource::<SceneAssetReferences>().is_none() {
                 world.insert_resource(SceneAssetReferences::default());
             }
-            let sources = world.resource_mut::<SceneAssetReferences>();
+            let mut sources = world.resource_mut::<SceneAssetReferences>();
             for (reference, error) in errors {
                 if sources.reported.insert(reference.clone()) {
                     tracing::error!("scene asset '{reference}' failed to load: {error}");

@@ -25,7 +25,8 @@ fn velocity_in(app: &App, id: u32, entity: Entity) -> (Option<Vec2>, Option<f32>
 }
 
 fn set_velocity_in(app: &mut App, id: u32, entity: Entity, linear: Vec2, angular: f32) {
-    let world = app.world.resource_mut::<PhysicsWorlds2D>().get_or_default(WorldId2D(id));
+    let mut physics_worlds2_d = app.world.resource_mut::<PhysicsWorlds2D>();
+    let world = physics_worlds2_d.get_or_default(WorldId2D(id));
     world.set_linear_velocity(entity, linear);
     world.set_angular_velocity(entity, angular);
 }

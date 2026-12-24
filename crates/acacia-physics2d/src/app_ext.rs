@@ -37,7 +37,7 @@ impl AppPhysicsExt2D for acacia_app::App {
         let routing: HashMap<Entity, WorldId2D> = systems::sync::collect_world_ids(&self.world);
         let entries: Vec<ForceEntry2D> = self.world.resource_mut::<ForceBuffer2D>().drain();
         {
-            let worlds = self.world.resource_mut::<PhysicsWorlds2D>();
+            let mut worlds = self.world.resource_mut::<PhysicsWorlds2D>();
             for entry in entries {
                 if let Some(wid) = routing.get(&entry.entity())
                     && let Some(w) = worlds.get_mut(*wid)

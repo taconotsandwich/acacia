@@ -23,11 +23,11 @@ fn app_with_launch_values() -> App {
 
 /// The keys and values published since the last call.
 fn published(app: &mut App) -> Vec<(String, String)> {
-    let values = app
+    let mut values = app
         .world
         .get_resource_mut::<LaunchValues>()
         .expect("the world has launch values");
-    LaunchValuesState::of_mut(values)
+    LaunchValuesState::of_mut(&mut values)
         .drain_published()
         .map(|published| (published.key.to_string(), published.value))
         .collect()

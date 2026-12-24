@@ -48,7 +48,7 @@ pub(crate) fn apply(world: &mut World, prepared: Option<PreparedAssetMaps>) {
         if world.get_resource::<acacia_input::Input>().is_none() {
             world.insert_resource(InputState::new().into_input());
         }
-        InputState::of_mut(world.resource_mut::<acacia_input::Input>()).apply_prepared_asset_maps(prepared);
+        InputState::of_mut(&mut world.resource_mut::<acacia_input::Input>()).apply_prepared_asset_maps(prepared);
     }
 }
 

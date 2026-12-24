@@ -170,8 +170,9 @@ impl ScriptHarness {
     /// it in `resource_read` or `resource_write` only when it is inserted
     /// before the first frame pass after that script's attach.
     pub fn insert_resource<R: Resource>(&mut self, resource: R) {
-        let registry = Arc::get_mut(&mut self.world.resource_mut::<HarnessScripts>().0)
-            .expect("no pass holds the script registry between harness calls");
+        let mut harness_scripts = self.world.resource_mut::<HarnessScripts>();
+        let registry =
+            Arc::get_mut(&mut harness_scripts.0).expect("no pass holds the script registry between harness calls");
         let mut resources = ResourceAccessRegistry::clone(registry.resource_access());
         resources.register::<R>();
         registry.set_resource_access(resources);
@@ -212,19 +213,22 @@ impl ScriptHarness {
 
     /// Set the frame delta used by subsequent [`update`](Self::update) calls.
     pub fn set_delta_time(&mut self, delta_time: f32) {
-        let state = TimeState::of_mut(self.world.resource_mut::<Time>());
+        let mut time = self.world.resource_mut::<Time>();
+        let state = TimeState::of_mut(&mut time);
         state.set_delta_secs(delta_time);
     }
 
     /// Set the unscaled frame delta used by subsequent [`update`](Self::update) calls.
     pub fn set_unscaled_delta_time(&mut self, unscaled_delta_time: f32) {
-        let state = TimeState::of_mut(self.world.resource_mut::<Time>());
+        let mut time = self.world.resource_mut::<Time>();
+        let state = TimeState::of_mut(&mut time);
         state.set_unscaled_delta_secs(unscaled_delta_time);
     }
 
     /// Set the fixed timestep used by subsequent [`fixed_update`](Self::fixed_update) calls.
     pub fn set_fixed_delta_time(&mut self, fixed_delta_time: f32) {
-        let state = TimeState::of_mut(self.world.resource_mut::<Time>());
+        let mut time = self.world.resource_mut::<Time>();
+        let state = TimeState::of_mut(&mut time);
         state.set_fixed_delta_secs(fixed_delta_time);
     }
 
@@ -232,11 +236,11 @@ impl ScriptHarness {
     /// enable transitions, `Start` for instances that have not started, and
     /// `Update`.
     pub fn update(&mut self) {
-        let time = self.world.resource_mut::<Time>();
+        let mut time = self.world.resource_mut::<Time>();
         let frame_count = time.frame_count() + 1;
         let elapsed = time.total_secs() + f64::from(time.delta_secs());
         let unscaled_elapsed = time.unscaled_total_secs() + f64::from(time.unscaled_delta_secs());
-        let state = TimeState::of_mut(time);
+        let state = TimeState::of_mut(&mut time);
         state.set_frame_count(frame_count);
         state.set_total_secs(elapsed);
         state.set_unscaled_total_secs(unscaled_elapsed);
@@ -246,9 +250,9 @@ impl ScriptHarness {
     /// Advance the fixed clock by `fixed_delta_time`, then run `FixedUpdate`
     /// on started instances.
     pub fn fixed_update(&mut self) {
-        let time = self.world.resource_mut::<Time>();
+        let mut time = self.world.resource_mut::<Time>();
         let fixed_delta = time.fixed_delta_time();
-        TimeState::of_mut(time).advance_fixed_tick(fixed_delta, None);
+        TimeState::of_mut(&mut time).advance_fixed_tick(fixed_delta, None);
         self.run_phase(Phase::FixedUpdate);
     }
 

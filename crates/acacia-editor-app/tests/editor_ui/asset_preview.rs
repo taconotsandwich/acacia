@@ -47,7 +47,8 @@ pub(super) fn project_session(root: &std::path::Path) -> EditorSession {
 }
 
 pub(super) fn show(app: &mut App, old: &str, panel: &str) {
-    let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+    let mut editor_dock = app.world.resource_mut::<EditorDock>();
+    let frame = editor_dock.frames.get_mut(&0).unwrap();
     let leaf = frame.leaves.iter_mut().find(|leaf| leaf.selected_panel == old).unwrap();
     leaf.selected_panel = panel.into();
     run_until_idle(app);
@@ -195,7 +196,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
     pointer_frame(&mut app, point, false);
     run_until_idle(&mut app);
     let wheel = |app: &mut App, window| {
-        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: window,

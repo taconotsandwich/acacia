@@ -65,7 +65,7 @@ fn area_pixel(gpu: &GpuDevice, samples: u32, scale: f32, extra: Extra, scene: Sc
     app.world
         .resource_mut::<acacia_render::RenderTargetSettings>()
         .render_scale = scale;
-    let config = app.world.resource_mut::<ShadowConfig>();
+    let mut config = app.world.resource_mut::<ShadowConfig>();
     config.filter = scene.filter;
     config.depth_bias = 0.0001;
     if scene.layered {

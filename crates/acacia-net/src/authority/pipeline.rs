@@ -299,7 +299,7 @@ fn finish_validation_pass(world: &mut World, scratch: ValidationScratch, pass_st
 }
 
 fn merge_validation_stats(world: &mut World, delta: ValidationStats) {
-    if let Some(stats) = world.get_resource_mut::<ValidationStats>() {
+    if let Some(mut stats) = world.get_resource_mut::<ValidationStats>() {
         stats.passes += delta.passes;
         stats.owned_entities_seen += delta.owned_entities_seen;
         stats.validator_invocations += delta.validator_invocations;

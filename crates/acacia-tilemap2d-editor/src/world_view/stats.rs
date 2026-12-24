@@ -73,7 +73,7 @@ fn collect(world: &mut World) {
             viewable_atlases: viewable_tile_atlases(world),
         }
     };
-    let total = world.resource_mut::<TileOutputCounters>();
+    let mut total = world.resource_mut::<TileOutputCounters>();
     total.tilemaps += output.tilemaps;
     total.cells += output.cells;
     total.nonzero += output.nonzero;

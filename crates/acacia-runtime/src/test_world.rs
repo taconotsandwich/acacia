@@ -213,7 +213,7 @@ pub unsafe extern "C" fn acacia_test_world_load_zone_profile(
             ZoneProfile::TYPE_NAME
         );
         let loaded = acacia_scripting_core::ffi::access::write_world(|world| {
-            let server = world.get_resource_mut::<AssetServer>()?;
+            let mut server = world.get_resource_mut::<AssetServer>()?;
             server.add_catalog(TomlCatalog::from_toml(&catalog).expect("fixture catalog"));
             let handle = server.load_from_bytes::<ZoneProfile>(id, bytes);
             if let Some(error) = acacia_loader::engine::handle_error(&handle) {

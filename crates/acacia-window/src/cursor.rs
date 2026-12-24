@@ -47,7 +47,7 @@ impl crate::WindowState {
 /// Take the cursor the input API asked for since a window last applied one,
 /// as the commands that apply it to window `id`.
 pub fn take_input_cursor_request(world: &mut World, id: crate::WindowId) -> Option<[crate::WindowCommand; 2]> {
-    let cursor = world.get_resource_mut::<CursorState>().filter(|cursor| cursor.dirty)?;
+    let mut cursor = world.get_resource_mut::<CursorState>().filter(|cursor| cursor.dirty)?;
     cursor.dirty = false;
     Some([
         crate::WindowCommand::SetCursorVisible {
@@ -68,7 +68,7 @@ pub fn take_input_cursor_request(world: &mut World, id: crate::WindowId) -> Opti
 /// resolved appearance differs from the window's current state.
 pub fn take_input_cursor_appearance_commands(world: &mut World, id: crate::WindowId) -> Vec<crate::WindowCommand> {
     let current = window_cursor(world, id);
-    let Some(cursor) = world.get_resource_mut::<CursorState>() else {
+    let Some(mut cursor) = world.get_resource_mut::<CursorState>() else {
         return Vec::new();
     };
     let Some((icon, image)) = cursor.take_window_appearance(id.0) else {
@@ -89,7 +89,7 @@ pub fn take_input_cursor_appearance_commands(world: &mut World, id: crate::Windo
 /// Flush all dirty cursor appearance updates in [`CursorState`] onto [`WindowCommands`].
 pub fn sync_input_cursor_commands(world: &mut World) {
     let entries = {
-        let Some(cursor) = world.get_resource_mut::<CursorState>() else {
+        let Some(mut cursor) = world.get_resource_mut::<CursorState>() else {
             return;
         };
         cursor.drain_window_appearances_with_dirty()
@@ -112,7 +112,7 @@ pub fn sync_input_cursor_commands(world: &mut World) {
         }
     }
     if !commands.is_empty()
-        && let Some(queue) = world.get_resource_mut::<crate::WindowCommands>()
+        && let Some(mut queue) = world.get_resource_mut::<crate::WindowCommands>()
     {
         queue.queue.extend(commands);
     }
@@ -157,7 +157,7 @@ pub fn report_input_cursor(world: &mut World) {
                 .collect()
         })
         .unwrap_or_default();
-    let Some(cursor) = world.get_resource_mut::<CursorState>() else {
+    let Some(mut cursor) = world.get_resource_mut::<CursorState>() else {
         return;
     };
     if let Some((id, visible, grab, icon, image)) = primary {

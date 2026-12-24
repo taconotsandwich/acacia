@@ -307,10 +307,10 @@ impl AcaciaApp {
     }
 
     pub(super) fn remove_native_window(&mut self, id: AcaciaWindowId) {
-        if let Some(handles) = self.app.world.get_resource_mut::<acacia_window::NativeWindowHandles>() {
+        if let Some(mut handles) = self.app.world.get_resource_mut::<acacia_window::NativeWindowHandles>() {
             handles.remove(id);
         }
-        if let Some(menus) = self.app.world.get_resource_mut::<acacia_window::WindowMenus>() {
+        if let Some(mut menus) = self.app.world.get_resource_mut::<acacia_window::WindowMenus>() {
             menus.remove(id);
         }
         self.surfaces.remove(&id);
@@ -321,7 +321,7 @@ impl AcaciaApp {
         // are not held against whatever window is opened next.
         #[cfg(feature = "accessibility")]
         self.accessibility.remove(&id);
-        if let Some(accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() {
+        if let Some(mut accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() {
             accessibility.forget(id);
         }
         if let Some(window) = self.windows.remove(&id) {
@@ -331,16 +331,16 @@ impl AcaciaApp {
     }
 
     pub(super) fn remove_window_state(&mut self, id: AcaciaWindowId) {
-        if let Some(preparation) = self.app.world.get_resource_mut::<WindowPreparation>() {
+        if let Some(mut preparation) = self.app.world.get_resource_mut::<WindowPreparation>() {
             preparation.forget(id);
         }
-        if let Some(requests) = self.app.world.get_resource_mut::<acacia_window::WindowCloseRequests>() {
+        if let Some(mut requests) = self.app.world.get_resource_mut::<acacia_window::WindowCloseRequests>() {
             requests.forget(id);
         }
-        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+        if let Some(mut windows) = self.app.world.get_resource_mut::<Windows>() {
             windows.remove(id);
         }
-        if let Some(frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
+        if let Some(mut frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
             frames.remove(id);
         }
         sync_application_focus(&mut self.app.world);
@@ -357,7 +357,7 @@ impl AcaciaApp {
             .app
             .world
             .get_resource_mut::<WindowPreparation>()
-            .is_some_and(|pending| pending.presented(id));
+            .is_some_and(|mut pending| pending.presented(id));
         #[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
         if (id != PRIMARY_WINDOW_ID || prepared)
             && let Some(window) = self.windows.get(&id)

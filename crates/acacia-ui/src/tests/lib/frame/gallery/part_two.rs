@@ -184,7 +184,8 @@ fn part_two_gallery_input_prompt() {
     let mut app = gallery_app();
     let ps_glyph = AssetId::new();
     {
-        let input = InputState::of_mut(app.world.resource_mut::<Input>());
+        let mut input = app.world.resource_mut::<Input>();
+        let input = InputState::of_mut(&mut input);
         input.enable_ui_actions();
         input.action_maps.schemes = vec![
             acacia_input::engine::control_scheme_new(
@@ -233,7 +234,8 @@ fn part_two_gallery_input_prompt() {
 
     // Switch active scheme to PlayStation and verify the prompt switches to Cross + glyph.
     {
-        let input = InputState::of_mut(app.world.resource_mut::<Input>());
+        let mut input = app.world.resource_mut::<Input>();
+        let input = InputState::of_mut(&mut input);
         let user = input.primary_user();
         input.set_scheme(user, "PlayStation").unwrap();
     }
@@ -280,7 +282,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
 
     let mut app = gallery_app();
     let queue = Arc::new(Mutex::new(Vec::<QueuedInputEvent>::new()));
-    InputState::of_mut(app.world.resource_mut::<Input>()).set_provider(Box::new(PadProvider {
+    InputState::of_mut(&mut app.world.resource_mut::<Input>()).set_provider(Box::new(PadProvider {
         devices: vec![InputDeviceDescription {
             id: InputDeviceId(2),
             layout: "Gamepad".into(),

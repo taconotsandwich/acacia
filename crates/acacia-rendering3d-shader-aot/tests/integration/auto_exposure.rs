@@ -241,7 +241,7 @@ impl MeterApp {
 
     fn resize(&mut self, (width, height): (u32, u32)) {
         if let Some(old) = self.app.world.remove_resource::<FrameTarget>() {
-            old.destroy(self.app.world.resource_mut::<TextureStore>()).unwrap();
+            old.destroy(&mut self.app.world.resource_mut::<TextureStore>()).unwrap();
         }
         let target = FrameTargetDescriptor::new(
             FrameTargetKind::GameView,
@@ -250,7 +250,7 @@ impl MeterApp {
             height,
             TextureFormat::Rgba8UnormSrgb,
         )
-        .create(&self.gpu, self.app.world.resource_mut::<TextureStore>());
+        .create(&self.gpu, &mut self.app.world.resource_mut::<TextureStore>());
         self.app.world.insert_resource(target);
     }
 

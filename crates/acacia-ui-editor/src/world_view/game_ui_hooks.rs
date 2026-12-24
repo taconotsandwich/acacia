@@ -95,7 +95,7 @@ fn highlight(world: &mut World, rect: Option<[f32; 4]>, color: acacia_core::Colo
     if rect.is_none() && !has_resource {
         return;
     }
-    if let Some(existing) = world.get_resource_mut::<UIDebugHighlight>() {
+    if let Some(mut existing) = world.get_resource_mut::<UIDebugHighlight>() {
         existing.rect = rect;
         existing.color = color;
         existing.thickness = thickness;

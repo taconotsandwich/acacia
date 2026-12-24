@@ -248,7 +248,7 @@ impl Fixture {
         );
         super::sky_view::set_output(app, Some(view.camera), options.exposure);
         {
-            let output = app.world.resource_mut::<CurrentRenderCameraOutput>();
+            let mut output = app.world.resource_mut::<CurrentRenderCameraOutput>();
             output.capture = options.capture;
             if !options.clouds {
                 output.environment_effects = output.environment_effects & !EnvironmentEffects::CLOUDS;

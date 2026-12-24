@@ -2,7 +2,7 @@
 /// must report for a frame to be routed at all, parked away from everything, so
 /// the only thing this frame states is which keys are down.
 pub fn hold_keys(world: &mut World, keys: &[&str]) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, AWAY_FROM_EVERYTHING, &[]);
     window_keys(world, PRIMARY_WINDOW_ID, keys);

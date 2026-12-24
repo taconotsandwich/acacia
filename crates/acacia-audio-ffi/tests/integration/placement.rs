@@ -20,7 +20,7 @@ use std::sync::Arc;
 fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
     let (mut world, rx) = super::support::source_world();
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
@@ -95,7 +95,7 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
 fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
     let (mut world, rx) = super::support::source_world();
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();

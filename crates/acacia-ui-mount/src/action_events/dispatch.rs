@@ -210,7 +210,7 @@ pub(crate) fn remove_entity_listener(world: &mut World, entity: Entity, listener
     };
     world
         .get_resource_mut::<EventListeners>()
-        .is_some_and(|listeners| listeners.remove(entity, id))
+        .is_some_and(|mut listeners| listeners.remove(entity, id))
 }
 
 /// Whether `entity` holds `listener` in `world`'s [`EventListeners`].
@@ -233,7 +233,7 @@ pub(crate) fn has_any_entity_listener(world: &World, entity: Entity) -> bool {
 /// Remove every UI listener owned by `owner` (or only `instance`) from
 /// `world`'s [`EventListeners`].
 pub(crate) fn remove_listeners_of(world: &mut World, owner: UIListenerHostKind, instance: Option<u64>) {
-    let Some(listeners) = world.get_resource_mut::<EventListeners>() else {
+    let Some(mut listeners) = world.get_resource_mut::<EventListeners>() else {
         return;
     };
     listeners.remove_where(|slot| {
@@ -511,7 +511,7 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
             if !world.is_alive(node) {
                 return;
             }
-            let live = world.get_resource_mut::<EventListeners>().is_some_and(|listeners| {
+            let live = world.get_resource_mut::<EventListeners>().is_some_and(|mut listeners| {
                 let exists = listeners.contains(node, id);
                 if exists && options.once {
                     listeners.remove(node, id);

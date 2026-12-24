@@ -229,8 +229,8 @@ pub fn physics_inspection_provider() -> Box<dyn InspectionProvider> {
 ///
 /// The first call on a world also registers [`PhysicsInspectionProvider`] there.
 pub fn configure_physics_inspection(world: &mut World, configure: impl FnOnce(&mut PhysicsInspectionState)) {
-    if let Some(state) = world.get_resource_mut::<PhysicsInspectionState>() {
-        configure(state);
+    if let Some(mut state) = world.get_resource_mut::<PhysicsInspectionState>() {
+        configure(&mut state);
         return;
     }
     let mut state = PhysicsInspectionState::default();

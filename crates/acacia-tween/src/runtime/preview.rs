@@ -41,7 +41,7 @@ impl PreviewEntry {
         if count == 0 {
             return;
         }
-        if let Some(runtime) = world.get_resource_mut::<Tween>() {
+        if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
             runtime.outputs.preview_writers -= count;
             self.playback.release_output_slots(&mut runtime.outputs);
             runtime.release_outputs(&mut self.playback);
@@ -111,14 +111,14 @@ pub fn begin(world: &mut World, clip: &TweenClip, bindings: &TweenBindings) -> R
     super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
-    if let Some(runtime) = world.get_resource_mut::<Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
         runtime.play_headroom = 0;
     }
     let mut playback = Playback::compile_mode(world, clip, bindings, 0, true)?;
     check_conflicts(world, &playback)?;
     if world
         .get_resource_mut::<Tween>()
-        .is_some_and(|runtime| runtime.playbacks.iter_mut().any(|(_, other)| playback.conflicts(other)))
+        .is_some_and(|mut runtime| runtime.playbacks.iter_mut().any(|(_, other)| playback.conflicts(other)))
     {
         return Err(TweenError::ConflictingTarget);
     }
@@ -174,7 +174,7 @@ fn sync_open(world: &mut World) {
     let open = world
         .get_resource_mut::<Previews>()
         .is_some_and(|previews| !previews.0.is_empty());
-    if let Some(runtime) = world.get_resource_mut::<Tween>() {
+    if let Some(mut runtime) = world.get_resource_mut::<Tween>() {
         runtime.previews_open = open;
     }
 }

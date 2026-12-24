@@ -188,7 +188,7 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
 
     let output = texture(
         &gpu,
-        app.world.resource_mut::<TextureStore>(),
+        &mut app.world.resource_mut::<TextureStore>(),
         TextureFormat::Rgba8UnormSrgb,
     );
     let (pixels, gpu_instances) = render_and_readback(&mut app, &gpu, output);
@@ -307,7 +307,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
 
     let output = texture(
         &gpu,
-        app.world.resource_mut::<TextureStore>(),
+        &mut app.world.resource_mut::<TextureStore>(),
         TextureFormat::Rgba8UnormSrgb,
     );
     let (pixels, _) = render_and_readback(&mut app, &gpu, output);
@@ -352,7 +352,7 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
 
     let output = texture(
         &gpu,
-        app.world.resource_mut::<TextureStore>(),
+        &mut app.world.resource_mut::<TextureStore>(),
         TextureFormat::Rgba8UnormSrgb,
     );
 

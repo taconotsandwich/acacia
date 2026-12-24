@@ -280,7 +280,7 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
 /// A cubemap sky in the world's store, `size` texels across: mip `mip` of
 /// face `face` all `colors[mip][face]`.
 pub(super) fn cubemap(app: &mut App, gpu: &GpuDevice, size: u32, colors: &[[[u8; 4]; 6]]) -> GpuTextureId {
-    let textures = app.world.resource_mut::<TextureStore>();
+    let mut textures = app.world.resource_mut::<TextureStore>();
     let handle = textures.create(
         gpu,
         &acacia_rhi::TextureDescriptor::new(

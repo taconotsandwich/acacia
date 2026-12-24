@@ -77,7 +77,7 @@ pub fn poll_input_for_test(world: &mut World) {
         world.insert_resource(CursorState::new());
     }
     let mut added_provider = false;
-    if let Some(pending) = world.get_resource_mut::<PendingInputProviders>() {
+    if let Some(mut pending) = world.get_resource_mut::<PendingInputProviders>() {
         for provider in pending.0.drain(..) {
             input.add_provider(provider);
             added_provider = true;

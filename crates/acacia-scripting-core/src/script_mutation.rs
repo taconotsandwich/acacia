@@ -103,7 +103,7 @@ impl ScriptStorageMutationPublication {
         if world.get_resource::<ScriptMutationJournal>().is_none() {
             world.insert_resource(ScriptMutationJournal::default());
         }
-        let journal = world.resource_mut::<ScriptMutationJournal>();
+        let mut journal = world.resource_mut::<ScriptMutationJournal>();
         for mutation in mutations {
             journal.record_owner_resync(mutation.owner());
         }
@@ -185,7 +185,7 @@ pub fn advance_script_storage_mutation_publication(world: &mut World) -> Result<
     if active_storage_mutation_revision_for_world(world_identity).is_none() {
         return advance_storage_epoch(world);
     }
-    let revision = if let Some(epoch) = world.get_resource_mut::<ScriptStorageEpoch>() {
+    let revision = if let Some(mut epoch) = world.get_resource_mut::<ScriptStorageEpoch>() {
         epoch.advance()?
     } else {
         panic!("active script storage publication lost ScriptStorageEpoch");
@@ -244,7 +244,7 @@ fn active_storage_mutation_revision_for_world(world: usize) -> Option<Revision> 
 }
 
 fn advance_storage_epoch(world: &mut World) -> Result<Revision, RevisionExhausted> {
-    if let Some(epoch) = world.get_resource_mut::<ScriptStorageEpoch>() {
+    if let Some(mut epoch) = world.get_resource_mut::<ScriptStorageEpoch>() {
         return epoch.advance();
     }
     let mut epoch = ScriptStorageEpoch::new(Revision::FIRST);

@@ -117,7 +117,8 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
             ..Default::default()
         });
     let rect = {
-        let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+        let mut editor_dock = app.world.resource_mut::<EditorDock>();
+        let frame = editor_dock.frames.get_mut(&0).unwrap();
         let leaf = frame
             .leaves
             .iter_mut()
@@ -278,7 +279,7 @@ fn each_window_keeps_its_own_hover() {
         store.get(entity).unwrap().hovered_node
     };
     let leave = |app: &mut App, window: acacia_window::WindowId| {
-        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: window,
@@ -319,7 +320,7 @@ fn each_window_keeps_its_own_hover() {
     assert!(main_hover.is_some(), "the pointer rests on the Log tab");
 
     // The pointer moves into the panel window, onto its dock-back button.
-    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(window, redock, &[]);
     app.update();
@@ -374,7 +375,7 @@ fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
     run_until_idle(&mut app);
     let rest = |app: &mut App, element: acacia_core::Entity| {
         let point = hierarchy::center(app, canvas, element);
-        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        let mut frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(window, point, &[]);
         app.update();

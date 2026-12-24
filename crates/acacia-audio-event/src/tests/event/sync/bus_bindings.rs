@@ -528,7 +528,7 @@ fn the_plugin_writes_bound_volumes_each_frame() {
     app.add_plugin(AudioPlugin::without_output());
     let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
     app.add_resource(events);
-    let events = app.world.resource_mut::<AudioEvents>();
+    let mut events = app.world.resource_mut::<AudioEvents>();
     events
         .set_audio_bus_bindings(table(vec![unit_curve(volume_of("SFX"))]))
         .unwrap();
@@ -539,7 +539,7 @@ fn the_plugin_writes_bound_volumes_each_frame() {
         mixer.bus_volume(mixer.find_bus("SFX").unwrap())
     };
     assert_eq!(volume(&app), Some(0.5));
-    let events = app.world.resource_mut::<AudioEvents>();
+    let mut events = app.world.resource_mut::<AudioEvents>();
     events.set_global_parameter("level", 0.25).unwrap();
     app.update();
     assert_eq!(volume(&app), Some(0.25));

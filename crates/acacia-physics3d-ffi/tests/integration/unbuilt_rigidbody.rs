@@ -50,7 +50,7 @@ fn build_body(world: &mut World, entity: FfiEntity) {
     let entity = Entity::from(entity);
     let rigidbody = *world.get_component::<Rigidbody3D>(entity).unwrap();
     let global = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
-    let physics = world.resource_mut::<PhysicsWorld3D>();
+    let mut physics = world.resource_mut::<PhysicsWorld3D>();
     physics.sync_entity(entity, &rigidbody, &global, None, &PhysicsSettings3D::default());
     assert!(physics.has_body(entity), "the body was built");
 }
@@ -330,7 +330,7 @@ fn a_kinematic_move_asked_before_the_body_is_built_runs_on_its_first_step() {
         );
         scope.with_mut(|world| {
             build_body(world, entity);
-            let physics = world.resource_mut::<PhysicsWorld3D>();
+            let mut physics = world.resource_mut::<PhysicsWorld3D>();
             physics.step(&PhysicsSettings3D::default());
             let (position, rotation) = physics.body_pose(Entity::from(entity)).unwrap();
             assert_eq!(position, target);

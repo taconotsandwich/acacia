@@ -14,7 +14,7 @@ use acacia_audio_mixer_control::test_effect as fixture;
 fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners() {
     let (mut world, receiver) = super::super::support::mixer_world();
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
-    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
+    let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     enter_world(&mut world, |scope| {
@@ -26,7 +26,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners()
                             .resource_mut::<AudioMixer>()
                             .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(fixture::TypedEffect::new()))
                     } else {
-                        AudioState::of_mut(world.resource_mut::<Audio>())
+                        AudioState::of_mut(&mut world.resource_mut::<Audio>())
                             .add_custom_effect(voice, |_, _, _| Box::new(fixture::TypedEffect::new()))
                     }
                 })
@@ -73,7 +73,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners()
                     if bus {
                         world.resource_mut::<AudioMixer>().remove_effect(effect)
                     } else {
-                        AudioState::of_mut(world.resource_mut::<Audio>()).remove_effect(effect)
+                        AudioState::of_mut(&mut world.resource_mut::<Audio>()).remove_effect(effect)
                     }
                 })
                 .unwrap();
