@@ -61,6 +61,12 @@ editor-audio-qualification: import-fixture-worker
 editor-audio-live-play: editor-play-child-fixture
     cargo test -p acacia-audio-session-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
 
+# the plans of networking, whose games connect to each other in real Play children
+[private, group("editor")]
+[metadata("id=editor.networking-live-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet", "packages=acacia-networking")]
+editor-networking-live-play:
+    cargo test -p acacia-net-editor --features host --test integration live_play::the_plans_of_networking_connect_their_games --locked -- --ignored --exact --test-threads=1
+
 # native script live field edits during Play
 [private, group("editor")]
 [metadata("id=editor.native-live-fields", "timeout=1200", "host=dev-only-host", "kind=libtest")]

@@ -3936,6 +3936,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-protocol",
  "acacia-engine-packages",
+ "acacia-node",
  "acacia-project",
  "tempfile",
 ]

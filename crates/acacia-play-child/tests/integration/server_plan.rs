@@ -3,17 +3,15 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use acacia_asset::RuntimeRole;
-use acacia_editor::project::{
-    BuildCancelHandle, BuildScriptsParams, prepare_build_scripts_params, run_build_scripts_blocking,
-};
 use acacia_editor::session::EditorSession;
-use acacia_editor::state::{EditorState, Node};
-use acacia_editor_play::{PlayChild, PlaySessionState};
+use acacia_editor::test_play_project::{
+    self, ROLES, build_image, is_running, open_session, published_values, share_target, write_import_manifest,
+    write_managed_scripts,
+};
+use acacia_editor_play::PlaySessionState;
 
-const ROLES: [RuntimeRole; 2] = [RuntimeRole::Server, RuntimeRole::Client];
 const SERVER_WORLD: &str = "assets/worlds/server.acacia";
 
 /// The client joins at the door the server opens. The server starts in the
@@ -122,63 +120,31 @@ fn write_project(root: &Path) {
     acacia_project::cargo_workspace::write_default(root, &["program_probe"]).unwrap();
     super::write_script_crate(root, "program_probe", &program_probe("first"));
     std::fs::write(root.join("acacia.toml"), MANIFEST).unwrap();
-    let scripts = root.join("assets/scripts/csharp");
-    std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(scripts.join("DoorProbe.cs"), MANAGED_PROBE).unwrap();
-    std::fs::write(scripts.join("InputFrameTool.cs"), INPUT_TOOL).unwrap();
+    let scripts = [("DoorProbe.cs", MANAGED_PROBE), ("InputFrameTool.cs", INPUT_TOOL)];
+    write_managed_scripts(root, &scripts);
     std::fs::create_dir_all(root.join("assets/worlds")).unwrap();
     acacia_node::write_node_file(&root.join(SERVER_WORLD), &world("Host")).unwrap();
-    super::write_import_manifest(root);
+    write_import_manifest(root);
     for role in ROLES {
-        super::share_target(root, role);
+        share_target(root, role);
     }
 }
 
 /// Compile the C# scripts for `role`, and say whether the input tool is
 /// among them.
 fn build_managed_scripts(root: &Path, role: RuntimeRole) -> bool {
-    let params = BuildScriptsParams {
-        role,
-        ..prepare_build_scripts_params(root.to_str().unwrap()).unwrap()
-    };
-    let built = run_build_scripts_blocking(&params, &BuildCancelHandle::new(), |_| {}).unwrap();
-    let assembly = std::fs::read(built.script_assembly_path.unwrap()).unwrap();
+    let assembly = test_play_project::build_managed_scripts(root, role);
     let has = |name: &str| assembly.windows(name.len()).any(|window| window == name.as_bytes());
     assert!(has("DoorProbe"), "{role:?}");
     has("InputFrameTool")
 }
 
-/// The project open in the editor, with the client's world as its document.
-fn open(root: &Path) -> EditorSession {
-    let world = world("Player");
-    let mut state = EditorState::default();
-    state.set_project("Server Plan", root.to_str().unwrap(), "Ready");
-    state.set_world_document("assets/worlds/client.acacia", &world.header);
-    state.set_nodes(world.nodes.into_iter().map(Node::from_node_data).collect());
-    let mut session = EditorSession::from_state(state);
-    session.install_play_backend(PlayChild::new()).unwrap();
-    session
-}
-
 /// What the game `index` published, with its process apart.
 fn published(session: &EditorSession, index: usize) -> (BTreeMap<String, String>, String) {
-    let mut values: BTreeMap<_, _> = session
-        .play_published_values(index)
-        .iter()
-        .map(|published| (published.key.clone(), published.value.clone()))
-        .collect();
+    let mut values = published_values(session, index);
     let process = values.remove("csharp.process");
     let process = process.unwrap_or_else(|| panic!("game {index} runs its C# script: {values:?}"));
     (values, process)
-}
-
-fn is_running(process: &str) -> bool {
-    Command::new("kill")
-        .args(["-0", process])
-        .stderr(Stdio::null())
-        .status()
-        .unwrap()
-        .success()
 }
 
 /// Play the plan until both games ran their scripts, and find each with the
@@ -228,9 +194,9 @@ fn a_plan_plays_a_server_beside_its_client() {
     write_project(&root);
     assert_eq!(ROLES.map(|role| build_managed_scripts(&root, role)), [false, true]);
     for role in ROLES {
-        super::build(&root, role);
+        build_image(&root, role);
     }
-    let mut session = open(&root);
+    let mut session = open_session(&root, "assets/worlds/client.acacia", world("Player"));
 
     session.enter_play_plan(Some("hosted")).unwrap();
     let first = play_both_roles(&mut session, "first");
@@ -239,7 +205,7 @@ fn a_plan_plays_a_server_beside_its_client() {
 
     std::fs::write(root.join("program_probe/src/lib.rs"), program_probe("second")).unwrap();
     for role in ROLES {
-        super::build(&root, role);
+        build_image(&root, role);
     }
     let reload = session.reload_active_play_scripts().unwrap();
     assert!(reload.message.contains("Restarted"), "{}", reload.message);
