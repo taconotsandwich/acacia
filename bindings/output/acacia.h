@@ -263,6 +263,7 @@ typedef struct acacia_ffi_water_surface acacia_ffi_water_surface;
 typedef struct acacia_ffi_water_sample acacia_ffi_water_sample;
 typedef struct acacia_ffi_buoyancy acacia_ffi_buoyancy;
 typedef struct acacia_window_descriptor acacia_window_descriptor;
+typedef struct acacia_monitor_info acacia_monitor_info;
 typedef struct acacia_zone2_d acacia_zone2_d;
 typedef struct acacia_zone3_d acacia_zone3_d;
 typedef struct acacia_zone_projection2_d acacia_zone_projection2_d;
@@ -3045,6 +3046,18 @@ struct acacia_window_descriptor {
     uint8_t theme;
 };
 
+struct acacia_monitor_info {
+    double scale_factor;
+    int32_t position_x;
+    int32_t position_y;
+    int32_t width;
+    int32_t height;
+    int32_t refresh_rate_millihertz;
+    int32_t video_mode_count;
+    uint8_t has_position;
+    uint8_t is_primary;
+};
+
 typedef uint8_t acacia_zone_shape2_d;
 #define ACACIA_ZONE_SHAPE2_D_GLOBAL 0
 #define ACACIA_ZONE_SHAPE2_D_RECT 1
@@ -5351,6 +5364,15 @@ uint8_t acacia_window_get_min_size_by_id(uint64_t window_id, int32_t* out_width,
 acacia_status_code acacia_window_set_min_size_by_id(uint64_t window_id, uint8_t has_min_size, int32_t width, int32_t height);
 uint8_t acacia_window_get_position_by_id(uint64_t window_id, int32_t* out_x, int32_t* out_y);
 acacia_status_code acacia_window_set_position_by_id(uint64_t window_id, int32_t x, int32_t y);
+acacia_status_code acacia_window_monitors_get_generation(uint64_t* out_generation);
+int32_t acacia_window_monitors_count(void);
+acacia_status_code acacia_window_monitors_get(int32_t index, acacia_monitor_info* out_info);
+int32_t acacia_window_monitors_get_name(int32_t index, uint8_t* out_buf, int32_t buf_len);
+acacia_status_code acacia_window_monitors_get_video_mode(int32_t index, int32_t mode_index, int32_t* out_width, int32_t* out_height, int32_t* out_refresh_rate_millihertz);
+int32_t acacia_window_get_monitor_by_id(uint64_t window_id, uint8_t* out_buf, int32_t buf_len);
+acacia_status_code acacia_window_set_monitor_by_id(uint64_t window_id, const uint8_t* ptr, int32_t len);
+uint8_t acacia_window_get_video_mode_by_id(uint64_t window_id, int32_t* out_width, int32_t* out_height, int32_t* out_refresh_rate_millihertz);
+acacia_status_code acacia_window_set_video_mode_by_id(uint64_t window_id, int32_t width, int32_t height, int32_t refresh_rate_millihertz);
 acacia_status_code acacia_zone2d_get(acacia_entity entity, acacia_zone2_d* out);
 acacia_status_code acacia_zone2d_get_points(acacia_entity entity, uint64_t expected_revision, acacia_vec2* out_points, uint32_t capacity, uint32_t* out_required);
 acacia_status_code acacia_zone2d_set(acacia_entity entity, const acacia_zone2_d* data, const acacia_vec2* points, uint32_t point_count);

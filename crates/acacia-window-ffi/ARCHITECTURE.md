@@ -10,6 +10,8 @@ Package: `acacia-window`. Zone: runtime.
 - Exports window creation, listing, getters, setters and close requests.
   Each runs the `acacia_window::engine` read or write that a Rust
   script's `Window` runs; nothing here touches a native window.
+- Exports the monitor list a backend reported into `Monitors`, one
+  monitor and one video mode at a time by index.
 
 ## Layout
 
@@ -18,11 +20,13 @@ Package: `acacia-window`. Zone: runtime.
 | `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `write_window_command` and `with_window_state_by_id` over the engine's `write_window` and `read_window_state`, `window_error_status`, `ensure_window_resources`, `u8` encodings |
 | `lifecycle` | `acacia_window_create`, `acacia_window_exists`, `acacia_window_primary_id`, `acacia_window_count`, `acacia_window_get_ids` |
 | `properties` | Per-window getters and setters: size, minimum size, position, maximize, dropped files, title, mode, scale, focus, present mode, theme, cursor, attention, close |
-| `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`), written by `acacia-bindgen` from `crates/acacia-bindgen/api/window.toml` |
+| `monitors` | `acacia_window_monitors_get_generation`, `_count`, `_get`, `_get_name` and `_get_video_mode` over `Monitors`; a window's monitor and video mode: `acacia_window_get_monitor_by_id`, `_set_monitor_by_id`, `_get_video_mode_by_id`, `_set_video_mode_by_id` |
+| `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`, `FfiMonitorInfo`), written by `acacia-bindgen` from `window.toml` and `window_monitors.toml` in `crates/acacia-bindgen/api/` |
 
 ## Key types
 
 - `FfiWindowDescriptor`: what `acacia_window_create` takes;
+  `FfiMonitorInfo`: what `acacia_window_monitors_get` writes;
   `DOMAIN_FFI_EXPORTS`: the `acacia-window-ffi` export table.
 
 ## Invariants and decisions
@@ -45,6 +49,15 @@ Package: `acacia-window`. Zone: runtime.
 7. A title or size is judged with the engine's `*_values` checks before
    the world is read, so a bad one returns `InvalidArgument` even with no
    world bound.
+8. A world no backend has reported to lists no monitors at generation 0.
+   A monitor or video mode the list does not have returns
+   `InvalidArgument`; what the platform cannot do, moving a windowed
+   window where monitors have no position or exclusive fullscreen where
+   they list no video modes, returns `Unsupported`. Before the first
+   report neither is refused: the request is queued for the backend.
+9. Sizes and refresh rates cross as `i32`, as a window's size does. A
+   monitor without a refresh rate writes 0, and a window on a monitor the
+   platform does not name writes an empty name, since no monitor has one.
 
 ## Dependencies
 
@@ -59,6 +72,7 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Entry points
 
-- The C exports, called from `dotnet/Acacia/Engine/Window/Window.cs` and kept
+- The C exports, called from `Window.cs`, `Window.Monitor.cs` and
+  `Monitors.cs` in `dotnet/Acacia/Engine/Window/` and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`;
   `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

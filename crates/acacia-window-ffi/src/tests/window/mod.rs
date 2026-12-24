@@ -578,4 +578,5 @@ fn tool_descriptor() -> FfiWindowDescriptor {
     }
 }
 
+mod monitors;
 mod pointer;

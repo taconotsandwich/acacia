@@ -2920,6 +2920,22 @@ internal struct FfiWindowDescriptor
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMonitorInfo
+{
+    public double ScaleFactor;
+    public int PositionX;
+    public int PositionY;
+    public int Width;
+    public int Height;
+    public int RefreshRateMillihertz;
+    public int VideoModeCount;
+    public byte HasPosition;
+    public byte IsPrimary;
+}
+
+#endif
 internal enum FfiZoneShape2D : byte
 {
     Global = 0,

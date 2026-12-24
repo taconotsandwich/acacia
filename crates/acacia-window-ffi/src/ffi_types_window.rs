@@ -27,3 +27,17 @@ pub struct FfiWindowDescriptor {
     pub cursor_lock_mode: u8,
     pub theme: u8,
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMonitorInfo {
+    pub scale_factor: f64,
+    pub position_x: i32,
+    pub position_y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub refresh_rate_millihertz: i32,
+    pub video_mode_count: i32,
+    pub has_position: u8,
+    pub is_primary: u8,
+}

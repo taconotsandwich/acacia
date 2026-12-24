@@ -4111,6 +4111,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_mode_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_monitor_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_position_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_present_mode_by_id();
@@ -4122,6 +4124,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_get_theme_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_title_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_video_mode_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_width_by_id();
         #[cfg(feature = "acacia-window")]
@@ -4139,6 +4143,16 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_is_resized_this_frame_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_monitors_count();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_monitors_get();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_monitors_get_generation();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_monitors_get_name();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_monitors_get_video_mode();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_primary_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_request_attention_by_id();
@@ -4155,6 +4169,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_mode_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_monitor_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_position_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_present_mode_by_id();
@@ -4166,6 +4182,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_set_theme_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_title_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_video_mode_by_id();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_get();
         #[cfg(feature = "dimension-2d")]
@@ -8389,6 +8407,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_monitor_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_position_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_present_mode_by_id as *const () as usize);
@@ -8400,6 +8420,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_get_theme_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_title_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_video_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_width_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
@@ -8417,6 +8439,16 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_resized_this_frame_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_monitors_count as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_monitors_get as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_monitors_get_generation as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_monitors_get_name as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_monitors_get_video_mode as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_primary_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_request_attention_by_id as *const () as usize);
@@ -8433,6 +8465,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_monitor_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_position_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_present_mode_by_id as *const () as usize);
@@ -8444,6 +8478,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_set_theme_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_title_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_video_mode_by_id as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_get as *const () as usize);
     #[cfg(feature = "dimension-2d")]

@@ -51067,6 +51067,222 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write the generation of the monitor list: 0 until the window backend first reports, then one more with each change.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_monitors_get_generation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_monitors_get_generation_native(IntPtr out_generation);
+
+    internal static StatusCode acacia_window_monitors_get_generation(IntPtr out_generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_monitors_get_generation_native(out_generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_monitors_get_generation_native(out_generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_monitors_get_generation", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Return how many monitors the list has, or -1 on FFI error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_monitors_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_window_monitors_count_native();
+
+    internal static int acacia_window_monitors_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_monitors_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_monitors_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_monitors_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write what the list says of the monitor at an index, but for its name and video modes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_monitors_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_monitors_get_native(int index, IntPtr out_info);
+
+    internal static StatusCode acacia_window_monitors_get(int index, IntPtr out_info)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_monitors_get_native(index, out_info);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_monitors_get_native(index, out_info);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_monitors_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Get the name of the monitor at an index. Returns bytes written, or negative required length when the buffer is too small, or i32::MIN when the index is past the last monitor.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_monitors_get_name")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_window_monitors_get_name_native(int index, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_window_monitors_get_name(int index, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_monitors_get_name_native(index, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_monitors_get_name_native(index, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_monitors_get_name", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write a video mode of the monitor at an index, smallest first: its size in physical pixels and its refresh rate in millihertz.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_monitors_get_video_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_monitors_get_video_mode_native(int index, int mode_index, IntPtr out_width, IntPtr out_height, IntPtr out_refresh_rate_millihertz);
+
+    internal static StatusCode acacia_window_monitors_get_video_mode(int index, int mode_index, IntPtr out_width, IntPtr out_height, IntPtr out_refresh_rate_millihertz)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_monitors_get_video_mode_native(index, mode_index, out_width, out_height, out_refresh_rate_millihertz);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_monitors_get_video_mode_native(index, mode_index, out_width, out_height, out_refresh_rate_millihertz);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_monitors_get_video_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Get the name of the monitor a runtime window is on. Returns bytes written, or negative required length when the buffer is too small, or 0 where the platform does not say, or i32::MIN when the window is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_monitor_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_window_get_monitor_by_id_native(ulong window_id, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_window_get_monitor_by_id(ulong window_id, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_monitor_by_id_native(window_id, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_monitor_by_id_native(window_id, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_monitor_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Move a runtime window to the monitor the list names in UTF-8 bytes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_monitor_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_monitor_by_id_native(ulong window_id, IntPtr ptr, int len);
+
+    internal static StatusCode acacia_window_set_monitor_by_id(ulong window_id, IntPtr ptr, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_monitor_by_id_native(window_id, ptr, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_monitor_by_id_native(window_id, ptr, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_monitor_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write the video mode a runtime window holds its monitor in and return 1, return 0 when it is not in exclusive fullscreen, or 255 when the window is unknown or an output is null.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_video_mode_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_get_video_mode_by_id_native(ulong window_id, IntPtr out_width, IntPtr out_height, IntPtr out_refresh_rate_millihertz);
+
+    internal static byte acacia_window_get_video_mode_by_id(ulong window_id, IntPtr out_width, IntPtr out_height, IntPtr out_refresh_rate_millihertz)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_video_mode_by_id_native(window_id, out_width, out_height, out_refresh_rate_millihertz);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_video_mode_by_id_native(window_id, out_width, out_height, out_refresh_rate_millihertz);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_video_mode_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Put a runtime window in exclusive fullscreen, holding its monitor in a video mode of a size in physical pixels and a refresh rate in millihertz.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_video_mode_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_video_mode_by_id_native(ulong window_id, int width, int height, int refresh_rate_millihertz);
+
+    internal static StatusCode acacia_window_set_video_mode_by_id(ulong window_id, int width, int height, int refresh_rate_millihertz)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_video_mode_by_id_native(window_id, width, height, refresh_rate_millihertz);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_video_mode_by_id_native(window_id, width, height, refresh_rate_millihertz);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_video_mode_by_id", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Read a 2D zone's authored header and active scalar slots.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_zone2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

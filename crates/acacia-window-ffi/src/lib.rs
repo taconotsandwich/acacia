@@ -91,8 +91,13 @@ pub fn window_error_status(error: &WindowError) -> StatusCode {
     set_last_error(&error.to_string());
     match error {
         WindowError::UnknownWindow(_) => StatusCode::InvalidHandle,
-        WindowError::EmptyTitle | WindowError::EmptySize => StatusCode::InvalidArgument,
-        WindowError::UnsupportedPointer(_) => StatusCode::Unsupported,
+        WindowError::EmptyTitle
+        | WindowError::EmptySize
+        | WindowError::UnknownMonitor(_)
+        | WindowError::UnsupportedVideoMode(_) => StatusCode::InvalidArgument,
+        WindowError::UnsupportedPointer(_)
+        | WindowError::UnknownMonitorPosition(_)
+        | WindowError::UnsupportedExclusiveFullscreen => StatusCode::Unsupported,
         _ => StatusCode::InternalError,
     }
 }
@@ -182,6 +187,14 @@ pub use properties::{
     acacia_window_set_title_by_id,
 };
 
+#[path = "window/monitors.rs"]
+mod monitors;
+pub use monitors::{
+    acacia_window_get_monitor_by_id, acacia_window_get_video_mode_by_id, acacia_window_monitors_count,
+    acacia_window_monitors_get, acacia_window_monitors_get_generation, acacia_window_monitors_get_name,
+    acacia_window_monitors_get_video_mode, acacia_window_set_monitor_by_id, acacia_window_set_video_mode_by_id,
+};
+
 #[cfg(test)]
 #[path = "tests/window/mod.rs"]
 mod tests;
@@ -203,12 +216,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_get_ids,
         acacia_window_get_min_size_by_id,
         acacia_window_get_mode_by_id,
+        acacia_window_get_monitor_by_id,
         acacia_window_get_position_by_id,
         acacia_window_get_present_mode_by_id,
         acacia_window_get_presentation_wait_seconds_by_id,
         acacia_window_get_scale_factor_by_id,
         acacia_window_get_theme_by_id,
         acacia_window_get_title_by_id,
+        acacia_window_get_video_mode_by_id,
         acacia_window_get_width_by_id,
         acacia_window_is_close_requested_by_id,
         acacia_window_is_cursor_visible_by_id,
@@ -217,6 +232,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_is_minimized_by_id,
         acacia_window_is_resizable_by_id,
         acacia_window_is_resized_this_frame_by_id,
+        acacia_window_monitors_count,
+        acacia_window_monitors_get,
+        acacia_window_monitors_get_generation,
+        acacia_window_monitors_get_name,
+        acacia_window_monitors_get_video_mode,
         acacia_window_primary_id,
         acacia_window_request_attention_by_id,
         acacia_window_request_close_by_id,
@@ -225,12 +245,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_set_maximized_by_id,
         acacia_window_set_min_size_by_id,
         acacia_window_set_mode_by_id,
+        acacia_window_set_monitor_by_id,
         acacia_window_set_position_by_id,
         acacia_window_set_present_mode_by_id,
         acacia_window_set_resizable_by_id,
         acacia_window_set_size_by_id,
         acacia_window_set_theme_by_id,
         acacia_window_set_title_by_id,
+        acacia_window_set_video_mode_by_id,
     ],
 }
 

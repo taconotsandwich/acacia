@@ -1551,6 +1551,16 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiWindowDescriptor, cursor_visible) == 16);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, cursor_lock_mode) == 17);
     assert!(std::mem::offset_of!(FfiWindowDescriptor, theme) == 18);
+    assert!(std::mem::size_of::<FfiMonitorInfo>() == 40);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, scale_factor) == 0);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, position_x) == 8);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, position_y) == 12);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, width) == 16);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, height) == 20);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, refresh_rate_millihertz) == 24);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, video_mode_count) == 28);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, has_position) == 32);
+    assert!(std::mem::offset_of!(FfiMonitorInfo, is_primary) == 33);
     assert!(std::mem::size_of::<FfiZone2D>() == 64);
     assert!(std::mem::offset_of!(FfiZone2D, profile) == 0);
     assert!(std::mem::offset_of!(FfiZone2D, revision) == 16);
