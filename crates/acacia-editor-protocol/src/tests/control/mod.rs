@@ -182,6 +182,50 @@ fn a_connection_past_the_limit_is_refused_and_the_others_are_served() {
 }
 
 #[test]
+fn a_connection_that_ended_leaves_its_place_to_another() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("place.sock");
+    let limits = ControlLimits {
+        max_connections: 1,
+        ..ControlLimits::default()
+    };
+    let guard = spawn_with_limits(socket.clone(), limits, |line, _| line.to_owned()).unwrap();
+    let mut first = connect(&socket);
+    assert_eq!(exchange(&mut first, "one"), "one\n");
+    first.shutdown(std::net::Shutdown::Write).unwrap();
+    assert_eq!(read_reply(&first), "", "the server hangs up once its client has");
+
+    let mut second = connect(&socket);
+    assert_eq!(exchange(&mut second, "two"), "two\n");
+    drop(guard);
+}
+
+#[test]
+fn closing_an_endpoint_leaves_a_running_replacement_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("control.sock");
+    let guard = spawn(socket.clone(), |_, _| String::new()).unwrap();
+    std::fs::remove_file(&socket).unwrap();
+    let replacement = UnixListener::bind(&socket).unwrap();
+    replacement.set_nonblocking(true).unwrap();
+
+    let (dropped_tx, dropped) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        drop(guard);
+        let _ = dropped_tx.send(());
+    });
+    dropped
+        .recv_timeout(Duration::from_secs(10))
+        .expect("shutdown waited for a listener it could not reach");
+    assert_eq!(
+        replacement.accept().map(drop).map_err(|error| error.kind()),
+        Err(std::io::ErrorKind::WouldBlock),
+        "the replacement must get no connection from the endpoint it replaced"
+    );
+    assert!(socket.exists());
+}
+
+#[test]
 fn a_request_over_the_size_limit_is_refused_and_its_connection_closed() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("bounded.sock");
@@ -212,7 +256,7 @@ fn a_request_over_the_size_limit_is_refused_and_its_connection_closed() {
 }
 
 #[test]
-fn a_character_split_across_polls_arrives_whole() {
+fn a_character_split_across_writes_arrives_whole() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("split.sock");
     let guard = spawn(socket.clone(), |line, _| line.to_owned()).unwrap();
@@ -221,7 +265,8 @@ fn a_character_split_across_polls_arrives_whole() {
     let (head, tail) = request.split_at(request.len() - 1);
 
     stream.write_all(head).unwrap();
-    std::thread::sleep(POLL_INTERVAL * 2);
+    // Long enough for the server to read the head on its own.
+    std::thread::sleep(Duration::from_millis(100));
     stream.write_all(tail).unwrap();
     stream.write_all(b"\n").unwrap();
 
@@ -231,13 +276,13 @@ fn a_character_split_across_polls_arrives_whole() {
 
 #[test]
 fn write_response_returns_false_immediately_on_broken_pipe() {
-    let (mut writer, reader) = UnixStream::pair().unwrap();
+    let (writer, reader) = UnixStream::pair().unwrap();
     drop(reader);
     let stop = Arc::new(AtomicBool::new(false));
     let worker_stop = Arc::clone(&stop);
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
-        let wrote = write_response(&mut writer, b"hello\n", &worker_stop);
+        let wrote = write_response(&writer, b"hello\n", &worker_stop);
         let _ = done_tx.send(wrote);
     });
 
@@ -259,7 +304,6 @@ fn the_server_serves_connections_after_a_failed_accept() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("retry.sock");
     let listener = UnixListener::bind(&socket).unwrap();
-    listener.set_nonblocking(true).unwrap();
     let mut failed = false;
     let accept = move || {
         if !std::mem::replace(&mut failed, true) {
@@ -267,16 +311,89 @@ fn the_server_serves_connections_after_a_failed_accept() {
         }
         listener.accept().map(|(stream, _)| stream)
     };
-    let stop = Arc::new(AtomicBool::new(false));
+    let shared = Arc::new(Shared::default());
     let serving = std::thread::spawn({
-        let stop = Arc::clone(&stop);
+        let shared = Arc::clone(&shared);
         let echo = |line: &str, _: &AtomicBool| line.to_owned();
-        move || serve(accept, stop, ControlLimits::default(), Arc::new(echo))
+        move || serve(accept, &shared, ControlLimits::default(), &Arc::new(echo))
     });
 
     let mut stream = connect(&socket);
     assert_eq!(exchange(&mut stream, "after"), "after\n");
-    drop(stream);
-    stop.store(true, Ordering::SeqCst);
+    shared.stop.store(true, Ordering::SeqCst);
+    shared.close_connections();
+    assert_eq!(read_reply(&stream), "", "a stopped server hangs up on its client");
+    // The listener looks at `stop` again when a connection arrives.
+    let _wake = UnixStream::connect(&socket).unwrap();
     serving.join().unwrap();
+}
+
+#[test]
+fn the_listener_waits_in_accept_for_a_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("waiting.sock");
+    let listener = listen(&socket).unwrap();
+    let (accepted_tx, accepted) = std::sync::mpsc::channel();
+    let accepting = std::thread::spawn(move || {
+        let _ = accepted_tx.send(listener.accept().map(drop).map_err(|error| error.kind()));
+    });
+
+    assert_eq!(
+        accepted.recv_timeout(Duration::from_millis(250)),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout),
+        "an accept with nobody connecting must wait, not answer"
+    );
+    let _client = UnixStream::connect(&socket).unwrap();
+    assert_eq!(accepted.recv_timeout(Duration::from_secs(10)), Ok(Ok(())));
+    accepting.join().unwrap();
+}
+
+#[test]
+fn a_connection_waits_for_its_client_without_a_timeout() {
+    let (server, mut client) = UnixStream::pair().unwrap();
+    client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let stop = AtomicBool::new(false);
+    let echo = |line: &str, _: &AtomicBool| line.to_owned();
+    std::thread::scope(|scope| {
+        scope.spawn(|| handle_connection(&server, &stop, 64, &echo));
+        assert_eq!(exchange(&mut client, "one"), "one\n");
+        drop(client);
+    });
+
+    assert_eq!(server.read_timeout().unwrap(), None);
+    assert_eq!(server.write_timeout().unwrap(), None);
+}
+
+#[test]
+fn dropping_guard_hangs_up_on_an_idle_client() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("idle.sock");
+    let guard = spawn(socket.clone(), |line, _| line.to_owned()).unwrap();
+    let mut idle = connect(&socket);
+    assert_eq!(exchange(&mut idle, "served"), "served\n");
+
+    let (dropped_tx, dropped) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        drop(guard);
+        let _ = dropped_tx.send(());
+    });
+    dropped
+        .recv_timeout(Duration::from_secs(10))
+        .expect("shutdown stayed blocked on an idle client");
+    assert_eq!(read_reply(&idle), "", "the client reads the hang-up");
+    assert!(!socket.exists());
+}
+
+#[test]
+fn a_connection_that_arrives_after_the_stop_is_not_served() {
+    let (server, client) = UnixStream::pair().unwrap();
+    client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let shared = Arc::new(Shared::default());
+    shared.stop.store(true, Ordering::SeqCst);
+    let echo = |line: &str, _: &AtomicBool| line.to_owned();
+
+    shared.open(server, ControlLimits::default(), &Arc::new(echo));
+
+    assert!(shared.connections().open.is_empty());
+    assert_eq!(read_reply(&client), "", "a connection never taken is hung up on");
 }

@@ -11,13 +11,20 @@
 //! marshaling work onto its owner thread and blocking for the reply.
 //! The transport is deliberately UI-free so it can be unit-tested with a stub
 //! handler.
+//!
+//! Every thread of a server sleeps until it has something to do: the listener
+//! in `accept`, a connection in its read. Nothing wakes on a timer. Stopping
+//! the server shuts each connection's socket down, which ends its read or
+//! write, and connects once to its own socket, which ends the accept.
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::net::Shutdown;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -26,12 +33,12 @@ use crate::session_error_json;
 
 pub mod dispatch;
 
-/// How often a connected-but-idle client is polled so the server stays responsive
-/// to a shutdown request (`ControlGuard::drop`) without losing partial input.
-const POLL_INTERVAL: Duration = Duration::from_millis(200);
-
 /// How long the server waits before it tries an accept that failed again.
 const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
+/// How long a connection past the limit has to take its refusal. The listener
+/// thread writes it, so a client that does not read must not hold it up.
+const REFUSAL_TIMEOUT: Duration = Duration::from_millis(200);
 
 /// What one control server accepts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,10 +63,10 @@ impl Default for ControlLimits {
     }
 }
 
-/// Write a response without letting a client that stopped reading pin shutdown.
-/// The socket timeout turns a full peer buffer into a periodic stop check while
-/// preserving the unwritten suffix across retries.
-fn write_response(writer: &mut UnixStream, reply: &[u8], stop: &AtomicBool) -> bool {
+/// Write a response, giving up once the server stops. A client that stopped
+/// reading leaves the write waiting: stopping the server shuts the socket
+/// down, which ends the wait with an error.
+fn write_response(mut writer: &UnixStream, reply: &[u8], stop: &AtomicBool) -> bool {
     let mut unwritten = reply;
     while !unwritten.is_empty() {
         if stop.load(Ordering::SeqCst) {
@@ -69,20 +76,100 @@ fn write_response(writer: &mut UnixStream, reply: &[u8], stop: &AtomicBool) -> b
             Ok(0) => return false,
             Ok(written) => unwritten = &unwritten[written..],
             Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock || err.kind() == std::io::ErrorKind::TimedOut => {
-                continue;
-            }
             Err(_) => return false,
         }
     }
     !stop.load(Ordering::SeqCst) && writer.flush().is_ok()
 }
 
+/// What the threads of one server and its guard share.
+#[derive(Default)]
+struct Shared {
+    /// Set when the server stops. A handler reads it to give up early.
+    stop: AtomicBool,
+    connections: Mutex<Connections>,
+}
+
+/// The connections being served, each under an id of its own.
+#[derive(Default)]
+struct Connections {
+    next_id: u64,
+    open: HashMap<u64, Connection>,
+}
+
+/// A connection being served: its socket, to shut down when the server stops,
+/// and the thread that serves it.
+struct Connection {
+    stream: Arc<UnixStream>,
+    thread: JoinHandle<()>,
+}
+
+impl Shared {
+    fn connections(&self) -> MutexGuard<'_, Connections> {
+        self.connections.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Start serving `stream` on a thread of its own, unless the server has
+    /// stopped or already serves as many connections as it may. The
+    /// connection leaves its place to another when it ends.
+    fn open<H>(self: &Arc<Self>, stream: UnixStream, limits: ControlLimits, handler: &Arc<H>)
+    where
+        H: Fn(&str, &AtomicBool) -> String + Send + Sync + 'static,
+    {
+        let mut connections = self.connections();
+        // Stopping sets `stop` and then takes the connections under this
+        // lock, so a connection is either among them or never served.
+        if self.stop.load(Ordering::SeqCst) {
+            return;
+        }
+        if connections.open.len() >= limits.max_connections {
+            drop(connections);
+            refuse(&stream, &self.stop, limits.max_connections);
+            return;
+        }
+        let id = connections.next_id;
+        connections.next_id += 1;
+        let stream = Arc::new(stream);
+        let spawned = std::thread::Builder::new()
+            .name("acacia-editor-control-connection".to_string())
+            .spawn({
+                let shared = Arc::clone(self);
+                let stream = Arc::clone(&stream);
+                let handler = Arc::clone(handler);
+                move || {
+                    handle_connection(&stream, &shared.stop, limits.max_request_bytes, &*handler);
+                    drop(handler);
+                    // The socket closes, and the client reads the hang-up,
+                    // once the server no longer holds it either.
+                    shared.connections().open.remove(&id);
+                }
+            });
+        // A connection no thread could serve is dropped, which the client
+        // reads as the editor hanging up.
+        if let Ok(thread) = spawned {
+            connections.open.insert(id, Connection { stream, thread });
+        }
+    }
+
+    /// Shut every connection's socket down, which ends its read or its write,
+    /// and wait for its thread.
+    fn close_connections(&self) {
+        let open = std::mem::take(&mut self.connections().open);
+        for connection in open.values() {
+            // A connection that its client has reset is closed already.
+            let _ = connection.stream.shutdown(Shutdown::Both);
+        }
+        for connection in open.into_values() {
+            let _ = connection.thread.join();
+        }
+    }
+}
+
 /// A running control server bound to a Unix socket. Dropping it takes the
-/// endpoint out of the editor's record, stops accepting, joins the listener
-/// thread, and removes the socket file.
+/// endpoint out of the editor's record, closes every connection, stops
+/// accepting, and removes the socket file.
 pub struct ControlGuard {
-    stop: Arc<AtomicBool>,
+    shared: Arc<Shared>,
     socket_path: PathBuf,
     socket_identity: (u64, u64),
     thread: Option<JoinHandle<()>>,
@@ -109,14 +196,23 @@ impl Drop for ControlGuard {
         {
             tracing::warn!(%error, "could not take the control endpoint out of the editor record");
         }
-        self.stop.store(true, Ordering::SeqCst);
+        self.shared.stop.store(true, Ordering::SeqCst);
+        self.shared.close_connections();
+        let owns_socket = std::fs::symlink_metadata(&self.socket_path).is_ok_and(|metadata| {
+            metadata.file_type().is_socket() && (metadata.dev(), metadata.ino()) == self.socket_identity
+        });
         if let Some(thread) = self.thread.take() {
             thread.thread().unpark();
-            let _ = thread.join();
+            // The listener looks at `stop` again only when a connection
+            // arrives, and one arrives only through the socket file. Without
+            // that connection its thread is not waited for: it has ended
+            // already, or something else took the file's place and it stays
+            // in `accept`, serving nobody.
+            if owns_socket && UnixStream::connect(&self.socket_path).is_ok() {
+                let _ = thread.join();
+            }
         }
-        if std::fs::symlink_metadata(&self.socket_path).is_ok_and(|metadata| {
-            metadata.file_type().is_socket() && (metadata.dev(), metadata.ino()) == self.socket_identity
-        }) {
+        if owns_socket {
             let _ = std::fs::remove_file(&self.socket_path);
         }
     }
@@ -141,28 +237,25 @@ pub fn spawn_with_limits<H>(socket_path: PathBuf, limits: ControlLimits, handler
 where
     H: Fn(&str, &AtomicBool) -> String + Send + Sync + 'static,
 {
-    prepare_socket(&socket_path)?;
-    let listener = UnixListener::bind(&socket_path)?;
-    std::fs::set_permissions(&socket_path, std::fs::Permissions::from_mode(0o600))?;
-    listener.set_nonblocking(true)?;
+    let listener = listen(&socket_path)?;
     let metadata = std::fs::symlink_metadata(&socket_path)?;
     let socket_identity = (metadata.dev(), metadata.ino());
-    let stop = Arc::new(AtomicBool::new(false));
+    let shared = Arc::new(Shared::default());
     let thread = std::thread::Builder::new()
         .name("acacia-editor-control".to_string())
         .spawn({
-            let stop = Arc::clone(&stop);
+            let shared = Arc::clone(&shared);
             move || {
                 serve(
                     move || listener.accept().map(|(stream, _)| stream),
-                    stop,
+                    &shared,
                     limits,
-                    Arc::new(handler),
+                    &Arc::new(handler),
                 )
             }
         })?;
     Ok(ControlGuard {
-        stop,
+        shared,
         socket_path,
         socket_identity,
         thread: Some(thread),
@@ -174,7 +267,7 @@ where
 /// line. Returns `Ok(None)` when no server listens there: nothing is at the
 /// path, it is not a socket, or nobody accepts on it. `timeout` bounds each
 /// read and write.
-pub fn call(socket_path: &std::path::Path, line: &str, timeout: Duration) -> std::io::Result<Option<String>> {
+pub fn call(socket_path: &Path, line: &str, timeout: Duration) -> std::io::Result<Option<String>> {
     match std::fs::symlink_metadata(socket_path) {
         Ok(metadata) if metadata.file_type().is_socket() => {}
         Ok(_) => return Ok(None),
@@ -204,7 +297,16 @@ pub fn call(socket_path: &std::path::Path, line: &str, timeout: Duration) -> std
     Ok(Some(reply))
 }
 
-fn prepare_socket(path: &std::path::Path) -> std::io::Result<()> {
+/// Bind the socket a server listens on, for its owner alone. Its `accept`
+/// waits for a connection.
+fn listen(socket_path: &Path) -> std::io::Result<UnixListener> {
+    prepare_socket(socket_path)?;
+    let listener = UnixListener::bind(socket_path)?;
+    std::fs::set_permissions(socket_path, std::fs::Permissions::from_mode(0o600))?;
+    Ok(listener)
+}
+
+fn prepare_socket(path: &Path) -> std::io::Result<()> {
     let metadata = match std::fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -226,102 +328,62 @@ fn prepare_socket(path: &std::path::Path) -> std::io::Result<()> {
     }
 }
 
-/// Serve each connection `accept` gives until stopped, each on a thread of its
-/// own, and join them all before returning. A failed accept is tried again
-/// after `ACCEPT_RETRY_DELAY`, so a moment without descriptors does not end the
+/// Serve each connection `accept` gives, each on a thread of its own, until
+/// the server stops. `accept` waits for a connection, so a server that stops
+/// is sent one to look at `stop` again. A failed accept is tried again after
+/// `ACCEPT_RETRY_DELAY`, so a moment without descriptors does not end the
 /// control server for good.
 fn serve<H>(
     mut accept: impl FnMut() -> std::io::Result<UnixStream>,
-    stop: Arc<AtomicBool>,
+    shared: &Arc<Shared>,
     limits: ControlLimits,
-    handler: Arc<H>,
+    handler: &Arc<H>,
 ) where
     H: Fn(&str, &AtomicBool) -> String + Send + Sync + 'static,
 {
-    let mut connections: Vec<JoinHandle<()>> = Vec::new();
-    while !stop.load(Ordering::SeqCst) {
+    while !shared.stop.load(Ordering::SeqCst) {
         match accept() {
-            Ok(stream) => {
-                connections.retain(|connection| !connection.is_finished());
-                if connections.len() >= limits.max_connections {
-                    refuse(stream, &stop, limits.max_connections);
-                    continue;
-                }
-                if stream.set_nonblocking(false).is_err() {
-                    continue;
-                }
-                let spawned = std::thread::Builder::new()
-                    .name("acacia-editor-control-connection".to_string())
-                    .spawn({
-                        let stop = Arc::clone(&stop);
-                        let handler = Arc::clone(&handler);
-                        move || handle_connection(stream, &stop, limits.max_request_bytes, &*handler)
-                    });
-                // A connection no thread could serve is dropped, which the
-                // client reads as the editor hanging up.
-                if let Ok(connection) = spawned {
-                    connections.push(connection);
-                }
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                std::thread::park_timeout(POLL_INTERVAL);
-            }
+            Ok(stream) => shared.open(stream, limits, handler),
             Err(_) => std::thread::park_timeout(ACCEPT_RETRY_DELAY),
         }
-    }
-    // Each connection sees `stop` within one poll interval, or its client's
-    // hang-up, whichever comes first.
-    for connection in connections {
-        let _ = connection.join();
     }
 }
 
 /// Answer a connection past the limit with an error and close it. The reply is
 /// what the client reads for its first request, which never runs.
-fn refuse(mut stream: UnixStream, stop: &AtomicBool, max_connections: usize) {
-    if stream.set_nonblocking(false).is_err() || stream.set_write_timeout(Some(POLL_INTERVAL)).is_err() {
+fn refuse(stream: &UnixStream, stop: &AtomicBool, max_connections: usize) {
+    if stream.set_write_timeout(Some(REFUSAL_TIMEOUT)).is_err() {
         return;
     }
     let mut reply = session_error_json(&format!(
         "the editor control endpoint is already serving {max_connections} connections"
     ));
     reply.push('\n');
-    write_response(&mut stream, reply.as_bytes(), stop);
+    write_response(stream, reply.as_bytes(), stop);
 }
 
-/// Read NDJSON request lines from one client until EOF (or shutdown), writing one
-/// response line per request. The read is polled on [`POLL_INTERVAL`] so a long-
-/// idle client never blocks a shutdown; partial input is preserved across polls,
-/// as raw bytes, so a character split across two polls arrives whole. A line
-/// longer than `max_request_bytes` is answered with an error and the
+/// Read NDJSON request lines from one client until it hangs up or the server
+/// stops, writing one response line per request. The read waits for the
+/// client, and stopping the server shuts the socket down, which ends it. A
+/// line longer than `max_request_bytes` is answered with an error and the
 /// connection closed, without reading the rest of it.
-fn handle_connection<H>(stream: UnixStream, stop: &AtomicBool, max_request_bytes: usize, handler: &H)
+fn handle_connection<H>(stream: &UnixStream, stop: &AtomicBool, max_request_bytes: usize, handler: &H)
 where
     H: Fn(&str, &AtomicBool) -> String,
 {
-    let _ = stream.set_read_timeout(Some(POLL_INTERVAL));
-    let mut writer = match stream.try_clone() {
-        Ok(writer) => writer,
-        Err(_) => return,
-    };
-    if writer.set_write_timeout(Some(POLL_INTERVAL)).is_err() {
-        return;
-    }
     let mut reader = BufReader::new(stream);
     let mut line = Vec::new();
-    loop {
-        if stop.load(Ordering::SeqCst) {
-            return;
-        }
+    while !stop.load(Ordering::SeqCst) {
         // Room for the request, its newline and one byte more, so an
         // over-long line is told apart from one exactly at the limit.
-        let room = (max_request_bytes + 2 - line.len()) as u64;
+        let room = (max_request_bytes + 2) as u64;
         match (&mut reader).take(room).read_until(b'\n', &mut line) {
-            Ok(0) => return, // EOF: client hung up.
+            // The client hung up, or the server shut the socket down.
+            Ok(0) | Err(_) => return,
             Ok(_) if line.strip_suffix(b"\n").unwrap_or(&line).len() > max_request_bytes => {
                 let mut reply = session_error_json(&format!("the control request exceeds {max_request_bytes} bytes"));
                 reply.push('\n');
-                write_response(&mut writer, reply.as_bytes(), stop);
+                write_response(stream, reply.as_bytes(), stop);
                 return;
             }
             // A whole line, or the last bytes before the client hung up.
@@ -337,21 +399,11 @@ where
                         reply = session_error_json("Editor response exceeds 16 MiB; narrow the query or output limit");
                     }
                     reply.push('\n');
-                    if !write_response(&mut writer, reply.as_bytes(), stop) {
+                    if !write_response(stream, reply.as_bytes(), stop) {
                         return;
                     }
                 }
             }
-            // No complete line within the poll window. `read_until` left any
-            // partial bytes in `line`; keep them and re-check `stop`.
-            Err(err)
-                if err.kind() == std::io::ErrorKind::WouldBlock
-                    || err.kind() == std::io::ErrorKind::TimedOut
-                    || err.kind() == std::io::ErrorKind::Interrupted =>
-            {
-                continue;
-            }
-            Err(_) => return,
         }
     }
 }
