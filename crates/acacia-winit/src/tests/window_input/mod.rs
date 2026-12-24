@@ -371,29 +371,51 @@ const CARET: Rect = Rect {
 #[test]
 fn a_focused_text_window_opens_its_ime_at_the_candidate_rectangle() {
     assert_eq!(
-        text_capture_for(true, true, Some(CARET)),
+        text_capture_for(true, true, Some(CARET), false),
         WindowTextCapture {
             ime_allowed: true,
             candidate_area: Some(CARET),
+            soft_keyboard_shown: false,
         }
     );
     assert_eq!(
-        text_capture_for(true, true, None),
+        text_capture_for(true, true, None, false),
         WindowTextCapture {
             ime_allowed: true,
             candidate_area: None,
+            soft_keyboard_shown: false,
         }
     );
 }
 
 #[test]
 fn an_unfocused_window_captures_no_text_and_shows_no_candidate_window() {
-    assert_eq!(text_capture_for(false, true, Some(CARET)), WindowTextCapture::default());
+    assert_eq!(
+        text_capture_for(false, true, Some(CARET), false),
+        WindowTextCapture::default()
+    );
 }
 
 #[test]
 fn a_window_that_asked_for_no_text_input_captures_none() {
-    assert_eq!(text_capture_for(true, false, Some(CARET)), WindowTextCapture::default());
+    assert_eq!(
+        text_capture_for(true, false, Some(CARET), false),
+        WindowTextCapture::default()
+    );
+}
+
+#[test]
+fn a_soft_keyboard_shows_exactly_while_its_window_captures_text() {
+    assert_eq!(
+        text_capture_for(true, true, Some(CARET), true),
+        WindowTextCapture {
+            ime_allowed: true,
+            candidate_area: Some(CARET),
+            soft_keyboard_shown: true,
+        }
+    );
+    assert!(!text_capture_for(false, true, Some(CARET), true).soft_keyboard_shown);
+    assert!(!text_capture_for(true, false, None, true).soft_keyboard_shown);
 }
 
 /// A backend whose update does what a press on a text field does to the
@@ -446,7 +468,7 @@ impl FrameSteps for PressOnField {
                 _ => {}
             }
         }
-        self.ime_allowed = text_capture_for(true, self.text_input_enabled, None).ime_allowed;
+        self.ime_allowed = text_capture_for(true, self.text_input_enabled, None, false).ime_allowed;
     }
 }
 

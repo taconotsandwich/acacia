@@ -77,6 +77,9 @@ event loop or window.
    mouse motion goes only to the focused window holding its cursor.
    The backend attaches key-produced text to its key press, including
    when the physical key is unidentified, and marks IME commits separately.
+   On Android and iOS the input method is the soft keyboard, so it shows
+   exactly while a window captures, and `WindowState`'s
+   `native_touch_osk_active` says so for the engine UI's keyboard.
 4. A close request marks the window and reports the event; if
    `WindowCloseRequests` defers it, the window stays. Otherwise closing
    the primary window exits the loop and a secondary is removed.
