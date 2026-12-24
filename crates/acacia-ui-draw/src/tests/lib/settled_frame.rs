@@ -284,6 +284,56 @@ fn a_frame_that_changes_nothing_keeps_the_batches_the_last_paint_built() {
     assert_eq!(fill_alpha(&world), 1.0);
 }
 
+/// The rows marked changed after `since`, as the component's name and its
+/// entity.
+fn changed_after(world: &World, since: acacia_ecs::ChangeCursor) -> Vec<(&'static str, Entity)> {
+    let read = world.change_read(&acacia_ecs::ChangeReader::from_cursor(since));
+    world
+        .component_registry()
+        .iter()
+        .flat_map(|component| {
+            world
+                .iter_component_changes_by_id(component.type_id, read)
+                .map(|change| (component.name, change.entity))
+        })
+        .collect()
+}
+
+/// A box, a line of text and a text field with a value.
+const MIXED_DOC: &str = r#"<!DOCTYPE html><html><body>
+<div id="box" style="width: 40px; height: 20px; background-color: #ff0000"></div>
+<p id="text">Some text</p>
+<input id="field" value="a value">
+</body></html>"#;
+
+#[test]
+fn a_frame_that_changes_nothing_marks_no_component_changed() {
+    let (mut world, _canvas) = input_canvas(MIXED_DOC, 200, 300);
+    settle_with(&mut world, frame);
+
+    let settled = world.change_cursor();
+    frame(&mut world);
+
+    assert_eq!(changed_after(&world, settled), []);
+}
+
+#[test]
+fn a_paint_marks_only_the_elements_whose_flag_it_clears() {
+    let (mut world, canvas) = input_canvas(MIXED_DOC, 200, 300);
+    settle_with(&mut world, frame);
+    let node = node_index(&world, canvas, "#box");
+    world
+        .get_component_mut::<UILayoutState>(node)
+        .expect("the element is laid out")
+        .dirty
+        .insert(DirtyFlags::PAINT_DIRTY);
+
+    let flagged = world.change_cursor();
+    ui_paint_system(&mut world);
+
+    assert_eq!(changed_after(&world, flagged), [("UILayoutState", node)]);
+}
+
 #[test]
 fn a_mark_on_an_element_is_painted_whichever_way_it_was_made() {
     let (mut world, canvas) = input_canvas(BOX_DOC, 200, 300);

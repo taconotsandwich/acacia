@@ -193,7 +193,9 @@ pub fn ui_paint_system(world: &mut World) {
         let mut layouts = world.component_view_mut::<UILayoutState>();
         let styles = world.component_view::<UIComputedStyle>();
         all_painted(world, &painted_roots, |node| {
-            if let Some(mut layout) = layouts.get_mut(node) {
+            if let Some(mut layout) = layouts.get_mut(node)
+                && layout.dirty.contains(DirtyFlags::PAINT_DIRTY)
+            {
                 layout.dirty.remove(DirtyFlags::PAINT_DIRTY);
             }
             carried.extend(carried_opacity(&styles, node));
