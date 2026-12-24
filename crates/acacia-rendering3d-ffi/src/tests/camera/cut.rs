@@ -36,7 +36,7 @@ fn camera_cut_immediately_wakes_all_its_outputs_without_changing_camera_data() {
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_camera3d_cut(camera.into()), StatusCode::Ok);
         assert_eq!(acacia_camera3d_cut(camera.into()), StatusCode::Ok);
-        assert_eq!(get_cam(camera.into()).fov, 0.7);
+        assert_eq!(get_cam(camera.into()).lens_field_of_view, 0.7);
         assert_eq!(get_cam(camera.into()).priority, 4);
         assert!(acacia_scripting_ffi::domain_commands::take_domain_commands().is_empty());
         scope.with_mut(|world| {
@@ -106,11 +106,11 @@ fn camera_cut_deferred_accepts_a_pending_camera_without_overwriting_its_overlay(
         scope.with_mut(|world| {
             assert!(world.get_component::<acacia_render3d::Camera3D>(camera).is_none());
         });
-        assert_eq!(crate::overlays::overlay_get_camera(camera).unwrap().fov, 1.2);
+        assert_eq!(crate::overlays::overlay_get_camera(camera).unwrap().lens_field_of_view, 1.2);
         end_script_overlay();
         exit_deferred();
         scope.with_mut(acacia_scripting_ffi::domain_commands::flush_domain_commands);
-        assert_eq!(get_cam(entity).fov, 1.2);
+        assert_eq!(get_cam(entity).lens_field_of_view, 1.2);
         assert_eq!(get_cam(entity).priority, 8);
         reset_dispatch_state();
     })

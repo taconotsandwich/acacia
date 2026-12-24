@@ -88,9 +88,6 @@ internal sealed class CameraBlend3D
     private static bool StatesEqual(in CameraState3D a, in CameraState3D b) =>
         a.Position == b.Position
         && a.Rotation == b.Rotation
-        && a.FieldOfView == b.FieldOfView
-        && a.NearClip == b.NearClip
-        && a.FarClip == b.FarClip
         && a.Dutch == b.Dutch
         && a.Lens == b.Lens;
 }

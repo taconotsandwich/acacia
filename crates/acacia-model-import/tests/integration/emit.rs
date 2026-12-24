@@ -253,7 +253,19 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
         fields.get(&field_id("Aspect")).and_then(acacia_binary::Value::as_float),
         Some(2.25)
     );
-    assert!(!fields.contains_key(&field_id("Fov")));
+    assert_eq!(
+        fields
+            .get(&field_id("LensNearClip"))
+            .and_then(acacia_binary::Value::as_float),
+        Some(0.25)
+    );
+    assert_eq!(
+        fields
+            .get(&field_id("LensFarClip"))
+            .and_then(acacia_binary::Value::as_float),
+        Some(200.0)
+    );
+    assert!(!fields.contains_key(&field_id("LensFieldOfView")));
 }
 
 #[test]

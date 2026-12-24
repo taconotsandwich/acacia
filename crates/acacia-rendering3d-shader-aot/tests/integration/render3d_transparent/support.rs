@@ -17,8 +17,8 @@ use acacia_render::camera::{CameraClearMode, CurrentRenderCamera, CurrentRenderV
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
-    BillboardRenderer, Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId, MeshFilter,
-    MeshRenderer, ProjectionType,
+    BillboardRenderer, Camera3D, CameraLens, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId,
+    MeshFilter, MeshRenderer, ProjectionType,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -82,8 +82,11 @@ impl TestScene {
                     right: 3.0,
                     bottom: -3.0,
                     top: 3.0,
-                    near: 0.1,
-                    far: 30.0,
+                })
+                .with_lens(CameraLens {
+                    near_clip: 0.1,
+                    far_clip: 30.0,
+                    ..CameraLens::default()
                 })
                 .with_clear_mode(CameraClearMode::SolidColor)
                 .with_clear_color([0.0, 0.0, 0.0, 1.0])
@@ -373,8 +376,11 @@ pub(super) fn wide_ortho_camera() -> Camera3D {
             right: 100.0,
             bottom: -100.0,
             top: 100.0,
-            near: 0.1,
-            far: 200.0,
+        })
+        .with_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 200.0,
+            ..CameraLens::default()
         })
         .with_culling_mask(RenderLayerMask::ALL)
         .with_clear_mode(CameraClearMode::SolidColor)

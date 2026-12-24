@@ -74,8 +74,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
    `AcaciaImmediateOverlayFeature` (80).
 3. The editor camera draws alone through `ExclusiveCamera3D`, leaving the
    authored cameras' enable state to the Game View. It follows the lens
-   and effects of the camera the runtime main-camera rule would pick,
-   and `CameraEffectAvailability` turns lens effects off when none is
+   optics and effects of the camera the runtime main-camera rule would
+   pick, keeping its own field of view and clip planes, and
+   `CameraEffectAvailability` turns lens effects off when none is
    followed.
 4. World View and offscreen worlds hydrate through `acacia-world-hydrate`,
    handing undecodable outputs back to their reader. Offscreen, an

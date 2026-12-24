@@ -61,8 +61,10 @@ pub(super) fn sync(
     if changed {
         *followed = Some(state);
     }
+    // The editor view keeps its own field of view and clip planes; only the
+    // optics follow the runtime camera.
     if let Some(editor) = world.get_component_mut::<Camera3D>(camera) {
-        editor.set_lens(lens);
+        editor.set_lens(super::camera::with_framing(lens, editor.lens()));
     }
     if overrides.is_empty() {
         world.remove_component::<CameraRenderOverrides>(camera);

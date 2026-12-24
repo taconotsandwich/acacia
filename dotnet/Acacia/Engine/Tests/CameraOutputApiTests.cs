@@ -93,12 +93,8 @@ public class CameraOutputApiTests
     {
         var camera = new Camera3D(FakeEntity(2));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Fov = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Fov = MathF.PI);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Aspect = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.OrthographicSize = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Near = -0.1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Far = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ClearColor = new Vector4(-0.1f, 0f, 0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Viewport = new CameraViewport(0f, 0f, 0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.WorldToScreenPoint(Vector3.Zero, 0f, 100f));
@@ -120,6 +116,18 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ShutterTime = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Iso = -100f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FocalLength = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Lens = CameraLens.Default with { FieldOfView = 0f });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Lens = CameraLens.Default with { FieldOfView = MathF.PI }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Lens = CameraLens.Default with { FieldOfView = float.NaN }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Lens = CameraLens.Default with { NearClip = -0.1f });
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Lens = CameraLens.Default with { FarClip = 0f });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Lens = CameraLens.Default with { NearClip = 10f, FarClip = 10f }
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             camera.Lens = CameraLens.Default with { SensorHeight = float.NaN }
         );
@@ -144,12 +152,15 @@ public class CameraOutputApiTests
     [Fact]
     public void CameraLens_RoundTripsThroughNativeCameraData()
     {
-        var lens = new CameraLens(18.66f, 1.4f, 3.5f, 9, 15.0f);
+        var lens = new CameraLens(0.75f, 0.3f, 750.0f, 18.66f, 1.4f, 3.5f, 9, 15.0f);
         var data = default(FfiCamera3D);
 
         lens.WriteTo(ref data);
 
         Assert.Equal(lens, CameraLens.FromNative(data));
+        Assert.Equal(0.75f, data.LensFieldOfView);
+        Assert.Equal(0.3f, data.LensNearClip);
+        Assert.Equal(750.0f, data.LensFarClip);
         Assert.Equal(9u, data.LensBladeCount);
     }
 }

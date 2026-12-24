@@ -21,11 +21,9 @@ public sealed partial class Camera3D : Component3D
     private static FfiCamera3D DefaultCameraData =>
         new()
         {
-            Fov = System.MathF.PI / 3.0f,
+            LensFieldOfView = System.MathF.PI / 3.0f,
             Aspect = 16.0f / 9.0f,
             OrthographicSize = 20.0f,
-            Near = 0.1f,
-            Far = 1000.0f,
             ClearColorR = 0.0f,
             ClearColorG = 0.0f,
             ClearColorB = 0.0f,
@@ -42,6 +40,8 @@ public sealed partial class Camera3D : Component3D
             ExposureLightToDarkSpeed = 1.0f,
             ExposureLowPercent = 10.0f,
             ExposureHighPercent = 90.0f,
+            LensNearClip = 0.1f,
+            LensFarClip = 1000.0f,
             LensSensorHeight = 24.0f,
             LensAperture = 2.8f,
             LensFocusDistance = 10.0f,
@@ -81,27 +81,6 @@ public sealed partial class Camera3D : Component3D
     {
         EntityGuards.EnsureAlive(Entity);
         ThrowIfFailed(NativeMethods.acacia_camera3d_cut(Entity), "failed to cut Camera3D");
-    }
-
-    public float Fov
-    {
-        get
-        {
-            unsafe
-            {
-                return ReadNativeCamera().Fov;
-            }
-        }
-        set
-        {
-            RequireFovRadians(value, nameof(value));
-            unsafe
-            {
-                var data = ReadNativeCamera();
-                data.Fov = value;
-                WriteNativeCamera(data);
-            }
-        }
     }
 
     public float Aspect
@@ -146,53 +125,7 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    public float Near
-    {
-        get
-        {
-            unsafe
-            {
-                return ReadNativeCamera().Near;
-            }
-        }
-        set
-        {
-            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
-            unsafe
-            {
-                var data = ReadNativeCamera();
-                if (value >= data.Far)
-                    throw new ArgumentOutOfRangeException(nameof(value), value, "Near must be less than Far.");
-                data.Near = value;
-                WriteNativeCamera(data);
-            }
-        }
-    }
-
-    public float Far
-    {
-        get
-        {
-            unsafe
-            {
-                return ReadNativeCamera().Far;
-            }
-        }
-        set
-        {
-            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
-            unsafe
-            {
-                var data = ReadNativeCamera();
-                if (value <= data.Near)
-                    throw new ArgumentOutOfRangeException(nameof(value), value, "Far must be greater than Near.");
-                data.Far = value;
-                WriteNativeCamera(data);
-            }
-        }
-    }
-
-    /// <summary>The physical lens: sensor, aperture, focus and aperture blades.</summary>
+    /// <summary>The lens: field of view, clip planes, sensor, aperture, focus and aperture blades.</summary>
     public CameraLens Lens
     {
         get
@@ -215,8 +148,8 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>
-    /// Focal length in millimetres: the lens that gives <see cref="Lens"/>'s sensor this
-    /// camera's vertical <see cref="Fov"/>. Setting it writes <see cref="Fov"/>. Applies to
+    /// Focal length in millimetres: the lens that gives <see cref="Lens"/>'s sensor its vertical
+    /// <see cref="CameraLens.FieldOfView"/>. Setting it writes that field of view. Applies to
     /// perspective cameras.
     /// </summary>
     public float FocalLength
@@ -226,7 +159,7 @@ public sealed partial class Camera3D : Component3D
             unsafe
             {
                 var data = ReadNativeCamera();
-                return data.LensSensorHeight / (2.0f * MathF.Tan(data.Fov * 0.5f));
+                return data.LensSensorHeight / (2.0f * MathF.Tan(data.LensFieldOfView * 0.5f));
             }
         }
         set
@@ -236,8 +169,8 @@ public sealed partial class Camera3D : Component3D
             {
                 var data = ReadNativeCamera();
                 float fov = 2.0f * MathF.Atan(data.LensSensorHeight / (2.0f * value));
-                RequireFovRadians(fov, nameof(value));
-                data.Fov = fov;
+                CameraLens.RequireFieldOfView(fov, nameof(value));
+                data.LensFieldOfView = fov;
                 WriteNativeCamera(data);
             }
         }
@@ -816,11 +749,5 @@ public sealed partial class Camera3D : Component3D
         EntityGuards.EnsureAlive(overlayCamera);
         if (overlayCamera == Entity)
             throw new InvalidOperationException("A base camera cannot be added to its own overlay stack.");
-    }
-
-    private static void RequireFovRadians(float value, string name)
-    {
-        if (!float.IsFinite(value) || value <= 0f || value >= MathF.PI)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and in (0, PI) radians.");
     }
 }

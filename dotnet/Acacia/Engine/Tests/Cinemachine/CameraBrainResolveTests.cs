@@ -19,9 +19,6 @@ public class CameraBrainResolveTests
         {
             Position = position,
             Rotation = Quaternion.Identity,
-            FieldOfView = 60f,
-            NearClip = 0.1f,
-            FarClip = 1000f,
             Dutch = 0f,
             Lens = CameraLens.Default,
         };
@@ -102,7 +99,7 @@ public class CameraBrainResolveTests
         Assert.Equal(default, brain.ActiveCamera);
         // Never resolved a real VCam, so the output is the identity default.
         Assert.Equal(CameraState3D.Default.Position, output.Position);
-        Assert.Equal(CameraState3D.Default.FieldOfView, output.FieldOfView);
+        Assert.Equal(CameraState3D.Default.Lens, output.Lens);
     }
 
     [Fact]

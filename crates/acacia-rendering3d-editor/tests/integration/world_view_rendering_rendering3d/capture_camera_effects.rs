@@ -43,7 +43,18 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
         .world
         .get_component::<CameraRenderOverrides>(renderer.camera)
         .unwrap();
-    assert_eq!(editor.lens(), source.lens());
+    // The optics follow the game camera; the field of view and clip planes
+    // stay the editor view's own.
+    assert_eq!(
+        editor.lens(),
+        CameraLens {
+            field_of_view: before.lens().field_of_view,
+            near_clip: before.lens().near_clip,
+            far_clip: before.lens().far_clip,
+            ..source.lens()
+        }
+    );
+    assert_ne!(source.lens().field_of_view, before.lens().field_of_view);
     assert_eq!(editor_overrides.feature_enabled("acacia::depth_of_field"), Some(true));
     assert_eq!(editor_overrides.feature_enabled("acacia::motion_blur"), Some(true));
     assert_eq!(editor.projection_type(), before.projection_type());
@@ -99,7 +110,17 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
     renderer.app.world.despawn(second);
     capture(&mut renderer);
     let editor = renderer.app.world.get_component::<Camera3D>(renderer.camera).unwrap();
-    assert_eq!(editor.lens(), CameraLens::default());
+    // The optics reset; the editor view keeps its own framing.
+    let lens = editor.lens();
+    assert_eq!(
+        lens,
+        CameraLens {
+            field_of_view: lens.field_of_view,
+            near_clip: lens.near_clip,
+            far_clip: lens.far_clip,
+            ..CameraLens::default()
+        }
+    );
     drop(editor);
     assert!(
         renderer

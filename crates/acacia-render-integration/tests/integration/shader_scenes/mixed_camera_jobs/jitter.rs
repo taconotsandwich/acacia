@@ -11,7 +11,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::AcaciaRenderer;
 use acacia_render::jitter::{jitter_phase_count, jitter_pixels};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader_test_support::ResolveFeature;
 use glam::{Quat, Vec2, Vec3};
 
@@ -19,17 +19,18 @@ use super::{SIZE, bare_mixed_app_with, loaded, render};
 
 pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = 32.0;
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .set_projection_type(ProjectionType::Orthographic {
-            left: -half,
-            right: half,
-            bottom: -half,
-            top: half,
-            near: 0.1,
-            far: 1000.0,
-        });
+    let view = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+    view.set_projection_type(ProjectionType::Orthographic {
+        left: -half,
+        right: half,
+        bottom: -half,
+        top: half,
+    });
+    view.set_lens(CameraLens {
+        near_clip: 0.1,
+        far_clip: 1000.0,
+        ..view.lens()
+    });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
         .with_local_position(Vec3::new(0.0, 0.0, 111.0))
         .with_local_rotation(Quat::from_rotation_y(PI))

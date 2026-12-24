@@ -4,8 +4,6 @@ namespace Acacia.Engine.Cameras;
 
 internal static class CinemachineGuards
 {
-    private const float MaxFieldOfViewDegrees = 179f;
-
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     internal static void RequireCameraState3D(in global::Acacia.Engine.Cameras3D.CameraState3D state, string name)
     {
@@ -17,27 +15,6 @@ internal static class CinemachineGuards
             state.Rotation,
             $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.Rotation)}"
         );
-        RequireFieldOfViewDegrees(
-            state.FieldOfView,
-            $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FieldOfView)}"
-        );
-        RuntimeReferenceGuards.RequirePositive(
-            state.NearClip,
-            $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.NearClip)}"
-        );
-        RuntimeReferenceGuards.RequirePositive(
-            state.FarClip,
-            $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)}"
-        );
-        if (state.FarClip <= state.NearClip)
-        {
-            throw new ArgumentOutOfRangeException(
-                $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)}",
-                state.FarClip,
-                $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)} must be greater than {name}."
-                    + $"{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.NearClip)}."
-            );
-        }
         RuntimeReferenceGuards.RequireFinite(
             state.Dutch,
             $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.Dutch)}"
@@ -63,17 +40,6 @@ internal static class CinemachineGuards
         );
     }
 #endif
-
-    internal static float RequireFieldOfViewDegrees(float value, string name)
-    {
-        if (!float.IsFinite(value) || value <= 0f || value > MaxFieldOfViewDegrees)
-            throw new ArgumentOutOfRangeException(
-                name,
-                value,
-                $"{name} must be finite and in (0, {MaxFieldOfViewDegrees}]."
-            );
-        return value;
-    }
 
     internal static float RequireBlendDuration(float value, string name) =>
         RuntimeReferenceGuards.RequireNonNegative(value, name);

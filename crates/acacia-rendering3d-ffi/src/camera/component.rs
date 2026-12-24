@@ -11,11 +11,11 @@ use super::FfiCamera3D;
 /// in `acacia-scripting-core` without depending on the `-ffi`/render camera types.
 fn pending_camera_from_ffi(ffi: FfiCamera3D) -> crate::overlays::PendingCamera3D {
     crate::overlays::PendingCamera3D {
-        fov: ffi.fov,
+        lens_field_of_view: ffi.lens_field_of_view,
         aspect: ffi.aspect,
         orthographic_size: ffi.orthographic_size,
-        near: ffi.near,
-        far: ffi.far,
+        lens_near_clip: ffi.lens_near_clip,
+        lens_far_clip: ffi.lens_far_clip,
         clear_color_r: ffi.clear_color_r,
         clear_color_g: ffi.clear_color_g,
         clear_color_b: ffi.clear_color_b,
@@ -58,11 +58,11 @@ fn pending_camera_from_ffi(ffi: FfiCamera3D) -> crate::overlays::PendingCamera3D
 /// Reconstruct an `FfiCamera3D` from the core read-through overlay representation.
 fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D) -> FfiCamera3D {
     FfiCamera3D {
-        fov: pending.fov,
+        lens_field_of_view: pending.lens_field_of_view,
         aspect: pending.aspect,
         orthographic_size: pending.orthographic_size,
-        near: pending.near,
-        far: pending.far,
+        lens_near_clip: pending.lens_near_clip,
+        lens_far_clip: pending.lens_far_clip,
         clear_color_r: pending.clear_color_r,
         clear_color_g: pending.clear_color_g,
         clear_color_b: pending.clear_color_b,

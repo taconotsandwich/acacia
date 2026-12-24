@@ -4,7 +4,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
 use acacia_render::{AcaciaRenderer, CameraClearMode, EnvironmentEffects, RenderingPath};
-use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use super::surface::{SurfaceRenderer, SurfaceScene};
@@ -73,11 +73,12 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                     exposure.ev100 = 9.0;
                                     camera.set_exposure(exposure);
                                 }
-                                camera.set_projection_type(ProjectionType::Perspective {
-                                    fov_y: 1.0,
-                                    aspect: 1.0,
-                                    near: 1.0,
-                                    far: 20_000.0,
+                                camera.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+                                camera.set_lens(CameraLens {
+                                    field_of_view: 1.0,
+                                    near_clip: 1.0,
+                                    far_clip: 20_000.0,
+                                    ..camera.lens()
                                 });
                             }
                             let mut meshes = Vec::new();

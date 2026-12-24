@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_editor_runtime::camera_status::CameraDescriber;
-use acacia_render3d::{Camera3D, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, ProjectionType};
 
 fn camera3d() -> &'static CameraDescriber {
     crate::initialize_editor_registry();
@@ -40,8 +40,11 @@ fn the_highest_priority_camera3d_is_described_with_its_projection() {
                 right: 2.0,
                 bottom: -1.5,
                 top: 1.5,
-                near: 0.1,
-                far: 100.0,
+            })
+            .with_lens(CameraLens {
+                near_clip: 0.1,
+                far_clip: 100.0,
+                ..CameraLens::default()
             }),
     );
     assert_eq!((camera3d().count)(&world), 2);

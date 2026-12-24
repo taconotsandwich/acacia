@@ -7,7 +7,7 @@ use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat};
 use acacia_material::DrawLists;
 use acacia_mesh::primitives::{cube_mesh, sphere_mesh};
 use acacia_render::camera::CameraClearMode;
-use acacia_render3d::{Camera3D, InstanceTable, ProjectionType, supports_indirect_first_instance};
+use acacia_render3d::{Camera3D, CameraLens, InstanceTable, ProjectionType, supports_indirect_first_instance};
 use glam::{Quat, Vec3};
 
 use support::{
@@ -68,8 +68,11 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
             right: 6.0,
             bottom: -6.0,
             top: 6.0,
-            near: 0.1,
-            far: 30.0,
+        })
+        .with_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 30.0,
+            ..CameraLens::default()
         })
         .with_culling_mask(RenderLayerMask::new(1));
     let pos_z_tf = acacia_ecs::engine::world_transform_3d(
@@ -253,8 +256,11 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
                 right: 6.0,
                 bottom: -6.0,
                 top: 6.0,
-                near: 0.1,
-                far: 30.0,
+            })
+            .with_lens(CameraLens {
+                near_clip: 0.1,
+                far_clip: 30.0,
+                ..CameraLens::default()
             })
             .with_culling_mask(RenderLayerMask::new(culling_mask))
             .with_clear_mode(CameraClearMode::SolidColor)
@@ -299,11 +305,12 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         (
             "view_angled_perspective",
             Camera3D::default()
-                .with_projection_type(ProjectionType::Perspective {
-                    fov_y: std::f32::consts::FRAC_PI_2,
-                    aspect: 1.0,
-                    near: 0.1,
-                    far: 40.0,
+                .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+                .with_lens(CameraLens {
+                    field_of_view: std::f32::consts::FRAC_PI_2,
+                    near_clip: 0.1,
+                    far_clip: 40.0,
+                    ..CameraLens::default()
                 })
                 .with_culling_mask(RenderLayerMask::new(0b111)),
             angled_tf,
@@ -394,8 +401,11 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
             right: 3.0,
             bottom: -3.0,
             top: 3.0,
-            near: 0.1,
-            far: 30.0,
+        })
+        .with_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 30.0,
+            ..CameraLens::default()
         })
         .with_clear_mode(CameraClearMode::SolidColor)
         .with_clear_color([0.0, 0.0, 0.0, 1.0])
@@ -427,8 +437,11 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
                 right: 3.0,
                 bottom: -3.0,
                 top: 3.0,
-                near: 0.1,
-                far: 30.0,
+            })
+            .with_lens(CameraLens {
+                near_clip: 0.1,
+                far_clip: 30.0,
+                ..CameraLens::default()
             })
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color([0.0, 0.0, 0.0, 1.0])
@@ -534,8 +547,11 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
             right: 15.0,
             bottom: -15.0,
             top: 15.0,
-            near: 0.1,
-            far: 50.0,
+        })
+        .with_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 50.0,
+            ..CameraLens::default()
         })
         .with_clear_mode(CameraClearMode::SolidColor)
         .with_clear_color([0.0, 0.0, 0.0, 1.0])
@@ -555,8 +571,11 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
             right: 3.0,
             bottom: -3.0,
             top: 3.0,
-            near: 0.1,
-            far: 30.0,
+        })
+        .with_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 30.0,
+            ..CameraLens::default()
         })
         .with_culling_mask(RenderLayerMask::new(1));
     let rb = readback_transparent_graph(&gpu, &mut scene.app.world, 24, 528);

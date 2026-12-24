@@ -57,8 +57,11 @@ impl Scene {
                     right: 3.0,
                     bottom: -3.0,
                     top: 3.0,
-                    near: 0.1,
-                    far: 20.0,
+                })
+                .with_lens(CameraLens {
+                    near_clip: 0.1,
+                    far_clip: 20.0,
+                    ..CameraLens::default()
                 })
                 .with_clear_mode(CameraClearMode::SolidColor)
                 .with_clear_color([0.0, 0.0, 0.0, 1.0]),

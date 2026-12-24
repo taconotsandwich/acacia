@@ -181,13 +181,12 @@ public class Tier1FieldWeaveTests
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
 
-        Assert.True(fields[nameof(VirtualCamera3D.FieldOfView)].GetProperty("hasInitializer").GetBoolean());
-        Assert.Equal(60f, fields[nameof(VirtualCamera3D.FieldOfView)].GetProperty("defaultValue").GetSingle());
-        Assert.Equal(0.1f, fields[nameof(VirtualCamera3D.NearClip)].GetProperty("defaultValue").GetSingle());
-        Assert.Equal(1000f, fields[nameof(VirtualCamera3D.FarClip)].GetProperty("defaultValue").GetSingle());
-
         // The lens is stored in parts whose initializers must stay CameraLens.Default.
         CameraLens lens = CameraLens.Default;
+        Assert.True(fields["_lensFieldOfView"].GetProperty("hasInitializer").GetBoolean());
+        Assert.Equal(lens.FieldOfView, fields["_lensFieldOfView"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(lens.NearClip, fields["_lensNearClip"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(lens.FarClip, fields["_lensFarClip"].GetProperty("defaultValue").GetSingle());
         Assert.Equal(lens.SensorHeight, fields["_lensSensorHeight"].GetProperty("defaultValue").GetSingle());
         Assert.Equal(lens.Aperture, fields["_lensAperture"].GetProperty("defaultValue").GetSingle());
         Assert.Equal(lens.FocusDistance, fields["_lensFocusDistance"].GetProperty("defaultValue").GetSingle());

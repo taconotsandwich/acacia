@@ -8,7 +8,7 @@ use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::Mesh;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
 use acacia_render3d::{
-    Camera3D, InstanceData, InstanceRange, InstanceTable, MaterialId, ProjectionType, StaticInstanceBatch,
+    Camera3D, CameraLens, InstanceData, InstanceRange, InstanceTable, MaterialId, ProjectionType, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceOwner,
 };
 use acacia_shader::ShaderVariantCache;
@@ -351,17 +351,14 @@ fn static_batch_casts_a_shadow() {
     };
     let mut scene = Scene::new(&gpu);
     scene.path(2);
-    scene
-        .app
-        .world
-        .get_component_mut::<Camera3D>(scene.camera)
-        .unwrap()
-        .set_projection_type(ProjectionType::Perspective {
-            fov_y: 2.0 * 0.5_f32.atan(),
-            aspect: 1.0,
-            near: 0.1,
-            far: 20.0,
-        });
+    let view = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
+    view.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    view.set_lens(CameraLens {
+        field_of_view: 2.0 * 0.5_f32.atan(),
+        near_clip: 0.1,
+        far_clip: 20.0,
+        ..view.lens()
+    });
     *scene
         .app
         .world

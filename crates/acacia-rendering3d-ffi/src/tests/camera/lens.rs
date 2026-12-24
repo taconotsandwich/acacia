@@ -36,6 +36,9 @@
             assert_eq!(
                 camera.lens(),
                 acacia_render3d::CameraLens {
+                    field_of_view: 1.0,
+                    near_clip: 0.1,
+                    far_clip: 1000.0,
                     sensor_height: 18.66,
                     aperture: 1.4,
                     focus_distance: 3.5,
@@ -59,6 +62,9 @@
     crate::register();
         let ffi = FfiCamera3D::default();
         let lens = acacia_render3d::CameraLens::default();
+        assert_eq!(ffi.lens_field_of_view, lens.field_of_view);
+        assert_eq!(ffi.lens_near_clip, lens.near_clip);
+        assert_eq!(ffi.lens_far_clip, lens.far_clip);
         assert_eq!(ffi.lens_sensor_height, lens.sensor_height);
         assert_eq!(ffi.lens_aperture, lens.aperture);
         assert_eq!(ffi.lens_focus_distance, lens.focus_distance);
@@ -80,6 +86,22 @@
 
             let valid = physical_lens_camera();
             let invalid = [
+                FfiCamera3D {
+                    lens_field_of_view: 0.0,
+                    ..valid
+                },
+                FfiCamera3D {
+                    lens_field_of_view: std::f32::consts::PI,
+                    ..valid
+                },
+                FfiCamera3D {
+                    lens_near_clip: 0.0,
+                    ..valid
+                },
+                FfiCamera3D {
+                    lens_far_clip: valid.lens_near_clip,
+                    ..valid
+                },
                 FfiCamera3D {
                     lens_sensor_height: 0.0,
                     ..valid

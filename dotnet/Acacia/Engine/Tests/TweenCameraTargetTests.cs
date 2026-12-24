@@ -34,14 +34,14 @@ public sealed class TweenCameraTargetTests
             TweenPlugin.Advance(0.5);
             Assert.True(handle.IsActive);
             if (kind == 0)
-                Assert.Equal(MathF.BitDecrement(MathF.PI), new Camera3D(entity).Fov);
+                Assert.Equal(MathF.BitDecrement(MathF.PI), new Camera3D(entity).Lens.FieldOfView);
             else if (kind == 2)
                 Assert.True(float.IsFinite(NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Bits)));
             TweenPlugin.Advance(0.5);
             Assert.False(handle.IsActive);
             Assert.Equal(1, completions);
             if (kind == 0)
-                Assert.Equal(end, new Camera3D(entity).Fov);
+                Assert.Equal(end, new Camera3D(entity).Lens.FieldOfView);
             else if (kind == 1)
                 Assert.Equal(end, new Camera3D(entity).OrthographicSize, 5);
             else
@@ -71,10 +71,10 @@ public sealed class TweenCameraTargetTests
                     TweenPlugin.Advance(0.25);
             else
                 TweenPlugin.Advance(1.5);
-            Assert.Equal(1.5f, camera.Fov);
+            Assert.Equal(1.5f, camera.Lens.FieldOfView);
             TweenPlugin.Advance(0.5);
             Assert.False(handle.IsActive);
-            Assert.Equal(1f, camera.Fov);
+            Assert.Equal(1f, camera.Lens.FieldOfView);
             Assert.Equal(1, calls);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
@@ -92,8 +92,8 @@ public sealed class TweenCameraTargetTests
             TweenPlugin.Advance(0.5);
             Assert.Equal(6f, camera.OrthographicSize);
             Assert.Equal(2f, camera.Aspect);
-            Assert.Equal(0.5f, camera.Near);
-            Assert.Equal(500f, camera.Far);
+            Assert.Equal(0.5f, camera.Lens.NearClip);
+            Assert.Equal(500f, camera.Lens.FarClip);
             handle.Complete();
             TweenPlugin.DrainCallbacks();
             Assert.Equal(8f, camera.OrthographicSize);

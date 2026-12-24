@@ -82,11 +82,17 @@ pub fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3]) -> N
         acacia_binary::Value::String("Perspective".to_string()),
     );
     camera.insert(
-        "Fov".to_string(),
+        "LensFieldOfView".to_string(),
         acacia_binary::Value::Float(THUMBNAIL_CAMERA_FOV_DEG as f64),
     );
-    camera.insert("Near".to_string(), acacia_binary::Value::Float(framing.near as f64));
-    camera.insert("Far".to_string(), acacia_binary::Value::Float(framing.far as f64));
+    camera.insert(
+        "LensNearClip".to_string(),
+        acacia_binary::Value::Float(framing.near as f64),
+    );
+    camera.insert(
+        "LensFarClip".to_string(),
+        acacia_binary::Value::Float(framing.far as f64),
+    );
     camera.insert("Priority".to_string(), acacia_binary::Value::Integer(100));
     camera.insert(
         "ClearMode".to_string(),

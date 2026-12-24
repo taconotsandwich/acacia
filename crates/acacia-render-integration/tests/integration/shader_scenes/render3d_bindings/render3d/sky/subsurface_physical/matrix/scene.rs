@@ -13,7 +13,7 @@ use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderTargetSettings,
     RenderingPath, ScreenSize,
 };
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use crate::shader_scenes::mixed_camera_jobs::{Extra, world_space_app};
@@ -151,8 +151,11 @@ impl Scene {
             right: 1.0,
             bottom: -1.0,
             top: 1.0,
-            near: 0.1,
-            far: 10.0,
+        });
+        view.set_lens(CameraLens {
+            near_clip: 0.1,
+            far_clip: 10.0,
+            ..view.lens()
         });
         let mut exposure = view.exposure();
         exposure.mode = Some(ExposureMode::Fixed);

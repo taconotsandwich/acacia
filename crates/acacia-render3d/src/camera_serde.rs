@@ -14,10 +14,9 @@ use crate::camera3d::{Camera3D, ProjectionType};
 ///
 /// The tag takes the field's own wire name with a `Type` suffix; the value keys
 /// are named absolutely, because that is how the hand-written descriptor named
-/// them. Two of them are lossy by design and always were: `Fov` is degrees on
-/// the wire and radians in the component, and an orthographic frustum authors
-/// as an aspect ratio and a height rather than as its six planes, so an
-/// off-centre orthographic frustum does not survive a round trip.
+/// them. An orthographic frustum authors as an aspect ratio and a height rather
+/// than as its four sides, so an off-centre orthographic frustum does not
+/// survive a round trip. The field of view and clip planes are the lens's keys.
 impl DescriptorFieldGroup for ProjectionType {
     type Value = Self;
 
@@ -28,26 +27,15 @@ impl DescriptorFieldGroup for ProjectionType {
                 _display.to_string(),
                 desc::enum_field_type!(vec!["Perspective".to_string(), "Orthographic".to_string()]),
             ),
-            desc::field_descriptor!("Fov", "FOV", desc::FieldType::F32),
             desc::field_descriptor!("Aspect", "Aspect", desc::FieldType::F32),
             desc::field_descriptor!("OrthographicSize", "Orthographic Size", desc::FieldType::F32),
-            desc::field_descriptor!("Near", "Near", desc::FieldType::F32),
-            desc::field_descriptor!("Far", "Far", desc::FieldType::F32),
         ]
     }
 
     fn encode_group(value: &Self, field: &str, table: &mut Table) {
         match *value {
-            Self::Perspective {
-                fov_y,
-                aspect,
-                near,
-                far,
-            } => {
-                table.insert("Fov".to_string(), fov_y.to_degrees().encode_field());
+            Self::Perspective { aspect } => {
                 table.insert("Aspect".to_string(), aspect.encode_field());
-                table.insert("Near".to_string(), near.encode_field());
-                table.insert("Far".to_string(), far.encode_field());
                 table.insert(format!("{field}Type"), Value::String("Perspective".to_string()));
             }
             Self::Orthographic {
@@ -55,26 +43,19 @@ impl DescriptorFieldGroup for ProjectionType {
                 right,
                 bottom,
                 top,
-                near,
-                far,
             } => {
                 let height = (top - bottom).abs().max(1e-6);
                 let width = (right - left).abs().max(1e-6);
                 table.insert("Aspect".to_string(), (width / height).encode_field());
                 table.insert("OrthographicSize".to_string(), height.encode_field());
-                table.insert("Near".to_string(), near.encode_field());
-                table.insert("Far".to_string(), far.encode_field());
                 table.insert(format!("{field}Type"), Value::String("Orthographic".to_string()));
             }
         }
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
-        let fov_degrees: f32 = group_key(component, "Fov", table, 60.0)?;
         let aspect: f32 = group_key(component, "Aspect", table, 16.0 / 9.0)?;
         let orthographic_size: f32 = group_key(component, "OrthographicSize", table, 20.0)?;
-        let near: f32 = group_key(component, "Near", table, 0.1)?;
-        let far: f32 = group_key(component, "Far", table, 1000.0)?;
         let aspect = if aspect.is_finite() && aspect > 1e-6 {
             aspect
         } else {
@@ -96,20 +77,9 @@ impl DescriptorFieldGroup for ProjectionType {
                     right: width * 0.5,
                     bottom: -height * 0.5,
                     top: height * 0.5,
-                    near,
-                    far,
                 })
             }
-            "Perspective" => Ok(Self::Perspective {
-                fov_y: if fov_degrees > 1e-3 {
-                    fov_degrees.to_radians()
-                } else {
-                    60.0f32.to_radians()
-                },
-                aspect,
-                near,
-                far,
-            }),
+            "Perspective" => Ok(Self::Perspective { aspect }),
             other => Err(acacia_node::node_component::field_error(
                 component,
                 &tag,

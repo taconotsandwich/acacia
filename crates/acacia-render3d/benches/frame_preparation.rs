@@ -7,7 +7,7 @@ use acacia_mesh::primitives::cube_mesh;
 use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
 use acacia_render3d::systems::sync_referenced_mesh_assets;
 use acacia_render3d::{
-    Camera3D, InstanceTable, LodConfig, LodCrossfade, LodIndex, MaterialId, MeshFilter, MeshRenderer,
+    Camera3D, CameraLens, InstanceTable, LodConfig, LodCrossfade, LodIndex, MaterialId, MeshFilter, MeshRenderer,
     MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, ProjectionType, SkinnedMeshRenderer,
     VisibilityBitset3D, frustum_cull_system, install_instance_table, lod_bridge_system, lod_select_system,
     sync_instance_table,
@@ -101,11 +101,12 @@ fn unchanged_frame(bencher: &mut Bencher<'_, acacia_benchmark_support::Instructi
     let span = count as f32;
     let camera = world.spawn();
     let mut lens = Camera3D::default();
-    lens.set_projection_type(ProjectionType::Perspective {
-        fov_y: std::f32::consts::FRAC_PI_2,
-        aspect: 1.0,
-        near: 0.1,
-        far: span * 4.0,
+    lens.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    lens.set_lens(CameraLens {
+        field_of_view: std::f32::consts::FRAC_PI_2,
+        near_clip: 0.1,
+        far_clip: span * 4.0,
+        ..CameraLens::default()
     });
     world.add_component(camera, lens);
     world.add_component(

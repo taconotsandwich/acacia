@@ -196,7 +196,7 @@ fn update_camera_aspect_system(
         }
         let aspect_ratio =
             acacia_render::engine::viewport_aspect(camera.viewport, frame_target.width, frame_target.height);
-        if let ProjectionType::Perspective { aspect, .. } = &mut camera.projection_type
+        if let ProjectionType::Perspective { aspect } = &mut camera.projection_type
             && (*aspect - aspect_ratio).abs() > f32::EPSILON
         {
             *aspect = aspect_ratio;

@@ -29,8 +29,8 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
     // Local +Z is the forward direction (matching `Camera3D::view_matrix`
     // and `Transform3D.Forward`), so an identity-rotation camera at (0,0,-5)
     // looks along +Z toward a cube at the origin.
-    let (eye, projection) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
-    let view_proj = view_projection(&eye, projection);
+    let (eye, projection, lens) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
+    let view_proj = view_projection(&eye, projection, lens);
     let (origin, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 128.0);
     assert!(
         (origin - Vec3::new(0.0, 0.0, -4.9)).length() < 1e-4,
@@ -42,8 +42,8 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
 
 #[test]
 fn camera_ray_top_pixel_tilts_upward() {
-    let (eye, projection) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
-    let view_proj = view_projection(&eye, projection);
+    let (eye, projection, lens) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
+    let view_proj = view_projection(&eye, projection, lens);
     let (_, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 10.0);
     assert!(dir.y > 0.0, "top-of-screen ray should tilt upward, got {dir:?}");
 }

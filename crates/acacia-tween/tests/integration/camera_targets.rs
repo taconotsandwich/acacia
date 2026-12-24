@@ -4,7 +4,7 @@ use acacia_ecs::World;
 #[cfg(feature = "camera-2d")]
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 #[cfg(feature = "camera-3d")]
-use acacia_render3d::{Camera3D, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, ProjectionType};
 use acacia_tween::engine::WorldTween;
 #[cfg(feature = "camera-2d")]
 use acacia_tween::{TweenBindings, TweenPreview};
@@ -38,12 +38,14 @@ fn setup_3d() -> (World, Entity) {
     let three = world.spawn();
     world.add_component(
         three,
-        Camera3D::default().with_projection_type(ProjectionType::Perspective {
-            fov_y: 1.,
-            aspect: 2.,
-            near: 0.5,
-            far: 500.,
-        }),
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Perspective { aspect: 2. })
+            .with_lens(CameraLens {
+                field_of_view: 1.,
+                near_clip: 0.5,
+                far_clip: 500.,
+                ..CameraLens::default()
+            }),
     );
     (world, three)
 }
@@ -59,10 +61,12 @@ fn clip(target: TweenTarget<f32>, to: f32) -> TweenClip {
 
 #[cfg(feature = "camera-3d")]
 fn fov(world: &World, entity: Entity) -> f32 {
-    match world.get_component::<Camera3D>(entity).unwrap().projection_type() {
-        ProjectionType::Perspective { fov_y, .. } => fov_y,
-        _ => panic!("perspective expected"),
-    }
+    let camera = world.get_component::<Camera3D>(entity).unwrap();
+    assert!(
+        matches!(camera.projection_type(), ProjectionType::Perspective { .. }),
+        "perspective expected"
+    );
+    camera.lens().field_of_view
 }
 
 #[cfg(feature = "camera-2d")]
@@ -103,17 +107,18 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
         for small in [false, true] {
             let (mut world, three) = setup_3d();
             if kind == 1 {
-                world
-                    .get_component_mut::<Camera3D>(three)
-                    .unwrap()
-                    .set_projection_type(ProjectionType::Orthographic {
-                        left: -3.,
-                        right: 5.,
-                        bottom: 2.,
-                        top: 6.,
-                        near: 0.5,
-                        far: 500.,
-                    });
+                let view = world.get_component_mut::<Camera3D>(three).unwrap();
+                view.set_projection_type(ProjectionType::Orthographic {
+                    left: -3.,
+                    right: 5.,
+                    bottom: 2.,
+                    top: 6.,
+                });
+                view.set_lens(CameraLens {
+                    near_clip: 0.5,
+                    far_clip: 500.,
+                    ..view.lens()
+                });
             }
             let target = match kind {
                 0 => TweenTarget::camera_field_of_view(three).unwrap(),
@@ -154,7 +159,6 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
                         right,
                         top,
                         bottom,
-                        ..
                     } = world.get_component::<Camera3D>(three).unwrap().projection_type()
                     else {
                         unreachable!()
@@ -195,34 +199,35 @@ fn camera_fov_sequences_use_radians_and_capture_at_activation() {
 #[test]
 fn orthographic_size_is_full_height_and_preserves_center_aspect_and_depth() {
     let (mut world, entity) = setup_3d();
-    world
-        .get_component_mut::<Camera3D>(entity)
-        .unwrap()
-        .set_projection_type(ProjectionType::Orthographic {
-            left: -3.,
-            right: 5.,
-            bottom: 2.,
-            top: 6.,
-            near: 0.5,
-            far: 500.,
-        });
+    let view = world.get_component_mut::<Camera3D>(entity).unwrap();
+    view.set_projection_type(ProjectionType::Orthographic {
+        left: -3.,
+        right: 5.,
+        bottom: 2.,
+        top: 6.,
+    });
+    view.set_lens(CameraLens {
+        near_clip: 0.5,
+        far_clip: 500.,
+        ..view.lens()
+    });
     acacia_tween::engine::clip_play(
         &clip(TweenTarget::camera_orthographic_size(entity).unwrap(), 8.),
         &mut world,
     )
     .unwrap();
     tick(&mut world, 0.5);
+    let camera = world.get_component::<Camera3D>(entity).unwrap();
     assert_eq!(
-        world.get_component::<Camera3D>(entity).unwrap().projection_type(),
+        camera.projection_type(),
         ProjectionType::Orthographic {
             left: -5.,
             right: 7.,
             bottom: 1.,
             top: 7.,
-            near: 0.5,
-            far: 500.,
         }
     );
+    assert_eq!((camera.lens().near_clip, camera.lens().far_clip), (0.5, 500.));
 }
 
 #[cfg(feature = "camera-2d")]
@@ -299,17 +304,18 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                         world.remove_component::<Camera3D>(entity);
                     }
                     _ => {
-                        world
-                            .get_component_mut::<Camera3D>(entity)
-                            .unwrap()
-                            .set_projection_type(ProjectionType::Orthographic {
-                                left: -1.,
-                                right: 1.,
-                                bottom: -1.,
-                                top: 1.,
-                                near: 0.1,
-                                far: 100.,
-                            });
+                        let view = world.get_component_mut::<Camera3D>(entity).unwrap();
+                        view.set_projection_type(ProjectionType::Orthographic {
+                            left: -1.,
+                            right: 1.,
+                            bottom: -1.,
+                            top: 1.,
+                        });
+                        view.set_lens(CameraLens {
+                            near_clip: 0.1,
+                            far_clip: 100.,
+                            ..view.lens()
+                        });
                     }
                 }
                 if complete {
@@ -368,6 +374,62 @@ fn camera2d_size_adapter_conflicts_with_typed_zoom_and_kill_all() {
     assert!(acacia_tween::engine::handle_is_active(&zoom, &world));
     WorldTween::kill_all(&mut world, two);
     assert_eq!(reported_outcome(&mut world, &zoom), TweenOutcome::Killed);
+}
+
+/// The field of view adapter claims the lens's field of view: a typed tween
+/// on it replaces the adapter, while one on another camera field coexists.
+#[cfg(feature = "camera-3d")]
+#[test]
+fn camera3d_field_of_view_adapter_conflicts_only_with_the_lens_field_of_view() {
+    let (mut world, three) = setup_3d();
+    let typed_fov = acacia_tween::engine::binding_register_native::<f32, Camera3D>(
+        &mut world,
+        "lens.field_of_view",
+        acacia_render3d::engine::camera_3d_lens_field_of_view_offset() as u32,
+        |camera| camera.lens().field_of_view,
+        |camera, value| {
+            camera.set_lens(CameraLens {
+                field_of_view: value,
+                ..camera.lens()
+            })
+        },
+    )
+    .unwrap();
+    let clear_red = acacia_tween::engine::binding_register_native::<f32, Camera3D>(
+        &mut world,
+        "clear_color",
+        acacia_render3d::engine::camera_3d_clear_color_offset() as u32,
+        |camera| camera.clear_color()[0],
+        |camera, value| {
+            let [_, g, b, a] = camera.clear_color();
+            camera.set_clear_color([value, g, b, a]);
+        },
+    )
+    .unwrap();
+    let adapter =
+        acacia_tween::engine::clip_play(&clip(TweenTarget::camera_field_of_view(three).unwrap(), 2.), &mut world)
+            .unwrap();
+    tick(&mut world, 0.25);
+    let red = acacia_tween::engine::clip_play(
+        &clip(TweenTarget::component(three, clear_red).unwrap(), 0.5),
+        &mut world,
+    )
+    .unwrap();
+    tick(&mut world, 0.25);
+    assert!(
+        acacia_tween::engine::handle_is_active(&adapter, &world)
+            && acacia_tween::engine::handle_is_active(&red, &world)
+    );
+    let typed = acacia_tween::engine::clip_play(
+        &clip(TweenTarget::component(three, typed_fov).unwrap(), 1.5),
+        &mut world,
+    )
+    .unwrap();
+    tick(&mut world, 0.25);
+    assert_eq!(reported_outcome(&mut world, &adapter), TweenOutcome::Replaced);
+    assert!(
+        acacia_tween::engine::handle_is_active(&typed, &world) && acacia_tween::engine::handle_is_active(&red, &world)
+    );
 }
 
 #[cfg(feature = "camera-3d")]

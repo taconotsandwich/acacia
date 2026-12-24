@@ -15,9 +15,9 @@ use acacia_gpu::{BindGroupStore, BufferStore, CachedBindGroupEntry, FrameUploadB
 use acacia_material::{AlphaMode, CameraUniformBuffer, CameraUniforms, MaterialStore, UnlitMaterial};
 use acacia_render::camera::{CurrentRenderView, RenderViewSpace};
 use acacia_render3d::{
-    BillboardRenderer, Camera3D, INSTANCE_FLAG_BILLBOARD, InstanceData, InstanceTable, MaterialId, ProjectionType,
-    billboard_bounding_radius, billboard_extents, billboard_instance_matrix, create_instance_records_binding,
-    create_instance_table_layout, sanitize_billboard_size,
+    BillboardRenderer, Camera3D, CameraLens, INSTANCE_FLAG_BILLBOARD, InstanceData, InstanceTable, MaterialId,
+    ProjectionType, billboard_bounding_radius, billboard_extents, billboard_instance_matrix,
+    create_instance_records_binding, create_instance_table_layout, sanitize_billboard_size,
 };
 use acacia_rhi::{
     AttachmentOps, BindGroupLayoutDescriptor, Color, ColorTargetState, ColorWrites, Extent3d, LoadOp, MultisampleState,
@@ -259,8 +259,8 @@ fn build_camera_uniforms(camera: &Camera3D, transform: &WorldTransform3D) -> (Ca
         view_proj: view_proj.to_cols_array_2d(),
         inv_view_proj: view_proj.inverse().to_cols_array_2d(),
         camera_position: transform.position().to_array(),
-        near: camera.near(),
-        far: camera.far(),
+        near: camera.lens().near_clip,
+        far: camera.lens().far_clip,
         frame_index: 1,
         _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
@@ -532,12 +532,14 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
         .unwrap();
     let target_view = target.create_view(&Default::default());
 
-    let camera = Camera3D::default().with_projection_type(ProjectionType::Perspective {
-        fov_y: FRAC_PI_3,
-        aspect: 16.0 / 9.0,
-        near: 0.1,
-        far: 500.0,
-    });
+    let camera = Camera3D::default()
+        .with_projection_type(ProjectionType::Perspective { aspect: 16.0 / 9.0 })
+        .with_lens(CameraLens {
+            field_of_view: FRAC_PI_3,
+            near_clip: 0.1,
+            far_clip: 500.0,
+            ..CameraLens::default()
+        });
 
     for (slot, case) in cases.iter().enumerate() {
         let (uniforms, view_proj) = build_camera_uniforms(&camera, &case.camera_transform);
@@ -619,15 +621,14 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
         return;
     };
     let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[], false, 1);
-    app.world
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .set_projection_type(ProjectionType::Perspective {
-            fov_y: FRAC_PI_3,
-            aspect: 1.0,
-            near: 0.1,
-            far: 200.0,
-        });
+    let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+    view.set_projection_type(ProjectionType::Perspective { aspect: 1.0 });
+    view.set_lens(CameraLens {
+        field_of_view: FRAC_PI_3,
+        near_clip: 0.1,
+        far_clip: 200.0,
+        ..view.lens()
+    });
 
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(

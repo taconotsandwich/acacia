@@ -21,9 +21,6 @@ public class BlendTraceSnapshotTests
         {
             Position = p,
             Rotation = Quaternion.Identity,
-            FieldOfView = 60f,
-            NearClip = 0.1f,
-            FarClip = 1000f,
             Lens = CameraLens.Default,
         };
 

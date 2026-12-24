@@ -96,9 +96,10 @@ fn editor_clear_mode(world: &World, frame: EditorFrame3d) -> CameraClearMode {
 
 impl WorldView3d for Editor3dView {
     fn aim(&self, world: &mut World, pose: ViewPose) {
-        let (transform, projection) = camera::camera_of(pose);
+        let (transform, projection, framing) = camera::camera_of(pose);
         if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
             camera.set_projection_type(projection);
+            camera.set_lens(camera::with_framing(camera.lens(), framing));
         }
         if let Some(global) = world.get_component_mut::<WorldTransform3D>(self.camera) {
             *global = transform;
@@ -106,14 +107,15 @@ impl WorldView3d for Editor3dView {
     }
 
     fn view_projection(&self, pose: ViewPose) -> Mat4 {
-        let (transform, projection) = camera::camera_of(pose);
-        camera::view_projection(&transform, projection)
+        let (transform, projection, framing) = camera::camera_of(pose);
+        camera::view_projection(&transform, projection, framing)
     }
 
     fn fov_y(&self, world: &World) -> Option<f32> {
-        match world.get_component::<Camera3D>(self.camera)?.projection_type() {
-            ProjectionType::Perspective { fov_y, .. } => Some(fov_y),
-            _ => None,
+        let camera = world.get_component::<Camera3D>(self.camera)?;
+        match camera.projection_type() {
+            ProjectionType::Perspective { .. } => Some(camera.lens().field_of_view),
+            ProjectionType::Orthographic { .. } => None,
         }
     }
 

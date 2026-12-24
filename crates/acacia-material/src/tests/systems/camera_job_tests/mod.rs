@@ -5,15 +5,17 @@
 
 use super::*;
 use acacia_ecs::World;
-use acacia_render3d::ProjectionType;
+use acacia_render3d::{CameraLens, ProjectionType};
 
 fn make_camera() -> Camera3D {
-    Camera3D::default().with_projection_type(ProjectionType::Perspective {
-        fov_y: std::f32::consts::FRAC_PI_2,
-        aspect: 1.0,
-        near: 0.1,
-        far: 100.0,
-    })
+    Camera3D::default()
+        .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+        .with_lens(CameraLens {
+            field_of_view: std::f32::consts::FRAC_PI_2,
+            near_clip: 0.1,
+            far_clip: 100.0,
+            ..CameraLens::default()
+        })
 }
 
 fn setup() -> World {

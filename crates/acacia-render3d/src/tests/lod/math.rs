@@ -193,6 +193,7 @@ fn select_lod_level_transitions_after_leaving_band() {
 #[test]
 fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use crate::camera3d::{Camera3D, ProjectionType};
+    use crate::camera_lens::CameraLens;
     use crate::components::MeshFilter;
     use crate::visibility::VisibilityBitset3D;
     use acacia_core::Aabb3D;
@@ -235,11 +236,12 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     world.add_component(
         camera,
         Camera3D {
-            projection_type: ProjectionType::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_2,
-                aspect: 1.0,
-                near: 0.1,
-                far: 1000.0,
+            projection_type: ProjectionType::Perspective { aspect: 1.0 },
+            lens: CameraLens {
+                field_of_view: std::f32::consts::FRAC_PI_2,
+                near_clip: 0.1,
+                far_clip: 1000.0,
+                ..CameraLens::default()
             },
             priority: 0,
             ..Default::default()

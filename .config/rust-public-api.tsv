@@ -8690,7 +8690,10 @@ acacia-render3d	Acacia.Engine	enum	SkyEnvironmentUpdate			script
 acacia-render3d	Acacia.Engine	field	CameraLens	aperture		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_count		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_rotation		script
+acacia-render3d	Acacia.Engine	field	CameraLens	far_clip		script
+acacia-render3d	Acacia.Engine	field	CameraLens	field_of_view		script
 acacia-render3d	Acacia.Engine	field	CameraLens	focus_distance		script
+acacia-render3d	Acacia.Engine	field	CameraLens	near_clip		script
 acacia-render3d	Acacia.Engine	field	CameraLens	sensor_height		script
 acacia-render3d	Acacia.Engine	field	ExposureOverride	compensation		script
 acacia-render3d	Acacia.Engine	field	ExposureOverride	ev100		script
@@ -8724,12 +8727,10 @@ acacia-render3d	Acacia.Engine	method	Camera3D	culling_mask	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	environment_effects	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	exposure	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	exposure_settings	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	far	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	focal_length	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	frustum	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	iso	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	lens	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	near	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	priority	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	projection_matrix	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	projection_type	self	script
@@ -8832,7 +8833,7 @@ acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	set_skinning	self	scrip
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	skin_matrices	self	script
 acacia-render3d	Acacia.Engine	struct	BillboardRenderer			script
 acacia-render3d	Acacia.Engine	struct	Camera3D			script
-acacia-render3d	Acacia.Engine	struct	CameraLens		pub_fields=sensor_height,aperture,focus_distance,blade_count,blade_rotation	script
+acacia-render3d	Acacia.Engine	struct	CameraLens		pub_fields=field_of_view,near_clip,far_clip,sensor_height,aperture,focus_distance,blade_count,blade_rotation	script
 acacia-render3d	Acacia.Engine	struct	Decal			script
 acacia-render3d	Acacia.Engine	struct	DecalChannels			script
 acacia-render3d	Acacia.Engine	struct	ExposureOverride		pub_fields=ev100,compensation,min_ev100,max_ev100	script
@@ -8855,15 +8856,10 @@ acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	data	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	EveryFrame	unit	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	OnChange	unit	script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	bottom		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	far		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	left		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	near		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	right		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	top		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	aspect		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	far		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	fov_y		script
-acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	near		script
 acacia-script-rs	Acacia.Editor	attribute		asset_postprocessor	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		asset_preview_provider	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		build_processor	proc_macro_attribute	script

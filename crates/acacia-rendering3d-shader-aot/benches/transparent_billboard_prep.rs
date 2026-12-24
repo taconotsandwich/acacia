@@ -15,7 +15,7 @@ use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin,
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderer, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{
-    BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
+    BillboardRenderer, Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use criterion::{Criterion, measurement::Measurement};
@@ -67,11 +67,12 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
         Camera3D::default()
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_clear_color([0.0, 0.0, 0.0, 1.0])
-            .with_projection_type(ProjectionType::Perspective {
-                fov_y: FRAC_PI_3,
-                aspect: 1.0,
-                near: 0.1,
-                far: 1000.0,
+            .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
+            .with_lens(CameraLens {
+                field_of_view: FRAC_PI_3,
+                near_clip: 0.1,
+                far_clip: 1000.0,
+                ..CameraLens::default()
             }),
     );
     app.world.add_component(camera, WorldTransform3D::default());

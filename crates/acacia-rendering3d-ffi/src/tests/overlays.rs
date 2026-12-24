@@ -9,7 +9,7 @@ fn overlay_camera_record_get_round_trips() {
     begin_script_overlay();
     let entity = Entity::new(10, 1);
     let cam = PendingCamera3D {
-        fov: 1.25,
+        lens_field_of_view: 1.25,
         priority: 7,
         ..Default::default()
     };
