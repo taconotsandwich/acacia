@@ -117,7 +117,8 @@ fn compute_scripts_reach_the_compute_resources_by_their_bare_type_names() {
 }
 
 /// A Rust script's `Window` reaches the window list, the main window's state,
-/// the command queue and the pointer capabilities, each by its bare type name.
+/// the command queue, the pointer capabilities and the monitors, each by its
+/// bare type name.
 #[cfg(feature = "acacia-window")]
 #[test]
 fn window_scripts_reach_the_window_resources_by_their_bare_type_names() {
@@ -130,6 +131,7 @@ fn window_scripts_reach_the_window_resources_by_their_bare_type_names() {
             "PointerCapabilities",
             TypeId::of::<acacia_window::PointerCapabilities>(),
         ),
+        ("Monitors", TypeId::of::<acacia_window::Monitors>()),
     ];
     for (name, type_id) in expected {
         assert_eq!(

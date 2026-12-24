@@ -358,11 +358,13 @@ pub use acacia_video::script as video;
 #[cfg(feature = "acacia-water")]
 pub use acacia_water::script as water;
 
-/// `Acacia.Engine.Window`: windows, their modes and the cursor lock.
+/// `Acacia.Engine.Window`: windows, their modes and the cursor lock, and the
+/// monitors and video modes a window can be shown on.
 #[cfg(feature = "acacia-window")]
 pub mod window {
     pub use acacia_app::script::{PresentMode, WindowMode};
     pub use acacia_core::script::CursorLockMode;
+    pub use acacia_window::script::{MonitorInfo, Monitors, MonitorsChangedEvent, VideoMode};
     pub use acacia_window::script::{WindowDescriptor, WindowError, WindowId, WindowTheme};
     pub use acacia_window_script::script::Window;
 }
