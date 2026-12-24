@@ -386,7 +386,20 @@ fast-editor-app-tests: import-fixture-worker
 [env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
 [metadata("fixtures=import-worker,editor-dotnet")]
 fast-editor-ui-tests: import-fixture-worker editor-managed-declarations
-    cargo nextest run --no-fail-fast -p acacia-editor-ui --lib --test integration --locked
+    cargo nextest run --no-fail-fast -p acacia-editor-ui --lib --locked
+
+# authored editor UI driven through the composed editor
+[private, group("fast")]
+[metadata("id=fast.editor-app-ui-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,dotnet-output", "kind=nextest", "needs=cargo-nextest")]
+[env("NEXTEST_PROFILE", "acacia")]
+[env("NEXTEST_USER_CONFIG_FILE", "none")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
+[metadata("fixtures=import-worker,editor-dotnet")]
+fast-editor-app-ui-tests: import-fixture-worker editor-managed-declarations
+    cargo nextest run --no-fail-fast -p acacia-editor-app --no-default-features --features editor-package-acacia-editor,import-worker-fixtures --test editor_ui --locked
 
 # graph editor panel tests mounted in the editor shell
 [private, group("fast")]

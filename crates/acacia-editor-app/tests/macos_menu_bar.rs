@@ -6,7 +6,7 @@
 extern crate acacia_editor_app;
 extern crate acacia_editor_ui;
 
-#[path = "../../../../src/tests/editor_driver.rs"]
+#[path = "../src/tests/editor_driver.rs"]
 #[allow(dead_code)]
 mod support;
 

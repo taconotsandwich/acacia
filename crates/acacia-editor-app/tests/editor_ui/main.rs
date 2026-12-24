@@ -1,32 +1,19 @@
 extern crate acacia_editor_app;
 extern crate acacia_editor_ui;
 
-#[path = "editor/driver.rs"]
 mod driver;
-#[path = "editor/framework.rs"]
 mod framework;
 
-#[path = "editor/component_icons.rs"]
 mod component_icons;
-#[path = "editor/component_picker_icons.rs"]
 mod component_picker_icons;
-#[path = "editor/hierarchy_icons.rs"]
 mod hierarchy_icons;
-#[path = "editor/inspector_actions.rs"]
 mod inspector_actions;
-#[path = "editor/inspector_attributes.rs"]
 mod inspector_attributes;
-#[path = "editor/inspector_chrome.rs"]
 mod inspector_chrome;
-#[path = "editor/inspector_drafts.rs"]
 mod inspector_drafts;
-#[path = "editor/inspector_header.rs"]
 mod inspector_header;
-#[path = "editor/inspector_instance_scripts.rs"]
 mod inspector_instance_scripts;
-#[path = "editor/inspector_redesign.rs"]
 mod inspector_redesign;
-#[path = "editor/tree_input.rs"]
 mod tree_input;
 
 use acacia_app::App;
@@ -37,7 +24,7 @@ use acacia_editor_host::{
 use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
-#[path = "../../../../src/tests/editor_driver.rs"]
+#[path = "../../src/tests/editor_driver.rs"]
 #[allow(dead_code)]
 mod support;
 use support::*;
@@ -172,141 +159,85 @@ fn finish_field(
     run_until_idle(app);
 }
 
-#[path = "editor/activity.rs"]
 mod activity;
-#[path = "editor/component_guis.rs"]
 mod component_guis;
-#[path = "editor/curve_controls.rs"]
 mod curve_controls;
-#[path = "editor/dock.rs"]
 mod dock;
-#[path = "editor/dock_gestures.rs"]
 mod dock_gestures;
-#[path = "editor/dock_view.rs"]
 mod dock_view;
-#[path = "editor/field_drawers.rs"]
 mod field_drawers;
-#[path = "editor/managed_windows.rs"]
 mod managed_windows;
-#[path = "editor/presentation_helpers.rs"]
 mod presentation_helpers;
-#[path = "editor/session_presentation.rs"]
 mod session_presentation;
-#[path = "editor/window_fixture.rs"]
 mod window_fixture;
 
-#[path = "editor/profiler.rs"]
 mod profiler;
-#[path = "editor/ui_spikes.rs"]
 mod ui_spikes;
 
-#[path = "editor/asset_actions.rs"]
 mod asset_actions;
-#[path = "editor/asset_browser.rs"]
 mod asset_browser;
-#[path = "editor/browser.rs"]
 mod browser;
 
-#[path = "editor/notifications.rs"]
 mod notifications;
 
-#[path = "editor/context_keys.rs"]
 mod context_keys;
-#[path = "editor/menu_items.rs"]
 mod menu_items;
-#[path = "editor/menu_keys.rs"]
 mod menu_keys;
-#[path = "editor/menus.rs"]
 mod menus;
-#[path = "editor/shortcut_precedence.rs"]
 mod shortcut_precedence;
-#[path = "editor/shortcut_scope.rs"]
 mod shortcut_scope;
 
-#[path = "editor/projects.rs"]
 mod projects;
 
-#[path = "editor/authoring.rs"]
 mod authoring;
-#[path = "editor/extension_focus.rs"]
 mod extension_focus;
-#[path = "editor/extension_shortcuts.rs"]
 mod extension_shortcuts;
 
-#[path = "editor/modal.rs"]
 mod modal;
 
-#[path = "editor/rust_plugins.rs"]
 mod rust_plugins;
-#[path = "editor/viewport.rs"]
 mod viewport;
-#[path = "editor/viewport_chrome.rs"]
 mod viewport_chrome;
-#[path = "editor/viewport_overlays.rs"]
 mod viewport_overlays;
 
-#[path = "editor/asset_preview.rs"]
 mod asset_preview;
 
-#[path = "editor/ui_designer.rs"]
 mod ui_designer;
 
-#[path = "editor/ui_documents.rs"]
 mod ui_documents;
 
-#[path = "editor/structure_editing.rs"]
 mod structure_editing;
 
-#[path = "editor/tree_drag.rs"]
 mod tree_drag;
 
-#[path = "editor/asset_drag.rs"]
 mod asset_drag;
 
-#[path = "editor/hierarchy.rs"]
 mod hierarchy;
-#[path = "editor/hierarchy_rows.rs"]
 mod hierarchy_rows;
 
-#[path = "editor/pickers.rs"]
 mod pickers;
 
-#[path = "editor/field_focus.rs"]
 mod field_focus;
-#[path = "editor/fields.rs"]
 mod fields;
-#[path = "editor/settings.rs"]
 mod settings;
 
-#[path = "editor/command_palette.rs"]
 mod command_palette;
-#[path = "editor/shell.rs"]
 mod shell;
 
-#[path = "editor/build.rs"]
 mod build;
 
-#[path = "editor/game_input.rs"]
 mod game_input;
-#[path = "editor/play_games.rs"]
 mod play_games;
-#[path = "editor/play_plans.rs"]
 mod play_plans;
-#[path = "editor/script_builds.rs"]
 mod script_builds;
-#[path = "editor/transport.rs"]
 mod transport;
 
-#[path = "editor/tooltips.rs"]
 mod tooltips;
 
-#[path = "editor/press_focus.rs"]
 mod press_focus;
 
-#[path = "editor/typing.rs"]
 mod typing;
 
-#[path = "editor/press_commit.rs"]
 mod press_commit;
 
 fn initialize_editor_registry() {

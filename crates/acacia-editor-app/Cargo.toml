@@ -17,6 +17,28 @@ required-features = [
     "editor-package-acacia-ui",
 ]
 
+# The editor shell script (acacia-editor-ui) driven panel by panel in the
+# editor this crate composes.
+[[test]]
+name = "editor_ui"
+required-features = ["editor-package-acacia-editor", "import-worker-fixtures"]
+
+# The harness's tests draw on a GPU adapter, so gpu.editor-perf runs them with
+# the adapter required, and a plain `cargo test` leaves them out.
+[[test]]
+name = "editor_perf"
+path = "examples/editor_perf/tests.rs"
+test = false
+required-features = ["editor-package-acacia-editor", "import-worker-fixtures"]
+
+# The tests route menu shortcuts with Command, as the macOS menu bar does, so
+# ui-mac.editor-menu-bar runs them on macOS, and a plain `cargo test`
+# leaves them out.
+[[test]]
+name = "macos_menu_bar"
+test = false
+required-features = ["editor-package-acacia-editor", "import-worker-fixtures"]
+
 [dependencies]
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false }
 acacia-rendering-editor = { path = "../acacia-rendering-editor", optional = true }
@@ -126,6 +148,24 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] 
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 tempfile = { workspace = true }
 uuid = { workspace = true }
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
+acacia-curve = { path = "../acacia-curve", default-features = false }
+acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"] }
+acacia-editor-theme = { path = "../acacia-editor-theme" }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-profiler = { path = "../acacia-profiler" }
+acacia-render = { path = "../acacia-render" }
+acacia-script-rs = { path = "../acacia-script-rs", features = ["ui"] }
+acacia-shader = { path = "../acacia-shader" }
+acacia-test = { path = "../acacia-test" }
+acacia-test-host = { path = "../acacia-test-host", features = ["application", "ui"] }
+acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
+acacia-ui-layout = { path = "../acacia-ui-layout" }
+pollster = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml_edit = { workspace = true }
 
 [features]
 benchmarks = [
@@ -557,6 +597,16 @@ workspace = true
 [[example]]
 name = "tearoff_latency"
 required-features = ["benchmarks"]
+
+[[example]]
+name = "editor-perf"
+path = "examples/editor_perf/main.rs"
+required-features = ["editor-package-acacia-editor", "import-worker-fixtures"]
+
+[[example]]
+name = "ui-spikes"
+path = "examples/ui_spikes/main.rs"
+required-features = ["editor-package-acacia-editor", "import-worker-fixtures"]
 
 [[bench]]
 name = "tearoff"

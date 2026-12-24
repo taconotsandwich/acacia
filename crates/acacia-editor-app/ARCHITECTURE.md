@@ -16,11 +16,9 @@ Package: `acacia-editor`. Zone: tooling.
   takes the editor lock of the project it was started on (`Opening`),
   spawns the `SessionThread` with the editor services, activates
   extensions and runs session frames every `SESSION_FRAME_INTERVAL`.
-- Exposes `SessionHandle`, the window resources and the editor UI
-  resources to native scripts.
-- Opens the live control endpoint (`--serve`), or one named after the
-  process; the editor record of the project names it for `acacia run`,
-  `list` and `stream`.
+- Exposes `SessionHandle`, the window resources and the editor UI resources to native scripts.
+- Opens the live control endpoint (`--serve`), or one named after the process; the editor record
+  of the project names it for `acacia run`, `list` and `stream`.
 - Reports its start to the launcher that started it (`EditorStartup`):
   each step from boot to the window, then Ready once the shell document
   shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names.
@@ -32,8 +30,7 @@ Package: `acacia-editor`. Zone: tooling.
   control socket, and otherwise starts the install's launcher once the
   quit proceeds).
 - Loads the UI documents editor code shows in its windows by asset id.
-- Links the package editor crates per engine package through
-  `package_editors`.
+- Links the package editor crates per engine package through `package_editors`.
 
 ## Layout
 
@@ -72,18 +69,16 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. The session lives on the session thread; the app holds a
-   `SessionHandle` and stops the thread in a shutdown hook.
-2. The editor draws only when something changed: the session thread
-   wakes it through the `FrameDemand` waker.
+1. The session lives on the session thread; the app holds a `SessionHandle` and stops the thread
+   in a shutdown hook.
+2. The editor draws only when something changed: the session thread wakes it through the
+   `FrameDemand` waker.
 3. Viewports render on the device the window presents with, so the UI
    samples their frames without leaving the GPU. An editor that links no
    World View, or opens a project without `acacia-rendering`, registers
    no World Views and shows no rendered frames.
-4. Editor UI documents are compiled by the project import and left out
-   of player builds.
-5. A failed floating window returns its panel to the dock before the
-   failure is reported.
+4. Editor UI documents are compiled by the project import and left out of player builds.
+5. A failed floating window returns its panel to the dock before the failure is reported.
 6. No unsafe code: the crate forbids it.
 7. Every windowed editor holds its project's lock, whoever started it:
    a second one fails before it opens anything, names the editor that has
@@ -108,8 +103,7 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-app`, `acacia-window`, `acacia-ui`, `acacia-ui-ffi`,
   `acacia-ui-mount`, `acacia-import`, `rfd`, `opener`, `linkme`,
   `thiserror`; each package editor crate is optional.
-- Dependents: `acacia-audio-workspace-editor` and `acacia-editor-ui` in
-  tests.
+- Dependents: `acacia-editor-integration`, and `acacia-audio-workspace-editor` in tests.
 
 ## Features
 
@@ -123,28 +117,33 @@ Package: `acacia-editor`. Zone: tooling.
   editor itself and `acacia-editor-ui`; the crate compiles to nothing
   without it.
 - `benchmarks`: the `tearoff` bench and `tearoff_latency` example.
-- `import-worker-fixtures`.
+- `import-worker-fixtures`, which the `editor_ui`, `editor_perf` and `macos_menu_bar` tests and the
+  `editor-perf` and `ui-spikes` examples require with `editor-package-acacia-editor`.
 
 ## Testing
 
-- `src/tests/`: arguments, asset images, chrome, the editor driver, editor
-  UI documents, native dialogs and windows, taking the project,
-  session presentation, startup reporting and surfaces. Other crates' tests include the editor driver
-  by path; it routes menu shortcuts with Control as the primary modifier
-  on every host, so their results do not depend on the host.
-- `tests/integration/`: play overlay, photometric exposure and texture
-  sources.
-- Steps: `breadth.acacia-editor-app`, `breadth.acacia-editor-app.lib`,
-  `breadth.acacia-editor-app.viewport`, `fast.editor-app-tests`,
-  `gpu.shell-viewport-model`, `isolation.editor-shell-default-check`,
-  `isolation.editor-shell-render-check`, `release.editor-shell-build`,
-  `viewport.reload-model`, `viewport.command-surface`,
-  `viewport.render-readback`, `viewport.resize-readback`,
-  `formal.reachability.benchmark-workloads`.
+- `src/tests/`: arguments, asset images, chrome, the editor driver, editor UI documents, native dialogs
+  and windows, taking the project, session presentation, startup reporting and surfaces. Other crates'
+  tests include the editor driver by path; it routes menu shortcuts with Control as the primary
+  modifier on every host, so their results do not depend on the host.
+- `tests/integration/`: play overlay, photometric exposure and texture sources.
+- `tests/editor_ui/`: the `acacia-editor-ui` shell driven panel by panel in this editor, with
+  `examples/ui_spikes/`; a binary apart from `integration`, as each builds the once-a-process editor
+  registry from its own registrars. `tests/macos_menu_bar.rs` routes Cmd+K as the macOS menu bar does
+  and checks the palette's open state; only `ui-mac.editor-menu-bar` runs it. `examples/editor_perf/`
+  is the editor-perf harness; its checks in `examples/editor_perf/tests.rs` run as the `editor_perf`
+  test, where Orbit starts and releases a viewport drag while the settled UI counters stay at zero.
+  `build.rs` exports `acacia_*` from Linux test executables, for the editor code they load.
+- Steps: `breadth.acacia-editor-app`, `breadth.acacia-editor-app.lib`, `breadth.acacia-editor-app.viewport`,
+  `breadth.acacia-editor-app.editor-ui`, `fast.editor-app-tests`, `fast.editor-app-ui-tests`,
+  `gpu.editor-perf`, `gpu.shell-viewport-model`, `isolation.editor-shell-default-check`,
+  `isolation.editor-shell-render-check`, `release.editor-shell-build`, `ui-mac.editor-menu-bar`,
+  `viewport.reload-model`, `viewport.command-surface`, `viewport.render-readback`,
+  `viewport.resize-readback`, `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 
-- The `acacia-editor-app` executable of the bundle, which takes one
-  project path and `--serve` or `--serve=<path>`.
-- `register`, which tests and examples call to build the editor's
-  registry entries.
+- The `acacia-editor-app` executable of the bundle, which takes one project path and `--serve` or
+  `--serve=<path>`.
+- `register`, which tests and examples call to build the editor's registry entries.
+- The `editor-perf`, `ui-spikes` and `tearoff_latency` examples.

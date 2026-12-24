@@ -2,7 +2,7 @@
 [private, group("ui-mac")]
 [metadata("id=ui-mac.editor-menu-bar", "timeout=1800", "host=macos-aarch64", "kind=libtest")]
 ui-mac-editor-menu-bar:
-    cargo test -p acacia-editor-ui --test macos_menu_bar --locked
+    cargo test -p acacia-editor-app --no-default-features --features editor-package-acacia-editor,import-worker-fixtures --test macos_menu_bar --locked
 
 # macOS GUI preflight
 [private, group("ui-mac")]

@@ -161,6 +161,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-cli build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-editor-app",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-editor-app build script exports acacia_* native symbols from Linux test executables and has no independent Cargo target selector; only this implementation target is excluded from target-level correctness mapping.",
+    },
+    ExclusionRow {
         package: "acacia-editor-integration",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -184,13 +191,6 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-editor-shaders build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
-    },
-    ExclusionRow {
-        package: "acacia-editor-ui",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: "acacia-editor-ui build script exports acacia_* native symbols from Linux test executables and has no independent Cargo target selector; only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
         package: "acacia-engine-identity",

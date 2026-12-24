@@ -78,7 +78,7 @@ gpu-host-play-cpu: import-fixture-worker editor-play-child-fixture
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-editor-perf:
-    cargo test --locked -p acacia-editor-ui --test editor_perf
+    cargo test --locked -p acacia-editor-app --no-default-features --features editor-package-acacia-editor,import-worker-fixtures --test editor_perf
 
 # Check runtime Camera2D render jobs.
 [private, group("gpu")]

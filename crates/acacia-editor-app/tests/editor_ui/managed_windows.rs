@@ -82,7 +82,7 @@ fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThre
             std::fs::create_dir_all(editor.join("src")).unwrap();
             let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .ancestors()
-                .nth(4)
+                .nth(1)
                 .unwrap();
             std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"rust-palette\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-editor-rs = {{ path = {:?} }}\nacacia-script-rs = {{ path = {:?} }}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
             std::fs::write(

@@ -240,6 +240,13 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-app example `tearoff_latency` is excluded from libtest correctness evidence because the benchmark registry owns its editor tearoff latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
+        package: "acacia-editor-app",
+        target: "ui-spikes",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-editor-app example `ui-spikes` is excluded from libtest correctness evidence because the benchmark registry owns its UI spike timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+    },
+    ExclusionRow {
         package: "acacia-editor-host",
         target: "control_shutdown",
         target_kind: "example",
@@ -273,13 +280,6 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "example",
         target_class: "example",
         rationale: "acacia-editor-play example `ipc_latency` is excluded from libtest correctness evidence because the benchmark registry owns its editor IPC latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
-    },
-    ExclusionRow {
-        package: "acacia-editor-ui",
-        target: "ui-spikes",
-        target_kind: "example",
-        target_class: "example",
-        rationale: "acacia-editor-ui example `ui-spikes` is excluded from libtest correctness evidence because the benchmark registry owns its UI spike timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-gpu",

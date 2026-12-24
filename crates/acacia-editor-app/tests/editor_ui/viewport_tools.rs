@@ -79,7 +79,7 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
     manifest(temp.path(), &[]);
     std::fs::create_dir_all(temp.path().join("assets/icons")).unwrap();
     std::fs::copy(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/icons/cursor-arrow-rays.png"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/assets/ui/icons/cursor-arrow-rays.png"),
         temp.path().join("assets/icons/paint.png"),
     )
     .unwrap();
