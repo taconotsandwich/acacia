@@ -180,3 +180,113 @@ fn host_value_edits_load_runtime_nodes_without_any_panel() {
     assert_eq!(session.undo_history_head(), history);
     session.exit_play_mode().unwrap();
 }
+
+const TURRET: &str = "script://GameAssembly/Game.Turret";
+
+/// A turret script's component editor: it refuses a negative `Count` and
+/// keeps `Doubled` at twice it.
+#[derive(Debug)]
+struct TurretEditor;
+
+impl crate::session::ComponentEditorHooks for TurretEditor {
+    fn run(
+        &mut self,
+        hook: crate::session::ComponentEditorHook<'_>,
+        target: &crate::session::ComponentEditorTarget<'_>,
+    ) -> Result<crate::session::ComponentEditorOutcome, crate::session::ComponentEditorHookError> {
+        use crate::session::{ComponentEditorHook, ComponentEditorRefusal, ComponentFieldEdit};
+        let count = target
+            .values
+            .get("Count")
+            .and_then(Value::as_integer)
+            .unwrap_or_default();
+        let mut outcome = crate::session::ComponentEditorOutcome::default();
+        match hook {
+            ComponentEditorHook::Validate { .. } if count < 0 => {
+                outcome.refusal = Some(ComponentEditorRefusal {
+                    message: "Count must not be negative.".to_string(),
+                    fixed: false,
+                });
+            }
+            ComponentEditorHook::Changed { .. } => outcome.edits.push(ComponentFieldEdit {
+                path: "Doubled".to_string(),
+                value: (count * 2).to_string(),
+            }),
+            _ => {}
+        }
+        Ok(outcome)
+    }
+}
+
+/// The lamp world in Play, its lamp carrying a turret script whose
+/// component editor is installed.
+fn playing_turrets() -> (EditorSession, SharedGame) {
+    let mut state = super::super::play::lamp_state();
+    let field = |name: &str| acacia_api_desc::FieldDescriptor::new(name, FieldType::I32).with_display_name(name);
+    let mut turret =
+        crate::state::ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, crate::state::NodeDimension::General)
+            .unwrap();
+    turret.descriptor.fields = vec![field("Count"), field("Doubled")];
+    state.set_script_behavior_manifest(vec![turret], None);
+    let mut nodes = state.snapshot().nodes;
+    nodes[0].scripts.insert(
+        "Game.Turret".to_string(),
+        Value::Table(Table::from([
+            ("Count".to_string(), Value::Integer(1)),
+            ("Doubled".to_string(), Value::Integer(2)),
+        ])),
+    );
+    state.set_nodes(nodes);
+    let mut session = EditorSession::from_state(state);
+    session.replace_component_editors([(TURRET.to_string(), false)], Some(Box::new(TurretEditor)));
+    playing_with(session)
+}
+
+fn set_turret_count(session: &mut EditorSession, node: Uuid, count: i64) -> EditorHostResponse {
+    let request = EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
+        .with_argument("node", node.to_string().into())
+        .with_argument("componentType", TURRET.into())
+        .with_argument("path", "Count".into())
+        .with_argument(
+            "value",
+            object([
+                ("kind", "Value".into()),
+                ("value", object([("int", EditorHostValue::I64(count))])),
+            ]),
+        );
+    EditorHost::new().dispatch(session, request)
+}
+
+/// The (Count, Doubled) the game holds on `node`'s turret.
+fn running_turret(game: &SharedGame, node: Uuid) -> (Value, Value) {
+    let node = game_node(game, node);
+    let turret = node.scripts["Game.Turret"].as_table().unwrap();
+    (turret["Count"].clone(), turret["Doubled"].clone())
+}
+
+/// A script field edit on a node only the running game holds goes through
+/// the script's component editor as an authored one does: `Validate` can
+/// refuse it and `OnChanged` follows it up, in the game alone.
+#[test]
+fn host_set_value_on_a_runtime_nodes_script_runs_its_component_editor() {
+    let (mut session, game) = playing_turrets();
+    session.set_play_world_view(hierarchy_view());
+    let bullet = spawn(&game, "Bullet");
+    session.step_play_mode(1).unwrap();
+    let authored = session.snapshot().nodes;
+    let history = session.undo_history_head();
+
+    let set = set_turret_count(&mut session, bullet, 4);
+    assert!(set.is_success(), "{set:?}");
+    assert_eq!(running_turret(&game, bullet), (Value::Integer(4), Value::Integer(8)));
+    assert_eq!(sent(&game), [(bullet, LiveNodeEdit::Scripts)]);
+
+    let refused = set_turret_count(&mut session, bullet, -3);
+    assert!(!refused.is_success(), "Validate refuses a negative count: {refused:?}");
+    assert_eq!(running_turret(&game, bullet), (Value::Integer(4), Value::Integer(8)));
+    assert!(sent(&game).is_empty(), "a refused edit reaches no game");
+
+    assert_eq!(session.snapshot().nodes, authored);
+    assert_eq!(session.undo_history_head(), history);
+    session.exit_play_mode().unwrap();
+}

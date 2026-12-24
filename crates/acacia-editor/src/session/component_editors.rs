@@ -10,7 +10,7 @@ use acacia_core::Aabb3D;
 
 use super::component_editor_guis::ComponentEditorGui;
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
-use crate::state::{ConsoleEntry, HeldScriptChange, HeldWorldCommand};
+use crate::state::{ConsoleEntry, EditorState, EditorStateError, HeldScriptChange, HeldWorldCommand};
 
 type Hooks = Box<dyn ComponentEditorHooks + Send>;
 
@@ -265,15 +265,15 @@ impl EditorSession {
             self.workspace.state.run_held_world_command(held);
             return result;
         };
-        let refusal = self.run_component_editors(hooks.as_mut(), &mut held, changed);
+        let mut run = HookRun::new(hooks.as_mut(), &self.extensions.component_editors().component_types);
+        let refusal = run.run(&mut self.workspace.state, &mut held, changed);
+        let reports = run.reports;
         self.extensions.component_editors_mut().hooks = Some(hooks);
+        for entry in reports {
+            self.push_console_entry(entry);
+        }
         match refusal {
-            Some(message) => EditorCommandResult::failed(
-                message,
-                "inspector",
-                EditorCommandErrorKind::Validation,
-                vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-            ),
+            Some(message) => refused_by_component_editor(message),
             None => {
                 self.workspace.state.run_held_world_command(held);
                 result
@@ -281,43 +281,92 @@ impl EditorSession {
         }
     }
 
-    /// Run the hooks for every script `held` touches; the message of a
-    /// refusal that drops the commit.
-    fn run_component_editors(
+    /// Run `write` on `state`, a state apart from the session's that holds
+    /// a node only the running game holds, through the editors of the
+    /// scripts it touches as [`Self::commit_through_component_editors`]
+    /// runs them on an authored commit of field `changed`. The message of a
+    /// refusal that drops the edit, or what `write` failed with.
+    pub(in crate::session) fn write_through_component_editors(
         &mut self,
-        hooks: &mut (dyn ComponentEditorHooks + Send),
-        held: &mut HeldWorldCommand,
-        changed: Option<&str>,
-    ) -> Option<String> {
+        state: &mut EditorState,
+        changed: &str,
+        write: impl FnOnce(&mut EditorState) -> Result<(), EditorStateError>,
+    ) -> Result<Option<String>, EditorStateError> {
+        if self.extensions.component_editors().component_types.is_empty() {
+            return write(state).map(|()| None);
+        }
+        let Some(mut hooks) = self.extensions.component_editors_mut().hooks.take() else {
+            return write(state).map(|()| None);
+        };
+        state.hold_next_world_command();
+        let outcome = match (write(state), state.take_held_world_command()) {
+            (Ok(()), Some(mut held)) => {
+                let mut run = HookRun::new(hooks.as_mut(), &self.extensions.component_editors().component_types);
+                let refusal = run.run(state, &mut held, Some(changed));
+                for entry in run.reports {
+                    self.workspace.state.push_console_entry(entry);
+                }
+                if refusal.is_none() {
+                    state.run_held_world_command(held);
+                }
+                Ok(refusal)
+            }
+            (written, _) => written.map(|()| None),
+        };
+        self.extensions.component_editors_mut().hooks = Some(hooks);
+        outcome
+    }
+
+    fn report_component_editor_error(&mut self, script: &str, hook: ComponentEditorHook<'_>, error: &str) {
+        self.push_console_entry(component_editor_failed(script, hook, error));
+    }
+}
+
+/// The installed hooks, out of the session while they run on one held
+/// command, and what they report on the Console.
+struct HookRun<'a> {
+    hooks: &'a mut (dyn ComponentEditorHooks + Send),
+    component_types: &'a BTreeMap<String, bool>,
+    reports: Vec<ConsoleEntry>,
+}
+
+impl<'a> HookRun<'a> {
+    fn new(hooks: &'a mut (dyn ComponentEditorHooks + Send), component_types: &'a BTreeMap<String, bool>) -> Self {
+        Self {
+            hooks,
+            component_types,
+            reports: Vec::new(),
+        }
+    }
+
+    /// Run the hooks for every script `held` touches on `state`; the message
+    /// of a refusal that drops the commit.
+    fn run(&mut self, state: &mut EditorState, held: &mut HeldWorldCommand, changed: Option<&str>) -> Option<String> {
         for change in held.script_changes() {
-            let Some(behavior) = self.workspace.state.find_script_behavior(&change.script) else {
+            let Some(behavior) = state.find_script_behavior(&change.script) else {
                 continue;
             };
             let component_type = behavior.descriptor.key.as_str().to_owned();
-            if !self
-                .extensions
-                .component_editors()
-                .component_types
-                .contains_key(&component_type)
-            {
+            if !self.component_types.contains_key(&component_type) {
                 continue;
             }
             if change.added {
-                self.run_component_hook(hooks, ComponentEditorHook::Added, &component_type, held, &change);
+                self.run_hook(state, ComponentEditorHook::Added, &component_type, held, &change);
                 continue;
             }
             let Some(changed) = changed else {
                 continue;
             };
             let validate = ComponentEditorHook::Validate { changed };
-            if let Some(refusal) = self.run_component_hook(hooks, validate, &component_type, held, &change) {
-                self.push_console_entry(ConsoleEntry::warn(refusal.message.clone(), "inspector"));
+            if let Some(refusal) = self.run_hook(state, validate, &component_type, held, &change) {
+                self.reports
+                    .push(ConsoleEntry::warn(refusal.message.clone(), "inspector"));
                 if !refusal.fixed {
                     return Some(refusal.message);
                 }
             }
             let on_changed = ComponentEditorHook::Changed { changed };
-            self.run_component_hook(hooks, on_changed, &component_type, held, &change);
+            self.run_hook(state, on_changed, &component_type, held, &change);
         }
         None
     }
@@ -326,24 +375,24 @@ impl EditorSession {
     /// edits to `held`, unless it refuses the commit outright. A hook that
     /// fails, or edits that do not apply, are reported and leave `held` as
     /// it was.
-    fn run_component_hook(
+    fn run_hook(
         &mut self,
-        hooks: &mut (dyn ComponentEditorHooks + Send),
+        state: &mut EditorState,
         hook: ComponentEditorHook<'_>,
         component_type: &str,
         held: &mut HeldWorldCommand,
         change: &HeldScriptChange,
     ) -> Option<ComponentEditorRefusal> {
-        let state = &self.workspace.state;
         let values = state.held_script_values(held, &change.node_id, &change.script)?;
         let target = ComponentEditorTarget {
             component_type,
             values: &values,
         };
-        let outcome = match hooks.run(hook, &target) {
+        let outcome = match self.hooks.run(hook, &target) {
             Ok(outcome) => outcome,
             Err(error) => {
-                self.report_component_editor_error(&change.script, hook, &error.to_string());
+                self.reports
+                    .push(component_editor_failed(&change.script, hook, &error.to_string()));
                 return None;
             }
         };
@@ -356,20 +405,28 @@ impl EditorSession {
             .map(|edit| (edit.path.as_str(), edit.value.as_str()))
             .collect::<Vec<_>>();
         if !edits.is_empty()
-            && let Err(error) = self
-                .workspace
-                .state
-                .edit_held_script(held, &change.node_id, &change.script, &edits)
+            && let Err(error) = state.edit_held_script(held, &change.node_id, &change.script, &edits)
         {
-            self.report_component_editor_error(&change.script, hook, &error.to_string());
+            self.reports
+                .push(component_editor_failed(&change.script, hook, &error.to_string()));
         }
         outcome.refusal
     }
+}
 
-    fn report_component_editor_error(&mut self, script: &str, hook: ComponentEditorHook<'_>, error: &str) {
-        self.push_console_entry(ConsoleEntry::error(
-            format!("The {script} component editor's {} failed: {error}", hook.name()),
-            "component editor",
-        ));
-    }
+fn component_editor_failed(script: &str, hook: ComponentEditorHook<'_>, error: &str) -> ConsoleEntry {
+    ConsoleEntry::error(
+        format!("The {script} component editor's {} failed: {error}", hook.name()),
+        "component editor",
+    )
+}
+
+/// The result of a commit a component editor's `Validate` refused.
+pub(in crate::session) fn refused_by_component_editor(message: String) -> EditorCommandResult {
+    EditorCommandResult::failed(
+        message,
+        "inspector",
+        EditorCommandErrorKind::Validation,
+        vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+    )
 }
