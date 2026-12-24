@@ -3,10 +3,14 @@ use std::{env, path::PathBuf, time::Instant};
 use acacia_benchmark_support::{record_context, record_measurement, set_case};
 use acacia_editor_host::startup::workload::prepare_fixture;
 use acacia_rendering_editor::startup_workload::{StartupPhase, reach_first_frame};
-// The 3D package registers the World View and the renderer it draws with.
-use acacia_rendering3d_editor as _;
 
 fn main() -> Result<(), String> {
+    // The editor draws its first frame through the rendering package's World
+    // View stages and the 3D package's World View.
+    acacia_editor_protocol::ensure_editor_registry_with(|registry| {
+        acacia_rendering_editor::register(registry);
+        acacia_rendering3d_editor::register(registry);
+    });
     let mut arguments = env::args_os().skip(1);
     let command = arguments.next().ok_or("missing command")?;
     if command == "prepare" {
