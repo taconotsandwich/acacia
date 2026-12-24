@@ -496,4 +496,44 @@ fn device_connected_layout_edge_and_test_world_haptics() {
     .expect("no world is bound");
 }
 
+#[test]
+fn test_world_frames_carry_sensor_values_and_refuse_two_values_in_one_event() {
+    let mut world = setup_world_with_input();
+    let frame = br#"{"devices":[{"id":6,"layout":"Gyroscope","name":"Gyro"},
+        {"id":7,"layout":"AttitudeSensor","name":"Attitude"}],
+        "events":[{"device":6,"path":"Gyroscope/AngularVelocity","vector3":[1,2,3]},
+        {"device":7,"path":"AttitudeSensor/Attitude","quaternion":[0,0,0.6,0.8]}]}"#;
+    let twice = br#"{"devices":[{"id":6,"layout":"Gyroscope","name":"Gyro"}],
+        "events":[{"device":6,"path":"Gyroscope/AngularVelocity","vector3":[1,2,3],"axis":1}]}"#;
+    let none = br#"{"devices":[{"id":6,"layout":"Gyroscope","name":"Gyro"}],
+        "events":[{"device":6,"path":"Gyroscope/AngularVelocity"}]}"#;
+    enter_world(&mut world, |_| {
+        // SAFETY: `frame` borrows static JSON bytes of exact length `frame.len()`.
+        let status = unsafe { acacia_input_test_world_device_frame(frame.as_ptr(), frame.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+        let read = |device: u32, path: &[u8]| {
+            // SAFETY: `path` borrows static bytes of exact length `path.len()`.
+            let id = unsafe { acacia_input_intern_name(1, path.as_ptr(), path.len() as i32) };
+            let mut value = unwritten_control_value();
+            assert_eq!(acacia_input_read_device_control(device, id, Out::from(&mut value)), StatusCode::Ok);
+            value
+        };
+        let angular = read(6, b"Gyroscope/AngularVelocity");
+        assert_eq!(angular.value_type, 4);
+        assert_eq!([angular.value_f0, angular.value_f1, angular.value_f2], [1.0, 2.0, 3.0]);
+        let attitude = read(7, b"AttitudeSensor/Attitude");
+        assert_eq!(attitude.value_type, 5);
+        assert_eq!(
+            [attitude.value_f0, attitude.value_f1, attitude.value_f2, attitude.value_f3],
+            [0.0, 0.0, 0.6, 0.8]
+        );
+        for refused in [&twice[..], &none[..]] {
+            // SAFETY: `refused` borrows static JSON bytes of exact length `refused.len()`.
+            let status = unsafe { acacia_input_test_world_device_frame(refused.as_ptr(), refused.len() as i32) };
+            assert_eq!(status, StatusCode::InvalidArgument);
+        }
+    })
+    .expect("no world is bound");
+}
+
 // --- push/pop context ---

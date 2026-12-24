@@ -1,3 +1,6 @@
+using Acacia.Engine.Curves;
+using Acacia.Engine.Mathematics;
+
 namespace Acacia.Engine.Input;
 
 /// <summary>A local player. Index 0 is the primary user, which always exists.</summary>
@@ -153,10 +156,87 @@ public readonly partial struct InputUser : IEquatable<InputUser>
             throw new InvalidOperationException(NativeErrors.Describe("Input rumble failed", status));
     }
 
+    /// <summary>
+    /// Stops every haptic output of the user's devices: motors, motor curves, trigger motors,
+    /// trigger effects and light bar.
+    /// </summary>
     public void StopRumble()
     {
         StatusCode status = NativeMethods.acacia_input_user_stop_rumble(RequireIndex());
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Input rumble stop failed", status));
+    }
+
+    /// <summary>
+    /// Plays <paramref name="lowFrequency"/> and <paramref name="highFrequency"/> on the motors of
+    /// the user's devices, each curve's time in seconds from now and each value 0 to 1, until both
+    /// reach their last key. A later rumble or stop ends them.
+    /// </summary>
+    public unsafe void Rumble(Curve<float> lowFrequency, Curve<float> highFrequency)
+    {
+        ArgumentNullException.ThrowIfNull(lowFrequency);
+        ArgumentNullException.ThrowIfNull(highFrequency);
+        int user = RequireIndex();
+        ReadOnlySpan<FfiCurveKey> low = lowFrequency.NativeKeys;
+        ReadOnlySpan<FfiCurveKey> high = highFrequency.NativeKeys;
+        StatusCode status;
+        fixed (FfiCurveKey* lowKeys = low)
+        fixed (FfiCurveKey* highKeys = high)
+        {
+            status = NativeMethods.acacia_input_user_rumble_curves(
+                user,
+                (nint)lowKeys,
+                checked((uint)low.Length),
+                (byte)lowFrequency.Interpolation,
+                (byte)lowFrequency.PreExtrapolation,
+                (byte)lowFrequency.PostExtrapolation,
+                (nint)highKeys,
+                checked((uint)high.Length),
+                (byte)highFrequency.Interpolation,
+                (byte)highFrequency.PreExtrapolation,
+                (byte)highFrequency.PostExtrapolation
+            );
+        }
+        ThrowOnHapticsFailure(status, "Input rumble curves failed", argument: null);
+    }
+
+    /// <summary>Rumbles the motors in the triggers of the user's devices, each 0 to 1.</summary>
+    public void RumbleTriggers(float left, float right, TimeSpan duration)
+    {
+        int user = RequireIndex();
+        if (!float.IsFinite(left) || left is < 0 or > 1)
+            throw new ArgumentOutOfRangeException(nameof(left));
+        if (!float.IsFinite(right) || right is < 0 or > 1)
+            throw new ArgumentOutOfRangeException(nameof(right));
+        if (duration < TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(duration));
+        StatusCode status = NativeMethods.acacia_input_user_rumble_triggers(user, left, right, duration.TotalSeconds);
+        ThrowOnHapticsFailure(status, "Input trigger rumble failed", argument: null);
+    }
+
+    /// <summary>Sets how one trigger of the user's devices pushes back.</summary>
+    public void SetTriggerEffect(GamepadTrigger trigger, InputTriggerEffect effect)
+    {
+        EnumGuards.ThrowIfUndefined(trigger, nameof(trigger));
+        ArgumentNullException.ThrowIfNull(effect);
+        int user = RequireIndex();
+        StatusCode status = NativeMethods.acacia_input_user_set_trigger_effect(user, (byte)trigger, effect.ToNative());
+        ThrowOnHapticsFailure(status, "Input trigger effect failed", nameof(effect));
+    }
+
+    /// <summary>Lights the light bar of the user's devices; alpha is ignored.</summary>
+    public void SetLightBarColor(Color color)
+    {
+        int user = RequireIndex();
+        StatusCode status = NativeMethods.acacia_input_user_set_light_bar_color(user, color.R, color.G, color.B);
+        ThrowOnHapticsFailure(status, "Input light bar failed", nameof(color));
+    }
+
+    private static void ThrowOnHapticsFailure(StatusCode status, string message, string? argument)
+    {
+        if (status == StatusCode.InvalidArgument)
+            throw new ArgumentOutOfRangeException(argument, NativeErrors.Describe(message, status));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

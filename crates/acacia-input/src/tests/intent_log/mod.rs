@@ -246,3 +246,40 @@ mod intent_log {
 }
 
 mod trace;
+
+#[test]
+fn steps_performed_in_order_within_the_window_count() {
+    let mut log = IntentLog::new(8);
+    log.push(make_intent(1, ActionPhase::Performed, 1.0, 1));
+    log.push(make_intent(2, ActionPhase::Started, 1.1, 2));
+    log.push(make_intent(1, ActionPhase::Performed, 1.2, 3));
+    log.push(make_intent(2, ActionPhase::Performed, 1.4, 4));
+    let light = ActionId(1);
+    let heavy = ActionId(2);
+
+    assert!(log.performed_in_order(&[light, heavy], 1.5, 0.3));
+    assert!(log.performed_in_order(&[light, light, heavy], 1.5, 0.3));
+    assert!(log.performed_in_order(&[], 1.5, 0.3));
+    assert!(!log.performed_in_order(&[heavy, light], 1.5, 0.3), "out of order");
+    assert!(
+        !log.performed_in_order(&[light, light, light], 1.5, 0.3),
+        "a repeated step needs its own performance"
+    );
+    assert!(
+        !log.performed_in_order(&[light, heavy], 1.8, 0.3),
+        "the last step is too old"
+    );
+    assert!(
+        !log.performed_in_order(&[light, light, heavy], 1.5, 0.15),
+        "a gap is too long"
+    );
+    assert!(
+        log.performed_in_order(&[light, heavy], 1.4, 0.2),
+        "the window holds its ends"
+    );
+    assert!(!log.performed_in_order(&[ActionId(3)], 1.5, 0.3));
+    assert!(
+        !log.performed_in_order(&[light], 0.9, 1.0),
+        "a performance after the time does not count"
+    );
+}

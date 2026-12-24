@@ -24,10 +24,10 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 | `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, device and event types, `NullProvider` and `MockProvider` |
 | `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state (a contact slot's phase is `None` while it holds no contact, `0` in its `Finger<n>/Phase` control); the `Key` enum, `KEY_NAMES` and `KEY_PATHS` in `src/raw/keys.rs` |
 | `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
-| `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `InputControlBindingKind` |
+| `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `GamepadStick`, `GamepadTrigger`, `InputTriggerEffect`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
-| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `InputControlBindingKind`, `InputValue`, `InputValueKind`) |
+| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`) |
 
 ## Key types
 
@@ -38,7 +38,10 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
   `poll_actions` (`InputResolution::Actions`).
 - `InputProviderRegistry`: an `InputProvider` over many providers; every
   per-device call (haptics, display names, glyphs) reaches only the
-  provider that owns the device.
+  provider that owns the device. Motors are the one required haptic
+  output; trigger motors, trigger effects and the light bar default to
+  nothing, for a provider whose devices lack them, and `stop_haptics`
+  ends all of them.
 - `PendingInputProviders`: the resource a platform backend such as
   `acacia-winit` hands its provider through before the input pipeline
   takes it.

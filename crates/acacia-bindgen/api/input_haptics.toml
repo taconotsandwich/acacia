@@ -20,3 +20,64 @@ params = [
     { name = "out_ptr", type = "*mut u8" },
     { name = "capacity", type = "i32" },
 ]
+
+[[types]]
+name = "InputTriggerEffect"
+kind = "struct"
+generate_ffi = true
+rust_module = "input"
+csharp_name = "FfiInputTriggerEffect"
+fields = [
+    { name = "kind", type = "u8" },
+    { name = "start", type = "f32" },
+    { name = "end", type = "f32" },
+    { name = "strength", type = "f32" },
+    { name = "amplitude", type = "f32" },
+    { name = "frequency", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_input_user_rumble_triggers"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "left", type = "f32" },
+    { name = "right", type = "f32" },
+    { name = "duration", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_input_user_rumble_curves"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "low_keys", type = "*const FfiCurveKey" },
+    { name = "low_count", type = "u32" },
+    { name = "low_interpolation", type = "u8" },
+    { name = "low_pre_extrapolation", type = "u8" },
+    { name = "low_post_extrapolation", type = "u8" },
+    { name = "high_keys", type = "*const FfiCurveKey" },
+    { name = "high_count", type = "u32" },
+    { name = "high_interpolation", type = "u8" },
+    { name = "high_pre_extrapolation", type = "u8" },
+    { name = "high_post_extrapolation", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_input_user_set_trigger_effect"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "trigger", type = "u8" },
+    { name = "effect", type = "InputTriggerEffect" },
+]
+
+[[functions]]
+name = "acacia_input_user_set_light_bar_color"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "red", type = "f32" },
+    { name = "green", type = "f32" },
+    { name = "blue", type = "f32" },
+]

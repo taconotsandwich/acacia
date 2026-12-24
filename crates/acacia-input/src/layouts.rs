@@ -2,19 +2,23 @@
 
 use crate::layout::LayoutTable;
 
-/// The built-in layouts, resolved: keyboard, mouse, gamepad and touch
-/// screen. Without `action-maps` there is no layout file parser, and every
-/// device is only its own layout.
+/// The built-in layouts, resolved: keyboard, mouse, gamepad, touch screen,
+/// pen, gyroscope, accelerometer and attitude sensor. Without `action-maps`
+/// there is no layout file parser, and every device is only its own layout.
 pub fn builtin_layouts() -> LayoutTable {
     #[cfg(feature = "action-maps")]
     {
         // Embedded as bytes: they are data the engine ships, read by the
         // layout parser, not text a test inspects.
-        const FILES: [&[u8]; 4] = [
+        const FILES: [&[u8]; 8] = [
             include_bytes!("../layouts/Keyboard.acaciadata"),
             include_bytes!("../layouts/Mouse.acaciadata"),
             include_bytes!("../layouts/Gamepad.acaciadata"),
             include_bytes!("../layouts/TouchScreen.acaciadata"),
+            include_bytes!("../layouts/Pen.acaciadata"),
+            include_bytes!("../layouts/Gyroscope.acaciadata"),
+            include_bytes!("../layouts/Accelerometer.acaciadata"),
+            include_bytes!("../layouts/AttitudeSensor.acaciadata"),
         ];
         static BUILTIN: std::sync::OnceLock<LayoutTable> = std::sync::OnceLock::new();
         BUILTIN

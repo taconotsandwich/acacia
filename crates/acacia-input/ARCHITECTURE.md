@@ -17,16 +17,16 @@ Package: `acacia-input`. Zone: runtime.
 - Provides surface gesture recognition, UI action arbitration, prompt and
   window cursor resolution over `WindowFramesFeed` and `CursorState`; play
   input accepts unidentified key transitions the window reports.
-- Ships the gilrs gamepad provider and the built-in device layouts.
+- Ships the gilrs gamepad provider and the built-in layouts (pen and sensors too).
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `plugin` | `Input`, `InputState`, `InputPlugin`, `input_poll` and the events (`InputDeviceChange` for a device that came or went); `src/plugin/resource.rs` holds `poll_tick`, the other files one concern each (assets, bindings, conflicts, rebinding, users, haptics, persistence, action mode) |
-| `device`, `device_control`, `keyboard`, `mouse`, `gamepad`, `touchscreen` | The script device API: `InputDevice`, its layout, controls, control paths and usages, `InputDeviceChange`, and the `Keyboard`, `Mouse`, `GamepadDevice` and `Touchscreen` views of `raw_state`, read through the `InputState` device reads the C# exports share |
+| `device`, `device_control`, `keyboard`, `mouse`, `gamepad`, `touchscreen`, `pen`, `motion` | The script device API: `InputDevice`, its layout, controls, control paths and usages, `InputDeviceChange`, and the `Keyboard`, `Mouse`, `GamepadDevice`, `Touchscreen`, `PenDevice`, `GyroscopeDevice`, `AccelerometerDevice` and `AttitudeSensorDevice` views of `raw_state`, read through the `InputState` device reads the C# exports share |
 | `devices`, `raw_control`, `layouts` | Per-device raw state folded into `raw_state`; reading a control path's value; `builtin_layouts` from `layouts/*.acaciadata` |
-| `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution, with `HeldButtons`; value processors; Press, Hold, Tap, SlowTap, MultiTap and Threshold |
+| `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution, with `HeldButtons`; value processors; Press, Hold, Tap, SlowTap, MultiTap, Threshold and Pulse, and Chorded and Combo, which read other actions and so resolve after every action that reads none |
 | `config`, `project_input`, `settings` | `InputConfig` from input assets; the project `[input]` table; `InputSettings` |
 | `context`, `accessibility`, `users`, `user_reads`, `script_session`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state, and what a script reads and pushes for a user (validity, account, scheme, devices, contexts, trace, binding names and glyphs, binding panel); `RUST_SCRIPT_SESSION` and `end_script_session`; the `IntentLog`; `FrameInput` capture and inject |
 | `rebind`, `fixed`, `controls`, `action_reads` | Interactive rebinding and overrides; fixed-step frame history and readers, a Rust script's being an `InputFixedStepReader`; the handle types `#[controls]` emits, each naming one user (the primary one when generated) and its declared `InputValueType`, and what a script reads from them: value, phase, history and bindings |
@@ -64,7 +64,8 @@ providers out of `PendingInputProviders`, then `poll_tick`:
    events, and drops events from devices no provider lists.
 3. Detects each user's scheme and active maps, applies each event to its
    device, folds devices into `raw_state` and samples user bindings.
-4. Completes each user's frame: interactions, phases, the intent log.
+4. Completes each user's frame: interactions, phases, the intent log; then
+   plays each user's motor curves into their devices' rumble.
 
 Then it runs gameplay gestures (when UI has not claimed pointer gestures),
 publishes engine events, resolves window cursors into `CursorState` when
@@ -111,7 +112,7 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
   vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins,
   resources and engine events; `acacia-binary` for settings values;
   `acacia-input-macros`, `toml` and `acacia-curve` (the `Curve` processor's
-  response curve) under `action-maps`; `gilrs` under `gilrs`.
+  response curve, motor curves) under `action-maps`; `gilrs` under `gilrs`.
 - Must not depend on `acacia-window`, `acacia-ui-api`, `acacia-ui`,
   `acacia-input-ffi` or `acacia-input-editor`, which depend on it.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-window`
@@ -139,8 +140,7 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
   `test-support`.
 - `tests/controls_diagnostics.rs` is a trybuild compile-fail test on
   `tests/fixtures/controls/`.
-- Steps: `breadth.acacia-input` (`authoring`, `test-support`),
-  `quality.input-controls-diagnostics`.
+- Steps: `breadth.acacia-input` (`authoring`, `test-support`), `quality.input-controls-diagnostics`.
 
 ## Entry points
 

@@ -88,7 +88,10 @@ impl InputState {
         }
         self.scratch.events = events;
         #[cfg(feature = "action-maps")]
-        self.finish_users(delta);
+        {
+            self.finish_users(delta);
+            self.play_rumble_curves(delta);
+        }
         Ok(())
     }
 

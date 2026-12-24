@@ -1,7 +1,9 @@
 use crate::control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, InputUser, MapId};
 use crate::raw::TextInputEvent;
-use crate::types::{GamepadModel, InputControlBindingKind, InputValue, InputValueKind};
-use acacia_core::AssetId;
+use crate::types::{
+    GamepadModel, GamepadTrigger, InputControlBindingKind, InputTriggerEffect, InputValue, InputValueKind,
+};
+use acacia_core::{AssetId, Color};
 use acacia_ecs::Resource;
 use std::borrow::Cow;
 
@@ -164,9 +166,22 @@ pub trait InputProvider: Send + Sync {
         None
     }
     /// Rumbles the device's motors; the registry calls only the provider
-    /// that owns the device.
+    /// that owns the device, for this and every haptics call below.
     fn set_haptics(&mut self, device_id: InputDeviceId, low: f32, high: f32, duration_secs: f32);
+    /// Stops every haptic output of the device: its motors, its trigger
+    /// motors, and its trigger effects, which go back to
+    /// [`InputTriggerEffect::Off`].
     fn stop_haptics(&mut self, device_id: InputDeviceId);
+    /// Rumbles the motors in the device's triggers, each 0 to 1. A device
+    /// without them ignores it.
+    fn set_trigger_haptics(&mut self, _device_id: InputDeviceId, _left: f32, _right: f32, _duration_secs: f32) {}
+    /// Sets how an adaptive trigger pushes back. A device without adaptive
+    /// triggers ignores it.
+    fn set_trigger_effect(&mut self, _device_id: InputDeviceId, _trigger: GamepadTrigger, _effect: InputTriggerEffect) {
+    }
+    /// Lights the device's light bar in `color`'s red, green and blue. A
+    /// device without one ignores it.
+    fn set_light_bar_color(&mut self, _device_id: InputDeviceId, _color: Color) {}
     /// How the device's controls become actions. A device in action mode
     /// gives its user the actions [`Self::poll_actions`] writes, and the
     /// user's bindings skip it.
@@ -346,6 +361,24 @@ impl InputProvider for InputProviderRegistry {
     fn stop_haptics(&mut self, device_id: InputDeviceId) {
         if let Some(provider) = self.owner_mut(device_id) {
             provider.stop_haptics(device_id);
+        }
+    }
+
+    fn set_trigger_haptics(&mut self, device_id: InputDeviceId, left: f32, right: f32, duration_secs: f32) {
+        if let Some(provider) = self.owner_mut(device_id) {
+            provider.set_trigger_haptics(device_id, left, right, duration_secs);
+        }
+    }
+
+    fn set_trigger_effect(&mut self, device_id: InputDeviceId, trigger: GamepadTrigger, effect: InputTriggerEffect) {
+        if let Some(provider) = self.owner_mut(device_id) {
+            provider.set_trigger_effect(device_id, trigger, effect);
+        }
+    }
+
+    fn set_light_bar_color(&mut self, device_id: InputDeviceId, color: Color) {
+        if let Some(provider) = self.owner_mut(device_id) {
+            provider.set_light_bar_color(device_id, color);
         }
     }
 

@@ -131,6 +131,8 @@ include!("fixed_input.rs");
 
 include!("haptics.rs");
 
+include!("triggers.rs");
+
 mod contracts;
 
 #[test]

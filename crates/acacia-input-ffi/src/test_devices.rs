@@ -71,6 +71,24 @@ struct TestEvent {
     button: Option<bool>,
     axis: Option<f32>,
     vector2: Option<[f32; 2]>,
+    vector3: Option<[f32; 3]>,
+    quaternion: Option<[f32; 4]>,
+}
+
+impl TestEvent {
+    /// The one value the event carries.
+    fn value(&self) -> Option<InputValue> {
+        let values = [
+            self.button.map(InputValue::Bool),
+            self.axis.map(InputValue::Axis),
+            self.vector2.map(InputValue::Vector2),
+            self.vector3.map(InputValue::Vector3),
+            self.quaternion.map(InputValue::Quaternion),
+        ];
+        let mut values = values.into_iter().flatten();
+        let value = values.next()?;
+        values.next().is_none().then_some(value)
+    }
 }
 
 /// # Safety
@@ -123,11 +141,8 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(json_ptr: *const u
         }
         let mut provider = MockProvider::with_devices(devices);
         for event in frame.events {
-            let value = match (event.button, event.axis, event.vector2) {
-                (Some(value), None, None) => InputValue::Bool(value),
-                (None, Some(value), None) => InputValue::Axis(value),
-                (None, None, Some(value)) => InputValue::Vector2(value),
-                _ => return StatusCode::InvalidArgument,
+            let Some(value) = event.value() else {
+                return StatusCode::InvalidArgument;
             };
             provider.enqueue(QueuedInputEvent {
                 device_id: InputDeviceId(event.device),
@@ -192,6 +207,20 @@ impl InputProvider for DisplayProvider {
     }
     fn stop_haptics(&mut self, id: InputDeviceId) {
         self.haptics.stop(id);
+    }
+    fn set_trigger_haptics(&mut self, id: InputDeviceId, left: f32, right: f32, duration: f32) {
+        self.haptics.triggers(id, left, right, duration);
+    }
+    fn set_trigger_effect(
+        &mut self,
+        id: InputDeviceId,
+        trigger: acacia_input::GamepadTrigger,
+        effect: acacia_input::InputTriggerEffect,
+    ) {
+        self.haptics.trigger_effect(id, trigger, effect);
+    }
+    fn set_light_bar_color(&mut self, id: InputDeviceId, color: acacia_core::Color) {
+        self.haptics.light_bar(id, color);
     }
     fn display_name(&self, id: InputDeviceId, control: &str) -> Option<Cow<'_, str>> {
         let device = self.metadata(id)?;

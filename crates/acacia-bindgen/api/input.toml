@@ -31,6 +31,16 @@ public = true
 variants = ["Left", "Right"]
 
 [[types]]
+name = "GamepadTrigger"
+namespace = "Acacia.Engine.Input"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "input"
+public = true
+variants = ["Left", "Right"]
+
+[[types]]
 name = "GesturePhase"
 namespace = "Acacia.Engine.Input"
 kind = "enum"

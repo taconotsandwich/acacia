@@ -538,6 +538,7 @@
     <Compile Include="InputOwnershipLateScript.cs" />
     <Compile Include="InputOwnershipListenerScript.cs" />
     <Compile Include="InputKeyHashTests.cs" />
+    <Compile Include="InputPenAndMotionTests.cs" />
     <Compile Include="InputLocalUserTests.cs" />
     <Compile Include="InputRumbleTests.cs" />
     <Compile Include="InputSchemeBatchTests.cs" />

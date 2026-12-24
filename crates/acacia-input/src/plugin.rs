@@ -166,6 +166,9 @@ pub struct InputState {
     pub(crate) users: UserRegistry,
     #[cfg(feature = "action-maps")]
     pub(crate) fixed_readers: crate::fixed::FixedReaders,
+    /// The motor curves each user's devices play, sampled at every poll.
+    #[cfg(feature = "action-maps")]
+    playing_curves: Vec<haptics::RumbleCurves>,
     #[cfg(feature = "action-maps")]
     pub simulate_touch: bool,
     /// Whether the keyboard drives no action, while a text session types.
@@ -282,6 +285,42 @@ impl Input {
 
     pub fn stop_rumble(&mut self, user: crate::InputUser) -> Result<(), crate::InputUserError> {
         self.state.stop_rumble(user)
+    }
+
+    pub fn rumble_triggers(
+        &mut self,
+        user: crate::InputUser,
+        left: f32,
+        right: f32,
+        duration: std::time::Duration,
+    ) -> Result<(), InputRumbleError> {
+        self.state.rumble_triggers(user, left, right, duration)
+    }
+
+    pub fn rumble_curves(
+        &mut self,
+        user: crate::InputUser,
+        low: &acacia_curve::Curve<f32>,
+        high: &acacia_curve::Curve<f32>,
+    ) -> Result<(), InputRumbleError> {
+        self.state.rumble_curves(user, low, high)
+    }
+
+    pub fn set_trigger_effect(
+        &mut self,
+        user: crate::InputUser,
+        trigger: crate::GamepadTrigger,
+        effect: crate::InputTriggerEffect,
+    ) -> Result<(), InputRumbleError> {
+        self.state.set_trigger_effect(user, trigger, effect)
+    }
+
+    pub fn set_light_bar_color(
+        &mut self,
+        user: crate::InputUser,
+        color: acacia_core::Color,
+    ) -> Result<(), InputRumbleError> {
+        self.state.set_light_bar_color(user, color)
     }
 
     pub fn binding_count(
@@ -495,6 +534,8 @@ impl InputState {
             users: UserRegistry::new(120, AccessibilityConfig::default()),
             #[cfg(feature = "action-maps")]
             fixed_readers: crate::fixed::FixedReaders::default(),
+            #[cfg(feature = "action-maps")]
+            playing_curves: Vec::new(),
             #[cfg(feature = "action-maps")]
             simulate_touch: false,
             #[cfg(feature = "action-maps")]

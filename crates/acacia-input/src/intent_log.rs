@@ -203,6 +203,30 @@ impl IntentLog {
             .any(|e| e.phase == ActionPhase::Performed && e.timestamp >= start && e.timestamp <= timestamp)
     }
 
+    /// Whether the `steps` actions performed in that order, the last at most
+    /// `window` seconds before `timestamp` and each earlier step at most
+    /// `window` seconds before the next. A step repeated in `steps` needs a
+    /// performance of its own.
+    pub fn performed_in_order(&self, steps: &[ActionId], timestamp: f64, window: f64) -> bool {
+        let mut time = timestamp;
+        let mut sequence = u64::MAX;
+        for step in steps.iter().rev() {
+            let Some(found) = self.rings.get(step).and_then(|ring| {
+                ring.iter().find(|entry| {
+                    entry.phase == ActionPhase::Performed
+                        && entry.sequence < sequence
+                        && entry.timestamp <= time
+                        && entry.timestamp >= time - window
+                })
+            }) else {
+                return false;
+            };
+            time = found.timestamp;
+            sequence = found.sequence;
+        }
+        true
+    }
+
     pub fn was_released_within(&self, action_id: ActionId, timestamp: f64, window: f64) -> bool {
         let Some(ring) = self.rings.get(&action_id) else {
             return false;

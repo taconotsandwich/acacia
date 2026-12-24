@@ -20,6 +20,7 @@ impl InputState {
         self.published_device_frame = None;
         self.published_action_frame = None;
         self.fixed_readers.clear();
+        self.playing_curves.clear();
         self.pending_rebind_finished.clear();
         self.pending_unpaired_device_uses.clear();
         self.pending_device_changes.clear();
@@ -72,6 +73,7 @@ impl InputState {
             .finish(crate::rebind::InputRebindStatus::Canceled);
         self.pending_rebind_finished
             .append(&mut removed.rebind_operations.finished);
+        self.end_rumble_curves(user);
         for device in removed.paired_devices() {
             self.providers.stop_haptics(device);
         }

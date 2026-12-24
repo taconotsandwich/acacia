@@ -121,7 +121,7 @@ pub(crate) fn resolve_bindings_for_maps(
 fn resolve_bindings_impl<'a>(
     action_maps: &ActionMapSet,
     active_scheme: Option<&str>,
-    active_map_names: impl IntoIterator<Item = (&'a str, &'a HashSet<String>, bool, bool)>,
+    active_map_names: impl IntoIterator<Item = (&'a str, &'a HashSet<String>, bool, bool)> + Clone,
     device_views: Option<&[DeviceView<'_>]>,
     provided: &HashMap<ActionId, crate::users::ProvidedAction>,
     held: &mut HeldButtons,
@@ -139,266 +139,293 @@ fn resolve_bindings_impl<'a>(
 ) {
     let scheme = active_scheme.unwrap_or("");
 
-    for (map_name, blocked_controls, blocks_keyboard, block_text_edit_keys) in active_map_names {
-        let base_controls = ControlValues {
-            raw_state,
-            devices: device_views,
-            interner,
-            blocked: blocked_controls,
-            blocks_keyboard,
-            block_text_edit_keys,
-            allow_arrow_keys: false,
-        };
-        let Some(map) = action_maps.maps.get(map_name) else {
-            continue;
-        };
-
-        for action_def in map.actions.values() {
-            let controls = ControlValues {
-                allow_arrow_keys: action_def.key == "UI/Navigate",
-                ..base_controls
+    // Actions whose bindings read other actions (chords and combos) resolve
+    // in a second pass, after every action they could read.
+    for reads_actions in [false, true] {
+        for (map_name, blocked_controls, blocks_keyboard, block_text_edit_keys) in active_map_names.clone() {
+            let base_controls = ControlValues {
+                raw_state,
+                devices: device_views,
+                interner,
+                blocked: blocked_controls,
+                blocks_keyboard,
+                block_text_edit_keys,
+                allow_arrow_keys: false,
             };
-            let action_id = action_def.action_id;
-            if transitions_only && !matches!(action_def.action_type, ActionType::Button | ActionType::PassThrough) {
-                continue;
-            }
-
-            // An action-mode provider's value competes with the bindings,
-            // as one more binding would.
-            let provided = provided
-                .get(&action_id)
-                .map(|provided| &provided.value)
-                .filter(|value| !held.masks_provided(action_id, value));
-            let Some(binding_list) = map
-                .bindings
-                .get(&action_id)
-                .map(Vec::as_slice)
-                .or(provided.map(|_| &[][..]))
-            else {
+            let Some(map) = action_maps.maps.get(map_name) else {
                 continue;
             };
 
-            let mut matching_bindings: Vec<&Binding> = binding_list
-                .iter()
-                .filter(|b| b.scheme.is_empty() || b.scheme == scheme)
-                .collect();
-
-            matching_bindings.sort_by_key(|binding| std::cmp::Reverse(binding.source.modifier_count()));
-
-            matching_bindings.retain(|binding| !controls.unavailable(&binding.source));
-            if matching_bindings.is_empty() && provided.is_none() {
-                cancel_action(
-                    action_id,
-                    intent_log,
-                    accessibility,
-                    prev_values,
-                    interaction_states,
-                    pending_action_events,
-                    current_time,
-                    current_frame,
-                );
-                continue;
-            }
-
-            let (mut processed, mut winning_binding) = resolve_best_binding_with_interaction(
-                action_maps,
-                action_id,
-                binding_list,
-                &matching_bindings,
-                held,
-                &controls,
-                dt,
-            );
-            if let Some(value) = provided
-                && (winning_binding.is_none() || preferred_value(value, &processed))
+            for action_def in map
+                .actions
+                .values()
+                .filter(|action| binding_reads_actions(map, action.action_id) == reads_actions)
             {
-                processed = value.clone();
-                winning_binding = None;
-            }
-            if processed.as_bool() {
-                intent_log.set_sample_delta(
-                    action_id,
-                    winning_binding
-                        .as_ref()
-                        .is_some_and(|(binding, _)| crate::fixed::binding_is_delta(binding)),
-                );
-            }
-            processed = action_maps.normalize_action_value(processed);
-            if !action_maps.validate_action_value(&action_def.value_type, &processed) {
-                processed = InputValue::None;
-            }
-
-            let now_active = is_active(&processed);
-            let sources = intent_log.binding_samples(action_id);
-            let source_value = evaluate_sources(action_maps, active_scheme, binding_list, &sources, &controls);
-            let mode = accessibility.get_mode(action_id);
-            let stateful = interaction_states.contains_key(&action_id)
-                || matches!(
-                    mode,
-                    crate::types::AccessibilityMode::Toggle | crate::types::AccessibilityMode::TapToHold
-                );
-            if source_value.changed
-                && !is_active(&source_value.value)
-                && (intent_log.is_pressed(action_id) || interaction_states.contains_key(&action_id))
-                && (!now_active || stateful)
-            {
-                cancel_action(
-                    action_id,
-                    intent_log,
-                    accessibility,
-                    prev_values,
-                    interaction_states,
-                    pending_action_events,
-                    current_time,
-                    current_frame,
-                );
-                if !now_active {
+                let controls = ControlValues {
+                    allow_arrow_keys: action_def.key == "UI/Navigate",
+                    ..base_controls
+                };
+                let action_id = action_def.action_id;
+                if transitions_only && !matches!(action_def.action_type, ActionType::Button | ActionType::PassThrough) {
                     continue;
                 }
-            } else if source_value.changed
-                && !now_active
-                && action_def.action_type == ActionType::PassThrough
-                && intent_log.is_pressed(action_id)
-            {
-                intent_log.set_current_value(action_id, source_value.value.clone(), true);
-            }
 
-            if now_active {
-                intent_log.set_action_device(
-                    action_id,
-                    winning_binding
-                        .as_ref()
-                        .and_then(|(_, input)| input.source_device(&controls, true)),
-                );
-            }
+                // An action-mode provider's value competes with the bindings,
+                // as one more binding would.
+                let provided = provided
+                    .get(&action_id)
+                    .map(|provided| &provided.value)
+                    .filter(|value| !held.masks_provided(action_id, value));
+                let Some(binding_list) = map
+                    .bindings
+                    .get(&action_id)
+                    .map(Vec::as_slice)
+                    .or(provided.map(|_| &[][..]))
+                else {
+                    continue;
+                };
 
-            // PassThrough actions fire independently for every active binding.
-            if action_def.action_type == ActionType::PassThrough {
-                resolve_passthrough(
+                let mut matching_bindings: Vec<&Binding> = binding_list
+                    .iter()
+                    .filter(|b| b.scheme.is_empty() || b.scheme == scheme)
+                    .collect();
+
+                matching_bindings.sort_by_key(|binding| std::cmp::Reverse(binding.source.modifier_count()));
+
+                matching_bindings.retain(|binding| !controls.unavailable(&binding.source));
+                if matching_bindings.is_empty() && provided.is_none() {
+                    cancel_action(
+                        action_id,
+                        intent_log,
+                        accessibility,
+                        prev_values,
+                        interaction_states,
+                        pending_action_events,
+                        current_time,
+                        current_frame,
+                    );
+                    continue;
+                }
+
+                let (mut processed, mut winning_binding) = resolve_best_binding_with_interaction(
                     action_maps,
-                    active_scheme,
                     action_id,
-                    &action_def.value_type,
-                    &matching_bindings,
-                    provided,
                     binding_list,
+                    &matching_bindings,
+                    held,
                     &controls,
-                    intent_log,
-                    accessibility,
-                    current_time,
-                    current_frame,
-                    pending_action_events,
                     dt,
                 );
-                continue;
-            }
-
-            let previous = prev_values.get(&action_id).cloned().unwrap_or_default();
-            if processed == previous
-                && (transitions_only
-                    || (action_def.action_type == ActionType::Button
-                        && pending_action_events
-                            .iter()
-                            .any(|event| event.action_id == action_id && event.frame == current_frame)))
-            {
-                // Event samples only advance changed buttons. The final frame
-                // sample must not turn a press already emitted this tick into
-                // an extra held/interaction event.
-                continue;
-            }
-            let winning_interaction = winning_binding
-                .as_ref()
-                .and_then(|(binding, _)| binding.interaction.as_ref());
-            let (phase, perform_on_start) = if let Some(descriptor) = winning_interaction {
-                let entry = interaction_states
-                    .entry(action_id)
-                    .or_insert_with(|| (descriptor.clone(), descriptor.create()));
-                if entry.0 != *descriptor {
-                    *entry = (descriptor.clone(), descriptor.create());
+                if let Some(value) = provided
+                    && (winning_binding.is_none() || preferred_value(value, &processed))
+                {
+                    processed = value.clone();
+                    winning_binding = None;
                 }
-                (
-                    entry.1.process(
-                        processed.clone(),
-                        now_active,
-                        current_time,
-                        if transitions_only { 0.0 } else { dt },
-                    ),
-                    false,
-                )
-            } else {
-                match (is_active(&previous), now_active) {
-                    (false, true) => (Some(ActionPhase::Started), true),
-                    (true, false) => (Some(ActionPhase::Canceled), false),
-                    (true, true) if mode == crate::types::AccessibilityMode::AutoRepeat => {
-                        (Some(ActionPhase::Performed), false)
-                    }
-                    _ => (None, false),
-                }
-            };
-
-            if let Some(phase) = phase {
-                let intent = InputIntent {
-                    action_id,
-                    phase,
-                    value: processed.clone(),
-                    timestamp: current_time,
-                    frame: current_frame,
-                    ..Default::default()
-                };
-                for transformed in accessibility.transform(intent, current_time) {
-                    let performed =
-                        (perform_on_start && transformed.phase == ActionPhase::Started).then(|| InputIntent {
-                            phase: ActionPhase::Performed,
-                            ..transformed.clone()
-                        });
-                    record_intent(
-                        transformed,
-                        intent_log.action_device(action_id),
-                        intent_log,
-                        pending_action_events,
+                if processed.as_bool() {
+                    intent_log.set_sample_delta(
+                        action_id,
+                        winning_binding
+                            .as_ref()
+                            .is_some_and(|(binding, _)| crate::fixed::binding_is_delta(binding)),
                     );
-                    if let Some(performed) = performed {
+                }
+                processed = action_maps.normalize_action_value(processed);
+                if !action_maps.validate_action_value(&action_def.value_type, &processed) {
+                    processed = InputValue::None;
+                }
+                if let Some((binding, _)) = &winning_binding
+                    && let Some(interaction) = &binding.interaction
+                    && !interaction.admits_press(action_id, intent_log, current_time)
+                {
+                    processed = InputValue::None;
+                }
+
+                let now_active = is_active(&processed);
+                let sources = intent_log.binding_samples(action_id);
+                let source_value = evaluate_sources(action_maps, active_scheme, binding_list, &sources, &controls);
+                let mode = accessibility.get_mode(action_id);
+                let stateful = interaction_states.contains_key(&action_id)
+                    || matches!(
+                        mode,
+                        crate::types::AccessibilityMode::Toggle | crate::types::AccessibilityMode::TapToHold
+                    );
+                if source_value.changed
+                    && !is_active(&source_value.value)
+                    && (intent_log.is_pressed(action_id) || interaction_states.contains_key(&action_id))
+                    && (!now_active || stateful)
+                {
+                    cancel_action(
+                        action_id,
+                        intent_log,
+                        accessibility,
+                        prev_values,
+                        interaction_states,
+                        pending_action_events,
+                        current_time,
+                        current_frame,
+                    );
+                    if !now_active {
+                        continue;
+                    }
+                } else if source_value.changed
+                    && !now_active
+                    && action_def.action_type == ActionType::PassThrough
+                    && intent_log.is_pressed(action_id)
+                {
+                    intent_log.set_current_value(action_id, source_value.value.clone(), true);
+                }
+
+                if now_active {
+                    intent_log.set_action_device(
+                        action_id,
+                        winning_binding
+                            .as_ref()
+                            .and_then(|(_, input)| input.source_device(&controls, true)),
+                    );
+                }
+
+                // PassThrough actions fire independently for every active binding.
+                if action_def.action_type == ActionType::PassThrough {
+                    resolve_passthrough(
+                        action_maps,
+                        active_scheme,
+                        action_id,
+                        &action_def.value_type,
+                        &matching_bindings,
+                        provided,
+                        binding_list,
+                        &controls,
+                        intent_log,
+                        accessibility,
+                        current_time,
+                        current_frame,
+                        pending_action_events,
+                        dt,
+                    );
+                    continue;
+                }
+
+                let previous = prev_values.get(&action_id).cloned().unwrap_or_default();
+                if processed == previous
+                    && (transitions_only
+                        || (action_def.action_type == ActionType::Button
+                            && pending_action_events
+                                .iter()
+                                .any(|event| event.action_id == action_id && event.frame == current_frame)))
+                {
+                    // Event samples only advance changed buttons. The final frame
+                    // sample must not turn a press already emitted this tick into
+                    // an extra held/interaction event.
+                    continue;
+                }
+                let winning_interaction = winning_binding
+                    .as_ref()
+                    .and_then(|(binding, _)| binding.interaction.as_ref());
+                let (phase, perform_on_start) = if let Some(descriptor) = winning_interaction {
+                    let entry = interaction_states
+                        .entry(action_id)
+                        .or_insert_with(|| (descriptor.clone(), descriptor.create()));
+                    if entry.0 != *descriptor {
+                        *entry = (descriptor.clone(), descriptor.create());
+                    }
+                    (
+                        entry.1.process(
+                            processed.clone(),
+                            now_active,
+                            current_time,
+                            if transitions_only { 0.0 } else { dt },
+                        ),
+                        descriptor.performs_on_start(),
+                    )
+                } else {
+                    match (is_active(&previous), now_active) {
+                        (false, true) => (Some(ActionPhase::Started), true),
+                        (true, false) => (Some(ActionPhase::Canceled), false),
+                        (true, true) if mode == crate::types::AccessibilityMode::AutoRepeat => {
+                            (Some(ActionPhase::Performed), false)
+                        }
+                        _ => (None, false),
+                    }
+                };
+
+                if let Some(phase) = phase {
+                    let intent = InputIntent {
+                        action_id,
+                        phase,
+                        value: processed.clone(),
+                        timestamp: current_time,
+                        frame: current_frame,
+                        ..Default::default()
+                    };
+                    for transformed in accessibility.transform(intent, current_time) {
+                        let performed =
+                            (perform_on_start && transformed.phase == ActionPhase::Started).then(|| InputIntent {
+                                phase: ActionPhase::Performed,
+                                ..transformed.clone()
+                            });
                         record_intent(
-                            performed,
+                            transformed,
                             intent_log.action_device(action_id),
                             intent_log,
                             pending_action_events,
                         );
+                        if let Some(performed) = performed {
+                            record_intent(
+                                performed,
+                                intent_log.action_device(action_id),
+                                intent_log,
+                                pending_action_events,
+                            );
+                        }
                     }
                 }
-            }
-            let (live_value, actuated) = live_action_value(
-                action_id,
-                &processed,
-                &source_value.value,
-                !sources.is_empty(),
-                accessibility,
-                intent_log,
-            );
-            if actuated && !now_active && source_value.changed {
-                intent_log.set_action_device(action_id, source_value.device);
-            }
-            intent_log.set_current_value(action_id, live_value, actuated);
-            if !actuated {
-                intent_log.set_action_device(action_id, None);
-            }
-            if !actuated && winning_interaction.is_none() {
-                intent_log.clear_binding_samples(action_id);
-            }
-            if actuated
-                && now_active
-                && let Some((winner, input)) = &winning_binding
-            {
-                let index = binding_list
-                    .iter()
-                    .position(|binding| std::ptr::eq(binding, *winner))
-                    .expect("winning binding belongs to the action");
-                intent_log.set_binding_samples(action_id, vec![capture_source(index, input, &winner.source, dt)]);
-            }
+                let (live_value, actuated) = live_action_value(
+                    action_id,
+                    &processed,
+                    &source_value.value,
+                    !sources.is_empty(),
+                    accessibility,
+                    intent_log,
+                );
+                if actuated && !now_active && source_value.changed {
+                    intent_log.set_action_device(action_id, source_value.device);
+                }
+                intent_log.set_current_value(action_id, live_value, actuated);
+                if !actuated {
+                    intent_log.set_action_device(action_id, None);
+                }
+                if !actuated && winning_interaction.is_none() {
+                    intent_log.clear_binding_samples(action_id);
+                }
+                if actuated
+                    && now_active
+                    && let Some((winner, input)) = &winning_binding
+                {
+                    let index = binding_list
+                        .iter()
+                        .position(|binding| std::ptr::eq(binding, *winner))
+                        .expect("winning binding belongs to the action");
+                    intent_log.set_binding_samples(action_id, vec![capture_source(index, input, &winner.source, dt)]);
+                }
 
-            prev_values.insert(action_id, processed);
+                prev_values.insert(action_id, processed);
+            }
         }
     }
+}
+
+/// Whether a binding of `action` in `map` has an interaction that reads other
+/// actions.
+fn binding_reads_actions(map: &ActionMap, action: ActionId) -> bool {
+    map.bindings.get(&action).is_some_and(|bindings| {
+        bindings.iter().any(|binding| {
+            binding
+                .interaction
+                .as_ref()
+                .is_some_and(|interaction| !interaction.named_actions().is_empty())
+        })
+    })
 }
 
 #[allow(clippy::too_many_arguments)]

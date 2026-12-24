@@ -207,6 +207,8 @@ mod binding_events;
 
 mod providers;
 
+mod haptics;
+
 mod buffers;
 
 mod data_assets;

@@ -3,11 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The built-in layouts, the files acacia-input ships.
-const BUILTIN_LAYOUTS: [&str; 4] = [
+const BUILTIN_LAYOUTS: [&str; 8] = [
     include_str!("../../acacia-input/layouts/Keyboard.acaciadata"),
     include_str!("../../acacia-input/layouts/Mouse.acaciadata"),
     include_str!("../../acacia-input/layouts/Gamepad.acaciadata"),
     include_str!("../../acacia-input/layouts/TouchScreen.acaciadata"),
+    include_str!("../../acacia-input/layouts/Pen.acaciadata"),
+    include_str!("../../acacia-input/layouts/Gyroscope.acaciadata"),
+    include_str!("../../acacia-input/layouts/Accelerometer.acaciadata"),
+    include_str!("../../acacia-input/layouts/AttitudeSensor.acaciadata"),
 ];
 
 /// What an action's handle reads.

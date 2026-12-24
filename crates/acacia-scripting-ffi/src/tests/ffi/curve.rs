@@ -335,3 +335,28 @@ fn a_rotation_derivative_crosses_as_its_angular_velocity() {
         StatusCode::InvalidArgument
     );
 }
+
+#[test]
+fn a_scalar_curve_keeps_its_span_of_time_modes_and_refuses_bad_keys() {
+    let keys = [float_key(0.5, 1.0, 0.0, 0.0), float_key(2.0, 0.25, 0.0, 0.0)];
+    let modes = [
+        CurveInterpolation::Linear as u8,
+        CurveExtrapolation::Linear as u8,
+        CurveExtrapolation::PingPong as u8,
+    ];
+    let curve = scalar_curve_from_ffi(&keys, modes[0], modes[1], modes[2]).expect("valid keys");
+    assert_eq!(curve.duration(), 2.0);
+    assert_eq!(curve.interpolation, CurveInterpolation::Linear);
+    assert_eq!(curve.pre_extrapolation, CurveExtrapolation::Linear);
+    assert_eq!(curve.post_extrapolation, CurveExtrapolation::PingPong);
+    assert_eq!(curve.sample(1.25), 0.625);
+
+    let unordered = [keys[1], keys[0]];
+    assert_eq!(
+        scalar_curve_from_ffi(&unordered, modes[0], modes[1], modes[2]).err(),
+        Some(StatusCode::InvalidArgument)
+    );
+    assert!(scalar_curve_from_ffi(&keys, u8::MAX, modes[1], modes[2]).is_err());
+    assert!(scalar_curve_from_ffi(&keys, modes[0], u8::MAX, modes[2]).is_err());
+    assert!(scalar_curve_from_ffi(&keys, modes[0], modes[1], u8::MAX).is_err());
+}

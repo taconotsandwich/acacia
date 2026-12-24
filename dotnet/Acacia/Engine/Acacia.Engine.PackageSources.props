@@ -1311,11 +1311,14 @@
     <Compile Include="Http/ServerHttp.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
+    <Compile Include="Input/AccelerometerDevice.cs" />
+    <Compile Include="Input/AttitudeSensorDevice.cs" />
     <Compile Include="Input/ControlScheme.cs" />
     <Compile Include="Input/ControlSchemeChanged.cs" />
     <Compile Include="Input/GamepadAxis.cs" />
     <Compile Include="Input/GamepadButton.cs" />
     <Compile Include="Input/GamepadDevice.cs" />
+    <Compile Include="Input/GyroscopeDevice.cs" />
     <Compile Include="Input/Input.cs" />
     <Compile Include="Input/InputAction.cs" />
     <Compile Include="Input/InputActionContext.cs" />
@@ -1380,6 +1383,7 @@
     <Compile Include="Input/InputSettingsAsset.cs" />
     <Compile Include="CompilerServices/InputStepSamples.cs" />
     <Compile Include="NativeMethods.InputTestHelpers.cs" />
+    <Compile Include="Input/InputTriggerEffect.cs" />
     <Compile Include="Input/InputUsage.cs" />
     <Compile Include="Input/InputUsages.cs" />
     <Compile Include="Input/InputUser.cs" />
@@ -1396,6 +1400,8 @@
     <Compile Include="Input/MouseButton.cs" />
     <Compile Include="Input/MouseDevice.cs" />
     <Compile Include="Input/PanGesture.cs" />
+    <Compile Include="Input/PenButton.cs" />
+    <Compile Include="Input/PenDevice.cs" />
     <Compile Include="Input/PinchGesture.cs" />
     <Compile Include="CompilerServices/PlayModeRuntime.Input.cs" />
     <Compile Include="SchemeChangedDispatcher.cs" />

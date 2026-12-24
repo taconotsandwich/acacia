@@ -26,6 +26,10 @@
     <None Include="../../../crates/acacia-input/layouts/Mouse.acaciadata" Pack="true" PackagePath="layouts" />
     <None Include="../../../crates/acacia-input/layouts/Gamepad.acaciadata" Pack="true" PackagePath="layouts" />
     <None Include="../../../crates/acacia-input/layouts/TouchScreen.acaciadata" Pack="true" PackagePath="layouts" />
+    <None Include="../../../crates/acacia-input/layouts/Pen.acaciadata" Pack="true" PackagePath="layouts" />
+    <None Include="../../../crates/acacia-input/layouts/Gyroscope.acaciadata" Pack="true" PackagePath="layouts" />
+    <None Include="../../../crates/acacia-input/layouts/Accelerometer.acaciadata" Pack="true" PackagePath="layouts" />
+    <None Include="../../../crates/acacia-input/layouts/AttitudeSensor.acaciadata" Pack="true" PackagePath="layouts" />
   </ItemGroup>
 
   <Target Name="AcaciaCollectSdkToolFiles" BeforeTargets="_GetPackageFiles;GenerateNuspec">

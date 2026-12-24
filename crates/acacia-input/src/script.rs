@@ -48,7 +48,9 @@ pub use crate::gamepad::{GamepadAxis, GamepadButton, GamepadDevice};
 pub use crate::intent_log::InputIntent;
 #[cfg(feature = "action-maps")]
 pub use crate::mapping::ControlScheme;
+pub use crate::motion::{AccelerometerDevice, AttitudeSensorDevice, GyroscopeDevice};
 pub use crate::mouse::{Mouse, MouseButton, MouseDevice};
+pub use crate::pen::{PenButton, PenDevice};
 #[cfg(feature = "action-maps")]
 pub use crate::plugin::ControlSchemeChanged;
 #[cfg(feature = "action-maps")]
@@ -58,8 +60,8 @@ pub use crate::rebind::{InputBindingOverrides, InputRebindStatus};
 pub use crate::text_session::{TextInputError, TextInputOptions, TextInputSession};
 pub use crate::touchscreen::{Touch, Touchscreen, TouchscreenDevice};
 pub use acacia_input_core::script::{
-    ActionId, ActionPhase, ControlId, GamepadStick, InputControlBindingKind, InputDeviceId, InputUser, InputValue,
-    InputValueKind, Key, MapId, PlatformUserId, TouchPhase,
+    ActionId, ActionPhase, ControlId, GamepadStick, GamepadTrigger, InputControlBindingKind, InputDeviceId,
+    InputTriggerEffect, InputUser, InputValue, InputValueKind, Key, MapId, PlatformUserId, TouchPhase,
 };
 #[cfg(feature = "action-maps")]
 pub use acacia_input_macros::controls;

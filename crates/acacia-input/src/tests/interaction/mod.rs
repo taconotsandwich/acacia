@@ -376,3 +376,118 @@ fn reset_returns_to_idle() {
     // After reset, pressing again should give Started (back to Idle)
     assert_eq!(hold.process(val_on(), true, 1.0, 0.016), Some(ActionPhase::Started));
 }
+
+// -- Chorded, Combo and Pulse --
+
+#[test]
+fn parse_chorded_combo_and_pulse() {
+    assert_eq!(
+        parse_interaction("Chorded( Gameplay/Aim )").unwrap(),
+        InteractionDescriptor::Chorded {
+            chord: ActionId::from_key("Gameplay/Aim")
+        }
+    );
+    assert_eq!(
+        parse_interaction("Combo(0.3, Gameplay/Light, Gameplay/Light)").unwrap(),
+        InteractionDescriptor::Combo {
+            window: 0.3,
+            steps: vec![ActionId::from_key("Gameplay/Light"); 2]
+        }
+    );
+    assert_eq!(
+        parse_interaction("Pulse(0.25)").unwrap(),
+        InteractionDescriptor::Pulse { interval: 0.25 }
+    );
+}
+
+#[test]
+fn parse_chorded_combo_and_pulse_reject_bad_arguments() {
+    assert_eq!(
+        parse_interaction("Chorded( )"),
+        Err(InteractionParseError::MissingChordAction)
+    );
+    assert_eq!(
+        parse_interaction("Combo(0.3)"),
+        Err(InteractionParseError::InvalidComboArgCount(1))
+    );
+    assert_eq!(
+        parse_interaction("Combo(0, Gameplay/Light)"),
+        Err(InteractionParseError::InvalidComboWindow)
+    );
+    assert_eq!(
+        parse_interaction("Combo(inf, Gameplay/Light)"),
+        Err(InteractionParseError::InvalidComboWindow)
+    );
+    assert_eq!(
+        parse_interaction("Combo(0.3, Gameplay/Light, )"),
+        Err(InteractionParseError::MissingComboStep)
+    );
+    assert!(matches!(
+        parse_interaction("Combo(soon, Gameplay/Light)"),
+        Err(InteractionParseError::InvalidFloat {
+            interaction: "Combo",
+            ..
+        })
+    ));
+    assert_eq!(
+        parse_interaction("Pulse(-1)"),
+        Err(InteractionParseError::InvalidPulseInterval)
+    );
+    assert_eq!(
+        parse_interaction("Pulse(NaN)"),
+        Err(InteractionParseError::InvalidPulseInterval)
+    );
+}
+
+#[test]
+fn only_chorded_and_combo_name_actions_and_only_they_and_pulse_perform_on_start() {
+    let chord = ActionId::from_key("Gameplay/Aim");
+    let chorded = InteractionDescriptor::Chorded { chord };
+    let combo = InteractionDescriptor::Combo {
+        window: 0.3,
+        steps: vec![chord, ActionId::from_key("Gameplay/Fire")],
+    };
+    let pulse = InteractionDescriptor::Pulse { interval: 0.1 };
+    let hold = InteractionDescriptor::Hold { duration: 0.1 };
+    assert_eq!(chorded.named_actions(), [chord]);
+    assert_eq!(combo.named_actions().len(), 2);
+    assert!(pulse.named_actions().is_empty());
+    assert!(hold.named_actions().is_empty());
+    assert!(chorded.performs_on_start() && combo.performs_on_start() && pulse.performs_on_start());
+    assert!(!hold.performs_on_start());
+}
+
+#[test]
+fn gated_press_starts_on_the_press_and_cancels_on_the_release() {
+    let mut press = InteractionDescriptor::Chorded {
+        chord: ActionId::from_key("Gameplay/Aim"),
+    }
+    .create();
+    assert_eq!(press.process(val_off(), false, 0.0, 0.1), None);
+    assert_eq!(press.process(val_on(), true, 0.1, 0.1), Some(ActionPhase::Started));
+    assert_eq!(press.process(val_on(), true, 0.2, 0.1), None);
+    assert_eq!(press.process(val_off(), false, 0.3, 0.1), Some(ActionPhase::Canceled));
+    assert_eq!(press.process(val_off(), false, 0.4, 0.1), None);
+    assert_eq!(press.process(val_on(), true, 0.5, 0.1), Some(ActionPhase::Started));
+    press.reset();
+    assert_eq!(press.process(val_on(), true, 0.6, 0.1), Some(ActionPhase::Started));
+}
+
+#[test]
+fn pulse_performs_at_each_interval_while_held() {
+    let mut pulse = InteractionDescriptor::Pulse { interval: 0.25 }.create();
+    assert_eq!(pulse.process(val_on(), true, 0.0, 0.1), Some(ActionPhase::Started));
+    assert_eq!(pulse.process(val_on(), true, 0.1, 0.1), None);
+    assert_eq!(pulse.process(val_on(), true, 0.25, 0.1), Some(ActionPhase::Performed));
+    assert_eq!(pulse.process(val_on(), true, 0.4, 0.1), None);
+    assert_eq!(pulse.process(val_on(), true, 0.5, 0.1), Some(ActionPhase::Performed));
+    // A long frame skips the pulses it missed: the next is due after it.
+    assert_eq!(pulse.process(val_on(), true, 1.6, 1.1), Some(ActionPhase::Performed));
+    assert_eq!(pulse.process(val_on(), true, 1.7, 0.1), None);
+    assert_eq!(pulse.process(val_on(), true, 1.85, 0.15), Some(ActionPhase::Performed));
+    assert_eq!(pulse.process(val_off(), false, 1.9, 0.05), Some(ActionPhase::Canceled));
+    assert_eq!(pulse.process(val_off(), false, 2.2, 0.3), None);
+    assert_eq!(pulse.process(val_on(), true, 2.3, 0.1), Some(ActionPhase::Started));
+    pulse.reset();
+    assert_eq!(pulse.process(val_on(), true, 2.4, 0.1), Some(ActionPhase::Started));
+}

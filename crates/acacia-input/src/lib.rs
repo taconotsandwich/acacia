@@ -10,8 +10,10 @@ mod gamepad;
 pub mod gesture;
 pub mod injection;
 mod keyboard;
+mod motion;
 mod mouse;
 pub mod multi_tap;
+mod pen;
 pub mod raw_control;
 mod touchscreen;
 // The action-map layer. Everything here reads or produces *actions*; none of
@@ -92,8 +94,8 @@ pub use snapshot::{FrameActionState, FrameInput};
 pub use text_session::{TextInputError, TextInputOptions, TextInputSession};
 pub use types::{
     AccessibilityMode, ActionPhase, ActionType, ActionValueParts, CustomValueActuation, CustomValueActuationMode,
-    CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, InputControlBindingKind, InputValue,
-    InputValueKind, custom_value_schema_hash, custom_value_type_id,
+    CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, GamepadTrigger, InputControlBindingKind,
+    InputTriggerEffect, InputValue, InputValueKind, custom_value_schema_hash, custom_value_type_id,
 };
 
 pub mod engine;

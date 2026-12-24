@@ -1,0 +1,5 @@
+type = "InputDeviceLayoutAsset"
+# An accelerometer: the device's acceleration along each axis, gravity
+# included, in metres per second squared.
+name = "Accelerometer"
+controls = [{ name = "Acceleration", value = "vector3" }]

@@ -32,6 +32,15 @@ impl FfiGamepadStick {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiGamepadTrigger(pub u8);
+
+impl FfiGamepadTrigger {
+    pub const LEFT: Self = Self(0);
+    pub const RIGHT: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiGesturePhase(pub u8);
 
 impl FfiGesturePhase {
@@ -173,6 +182,17 @@ pub struct FfiInputRebindState {
     pub status: u8,
     pub candidate: u32,
     pub swapped: FfiInputBindingKey,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputTriggerEffect {
+    pub kind: u8,
+    pub start: f32,
+    pub end: f32,
+    pub strength: f32,
+    pub amplitude: f32,
+    pub frequency: f32,
 }
 
 #[repr(C)]

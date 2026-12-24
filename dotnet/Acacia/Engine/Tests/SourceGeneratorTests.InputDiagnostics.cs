@@ -55,6 +55,31 @@ path = "Keyboard/KeyW"
     public void UnknownBindingOperationIsABuildError(string operation, string name) =>
         AssertInputAssetError(BoundJump("path = \"Keyboard/Space\"\n" + operation), name);
 
+    [Theory]
+    [InlineData("Chorded(Gameplay/Jump)")]
+    [InlineData("Combo(0.3, Gameplay/Jump, Gameplay/Jump)")]
+    [InlineData("Pulse(0.1)")]
+    public void ChordedComboAndPulseAreAccepted(string interaction)
+    {
+        var (output, diagnostics) = RunInputDiagnosticGenerator(
+            new InMemoryAdditionalText(
+                "/project/PlayerControls.acaciadata",
+                BoundJump($"path = \"Keyboard/Space\"\ninteraction = \"{interaction}\"")
+            )
+        );
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions"));
+    }
+
+    [Theory]
+    [InlineData("Chorded(Gameplay/Aim)", "Gameplay/Aim")]
+    [InlineData("Combo(0.3, Gameplay/Jump, Gameplay/Dash)", "Gameplay/Dash")]
+    public void InteractionNamingAnUndeclaredActionIsABuildError(string interaction, string named) =>
+        AssertInputAssetError(
+            BoundJump($"path = \"Keyboard/Space\"\ninteraction = \"{interaction}\""),
+            named
+        );
+
     [Fact]
     public void UnknownActionTypeIsABuildError() =>
         AssertInputAssetError(GameplayJumpAsset.Replace("\"Button\"", "\"UnknownAction\""), "UnknownAction");
