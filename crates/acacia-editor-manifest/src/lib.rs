@@ -260,7 +260,8 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "SkinRef"
         | "MorphTargetRef"
         | "MorphWeights"
-        | "TransformAnimationTarget3D" => "acacia-animation3d",
+        | "TransformAnimationTarget3D"
+        | "RagdollMapping" => "acacia-animation3d",
 
         "Tilemap2D" | "TilemapAnimator" | "TilemapHydrationState" | "TilemapColliderState" | "TilemapColliderChild" => {
             "acacia-tilemap"
