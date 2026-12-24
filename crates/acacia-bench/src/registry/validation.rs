@@ -25,9 +25,10 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
     }
     for set in &target.sets {
         validate_id("set", set)?;
-        if set == "all" {
-            return Err(TargetValidationError::DerivedAllSet {
+        if DERIVED_SETS.contains(&set.as_str()) {
+            return Err(TargetValidationError::DerivedSet {
                 target_id: target.id.clone(),
+                set: set.clone(),
             }
             .into());
         }

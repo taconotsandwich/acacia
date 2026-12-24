@@ -8,8 +8,8 @@ use super::{Metric, Runner, cargo::CargoRegistryError, cases::CasesError, metric
 pub enum TargetValidationError {
     #[error("{target_id}: build/command fields require command runner")]
     CommandFieldsRequireCommandRunner { target_id: String },
-    #[error("{target_id}: all membership is derived")]
-    DerivedAllSet { target_id: String },
+    #[error("{target_id}: {set} membership is derived")]
+    DerivedSet { target_id: String, set: String },
     #[error("{target_id}: args requires a Cargo workload")]
     ArgsRequireCargoWorkload { target_id: String },
     #[error("{kind} target '{target_id}' has invalid runner fields")]

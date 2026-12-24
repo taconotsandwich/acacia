@@ -142,7 +142,7 @@ fn an_absolute_limit_violation_cannot_become_the_reference() {
     let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![sample]);
     assert!(compare_all(home, "core", "source-inputs", "invalid", Some("Initial reference")).is_err());
-    let baseline = read_baseline(home, "core", "invalid").unwrap();
+    let baseline = read_baseline(&baseline_path(home, "core", "invalid")).unwrap();
     assert!(baseline.run.samples.is_empty());
     assert!(baseline.run.absent["cpu.fixed-work:instructions"].contains("limit breached"));
 }
@@ -346,7 +346,7 @@ fn paired_comparisons_require_the_same_environment_fingerprint() {
         Some("Reserved-host reference"),
     )
     .unwrap();
-    let stored = baseline_run(home, "core", "reviewed").unwrap();
+    let stored = read_baseline(&baseline_path(home, "core", "reviewed")).unwrap().run;
     assert_eq!(stored.artifact.fingerprint["toolchain"], "fixed");
     store_paired_run(home, vec![sample.clone()], vec![sample], "reviewed");
     let path = home.join("runs/core.json");
@@ -376,11 +376,7 @@ fn stored_baselines_require_a_nonempty_reason_when_loaded_or_compared() {
     let mut stored: Baseline = read(&path).unwrap();
     stored.reason = "  \n ".to_owned();
     write(&path, &stored).unwrap();
-    assert!(
-        baseline_run(home, "core", "reviewed")
-            .unwrap_err()
-            .contains("empty reason")
-    );
+    assert!(read_baseline(&path).unwrap_err().contains("empty reason"));
     assert!(
         compare_all(home, "core", "source-inputs", "reviewed", None)
             .unwrap_err()
@@ -563,3 +559,6 @@ mod partial;
 
 #[path = "storage/values.rs"]
 mod values;
+
+#[path = "storage/shared.rs"]
+mod shared;

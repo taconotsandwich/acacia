@@ -37,7 +37,8 @@ Package: none. Zone: dev.
 
 - `BenchmarkRegistry`: the parsed `benchmarks.toml` with Cargo metadata;
   `select` resolves a set or target id into a `BenchmarkSelection` of
-  targets, capabilities and fixtures.
+  targets, capabilities and fixtures. `DERIVED_SETS` are not in the file:
+  `all`, and `instructions`, the targets that count instructions.
 - `Runner`: the execution adapter of a target (Criterion, Callgrind
   instructions, counters, examples, .NET workloads or a command), which
   fixes the metric categories it accepts.
@@ -62,7 +63,10 @@ listed by address.
 `compare` reads the latest current-source run against a named baseline,
 ends each verdict with the reference and current medians and the change
 between them and, with `--set-baseline` and a reason, promotes its
-conclusive samples.
+conclusive samples. A selection without its own baseline of the name uses
+the newest one another selection recorded for its targets, narrowed to
+them, and names the file: a baseline of `instructions` judges a run of
+one target.
 
 ## Invariants and decisions
 
@@ -80,6 +84,9 @@ conclusive samples.
 5. Quiet qualifies relative limits only: available targets always run
    and absolute bounds always apply. Inconclusive commands exit 3.
 6. Retention follows published references, not age or run count.
+   The recorded environment leaves out how many programs a build or check
+   starts at once, which changes no built program and no count: a run
+   started by `just check` compares with a baseline recorded by hand.
 7. Instruction runners always build with the Callgrind shim of
    `acacia-benchmark-support`; without it every instruction measurement
    fails.
