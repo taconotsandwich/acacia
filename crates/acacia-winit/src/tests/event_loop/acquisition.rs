@@ -60,6 +60,7 @@ fn a_new_secondary_waits_for_content_without_holding_main_frames() {
             FrameWork {
                 update: false,
                 render: true,
+                timed: false,
             },
             &mut source.work,
         );

@@ -61,6 +61,7 @@ keys = ["project://assets/test.txt"]
         acacia_app::FrameWork {
             update: true,
             render: true,
+            timed: false,
         }
     );
 }

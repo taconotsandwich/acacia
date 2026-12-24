@@ -222,12 +222,12 @@ impl FrameDemand {
     /// Consume the work due for one host-loop iteration, except the windows
     /// asked for one by one ([`Self::take_window_renders`]).
     pub fn take_work(&self) -> FrameWork {
-        let timed_update = self.take_due_timed_update();
+        let timed = self.take_due_timed_update();
         let update_requested = self.state.update_requested.swap(false, Ordering::AcqRel);
         let render_requested = self.state.render_requested.swap(false, Ordering::AcqRel);
-        let update = self.update_mode() == FrameUpdateMode::Continuous || update_requested || timed_update;
+        let update = self.update_mode() == FrameUpdateMode::Continuous || update_requested || timed;
         let render = self.render_mode() == FrameRenderMode::Continuous || render_requested;
-        FrameWork { update, render }
+        FrameWork { update, render, timed }
     }
 
     fn timed_update_due(&self) -> bool {
@@ -293,6 +293,8 @@ impl Wake for UpdateRequestWaker {
 pub struct FrameWork {
     pub update: bool,
     pub render: bool,
+    /// Whether a timed update request fell due for it.
+    pub timed: bool,
 }
 
 #[cfg(test)]
