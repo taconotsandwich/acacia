@@ -2,6 +2,7 @@ mod clock;
 mod detach;
 mod lifecycle;
 mod native;
+mod owner_end;
 
 use crate::ffi_types::FfiBehaviorState;
 use crate::ffi_types::FfiBehaviorYield;
@@ -408,15 +409,18 @@ fn attach_script(world: &mut World) -> (Entity, FfiEntity, ScriptTypeId, u64) {
     let ffi_entity = FfiEntity::from(entity);
     let script_type_id = ScriptTypeId::from_raw_unchecked(41);
     let slot = ScriptSlot::new(GCHandle(73), ffi_entity.0, CallbackMask::ALL);
-    let mut store = ManagedScriptStore::new();
-    store
+    if world.get_resource::<ManagedScriptStore>().is_none() {
+        world.insert_resource(ManagedScriptStore::new());
+    }
+    world
+        .resource_mut::<ManagedScriptStore>()
         .insert(entity, script_type_id, ManagedScriptEntry::new(slot, Vec::new()), 0)
         .expect("insert live script attachment");
-    let attachment_identity = store
+    let attachment_identity = world
+        .resource::<ManagedScriptStore>()
         .get(entity, script_type_id)
         .expect("inserted script attachment")
         .attachment_identity();
-    world.insert_resource(store);
     (entity, ffi_entity, script_type_id, attachment_identity)
 }
 

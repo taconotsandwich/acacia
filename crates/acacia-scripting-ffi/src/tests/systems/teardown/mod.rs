@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use acacia_core::{Entity, Resource};
@@ -25,6 +25,7 @@ use {
 use super::*;
 use crate::systems::index::{ScriptDispatchIndex, ensure_dispatch_index};
 
+mod detach_hooks;
 mod reentry;
 
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x98ef_6c84_043d_8621;
@@ -37,7 +38,17 @@ enum Behavior {
     Fatal,
 }
 
+/// One thing a teardown did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    Disabled(Entity, ScriptTypeId),
+    Destroyed(Entity, ScriptTypeId),
+    Detached(Entity, ScriptTypeId, u64),
+    EntityDestroyed(Entity),
+}
+
 thread_local! {
+    static STEPS: RefCell<Vec<Step>> = const { RefCell::new(Vec::new()) };
     static BEHAVIOR: Cell<Behavior> = const { Cell::new(Behavior::Idle) };
     static DESTROY_RELEASES: Cell<u32> = const { Cell::new(0) };
     static ENTITY_DESTROYED_CALLS: Cell<u32> = const { Cell::new(0) };
@@ -84,18 +95,33 @@ unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> 
             let mut entity_destroyed = false;
             for control in controls {
                 match control.control {
-                    ScriptDispatchControl::Destroy => {
+                    kind @ (ScriptDispatchControl::Disable | ScriptDispatchControl::Destroy) => {
                         let entries = match view.records::<DispatchLifecycleEntry>(
                             control.entries_offset,
                             control.entry_count,
-                            "teardown test destroy entries",
+                            "teardown test lifecycle entries",
                         ) {
                             Ok(entries) => entries,
                             Err(_) => return u32::from(PacketStatus::InvalidPacket),
                         };
-                        destroy_entries.extend_from_slice(&entries);
+                        let destroys = kind == ScriptDispatchControl::Destroy;
+                        for entry in &entries {
+                            let entity = entity_from_bits(entry.entity_bits);
+                            let script_type = ScriptTypeId::from_raw_unchecked(entry.script_type_id);
+                            record(if destroys {
+                                Step::Destroyed(entity, script_type)
+                            } else {
+                                Step::Disabled(entity, script_type)
+                            });
+                        }
+                        if destroys {
+                            destroy_entries.extend_from_slice(&entries);
+                        }
                     }
-                    ScriptDispatchControl::EntityDestroyed => entity_destroyed = true,
+                    ScriptDispatchControl::EntityDestroyed => {
+                        record(Step::EntityDestroyed(entity_from_bits(control.context_entity_bits)));
+                        entity_destroyed = true;
+                    }
                     ScriptDispatchControl::PumpEvents => {
                         PUMP_CALLS.with(|count| count.set(count.get() + 1));
                     }
@@ -262,6 +288,15 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
 }
 
 fn setup_world() -> (World, Entity, ScriptTypeId) {
+    let mut world = scriptless_world();
+    let entity = world.spawn();
+    let script_type = ScriptTypeId::from_raw_unchecked(0x4153_5049_5245);
+    attach_script(&mut world, entity, script_type);
+    assert!(ensure_dispatch_index(&mut world));
+    (world, entity, script_type)
+}
+
+fn scriptless_world() -> World {
     let mut world = World::new();
     let mut dispatcher = ScriptDispatcher::new();
     dispatcher.dispatch_packet = Some(teardown_dispatch);
@@ -270,12 +305,13 @@ fn setup_world() -> (World, Entity, ScriptTypeId) {
     world.insert_resource(ManagedScriptStore::new());
     world.insert_resource(ScriptTypeMap::new());
     install_script_teardown_observer(&mut world);
+    world
+}
 
-    let entity = world.spawn();
-    let script_type = ScriptTypeId::from_raw_unchecked(0x4153_5049_5245);
+fn attach_script(world: &mut World, entity: Entity, script_type: ScriptTypeId) {
     world.resource_mut::<ScriptTypeMap>().register(
         script_type,
-        "DespawnTeardownTest".to_owned(),
+        format!("DespawnTeardownTest{:x}", script_type.value()),
         TEST_LAYOUT_FINGERPRINT,
         CallbackMask::ALL,
     );
@@ -286,9 +322,11 @@ fn setup_world() -> (World, Entity, ScriptTypeId) {
         .resource_mut::<ManagedScriptStore>()
         .insert(entity, script_type, ManagedScriptEntry::new(slot, Vec::new()), 0)
         .expect("test script must be unique");
-    acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
-    assert!(ensure_dispatch_index(&mut world));
-    (world, entity, script_type)
+    acacia_scripting_core::managed_component::attach(world, entity, script_type, true);
+}
+
+fn record(step: Step) {
+    STEPS.with_borrow_mut(|steps| steps.push(step));
 }
 
 fn reset_test_state(behavior: Behavior) {
@@ -296,6 +334,7 @@ fn reset_test_state(behavior: Behavior) {
     DESTROY_RELEASES.with(|value| value.set(0));
     ENTITY_DESTROYED_CALLS.with(|value| value.set(0));
     PUMP_CALLS.with(|value| value.set(0));
+    STEPS.take();
     let _ = script_commands::take_commands();
     let _ = crate::domain_commands::take_domain_commands();
     script_fatal::clear();

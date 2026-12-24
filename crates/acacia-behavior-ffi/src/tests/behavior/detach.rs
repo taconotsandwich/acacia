@@ -14,11 +14,7 @@ fn detach_removes_only_runtimes_owned_by_the_live_attachment() {
     crate::register();
     let mut world = World::new();
     let (entity, ffi_entity, script_type_id, attachment_identity) = attach_script(&mut world);
-    let mut dispatcher = ScriptDispatcher::new();
-    dispatcher.dispatch_packet = Some(accept_dispatch);
-    world.insert_resource(dispatcher);
-    world.insert_resource(ManagedDispatchState::default());
-    world.insert_resource(ScriptStorageEpoch::default());
+    install_dispatch(&mut world);
     let owner = BehaviorOwner::new(entity, script_type_id.value(), attachment_identity);
     let survivor_owner = BehaviorOwner::new(entity, script_type_id.value(), attachment_identity + 1);
     let vm = condition_vm();
@@ -42,6 +38,15 @@ fn detach_removes_only_runtimes_owned_by_the_live_attachment() {
     assert!(runtimes.get(removed).is_none());
     assert!(runtimes.get(survivor).is_some());
     assert!(!world.resource::<ManagedScriptStore>().contains(entity, script_type_id));
+}
+
+/// Gives `world` a managed host that accepts every dispatch.
+pub(super) fn install_dispatch(world: &mut World) {
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.dispatch_packet = Some(accept_dispatch);
+    world.insert_resource(dispatcher);
+    world.insert_resource(ManagedDispatchState::default());
+    world.insert_resource(ScriptStorageEpoch::default());
 }
 
 unsafe extern "C" fn accept_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {

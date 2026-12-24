@@ -9,7 +9,8 @@ Package: `acacia-behavior`. Zone: runtime.
 ## Responsibilities
 
 - Creates, drives, reads and destroys one `BehaviorInstance` per managed
-  brain, and removes an attachment's brains when its script detaches.
+  brain, and removes an attachment's brains when its script is detached
+  or its entity despawned.
 - Binds a graph's native task nodes against the world's `NativeTaskSet`
   at create and swap, and passes every operation through
   `BehaviorInstance::drive`, so native leaves never reach C#. Holds no
@@ -42,13 +43,14 @@ Package: `acacia-behavior`. Zone: runtime.
    it to `out_result` and returns `StatusCode::Ok`.
 4. The tick phase comes from `BehaviorOwner::tick_phase`, so owners spread
    over the tick interval. Removing an owner's last instance removes the
-   `BehaviorRuntimeSet`, on destroy and on detach.
+   `BehaviorRuntimeSet`, on destroy and in the detach hook.
 5. `VmError::RuntimeInvariant` and a leaf kind that disagrees with the
    graph map to `StatusCode::InternalError`; other VM errors map to
    `StatusCode::InvalidArgument`, with the message in the last-error buffer.
 6. A graph whose native nodes cannot bind fails create and swap with
    `StatusCode::InvalidArgument`, naming every problem. A native task
-   still running ends as `Cancelled` on destroy and `OwnerLost` on detach.
+   still running ends as `Cancelled` on destroy, and as `OwnerLost` when
+   its script is detached or its entity despawned.
 
 ## Dependencies
 
@@ -59,7 +61,8 @@ Package: `acacia-behavior`. Zone: runtime.
 ## Testing
 
 - `src/tests/behavior/`: wire conversion, the `ACBS` layout, owner
-  cleanup, and the `clock`, `detach`, `lifecycle` and `native` modules.
+  cleanup, and the `clock`, `detach`, `lifecycle`, `native` and
+  `owner_end` modules.
 - `tests/script_lifecycle/`: CoreCLR-hosted `AgentBrain` lifecycle and
   parallel-region tests using `acacia-script-cs::test_harness` and
   `ScriptTestAssembly`. Each brain runs a compiled graph asset from

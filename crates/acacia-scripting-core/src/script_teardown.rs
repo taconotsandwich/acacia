@@ -19,8 +19,9 @@
 //! analogous despawn observer — this is the managed-script instance of that
 //! shared ECS mechanism.
 //!
-//! Teardown fires only the managed callbacks; the observer removes the entity's
-//! entries from `ManagedScriptStore` afterward. It is a safe no-op in
+//! Teardown fires only the managed callbacks; the observer runs the packages'
+//! detach hooks ([`run_entity_detach_hooks`]) and removes the entity's entries
+//! from `ManagedScriptStore` afterward. It is a safe no-op in
 //! pure-native worlds and when the entity has no managed script entries. A
 //! detached script leaves no live entry to find, so detach followed by despawn
 //! cannot dispatch teardown twice.
@@ -28,13 +29,17 @@
 #[cfg(feature = "managed")]
 mod detach_hooks;
 #[cfg(feature = "managed")]
+mod first_panic;
+#[cfg(feature = "managed")]
 mod lifecycle;
 #[cfg(feature = "managed")]
 mod references;
 mod retirement;
 
 #[cfg(feature = "managed")]
-pub use detach_hooks::{DetachHook, register_detach_hook, run_detach_hooks};
+pub use detach_hooks::{DetachHook, register_detach_hook, run_detach_hooks, run_entity_detach_hooks};
+#[cfg(feature = "managed")]
+pub use first_panic::{PanicPayload, preserve_first_panic};
 #[cfg(feature = "managed")]
 pub use lifecycle::{
     EntityScriptTeardown, collect_entity_script_teardown, fire_entity_script_teardown, fire_script_teardown,

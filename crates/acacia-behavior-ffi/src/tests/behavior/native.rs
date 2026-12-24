@@ -91,7 +91,7 @@ fn taken_log(world: &mut World, entity: Entity) -> Vec<String> {
 
 /// A behavior tree root `composite` over a configured `native` task and the
 /// managed task `Ready`, at leaf indices 0 and 1.
-fn graph(composite: BtNodeKind, native: &str) -> Vec<u8> {
+pub(super) fn graph(composite: BtNodeKind, native: &str) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
     bytes.extend_from_slice(&acacia_behavior::BEHAVIOR_GRAPH_VERSION.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
@@ -136,7 +136,7 @@ fn node(bytes: &mut Vec<u8>, kind: BtNodeKind, leaf: Option<&str>, config: Optio
     bytes.extend_from_slice(&children.to_le_bytes());
 }
 
-fn create(identity: (FfiEntity, ScriptTypeId, u64), graph: &[u8]) -> u64 {
+pub(super) fn create(identity: (FfiEntity, ScriptTypeId, u64), graph: &[u8]) -> u64 {
     create_behavior(identity.0, identity.1, identity.2, graph)
 }
 
@@ -156,11 +156,15 @@ fn create_status(identity: (FfiEntity, ScriptTypeId, u64), graph: &[u8]) -> Stat
     }
 }
 
-fn tick(identity: (FfiEntity, ScriptTypeId, u64), handle: u64, delta_time: f32) -> crate::ffi_types::FfiBehaviorYield {
+pub(super) fn tick(
+    identity: (FfiEntity, ScriptTypeId, u64),
+    handle: u64,
+    delta_time: f32,
+) -> crate::ffi_types::FfiBehaviorYield {
     call(|out| acacia_behavior_tick(identity.0, identity.1.value(), identity.2, handle, delta_time, out))
 }
 
-fn running(identity: (FfiEntity, ScriptTypeId, u64), handle: u64) -> crate::ffi_types::FfiBehaviorYield {
+pub(super) fn running(identity: (FfiEntity, ScriptTypeId, u64), handle: u64) -> crate::ffi_types::FfiBehaviorYield {
     let status = LayerStatus::Running as u8;
     call(|out| acacia_behavior_resume_task(identity.0, identity.1.value(), identity.2, handle, status, out))
 }
