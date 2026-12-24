@@ -10,8 +10,7 @@ Package: `acacia-networking`. Zone: runtime.
 
 - Owns the network driver, the connection lifecycle, channels, the frame
   codec, connection authentication and ACJT join tickets.
-- Mirrors the replicated fields of Rust and C# scripts from the server to
-  its clients (`ReplicationPlugin`).
+- `ReplicationPlugin` mirrors the replicated fields of Rust and C# scripts from server to clients.
 - Holds no C exports: `acacia-net-ffi` owns the `acacia_net_*` ABI that
   managed C# code uses and reaches this crate through its public items.
 - Leaves anti-cheat to games. Default validators catch obvious violations.
@@ -108,6 +107,7 @@ Package: `acacia-networking`. Zone: runtime.
     joins one the client has, copies a node of it, is below another one or lost its root.
 15. A node that only one role has now gets no network id (`server/roles.rs`). A client makes
     the client-only ones of an asset as local nodes, which go with the replica above them.
+16. A QUIC server lets a peer park `STREAM_RECEIVE_WINDOW` (256 KiB) unread on each of its streams.
 
 ## Dependencies
 

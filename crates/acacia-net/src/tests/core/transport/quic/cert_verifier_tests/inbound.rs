@@ -127,3 +127,69 @@ fn a_frame_body_that_stalls_closes_the_connection_however_long_the_frame() {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+/// Sends one frame as `send_frame` does, adding to `accepted` the bytes of
+/// its body the server's flow control has let the stream take so far.
+fn send_counted_frame(runtime: &Runtime, connection: &quinn::Connection, body: Vec<u8>, accepted: Arc<AtomicUsize>) {
+    let connection = connection.clone();
+    runtime.spawn(async move {
+        let mut send = connection.open_uni().await?;
+        let length = u32::try_from(body.len())?;
+        send.write_all(&length.to_be_bytes()).await?;
+        let mut written = 0;
+        while written < body.len() {
+            let taken = send.write(&body[written..]).await?;
+            written += taken;
+            accepted.fetch_add(taken, Ordering::Relaxed);
+        }
+        send.finish()?;
+        Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
+    });
+}
+
+#[test]
+fn a_peer_parks_no_more_than_a_stream_window_behind_each_frame_that_waits() {
+    const FRAME_BYTES: usize = 2 * 1024 * 1024;
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let server = local_server(&development.server_identity());
+    let address = server.local_addr().expect("server address");
+    let (runtime, _endpoint, connection) = authenticated_raw_connection(address, &development.client_trust());
+
+    // Twice the frames the peer's inbound budget takes, each on a stream of
+    // its own. The server is never polled, so the budget stays taken and the
+    // frames past it wait for their reservation, unread.
+    let taken = INBOUND_BYTE_BUDGET_PER_CONNECTION / FRAME_BYTES;
+    let accepted = Arc::new(AtomicUsize::new(0));
+    for _ in 0..2 * taken {
+        send_counted_frame(&runtime, &connection, vec![0; FRAME_BYTES], accepted.clone());
+    }
+    wait_for_reserved_bytes(
+        &server,
+        taken * FRAME_BYTES,
+        "the peer's frames fill its inbound budget",
+    );
+
+    // The peer goes on sending until the window of every waiting stream is
+    // full: wait until the server has let it send nothing for a while.
+    let deadline = Instant::now() + WAIT;
+    let mut sent = accepted.load(Ordering::Relaxed);
+    let mut quiet_since = Instant::now();
+    while quiet_since.elapsed() < Duration::from_secs(1) {
+        assert!(
+            Instant::now() < deadline,
+            "the peer never stopped sending: {sent} bytes"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+        let now = accepted.load(Ordering::Relaxed);
+        if now != sent {
+            sent = now;
+            quiet_since = Instant::now();
+        }
+    }
+    let read = taken * FRAME_BYTES;
+    let parked = taken * STREAM_RECEIVE_WINDOW as usize;
+    assert!(
+        (read..=read + parked).contains(&sent),
+        "the peer sent {sent} bytes: {read} are read, and {parked} may wait unread"
+    );
+}
