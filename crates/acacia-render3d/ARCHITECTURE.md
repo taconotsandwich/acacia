@@ -141,7 +141,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `tests/integration/`: LOD thresholds and hysteresis, `lod_screen_size`
   proptest, cull parity, zero-instance culling, indirect fallback,
   `shader_registry` (`shader-authoring`).
-- `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync.
+- `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync, an unchanged frame.
 - Steps: `breadth.acacia-render3d`, `.shader`, `gpu.render3d-{mesh-lightmap-uv,resources}`, `isolation.runtime-render3d-build`.
 
 ## Entry points

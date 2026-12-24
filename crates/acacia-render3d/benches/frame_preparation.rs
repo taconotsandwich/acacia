@@ -1,11 +1,16 @@
 use acacia_benchmark_support::criterion_case;
 use acacia_core::{AssetId, Entity, SkinInfluence, SkinInfluences};
-use acacia_ecs::{World, WorldTransform3D};
-use acacia_loader::Handle;
+use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
+use acacia_gpu::GpuTextureId;
+use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::primitives::cube_mesh;
+use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
+use acacia_render3d::systems::sync_referenced_mesh_assets;
 use acacia_render3d::{
-    InstanceTable, MaterialId, MeshFilter, MeshRenderer, MorphTargetDeltas, MorphTargetSet, MorphTargetSource,
-    MorphWeight, SkinnedMeshRenderer, install_instance_table, sync_instance_table,
+    Camera3D, InstanceTable, LodConfig, LodCrossfade, LodIndex, MaterialId, MeshFilter, MeshRenderer,
+    MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, ProjectionType, SkinnedMeshRenderer,
+    VisibilityBitset3D, frustum_cull_system, install_instance_table, lod_bridge_system, lod_select_system,
+    sync_instance_table,
 };
 use criterion::{Bencher, Criterion, criterion_main};
 use glam::{Mat4, Vec3};
@@ -62,6 +67,76 @@ fn mostly_static(bencher: &mut Bencher<'_, acacia_benchmark_support::Instruction
             *global = acacia_ecs::engine::world_transform_3d(pos, global.rotation(), global.scale());
         }
         sync_instance_table(&mut world);
+        black_box(world.resource::<InstanceTable>().pending_upload_count());
+    });
+}
+
+/// One frame in which nothing changes, through the systems that feed the
+/// table: `count` cubes with one coarser level, all in view of a camera far
+/// enough to select it.
+fn unchanged_frame(bencher: &mut Bencher<'_, acacia_benchmark_support::Instructions>, count: usize) {
+    let (mut world, entities) = static_scene(count);
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<LodIndex>("LodIndex");
+    world.register_component::<LodCrossfade>("LodCrossfade");
+    world.insert_resource(AssetServer::new());
+    world.insert_resource(VisibilityBitset3D::new());
+    world.insert_resource(LodConfig::default());
+    world.insert_resource(FrameTarget::imported(
+        FrameTargetKind::Swapchain,
+        GpuTextureId::PLACEHOLDER,
+        1920,
+        1080,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+    ));
+    let level = Handle::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&level);
+    acacia_loader::engine::handle_set_loaded(&level, cube_mesh());
+    for &entity in &entities {
+        world
+            .get_component_mut::<MeshFilter>(entity)
+            .unwrap()
+            .set_lod_meshes(vec![level.clone()]);
+    }
+    let span = count as f32;
+    let camera = world.spawn();
+    let mut lens = Camera3D::default();
+    lens.set_projection_type(ProjectionType::Perspective {
+        fov_y: std::f32::consts::FRAC_PI_2,
+        aspect: 1.0,
+        near: 0.1,
+        far: span * 4.0,
+    });
+    world.add_component(camera, lens);
+    world.add_component(
+        camera,
+        acacia_ecs::engine::world_transform_3d(Vec3::new(span * 0.5, 0.0, -span), glam::Quat::IDENTITY, Vec3::ONE),
+    );
+
+    let mut resolve = sync_referenced_mesh_assets.into_system();
+    let mut cull = frustum_cull_system.into_system();
+    let mut bridge = lod_bridge_system.into_system();
+    let mut select = lod_select_system.into_system();
+    resolve.initialize(&mut world);
+    cull.initialize(&mut world);
+    bridge.initialize(&mut world);
+    select.initialize(&mut world);
+    let mut frame = |world: &mut World| {
+        resolve.run(world);
+        cull.run(world);
+        bridge.run(world);
+        select.run(world);
+        select.flush_commands(world);
+        sync_instance_table(world);
+    };
+    frame(&mut world);
+    assert_eq!(
+        world.get_component::<LodIndex>(entities[0]).map(|lod| lod.0),
+        Some(1),
+        "the scene selects its coarser level"
+    );
+    bencher.iter(|| {
+        frame(&mut world);
         black_box(world.resource::<InstanceTable>().pending_upload_count());
     });
 }
@@ -156,6 +231,9 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     },);
     criterion_case!(group, "render3d.instances.mostly-static.200000", |bencher| {
         mostly_static(bencher, 200_000);
+    },);
+    criterion_case!(group, "render3d.instances.unchanged-frame.20000", |bencher| {
+        unchanged_frame(bencher, 20_000);
     },);
     group.finish();
 }
