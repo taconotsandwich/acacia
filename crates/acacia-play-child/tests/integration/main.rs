@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::RuntimeRole;
+use acacia_editor::test_play_project::{build_image, share_target, write_import_manifest};
 use acacia_editor_play::{PlayChild, PlayLaunchValue, PlayModeBackend, PlaySessionStart};
 use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins, play_plan::InstanceView};
 
@@ -91,25 +92,6 @@ fn write_script_crate(root: &Path, name: &str, source: &str) {
     std::fs::write(crate_root.join("src/lib.rs"), source).unwrap();
 }
 
-/// Record that the project at `root` has nothing to import.
-fn write_import_manifest(root: &Path) {
-    let mut write = acacia_asset::ProjectImportStore::begin_write(root).unwrap();
-    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
-    write.commit().unwrap();
-}
-
-/// Build the image of `role` in the caller's target folder, when it has one.
-/// These fixture builds run one after the other, so they can reuse the
-/// caller's compiled engine without a copy of the target tree each.
-fn share_target(project: &Path, role: RuntimeRole) {
-    if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
-        let target = PathBuf::from(target).canonicalize().unwrap();
-        let image = acacia_project::native_plugins::play_image::role_image_root(project, role);
-        std::fs::create_dir_all(&image).unwrap();
-        std::os::unix::fs::symlink(target, image.join("target")).unwrap();
-    }
-}
-
 fn project(root: &Path, first: u32, second: u32) -> PathBuf {
     std::fs::create_dir_all(root).unwrap();
     acacia_project::cargo_workspace::write_default(root, &["script_first", "script_second"]).unwrap();
@@ -133,11 +115,6 @@ second = { path = "script_second", importers = false }
     .unwrap();
     write_import_manifest(root);
     root.canonicalize().unwrap()
-}
-
-fn build(root: &Path, role: RuntimeRole) {
-    let manifest = ProjectManifest::load(root).unwrap();
-    build_runtime_plugins(root, &manifest, role, &|| false).unwrap();
 }
 
 fn has(backend: &PlayChild, name: &str) -> bool {
@@ -166,7 +143,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     for project in [&first, &second] {
         share_target(project, RuntimeRole::Client);
     }
-    build(&first, RuntimeRole::Client);
+    build_image(&first, RuntimeRole::Client);
     let image = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
     let metadata: serde_json::Value = serde_json::from_slice(&std::fs::read(&image.manifest).unwrap()).unwrap();
     assert_eq!(metadata["scripts"].as_array().unwrap().len(), 2);
@@ -221,7 +198,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
         headless::publishing_view(&script_source(1), "rebuilt.view"),
     )
     .unwrap();
-    build(&first, RuntimeRole::Client);
+    build_image(&first, RuntimeRole::Client);
     let reload = backend.reload_scripts(&first).unwrap();
     assert!(reload.message.contains("Restarted"), "{}", reload.message);
     headless::assert_plays_without_a_picture(&mut backend, headless_game, "rebuilt.view");
@@ -232,7 +209,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     assert!(!has(&backend, "First"), "rebuild must execute the new callback");
     backend.exit().unwrap();
 
-    build(&second, RuntimeRole::Client);
+    build_image(&second, RuntimeRole::Client);
     backend.enter(PlaySessionStart::new(&world, &second)).unwrap();
     backend.step(2).unwrap();
     assert!(has(&backend, "First"), "switching project must select its own code");
@@ -333,7 +310,7 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
         |_| {},
     )
     .unwrap();
-    build(&root, RuntimeRole::Client);
+    build_image(&root, RuntimeRole::Client);
     let world = acacia_node::parse_node_file(
         &world()
             .replace(
@@ -390,7 +367,7 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     // values the first one was.
     let source = std::fs::read_to_string(&first_source).unwrap();
     std::fs::write(&first_source, source.replace("a Rust line", "a rebuilt Rust line")).unwrap();
-    build(&root, RuntimeRole::Client);
+    build_image(&root, RuntimeRole::Client);
     let reload = backend.reload_scripts(&root).unwrap();
     assert!(reload.message.contains("Restarted"), "{}", reload.message);
     launch_values::assert_both_probes_read(&backend.step(1).unwrap(), "127.0.0.1:7777");

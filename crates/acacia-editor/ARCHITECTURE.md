@@ -44,7 +44,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `launcher` | `SessionLauncher`, `RecentProjectEntry`, and the session's pruning and clearing of the recent projects |
 | `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (`SettingsValueError`, including provider defaults resolved under authored files) and preferences |
 | `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, node asset reading (`NodeAssetReadError`), file change stamps, per-project panel and build target availability (`ManifestError`) |
-| `play`, `test_play_backend` | Re-exports `acacia-editor-play`; a play backend that runs no game (`test-support`) |
+| `play`, `test_play_backend`, `test_play_project` | Re-exports `acacia-editor-play`; with `test-support`, a play backend that runs no game, and on Unix a project whose games a session plays in real children |
 
 ## Key types
 
@@ -128,8 +128,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Features
 
-- `test-support`: panel snapshot counting, comparable responses and the
-  Play fixture package editors test against.
+- `test-support`: panel snapshot counting, comparable responses and the Play fixtures the package
+  editors and `acacia-play-child` test against.
 - `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`.
 - `import-worker-fixtures`: forwarded to `acacia-import`.
 

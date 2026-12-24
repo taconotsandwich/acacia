@@ -74,7 +74,12 @@ Package: `acacia-networking`. Zone: tooling.
   with the package.
 - `tests/integration/linkage.rs` checks the catalog entry and which hosts
   link the crate.
-- Step: `breadth.acacia-net-editor`, run with `host` on.
+- `tests/integration/live_play.rs` (Unix) plays "Server + clients" and
+  "Host + clients" in real children: C# games built for both roles connect
+  to each other with the published pin and replicate a value. Its project
+  helpers are `acacia-editor`'s `test_play_project`.
+- Steps: `breadth.acacia-net-editor`, run with `host` on, and
+  `editor.networking-live-play`.
 
 ## Entry points
 

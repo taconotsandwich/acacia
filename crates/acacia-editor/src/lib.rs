@@ -29,6 +29,9 @@ pub mod state;
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub mod test_play_backend;
+#[cfg(all(unix, feature = "test-support"))]
+#[doc(hidden)]
+pub mod test_play_project;
 pub mod viewport;
 
 pub use history::{EditorHistoryReplay, EditorTransactionId};
