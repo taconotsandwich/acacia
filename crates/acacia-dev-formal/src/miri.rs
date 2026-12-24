@@ -5,13 +5,20 @@
 //! Linker-generated distributed slices and real-thread rendezvous remain outside
 //! this interpreter selection, by suite filter or per-package skip; native
 //! integration and parallel tests cover them.
+//!
+//! Each run's output is passed on as cargo and Miri write it, so the step
+//! runner sees cargo build the suites and keeps that time out of the step's
+//! timeout, which then bounds the interpretation alone.
 
 use std::{
     path::Path,
     process::{Command, Output},
 };
 
-use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
+use acacia_dev_support::{
+    dev_tools::{INSTALL_HINT, PINS},
+    process::run_relayed_command,
+};
 
 /// Miri's flags.
 ///
@@ -88,12 +95,10 @@ const SCRIPT_HOST_SUITES: &[&str] = &[
 /// The header Miri opens every undefined-behaviour report with.
 const FINDING: &str = "error: Undefined Behavior";
 
-/// One package's finished interpretation: everything Miri printed, plus what
-/// it means.
+/// What one package's finished interpretation means.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Report {
     package: &'static str,
-    output: String,
     findings: usize,
     success: bool,
     tests: usize,
@@ -110,9 +115,6 @@ pub(super) fn miri(args: Vec<String>) -> Result<(), String> {
 
 fn report(run: Result<Vec<Report>, String>) -> Result<(), String> {
     let reports = run.map_err(|reason| format!("miri: not run ({reason}); {INSTALL_HINT}"))?;
-    for report in &reports {
-        print!("{}", report.output);
-    }
     let findings: usize = reports.iter().map(|report| report.findings).sum();
     if findings != 0 {
         return Err(format!("miri: {findings} undefined-behavior finding(s)"));
@@ -158,10 +160,11 @@ fn interpret(root: &Path) -> Result<Vec<Report>, String> {
     PACKAGES
         .iter()
         .map(|package| {
-            let run = command("cargo", root, &test_args(package))
-                .env(&runner, &cargo_miri)
-                .output()
-                .map_err(|error| format!("miri could not start: failed to start cargo: {error}"))?;
+            let run = run_relayed_command(
+                command("cargo", root, &test_args(package)).env(&runner, &cargo_miri),
+                None,
+            )
+            .map_err(|error| format!("miri could not run cargo: {error}"))?;
             Ok(read(package.name, &combined(&run), run.status.success()))
         })
         .collect()
@@ -184,7 +187,6 @@ fn read(package: &'static str, output: &str, success: bool) -> Report {
         success,
         tests,
         unsupported: output.contains("unsupported operation"),
-        output: output.to_owned(),
     }
 }
 
