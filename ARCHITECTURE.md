@@ -228,7 +228,7 @@ that Rust components, C# scripts, node files, the editor and bindgen share;
 | `Acacia.SourceGenerator` | Roslyn generator emitting script registration, factories, serializers and field metadata |
 | `Acacia.Weaver` | IL weaver that makes the native ECS blob a compiled assembly's field store |
 | `Acacia.PackageContract` | Checks C# references across package selections (`just packages managed`) |
-| `Acacia.Testing` | Test framework for project tests (`[AcaciaTest]`), and `ScriptHarness`, a world that steps C# scripts under `dotnet test` |
+| `Acacia.Testing` | Test framework for project tests (`[AcaciaTest]`), and `ScriptHarness`, a world that registers the loaded game's scripts and steps them under `dotnet test` |
 
 `acacia-script-cs` hosts C#: CoreCLR through hostfxr, with hot reload, or
 NativeAOT. Android and iOS always use NativeAOT, desktop dev builds

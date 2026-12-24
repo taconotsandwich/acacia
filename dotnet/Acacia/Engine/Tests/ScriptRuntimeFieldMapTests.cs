@@ -10,12 +10,14 @@ namespace Acacia.Engine.Tests;
 public sealed class ScriptRuntimeFieldMapTests
 {
     [Theory]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(false, false, true)]
-    public void BrowserAndNativeRuntimeHostsAlwaysStartNativeRegistration(
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, false, false, true)]
+    public void BrowserNativeRuntimeAndScriptHarnessHostsAlwaysStartNativeRegistration(
         bool browserBuild,
         bool browserRuntime,
+        bool scriptHarnessInstalled,
         bool mainProgramHasNativeRegistrationFfi
     )
     {
@@ -23,6 +25,7 @@ public sealed class ScriptRuntimeFieldMapTests
             ScriptRuntime.HasNativeRegistrationHostForPlatform(
                 browserBuild,
                 browserRuntime,
+                scriptHarnessInstalled,
                 mainProgramHasNativeRegistrationFfi
             )
         );
@@ -31,7 +34,7 @@ public sealed class ScriptRuntimeFieldMapTests
     [Fact]
     public void ManagedOnlyDesktopHostDoesNotStartNativeRegistration()
     {
-        Assert.False(ScriptRuntime.HasNativeRegistrationHostForPlatform(false, false, false));
+        Assert.False(ScriptRuntime.HasNativeRegistrationHostForPlatform(false, false, false, false));
     }
 
     [Fact]

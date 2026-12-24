@@ -46,13 +46,29 @@ public static partial class ScriptRuntime
     public static bool HasNativeRegistrationHost =>
         BrowserRegistrationBuild
         || OperatingSystem.IsBrowser()
+        || ScriptHarnessInstalled
         || NativeLibraryResolver.MainProgramHasNativeRegistrationFfi;
 
     internal static bool HasNativeRegistrationHostForPlatform(
         bool browserBuild,
         bool browserRuntime,
+        bool scriptHarnessInstalled,
         bool mainProgramHasNativeRegistrationFfi
-    ) => browserBuild || browserRuntime || mainProgramHasNativeRegistrationFfi;
+    ) => browserBuild || browserRuntime || scriptHarnessInstalled || mainProgramHasNativeRegistrationFfi;
+
+    [ThreadStatic]
+    private static bool _scriptHarnessInstalled;
+
+    /// <summary>
+    /// Whether this thread holds a script harness world. The engine library that made
+    /// the world takes the registrations made on this thread, so the thread has a native
+    /// registration host whatever process the test runs in.
+    /// </summary>
+    internal static bool ScriptHarnessInstalled
+    {
+        get => _scriptHarnessInstalled;
+        set => _scriptHarnessInstalled = value;
+    }
 
     private const string FieldMapPathEnvironmentVariable = "ACACIA_MANAGED_FIELD_MAP_PATH";
     private static bool _fieldMapLoaded;

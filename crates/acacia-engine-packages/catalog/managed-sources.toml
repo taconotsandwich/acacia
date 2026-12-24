@@ -383,6 +383,7 @@ files = [
   "ScriptMethodMatch.cs",
   "ScriptMethodTable.cs",
   "ScriptLifecycleAccessMode.cs",
+  "RuntimeBootstrap.cs",
   "ScriptRuntime.cs",
   "ScriptThread.cs",
   "ScriptContinuationScope.cs",

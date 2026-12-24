@@ -22,6 +22,12 @@ namespace Acacia.Testing;
 /// callbacks threw inside.
 /// </para>
 /// <para>
+/// The constructor registers the game's scripts with the world through the registration
+/// the source generator wrote into the game, so a test attaches them with no registration
+/// of its own. That registration reads the field map the build stages beside the game
+/// assembly.
+/// </para>
+/// <para>
 /// The harness binds its world to the thread that made it: use it from that thread, and
 /// dispose it before making another there.
 /// </para>
@@ -37,14 +43,30 @@ public sealed class ScriptHarness : IDisposable
     private readonly List<Exception> _faults = new();
     private ulong _handle;
 
-    /// <summary>A world wired as a player wires its own, holding no node yet.</summary>
+    /// <summary>
+    /// A world wired as a player wires its own, holding no node yet, with the scripts and
+    /// data types of the game this process loaded registered as the engine registers them
+    /// when it loads the game.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The game's registration failed.</exception>
     public unsafe ScriptHarness()
     {
         delegate* unmanaged<nint, uint, uint> dispatch = &ScriptBridge.DispatchPacket;
         _handle = NativeMethods.acacia_script_harness_install((nint)dispatch);
         if (_handle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("The script harness world did not install."));
+        ScriptRuntime.ScriptHarnessInstalled = true;
         ScriptBridge.CallbackFaultContained += OnCallbackFault;
+        try
+        {
+            foreach (var game in RuntimeBootstrap.LoadedGames())
+                RuntimeBootstrap.Run(game);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>A new node with no transform.</summary>
@@ -163,6 +185,7 @@ public sealed class ScriptHarness : IDisposable
                 NativeErrors.Describe("The script harness world did not uninstall", status)
             );
         _handle = 0;
+        ScriptRuntime.ScriptHarnessInstalled = false;
         ScriptBridge.CallbackFaultContained -= OnCallbackFault;
         AttachedScript[] remaining;
         ulong[] handles;

@@ -298,6 +298,30 @@ public sealed class ScriptHarnessTests
         Assert.True(next.Spawn().IsAlive);
     }
 
+    [Fact]
+    public void The_Registration_A_Game_Generates_Reaches_The_Harness_World_Until_It_Is_Disposed()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        string name = typeof(ScriptHarnessLifecycleScript).FullName!;
+        ulong typeId = XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(name));
+        using (new ScriptHarness())
+        {
+            Assert.True(ScriptRuntime.HasNativeRegistrationHost);
+            try
+            {
+                ScriptRuntime.BeginScriptRegistration();
+                ScriptRuntime.RegisterScript(typeId, LayoutFingerprint, name, EveryLifecycleCallback);
+            }
+            finally
+            {
+                ZoneDeclarations.Abort();
+                ScriptRuntime.ResetFieldMapLoadState();
+            }
+        }
+        Assert.False(ScriptRuntime.ScriptHarnessInstalled);
+    }
+
     private static void RegisterLifecycleScript(ushort declaredBits) =>
         Register<ScriptHarnessLifecycleScript>(EveryLifecycleCallback, declaredBits);
 

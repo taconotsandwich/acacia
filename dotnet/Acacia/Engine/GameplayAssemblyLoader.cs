@@ -86,7 +86,7 @@ internal static partial class GameplayAssemblyLoader
             ScriptRuntime.ResetFieldMapLoadState();
             ScriptSerializer.ClearGeneratedBindings();
             _loadedAssembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
-            RunRuntimeBootstrap(_loadedAssembly);
+            RuntimeBootstrap.Run(_loadedAssembly);
             DataBridge.RehydrateGameplayAssets();
         }
         catch (Exception loadFailure)
@@ -149,33 +149,6 @@ internal static partial class GameplayAssemblyLoader
             return;
 
         ScriptRuntime.AddFieldMapCandidatePath(Path.Combine(assemblyDirectory, "field_map.bin"));
-    }
-
-    private static void RunRuntimeBootstrap(Assembly assembly)
-    {
-        var bootstrap = assembly.GetType("Acacia.Engine.GeneratedRuntimeBootstrap", throwOnError: true)!;
-        var initialize = bootstrap.GetMethod(
-            "InitializeForAcaciaHostManaged",
-            BindingFlags.Static | BindingFlags.NonPublic
-        );
-
-        if (initialize == null)
-            throw new InvalidOperationException(
-                "GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged was not found."
-            );
-
-        // A message left by an earlier bootstrap belongs to that failure.
-        ManagedBootstrapError.Take();
-        var result = initialize.Invoke(null, null);
-        if (result is not int rc || rc != 0)
-        {
-            var detail = ManagedBootstrapError.Take();
-            var suffix = string.IsNullOrWhiteSpace(detail) ? "" : System.Environment.NewLine + detail;
-            throw new InvalidOperationException(
-                $"GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged failed with code {result ?? "<null>"}."
-                    + suffix
-            );
-        }
     }
 
     private sealed class GameplayAssemblyLoadContext : AssemblyLoadContext
