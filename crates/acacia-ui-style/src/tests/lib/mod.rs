@@ -7,6 +7,7 @@ include!("selector_states.rs");
 include!("presentation_states.rs");
 include!("custom_properties.rs");
 include!("font_relative.rs");
+include!("text_scale.rs");
 include!("viewport.rs");
 include!("overflow.rs");
 include!("media.rs");

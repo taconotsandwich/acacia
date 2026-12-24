@@ -294,6 +294,7 @@ pub(crate) fn media_for_canvas(
         color_scheme: frame_context
             .window_color_scheme(state.target_window)
             .unwrap_or(preferences.color_scheme),
+        text_scale: 1.0,
     }
 }
 

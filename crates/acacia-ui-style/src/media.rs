@@ -20,7 +20,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-use crate::units::{SafeArea, Side, Viewport};
+use crate::units::{INITIAL_FONT_SIZE, SafeArea, Side, Viewport};
 
 pub mod container;
 pub(crate) mod parse;
@@ -146,13 +146,17 @@ pub struct MediaEnvironment {
     pub reduced_motion: bool,
     /// The reader's preferred color scheme.
     pub color_scheme: ColorScheme,
+    /// How many times the initial font size the reader asked text to be, as
+    /// a browser's default font size: the root element starts from it, so
+    /// `rem`, `em` and percentages follow it and `px` does not.
+    pub text_scale: f32,
 }
 
 impl Default for MediaEnvironment {
     /// An ordinary desktop surface that has no window yet: a mouse that
     /// hovers, pixels that are worth one apiece, no request for less motion,
-    /// a light color scheme, nothing drawn over the document, and nothing to
-    /// lay it out in.
+    /// a light color scheme, text at its initial size, nothing drawn over
+    /// the document, and nothing to lay it out in.
     fn default() -> Self {
         Self {
             viewport: Viewport::ZERO,
@@ -163,11 +167,23 @@ impl Default for MediaEnvironment {
             hover: HoverKind::default(),
             reduced_motion: false,
             color_scheme: ColorScheme::default(),
+            text_scale: 1.0,
         }
     }
 }
 
 impl MediaEnvironment {
+    /// The font size the root element starts from and `font-size: initial`
+    /// stands for: the initial size times the text scale, or the initial
+    /// size itself while the scale is no positive number.
+    pub(crate) fn initial_font_size(self) -> f32 {
+        if self.text_scale.is_finite() && self.text_scale > 0.0 {
+            INITIAL_FONT_SIZE * self.text_scale
+        } else {
+            INITIAL_FONT_SIZE
+        }
+    }
+
     /// The facts that differ between this surface and `other`.
     ///
     /// This is what says which conditions have anything new to answer: a
@@ -192,6 +208,8 @@ impl MediaEnvironment {
             self.keyboard_inset_bottom != other.keyboard_inset_bottom,
         );
         facts.set(MediaFacts::COLOR_SCHEME, self.color_scheme != other.color_scheme);
+        // The text scale is no fact: an `em` in a condition is the initial
+        // font size, whatever the reader asked text to be.
         facts
     }
 }

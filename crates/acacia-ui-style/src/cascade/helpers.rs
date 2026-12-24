@@ -9,9 +9,10 @@ use acacia_text::{FontMetrics, FontUnitMetrics};
 use super::MatchedDeclaration;
 use crate::computed::ComputedStyle;
 use crate::custom::{self, CustomProperties};
-use crate::property::{Display, Float, Position};
+use crate::media::MediaEnvironment;
+use crate::property::{Display, Float, LineHeight, Position};
 use crate::selector::DomAccess;
-use crate::specified::{CssWideKeyword, Declaration, SpecifiedValue};
+use crate::specified::{CssWideKeyword, Declaration, SpecifiedValue, parse_css_wide_keyword};
 
 fn parse_html_dimension(raw: &str, nonzero: bool) -> Option<String> {
     let trimmed = raw.trim_start_matches(['\t', '\n', '\x0c', '\r', ' ']);
@@ -140,4 +141,32 @@ pub(super) fn custom_environment<'a>(
         .map(|(name, _)| (*name).to_owned())
         .collect();
     (environment, reads, declares)
+}
+
+/// What the root element starts from before its own declarations: the
+/// initial style, with its font at the initial size the reader's text scale
+/// makes, which `rem` and `rlh` in the root's own `font-size` and
+/// `line-height` stand for too, as a browser's default font size does.
+pub(super) fn root_start(media: MediaEnvironment) -> ComputedStyle {
+    let font_size = media.initial_font_size();
+    ComputedStyle {
+        font_size,
+        root_font_size: font_size,
+        root_line_height: LineHeight::Normal.resolve(font_size, FontUnitMetrics::default()),
+        ..ComputedStyle::default()
+    }
+}
+
+/// Whether the winning `font-size` declaration `value` leaves its element at
+/// the initial size, which follows the text scale: `initial` does anywhere,
+/// and so does a keyword that inherits on the root, which has nothing to
+/// inherit. A sheet reads `initial` where it is written, so the keyword is
+/// found in the text as written; `revert` never wins, since the cascade
+/// rolls back past it.
+pub(super) fn takes_initial_font_size(value: &SpecifiedValue, environment: &CustomProperties, root: bool) -> bool {
+    match parse_css_wide_keyword(value.css()).or_else(|| value.substituted_wide_keyword(environment)) {
+        Some(CssWideKeyword::Initial) => true,
+        Some(CssWideKeyword::Inherit | CssWideKeyword::Unset) => root,
+        Some(CssWideKeyword::Revert) | None => false,
+    }
 }
