@@ -123,6 +123,76 @@ fn an_icon_reveals_only_the_pointer_a_hidden_shape_hid() {
     assert!(state.cursor_visible, "the shape that hid it is gone");
 }
 
+fn set_visible(visible: bool) -> WindowCommand {
+    WindowCommand::SetCursorVisible {
+        id: PRIMARY_WINDOW_ID,
+        visible,
+    }
+}
+
+/// A window never holds the `Hidden` shape with a visible pointer: showing
+/// the pointer leaves the default shape, and a pointer with any other shape
+/// keeps it through being hidden and shown.
+#[test]
+fn showing_the_pointer_takes_the_window_out_of_the_hidden_shape() {
+    let mut state = WindowState::default();
+    state.record_pointer_command(&set_icon(CursorIcon::Hidden));
+    state.record_pointer_command(&set_visible(false));
+    assert_eq!(
+        state.cursor_icon,
+        CursorIcon::Hidden,
+        "hiding a hidden pointer changes nothing"
+    );
+
+    state.record_pointer_command(&set_visible(true));
+    assert!(state.cursor_visible);
+    assert_eq!(state.cursor_icon, CursorIcon::Default);
+
+    state.record_pointer_command(&set_icon(CursorIcon::Text));
+    state.record_pointer_command(&set_visible(false));
+    state.record_pointer_command(&set_visible(true));
+    assert_eq!(state.cursor_icon, CursorIcon::Text);
+}
+
+/// A request for the `Hidden` shape that still stands hides the pointer
+/// again after something else showed it: the window reports the default
+/// shape, so the same request counts as a change.
+#[test]
+fn a_standing_hidden_request_hides_a_pointer_that_was_shown() {
+    let hidden = acacia_input_core::cursor::CursorRequest::Icon(CursorIcon::Hidden);
+    let mut world = World::new();
+    world.insert_resource(WindowCommands::default());
+    world.insert_resource(WindowState::default());
+    let mut cursor = CursorState::new();
+    cursor.set_window_appearance(PRIMARY_WINDOW_ID.0, Some(&hidden), false);
+    world.insert_resource(cursor);
+
+    sync_input_cursor_commands(&mut world);
+    let asked = std::mem::take(&mut world.resource_mut::<WindowCommands>().queue);
+    assert_eq!(asked, vec![set_icon(CursorIcon::Hidden)]);
+    world.resource_mut::<WindowState>().record_pointer_command(&asked[0]);
+    report_input_cursor(&mut world);
+    assert!(!world.resource::<CursorState>().visible);
+
+    world
+        .resource_mut::<WindowState>()
+        .record_pointer_command(&set_visible(true));
+    report_input_cursor(&mut world);
+    assert!(world.resource::<CursorState>().visible);
+
+    assert!(
+        world
+            .resource_mut::<CursorState>()
+            .set_window_appearance(PRIMARY_WINDOW_ID.0, Some(&hidden), false),
+        "the window no longer holds the shape the request asks for"
+    );
+    sync_input_cursor_commands(&mut world);
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        vec![set_icon(CursorIcon::Hidden)]
+    );
+}
+
 /// A window with no state to compare against gets the shape the input API
 /// resolved for it once, when the API changed it.
 #[test]

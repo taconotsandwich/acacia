@@ -95,7 +95,12 @@ impl AcaciaApp {
         };
         let result = crate::pointer::apply(crate::pointer::capabilities(), operation, || {
             match command {
-                WindowCommand::SetCursorVisible { visible, .. } => window.set_cursor_visible(*visible),
+                WindowCommand::SetCursorVisible { visible, .. } => {
+                    window.set_cursor_visible(*visible);
+                    if *visible && reveal {
+                        window.set_cursor(winit_cursor_icon(AcaciaCursorIcon::Default));
+                    }
+                }
                 WindowCommand::SetCursorIcon { icon, .. } => {
                     if *icon == AcaciaCursorIcon::Hidden {
                         window.set_cursor_visible(false);

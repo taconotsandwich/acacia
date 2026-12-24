@@ -18,10 +18,20 @@ impl crate::WindowDescriptor {
 impl crate::WindowState {
     /// Record a pointer command the window applied. A command that is not
     /// about the pointer changes nothing.
+    ///
+    /// A window never holds the `Hidden` shape with a visible pointer:
+    /// showing the pointer leaves it with the default shape. A request for
+    /// `Hidden` that still stands then differs from what the window holds,
+    /// so the input API asks for it again.
     pub fn record_pointer_command(&mut self, command: &crate::WindowCommand) {
         use crate::WindowCommand;
         match command {
-            WindowCommand::SetCursorVisible { visible, .. } => self.cursor_visible = *visible,
+            WindowCommand::SetCursorVisible { visible, .. } => {
+                self.cursor_visible = *visible;
+                if *visible && self.cursor_icon == CursorIcon::Hidden {
+                    self.cursor_icon = CursorIcon::Default;
+                }
+            }
             WindowCommand::SetCursorGrab { mode, .. } => self.cursor_grab = *mode,
             WindowCommand::SetCursorIcon { icon, .. } => {
                 if *icon == CursorIcon::Hidden {
