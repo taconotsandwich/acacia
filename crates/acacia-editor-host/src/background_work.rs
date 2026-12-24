@@ -25,7 +25,7 @@ use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUEST
 use crate::thumbnails::ThumbnailCache;
 use crate::world_view::WorldView;
 
-const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
+const FILE_REREAD_INTERVAL: Duration = Duration::from_millis(400);
 
 struct BackgroundWorkState {
     logs: LogService,
@@ -35,7 +35,9 @@ struct BackgroundWorkState {
     import_watcher: Option<ImportWatcher>,
     script_refresh: ScriptRefresh,
     imported_asset_actions: ImportedAssetActionTracker,
-    last_import_action_scan: Instant,
+    /// The revision of the asset list `imported_asset_actions` last compared.
+    tracked_assets_revision: u64,
+    last_file_reread: Instant,
     model_thumbnails: ModelThumbnails,
     project_windows: Rc<ProjectWindowCoordinator>,
 }
@@ -71,7 +73,8 @@ impl BackgroundWorkCoordinator {
                 import_watcher: build_import_watcher(session),
                 script_refresh: ScriptRefresh::new(session),
                 imported_asset_actions: ImportedAssetActionTracker::new(session.assets()),
-                last_import_action_scan: Instant::now(),
+                tracked_assets_revision: session.assets_revision(),
+                last_file_reread: Instant::now(),
                 model_thumbnails: ModelThumbnails::new(thumbnail_renderer),
                 project_windows,
             })),
@@ -472,17 +475,23 @@ impl BackgroundWorkCoordinator {
                 .get_or_insert(crate::builds::EditorExtensionReload { assembly: None });
         }
         let mut asset_changes = imports.changes;
-        let scan_due = now.saturating_duration_since(state.last_import_action_scan) >= IMPORT_ACTION_SCAN_INTERVAL;
-        if !asset_changes.is_empty() || scan_due {
+        // The list is compared with the one last seen only when its revision
+        // moved, so a tick that changed no asset pays nothing for it.
+        let assets_revision = session.assets_revision();
+        if assets_revision != state.tracked_assets_revision {
             asset_changes.extend(state.imported_asset_actions.update(session.assets()));
-            state.last_import_action_scan = now;
+            state.tracked_assets_revision = assets_revision;
+        }
+        let scan_due = now.saturating_duration_since(state.last_file_reread) >= FILE_REREAD_INTERVAL;
+        if scan_due {
+            state.last_file_reread = now;
         }
         if scan_due && let Some(lighting) = state.lighting.as_mut() {
             extend_hints(&mut update.refresh_hints, &lighting.scan_profile(session, render));
         }
         // Another window rewriting the recents reports itself nowhere, so
-        // their file is checked as often as the assets: a metadata read, and
-        // a read of the file only once that moved.
+        // their file is checked every `FILE_REREAD_INTERVAL`: a metadata
+        // read, and a read of the file only once that moved.
         if scan_due && session.reread_recent_projects() {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }

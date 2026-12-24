@@ -68,10 +68,22 @@ fn backend_label(name: &str) -> &str {
 
 pub fn install(app: &mut acacia_app::App, startup: EditorStartup) {
     app.add_resource(startup);
-    app.add_exclusive_system(Phase::PostRender, report_ready);
+    app.add_exclusive_system(Phase::PostRender, ready_reporter());
 }
 
-fn report_ready(world: &mut World) {
+/// The system that reports Ready once the shell shows its status line. It
+/// looks at the documents after every frame until then, and never after.
+fn ready_reporter() -> impl FnMut(&mut World) + Send + 'static {
+    let mut reported = false;
+    move |world| {
+        if !reported {
+            reported = report_ready(world);
+        }
+    }
+}
+
+/// Report Ready if the shell shows its status line, and say whether it does.
+fn report_ready(world: &mut World) -> bool {
     let mounted = world.resource::<UIDocumentStore>().iter().any(|(entity, document)| {
         world.get_component::<UICanvas>(*entity).is_some_and(|canvas| {
             canvas.target_window() == PRIMARY_WINDOW_ID
@@ -83,6 +95,7 @@ fn report_ready(world: &mut World) {
     if mounted {
         world.resource::<EditorStartup>().report(StartupEvent::Ready);
     }
+    mounted
 }
 
 #[cfg(test)]

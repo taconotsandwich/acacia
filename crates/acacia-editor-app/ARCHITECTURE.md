@@ -21,7 +21,8 @@ Package: `acacia-editor`. Zone: tooling.
   of the project names it for `acacia run`, `list` and `stream`.
 - Reports its start to the launcher that started it (`EditorStartup`):
   each step from boot to the window, then Ready once the shell document
-  shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names.
+  shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names. It looks
+  at the documents after each frame only until it has reported Ready.
 - Provides the native side of the shell: floating panel windows,
   dialogs through `rfd`, dark window chrome, title and minimum size, surface
   frames from the World Views, asset thumbnails as UI images, and the

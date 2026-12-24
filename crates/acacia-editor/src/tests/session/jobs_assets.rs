@@ -144,6 +144,22 @@ fn session_reimports_stale_assets() {
 }
 
 #[test]
+fn the_asset_list_revision_moves_when_the_list_does() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let before = session.assets_revision();
+    let listed = session.assets().len();
+    assert_eq!(session.assets_revision(), before, "reading the list leaves it as it is");
+
+    std::fs::write(project_dir.join("assets/added.txt"), "v1").unwrap();
+    assert!(session.import_asset("assets/added.txt").is_success());
+
+    assert_eq!(session.assets().len(), listed + 1);
+    assert_ne!(session.assets_revision(), before);
+}
+
+#[test]
 fn stale_asset_sources_name_the_sources_changed_since_their_import() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
