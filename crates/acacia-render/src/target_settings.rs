@@ -99,16 +99,77 @@ pub(crate) fn device_max_dimension(world: &World) -> u32 {
 }
 
 /// What [`fit_render_target_to_device`] last did: the settings it left in
-/// the world, and the asked settings and render scale it last logged as
-/// lowered, so each is logged once.
+/// the world, the sample count lowering it last logged, and, while a render
+/// scale stays lowered, the device limit it was logged as lowered at, so a
+/// game that moves its render scale every frame is not told every frame.
 #[derive(Default)]
 struct DeviceRenderTarget {
     fitted: Option<RenderTargetSettings>,
-    lowered: Option<RenderTargetSettings>,
-    lowered_scale: Option<u32>,
+    lowered_count: Option<SampleCountLowering>,
+    scale_lowered_at: Option<u32>,
 }
 
 impl Resource for DeviceRenderTarget {}
+
+/// What decides a lowered sample count: the count asked, the count drawn
+/// and the formats drawn with it, and not the render scale beside them.
+#[derive(Clone, Copy, PartialEq)]
+struct SampleCountLowering {
+    asked: u32,
+    drawn: u32,
+    formats: [TextureFormat; 3],
+}
+
+impl DeviceRenderTarget {
+    /// `settings` with the sample count a device with `capabilities` draws.
+    /// Logs a lowered count once for each count asked, count drawn and
+    /// formats. Logs a render scale that takes the `output` past
+    /// `max_dimension`, the widest texture the device draws, when it starts
+    /// to be lowered, and again only once it fitted in between or the limit
+    /// changed.
+    fn fit(
+        &mut self,
+        settings: RenderTargetSettings,
+        capabilities: &GraphicsCapabilities,
+        max_dimension: u32,
+        output: Option<(u32, u32)>,
+    ) -> RenderTargetSettings {
+        let fitted = if self.fitted == Some(settings) {
+            settings
+        } else {
+            settings.supported_by(capabilities)
+        };
+        self.fitted = Some(fitted);
+        let lowering = SampleCountLowering {
+            asked: settings.sample_count,
+            drawn: fitted.sample_count,
+            formats: [settings.hdr_format, settings.ldr_format, settings.depth_format],
+        };
+        if lowering.drawn < lowering.asked && self.lowered_count != Some(lowering) {
+            tracing::warn!(
+                "the device draws the render target formats with at most {} samples, so the frame draws with {} of \
+                 the {} asked",
+                lowering.drawn,
+                lowering.drawn,
+                lowering.asked
+            );
+            self.lowered_count = Some(lowering);
+        }
+        if let Some((width, height)) = output {
+            let (drawn_width, drawn_height) = fitted.scaled_extent(width, height, max_dimension);
+            let lowered = (drawn_width, drawn_height) != fitted.scaled_extent(width, height, u32::MAX);
+            if lowered && self.scale_lowered_at != Some(max_dimension) {
+                tracing::warn!(
+                    "the device draws textures {max_dimension} texels wide at most, so render scale {} draws the \
+                     {width}x{height} output at {drawn_width}x{drawn_height}",
+                    fitted.render_scale
+                );
+            }
+            self.scale_lowered_at = lowered.then_some(max_dimension);
+        }
+        fitted
+    }
+}
 
 /// Lower the world's render target settings to what its device draws once
 /// they change: a sample count the device lacks for one of their formats
@@ -117,9 +178,10 @@ impl Resource for DeviceRenderTarget {}
 /// count. Whoever set the settings, `Graphics` or the render pipeline
 /// settings, keeps the count it asked for. It runs after each engine writer
 /// of the settings, every `EarlyUpdate` for a device that came later, and
-/// before pipeline warm-up. Logs once a lowered count, and once a render
-/// scale that the frame target's size takes past the widest texture the
-/// device draws, which [`RenderTargetSettings::scaled_extent`] lowers.
+/// before pipeline warm-up. Logs a lowered count, and a render scale that
+/// the frame target's size takes past the widest texture the device draws,
+/// which [`RenderTargetSettings::scaled_extent`] lowers, once each while
+/// what lowers it stays.
 pub(crate) fn fit_render_target_to_device(world: &mut World) {
     let Some(settings) = world.get_resource::<RenderTargetSettings>().map(|settings| *settings) else {
         return;
@@ -127,50 +189,24 @@ pub(crate) fn fit_render_target_to_device(world: &mut World) {
     if settings.validate().is_err() {
         return;
     }
-    let mut state = world.remove_resource::<DeviceRenderTarget>().unwrap_or_default();
-    let device = world.get_resource::<GpuDevice>().map(|gpu| {
-        let fitted = if state.fitted == Some(settings) {
-            settings
-        } else {
-            settings.supported_by(gpu.capabilities())
-        };
-        (fitted, gpu.limits().max_texture_dimension_2d)
-    });
-    let Some((fitted, max_dimension)) = device else {
-        world.insert_resource(state);
-        return;
-    };
-    if fitted.sample_count < settings.sample_count && state.lowered != Some(settings) {
-        tracing::warn!(
-            "the device draws the render target formats with at most {} samples, so the frame draws with {} of \
-             the {} asked",
-            fitted.sample_count,
-            fitted.sample_count,
-            settings.sample_count
-        );
-        state.lowered = Some(settings);
-    }
-    if fitted != settings {
-        world.insert_resource(fitted);
-    }
-    state.fitted = Some(fitted);
     let output = world
         .get_resource::<FrameTarget>()
         .map(|target| (target.width.max(1), target.height.max(1)));
-    if let Some((width, height)) = output {
-        let (drawn_width, drawn_height) = fitted.scaled_extent(width, height, max_dimension);
-        let lowered = (drawn_width, drawn_height) != fitted.scaled_extent(width, height, u32::MAX);
-        let scale = fitted.render_scale.to_bits();
-        if lowered && state.lowered_scale != Some(scale) {
-            tracing::warn!(
-                "the device draws textures {max_dimension} texels wide at most, so render scale {} draws the \
-                 {width}x{height} output at {drawn_width}x{drawn_height}",
-                fitted.render_scale
-            );
-        }
-        state.lowered_scale = lowered.then_some(scale);
-    }
+    let mut state = world.remove_resource::<DeviceRenderTarget>().unwrap_or_default();
+    let fitted = world.get_resource::<GpuDevice>().map(|gpu| {
+        state.fit(
+            settings,
+            gpu.capabilities(),
+            gpu.limits().max_texture_dimension_2d,
+            output,
+        )
+    });
     world.insert_resource(state);
+    if let Some(fitted) = fitted
+        && fitted != settings
+    {
+        world.insert_resource(fitted);
+    }
 }
 
 impl Default for RenderTargetSettings {

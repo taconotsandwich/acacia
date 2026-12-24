@@ -152,6 +152,9 @@ pub mod script;
 #[cfg(test)]
 use acacia_gpu as gpu;
 #[cfg(test)]
+#[path = "tests/test_logs.rs"]
+mod test_logs;
+#[cfg(test)]
 #[allow(dead_code)]
 #[path = "../../acacia-gpu/src/tests/support/backend.rs"]
 mod timestamp_test_support;

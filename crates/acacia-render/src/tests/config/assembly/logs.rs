@@ -1,56 +1,9 @@
 //! What assembly logs of a registration made after it.
 
-use std::cell::RefCell;
+use tracing::Level;
 
 use super::*;
-
-thread_local! {
-    static ERRORS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-}
-
-/// Keeps the message of every error logged on this thread.
-struct Errors;
-
-impl tracing::Subscriber for Errors {
-    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
-        true
-    }
-
-    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-        tracing::span::Id::from_u64(1)
-    }
-
-    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
-
-    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-
-    fn event(&self, event: &tracing::Event<'_>) {
-        struct Message(String);
-        impl tracing::field::Visit for Message {
-            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-                if field.name() == "message" {
-                    self.0 = format!("{value:?}");
-                }
-            }
-        }
-        if *event.metadata().level() == tracing::Level::ERROR {
-            let mut message = Message(String::new());
-            event.record(&mut message);
-            ERRORS.with_borrow_mut(|errors| errors.push(message.0));
-        }
-    }
-
-    fn enter(&self, _: &tracing::span::Id) {}
-
-    fn exit(&self, _: &tracing::span::Id) {}
-}
-
-/// The errors `run` logs.
-fn logged(run: impl FnOnce()) -> Vec<String> {
-    ERRORS.with_borrow_mut(Vec::clear);
-    tracing::subscriber::with_default(Errors, run);
-    ERRORS.with_borrow_mut(std::mem::take)
-}
+use crate::test_logs::logged;
 
 fn late(id: &str) -> String {
     RenderConfigError::RegisteredAfterAssembly { id: id.to_owned() }.to_string()
@@ -64,7 +17,7 @@ fn apply_late(_world: &mut World, _config: &AcaciaRendererConfig) {}
 fn a_registration_after_assembly_is_logged_with_its_id() {
     let mut world = World::new();
     world.insert_resource(AcaciaRenderer::new());
-    let before = logged(|| {
+    let before = logged(Level::ERROR, || {
         RenderFeatureConstructorRegistry::ensure_in(&mut world).register(
             RenderFeatureDescriptor::new("acacia::early", "EarlyFeatureAsset"),
             |_| Ok(presence("early")),
@@ -75,7 +28,7 @@ fn a_registration_after_assembly_is_logged_with_its_id() {
         "a registration before assembly is expected, got {before:?}"
     );
 
-    let errors = logged(|| {
+    let errors = logged(Level::ERROR, || {
         assemble_renderers(&mut world, &RendererManifest::default()).unwrap();
         RenderFeatureConstructorRegistry::ensure_in(&mut world)
             .register(RenderFeatureDescriptor::new("acacia::late", "LateFeatureAsset"), |_| {
@@ -109,7 +62,7 @@ fn a_kind_inserted_after_assembly_is_composed_by_the_next_assembly() {
     assemble_renderers(&mut world, &RendererManifest::default()).unwrap();
     let mut chain = AcaciaRenderer::new();
     chain.add_feature(presence("acacia::sprites"));
-    logged(|| {
+    logged(Level::ERROR, || {
         world
             .resource_mut::<CameraRenderers>()
             .insert_kind(CameraSourceKind::Camera2D, chain);
