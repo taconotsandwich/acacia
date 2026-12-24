@@ -13,15 +13,8 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use crate::{ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D};
 
-pub(super) fn clip_handle(world: &acacia_ecs::World, id: AssetId) -> acacia_loader::Handle<SpriteAnimationClip> {
-    match world.get_resource::<AssetServer>() {
-        Some(server) => server.load::<SpriteAnimationClip>(id),
-        None => acacia_loader::Handle::<SpriteAnimationClip>::new(id),
-    }
-}
-
 pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
-    let handle = clip_handle(world, id);
+    let handle = engine::clip_handle(world.get_resource::<AssetServer>().as_deref(), id);
     if world.get_component::<Animator2D>(entity).is_none() {
         world.add_component(entity, engine::animator_new(handle.clone()));
     }

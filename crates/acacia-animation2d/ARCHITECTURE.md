@@ -29,7 +29,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator_2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator_2d_descriptor` |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
-| `engine` | Engine-internal clip/animator accessors, constructors and `checked_write` validation/apply helpers |
+| `engine` | Engine-internal clip/animator accessors, constructors and `checked_write` validation/apply helpers; `clip_handle`, the one lookup of the handle an animator plays a clip id through |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -111,9 +111,10 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/animator/playback.rs`
-  holds the playback contract, and `src/tests/animator/lookup.rs` runs
-  the script calls in a `ScriptHarness` over a served clip, with
-  `native-scripts` on in every test build through the self dev-dependency. `tests/integration/main.rs`
+  holds the playback contract, `src/tests/engine.rs` the clip handle
+  lookup, and `src/tests/animator/lookup.rs` runs the script calls in a
+  `ScriptHarness` over a served clip, with `native-scripts` on in every
+  test build through the self dev-dependency. `tests/integration/main.rs`
   drives `collect_sprites` through the effective-sprite override.
 - Steps: `breadth.acacia-animation2d`; the sprite `animation.playback.*`
   and the `animation.assets.*` steps in `.config/just/verify/animation.just`
