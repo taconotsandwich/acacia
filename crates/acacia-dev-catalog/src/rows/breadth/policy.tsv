@@ -59,6 +59,7 @@ explicit	breadth.acacia-render-integration.metal	acacia-render-integration.metal
 explicit	breadth.acacia-render.shader	acacia-render.shader breadth tests	acacia-render	test|-p|acacia-render|--no-default-features|--features|shader-authoring|--test|integration|--|shader_registry::	test:integration	600	none	none
 explicit	breadth.acacia-render2d.lighting	acacia-render2d.lighting breadth tests	acacia-render2d	test|-p|acacia-render2d|--no-default-features|--features|lighting-2d|--test|integration|--|light2d_mrt::	test:integration	600	none	none
 explicit	breadth.acacia-render2d.shader	acacia-render2d.shader breadth tests	acacia-render2d	test|-p|acacia-render2d|--no-default-features|--features|shader-authoring|--test|integration|--|shader_parse::	test:integration	600	none	none
+explicit	breadth.acacia-render2d.ui-integration	acacia-render2d.ui-integration breadth tests	acacia-render2d	test|-p|acacia-render2d|--features|ui-integration|--lib|--|ui_integration::	lib	600	none	none
 explicit	breadth.acacia-render3d.shader	acacia-render3d.shader breadth tests	acacia-render3d	test|-p|acacia-render3d|--no-default-features|--features|shader-authoring|--test|integration|--|shader_registry::	test:integration	600	none	none
 explicit	breadth.acacia-rendering3d-editor	acacia-rendering3d-editor unit breadth tests	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,world-view,tweening|--lib	lib	600	import-worker	none
 explicit	breadth.acacia-rendering3d-editor.doc	acacia-rendering3d-editor doctests	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,world-view,tweening|--doc	doc:acacia_rendering3d_editor	600	none	none
@@ -74,6 +75,8 @@ explicit	breadth.acacia-terrain.shader	acacia-terrain.shader breadth tests	acaci
 explicit	breadth.acacia-terrain.source	acacia-terrain.source breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|source|--test|integration|--|directory_loader::	test:integration	600	none	none
 explicit	breadth.acacia-tween.dimension-3d	acacia-tween dimension-3d breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|integration|--|property_tests::|snapshot_tests::|system_tests::	test:integration	600	none	none
 explicit	breadth.acacia-tween.profiler	acacia-tween.profiler breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d,profiler|--test|integration|--|profiler_tests::	test:integration	600	none	none
+explicit	breadth.acacia-ui.rendering2d	acacia-ui.rendering2d breadth tests	acacia-ui	test|-p|acacia-ui|--features|rendering2d|--test|integration|--|scripting_ffi::render_texture::sprite::	test:integration	600	none	none
+explicit	breadth.acacia-ui-mount.rendering2d	acacia-ui-mount.rendering2d breadth tests	acacia-ui-mount	test|-p|acacia-ui-mount|--features|rendering2d|--lib|--|element_image::	lib	600	none	none
 explicit	breadth.acacia-world-view-integration	World View integration breadth tests	acacia-world-view-integration	test|-p|acacia-world-view-integration|--all-features	lib,test:integration	1200	none	none
 default	-	-	acacia-tween-ffi	test|-p|acacia-tween-ffi|--features|dimension-3d	-	600	none	none
 variant	breadth.acacia-boot.bare	-	acacia-boot	test|-p|acacia-boot|--features|bare	-	600	none	none

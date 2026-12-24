@@ -138,7 +138,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - `benches/sprite_prep.rs` (`shader-authoring`) measures sprite frame
   preparation (`render2d-sprite-prep` in `benchmarks.toml`).
 - Steps: `breadth.acacia-render2d`, `breadth.acacia-render2d.lighting`,
-  `breadth.acacia-render2d.shader`, `gpu.render2d-resources`;
+  `breadth.acacia-render2d.shader`, `breadth.acacia-render2d.ui-integration`, `gpu.render2d-resources`;
   `gpu.runtime-camera2d-jobs` renders every `Camera2D` through
   `acacia-runtime`.
 

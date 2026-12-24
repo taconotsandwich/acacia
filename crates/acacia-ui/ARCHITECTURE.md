@@ -132,9 +132,9 @@ Package: `acacia-ui`. Zone: runtime.
   step runs it, and
   `crates/acacia-dev-catalog/src/step_catalog/deferred_targets.tsv`
   records why.
-- Steps: `breadth.acacia-ui`, `gpu.ui-scripting-ffi-images` for
-  `scripting_ffi::render_texture::`, `isolation.runtime-script-ui-lint`
-  and `tween.native-ui`.
+- Steps: `breadth.acacia-ui`, `gpu.ui-scripting-ffi-images` for `scripting_ffi::render_texture::`,
+  `breadth.acacia-ui.rendering2d` for its `sprite::` module,
+  `isolation.runtime-script-ui-lint` and `tween.native-ui`.
 
 ## Entry points
 
