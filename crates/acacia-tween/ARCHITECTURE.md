@@ -57,8 +57,8 @@ Package: `acacia-tweening`. Zone: runtime.
    warning, and its handle reads as ended.
 2. Advance: `runtime::schedule::install` adds an exclusive system to `EarlyUpdate`,
    `FixedUpdate`, `Update` and `LateUpdate`; each calls `runtime::advance` for the game,
-   real and every custom clock. A fixed step is game time: real time advances by the step
-   over the game scale, and a custom clock by that times its own scale. `advancement` runs
+   real and every custom clock. A fixed step is game time: the real and custom clocks take
+   what acacia-app's `TimeState::fixed_step_secs` says the step is on them. `advancement` runs
    `maintain`, then `preflight`, then splits the delta at the next start, capture or end
    boundary and steps each piece.
 3. Write: `stage_writes` samples every active leaf and writes in
