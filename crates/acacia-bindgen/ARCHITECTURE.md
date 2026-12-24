@@ -113,9 +113,9 @@ output names. It never writes. `--plugin-api` writes one plugin's
   `acacia-audio-authoring-editor`, `acacia-audio-mixer-editor`,
   `acacia-audio-session-editor`.
 - Generated-file readers include `crates/acacia-scripting-core/src/types.rs`,
-  `crates/acacia-runtime/src/lib.rs`, `crates/acacia-material/src/pbr.rs`,
-  `crates/acacia-scripting-ffi/src/ffi/component_probe.rs` and
-  `crates/acacia-audio-plugin-api/src/lib.rs`.
+  `crates/acacia-runtime/src/lib.rs`, `crates/acacia-material/src/pbr.rs` and
+  `src/engine/builtin_fields.rs`, `crates/acacia-scripting-ffi/src/ffi/component_probe.rs`
+  and `crates/acacia-audio-plugin-api/src/lib.rs`.
 
 ## Features
 
