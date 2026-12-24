@@ -77,14 +77,16 @@ impl PlayLoop {
                     self.set_mode(PlayRunMode::Paused);
                     self.runtime_error = None;
                     self.published_values.clear();
-                    self.camera_status = None;
-                    self.cursor = PlayCursor::default();
-                    self.text_input = PlayTextInput::default();
                 }
-                // A reload may start the game over, so the editor starts over
-                // from the free cursor and no text input too, and hears the
-                // game's again.
-                if matches!(request, Request::ReloadScripts { .. }) {
+                // The editor starts a session from no camera, the free cursor
+                // and no text input. A reload may start the game over, so the
+                // editor starts over from them there too, and hears the game's
+                // again.
+                if matches!(
+                    request,
+                    Request::Enter { .. } | Request::Exit | Request::ReloadScripts { .. }
+                ) {
+                    self.camera_status = None;
                     self.cursor = PlayCursor::default();
                     self.text_input = PlayTextInput::default();
                 }

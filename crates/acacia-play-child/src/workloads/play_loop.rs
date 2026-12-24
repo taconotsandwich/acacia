@@ -2,6 +2,7 @@
 //! thread, as it does in the child, and the case plays the host.
 
 use std::io::{self, BufRead, BufReader, PipeWriter, Write};
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -11,7 +12,7 @@ use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
     PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayLaunchValue, PlayLog, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlaySessionStart, PlayStepResult, PlayTextInput, PlayViewport,
+    PlayRunMode, PlaySessionStart, PlayStepResult, PlayTextInput, PlayViewport, ScriptReloadResult,
 };
 use acacia_node::NodeFile;
 use acacia_script_host::editor::AssetId;
@@ -42,6 +43,8 @@ pub(crate) struct TickingBackend {
     /// Whether the game publishes the number of each frame, the one it enters
     /// with included.
     pub(crate) publishes: bool,
+    /// What a reload of the game's scripts did, for a game that can reload.
+    pub(crate) reload: Option<ScriptReloadResult>,
 }
 
 impl TickingBackend {
@@ -124,6 +127,12 @@ impl PlayModeBackend for TickingBackend {
 
     fn scripts_loaded(&self) -> bool {
         false
+    }
+
+    fn reload_scripts(&mut self, _project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
+        self.reload
+            .clone()
+            .ok_or_else(|| PlayError::backend("the game reloads no scripts"))
     }
 
     /// The game takes any input and keeps the cursor it asks for, as a game
