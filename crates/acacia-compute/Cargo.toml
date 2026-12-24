@@ -16,6 +16,8 @@ thiserror.workspace = true
 [dev-dependencies]
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
+# The declared-access tests declare their scripts with `#[script]`.
+acacia-script-rs = { path = "../acacia-script-rs" }
 
 [lints]
 workspace = true

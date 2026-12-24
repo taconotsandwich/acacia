@@ -4,7 +4,9 @@ use acacia_gpu::{
     ComputeShaderPackage, ComputeShaderRegistry, DroppedHandles, GpuDevice, PendingDispatch, ShaderModuleStore,
     check_indirect_arguments,
 };
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
+use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 use acacia_shader::engine::shader_compute_package;
 use acacia_shader::{Shader, ShaderVariantCache};
 use glam::Vec4;
@@ -20,9 +22,29 @@ use crate::{ComputeBuffer, ComputeShaderError};
 /// image. Dropping it hands its handle to the registry's dropped list, and
 /// `GpuComputePlugin` destroys the shader after the frame's dispatches, so a
 /// dispatch queued just before the drop still runs.
+///
+/// A declared-access script declares `call_read(ComputeShader)` to find
+/// kernels, and `call_write(ComputeShader)` to create shaders, set their
+/// parameters and buffers and queue dispatches too: [`CallAccess`] says what
+/// those calls reach.
 pub struct ComputeShader {
     handle: ComputeShaderHandle,
     dropped: DroppedHandles<ComputeShaderEntry>,
+}
+
+impl CallAccess for ComputeShader {
+    const READ: &'static [LayoutClaim] = &[layout_claim::<ComputeShaderRegistry>(
+        "ComputeShaderRegistry",
+        CLAIM_AXIS_RESOURCE_READ,
+    )];
+    const WRITE: &'static [LayoutClaim] = &[
+        layout_claim::<ComputeShaderRegistry>("ComputeShaderRegistry", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<ShaderModuleStore>("ShaderModuleStore", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<ComputeDispatchQueue>("ComputeDispatchQueue", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<GpuDevice>("GpuDevice", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<ShaderVariantCache>("ShaderVariantCache", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<ComputeBufferRegistry>("ComputeBufferRegistry", CLAIM_AXIS_RESOURCE_READ),
+    ];
 }
 
 impl ComputeShader {

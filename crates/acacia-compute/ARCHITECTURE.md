@@ -22,6 +22,8 @@ Package: `acacia-compute`. Zone: runtime.
   `ComputeBufferRegistry::request_readback`; `request_texture` runs
   `acacia-gpu`'s `engine::request_render_texture_readback`. Both hand back
   `acacia-gpu`'s `GpuReadbackRequest`.
+- Each call type implements `CallAccess`, so a declared-access script
+  names it in `call_read` or `call_write`.
 - Holds no state of its own: a value is a registry handle plus the
   registry's `DroppedHandles` list.
 
@@ -72,17 +74,21 @@ Package: `acacia-compute`. Zone: runtime.
    `BufferStore`.
 3. No call waits for the GPU: the Rust twins have no blocking
    `ComputeBuffer.GetData`, and a readback is polled.
-4. `ComputeShader.SetTexture` has no twin: a Rust `RuntimeTexture` is the
+4. A call type's `CallAccess::READ` claims what its `&ScriptCtx` calls
+   reach, and `WRITE` what its `&mut ScriptCtx` calls reach beyond it;
+   `acacia-runtime` exposes every claimed resource.
+5. `ComputeShader.SetTexture` has no twin: a Rust `RuntimeTexture` is the
    registry's entry value and holds no handle to bind.
-5. `set_data` takes bytes, `count * stride` of them, as the C ABI does.
+6. `set_data` takes bytes, `count * stride` of them, as the C ABI does.
 
 ## Dependencies
 
 - `acacia-gpu` (`compute`) for the registries, queue, checks, readback
   requests and `DroppedHandles`; `acacia-shader` (`compute`) for `Shader`,
   `ShaderVariantCache` and `engine::shader_compute_package`;
-  `acacia-script-host` (`std`) for `ScriptCtx` and `AssetHandle`;
-  `acacia-ecs` for the resource borrows. External: `glam`, `thiserror`.
+  `acacia-script-host` (`std`) for `ScriptCtx`, `AssetHandle` and
+  `CallAccess`; `acacia-ecs` for the resource borrows. External: `glam`,
+  `thiserror`. Dev: `acacia-script-rs` for the declared scripts' `#[script]`.
 - The crate exists because neither `acacia-gpu` nor `acacia-shader` can
   depend on `acacia-script-host`: its `ui` feature reaches both through
   `acacia-ui-mount`.
@@ -96,9 +102,10 @@ None.
 
 - `src/tests/compute_shader.rs`, `src/tests/compute_buffer.rs` and
   `src/tests/async_gpu_readback.rs` run each call in a `ScriptHarness`
-  with the compute resources inserted. The shader tests register a
-  package without a shader module, so they need no GPU; a buffer
-  readback's GPU round trip is `acacia-gpu`'s `request_readback` test.
+  with the compute resources inserted, and declared scripts that name the
+  call types. The shader tests register a package without a shader
+  module, so they need no GPU; a buffer readback's GPU round trip is
+  `acacia-gpu`'s `request_readback` test.
 - Steps: `breadth.acacia-compute`.
 
 ## Entry points

@@ -1,6 +1,8 @@
 use acacia_gpu::engine::request_render_texture_readback;
 use acacia_gpu::{BufferStore, ComputeBufferRegistry, GpuDevice, GpuReadbackRequest, RenderTexture};
+use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 
 use crate::{ComputeBuffer, ComputeBufferError};
 
@@ -10,7 +12,19 @@ use crate::{ComputeBuffer, ComputeBufferError};
 /// no call waits for the GPU. A script keeps the [`GpuReadbackRequest`] and
 /// polls [`GpuReadbackRequest::done`] on later frames, or waits for it with a
 /// `BehaviorStep::until` step, then reads the bytes.
+///
+/// A declared-access script declares `call_write(AsyncGpuReadback)` to
+/// request a buffer readback: [`CallAccess`] says what it reaches.
 pub struct AsyncGpuReadback;
+
+impl CallAccess for AsyncGpuReadback {
+    const READ: &'static [LayoutClaim] = &[];
+    const WRITE: &'static [LayoutClaim] = &[
+        layout_claim::<GpuDevice>("GpuDevice", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<ComputeBufferRegistry>("ComputeBufferRegistry", CLAIM_AXIS_RESOURCE_WRITE),
+        layout_claim::<BufferStore>("BufferStore", CLAIM_AXIS_RESOURCE_WRITE),
+    ];
+}
 
 impl AsyncGpuReadback {
     /// Request a readback of `source`'s bytes as the GPU holds them when the
