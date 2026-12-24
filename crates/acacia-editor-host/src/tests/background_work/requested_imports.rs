@@ -196,10 +196,18 @@ fn an_import_built_on_a_publish_the_history_does_not_know_records_no_step() {
     let later = fixture.finished(fixture.request_import("assets/guest.txt"));
     assert_eq!(later.status, EditorJobStatus::Succeeded, "{}", later.message);
     fixture.asset_at("assets/guest.txt");
-    assert_ne!(fixture.undo_label(), "Import assets/guest.txt", "the later import left no step");
-    let warned = fixture.session.borrow().snapshot().console_entries.into_iter().any(|entry| {
-        entry.level == ConsoleLevel::Warn && entry.message.contains("The import left no undo step")
-    });
+    assert_ne!(
+        fixture.undo_label(),
+        "Import assets/guest.txt",
+        "the later import left no step"
+    );
+    let warned = fixture
+        .session
+        .borrow()
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .any(|entry| entry.level == ConsoleLevel::Warn && entry.message.contains("The import left no undo step"));
     assert!(warned, "the console says the import left no undo step");
     fixture.background.shutdown();
 }
@@ -241,7 +249,9 @@ fn an_asset_editing_batch_imports_in_one_background_job_that_is_one_undo_step() 
         while !ready() {
             assert!(Instant::now() < deadline, "background work did not settle");
             let mut session = services.session().borrow_mut();
-            services.background().tick(&mut session, services.render(), &thumbnails, Instant::now());
+            services
+                .background()
+                .tick(&mut session, services.render(), &thumbnails, Instant::now());
             drop(session);
             std::thread::sleep(Duration::from_millis(2));
         }
@@ -254,7 +264,9 @@ fn an_asset_editing_batch_imports_in_one_background_job_that_is_one_undo_step() 
     assert!(jobs().is_empty(), "imports wait for the stop");
     let stopped = dispatch(EditorHostRequest::new(api::EDITOR_SESSION_ASSETS_STOP_ASSET_EDITING));
     assert_eq!(stopped, "Importing 2 assets.");
-    let [job] = jobs().try_into().unwrap_or_else(|jobs| panic!("one job imports the batch: {jobs:?}"));
+    let [job] = jobs()
+        .try_into()
+        .unwrap_or_else(|jobs| panic!("one job imports the batch: {jobs:?}"));
     assert!(running(&job), "the stop answers while the import runs: {job:?}");
     assert!(!services.session().borrow().snapshot().can_undo);
 
