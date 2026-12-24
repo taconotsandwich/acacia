@@ -1,4 +1,5 @@
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowTheme};
+use acacia_app::{App, PlayerSettings};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowState, WindowTheme, Windows};
 
 #[test]
 fn the_launcher_opens_maximized() {
@@ -23,129 +24,31 @@ fn the_launcher_opens_maximized() {
     );
 }
 
-#[test]
-fn the_launcher_keeps_room_for_both_panes_at_its_windows_scale() {
-    use acacia_ecs::World;
-    use acacia_window::WindowState;
-
-    let mut world = World::new();
-    world.insert_resource(super::WindowSizes::default());
-    world.insert_resource(WindowState {
-        scale_factor: 2.0,
-        ..WindowState::default()
-    });
-    world.insert_resource(WindowCommands::default());
-
-    super::keep_window_sizes(&mut world);
-    super::keep_window_sizes(&mut world);
-    world.resource_mut::<WindowState>().scale_factor = 1.25;
-    super::keep_window_sizes(&mut world);
-
-    assert_eq!(
-        world.resource::<WindowCommands>().queue,
-        [min_size([1920, 1200]), min_size([1200, 750])]
-    );
-}
-
-#[test]
-fn the_launcher_takes_its_default_size_at_its_windows_scale_when_first_restored() {
-    use acacia_app::{PlayerSettings, WindowMode};
-    use acacia_ecs::World;
-    use acacia_window::WindowState;
-
-    let mut world = World::new();
-    world.insert_resource(super::WindowSizes::default());
-    world.insert_resource(PlayerSettings {
+/// The launcher's sizes held in an app whose main window opened at the
+/// launcher project's default size in physical pixels.
+fn app_with_main_window(scale_factor: f64, maximized: bool) -> App {
+    let mut app = App::new();
+    app.add_resource(PlayerSettings {
         default_width: 1120,
         default_height: 720,
         ..PlayerSettings::default()
     });
-    world.insert_resource(WindowState {
+    app.add_resource(Windows::from_primary(WindowState {
         width: 1120,
         height: 720,
-        scale_factor: 2.0,
-        maximized: true,
+        scale_factor,
+        maximized,
         ..WindowState::default()
-    });
-    world.insert_resource(WindowCommands::default());
-    let window = |world: &mut World, change: fn(&mut WindowState)| {
-        change(world.resource_mut::<WindowState>());
-        super::keep_window_sizes(world);
-    };
-
-    super::keep_window_sizes(&mut world);
-    window(&mut world, |window| {
-        window.maximized = false;
-        window.minimized = true;
-    });
-    window(&mut world, |window| {
-        window.minimized = false;
-        window.fullscreen = WindowMode::Borderless;
-    });
-    assert_eq!(world.resource::<WindowCommands>().queue, [min_size([1920, 1200])]);
-
-    window(&mut world, |window| {
-        window.fullscreen = WindowMode::Windowed;
-        window.scale_factor = 1.5;
-    });
-    window(&mut world, |window| window.scale_factor = 1.0);
-
-    assert_eq!(
-        world.resource::<WindowCommands>().queue[1..],
-        [
-            min_size([1440, 900]),
-            WindowCommand::SetSize {
-                id: PRIMARY_WINDOW_ID,
-                width: 1680,
-                height: 1080,
-            },
-            min_size([960, 600]),
-        ]
-    );
+    }));
+    app.add_resource(WindowCommands::default());
+    super::keep_window_sizes(&mut app);
+    app
 }
 
-#[test]
-fn the_launcher_takes_its_opening_size_only_when_restored_smaller() {
-    use acacia_app::PlayerSettings;
-    use acacia_ecs::World;
-    use acacia_window::WindowState;
-
-    let asked_by = |[width, height]: [u32; 2]| {
-        let mut world = World::new();
-        world.insert_resource(super::WindowSizes::default());
-        world.insert_resource(PlayerSettings {
-            default_width: 1120,
-            default_height: 720,
-            ..PlayerSettings::default()
-        });
-        world.insert_resource(WindowState {
-            width,
-            height,
-            scale_factor: 1.5,
-            ..WindowState::default()
-        });
-        world.insert_resource(WindowCommands::default());
-        super::keep_window_sizes(&mut world);
-        // What the user makes of the window later is not undone.
-        let window = world.resource_mut::<WindowState>();
-        [window.width, window.height] = [1440, 900];
-        super::keep_window_sizes(&mut world);
-        world.resource::<WindowCommands>().queue[1..].to_vec()
-    };
-    let ask = [WindowCommand::SetSize {
-        id: PRIMARY_WINDOW_ID,
-        width: 1680,
-        height: 1080,
-    }];
-    let nothing: [WindowCommand; 0] = [];
-
-    assert_eq!(asked_by([1120, 720]), ask);
-    assert_eq!(asked_by([1680, 900]), ask);
-    assert_eq!(asked_by([1440, 1080]), ask);
-    assert_eq!(asked_by([1680, 1080]), nothing);
-    // Half the screen, on the left and at the top.
-    assert_eq!(asked_by([1440, 1600]), nothing);
-    assert_eq!(asked_by([2880, 900]), nothing);
+/// A frame after the platform reported `change` of the main window.
+fn frame(app: &mut App, change: impl FnOnce(&mut WindowState)) {
+    change(app.world.resource_mut::<Windows>().primary_mut().unwrap());
+    app.update();
 }
 
 fn min_size(size: [u32; 2]) -> WindowCommand {
@@ -155,10 +58,32 @@ fn min_size(size: [u32; 2]) -> WindowCommand {
     }
 }
 
+fn set_size([width, height]: [u32; 2]) -> WindowCommand {
+    WindowCommand::SetSize {
+        id: PRIMARY_WINDOW_ID,
+        width,
+        height,
+    }
+}
+
+#[test]
+fn the_launcher_keeps_room_for_both_panes_and_opens_at_its_default_size() {
+    let mut app = app_with_main_window(2.0, true);
+
+    frame(&mut app, |_| {});
+    frame(&mut app, |window| window.scale_factor = 1.25);
+    frame(&mut app, |window| window.maximized = false);
+
+    assert_eq!(
+        app.world.resource::<WindowCommands>().queue,
+        [min_size([1920, 1200]), min_size([1200, 750]), set_size([1400, 900])]
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn second_launcher_requests_exit_and_focuses_the_first() {
-    use acacia_app::{App, AppExit, FrameDemand};
+    use acacia_app::{AppExit, FrameDemand};
     use acacia_launcher::instance::LauncherInstancePaths;
     use acacia_launcher::store::LauncherStore;
 

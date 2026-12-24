@@ -41,7 +41,8 @@ Package: `acacia-editor`. Zone: tooling.
   `LauncherState` with the boot's `EngineBuildIdentity`, opens the dark
   window maximized with its title, keeps its minimum size and, when it is
   first restored smaller, gives it the project's default size, both in
-  physical pixels at the window's scale (`keep_window_sizes`), and exposes
+  physical pixels at the window's scale (`keep_window_sizes`, through
+  `acacia-window`'s `LogicalSizes`), and exposes
   `LauncherState`, `UITextEditQueue` and the window resources
   (`WindowInputFrames`, `WindowCommands`, `WindowMenus`, `Windows`,
   `TextInputClaims`) to native scripts.

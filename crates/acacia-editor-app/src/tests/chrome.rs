@@ -30,28 +30,3 @@ fn window_title_handles_no_project_no_world_unsaved_world_and_saved_world() {
     state.new_world("assets/worlds/untitled.acacia");
     assert_eq!(window_title(&state.snapshot()), "Starship — untitled.acacia");
 }
-
-#[test]
-fn the_main_window_takes_the_editors_minimum_and_its_projects_default_size() {
-    let mut world = World::new();
-    assert_eq!(
-        main_window_sizes(&world),
-        LogicalSizes {
-            min: [1100, 720],
-            opening: None,
-        }
-    );
-
-    world.insert_resource(PlayerSettings {
-        default_width: 1280,
-        default_height: 800,
-        ..PlayerSettings::default()
-    });
-    assert_eq!(
-        main_window_sizes(&world),
-        LogicalSizes {
-            min: [1100, 720],
-            opening: Some([1280, 800]),
-        }
-    );
-}

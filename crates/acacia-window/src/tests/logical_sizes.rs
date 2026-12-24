@@ -1,6 +1,5 @@
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowDescriptor, WindowState};
-
 use super::*;
+use crate::{PRIMARY_WINDOW_ID, WindowCommand, WindowDescriptor};
 
 fn world_with_main_window(state: WindowState) -> World {
     let mut world = World::new();
@@ -19,9 +18,28 @@ fn only_min(min: [u32; 2]) -> LogicalSizes {
 
 #[test]
 fn a_logical_size_rounds_to_the_nearest_physical_pixel() {
-    assert_eq!(physical([520, 620], 1.0), [520, 620]);
-    assert_eq!(physical([333, 1], 1.5), [500, 2]);
-    assert_eq!(physical([1100, 720], 1.25), [1375, 900]);
+    assert_eq!(physical_size([520, 620], 1.0), [520, 620]);
+    assert_eq!(physical_size([333, 1], 1.5), [500, 2]);
+    assert_eq!(physical_size([1100, 720], 1.25), [1375, 900]);
+}
+
+#[test]
+fn the_primary_window_opens_at_its_projects_default_size() {
+    let mut world = World::new();
+    assert_eq!(LogicalSizes::of_primary(&world, [1100, 720]), only_min([1100, 720]));
+
+    world.insert_resource(PlayerSettings {
+        default_width: 1280,
+        default_height: 800,
+        ..PlayerSettings::default()
+    });
+    assert_eq!(
+        LogicalSizes::of_primary(&world, [1100, 720]),
+        LogicalSizes {
+            min: [1100, 720],
+            opening: Some([1280, 800]),
+        }
+    );
 }
 
 #[test]
@@ -31,15 +49,15 @@ fn a_windows_minimum_size_follows_its_own_scale_factor() {
         ..WindowState::default()
     });
     let panel = world.resource_mut::<Windows>().create(&WindowDescriptor::default());
-    track(&mut world, PRIMARY_WINDOW_ID, only_min([1100, 720]));
-    track(&mut world, panel, only_min([320, 240]));
+    track_logical_sizes(&mut world, PRIMARY_WINDOW_ID, only_min([1100, 720]));
+    track_logical_sizes(&mut world, panel, only_min([320, 240]));
 
-    keep(&mut world);
-    keep(&mut world);
+    keep_logical_sizes(&mut world);
+    keep_logical_sizes(&mut world);
     // The panel is dragged to a monitor with another scale; the main window
     // stays where it is.
     world.resource_mut::<Windows>().get_mut(panel).unwrap().scale_factor = 1.5;
-    keep(&mut world);
+    keep_logical_sizes(&mut world);
 
     assert_eq!(
         world.resource::<WindowCommands>().queue,
@@ -64,13 +82,13 @@ fn an_opening_size_is_asked_for_once_when_the_window_is_first_restored() {
         min: [960, 600],
         opening: Some([1120, 720]),
     };
-    track(&mut world, PRIMARY_WINDOW_ID, sizes);
+    track_logical_sizes(&mut world, PRIMARY_WINDOW_ID, sizes);
     let main = |world: &mut World, change: fn(&mut WindowState)| {
         change(world.resource_mut::<Windows>().primary_mut().unwrap());
-        keep(world);
+        keep_logical_sizes(world);
     };
 
-    keep(&mut world);
+    keep_logical_sizes(&mut world);
     main(&mut world, |window| {
         window.maximized = false;
         window.minimized = true;
@@ -117,12 +135,12 @@ fn an_opening_size_is_asked_for_only_by_a_smaller_window() {
             min: [960, 600],
             opening: Some([1120, 720]),
         };
-        track(&mut world, PRIMARY_WINDOW_ID, sizes);
-        keep(&mut world);
+        track_logical_sizes(&mut world, PRIMARY_WINDOW_ID, sizes);
+        keep_logical_sizes(&mut world);
         // What the user makes of the window later is not undone.
         let window = world.resource_mut::<Windows>().primary_mut().unwrap();
         [window.width, window.height] = [1440, 900];
-        keep(&mut world);
+        keep_logical_sizes(&mut world);
         world.resource::<WindowCommands>().queue[1..].to_vec()
     };
     let ask = [WindowCommand::SetSize {
@@ -145,16 +163,16 @@ fn an_opening_size_is_asked_for_only_by_a_smaller_window() {
 fn a_window_that_is_gone_is_forgotten() {
     let mut world = world_with_main_window(WindowState::default());
     let panel = world.resource_mut::<Windows>().create(&WindowDescriptor::default());
-    track(&mut world, panel, only_min([320, 240]));
-    keep(&mut world);
+    track_logical_sizes(&mut world, panel, only_min([320, 240]));
+    keep_logical_sizes(&mut world);
 
     world.resource_mut::<Windows>().remove(panel);
-    keep(&mut world);
+    keep_logical_sizes(&mut world);
     // Another window that takes the id is not held to the sizes of the first.
     let mut reused = WindowState::from_descriptor_for(panel, &WindowDescriptor::default());
     reused.scale_factor = 2.0;
     world.resource_mut::<Windows>().insert(reused);
-    keep(&mut world);
+    keep_logical_sizes(&mut world);
 
     assert_eq!(world.resource::<WindowCommands>().queue, [min_size(panel, [320, 240])]);
 }
@@ -162,13 +180,13 @@ fn a_window_that_is_gone_is_forgotten() {
 #[test]
 fn tracked_sizes_wait_for_the_window_states() {
     let mut world = World::new();
-    keep(&mut world);
-    track(&mut world, PRIMARY_WINDOW_ID, only_min([1100, 720]));
-    keep(&mut world);
+    keep_logical_sizes(&mut world);
+    track_logical_sizes(&mut world, PRIMARY_WINDOW_ID, only_min([1100, 720]));
+    keep_logical_sizes(&mut world);
 
     world.insert_resource(Windows::from_primary(WindowState::default()));
     world.insert_resource(WindowCommands::default());
-    keep(&mut world);
+    keep_logical_sizes(&mut world);
 
     assert_eq!(
         world.resource::<WindowCommands>().queue,

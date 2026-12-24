@@ -15,6 +15,7 @@ mod coordinates;
 mod cursor;
 mod file_dialog;
 mod input;
+mod logical_sizes;
 mod menu;
 mod native;
 mod player;
