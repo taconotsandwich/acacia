@@ -495,3 +495,114 @@ char id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=2 page=0
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache).ok();
 }
+
+#[test]
+fn rejects_conflicting_duplicate_kerning_pairs_and_scaled_kerning_overflow() {
+    let dir = make_temp_dir();
+    let cache = make_temp_dir();
+    write_png(&dir.join("k.png"), &RgbaImage::new(4, 4));
+
+    // Identical repeated kerning records for the same pair deduplicate cleanly.
+    let same_pair_fnt = "\
+info face=\"SameKern\" size=8
+common lineHeight=8 base=6
+page id=0 file=\"k.png\"
+char id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=5 page=0 chnl=15
+char id=66 x=1 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=5 page=0 chnl=15
+kerning first=65 second=66 amount=-2
+kerning first=65 second=66 amount=-2
+";
+    let same_path = dir.join("same_kern.fnt");
+    fs::write(&same_path, same_pair_fnt).expect("write same_kern.fnt");
+    let same_req = acacia_import_test_support::requests::execute_request_for(
+        AssetId::new(),
+        same_path.to_string_lossy().to_string(),
+        cache.to_string_lossy().to_string(),
+        dir.to_string_lossy().to_string(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+    );
+    BmfontImporter
+        .execute(&same_req, &mut ())
+        .expect("identical duplicate kerning records must succeed");
+
+    // Repeated kerning records for the same pair with different amounts (including 0 vs non-zero)
+    // must fail the import and name the pair.
+    for (label, second_amount) in [("nonzero", -3), ("zero", 0)] {
+        let conflict_fnt = format!(
+            "\
+info face=\"ConflictKern\" size=8
+common lineHeight=8 base=6
+page id=0 file=\"k.png\"
+char id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=5 page=0 chnl=15
+char id=66 x=1 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=5 page=0 chnl=15
+kerning first=65 second=66 amount=-2
+kerning first=65 second=66 amount={second_amount}
+"
+        );
+        let conflict_path = dir.join(format!("conflict_{label}.fnt"));
+        fs::write(&conflict_path, conflict_fnt).expect("write conflict fnt");
+        let conflict_req = acacia_import_test_support::requests::execute_request_for(
+            AssetId::new(),
+            conflict_path.to_string_lossy().to_string(),
+            cache.to_string_lossy().to_string(),
+            dir.to_string_lossy().to_string(),
+            ImporterSettings::empty(),
+            ImportTarget::default(),
+        );
+        let err = BmfontImporter
+            .execute(&conflict_req, &mut ())
+            .expect_err("conflicting repeated kerning pair must fail")
+            .to_string();
+        assert!(
+            err.contains("(65, 66)"),
+            "expected conflicting kerning error for {label} to name pair (65, 66), got: {err}"
+        );
+    }
+
+    // Direct SFNT compilation with unfinalized BmfontData must also reject conflicting duplicate pairs.
+    let mut raw_data = parse_bmfont(same_pair_fnt.as_bytes()).expect("parse base bmfont");
+    raw_data.kernings.push(crate::bmfont::BmfontKerning {
+        first: 65,
+        second: 66,
+        amount: -4,
+    });
+    let sfnt_err = crate::bmfont::sfnt::compile_bmfont_sfnt(&raw_data, 128, |_| Ok(RgbaImage::new(4, 4)))
+        .expect_err("build_kern must also reject conflicting repeated kerning pairs");
+    assert!(
+        sfnt_err.contains("(65, 66)"),
+        "expected build_kern error to name pair (65, 66), got: {sfnt_err}"
+    );
+
+    // At size=16, scale is 64 (units_per_em = 1024), so kerning amount=-600 scales to -38,400 < i16::MIN (-32,768)
+    // and must fail naming the pair and scaled value.
+    let kern_overflow_fnt = "\
+info face=\"KernOverflow\" size=16
+common lineHeight=16 base=12
+page id=0 file=\"k.png\"
+char id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
+char id=66 x=1 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
+kerning first=65 second=66 amount=-600
+";
+    let kern_overflow_path = dir.join("kern_overflow.fnt");
+    fs::write(&kern_overflow_path, kern_overflow_fnt).expect("write kern_overflow.fnt");
+    let kern_overflow_req = acacia_import_test_support::requests::execute_request_for(
+        AssetId::new(),
+        kern_overflow_path.to_string_lossy().to_string(),
+        cache.to_string_lossy().to_string(),
+        dir.to_string_lossy().to_string(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+    );
+    let overflow_err = BmfontImporter
+        .execute(&kern_overflow_req, &mut ())
+        .expect_err("scaled kerning amount outside i16 must fail")
+        .to_string();
+    assert!(
+        overflow_err.contains("(65, 66)") && overflow_err.contains("-38400") && overflow_err.contains("overflows i16"),
+        "expected kerning overflow error naming (65, 66) and -38400, got: {overflow_err}"
+    );
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache).ok();
+}

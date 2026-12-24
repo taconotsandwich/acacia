@@ -639,12 +639,21 @@ fn build_cmap(codepoint_to_gid: &BTreeMap<u32, u16>) -> Vec<u8> {
     cmap
 }
 
+#[derive(Clone, Copy)]
+struct KernPair {
+    left: u16,
+    right: u16,
+    val: i16,
+    first: u32,
+    second: u32,
+}
+
 fn build_kern(
     bmfont: &BmfontData,
     codepoint_to_gid: &BTreeMap<u32, u16>,
     scale: i64,
 ) -> Result<Option<Vec<u8>>, String> {
-    let mut pairs: Vec<(u16, u16, i16)> = Vec::new();
+    let mut pairs: Vec<KernPair> = Vec::new();
     for k in &bmfont.kernings {
         let (Some(&left), Some(&right)) = (codepoint_to_gid.get(&k.first), codepoint_to_gid.get(&k.second)) else {
             continue;
@@ -656,17 +665,30 @@ fn build_kern(
                 k.first, k.second
             )
         })?;
-        if val != 0 {
-            pairs.push((left, right, val));
+        pairs.push(KernPair {
+            left,
+            right,
+            val,
+            first: k.first,
+            second: k.second,
+        });
+    }
+    pairs.sort_by_key(|p| (p.left, p.right));
+    for win in pairs.windows(2) {
+        if (win[0].left, win[0].right) == (win[1].left, win[1].right) && win[0].val != win[1].val {
+            return Err(format!(
+                "BMFont defines conflicting kerning amounts ({} vs {}) for pair ({}, {})",
+                win[0].val, win[1].val, win[0].first, win[0].second
+            ));
         }
     }
+    pairs.dedup_by_key(|p| (p.left, p.right));
+    pairs.retain(|p| p.val != 0);
     if pairs.is_empty() {
         return Ok(None);
     }
-    pairs.sort_by_key(|&(l, r, _)| (l, r));
-    pairs.dedup_by_key(|p| (p.0, p.1));
 
-    let subtables: Vec<&[(u16, u16, i16)]> = pairs.chunks(MAX_KERN_FORMAT0_PAIRS_PER_SUBTABLE).collect();
+    let subtables: Vec<&[KernPair]> = pairs.chunks(MAX_KERN_FORMAT0_PAIRS_PER_SUBTABLE).collect();
     let n_tables = u16::try_from(subtables.len())
         .map_err(|_| format!("BMFont kern subtable count {} overflows u16", subtables.len()))?;
     let total_bytes: usize = 4 + subtables.iter().map(|chunk| 14 + chunk.len() * 6).sum::<usize>();
@@ -688,10 +710,10 @@ fn build_kern(
         b.extend_from_slice(&search_range.to_be_bytes());
         b.extend_from_slice(&entry_selector.to_be_bytes());
         b.extend_from_slice(&range_shift.to_be_bytes());
-        for &(left, right, val) in chunk {
-            b.extend_from_slice(&left.to_be_bytes());
-            b.extend_from_slice(&right.to_be_bytes());
-            b.extend_from_slice(&val.to_be_bytes());
+        for pair in chunk {
+            b.extend_from_slice(&pair.left.to_be_bytes());
+            b.extend_from_slice(&pair.right.to_be_bytes());
+            b.extend_from_slice(&pair.val.to_be_bytes());
         }
     }
     Ok(Some(b))

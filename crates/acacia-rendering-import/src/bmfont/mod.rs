@@ -130,7 +130,16 @@ fn finalize_bmfont(mut data: BmfontData) -> Result<BmfontData, String> {
         }
     }
     data.kernings.sort_by_key(|k| (k.first, k.second));
+    for pair in data.kernings.windows(2) {
+        if pair[0].first == pair[1].first && pair[0].second == pair[1].second && pair[0].amount != pair[1].amount {
+            return Err(format!(
+                "BMFont defines conflicting kerning amounts ({} vs {}) for pair ({}, {})",
+                pair[0].amount, pair[1].amount, pair[0].first, pair[0].second
+            ));
+        }
+    }
     data.kernings.dedup_by_key(|k| (k.first, k.second));
+    data.kernings.retain(|k| k.amount != 0);
     Ok(data)
 }
 
@@ -208,9 +217,7 @@ fn apply_record_attrs(tag: &str, attrs: &BTreeMap<String, String>, data: &mut Bm
             let first = parse_u32(req(attrs, "first", "kerning")?, "kerning.first")?;
             let second = parse_u32(req(attrs, "second", "kerning")?, "kerning.second")?;
             let amount = parse_i16(req(attrs, "amount", "kerning")?, "kerning.amount")?;
-            if amount != 0 {
-                push_bounded_kerning(&mut data.kernings, BmfontKerning { first, second, amount })?;
-            }
+            push_bounded_kerning(&mut data.kernings, BmfontKerning { first, second, amount })?;
         }
         _ => {}
     }
@@ -444,9 +451,7 @@ fn parse_binary_bmfont(bytes: &[u8]) -> Result<BmfontData, String> {
                     let first = u32::from_le_bytes([rec[0], rec[1], rec[2], rec[3]]);
                     let second = u32::from_le_bytes([rec[4], rec[5], rec[6], rec[7]]);
                     let amount = i16::from_le_bytes([rec[8], rec[9]]);
-                    if amount != 0 {
-                        push_bounded_kerning(&mut data.kernings, BmfontKerning { first, second, amount })?;
-                    }
+                    push_bounded_kerning(&mut data.kernings, BmfontKerning { first, second, amount })?;
                 }
             }
             other => {
