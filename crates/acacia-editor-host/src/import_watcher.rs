@@ -58,6 +58,9 @@ use workers::{cancel_and_join_threads, reap_finished_threads, spawn_dependency_i
 pub struct ImportWatcher {
     refresh_hints: Vec<EditorRefreshHint>,
     watcher: AssetWatcher,
+    /// What the OS watch wakes when a change has settled, kept for the watch
+    /// a reconciliation replaces it with.
+    waker: Option<std::task::Waker>,
     /// The project directory (== `EditorSession::project_path`), used to resolve
     /// relative paths for the worker.
     project_dir: PathBuf,
@@ -102,6 +105,7 @@ impl ImportWatcher {
         Ok(Self {
             refresh_hints: Vec::new(),
             watcher,
+            waker: None,
             project_dir,
             watch_root,
             package_manifest,
@@ -229,6 +233,28 @@ impl ImportWatcher {
         self.in_flight
             .as_ref()
             .is_some_and(|flight| flight.request_cancel(job_id))
+    }
+
+    /// Wake `waker` when a watched change has settled, so the tick that
+    /// drains it comes for it and not on a timer.
+    pub(crate) fn set_waker(&mut self, waker: std::task::Waker) {
+        self.watcher.set_waker(waker.clone());
+        self.waker = Some(waker);
+    }
+
+    /// Whether an import is under way, or one waits for a tick to start it
+    /// or to hand its result over.
+    pub(crate) fn has_work(&self) -> bool {
+        self.in_flight.is_some()
+            || self.dependency_index_retry_in_flight
+            || self.reconciliation.is_pending()
+            || self.pending_imports.has_pending()
+            || !self.requested_imports.is_empty()
+            || !self.handoff_changes.is_empty()
+            || self
+                .build_handoff
+                .as_ref()
+                .is_some_and(|ready| ready.strong_count() > 0)
     }
 
     fn owns_flight(&self, job_id: EditorJobId) -> bool {

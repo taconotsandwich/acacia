@@ -34,6 +34,7 @@ mod offscreen;
 mod overlays;
 mod package_routes;
 mod panel_providers;
+mod pending;
 mod player_build;
 mod project_route;
 pub(crate) mod rust_extensions;

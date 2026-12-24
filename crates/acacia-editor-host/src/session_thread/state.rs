@@ -66,6 +66,14 @@ impl SessionState {
         }
     }
 
+    /// Have what reaches a live editor from other threads, with nothing
+    /// under way to wait for, wake the session thread through `waker`.
+    pub(super) fn set_waker(&self, waker: std::task::Waker) {
+        if let Some(services) = self.services() {
+            services.background().set_waker(waker);
+        }
+    }
+
     pub fn agentic_pending(&self) -> bool {
         self.services()
             .is_some_and(|services| services.agentic_jobs.borrow().pending())

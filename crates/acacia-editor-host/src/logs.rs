@@ -1,4 +1,5 @@
 use std::sync::OnceLock;
+use std::task::Waker;
 
 use acacia_console::{
     ConsoleLogSubscription, ConsoleLogSubscriptions, ConsoleTracingLayer, LogCollectorReceiver, LogCollectorSender,
@@ -28,6 +29,11 @@ pub struct LogService {
 impl LogService {
     pub fn new(receiver: LogCollectorReceiver) -> Self {
         Self { receiver }
+    }
+
+    /// Wake `waker` when an entry waits to be drained.
+    pub(crate) fn set_waker(&self, waker: Waker) {
+        self.receiver.set_waker(waker);
     }
 
     pub fn drain_into(&mut self, session: &mut EditorSession, limit: usize) -> usize {

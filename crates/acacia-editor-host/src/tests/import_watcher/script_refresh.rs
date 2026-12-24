@@ -174,3 +174,27 @@ fn a_built_library_in_the_editor_is_watched() {
     std::fs::write(root.join(library("opted")), "built again").unwrap();
     assert!(native_sources_changed(&before, &script_sources(root).unwrap()));
 }
+
+#[test]
+fn the_sources_are_next_due_one_scan_interval_after_they_were_last_read() {
+    crate::initialize_editor_registry();
+    let session = EditorSession::new();
+    let mut refresh = ScriptRefresh::new(&session);
+    let start = Instant::now();
+    assert_eq!(refresh.due(start), start, "sources never read are due at once");
+
+    refresh.observe(&session, start);
+    assert_eq!(refresh.due(start), start + SCAN_INTERVAL);
+
+    let early = start + SCAN_INTERVAL / 2;
+    refresh.observe(&session, early);
+    assert_eq!(
+        refresh.due(early),
+        start + SCAN_INTERVAL,
+        "a look before the interval has passed reads nothing"
+    );
+
+    let late = start + SCAN_INTERVAL;
+    refresh.observe(&session, late);
+    assert_eq!(refresh.due(late), late + SCAN_INTERVAL);
+}

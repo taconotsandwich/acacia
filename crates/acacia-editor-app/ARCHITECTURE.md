@@ -15,7 +15,7 @@ Package: `acacia-editor`. Zone: tooling.
 - Registers the `acacia-editor` `ApplicationPlugin`, whose `install`
   takes the editor lock of the project it was started on (`Opening`),
   spawns the `SessionThread` with the editor services, activates
-  extensions and runs session frames every `SESSION_FRAME_INTERVAL`.
+  extensions and runs session frames, at most one every `SESSION_FRAME_INTERVAL`.
 - Exposes `SessionHandle`, the window resources and the editor UI resources to native scripts.
 - Opens the live control endpoint (`--serve`), or one named after the process; the editor record
   of the project names it for `acacia run`, `list` and `stream`.

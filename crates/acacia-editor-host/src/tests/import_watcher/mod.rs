@@ -11,6 +11,8 @@ use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportBatchCancellation,
 
 use super::test_support::fixture_project_import_service;
 
+mod wakes;
+
 fn exts(list: &[&str]) -> HashSet<String> {
     list.iter().map(|e| e.to_string()).collect()
 }

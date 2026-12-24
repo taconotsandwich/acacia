@@ -6,6 +6,8 @@ use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
 
 #[path = "background_work/build_imports.rs"]
 mod build_imports;
+#[path = "background_work/due.rs"]
+mod due;
 #[path = "background_work/requested_imports.rs"]
 mod requested_imports;
 

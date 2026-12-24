@@ -69,9 +69,9 @@ Package: `acacia-editor`. Zone: tooling.
    `observe` and the `off_thread` routes use the board: all answer while busy.
    The socket (`SessionHandle::start_control`) takes only `list`, `run`, `observe`.
 2. A command's snapshot is published before its reply, so a later query sees it.
-3. The session thread owns every mutation and the final drop; with `run_frames`
-   it also ticks surfaces and background work between messages and raises
-   `revision` when something shown changes.
+3. The session thread owns every mutation and the final drop; with `run_frames` it ticks only after a message,
+   a wake through its inbox (logs, file events, wanted thumbnails, a close asked off-thread) or a tick that
+   left work due, blocks otherwise, and raises `revision` when something shown changes.
 4. Control connections run side by side, each answered in order, bounded in
    count and line length; a client that stops reading never pins shutdown.
 5. World Views register only when linked and `acacia-rendering` is on. Headless,

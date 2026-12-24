@@ -72,6 +72,9 @@ struct RenderState {
     background_capture_requests: u8,
     asset_preview_requests: u8,
     game_view_requests: u8,
+    /// The frames asked of each surface as the last drive left them, for
+    /// telling whether more were asked since.
+    driven_requests: [u8; 4],
     /// Whether the frontend has reported the Viewport's and the Asset
     /// Preview's sizes yet. The editor 2D camera frames a world from the size
     /// of its first render, so neither draws one before then.
@@ -96,6 +99,18 @@ struct RenderState {
     frame_preview_active: bool,
 }
 
+impl RenderState {
+    /// The frames asked of each surface.
+    fn requests(&self) -> [u8; 4] {
+        [
+            self.viewport_requests,
+            self.background_capture_requests,
+            self.asset_preview_requests,
+            self.game_view_requests,
+        ]
+    }
+}
+
 impl RenderCoordinator {
     pub fn new(views: Option<VisibleRenderers>, initial_requests: u8) -> Self {
         Self {
@@ -106,6 +121,7 @@ impl RenderCoordinator {
                 background_capture_requests: 0,
                 asset_preview_requests: initial_requests,
                 game_view_requests: initial_requests,
+                driven_requests: [0; 4],
                 viewport_measured: false,
                 asset_preview_measured: false,
                 game_view_measured: false,
@@ -178,6 +194,15 @@ impl RenderCoordinator {
     /// Whether the world viewport has a frame to draw.
     pub fn viewport_frame_requested(&self) -> bool {
         self.state().viewport_requests > 0
+    }
+
+    /// Whether frames were asked of a surface since the surfaces were last
+    /// driven, which the next drive may have to render. Frames a drive left
+    /// unrendered wait for what kept it from rendering them, such as a hidden
+    /// panel, and nothing is due for those.
+    pub(crate) fn frames_asked_since_drive(&self) -> bool {
+        let state = self.state();
+        state.requests() != state.driven_requests
     }
 
     /// The view the world viewport's next frame shows, for the active tool

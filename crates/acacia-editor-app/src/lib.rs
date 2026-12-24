@@ -38,9 +38,10 @@ mod test_driver;
 #[cfg(feature = "benchmarks")]
 pub mod tearoff_workload;
 
-/// How often the session thread advances the visible surfaces and background
-/// work on its own: the rate Play runs at in the editor, and the longest a
-/// background result waits before the editor draws it.
+/// The least time between two ticks of the session thread, which advances
+/// the visible surfaces and background work only while the session has work:
+/// the rate Play runs at in the editor, and the longest a background result
+/// waits before the editor draws it.
 const SESSION_FRAME_INTERVAL: Duration = Duration::from_millis(33);
 
 #[acacia_runtime::__private::linkme::distributed_slice(APPLICATION_PLUGINS)]

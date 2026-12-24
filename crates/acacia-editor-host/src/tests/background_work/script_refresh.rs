@@ -238,6 +238,36 @@ fn csharp_save_starts_one_debounced_build() {
     assert_eq!(f.builds(), 1);
 }
 
+/// Tick without moving the clock until nothing is under way.
+fn come_to_rest(f: &mut Fixture) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while f.background.due(f.now) == Some(f.now) {
+        assert!(Instant::now() < deadline, "background work did not come to rest");
+        std::thread::sleep(Duration::from_millis(2));
+        f.tick(Duration::ZERO);
+    }
+}
+
+#[test]
+fn a_script_build_keeps_background_work_due_until_a_tick_took_its_result() {
+    let mut f = Fixture::new();
+    f.tick(Duration::ZERO);
+    come_to_rest(&mut f);
+    f.save_script();
+    come_to_rest(&mut f);
+    assert_eq!(f.builds(), 0, "a save waits out its debounce on the timers alone");
+
+    f.tick(QUIET);
+    assert_eq!(f.builds(), 1);
+    assert_eq!(f.background.due(f.now), Some(f.now), "a build is under way");
+    f.tick(Duration::ZERO);
+    assert_eq!(f.background.due(f.now), Some(f.now), "a tick that found it running");
+
+    f.finish();
+    come_to_rest(&mut f);
+    assert!(f.background.due(f.now).is_some_and(|due| due > f.now));
+}
+
 #[test]
 fn several_saves_in_the_debounce_window_start_one_build() {
     let mut f = Fixture::new();

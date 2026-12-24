@@ -45,6 +45,11 @@ impl NavigationBakes {
         id
     }
 
+    /// Whether a bake runs, or one waits for a tick to start it.
+    pub(crate) fn has_work(&self) -> bool {
+        self.active.is_some() || !self.waiting.is_empty()
+    }
+
     /// A bake changes nothing but its answer, so dropping the answer cancels it.
     /// Its thread and child end with the bake.
     pub(crate) fn cancel(&mut self, session: &mut EditorSession, id: EditorJobId) -> bool {
