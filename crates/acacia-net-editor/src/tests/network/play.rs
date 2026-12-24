@@ -93,7 +93,10 @@ impl FakePlay {
         if route == api::EDITOR_SESSION_PLAY_SESSION {
             return Ok(json!({ "session": game.play }));
         }
-        assert_eq!(arguments["session"].as_str(), game.play, "{name}");
+        let asked = arguments["session"].as_str().expect("the window names the session");
+        if game.play != Some(asked) {
+            return Ok(json!({ "status": "unavailable", "reason": "stale_session", "detail": "another start" }));
+        }
         assert_eq!(arguments["domain"], NET_INSPECTION_DOMAIN);
         match route {
             api::EDITOR_SESSION_PLAY_INSPECT => Ok(game.records()),

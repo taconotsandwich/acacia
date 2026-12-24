@@ -51,15 +51,19 @@ impl GameNetwork {
 }
 
 /// A game in the editor's snapshot of the session.
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct PlayGame {
     pub(super) name: String,
     state: String,
     waits_for: Vec<AwaitedValue>,
+    /// The Play session of the game, once it was asked for it. It stays the
+    /// same for as long as the game runs, and every other question names it.
+    #[serde(skip)]
+    play: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 struct AwaitedValue {
     instance: String,
 }
@@ -98,30 +102,57 @@ pub(super) fn listed(routes: Routes<'_>) -> Result<Vec<PlayGame>, Failure> {
     Ok(snapshot.play_instances)
 }
 
+impl PlayGame {
+    pub(super) fn runs(&self) -> bool {
+        matches!(self.state.as_str(), "Playing" | "Paused")
+    }
+
+    /// Whether the game ran and will not run again in this Play.
+    pub(super) fn ended(&self) -> bool {
+        matches!(self.state.as_str(), "Stopped" | "Failed")
+    }
+}
+
 /// Capture the network of `game`, unless it does not run: a route finds only
 /// the games that do.
-pub(super) fn capture(routes: Routes<'_>, game: &PlayGame) -> GameNetwork {
-    if game.state != "Playing" && game.state != "Paused" {
+pub(super) fn capture(routes: Routes<'_>, game: &mut PlayGame) -> GameNetwork {
+    if !game.runs() {
         let doing = match game.waits_for.as_slice() {
             [] => game.state.to_lowercase(),
             [awaited, ..] => format!("waits for {}", awaited.instance),
         };
         return GameNetwork::Idle(doing);
     }
-    inspect(routes, &game.name, api::EDITOR_SESSION_PLAY_INSPECT, None)
+    inspect(routes, game, api::EDITOR_SESSION_PLAY_INSPECT, None)
         .unwrap_or_else(|failure| GameNetwork::Failed(failure.to_string()))
 }
 
-/// Give `command` to the game `name`, which answers with a new record.
-pub(super) fn command(routes: Routes<'_>, name: &str, command: &NetInspectionCommand) -> Result<GameNetwork, Failure> {
+/// Give `command` to `game`, which answers with a new record.
+pub(super) fn command(
+    routes: Routes<'_>,
+    game: &mut PlayGame,
+    command: &NetInspectionCommand,
+) -> Result<GameNetwork, Failure> {
     let command = STANDARD.encode(encode_net_inspection_command(command)?);
-    inspect(routes, name, api::EDITOR_SESSION_PLAY_COMMAND, Some(command))
+    inspect(routes, game, api::EDITOR_SESSION_PLAY_COMMAND, Some(command))
 }
 
-fn inspect(routes: Routes<'_>, game: &str, route: &str, command: Option<String>) -> Result<GameNetwork, Failure> {
-    let running: PlaySession = ask(routes, api::EDITOR_SESSION_PLAY_SESSION, json!({ "instance": game }))?;
-    let play = running.session.ok_or("it cannot be inspected yet")?;
-    let mut arguments = json!({ "instance": game, "session": play, "domain": NET_INSPECTION_DOMAIN });
+fn inspect(
+    routes: Routes<'_>,
+    game: &mut PlayGame,
+    route: &str,
+    command: Option<String>,
+) -> Result<GameNetwork, Failure> {
+    let play = match &game.play {
+        Some(play) => play.clone(),
+        None => {
+            let arguments = json!({ "instance": game.name });
+            let running: PlaySession = ask(routes, api::EDITOR_SESSION_PLAY_SESSION, arguments)?;
+            let play = running.session.ok_or("it cannot be inspected yet")?;
+            game.play.insert(play).clone()
+        }
+    };
+    let mut arguments = json!({ "instance": game.name, "session": play, "domain": NET_INSPECTION_DOMAIN });
     if let Some(command) = command {
         arguments["command"] = Value::String(command);
     }

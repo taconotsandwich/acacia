@@ -1,13 +1,17 @@
 //! The window over [`NetworkModel`]: its document, what a person does in it and
 //! what it writes back.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use acacia_editor_rs::ui::{
     UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord, UIDocumentInstanceId, UIEvent,
     UIPropertyId, UIValue,
 };
-use acacia_editor_rs::{Document, EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
+use acacia_editor_rs::{
+    Document, EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window,
+};
 
 use super::games::Failure;
 use super::link::{COMMON_LINKS, LinkField, describe};
@@ -17,15 +21,18 @@ acacia_editor_rs::package_asset!("network.html");
 
 const DOCUMENT: &str = "package://acacia-networking/network.html";
 
-/// Every capture has each game stop to answer, so a game is asked at most four
-/// times a second.
-const CAPTURE_INTERVAL: Duration = Duration::from_millis(250);
+/// Every capture has each game stop to answer, and the numbers of a table are
+/// not read faster than this.
+const CAPTURE_INTERVAL: Duration = Duration::from_millis(500);
 
 /// The network session of each game of Play, and the link it simulates.
 #[derive(Default)]
 pub(crate) struct NetworkWindow {
     gui: Option<EditorGui<Self>>,
     model: NetworkModel,
+    /// Whether Play changed since the last capture.
+    play_changed: Rc<Cell<bool>>,
+    subscription: Option<u64>,
     /// What the document shows. One that is mounted again shows nothing yet.
     shown: Option<(UIDocumentInstanceId, NetworkView)>,
 }
@@ -39,6 +46,17 @@ pub(crate) struct NetworkWindow {
 impl EditorWindow for NetworkWindow {
     fn on_enable(&mut self, window: &WindowHandle) -> Result<(), Failure> {
         window.properties_mut()?.set_update_interval(CAPTURE_INTERVAL)?;
+        let changed = Rc::clone(&self.play_changed);
+        let subscription =
+            EditorContext::current()?.subscribe(EditorEventKind::PlayModeChanged, move |_| changed.set(true))?;
+        self.subscription = Some(subscription);
+        Ok(())
+    }
+
+    fn on_disable(&mut self, _window: &WindowHandle) -> Result<(), Failure> {
+        if let Some(subscription) = self.subscription.take() {
+            EditorContext::current()?.events.unsubscribe(subscription);
+        }
         Ok(())
     }
 
@@ -86,6 +104,9 @@ impl EditorWindow for NetworkWindow {
     }
 
     fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Failure> {
+        if self.play_changed.take() {
+            self.model.play_changed();
+        }
         self.ask(|model, routes| model.refresh(routes, &Instant::now))??;
         self.paint()
     }

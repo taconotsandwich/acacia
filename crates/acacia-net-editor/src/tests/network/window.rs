@@ -110,7 +110,7 @@ impl Editor {
     /// The same after its first capture.
     fn captured(play: FakePlay) -> Self {
         let editor = Self::new(play);
-        assert!(editor.wait(250.0));
+        assert!(editor.wait(500.0));
         editor
     }
 
@@ -118,6 +118,13 @@ impl Editor {
         self.linked
             .call(operation, &arguments)
             .unwrap_or_else(|failure| panic!("{operation}: {failure}"))
+    }
+
+    /// Tell the window that Play changed to `mode`, as the editor does.
+    fn change_play(&self, mode: &'static str) {
+        self.play.borrow_mut().mode = mode;
+        let event = json!({ "kind": "playModeChanged", "state": mode });
+        assert_eq!(self.call("event", event), json!([]));
     }
 
     fn present(&self) {
@@ -341,7 +348,7 @@ fn the_window_is_there_with_networking_and_not_without_it() {
 }
 
 #[test]
-fn a_game_is_captured_while_the_window_is_visible_and_four_times_a_second() {
+fn a_game_is_captured_while_the_window_is_visible_and_twice_a_second() {
     let editor = Editor::new(full_play());
     let captures = || {
         let asked = editor.play.borrow_mut().asked();
@@ -353,11 +360,27 @@ fn a_game_is_captured_while_the_window_is_visible_and_four_times_a_second() {
     assert_eq!(captures(), 0);
 
     let updates = (0..100).filter(|_| editor.wait(10.0)).count();
-    assert_eq!((updates, captures()), (4, 4));
+    assert_eq!((updates, captures()), (2, 2));
 
     editor.call("windowVisibility", json!([]));
     assert!(!editor.wait(1_000.0));
     assert_eq!(captures(), 0);
+}
+
+#[test]
+fn nothing_is_asked_until_play_starts() {
+    let mut play = full_play();
+    play.mode = "Edit";
+    let editor = Editor::captured(play);
+    editor.play.borrow_mut().asked();
+
+    assert!(editor.wait(500.0));
+    assert_eq!(editor.play.borrow_mut().asked(), []);
+
+    editor.change_play("Playing");
+    assert_eq!(editor.play.borrow_mut().asked(), [], "the next capture is soon enough");
+    assert!(editor.wait(500.0));
+    assert_eq!(editor.items(GAMES, "name"), ["server", "client"]);
 }
 
 #[test]
@@ -372,17 +395,17 @@ fn a_capture_is_shown_once_in_each_mounted_document() {
     assert_eq!(editor.items("network-counters", "class"), ["trouble", "", ""]);
     assert_eq!(editor.items("network-common-links", "numbers")[0], "not simulated");
 
-    assert!(editor.wait(250.0), "the second capture gives the rates");
+    assert!(editor.wait(500.0), "the second capture gives the rates");
     assert_eq!(editor.items(GAMES, "received"), ["0 B/s", "0 B/s"]);
     let writes = editor.written.borrow().writes;
-    assert!(editor.wait(250.0));
+    assert!(editor.wait(500.0));
     assert_eq!(editor.written.borrow().writes, writes, "nothing changed");
 
     *editor.written.borrow_mut() = Written {
         instance: 2,
         ..Written::default()
     };
-    assert!(editor.wait(250.0));
+    assert!(editor.wait(500.0));
     assert_eq!(editor.items(GAMES, "name"), ["server", "client"]);
 }
 
@@ -391,7 +414,7 @@ fn nothing_is_written_before_the_document_is_mounted() {
     let editor = Editor::new(full_play());
     editor.written.borrow_mut().instance = 0;
 
-    assert!(editor.wait(250.0));
+    assert!(editor.wait(500.0));
 
     assert_eq!(editor.written.borrow().writes, 0);
 }
@@ -409,8 +432,8 @@ fn the_parts_without_content_are_hidden() {
         (NO_PLAY, [true; 3])
     );
 
-    editor.play.borrow_mut().mode = "Playing";
-    editor.wait(250.0);
+    editor.change_play("Playing");
+    editor.wait(500.0);
     assert_eq!(
         (editor.text("network_note").as_str(), hidden(&editor)),
         ("", [false; 3])
@@ -518,8 +541,9 @@ fn a_route_that_fails_is_reported_and_leaves_the_last_view() {
     assert_eq!(editor.failures(), json!([]));
     let writes = editor.written.borrow().writes;
 
+    editor.change_play("Paused");
     editor.play.borrow_mut().broken = Some("the session is gone");
-    assert!(editor.wait(250.0));
+    assert!(editor.wait(500.0));
 
     let failures = editor.failures();
     let [failure] = failures.as_array().expect("a list").as_slice() else {

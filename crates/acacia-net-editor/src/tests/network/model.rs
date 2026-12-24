@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use acacia_editor_protocol::routes::api;
-use acacia_net::inspection::{NetInspection, NetLinkConditionsSnapshot, NetStatsSnapshot};
+use acacia_net::inspection::{NetInspection, NetStatsSnapshot};
 
 use super::*;
 use crate::network::play::{FakeGame, FakePlay, routes, server_and_client, session};
@@ -27,6 +27,12 @@ impl Fixture {
         };
         fixture.refresh();
         fixture
+    }
+
+    /// Capture the games of a Play that changed since the last capture.
+    fn refresh_changed(&mut self) {
+        self.model.play_changed();
+        self.refresh();
     }
 
     fn refresh(&mut self) {
@@ -86,13 +92,101 @@ fn no_refusals() -> [(String, bool); 3] {
     FORMS.map(|form| (form.to_owned(), false))
 }
 
+/// The routes a refresh asks, each with the game it names.
+fn asked(fixture: &mut Fixture) -> Vec<(String, String)> {
+    fixture.play.borrow_mut().asked();
+    fixture.refresh();
+    fixture.play.borrow_mut().asked()
+}
+
+fn each(routes: &[(&str, &str)]) -> Vec<(String, String)> {
+    routes
+        .iter()
+        .map(|(route, game)| ((*route).to_owned(), (*game).to_owned()))
+        .collect()
+}
+
+const MODE: &str = api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE;
+const SNAPSHOT: &str = api::EDITOR_SESSION_SNAPSHOT;
+const SESSION: &str = api::EDITOR_SESSION_PLAY_SESSION;
+const INSPECT: &str = api::EDITOR_SESSION_PLAY_INSPECT;
+
 #[test]
-fn without_play_the_window_says_so_and_reads_no_project() {
+fn the_games_are_listed_once_for_as_long_as_play_does_not_change() {
+    let mut fixture = Fixture::new(server_and_client());
+    let captures = [(INSPECT, "server"), (INSPECT, "client")];
+    assert_eq!(asked(&mut fixture), each(&captures));
+    fixture.play.borrow_mut().game("server").state = "Paused";
+    assert_eq!(asked(&mut fixture), each(&captures));
+
+    fixture.model.play_changed();
+
+    assert_eq!(
+        asked(&mut fixture),
+        each(&[
+            (MODE, ""),
+            (SNAPSHOT, ""),
+            (SESSION, "server"),
+            (INSPECT, "server"),
+            (SESSION, "client"),
+            (INSPECT, "client"),
+        ])
+    );
+    assert_eq!(asked(&mut fixture), each(&captures));
+}
+
+#[test]
+fn the_games_are_listed_until_each_has_started() {
+    let mut games = server_and_client();
+    games[1].state = "Starting";
+    let mut fixture = Fixture::new(games);
+    let listed = [(MODE, ""), (SNAPSHOT, ""), (SESSION, "server"), (INSPECT, "server")];
+    assert_eq!(asked(&mut fixture), each(&listed));
+
+    fixture.play.borrow_mut().game("client").state = "Playing";
+    fixture.play.borrow_mut().game("client").play = None;
+    let mut asked_client = listed.to_vec();
+    asked_client.push((SESSION, "client"));
+    assert_eq!(asked(&mut fixture), each(&asked_client));
+    assert_eq!(asked(&mut fixture), each(&asked_client), "it cannot be inspected yet");
+
+    fixture.play.borrow_mut().game("client").play = Some("first");
+    asked_client.push((INSPECT, "client"));
+    assert_eq!(asked(&mut fixture), each(&asked_client));
+    assert_eq!(asked(&mut fixture), each(&[(INSPECT, "server"), (INSPECT, "client")]));
+}
+
+#[test]
+fn a_game_that_ends_by_itself_is_looked_up_and_then_left_alone() {
+    for (state, says) in [
+        ("Stopped", "does not run (stopped)"),
+        ("Failed", "does not run (failed)"),
+    ] {
+        let mut fixture = Fixture::new(server_and_client());
+        fixture.play.borrow_mut().game("client").state = state;
+        fixture.refresh();
+        assert_eq!(
+            fixture.row("client").state,
+            "gave no answer: Play has no running game 'client'"
+        );
+
+        assert_eq!(
+            asked(&mut fixture),
+            each(&[(MODE, ""), (SNAPSHOT, ""), (SESSION, "server"), (INSPECT, "server")])
+        );
+        assert_eq!(fixture.row("client").state, says);
+        assert_eq!(asked(&mut fixture), each(&[(INSPECT, "server")]));
+        assert_eq!(fixture.row("client").state, says);
+    }
+}
+
+#[test]
+fn without_play_the_window_says_so_and_asks_only_whether_it_plays() {
     let mut fixture = Fixture::new(Vec::new());
     fixture.play.borrow_mut().mode = "Edit";
-    fixture.play.borrow_mut().asked();
+    fixture.model.play_changed();
 
-    fixture.refresh();
+    assert_eq!(asked(&mut fixture), each(&[(MODE, "")]));
 
     assert_eq!(
         fixture.view(),
@@ -103,13 +197,7 @@ fn without_play_the_window_says_so_and_reads_no_project() {
             link: None,
         }
     );
-    assert_eq!(
-        fixture.play.borrow_mut().asked(),
-        [(
-            api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE.to_owned(),
-            String::new()
-        )]
-    );
+    assert_eq!(asked(&mut fixture), [], "Play has not started since");
 }
 
 #[test]
@@ -138,7 +226,7 @@ fn each_running_game_has_a_row() {
                 peers: "1".to_owned(),
                 received: "-".to_owned(),
                 sent: "-".to_owned(),
-                link: "not simulated".to_owned(),
+                link: String::new(),
                 chosen: true,
                 trouble: false,
             },
@@ -149,7 +237,7 @@ fn each_running_game_has_a_row() {
                 peers: "0".to_owned(),
                 received: "-".to_owned(),
                 sent: "-".to_owned(),
-                link: "50 ms ± 20 ms, 2 % loss".to_owned(),
+                link: "Simulates 50 ms ± 20 ms, 2 % loss".to_owned(),
                 chosen: false,
                 trouble: true,
             },
@@ -202,7 +290,7 @@ fn a_game_without_a_session_says_why() {
                 peers: "-".to_owned(),
                 received: "-".to_owned(),
                 sent: "-".to_owned(),
-                link: "-".to_owned(),
+                link: String::new(),
                 chosen: true,
                 trouble: false,
             }]
@@ -328,7 +416,7 @@ fn a_chosen_game_that_left_play_gives_way_to_the_first() {
     fixture.model.choose("client");
     fixture.play.borrow_mut().games.pop();
 
-    fixture.refresh();
+    fixture.refresh_changed();
 
     assert!(fixture.row("server").chosen);
 }
@@ -362,7 +450,7 @@ fn rates_come_from_two_captures_of_the_same_session() {
 
     fixture.play.borrow_mut().game("client").play = Some("second");
     count(&fixture, 5_000, 5_000);
-    fixture.refresh();
+    fixture.refresh_changed();
     assert_eq!(rates(&fixture), none, "the game started again");
 
     fixture.play.borrow_mut().game("client").unavailable = Some(("timed_out", "no reply"));
@@ -398,10 +486,10 @@ fn a_change_goes_to_the_chosen_game() {
     );
     assert_eq!(
         fixture.row("client").link,
-        "40 ms ± 0 ms, 2.5 % loss",
+        "Simulates 40 ms ± 0 ms, 2.5 % loss",
         "without another capture"
     );
-    assert_eq!(fixture.row("server").link, "not simulated");
+    assert_eq!(fixture.row("server").link, "");
 }
 
 #[test]
@@ -523,10 +611,10 @@ fn the_answers_go_with_the_games() {
     assert!(fixture.link().fields[0].refused);
 
     let games = std::mem::take(&mut fixture.play.borrow_mut().games);
-    fixture.refresh();
+    fixture.refresh_changed();
     assert_eq!(fixture.view().note, NO_PLAY);
     fixture.play.borrow_mut().games = games;
-    fixture.refresh();
+    fixture.refresh_changed();
 
     assert_eq!(fixture.link().answers, []);
     assert_eq!(fixture.notes(), no_refusals());
@@ -545,6 +633,7 @@ fn a_change_without_games_asks_nothing() {
 #[test]
 fn a_route_that_fails_or_answers_in_another_form_is_an_error() {
     let mut fixture = Fixture::new(server_and_client());
+    fixture.model.play_changed();
     fixture.play.borrow_mut().broken = Some("the session is gone");
     let failed = fixture.model.refresh(&routes(&fixture.play), &Instant::now);
     assert_eq!(failed.unwrap_err().to_string(), "the session is gone");
@@ -552,9 +641,6 @@ fn a_route_that_fails_or_answers_in_another_form_is_an_error() {
 
     let odd = fixture.model.refresh(&|_, _| Ok(serde_json::json!(5)), &Instant::now);
     let odd = odd.unwrap_err().to_string();
-    let start = format!(
-        "Route '{}' answered in another form: ",
-        api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE
-    );
+    let start = format!("Route '{MODE}' answered in another form: ");
     assert!(odd.starts_with(&start), "{odd}");
 }
