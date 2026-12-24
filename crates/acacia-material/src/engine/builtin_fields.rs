@@ -1,214 +1,162 @@
-//! Engine-facing reflection over built-in material scalar and color fields,
-//! including byte offsets for conflict/range tracking and PBR lobe updates.
-//! The field table is generated from the `[[material_properties]]` table of
+//! Engine-facing access to the overridable properties of the built-in
+//! material kinds by property key: each uniform property read and written
+//! as packed words, and the texture slot each texture property fills. The
+//! tables are generated from the `[[material_properties]]` table of
 //! `crates/acacia-bindgen/api/material.toml`.
 
-use acacia_core::Color;
+use acacia_core::{Color, MaterialPipelineKind};
+use acacia_render3d::{
+    MaterialPropertyKey, lit_material_keys, pbr_material_keys, stylized_material_keys, unlit_material_keys,
+};
 
 use crate::lit::LitMaterial;
-use crate::material::{
-    AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR,
-    MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material,
-};
+use crate::material::{AlphaMode, Material};
 use crate::pbr::PbrMaterial;
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
 
-/// Kind of value held by a built-in material field.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BuiltinFieldKind {
-    Float,
-    Rgba,
-    Rgb,
-    AlphaCutoff,
-}
-
-/// Typed value read from or written to a built-in material field.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum BuiltinFieldValue {
-    Float(f32),
-    Rgba(Color),
-    Rgb([f32; 3]),
-    AlphaCutoff(f32),
-}
-
-/// Engine handle to one built-in material field, with byte range metadata.
+/// One uniform property of a built-in kind, read and written as the words
+/// `MaterialPropertyKind::pack_uniform_words` packs, the words past the
+/// kind's count zero.
 #[derive(Debug, Clone, Copy)]
 pub struct BuiltinMaterialField {
-    read: fn(&dyn Material) -> Option<BuiltinFieldValue>,
-    write: fn(&mut dyn Material, BuiltinFieldValue) -> Option<()>,
-    offset: u64,
-    bytes: u64,
-    kind: BuiltinFieldKind,
-    updates_pbr_lobes: bool,
+    read: fn(&dyn Material) -> Option<[u32; 4]>,
+    write: fn(&mut dyn Material, [u32; 4]) -> Option<()>,
 }
 
 impl BuiltinMaterialField {
-    pub fn kind(&self) -> BuiltinFieldKind {
-        self.kind
-    }
-
-    pub fn byte_range(&self) -> (u64, u64) {
-        (self.offset, self.bytes)
-    }
-
-    pub fn read(&self, material: &dyn Material) -> Option<BuiltinFieldValue> {
+    /// The material's own value; `None` for a material of another kind, or
+    /// for `alpha_cutoff` on a material that is not in `Cutoff` mode.
+    pub fn read(&self, material: &dyn Material) -> Option<[u32; 4]> {
         (self.read)(material)
     }
 
-    pub fn write(&self, material: &mut dyn Material, value: BuiltinFieldValue) -> Option<()> {
-        (self.write)(material, value)?;
-        if self.updates_pbr_lobes
-            && let Some(pbr) = material.as_any_mut().downcast_mut::<PbrMaterial>()
-        {
-            refresh_pbr_lobe_flags(pbr);
-        }
-        Some(())
+    /// Write `words` into the material; `None` for a material of another
+    /// kind. It changes a value and never the material's routing: its lobe
+    /// flags stay, and `alpha_cutoff` replaces only a `Cutoff` material's
+    /// cutoff.
+    pub fn write(&self, material: &mut dyn Material, words: [u32; 4]) -> Option<()> {
+        (self.write)(material, words)
     }
 }
 
-trait MaterialFieldCodec: Sized {
-    const KIND: BuiltinFieldKind;
-    fn read_field(self) -> Option<BuiltinFieldValue>;
-    fn decode_field(value: BuiltinFieldValue) -> Option<Self>;
+/// The uniform property `key` of the built-in kind `kind`.
+pub fn field(kind: MaterialPipelineKind, key: MaterialPropertyKey) -> Option<BuiltinMaterialField> {
+    material_fields(kind)
+        .iter()
+        .find(|(field_key, _)| *field_key == key)
+        .map(|&(_, field)| field)
 }
 
-impl MaterialFieldCodec for f32 {
-    const KIND: BuiltinFieldKind = BuiltinFieldKind::Float;
-    fn read_field(self) -> Option<BuiltinFieldValue> {
-        Some(BuiltinFieldValue::Float(self))
-    }
-    fn decode_field(value: BuiltinFieldValue) -> Option<Self> {
-        match value {
-            BuiltinFieldValue::Float(v) => Some(v),
-            _ => None,
-        }
-    }
+/// The texture slot the texture property `key` of the built-in kind `kind`
+/// fills, in the order of the kind's texture bindings.
+pub fn texture_slot(kind: MaterialPipelineKind, key: MaterialPropertyKey) -> Option<usize> {
+    material_textures(kind)
+        .iter()
+        .find(|(slot_key, _)| *slot_key == key)
+        .map(|&(_, slot)| slot)
 }
 
-impl MaterialFieldCodec for Color {
-    const KIND: BuiltinFieldKind = BuiltinFieldKind::Rgba;
-    fn read_field(self) -> Option<BuiltinFieldValue> {
-        Some(BuiltinFieldValue::Rgba(self))
-    }
-    fn decode_field(value: BuiltinFieldValue) -> Option<Self> {
-        match value {
-            BuiltinFieldValue::Rgba(c) => Some(c),
-            _ => None,
-        }
-    }
+/// A material field's value as packed words.
+trait FieldWords: Sized {
+    fn to_words(&self) -> [u32; 4];
+    fn from_words(words: [u32; 4]) -> Self;
 }
 
-impl MaterialFieldCodec for [f32; 3] {
-    const KIND: BuiltinFieldKind = BuiltinFieldKind::Rgb;
-    fn read_field(self) -> Option<BuiltinFieldValue> {
-        Some(BuiltinFieldValue::Rgb(self))
+impl FieldWords for f32 {
+    fn to_words(&self) -> [u32; 4] {
+        [self.to_bits(), 0, 0, 0]
     }
-    fn decode_field(value: BuiltinFieldValue) -> Option<Self> {
-        match value {
-            BuiltinFieldValue::Rgb(c) => Some(c),
-            _ => None,
-        }
+    fn from_words(words: [u32; 4]) -> Self {
+        f32::from_bits(words[0])
     }
 }
 
-impl MaterialFieldCodec for AlphaMode {
-    const KIND: BuiltinFieldKind = BuiltinFieldKind::AlphaCutoff;
-    fn read_field(self) -> Option<BuiltinFieldValue> {
-        match self {
-            Self::Cutoff(v) => Some(BuiltinFieldValue::AlphaCutoff(v)),
-            _ => None,
-        }
+impl FieldWords for [f32; 2] {
+    fn to_words(&self) -> [u32; 4] {
+        [self[0].to_bits(), self[1].to_bits(), 0, 0]
     }
-    fn decode_field(value: BuiltinFieldValue) -> Option<Self> {
-        match value {
-            BuiltinFieldValue::AlphaCutoff(v) => Some(Self::Cutoff(v)),
-            _ => None,
-        }
+    fn from_words(words: [u32; 4]) -> Self {
+        [f32::from_bits(words[0]), f32::from_bits(words[1])]
+    }
+}
+
+impl FieldWords for [f32; 3] {
+    fn to_words(&self) -> [u32; 4] {
+        [self[0].to_bits(), self[1].to_bits(), self[2].to_bits(), 0]
+    }
+    fn from_words(words: [u32; 4]) -> Self {
+        [
+            f32::from_bits(words[0]),
+            f32::from_bits(words[1]),
+            f32::from_bits(words[2]),
+        ]
+    }
+}
+
+impl FieldWords for Color {
+    fn to_words(&self) -> [u32; 4] {
+        [self.r.to_bits(), self.g.to_bits(), self.b.to_bits(), self.a.to_bits()]
+    }
+    fn from_words(words: [u32; 4]) -> Self {
+        Color::new(
+            f32::from_bits(words[0]),
+            f32::from_bits(words[1]),
+            f32::from_bits(words[2]),
+            f32::from_bits(words[3]),
+        )
     }
 }
 
 macro_rules! field_entry {
-    ($material:ty, $field:ident, $value:ty, $lobes:expr) => {
+    ($material:ty, $field:ident, $value:ty) => {
         BuiltinMaterialField {
-            read: |m| m.as_any().downcast_ref::<$material>()?.$field.read_field(),
-            write: |m, v| {
-                m.as_any_mut().downcast_mut::<$material>()?.$field = <$value>::decode_field(v)?;
+            read: |m| Some(m.as_any().downcast_ref::<$material>()?.$field.to_words()),
+            write: |m, words| {
+                m.as_any_mut().downcast_mut::<$material>()?.$field = <$value>::from_words(words);
                 Some(())
             },
-            offset: core::mem::offset_of!($material, $field) as u64,
-            bytes: core::mem::size_of::<$value>() as u64,
-            kind: <$value>::KIND,
-            updates_pbr_lobes: $lobes,
         }
     };
 }
 
 /// One row of the generated field table: the property `$field` of
-/// `$material`, read and written as its descriptor kind. `alpha_cutoff` is
-/// the payload of `AlphaMode::Cutoff`, so it lives in the `alpha_mode` field.
+/// `$material` under `$key`, read and written as its descriptor kind.
+/// `alpha_cutoff` is the payload of `AlphaMode::Cutoff`, so it lives in the
+/// `alpha_mode` field and exists only in that mode.
 macro_rules! builtin_field {
-    ($material:ty, alpha_cutoff, float, $activates:literal) => {
+    ($material:ty, $key:path, alpha_cutoff, float) => {
         (
-            "alpha_cutoff",
-            field_entry!($material, alpha_mode, AlphaMode, $activates),
+            $key,
+            BuiltinMaterialField {
+                read: |m| match m.as_any().downcast_ref::<$material>()?.alpha_mode {
+                    AlphaMode::Cutoff(cutoff) => Some(cutoff.to_words()),
+                    AlphaMode::Opaque | AlphaMode::Blend => None,
+                },
+                write: |m, words| {
+                    if let AlphaMode::Cutoff(cutoff) = &mut m.as_any_mut().downcast_mut::<$material>()?.alpha_mode {
+                        *cutoff = f32::from_words(words);
+                    }
+                    Some(())
+                },
+            },
         )
     };
-    ($material:ty, $field:ident, float, $activates:literal) => {
-        (stringify!($field), field_entry!($material, $field, f32, $activates))
+    ($material:ty, $key:path, $field:ident, float) => {
+        ($key, field_entry!($material, $field, f32))
     };
-    ($material:ty, $field:ident, vec3, $activates:literal) => {
-        (
-            stringify!($field),
-            field_entry!($material, $field, [f32; 3], $activates),
-        )
+    ($material:ty, $key:path, $field:ident, vec2) => {
+        ($key, field_entry!($material, $field, [f32; 2]))
     };
-    ($material:ty, $field:ident, color, $activates:literal) => {
-        (stringify!($field), field_entry!($material, $field, Color, $activates))
+    ($material:ty, $key:path, $field:ident, vec3) => {
+        ($key, field_entry!($material, $field, [f32; 3]))
+    };
+    ($material:ty, $key:path, $field:ident, color) => {
+        ($key, field_entry!($material, $field, Color))
     };
 }
 
 include!("../../../../bindings/output/builtin_material_fields.rs");
-
-/// Resolve a named built-in material field for engine animation or tweening.
-pub fn resolve(material: &dyn Material, name: &str) -> Option<BuiltinMaterialField> {
-    material_fields(material)
-        .iter()
-        .find(|(field, _)| *field == name)
-        .map(|&(_, field)| field)
-}
-
-/// Recompute PBR extension lobe flags from the current parameter and texture state.
-pub fn refresh_pbr_lobe_flags(material: &mut PbrMaterial) {
-    let flags = [
-        (
-            material.clearcoat > 0.0 || material.clearcoat_texture.is_some(),
-            MATERIAL_FLAG_CLEARCOAT,
-        ),
-        (
-            material.sheen_color.iter().any(|v| *v > 0.0) || material.sheen_color_texture.is_some(),
-            MATERIAL_FLAG_SHEEN,
-        ),
-        (
-            material.ior != 1.5
-                || material.specular != 1.0
-                || material.specular_color != [1.0; 3]
-                || material.specular_texture.is_some(),
-            MATERIAL_FLAG_SPECULAR,
-        ),
-        (
-            material.transmission > 0.0 || material.transmission_texture.is_some(),
-            MATERIAL_FLAG_TRANSMISSION,
-        ),
-        (
-            material.anisotropy_strength != 0.0 || material.anisotropy_texture.is_some(),
-            MATERIAL_FLAG_ANISOTROPY,
-        ),
-    ]
-    .into_iter()
-    .fold(0, |flags, (enabled, bit)| flags | if enabled { bit } else { 0 });
-    material.lobe_flags = (material.lobe_flags & !MATERIAL_LOBE_FLAGS) | flags;
-}
 
 #[cfg(test)]
 #[path = "../tests/engine/builtin_fields/mod.rs"]

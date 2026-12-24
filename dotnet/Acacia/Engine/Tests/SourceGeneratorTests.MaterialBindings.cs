@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Text;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -47,21 +46,22 @@ sampler = "main_sampler"
         );
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
         string source = generated.SourceText.ToString();
-        ulong signature = XxHash64.Hash(
-            Encoding.UTF8.GetBytes(
-                "Acacia.ProjectMaterial\0color:base_color\0float:rim_width\0vec3:light_direction\0texture:"
-                    + "albedo_texture\0"
-            )
-        );
 
         Assert.Contains("namespace Game.Rendering;", source);
         Assert.Contains("public sealed class CharacterSurfaceMaterial : ProjectMaterial", source);
-        Assert.Contains($"private const ulong BindingSignature = {signature}UL;", source);
+        Assert.Contains("public CharacterSurfaceMaterial(MaterialOverrides overrides) : base(overrides)", source);
+        Assert.Contains("private static readonly MaterialPropertyKey BaseColorKey = new(\"base_color\");", source);
+        Assert.Contains(
+            "private static readonly MaterialPropertyKey AlbedoTextureKey = new(\"albedo_texture\");",
+            source
+        );
+        Assert.DoesNotContain("BindingSignature", source);
         Assert.Contains("public Color BaseColor", source);
         Assert.Contains("get => GetColor(BaseColorKey);", source);
         Assert.Contains("set => SetFloat(RimWidthKey, value);", source);
         Assert.Contains("public Vector3 LightDirection", source);
-        Assert.Contains("public AssetRef<TextureAsset> AlbedoTexture", source);
+        Assert.Contains("public TextureRef AlbedoTexture", source);
+        Assert.Contains("get => GetTexture(AlbedoTextureKey);", source);
     }
 
     [Fact]

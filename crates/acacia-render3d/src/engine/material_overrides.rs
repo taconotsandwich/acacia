@@ -483,7 +483,10 @@ pub fn install_material_overrides(world: &mut World) {
     for type_id in renderer_types() {
         let mut registry = world.component_registry_mut();
         let added = registry.add_required::<MaterialOverrides>(type_id, "MaterialOverrides", RemovalPolicy::Prevent);
-        assert!(added, "a renderer that names a material requires MaterialOverrides once");
+        assert!(
+            added,
+            "a renderer that names a material requires MaterialOverrides once"
+        );
         world.on_remove(
             type_id,
             ComponentHook {

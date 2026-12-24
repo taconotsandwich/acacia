@@ -7,7 +7,6 @@ pub(super) struct CollectionResources<'a> {
     pub uploads: &'a mut FrameUploadBatch,
     pub bind_groups: &'a mut BindGroupStore,
     pub textures: &'a mut TextureStore,
-    pub runtime_textures: &'a mut RuntimeTextureRegistry,
     pub samplers: &'a mut SamplerCache,
     pub mesh_gpu_store: &'a mut MeshGpuStore,
     pub material_bind_groups: &'a mut MaterialBindGroupStore,
@@ -15,6 +14,7 @@ pub(super) struct CollectionResources<'a> {
     pub material_store: Option<&'a MaterialStore>,
     pub profiles: Option<&'a crate::DiffusionProfileTable>,
     pub authored_materials: Option<&'a AuthoredMaterialGpuStore>,
+    pub object_materials: Option<&'a ObjectMaterialStore>,
     pub vertex_overrides: Option<&'a MeshVertexOverrideStore>,
     pub draw_lists: &'a mut DrawLists,
     pub live_materials: &'a mut HashSet<MaterialId>,
@@ -125,7 +125,7 @@ pub(super) fn encode_sort_key(sort_layer: u8, sort_order: u16, entity_index: u32
 }
 
 pub(super) struct PreparedDrawEmit<'a> {
-    pub entity_index: u32,
+    pub entity: Entity,
     pub meta: DrawMeta,
     pub prepared: PreparedRendererMaterial,
     pub gpu_mesh: GpuMesh,
@@ -172,12 +172,12 @@ pub(super) fn emit_lod_draws(emit: PreparedDrawEmit<'_>, incoming: Option<Incomi
 
 pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Option<(IncomingLod, u32)>) {
     let incoming = incoming.filter(|_| dithers_lod(&emit.prepared));
-    let sort_key = encode_sort_key(emit.meta.sort_layer, emit.meta.sort_order, emit.entity_index);
+    let sort_key = encode_sort_key(emit.meta.sort_layer, emit.meta.sort_order, emit.entity.index());
     match emit.prepared {
         PreparedRendererMaterial::Builtin(prepared) => {
             let draw =
                 |gpu_mesh: GpuMesh, bounds_center: Vec3, bounds_radius: f32, slot: u32, _lod_fade: f32| DrawCommand {
-                    entity_index: emit.entity_index,
+                    entity_index: emit.entity.index(),
                     material_id: emit.meta.material_id,
                     gpu_mesh,
                     vertex_buffer_override: emit.vertex_buffer_override,
@@ -232,7 +232,7 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                 emit.draw_lists,
                 prepared,
                 AuthoredDrawSource {
-                    entity_index: emit.entity_index,
+                    entity: emit.entity,
                     material_id: emit.meta.material_id,
                     gpu_mesh: emit.gpu_mesh,
                     vertex_buffer_override: emit.vertex_buffer_override,
@@ -294,12 +294,12 @@ pub(super) fn collect_mesh_entity(
         res.material_store,
         res.profiles,
         res.authored_materials,
+        res.object_materials,
         res.material_bind_groups,
         res.gpu,
         res.buffers,
         res.bind_groups,
         res.textures,
-        res.runtime_textures,
         res.samplers,
         res.default_materials,
     ) else {
@@ -354,7 +354,7 @@ pub(super) fn collect_mesh_entity(
 
     emit_lod_draws_with_slot(
         PreparedDrawEmit {
-            entity_index: input.entity.index(),
+            entity: input.entity,
             meta: input.renderer.into(),
             prepared,
             gpu_mesh,
@@ -395,12 +395,12 @@ pub(super) fn collect_skinned_entity(
         res.material_store,
         res.profiles,
         res.authored_materials,
+        res.object_materials,
         res.material_bind_groups,
         res.gpu,
         res.buffers,
         res.bind_groups,
         res.textures,
-        res.runtime_textures,
         res.samplers,
         res.default_materials,
     ) else {
@@ -448,7 +448,7 @@ pub(super) fn collect_skinned_entity(
     res.live_materials.insert(input.renderer.material());
 
     emit_prepared_draw(PreparedDrawEmit {
-        entity_index: input.entity.index(),
+        entity: input.entity,
         meta: input.renderer.into(),
         prepared,
         gpu_mesh: level.gpu_mesh,
@@ -488,12 +488,12 @@ pub(super) fn collect_billboard_entity(
         res.material_store,
         res.profiles,
         res.authored_materials,
+        res.object_materials,
         res.material_bind_groups,
         res.gpu,
         res.buffers,
         res.bind_groups,
         res.textures,
-        res.runtime_textures,
         res.samplers,
         res.default_materials,
     ) else {
@@ -509,7 +509,7 @@ pub(super) fn collect_billboard_entity(
     res.live_materials.insert(renderer.material());
 
     emit_prepared_draw(PreparedDrawEmit {
-        entity_index: entity.index(),
+        entity,
         meta: DrawMeta {
             material_id: renderer.material(),
             casts_shadows: false,

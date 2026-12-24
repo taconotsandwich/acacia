@@ -6,7 +6,6 @@ pub(super) type CollectDrawGpuResources<'a> = (
     Option<ResMut<'a, FrameUploadBatch>>,
     Option<ResMut<'a, BindGroupStore>>,
     Option<ResMut<'a, TextureStore>>,
-    Option<ResMut<'a, RuntimeTextureRegistry>>,
     Option<ResMut<'a, SamplerCache>>,
     Option<ResMut<'a, MeshGpuStore>>,
     Option<ResMut<'a, InstanceTable>>,
@@ -19,6 +18,7 @@ pub(super) type CollectDrawSceneResources<'a> = (
     Option<Res<'a, crate::DiffusionProfileTable>>,
     Option<Res<'a, AuthoredMaterialGpuStore>>,
     Option<Res<'a, AuthoredMaterialStore>>,
+    Option<Res<'a, ObjectMaterialStore>>,
     Option<Res<'a, MeshVertexOverrideStore>>,
     Option<ResMut<'a, SkinnedMeshGpuStore>>,
     Option<Res<'a, acacia_render3d::StaticInstanceBatches>>,
@@ -91,7 +91,7 @@ pub(super) enum PreparedRendererMaterial {
 }
 
 pub(super) struct AuthoredDrawSource {
-    pub(super) entity_index: u32,
+    pub(super) entity: Entity,
     pub(super) material_id: MaterialId,
     pub(super) gpu_mesh: GpuMesh,
     pub(super) vertex_buffer_override: Option<acacia_gpu::GpuBufferId>,
@@ -113,7 +113,7 @@ impl AuthoredDrawSource {
         sort_key: SortKey,
     ) -> AuthoredDrawCommand {
         AuthoredDrawCommand {
-            entity_index: self.entity_index,
+            entity: self.entity,
             material_id: self.material_id,
             gpu_mesh: self.gpu_mesh.clone(),
             vertex_buffer_override: self.vertex_buffer_override,
@@ -140,7 +140,7 @@ pub(super) fn push_authored_draws(
             &prepared,
             prepared.pipelines.opaque.clone(),
             acacia_render::material::MaterialPassTag::OPAQUE,
-            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity_index),
+            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity.index()),
         ));
     }
     if !prepared.pipelines.transparent.is_empty() {
@@ -148,7 +148,7 @@ pub(super) fn push_authored_draws(
             &prepared,
             prepared.pipelines.transparent.clone(),
             acacia_render::material::MaterialPassTag::TRANSPARENT,
-            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity_index),
+            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity.index()),
         ));
     }
     for tag in prepared.custom_tags.iter() {
@@ -156,11 +156,14 @@ pub(super) fn push_authored_draws(
             &prepared,
             Arc::from([]),
             tag.clone(),
-            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity_index),
+            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity.index()),
         ));
     }
 }
 
+/// Resolve what `entity` draws `material_id` with. The entity's own bind
+/// group in `object_materials` stands in for the material's; the pipelines,
+/// passes and draw list are always the material's.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn prepare_material_draw(
     label: &str,
@@ -169,20 +172,21 @@ pub(super) fn prepare_material_draw(
     material_store: Option<&MaterialStore>,
     profiles: Option<&crate::DiffusionProfileTable>,
     authored_materials: Option<&AuthoredMaterialGpuStore>,
+    object_materials: Option<&ObjectMaterialStore>,
     material_bind_groups: &mut MaterialBindGroupStore,
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
     bind_groups: &mut BindGroupStore,
     textures: &mut TextureStore,
-    runtime_textures: &mut RuntimeTextureRegistry,
     samplers: &mut SamplerCache,
     default_materials: &DefaultMaterialBindGroups,
 ) -> Option<PreparedRendererMaterial> {
+    let object_bind_group = object_materials.and_then(|store| store.bind_group(entity, material_id));
     if let Some(store) = authored_materials
         && let Some(material) = store.get(material_id)
     {
         return Some(PreparedRendererMaterial::Authored(PreparedAuthoredDraw {
-            material_bind_group: material.bind_group,
+            material_bind_group: object_bind_group.unwrap_or(material.bind_group),
             pipelines: material.pipelines,
             custom_tags: store.custom_tags(material_id),
         }));
@@ -211,7 +215,6 @@ pub(super) fn prepare_material_draw(
         buffers,
         bind_groups,
         textures,
-        runtime_textures,
         samplers,
         default_materials.layout_for_pipeline(material_info.pipeline),
         default_materials.white_texture,
@@ -225,7 +228,10 @@ pub(super) fn prepare_material_draw(
     };
 
     Some(PreparedRendererMaterial::Builtin(PreparedMaterialDraw {
-        material_bind_groups: MaterialPassBindGroups::for_passes(material_info.passes, material_bind_group),
+        material_bind_groups: MaterialPassBindGroups::for_passes(
+            material_info.passes,
+            object_bind_group.unwrap_or(material_bind_group),
+        ),
         alpha_mode: material_info.alpha_mode,
         pipeline_kind: material_info.pipeline,
         material_passes: material_info.passes,

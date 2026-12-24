@@ -155,9 +155,8 @@ impl Reader<'_> {
             }
             9 => {
                 target.adapter = Some(AdapterTarget::Material {
-                    id_lo: self.u64()?,
-                    id_hi: self.u64()?,
-                    parameter: self.string()?,
+                    entity: self.u64()?,
+                    key: self.u64()?,
                 });
             }
             _ => return Err(TweenError::InvalidComposition),

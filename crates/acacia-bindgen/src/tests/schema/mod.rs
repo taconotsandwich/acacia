@@ -170,7 +170,7 @@ fn parse_material_properties() {
         material = "Pbr"
         properties = [
             { name = "base_color", kind = "color" },
-            { name = "sheen_color", kind = "vec3", activates = true },
+            { name = "sheen_color", kind = "vec3" },
             { name = "metallic", kind = "float" },
             { name = "tiling", kind = "vec2" },
             { name = "normal_texture", kind = "texture", slot = 1 },
@@ -184,16 +184,16 @@ fn parse_material_properties() {
     let properties: Vec<_> = entry
         .properties
         .iter()
-        .map(|property| (property.name.as_str(), property.kind, property.activates, property.slot))
+        .map(|property| (property.name.as_str(), property.kind, property.slot))
         .collect();
     assert_eq!(
         properties,
         [
-            ("base_color", MaterialPropertyKind::Color, false, None),
-            ("sheen_color", MaterialPropertyKind::Vec3, true, None),
-            ("metallic", MaterialPropertyKind::Float, false, None),
-            ("tiling", MaterialPropertyKind::Vec2, false, None),
-            ("normal_texture", MaterialPropertyKind::Texture, false, Some(1)),
+            ("base_color", MaterialPropertyKind::Color, None),
+            ("sheen_color", MaterialPropertyKind::Vec3, None),
+            ("metallic", MaterialPropertyKind::Float, None),
+            ("tiling", MaterialPropertyKind::Vec2, None),
+            ("normal_texture", MaterialPropertyKind::Texture, Some(1)),
         ]
     );
 }

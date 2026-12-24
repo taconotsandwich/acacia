@@ -14,7 +14,8 @@ struct MaterialEntry {
     identity: MaterialIdentity,
 }
 
-/// Identifies one stored instance, including across replacement under the same asset ID.
+/// Identifies the values one stored material holds: a replacement under the
+/// same asset ID and an edit in place each give a new identity.
 #[derive(Clone, Debug)]
 pub struct MaterialIdentity(Arc<()>);
 impl PartialEq for MaterialIdentity {
@@ -55,9 +56,10 @@ impl MaterialStore {
     }
 
     pub fn get_mut<M: Material + 'static>(&mut self, id: MaterialId) -> Option<&mut M> {
-        self.materials
-            .get_mut(&id)
-            .and_then(|mat| mat.value.as_any_mut().downcast_mut::<M>())
+        let entry = self.materials.get_mut(&id)?;
+        let value = entry.value.as_any_mut().downcast_mut::<M>()?;
+        entry.identity = MaterialIdentity(Arc::new(()));
+        Some(value)
     }
 
     pub fn remove(&mut self, id: MaterialId) -> bool {
@@ -80,13 +82,6 @@ impl MaterialStore {
         self.materials
             .iter()
             .map(|(id, material)| (*id, material.value.as_ref()))
-    }
-
-    /// Type-erased mutable access to a stored material. Used to drive a
-    /// material's base-color from a live runtime texture without knowing its
-    /// concrete type (see [`Material::set_base_runtime_texture`]).
-    pub fn material_mut(&mut self, id: MaterialId) -> Option<&mut dyn Material> {
-        self.materials.get_mut(&id).map(|entry| entry.value.as_mut())
     }
 
     /// Records that `id` could not be hydrated and answers whether that is news.

@@ -63,7 +63,6 @@ struct TextureSignature {
 struct InstanceGpuSignature {
     shader_descriptor_digest: [u8; 32],
     value_digest: [u8; 32],
-    runtime_revision: u64,
     textures: Vec<TextureSignature>,
 }
 
@@ -148,7 +147,6 @@ impl AuthoredMaterialGpuStore {
         let signature = InstanceGpuSignature {
             shader_descriptor_digest: asset.instance.shader_descriptor_digest,
             value_digest: asset.instance.value_digest,
-            runtime_revision: asset.runtime_revision(),
             textures: resolved
                 .iter()
                 .map(|binding| TextureSignature {
@@ -167,7 +165,7 @@ impl AuthoredMaterialGpuStore {
         }
 
         self.destroy_material(material_id, buffers, bind_groups);
-        let uniform_bytes = bytemuck::cast_slice(asset.uniform_words.as_slice());
+        let uniform_bytes = bytemuck::cast_slice(asset.instance.uniform_words.as_slice());
         if uniform_bytes.len() != asset.shader.uniform_size as usize {
             return Err(format!(
                 "material uniform payload is {} bytes, shader requires {}",
@@ -175,53 +173,24 @@ impl AuthoredMaterialGpuStore {
                 asset.shader.uniform_size
             ));
         }
-        let buffer = (!uniform_bytes.is_empty()).then(|| {
-            buffers.create_init(
-                gpu,
-                "authored_material",
-                uniform_bytes,
-                acacia_rhi::BufferUsages::UNIFORM,
-            )
-        });
-
-        let mut entries = Vec::with_capacity(resolved.len() * 2 + usize::from(buffer.is_some()));
-        if let Some(buffer) = buffer {
-            entries.push(CachedBindGroupEntry::Buffer {
-                binding: 0,
-                handle: buffer,
-            });
-        }
-        for (texture, resolved) in asset.instance.textures.iter().zip(&resolved) {
-            entries.push(CachedBindGroupEntry::TextureView {
-                binding: texture.binding,
-                handle: resolved.texture,
-            });
-        }
-        for sampler in &asset.shader.samplers {
-            let resolved = asset
-                .instance
-                .textures
-                .iter()
-                .zip(&resolved)
-                .find_map(|(texture, resolved)| (texture.sampler_binding == sampler.binding).then_some(resolved))
-                .ok_or_else(|| format!("material sampler '{}' has no resolved texture user", sampler.name))?;
-            entries.push(CachedBindGroupEntry::Sampler {
-                binding: sampler.binding,
-                handle: resolved.sampler,
-            });
-        }
-        entries.sort_by_key(|entry| match entry {
-            CachedBindGroupEntry::Buffer { binding, .. }
-            | CachedBindGroupEntry::TextureView { binding, .. }
-            | CachedBindGroupEntry::Sampler { binding, .. } => *binding,
-        });
-        let bind_group = match bind_groups.create_group(gpu, shader_gpu.layout, &entries, buffers, textures, samplers) {
+        let buffer = create_authored_uniform_buffer(gpu, buffers, uniform_bytes);
+        let bind_group = match create_authored_bind_group(
+            asset,
+            shader_gpu.layout,
+            buffer,
+            &resolved,
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+        ) {
             Ok(bind_group) => bind_group,
             Err(error) => {
                 if let Some(buffer) = buffer {
                     let _ = buffers.destroy(buffer);
                 }
-                return Err(error.to_string());
+                return Err(error);
             }
         };
         self.materials.insert(
@@ -401,8 +370,69 @@ impl Default for AuthoredMaterialGpuStore {
     }
 }
 
+/// The uniform buffer of an authored material holding `bytes`, or `None`
+/// for a shader with no uniforms.
+pub(crate) fn create_authored_uniform_buffer(
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+    bytes: &[u8],
+) -> Option<GpuBufferId> {
+    (!bytes.is_empty()).then(|| buffers.create_init(gpu, "authored_material", bytes, acacia_rhi::BufferUsages::UNIFORM))
+}
+
+/// The group-3 bind group of `asset` in its shader's `layout`: `buffer` at
+/// binding 0, then each texture of `resolved`, in the instance's texture
+/// order, and the sampler each shader sampler binding takes from it.
 #[allow(clippy::too_many_arguments)]
-fn resolve_textures(
+pub(crate) fn create_authored_bind_group(
+    asset: &AuthoredMaterialAsset,
+    layout: GpuBindGroupLayoutId,
+    buffer: Option<GpuBufferId>,
+    resolved: &[crate::material::ResolvedTextureBinding],
+    gpu: &GpuDevice,
+    buffers: &BufferStore,
+    bind_groups: &mut BindGroupStore,
+    textures: &TextureStore,
+    samplers: &SamplerCache,
+) -> Result<GpuBindGroupId, String> {
+    let mut entries = Vec::with_capacity(resolved.len() * 2 + usize::from(buffer.is_some()));
+    if let Some(buffer) = buffer {
+        entries.push(CachedBindGroupEntry::Buffer {
+            binding: 0,
+            handle: buffer,
+        });
+    }
+    for (texture, resolved) in asset.instance.textures.iter().zip(resolved) {
+        entries.push(CachedBindGroupEntry::TextureView {
+            binding: texture.binding,
+            handle: resolved.texture,
+        });
+    }
+    for sampler in &asset.shader.samplers {
+        let resolved = asset
+            .instance
+            .textures
+            .iter()
+            .zip(resolved)
+            .find_map(|(texture, resolved)| (texture.sampler_binding == sampler.binding).then_some(resolved))
+            .ok_or_else(|| format!("material sampler '{}' has no resolved texture user", sampler.name))?;
+        entries.push(CachedBindGroupEntry::Sampler {
+            binding: sampler.binding,
+            handle: resolved.sampler,
+        });
+    }
+    entries.sort_by_key(|entry| match entry {
+        CachedBindGroupEntry::Buffer { binding, .. }
+        | CachedBindGroupEntry::TextureView { binding, .. }
+        | CachedBindGroupEntry::Sampler { binding, .. } => *binding,
+    });
+    bind_groups
+        .create_group(gpu, layout, &entries, buffers, textures, samplers)
+        .map_err(|error| error.to_string())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn resolve_textures(
     asset: &AuthoredMaterialAsset,
     gpu: &GpuDevice,
     textures: &mut TextureStore,

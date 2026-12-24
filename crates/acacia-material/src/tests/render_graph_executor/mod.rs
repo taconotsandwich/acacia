@@ -168,7 +168,7 @@ fn custom_pass_tag_draws_route_to_authored_custom_and_respect_culling_and_sortin
     };
     let mut lists = DrawLists::new();
     lists.push_authored(AuthoredDrawCommand {
-        entity_index: 1,
+        entity: Entity::new(1, 0),
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: mesh.clone(),
         vertex_buffer_override: None,

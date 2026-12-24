@@ -234,7 +234,6 @@ impl AssetLoader for PbrMaterialLoader {
             metallic: def.metallic.clamp(0.0, 1.0),
             roughness: def.roughness.clamp(0.04, 1.0),
             albedo_texture: parse_asset_handle(def.albedo_texture.as_deref(), ctx)?,
-            albedo_runtime_texture: None,
             normal_texture: parse_asset_handle(def.normal_texture.as_deref(), ctx)?,
             metallic_roughness_texture: parse_asset_handle(def.metallic_roughness_texture.as_deref(), ctx)?,
             emissive_color: def.emissive_color,

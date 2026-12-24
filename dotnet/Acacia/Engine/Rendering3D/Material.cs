@@ -69,21 +69,6 @@ public abstract class Material
         }
     }
 
-    /// <summary>The RuntimeTexture sampled by Unlit and Lit materials.</summary>
-    public RuntimeTexture? RuntimeBaseTexture
-    {
-        get
-        {
-            unsafe
-            {
-                ulong handle;
-                ThrowIfFailed(NativeMethods.acacia_material_get_base_runtime_texture(IdLo, IdHi, (nint)(&handle)));
-                return handle == 0 ? null : RuntimeTexture.WrapBorrowed(handle);
-            }
-        }
-        set => ThrowIfFailed(NativeMethods.acacia_material_set_base_runtime_texture(IdLo, IdHi, value?.Handle ?? 0));
-    }
-
     /// <summary>The alpha blending mode of this material.</summary>
     public AlphaMode AlphaMode
     {

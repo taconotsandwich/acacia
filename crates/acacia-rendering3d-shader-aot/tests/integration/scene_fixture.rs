@@ -22,6 +22,7 @@ use acacia_render2d::{InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Pixel {
     Reddish,
+    Greenish,
     Bluish,
 }
 
@@ -36,6 +37,7 @@ impl Pixel {
         };
         match self {
             Self::Reddish => mostly(0),
+            Self::Greenish => mostly(1),
             Self::Bluish => mostly(2),
         }
     }

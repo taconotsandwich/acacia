@@ -106,19 +106,19 @@ internal static partial class NativeTestFixtures
 
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_test_tween_material_install();
+    internal static partial ulong acacia_test_tween_material_install(byte material);
 
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_test_tween_material_property_key(byte kind);
+    internal static partial ulong acacia_test_tween_material_property_key(byte index);
 
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_test_tween_material_change(ulong lo, ulong hi, byte change);
+    internal static partial byte acacia_test_tween_material_change(ulong entity, byte change);
 
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_test_tween_material_override_present();
+    internal static partial byte acacia_test_tween_material_override_present(ulong entity, byte index);
 
     // Declarations for the animation test fixture exports: a native app whose animators run
     // the runtime's own systems. Like the other fixtures they exist only in a runtime built with

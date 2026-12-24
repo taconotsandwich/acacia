@@ -116,9 +116,18 @@ fn retired_ui_adapter_tags_are_rejected_while_surviving_adapter_tags_decode() {
 
     let mut material = header();
     material.push(9);
-    material.extend(1u64.to_le_bytes());
-    material.extend(2u64.to_le_bytes());
-    material.extend(9u32.to_le_bytes());
-    material.extend(b"roughness");
+    material.extend((1u64 << 32).to_le_bytes());
+    material.extend(0x6303_c5bd_e128_05cbu64.to_le_bytes());
     assert!(decode(&material, &clip).is_ok());
+
+    // Tag 9 is the renderer entity and the property key: a payload without
+    // the key is truncated, and a parameter name after it is trailing.
+    let mut short = header();
+    short.push(9);
+    short.extend((1u64 << 32).to_le_bytes());
+    assert!(decode(&short, &clip).is_err());
+    let mut named = material.clone();
+    named.extend(9u32.to_le_bytes());
+    named.extend(b"roughness");
+    assert!(decode(&named, &clip).is_err());
 }

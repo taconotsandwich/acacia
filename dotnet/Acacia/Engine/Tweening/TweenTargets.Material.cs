@@ -1,56 +1,37 @@
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering3D;
 
 namespace Acacia.Engine.Tweening;
 
 public static partial class TweenTargets
 {
-    /// <summary>Parameter names match native fields or authored shader properties.</summary>
-    public static TweenTarget<float> MaterialFloat(Material material, string parameter)
+    /// <summary>
+    /// The float property <paramref name="key"/> of the material the renderer draws, written as that
+    /// renderer's override: the tween changes this object only.
+    /// </summary>
+    public static TweenTarget<float> MaterialFloat(MaterialOverrides overrides, MaterialPropertyKey key)
     {
-        ArgumentNullException.ThrowIfNull(material);
-        return MaterialTarget<float>(material.IdLo, material.IdHi, parameter);
+        ArgumentNullException.ThrowIfNull(overrides);
+        return MaterialTarget<float>(overrides, key);
     }
 
-    /// <summary>RGB parameters require alpha one; RGBA parameters animate every channel.</summary>
-    public static TweenTarget<Color> MaterialColor(Material material, string parameter) =>
-        MaterialColor<Color>(material, parameter);
+    /// <summary>RGB properties require alpha one; RGBA properties animate every channel.</summary>
+    public static TweenTarget<Color> MaterialColor(MaterialOverrides overrides, MaterialPropertyKey key) =>
+        MaterialColor<Color>(overrides, key);
 
     /// <summary>Use Vector4 for unrestricted RGBA, including HDR material values.</summary>
-    public static TweenTarget<T> MaterialColor<T>(Material material, string parameter)
+    public static TweenTarget<T> MaterialColor<T>(MaterialOverrides overrides, MaterialPropertyKey key)
         where T : unmanaged
     {
-        ArgumentNullException.ThrowIfNull(material);
+        ArgumentNullException.ThrowIfNull(overrides);
         RequireRgba<T>();
-        return MaterialTarget<T>(material.IdLo, material.IdHi, parameter);
+        return MaterialTarget<T>(overrides, key);
     }
 
-    public static TweenTarget<float> MaterialFloat(ProjectMaterial material, string parameter)
-    {
-        ArgumentNullException.ThrowIfNull(material);
-        var (lo, hi) = Material.GuidToLoHi(material.Asset.Id.Value);
-        return MaterialTarget<float>(lo, hi, parameter);
-    }
-
-    public static TweenTarget<Color> MaterialColor(ProjectMaterial material, string parameter) =>
-        MaterialColor<Color>(material, parameter);
-
-    public static TweenTarget<T> MaterialColor<T>(ProjectMaterial material, string parameter)
+    private static TweenTarget<T> MaterialTarget<T>(MaterialOverrides overrides, MaterialPropertyKey key)
         where T : unmanaged
     {
-        ArgumentNullException.ThrowIfNull(material);
-        RequireRgba<T>();
-        var (lo, hi) = Material.GuidToLoHi(material.Asset.Id.Value);
-        return MaterialTarget<T>(lo, hi, parameter);
-    }
-
-    private static TweenTarget<T> MaterialTarget<T>(ulong lo, ulong hi, string parameter)
-        where T : unmanaged
-    {
-        TweenErrors.RequireName(parameter);
-        if ((lo | hi) == 0)
-            throw TweenErrors.Create(TweenError.MissingBinding, "A material target needs an asset identity.");
-        return new(new(default, Adapter: new("material", IdLo: lo, IdHi: hi, Parameter: parameter)));
+        RequireEntityIdentity(overrides.Entity);
+        return new(new(default, Adapter: new("material", Entity: overrides.Entity.Bits, Key: key.Bits)));
     }
 }

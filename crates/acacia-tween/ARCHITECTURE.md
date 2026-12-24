@@ -12,7 +12,7 @@ Package: `acacia-tweening`. Zone: runtime.
   playbacks and takes the starts and controls Rust scripts queue on it,
   callback delivery, editor preview and session reset.
 - Writes transforms, registered component fields, named outputs and, by
-  feature, audio, camera and renderer material properties through adapters;
+  feature, audio, camera and renderer material overrides through adapters;
   drives UI CSS transitions and `@keyframes` through `runtime::ui_tracks`.
 - Holds no C ABI and no managed code: `acacia-tween-ffi` exports the
   runtime to C#, and the editor surfaces live in `acacia-tweening-editor`.
@@ -26,7 +26,7 @@ Package: `acacia-tweening`. Zone: runtime.
 | `handle`, `id`, `lifecycle`, `completion`, `dispatch`, `error` | `TweenHandle` over a generational `TweenId`, `PlaybackLease`, waits and cancellation, `TweenOutcome`, the `TweenCompleted` and `TweenTerminated` events, `TweenDispatchReport` |
 | `runtime` | `Tween`; `admission` (play), `direct` (a start checked before admission), `requests` (what scripts queue), `advancement` (domain steps), `ordering` (per clock and phase lists), `ownership` (conflict claims), `capture`, `sampling`, `writes`, `events` and `callbacks` (notifications), `control`, `preview`, `session` (reset), `one_shot`, `schedule` |
 | `runtime::ui_tracks` | With `ui`: `TweenUIMotionHost`, which runs UI CSS transitions, `@keyframes`, and scroll motion tracks in `UITrackBank` |
-| `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, and renderer material parameters, each behind its feature |
+| `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, and one renderer entity's override of one material property (`MaterialOverrides`, keyed by `MaterialPropertyKey`), each behind its feature |
 | `output` | Hidden: `OutputState` values a tween writes for a callback or a script to read; `output::registry` with `script-bridge` |
 | `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); the tween asset codec over versioned JSON, reached through `engine::clip_serialize` and `engine::clip_deserialize` |
 | `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena` with slot reservation; `TweenCapacity`, `TweenStatistics` and the fallible pool reservations; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
@@ -105,9 +105,9 @@ Package: `acacia-tweening`. Zone: runtime.
 - `acacia-core`, `acacia-ecs`, `acacia-app` (plugin, `Time`, fixed step),
   `acacia-curve` (`Ease` and `Curve`, re-exported), `acacia-value`,
   `acacia-events` (engine event queue), `acacia-script-time` (schedule
-  order). Adapters add `acacia-audio`, `acacia-render2d`,
-  `acacia-render3d`, `acacia-render`, `acacia-material`, `acacia-shader`
-  and `acacia-ui-api`; `profiler` adds `acacia-profiler`.
+  order). Adapters add `acacia-audio`, `acacia-render2d`, `acacia-render3d` (material
+  targets check and write through its `engine` override calls and `MaterialBindingLayouts`),
+  `acacia-render` and `acacia-ui-api`; `profiler` adds `acacia-profiler`.
 - Dependents: `acacia-runtime` (adds `TweenPlugin` in `src/plugins/base/domain.rs`),
   `acacia` (as `tweening`), `acacia-tween-ffi`, `acacia-tweening-editor`,
   `acacia-rendering2d-editor`, `acacia-rendering3d-editor`, `acacia-audio-session-editor`.

@@ -466,13 +466,10 @@ fn script_harness_exports_require_the_test_fixtures_feature() {
 #[test]
 fn three_dimensional_render_exports_infer_render3d_package() {
     for name in [
-        "acacia_material_get_color",
-        "acacia_project_material_get_slot_count",
-        "acacia_project_material_clear_overrides",
+        "acacia_material_overrides_clear_all",
+        "acacia_material_overrides_set_uniform",
         "acacia_project_material_get_texture",
         "acacia_project_material_get_uniform",
-        "acacia_project_material_set_texture",
-        "acacia_project_material_set_uniform",
         "acacia_mesh_asset_vertex_count",
         "acacia_render_pipeline_get_quality_level",
         "acacia_renderer_get_feature_count",

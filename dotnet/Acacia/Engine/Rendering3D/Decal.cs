@@ -11,7 +11,20 @@ public sealed partial class Decal : Component3D
         Transform3D = Transform3D.For(entity);
     }
 
-    /// <summary>The material asset projected by this decal.</summary>
+    private MaterialOverrides? _materialOverrides;
+
+    /// <summary>
+    /// The material property values this decal draws in place of its material's own. Made once
+    /// per wrapper; every wrapper of one entity names the same set.
+    /// </summary>
+    [NoRustTwin("Rust passes the renderer entity to the MaterialOverrides functions")]
+    public MaterialOverrides MaterialOverrides => _materialOverrides ??= new MaterialOverrides(Entity);
+
+    /// <summary>
+    /// The material asset projected by this decal. The material is shared by every renderer
+    /// that names it; set values on <see cref="MaterialOverrides"/> to change what this decal
+    /// alone projects.
+    /// </summary>
     public AssetRef<MaterialAsset> Material
     {
         get => AssetRef<MaterialAsset>.From(ReadData().Material.ToGuid());

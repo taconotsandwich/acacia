@@ -36,7 +36,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<TextureStore>().is_none()
-        || world.get_resource::<RuntimeTextureRegistry>().is_none()
         || world.get_resource::<SamplerCache>().is_none()
         || world.get_resource::<MeshGpuStore>().is_none()
         || world.get_resource::<MaterialBindGroupStore>().is_none()
@@ -53,7 +52,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
-    let mut runtime_textures = world.remove_resource::<RuntimeTextureRegistry>().unwrap();
     let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
     let mut mesh_gpu_store = world.remove_resource::<MeshGpuStore>().unwrap();
     let mut table = world.remove_resource::<InstanceTable>().unwrap();
@@ -71,6 +69,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         let default_materials = world.resource::<DefaultMaterialBindGroups>();
         let material_store = world.resource::<MaterialStore>();
         let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
+        let object_materials = world.get_resource::<ObjectMaterialStore>();
         let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
         let frustum = (!gpu_cull_view).then(|| job.camera.frustum(&job.transform));
         let mut res = CollectionResources {
@@ -79,7 +78,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             uploads: &mut uploads,
             bind_groups: &mut bind_groups,
             textures: &mut textures,
-            runtime_textures: &mut runtime_textures,
             samplers: &mut samplers,
             mesh_gpu_store: &mut mesh_gpu_store,
             material_bind_groups: &mut material_bind_groups,
@@ -87,6 +85,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             material_store: Some(&material_store),
             profiles: profiles.as_deref(),
             authored_materials: Some(&authored_materials),
+            object_materials: object_materials.as_deref(),
             vertex_overrides: vertex_overrides.as_deref(),
             draw_lists: &mut draw_lists,
             live_materials: &mut live_materials,
@@ -221,7 +220,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                     buffers: res.buffers,
                     bind_groups: res.bind_groups,
                     textures: res.textures,
-                    runtime_textures: res.runtime_textures,
                     samplers: res.samplers,
                     meshes: res.mesh_gpu_store,
                     materials: res.material_bind_groups,
@@ -239,14 +237,19 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     drop(profiles);
     let material_store = world.resource::<MaterialStore>();
     let authored_store = world.resource::<AuthoredMaterialStore>();
+    let object_materials = world.get_resource::<ObjectMaterialStore>();
     material_bind_groups.cleanup_stale(
         &live_materials,
-        Some(&*material_store),
-        Some(&*authored_store),
+        crate::draw::TextureUsers {
+            materials: Some(&*material_store),
+            authored: Some(&*authored_store),
+            objects: object_materials.as_deref(),
+        },
         &mut buffers,
         &mut bind_groups,
         &mut textures,
     );
+    drop(object_materials);
     drop(authored_store);
     drop(material_store);
     world.insert_resource(gpu);
@@ -254,7 +257,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     world.insert_resource(uploads);
     world.insert_resource(bind_groups);
     world.insert_resource(textures);
-    world.insert_resource(runtime_textures);
     world.insert_resource(samplers);
     world.insert_resource(mesh_gpu_store);
     world.insert_resource(table);

@@ -2,11 +2,10 @@ use std::collections::HashMap;
 
 use acacia_core::MaterialPipelineKind;
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuBindGroupLayoutId, GpuSamplerId, GpuTextureId, RuntimeTexture};
+use acacia_gpu::{GpuBindGroupLayoutId, GpuSamplerId, GpuTextureId};
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::MaterialId;
-use acacia_rhi::Handle as GpuHandle;
 
 use crate::lighting_group::LightingLayouts;
 
@@ -16,9 +15,9 @@ mod uniforms;
 
 pub use store::{MaterialIdentity, MaterialStore};
 pub use textures::{
-    AssetTextureSource, BaseTextureSource, LitTextureBindings, LitTextureSources, MaterialTextureBindings,
-    MaterialTextureSources, PbrTextureBindings, PbrTextureSources, ResolvedTextureBinding, StylizedTextureBindings,
-    StylizedTextureSources, UnlitTextureBindings, UnlitTextureSources,
+    AssetTextureSource, LitTextureBindings, LitTextureSources, MaterialTextureBindings, MaterialTextureSources,
+    PbrTextureBindings, PbrTextureSources, ResolvedTextureBinding, StylizedTextureBindings, StylizedTextureSources,
+    UnlitTextureBindings, UnlitTextureSources,
 };
 pub use uniforms::MaterialUniforms;
 

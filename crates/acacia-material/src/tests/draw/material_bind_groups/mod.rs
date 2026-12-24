@@ -151,8 +151,10 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
 
     store.cleanup_stale(
         &HashSet::new(),
-        Some(&materials),
-        None,
+        TextureUsers {
+            materials: Some(&materials),
+            ..Default::default()
+        },
         &mut BufferStore::new(),
         &mut BindGroupStore::new(),
         &mut TextureStore::new(),
@@ -169,8 +171,10 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     );
     store.cleanup_stale(
         &HashSet::new(),
-        Some(&materials),
-        None,
+        TextureUsers {
+            materials: Some(&materials),
+            ..Default::default()
+        },
         &mut BufferStore::new(),
         &mut BindGroupStore::new(),
         &mut TextureStore::new(),
@@ -187,8 +191,10 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     ));
     store.cleanup_stale(
         &HashSet::new(),
-        Some(&materials),
-        None,
+        TextureUsers {
+            materials: Some(&materials),
+            ..Default::default()
+        },
         &mut BufferStore::new(),
         &mut BindGroupStore::new(),
         &mut TextureStore::new(),

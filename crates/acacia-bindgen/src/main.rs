@@ -281,6 +281,7 @@ fn csharp_outputs(model: &ApiModel, project_subfolder: Option<&str>) -> Vec<(Str
         emit_csharp::emit_csharp_managed_component_kinds(model),
         acacia_bindgen::emit_ui_properties::emit_csharp_property_surfaces(),
         acacia_bindgen::emit_material::csharp(model),
+        acacia_bindgen::emit_material::csharp_keys(model),
     ];
     for (path, content) in project_files.into_iter().flatten() {
         if csharp_path_matches_project(project_subfolder, &path) {

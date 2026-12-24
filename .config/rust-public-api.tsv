@@ -8636,12 +8636,64 @@ acacia-render2d	Acacia.Engine	struct	SpriteRenderer			script
 acacia-render2d	Acacia.Engine	struct	TextureAtlas			script
 acacia-render2d	Acacia.Engine	variant	PivotMode	Asset	unit	script
 acacia-render2d	Acacia.Engine	variant	PivotMode	Override	data	script
+acacia-render3d	Acacia.Engine	const		ALBEDO_TEXTURE	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		ALPHA_CUTOFF	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		ANISOTROPY_ROTATION	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		ANISOTROPY_STRENGTH	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		ANISOTROPY_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		ATTENUATION_COLOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		ATTENUATION_DISTANCE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		BASE_COLOR	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		CLEARCOAT	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		CLEARCOAT_NORMAL_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		CLEARCOAT_ROUGHNESS	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		CLEARCOAT_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		EMISSIVE_COLOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		EMISSIVE_STRENGTH	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		EMISSIVE_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		IOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		MATCAP_MASK_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		MATCAP_STRENGTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		MATCAP_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		METALLIC	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		METALLIC_ROUGHNESS_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		NORMAL_SCALE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		NORMAL_TEXTURE	mods=pbr_material_keys,stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		OCCLUSION_STRENGTH	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		OFFSET	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		OUTLINE_COLOR	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		OUTLINE_MASK_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		OUTLINE_WIDTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		RIM_COLOR	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		RIM_MASK_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		RIM_STRENGTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		RIM_WIDTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		ROUGHNESS	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADE_COLOR	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADE_MASK_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADE_TEXTURE	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADOW_SOFTNESS	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADOW_STRENGTH	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHADOW_THRESHOLD	mods=stylized_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHEEN_COLOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHEEN_COLOR_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHEEN_ROUGHNESS	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SHININESS	mods=lit_material_keys	script
+acacia-render3d	Acacia.Engine	const		SPECULAR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SPECULAR_COLOR	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		SPECULAR_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		THICKNESS	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		TILING	mods=lit_material_keys,pbr_material_keys,stylized_material_keys,unlit_material_keys	script
+acacia-render3d	Acacia.Engine	const		TRANSMISSION	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		TRANSMISSION_TEXTURE	mods=pbr_material_keys	script
+acacia-render3d	Acacia.Engine	const		UV_ROTATION	mods=pbr_material_keys,unlit_material_keys	script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ALBEDO		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ALL		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	NONE		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	NORMAL		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ROUGHNESS		script
 acacia-render3d	Acacia.Engine	const	ExposureMetering	ALL		script
+acacia-render3d	Acacia.Engine	data_enum	MaterialOverrideError			script
 acacia-render3d	Acacia.Engine	data_enum	ProjectionType			script
 acacia-render3d	Acacia.Engine	enum	CloudQuality			script
 acacia-render3d	Acacia.Engine	enum	ExposureMetering			script
@@ -8757,6 +8809,27 @@ acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_from_aperture_shutte
 acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_range	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	exposure_multiplier_at	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	metered_fractions	self	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	clear	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	clear_all	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_bool	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_color	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_float	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_int	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_texture	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_uint	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_vec2	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_vec3	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	get_vec4	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_bool	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_color	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_float	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_int	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_texture	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_uint	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec2	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec3	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec4	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	MaterialPropertyKey	new	assoc	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	lod_mesh	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	lod_meshes	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	mesh	self	script
@@ -8799,6 +8872,8 @@ acacia-render3d	Acacia.Engine	struct	DecalChannels			script
 acacia-render3d	Acacia.Engine	struct	ExposureOverride		pub_fields=ev100,compensation,min_ev100,max_ev100	script
 acacia-render3d	Acacia.Engine	struct	ExposureSettings		pub_fields=mode,ev100,compensation,min_ev100,max_ev100,dark_to_light_speed,light_to_dark_speed,metering,low_percent,high_percent	script
 acacia-render3d	Acacia.Engine	struct	MaterialId			script
+acacia-render3d	Acacia.Engine	struct	MaterialOverrides			script
+acacia-render3d	Acacia.Engine	struct	MaterialPropertyKey			script
 acacia-render3d	Acacia.Engine	struct	MeshFilter			script
 acacia-render3d	Acacia.Engine	struct	MeshRenderer			script
 acacia-render3d	Acacia.Engine	struct	SkinnedMeshRenderer			script
@@ -8811,10 +8886,24 @@ acacia-render3d	Acacia.Engine	variant	ExposureMetering	CenterWeighted	unit	scrip
 acacia-render3d	Acacia.Engine	variant	ExposureMetering	Spot	unit	script
 acacia-render3d	Acacia.Engine	variant	GlobalIllumination	Lightmap	unit	script
 acacia-render3d	Acacia.Engine	variant	GlobalIllumination	ProbeVolumes	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	MissingMaterialLayouts	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	MissingRenderer	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	NilTexture	data	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	NotFinite	data	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	PropertyKeyCollision	data	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	PropertyKindMismatch	data	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	SeveralRenderers	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	TooManyOverrides	unit	script
+acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	UnknownProperty	data	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Orthographic	data	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	data	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	EveryFrame	unit	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	OnChange	unit	script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::NilTexture	key		script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::NotFinite	key		script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::PropertyKeyCollision	key		script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::PropertyKindMismatch	key		script
+acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::UnknownProperty	key		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	bottom		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	left		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	right		script

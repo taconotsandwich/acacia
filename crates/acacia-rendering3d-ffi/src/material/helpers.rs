@@ -1,10 +1,8 @@
 use acacia_core::{AssetId, MaterialPipelineKind};
-use acacia_gpu::RuntimeTexture;
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_material::{AlphaMode, LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_render3d::MaterialId;
-use acacia_rhi::Handle as GpuHandle;
 
 pub(super) fn material_id_from_halves(lo: u64, hi: u64) -> MaterialId {
     MaterialId(AssetId::from_uuid(uuid::Uuid::from_u64_pair(hi, lo)))
@@ -53,22 +51,6 @@ pub(super) fn material_base_texture(store: &MaterialStore, mat_id: MaterialId) -
     None
 }
 
-pub(super) fn material_base_runtime_texture(store: &MaterialStore, mat_id: MaterialId) -> Option<Option<u64>> {
-    if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
-        return Some(acacia_material::engine::unlit_base_runtime_texture(mat).map(|texture| texture.value()));
-    }
-    if let Some(mat) = store.get::<LitMaterial>(mat_id) {
-        return Some(acacia_material::engine::lit_base_runtime_texture(mat).map(|texture| texture.value()));
-    }
-    if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
-        return Some(acacia_material::engine::pbr_base_runtime_texture(mat).map(|texture| texture.value()));
-    }
-    if let Some(mat) = store.get::<StylizedMaterial>(mat_id) {
-        return Some(acacia_material::engine::stylized_base_runtime_texture(mat).map(|texture| texture.value()));
-    }
-    None
-}
-
 pub(super) fn set_material_base_texture(
     store: &mut MaterialStore,
     mat_id: MaterialId,
@@ -76,51 +58,18 @@ pub(super) fn set_material_base_texture(
 ) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.set_albedo_texture(texture.map(Handle::<Texture>::new));
-        acacia_material::engine::set_unlit_base_runtime_texture(mat, None);
         return true;
     }
     if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
         mat.set_albedo_texture(texture.map(Handle::<Texture>::new));
-        acacia_material::engine::set_lit_base_runtime_texture(mat, None);
         return true;
     }
     if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
         mat.set_albedo_texture(texture.map(Handle::<Texture>::new));
-        acacia_material::engine::set_pbr_base_runtime_texture(mat, None);
         return true;
     }
     if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
         mat.set_albedo_texture(texture.map(Handle::<Texture>::new));
-        acacia_material::engine::set_stylized_base_runtime_texture(mat, None);
-        return true;
-    }
-    false
-}
-
-pub(super) fn set_material_base_runtime_texture(
-    store: &mut MaterialStore,
-    mat_id: MaterialId,
-    texture: Option<u64>,
-) -> bool {
-    let texture = texture.map(|bits| GpuHandle::<RuntimeTexture>::from_bits(bits).unwrap_or(GpuHandle::PLACEHOLDER));
-    if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
-        mat.set_albedo_texture(None);
-        acacia_material::engine::set_unlit_base_runtime_texture(mat, texture);
-        return true;
-    }
-    if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
-        mat.set_albedo_texture(None);
-        acacia_material::engine::set_lit_base_runtime_texture(mat, texture);
-        return true;
-    }
-    if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
-        mat.set_albedo_texture(None);
-        acacia_material::engine::set_pbr_base_runtime_texture(mat, texture);
-        return true;
-    }
-    if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
-        mat.set_albedo_texture(None);
-        acacia_material::engine::set_stylized_base_runtime_texture(mat, texture);
         return true;
     }
     false

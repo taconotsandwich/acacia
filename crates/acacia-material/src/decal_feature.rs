@@ -6,7 +6,10 @@ use acacia_render::RenderPassEvent;
 use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
-use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId};
+use acacia_render3d::engine::{
+    MaterialBindingLayouts, MaterialOverrideEntry, MaterialOverrideValue, MaterialOverridesState,
+};
+use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId, MaterialOverrides, pbr_material_keys};
 use acacia_shader::PipelineBatch;
 use glam::{Mat4, Vec3};
 
@@ -297,37 +300,47 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         .map(|camera| camera.get().culling_mask().value())
         .unwrap_or(u32::MAX);
 
-    world.query_each::<(Entity, &Decal, Option<&RenderLayers>, &WorldTransform3D), Active, ()>(
-        |(entity, decal, layers, transform)| {
-            if decal.layer_mask().value() == 0 {
-                return;
-            }
-            let entity_layers = layers.copied().unwrap_or_default();
-            if !entity_layers.intersects(decal.layer_mask().value()) || !entity_layers.intersects(camera_culling_mask) {
-                return;
-            }
-            let channel_bits = decal.channels().bits();
-            if channel_bits == DecalChannels::NONE.bits() {
-                return;
-            }
-            let Some(uniforms) = decal_uniforms(world, decal, transform) else {
-                return;
-            };
-
-            items.push(DecalRenderItem {
-                entity_index: entity.index(),
-                priority: decal.priority(),
-                channel_bits,
-                uniforms,
-            });
-        },
+    type DecalRow<'a> = (
+        Entity,
+        &'a Decal,
+        Option<&'a MaterialOverrides>,
+        Option<&'a RenderLayers>,
+        &'a WorldTransform3D,
     );
+    world.query_each::<DecalRow<'_>, Active, ()>(|(entity, decal, overrides, layers, transform)| {
+        if decal.layer_mask().value() == 0 {
+            return;
+        }
+        let entity_layers = layers.copied().unwrap_or_default();
+        if !entity_layers.intersects(decal.layer_mask().value()) || !entity_layers.intersects(camera_culling_mask) {
+            return;
+        }
+        let channel_bits = decal.channels().bits();
+        if channel_bits == DecalChannels::NONE.bits() {
+            return;
+        }
+        let Some(uniforms) = decal_uniforms(world, decal, overrides, transform) else {
+            return;
+        };
+
+        items.push(DecalRenderItem {
+            entity_index: entity.index(),
+            priority: decal.priority(),
+            channel_bits,
+            uniforms,
+        });
+    });
 
     items.sort_by_key(|item| (item.priority, item.entity_index));
     items
 }
 
-fn decal_uniforms(world: &World, decal: &Decal, transform: &WorldTransform3D) -> Option<DecalUniforms> {
+fn decal_uniforms(
+    world: &World,
+    decal: &Decal,
+    overrides: Option<&MaterialOverrides>,
+    transform: &WorldTransform3D,
+) -> Option<DecalUniforms> {
     if !transform.scale().x.is_finite()
         || !transform.scale().y.is_finite()
         || !transform.scale().z.is_finite()
@@ -345,7 +358,7 @@ fn decal_uniforms(world: &World, decal: &Decal, transform: &WorldTransform3D) ->
         return None;
     }
 
-    let material = decal_material_params(world, decal);
+    let material = decal_material_params(world, decal, overrides);
     let projection_normal = (transform.rotation() * Vec3::Y).normalize_or_zero();
 
     Some(DecalUniforms {
@@ -367,14 +380,49 @@ fn decal_uniforms(world: &World, decal: &Decal, transform: &WorldTransform3D) ->
     })
 }
 
-fn decal_material_params(world: &World, decal: &Decal) -> DecalMaterialParams {
+/// The material values `decal` draws: its material's own, with the overrides
+/// bound to that material's layout over them.
+fn decal_material_params(world: &World, decal: &Decal, overrides: Option<&MaterialOverrides>) -> DecalMaterialParams {
     let Some(materials) = world.get_resource::<MaterialStore>() else {
         return DecalMaterialParams::default();
     };
-
     let id = MaterialId(decal.material());
+    let (mut params, alpha_mode) = material_params(&materials, id);
+    if let Some(overrides) = overrides
+        && let Some(layouts) = world.get_resource::<MaterialBindingLayouts>()
+        && let Some(layout) = layouts.layout(id)
+    {
+        let entries = MaterialOverridesState::of(overrides).drawn_entries(layout.signature());
+        apply_overrides(&mut params, alpha_mode, entries);
+    }
+    params
+}
+
+/// Write the values a decal reads. Every built-in kind hashes a property name
+/// to one key, and a set holds only keys its material's kind has.
+fn apply_overrides(params: &mut DecalMaterialParams, alpha_mode: AlphaMode, entries: &[MaterialOverrideEntry]) {
+    for entry in entries {
+        let MaterialOverrideValue::Uniform { words, .. } = entry.value() else {
+            continue;
+        };
+        let value = words.map(f32::from_bits);
+        match entry.key() {
+            pbr_material_keys::BASE_COLOR => params.base_color = value,
+            pbr_material_keys::METALLIC => params.metallic = value[0],
+            pbr_material_keys::ROUGHNESS => params.roughness = value[0],
+            pbr_material_keys::ALPHA_CUTOFF if matches!(alpha_mode, AlphaMode::Cutoff(_)) => {
+                params.alpha_cutoff = value[0];
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The values of the material `id`, and its alpha mode; a white, rough
+/// surface for a material decals cannot draw.
+fn material_params(materials: &MaterialStore, id: MaterialId) -> (DecalMaterialParams, AlphaMode) {
     if let Some(material) = materials.get::<PbrMaterial>(id) {
-        return DecalMaterialParams {
+        let params = DecalMaterialParams {
             base_color: [
                 material.base_color.r,
                 material.base_color.g,
@@ -385,10 +433,11 @@ fn decal_material_params(world: &World, decal: &Decal) -> DecalMaterialParams {
             roughness: material.roughness,
             alpha_cutoff: alpha_cutoff(material.alpha_mode),
         };
+        return (params, material.alpha_mode);
     }
 
     if let Some(material) = materials.get::<UnlitMaterial>(id) {
-        return DecalMaterialParams {
+        let params = DecalMaterialParams {
             base_color: [
                 material.base_color.r,
                 material.base_color.g,
@@ -399,9 +448,10 @@ fn decal_material_params(world: &World, decal: &Decal) -> DecalMaterialParams {
             roughness: 0.5,
             alpha_cutoff: alpha_cutoff(material.alpha_mode),
         };
+        return (params, material.alpha_mode);
     }
 
-    DecalMaterialParams::default()
+    (DecalMaterialParams::default(), AlphaMode::Opaque)
 }
 
 fn alpha_cutoff(alpha_mode: AlphaMode) -> f32 {

@@ -9,11 +9,10 @@ use acacia_material::{MaterialStore, PbrMaterial};
 mod helpers;
 
 use helpers::{
-    material_base_runtime_texture, material_base_texture, material_id_from_halves, material_offset, material_tiling,
-    optional_asset_id, set_material_base_runtime_texture, set_material_base_texture, set_material_offset,
-    set_material_tiling, set_stylized_color_slot, set_stylized_scalar_slot, set_stylized_texture_slot,
-    stylized_color_slot, stylized_color_slot_from_u8, stylized_scalar_slot, stylized_scalar_slot_from_u8,
-    stylized_texture_slot, stylized_texture_slot_from_u8,
+    material_base_texture, material_id_from_halves, material_offset, material_tiling, optional_asset_id,
+    set_material_base_texture, set_material_offset, set_material_tiling, set_stylized_color_slot,
+    set_stylized_scalar_slot, set_stylized_texture_slot, stylized_color_slot, stylized_color_slot_from_u8,
+    stylized_scalar_slot, stylized_scalar_slot_from_u8, stylized_texture_slot, stylized_texture_slot_from_u8,
 };
 
 #[path = "material/create.rs"]
@@ -30,8 +29,7 @@ pub use core::{
 #[path = "material/base_texture.rs"]
 mod base_texture;
 pub use base_texture::{
-    acacia_material_get_base_runtime_texture, acacia_material_get_offset, acacia_material_get_tiling,
-    acacia_material_set_base_runtime_texture, acacia_material_set_offset, acacia_material_set_tiling,
+    acacia_material_get_offset, acacia_material_get_tiling, acacia_material_set_offset, acacia_material_set_tiling,
 };
 
 #[path = "material/lit.rs"]
@@ -54,13 +52,6 @@ pub use stylized::{
 #[path = "material/emissive.rs"]
 mod emissive;
 pub use emissive::{acacia_material_get_pbr_slot, acacia_material_set_pbr_slot};
-
-#[path = "material/project.rs"]
-mod project;
-pub use project::{
-    acacia_project_material_clear_overrides, acacia_project_material_get_texture, acacia_project_material_get_uniform,
-    acacia_project_material_set_texture, acacia_project_material_set_uniform,
-};
 
 #[cfg(test)]
 #[path = "tests/material/mod.rs"]

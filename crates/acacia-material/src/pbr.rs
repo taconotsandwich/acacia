@@ -5,20 +5,19 @@ use acacia_core::{Asset, Color, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
-    GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
+    GpuTextureId, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render::RenderTargetSettings;
-use acacia_rhi::Handle as GpuHandle;
 
 use acacia_render::material::TextureSampler;
 
 use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature,
-    MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR,
-    PBR_TEXTURE_SLOT_COUNT, PbrTextureSources,
+    AlphaMode, AssetTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature, MaterialPassInfo,
+    MaterialTextureBindings, MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
+    PbrTextureSources,
 };
 
 mod accessors;
@@ -47,7 +46,6 @@ pub struct PbrMaterial {
     pub(crate) metallic: f32,
     pub(crate) roughness: f32,
     pub(crate) albedo_texture: Option<Handle<Texture>>,
-    pub(crate) albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub(crate) normal_texture: Option<Handle<Texture>>,
     /// Packed occlusion (R), roughness (G), metallic (B).
     pub(crate) metallic_roughness_texture: Option<Handle<Texture>>,
@@ -202,14 +200,10 @@ impl MaterialEngine for PbrMaterial {
             Material::has_transmission(self),
         )
     }
-    fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
-        self.albedo_runtime_texture = texture;
-    }
     fn texture_sources(&self) -> MaterialTextureSources<'_> {
         MaterialTextureSources::Pbr(PbrTextureSources {
-            base: BaseTextureSource {
+            base: AssetTextureSource {
                 asset: self.albedo_texture.as_ref(),
-                runtime: self.albedo_runtime_texture,
                 sampler: self.samplers[0],
             },
             normal: AssetTextureSource {
@@ -402,7 +396,6 @@ impl Default for PbrMaterial {
             metallic: 0.0,
             roughness: 0.5,
             albedo_texture: None,
-            albedo_runtime_texture: None,
             normal_texture: None,
             metallic_roughness_texture: None,
             emissive_color: [0.0, 0.0, 0.0],

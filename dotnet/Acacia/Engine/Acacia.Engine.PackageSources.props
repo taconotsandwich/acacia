@@ -251,6 +251,7 @@
     <Compile Include="RuntimeReferenceGuards.cs" />
     <Compile Include="../Shared/AcaciaNaming.cs" Link="Shared/AcaciaNaming.cs" />
     <Compile Include="../Shared/ScriptFieldTagContract.cs" Link="Shared/ScriptFieldTagContract.cs" />
+    <Compile Include="../Shared/XxHash64.cs" Link="Shared/XxHash64.cs" />
     <Compile Include="ScriptBridge.Runtime.cs" />
     <Compile Include="ScriptBridge.cs" />
     <Compile Include="AcaciaScriptCollectionStorageBackend.cs" />
@@ -1359,7 +1360,6 @@
     <Compile Include="InputHandler.cs" />
     <Compile Include="InputHandlerEvent.cs" />
     <Compile Include="InputHandlerTable.cs" />
-    <Compile Include="../Shared/XxHash64.cs" Link="Shared/XxHash64.cs" />
     <Compile Include="InputSession.cs" />
     <Compile Include="InputDeviceDescription.cs" />
     <Compile Include="InputDeviceProvider.cs" />
@@ -1886,19 +1886,25 @@
     <Compile Include="Rendering3D/MaterialAsset.cs" />
     <Compile Include="Rendering3D/MeshAsset.cs" />
     <Compile Include="Rendering/LightmapUVImportSettings.cs" />
-    <Compile Include="Rendering3D/LitMaterial.cs" />
     <Compile Include="Rendering3D/AlphaMode.cs" />
+    <Compile Include="Rendering3D/LitMaterial.cs" />
     <Compile Include="Rendering3D/Material.cs" />
-    <Compile Include="Rendering3D/Mesh.cs" />
-    <Compile Include="Rendering3D/MeshData.cs" />
     <Compile Include="Rendering3D/PbrMaterial.cs" />
     <Compile Include="Rendering3D/PbrMaterial.g.cs" />
     <Compile Include="Rendering3D/PbrParameters.g.cs" />
+    <Compile Include="Rendering3D/StylizedMaterial.cs" />
+    <Compile Include="Rendering3D/UnlitMaterial.cs" />
+    <Compile Include="Rendering3D/MaterialOverrides.cs" />
+    <Compile Include="Rendering3D/MaterialPropertyKey.cs" />
+    <Compile Include="Rendering3D/Mesh.cs" />
+    <Compile Include="Rendering3D/MeshData.cs" />
+    <Compile Include="Rendering3D/LitMaterialKeys.g.cs" />
+    <Compile Include="Rendering3D/PbrMaterialKeys.g.cs" />
+    <Compile Include="Rendering3D/StylizedMaterialKeys.g.cs" />
+    <Compile Include="Rendering3D/UnlitMaterialKeys.g.cs" />
     <Compile Include="Rendering3D/PrimitiveKind.cs" />
     <Compile Include="Rendering3D/PrimitiveMesh.cs" />
     <Compile Include="Rendering3D/ProjectMaterial.cs" />
-    <Compile Include="Rendering3D/StylizedMaterial.cs" />
-    <Compile Include="Rendering3D/UnlitMaterial.cs" />
     <Compile Include="Rendering3D/AcaciaMotionBlurFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaContactShadowFeatureAsset.cs" />
     <Compile Include="Rendering3D/ContactShadowOverride.cs" />

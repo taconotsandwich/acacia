@@ -726,6 +726,7 @@
     <Compile Include="EnvironmentEffectsTests.cs" />
     <Compile Include="LightmapDataTests.cs" />
     <Compile Include="LightmapUVImportSettingsTests.cs" />
+    <Compile Include="MaterialOverridesTests.cs" />
     <Compile Include="MeshApiTests.cs" />
     <Compile Include="PbrLobeApiTests.cs" />
     <Compile Include="ProbeVolumeTests.cs" />

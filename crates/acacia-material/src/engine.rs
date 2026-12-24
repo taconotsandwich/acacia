@@ -8,9 +8,8 @@ use std::any::Any;
 use acacia_core::MaterialPipelineKind;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
-    GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
+    GpuTextureId, SamplerCache, TextureStore,
 };
-use acacia_rhi::Handle as GpuHandle;
 use glam::Vec3;
 
 use crate::diffusion_profile::{DiffusionProfile, InvalidDiffusionProfile};
@@ -31,9 +30,6 @@ pub trait MaterialEngine: Send + Sync + 'static {
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn pipeline_kind(&self) -> MaterialPipelineKind;
-
-    /// Drive the material's base-color from a live runtime texture.
-    fn set_base_runtime_texture(&mut self, _texture: Option<GpuHandle<RuntimeTexture>>) {}
 
     fn texture_sources(&self) -> MaterialTextureSources<'_> {
         match self.pipeline_kind() {
@@ -86,14 +82,6 @@ pub fn validate_diffusion_profile(profile: &DiffusionProfile) -> Result<(), Inva
 /// Return per-channel Burley scattering distances of `profile`, in metres.
 pub fn diffusion_profile_channel_distances(profile: &DiffusionProfile) -> Vec3 {
     profile.channel_distances()
-}
-
-pub fn unlit_base_runtime_texture(material: &UnlitMaterial) -> Option<GpuHandle<RuntimeTexture>> {
-    material.albedo_runtime_texture
-}
-
-pub fn set_unlit_base_runtime_texture(material: &mut UnlitMaterial, texture: Option<GpuHandle<RuntimeTexture>>) {
-    material.albedo_runtime_texture = texture;
 }
 
 pub fn unlit_to_uniforms(material: &UnlitMaterial) -> UnlitMaterialUniforms {
@@ -153,14 +141,6 @@ pub fn unlit_create_bind_group_raw(
     )
 }
 
-pub fn lit_base_runtime_texture(material: &LitMaterial) -> Option<GpuHandle<RuntimeTexture>> {
-    material.albedo_runtime_texture
-}
-
-pub fn set_lit_base_runtime_texture(material: &mut LitMaterial, texture: Option<GpuHandle<RuntimeTexture>>) {
-    material.albedo_runtime_texture = texture;
-}
-
 pub fn lit_to_uniforms(material: &LitMaterial) -> LitMaterialUniforms {
     material.to_uniforms()
 }
@@ -216,14 +196,6 @@ pub fn lit_create_bind_group_raw(
         texture_handle,
         sampler_handle,
     )
-}
-
-pub fn pbr_base_runtime_texture(material: &PbrMaterial) -> Option<GpuHandle<RuntimeTexture>> {
-    material.albedo_runtime_texture
-}
-
-pub fn set_pbr_base_runtime_texture(material: &mut PbrMaterial, texture: Option<GpuHandle<RuntimeTexture>>) {
-    material.albedo_runtime_texture = texture;
 }
 
 pub fn pbr_validate_subsurface(material: &PbrMaterial) -> Result<(), &'static str> {
@@ -332,14 +304,6 @@ pub fn pbr_create_bind_group_raw_full(
         transmission_texture,
         anisotropy_texture,
     )
-}
-
-pub fn stylized_base_runtime_texture(material: &StylizedMaterial) -> Option<GpuHandle<RuntimeTexture>> {
-    material.albedo_runtime_texture
-}
-
-pub fn set_stylized_base_runtime_texture(material: &mut StylizedMaterial, texture: Option<GpuHandle<RuntimeTexture>>) {
-    material.albedo_runtime_texture = texture;
 }
 
 pub fn stylized_to_uniforms(material: &StylizedMaterial) -> StylizedMaterialUniforms {

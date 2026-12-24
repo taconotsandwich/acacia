@@ -175,9 +175,8 @@ internal sealed class TweenPreparedClip : IDisposable
                         break;
                     case "material":
                         Byte(9);
-                        UInt64(adapter.IdLo!.Value);
-                        UInt64(adapter.IdHi!.Value);
-                        Text(adapter.Parameter!);
+                        UInt64(adapter.Entity!.Value);
+                        UInt64(adapter.Key!.Value);
                         break;
                     default:
                         throw new TweenException(TweenError.MissingBinding);

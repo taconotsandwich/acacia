@@ -35,7 +35,6 @@ fn color(lo: u64, hi: u64) -> [f32; 4] {
 
 mod args;
 mod pbr_slots;
-mod project;
 
 #[test]
 fn create_and_get_color() {
@@ -393,17 +392,10 @@ fn offset_defaults_to_zero_zero() {
 }
 
 #[test]
-fn base_runtime_texture_defaults_to_zero_and_stylized_scalar_slot_3_round_trips() {
+fn stylized_scalar_and_color_slots_round_trip() {
     crate::register();
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        let uuid = uuid::Uuid::new_v4();
-        let lo = uuid.as_u128() as u64;
-        let hi = (uuid.as_u128() >> 64) as u64;
-        assert_eq!(acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0), StatusCode::Ok);
-        let handle = read_out(|out| acacia_material_get_base_runtime_texture(lo, hi, out));
-        assert_eq!(handle, 0);
-
         let sty = uuid::Uuid::new_v4();
         let slo = sty.as_u128() as u64;
         let shi = (sty.as_u128() >> 64) as u64;
@@ -414,26 +406,6 @@ fn base_runtime_texture_defaults_to_zero_and_stylized_scalar_slot_3_round_trips(
         assert_eq!(acacia_material_set_stylized_scalar(slo, shi, 3, 0.75), StatusCode::Ok);
         let matcap_strength = read_out(|out| acacia_material_get_stylized_scalar(slo, shi, 3, out));
         assert_eq!(matcap_strength, 0.75);
-
-        let nonzero = (1_u64 << 32) | 42;
-        assert_eq!(
-            acacia_material_set_base_runtime_texture(lo, hi, nonzero),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            read_out(|out| acacia_material_get_base_runtime_texture(lo, hi, out)),
-            nonzero
-        );
-        assert_eq!(acacia_material_set_base_runtime_texture(lo, hi, 0), StatusCode::Ok);
-        assert_eq!(read_out(|out| acacia_material_get_base_runtime_texture(lo, hi, out)), 0);
-
-        let missing = uuid::Uuid::new_v4();
-        let mlo = missing.as_u128() as u64;
-        let mhi = (missing.as_u128() >> 64) as u64;
-        assert_eq!(
-            acacia_material_set_base_runtime_texture(mlo, mhi, nonzero),
-            StatusCode::InternalError
-        );
 
         assert_eq!(
             acacia_material_set_stylized_color(slo, shi, 0, 0.1, 0.2, 0.3, 0.4),

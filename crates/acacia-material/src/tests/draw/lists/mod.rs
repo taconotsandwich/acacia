@@ -118,7 +118,7 @@ fn gi_rows_follow_the_selected_mesh_into_the_table() {
 
 fn authored_command(entity_index: u32, tag: MaterialPassTag) -> AuthoredDrawCommand {
     AuthoredDrawCommand {
-        entity_index,
+        entity: Entity::new(entity_index, 0),
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: gpu_mesh(),
         vertex_buffer_override: None,
@@ -175,12 +175,12 @@ fn authored_draws_route_to_opaque_and_transparent_in_collection_order() {
     lists.push_authored(authored_command(5, MaterialPassTag::TRANSPARENT));
     lists.push_authored(authored_command(2, MaterialPassTag::TRANSPARENT));
 
-    assert_eq!(lists.authored_opaque[0].entity_index, 8);
+    assert_eq!(lists.authored_opaque[0].entity.index(), 8);
     assert_eq!(
         lists
             .authored_transparent
             .iter()
-            .map(|command| command.entity_index)
+            .map(|command| command.entity.index())
             .collect::<Vec<_>>(),
         [5, 2],
         "transparent draws keep collection order because sorting runs on the GPU"

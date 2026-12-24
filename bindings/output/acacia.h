@@ -4403,11 +4403,14 @@ acacia_status_code acacia_line_renderer_set_end_cap_vertices(acacia_entity entit
 acacia_status_code acacia_line_renderer_set_use_world_space(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_line_renderer_set_alignment(acacia_entity entity, int32_t value);
 acacia_status_code acacia_line_renderer_set_texture_mode(acacia_entity entity, int32_t value);
-acacia_status_code acacia_project_material_set_uniform(uint64_t id_lo, uint64_t id_hi, uint64_t binding_signature, uint64_t property_key, uint8_t kind, const uint32_t* words, size_t word_count);
-acacia_status_code acacia_project_material_get_uniform(uint64_t id_lo, uint64_t id_hi, uint64_t binding_signature, uint64_t property_key, uint8_t kind, uint32_t* out_words, size_t word_count);
-acacia_status_code acacia_project_material_set_texture(uint64_t id_lo, uint64_t id_hi, uint64_t binding_signature, uint64_t property_key, const uint8_t* asset_id);
-acacia_status_code acacia_project_material_get_texture(uint64_t id_lo, uint64_t id_hi, uint64_t binding_signature, uint64_t property_key, uint8_t* out_asset_id);
-acacia_status_code acacia_project_material_clear_overrides(uint64_t id_lo, uint64_t id_hi, uint64_t binding_signature);
+acacia_status_code acacia_material_overrides_set_uniform(acacia_entity entity, uint64_t key, uint8_t kind, const uint32_t* words, size_t word_count);
+acacia_status_code acacia_material_overrides_get_uniform(acacia_entity entity, uint64_t key, uint8_t kind, uint32_t* out_words, size_t word_count, uint8_t* out_present);
+acacia_status_code acacia_material_overrides_set_texture(acacia_entity entity, uint64_t key, const acacia_texture_ref* texture);
+acacia_status_code acacia_material_overrides_get_texture(acacia_entity entity, uint64_t key, acacia_texture_ref* out_texture, uint8_t* out_present);
+acacia_status_code acacia_material_overrides_clear(acacia_entity entity, uint64_t key);
+acacia_status_code acacia_material_overrides_clear_all(acacia_entity entity);
+acacia_status_code acacia_project_material_get_uniform(acacia_entity entity, uint64_t key, uint8_t kind, uint32_t* out_words, size_t word_count);
+acacia_status_code acacia_project_material_get_texture(acacia_entity entity, uint64_t key, acacia_texture_ref* out_texture);
 acacia_status_code acacia_material_create_unlit(uint64_t id_lo, uint64_t id_hi, float r, float g, float b, float a);
 acacia_status_code acacia_material_create_lit(uint64_t id_lo, uint64_t id_hi, float r, float g, float b, float a, float shininess);
 acacia_status_code acacia_material_create_stylized(uint64_t id_lo, uint64_t id_hi, float r, float g, float b, float a);
@@ -4423,8 +4426,6 @@ acacia_status_code acacia_material_get_stylized_scalar(uint64_t id_lo, uint64_t 
 acacia_status_code acacia_material_set_stylized_scalar(uint64_t id_lo, uint64_t id_hi, uint8_t slot, float value);
 acacia_status_code acacia_material_get_stylized_double_sided(uint64_t id_lo, uint64_t id_hi, uint8_t* out_value);
 acacia_status_code acacia_material_set_stylized_double_sided(uint64_t id_lo, uint64_t id_hi, uint8_t value);
-acacia_status_code acacia_material_get_base_runtime_texture(uint64_t id_lo, uint64_t id_hi, uint64_t* out_handle);
-acacia_status_code acacia_material_set_base_runtime_texture(uint64_t id_lo, uint64_t id_hi, uint64_t handle);
 acacia_status_code acacia_material_get_alpha_mode(uint64_t id_lo, uint64_t id_hi, uint8_t* out_mode, float* out_cutoff);
 acacia_status_code acacia_material_set_alpha_mode(uint64_t id_lo, uint64_t id_hi, uint8_t mode, float cutoff);
 uint8_t acacia_material_exists(uint64_t id_lo, uint64_t id_hi);

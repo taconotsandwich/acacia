@@ -305,9 +305,6 @@ pub struct MaterialProperties {
 pub struct MaterialProperty {
     pub name: String,
     pub kind: MaterialPropertyKind,
-    /// A write to the property recomputes the PBR lobe flags.
-    #[serde(default)]
-    pub activates: bool,
     /// The texture slot a `texture` property fills, in the kind's slot
     /// order; the other kinds have none.
     #[serde(default)]

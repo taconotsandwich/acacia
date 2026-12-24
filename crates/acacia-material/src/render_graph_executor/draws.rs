@@ -125,6 +125,7 @@ impl MaterialRenderGraphExecutor {
         let Some(authored_gpu) = world.get_resource::<AuthoredMaterialGpuStore>() else {
             return;
         };
+        let object_materials = world.get_resource::<ObjectMaterialStore>();
 
         let mut indices: Vec<usize> = commands
             .iter()
@@ -134,7 +135,7 @@ impl MaterialRenderGraphExecutor {
                     && matches_culling_filter(
                         instance_table,
                         cmd.slot,
-                        cmd.entity_index,
+                        cmd.entity.index(),
                         culling_mask,
                         culling_results,
                     )
@@ -157,16 +158,25 @@ impl MaterialRenderGraphExecutor {
             let Some((material_layout_id, _)) = authored_gpu.shader_gpu_info(cmd.material_id) else {
                 continue;
             };
-            let Some(mat_bg) = resolve_authored_bind_group(
-                world,
-                res,
-                cmd.material_id,
-                asset,
-                material_layout_id,
-                globals,
-                None,
-                None,
-            ) else {
+            let mat_bg = if globals.is_empty() {
+                res.bind_groups.get_group(cmd.material_bind_group).ok().cloned()
+            } else {
+                let object = object_materials
+                    .as_deref()
+                    .and_then(|store| store.authored_values(cmd.entity, cmd.material_id));
+                resolve_authored_bind_group(
+                    world,
+                    res,
+                    cmd.material_id,
+                    asset,
+                    material_layout_id,
+                    globals,
+                    object,
+                    None,
+                    None,
+                )
+            };
+            let Some(mat_bg) = mat_bg else {
                 continue;
             };
             let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
@@ -260,6 +270,7 @@ impl MaterialRenderGraphExecutor {
                 asset,
                 material_layout_id,
                 globals,
+                None,
                 None,
                 None,
             ) else {

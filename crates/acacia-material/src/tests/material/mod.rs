@@ -52,16 +52,21 @@ fn insert_and_get() {
 }
 
 #[test]
-fn instance_identity_survives_edits_but_changes_on_replacement_and_store_reset() {
+fn an_edit_a_replacement_and_another_store_each_give_a_new_identity() {
     let id = MaterialId(AssetId::new());
     let mut store = MaterialStore::new();
     store.insert(id, MatA { value: 1. });
     let original = store.identity(id).unwrap();
-    store.get_mut::<MatA>(id).unwrap().value = 2.;
+    assert!(store.get::<MatA>(id).is_some());
+    assert!(store.get_mut::<MatB>(id).is_none());
     assert_eq!(store.identity(id).unwrap(), original);
+    store.get_mut::<MatA>(id).unwrap().value = 2.;
+    let edited = store.identity(id).unwrap();
+    assert_ne!(edited, original);
     store.insert(id, MatA { value: 3. });
     let replacement = store.identity(id).unwrap();
     assert_ne!(replacement, original);
+    assert_ne!(replacement, edited);
     store.remove(id);
     assert!(store.identity(id).is_none());
     store.insert(id, MatA { value: 4. });

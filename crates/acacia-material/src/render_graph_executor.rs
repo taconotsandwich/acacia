@@ -38,7 +38,10 @@ use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
 
 use crate::camera_uniforms::{CameraUniformBuffer, CameraUniforms};
-use crate::draw::{AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore};
+use crate::draw::{
+    AuthoredDrawCommand, AuthoredObjectValues, DefaultMaterialBindGroups, DrawCommand, DrawLists,
+    MaterialBindGroupStore, ObjectMaterialStore,
+};
 use crate::features::AcaciaOpaqueFeature;
 use crate::lighting_group::{LightingInputs, LightingVariant};
 use crate::lit::{LitMaterial, LitPipelineRes};
@@ -478,6 +481,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 invocation.globals,
                 None,
                 None,
+                None,
             ) else {
                 return;
             };
@@ -620,6 +624,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 asset,
                 material_layout_id,
                 invocation.globals,
+                None,
                 Some(source_view),
                 Some(invocation.tint),
             ) else {

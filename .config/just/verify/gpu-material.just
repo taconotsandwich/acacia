@@ -25,6 +25,15 @@ gpu-lighting-direct:
 gpu-material-texture-lifetime:
     cargo test -p acacia-material --lib draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive --locked -- --exact
 
+# per-object material groups: built from the overrides and rebuilt when an input changes
+[private, group("gpu")]
+[metadata("id=gpu.material-object-groups", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-material-object-groups:
+    cargo test -p acacia-material --lib draw::material_bind_groups::object_materials::tests:: --locked
+
 # Check material sky cubemap ownership.
 [private, group("gpu")]
 [metadata("id=gpu.material-sky-cubemap", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

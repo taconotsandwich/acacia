@@ -103,6 +103,25 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
+    public void MaterialOverrides_AreMadeOncePerRendererOverItsEntity()
+    {
+        Entity entity = TestEntity(94);
+        var mesh = new MeshRenderer(entity);
+        var skinned = new SkinnedMeshRenderer(entity);
+        var billboard = new BillboardRenderer(TestEntity(95));
+        var decal = new Decal(TestEntity(96));
+
+        Assert.Same(mesh.MaterialOverrides, mesh.MaterialOverrides);
+        Assert.Same(skinned.MaterialOverrides, skinned.MaterialOverrides);
+        Assert.Same(billboard.MaterialOverrides, billboard.MaterialOverrides);
+        Assert.Same(decal.MaterialOverrides, decal.MaterialOverrides);
+        Assert.Equal(entity, mesh.MaterialOverrides.Entity);
+        Assert.Equal(entity, skinned.MaterialOverrides.Entity);
+        Assert.Equal(TestEntity(95), billboard.MaterialOverrides.Entity);
+        Assert.Equal(TestEntity(96), decal.MaterialOverrides.Entity);
+    }
+
+    [Fact]
     public void RendererMaterialSlot_RoundTripsAGuidThroughTheReference()
     {
         Guid id = Guid.NewGuid();

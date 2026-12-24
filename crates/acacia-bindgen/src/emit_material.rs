@@ -243,55 +243,27 @@ pub fn rust_slots(model: &ApiModel) -> String {
     out
 }
 
-/// The built-in material field table that `acacia-material`'s
-/// `engine::builtin_fields` includes: one `builtin_field!` row per property
-/// of each `[[material_properties]]` entry, and `material_fields`, which
-/// finds a material's table by its concrete type.
-pub fn rust_builtin_fields(model: &ApiModel) -> String {
-    let mut out = HEADER.to_string();
-    let table = |material: &str| format!("{}_FIELDS", snake(material).to_uppercase());
-    for entry in &model.material_properties {
-        let _ = writeln!(
-            out,
-            "const {}: &[(&str, BuiltinMaterialField)] = &[",
-            table(&entry.material)
-        );
-        for property in &entry.properties {
-            let kind = match property.kind {
-                MaterialPropertyKind::Float => "float",
-                MaterialPropertyKind::Vec3 => "vec3",
-                MaterialPropertyKind::Color => "color",
-                MaterialPropertyKind::Vec2 | MaterialPropertyKind::Texture => continue,
-            };
-            let _ = writeln!(
-                out,
-                "    builtin_field!({}Material, {}, {kind}, {}),",
-                entry.material, property.name, property.activates
-            );
-        }
-        out.push_str("];\n\n");
-    }
-    out.push_str("fn material_fields(material: &dyn Material) -> &'static [(&'static str, BuiltinMaterialField)] {\n");
-    out.push_str("    let material = material.as_any();\n    ");
-    for entry in &model.material_properties {
-        let _ = write!(
-            out,
-            "if material.is::<{}Material>() {{\n        {}\n    }} else ",
-            entry.material,
-            table(&entry.material)
-        );
-    }
-    out.push_str(if model.material_properties.is_empty() {
-        "&[]\n}\n"
-    } else {
-        "{\n        &[]\n    }\n}\n"
-    });
-    out
-}
-
 /// The Rust constant name of a property: `base_color` is `BASE_COLOR`.
 fn constant(name: &str) -> String {
     name.to_uppercase()
+}
+
+/// The C# member name of a property, in Pascal case with two-letter
+/// acronyms upper case: `base_color` is `BaseColor`, `uv_rotation` is
+/// `UVRotation`.
+fn pascal(name: &str) -> String {
+    name.split('_')
+        .map(|word| match word {
+            "uv" => "UV".to_owned(),
+            _ => {
+                let mut chars = word.chars();
+                chars
+                    .next()
+                    .map(|first| first.to_uppercase().chain(chars).collect())
+                    .unwrap_or_default()
+            }
+        })
+        .collect()
 }
 
 /// The key module of a built-in kind: `Pbr` is `pbr_material_keys`.
@@ -307,6 +279,75 @@ fn engine_kind(kind: MaterialPropertyKind) -> &'static str {
         MaterialPropertyKind::Color => "Color",
         MaterialPropertyKind::Texture => "Texture",
     }
+}
+
+/// The built-in material field table that `acacia-material`'s
+/// `engine::builtin_fields` includes: per kind, one `builtin_field!` row per
+/// uniform property and one `(key, slot)` row per texture property, and
+/// `material_fields` and `material_textures`, which find a kind's tables.
+pub fn rust_builtin_fields(model: &ApiModel) -> String {
+    let mut out = HEADER.to_string();
+    let table = |material: &str, suffix: &str| format!("{}_{suffix}", snake(material).to_uppercase());
+    for entry in &model.material_properties {
+        let module = keys_module(&entry.material);
+        let _ = writeln!(
+            out,
+            "const {}: &[(MaterialPropertyKey, BuiltinMaterialField)] = &[",
+            table(&entry.material, "FIELDS")
+        );
+        for property in entry
+            .properties
+            .iter()
+            .filter(|property| property.kind != MaterialPropertyKind::Texture)
+        {
+            let kind = match property.kind {
+                MaterialPropertyKind::Float => "float",
+                MaterialPropertyKind::Vec2 => "vec2",
+                MaterialPropertyKind::Vec3 => "vec3",
+                MaterialPropertyKind::Color => "color",
+                MaterialPropertyKind::Texture => unreachable!(),
+            };
+            let _ = writeln!(
+                out,
+                "    builtin_field!({}Material, {module}::{}, {}, {kind}),",
+                entry.material,
+                constant(&property.name),
+                property.name
+            );
+        }
+        out.push_str("];\n\n");
+        let _ = writeln!(
+            out,
+            "const {}: &[(MaterialPropertyKey, usize)] = &[",
+            table(&entry.material, "TEXTURES")
+        );
+        for property in &entry.properties {
+            if let Some(slot) = property.slot {
+                let _ = writeln!(out, "    ({module}::{}, {slot}),", constant(&property.name));
+            }
+        }
+        out.push_str("];\n\n");
+    }
+    for (function, suffix, row) in [
+        ("material_fields", "FIELDS", "BuiltinMaterialField"),
+        ("material_textures", "TEXTURES", "usize"),
+    ] {
+        let _ = writeln!(
+            out,
+            "fn {function}(kind: MaterialPipelineKind) -> &'static [(MaterialPropertyKey, {row})] {{\n    match kind {{"
+        );
+        for entry in &model.material_properties {
+            let _ = writeln!(
+                out,
+                "        MaterialPipelineKind::{} => {},",
+                entry.material,
+                table(&entry.material, suffix)
+            );
+        }
+        out.push_str("    }\n}\n\n");
+    }
+    out.pop();
+    out
 }
 
 /// The key modules `acacia-render3d` declares as a child of the module that
@@ -360,6 +401,42 @@ pub fn rust_material_keys(model: &ApiModel) -> String {
     }
     out.push_str("];\n");
     out
+}
+
+/// One C# static class of `MaterialPropertyKey` fields per built-in kind,
+/// such as `PbrMaterialKeys` in `Engine/Rendering3D/PbrMaterialKeys.g.cs`.
+pub fn csharp_keys(model: &ApiModel) -> Vec<(String, String)> {
+    model
+        .material_properties
+        .iter()
+        .map(|entry| {
+            let class = format!("{}MaterialKeys", entry.material);
+            let mut source = HEADER.to_string();
+            let _ = writeln!(
+                source,
+                "namespace Acacia.Engine.Rendering3D;\n\n\
+                 /// <summary>The property keys of the built-in {} material.</summary>\n\
+                 public static class {class}\n{{",
+                entry.material
+            );
+            for (index, property) in entry.properties.iter().enumerate() {
+                if index > 0 {
+                    source.push('\n');
+                }
+                let _ = writeln!(
+                    source,
+                    "    /// <summary><c>{}</c>, a {} property.</summary>\n    \
+                     public static readonly MaterialPropertyKey {} = new(\"{}\");",
+                    property.name,
+                    engine_kind(property.kind).to_lowercase(),
+                    pascal(&property.name),
+                    property.name
+                );
+            }
+            source.push_str("}\n");
+            (format!("Engine/Rendering3D/{class}.g.cs"), source)
+        })
+        .collect()
 }
 
 pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {

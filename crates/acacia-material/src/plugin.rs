@@ -19,7 +19,9 @@ use acacia_render3d::{
 use acacia_shader::ShaderVariantCache;
 
 use crate::diffusion_profile::{DiffusionProfileLoader, DiffusionProfileTable};
-use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore};
+use crate::draw::{
+    DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ObjectMaterialStore, prepare_object_materials,
+};
 use crate::features::{AcaciaOpaqueFeature, AcaciaTransparentFeature, TransparentSortState};
 use crate::light_clusters::AcaciaLightClustersFeature;
 use acacia_render::material::{MaterialInstanceLoader, MaterialShaderLoader};
@@ -33,16 +35,14 @@ use crate::pbr_features::{
     AcaciaForwardOpaquePbrFeature, AcaciaForwardTransmissiveFeature, AcaciaGBufferFeature, AcaciaGBufferPhase2Feature,
     AcaciaPhase1DepthCopyFeature,
 };
-use crate::project_material::{
-    AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore, AuthoredMaterialStore, prepare_authored_material_gpu,
-};
+use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialStore, prepare_authored_material_gpu};
 use crate::retarget::retarget_material_pipelines;
 use crate::scene_color::{AcaciaSceneColorCopyFeature, prepare_scene_color_target};
 use crate::shadow_feature::{AcaciaShadowFeature, prepare_shadow_output, prepare_shadows};
 use crate::sky_feature::AcaciaSkyFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, prepare_instance_table, sync_referenced_material_assets,
-    upload_output_camera_uniforms,
+    PublishedMaterials, collect_draw_lists, prepare_camera_uniforms, prepare_instance_table, publish_material_layouts,
+    sync_referenced_material_assets, upload_output_camera_uniforms,
 };
 
 /// Unlit rendering plugin. Registers all shared rendering infrastructure
@@ -59,12 +59,13 @@ impl Plugin for UnlitPlugin {
         // Register shared resources (infrastructure from 6g)
         app.add_resource(MaterialStore::new());
         app.add_resource(AuthoredMaterialStore::new());
-        app.add_resource(AuthoredMaterialOverrideStore::new());
         app.add_resource(AuthoredMaterialGpuStore::new());
         app.add_resource(DiffusionProfileTable::new());
         app.add_resource(MeshGpuStore::new());
         app.add_resource(crate::shadow_feature::ShadowCasters::default());
         app.add_resource(MaterialBindGroupStore::new());
+        app.add_resource(ObjectMaterialStore::default());
+        app.add_resource(PublishedMaterials::default());
         app.add_resource(VisibilityBitset3D::new());
         app.add_resource(InstanceBuffer::new());
         app.add_resource(IndirectDrawBuffer::new());
@@ -226,6 +227,22 @@ impl Plugin for UnlitPlugin {
             "PrepareAuthoredMaterials",
             prepare_authored_material_gpu,
         );
+        // Material overrides are judged against the layouts of the materials
+        // this frame holds, and drawn from bind groups of their own.
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "PublishMaterialLayouts", publish_material_layouts);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncMaterialAssets", "PublishMaterialLayouts");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PublishMaterialLayouts", "BindMaterialOverrides");
+        app.schedule
+            .add_exclusive_system_to_set(Phase::PreRender, "PrepareObjectMaterials", prepare_object_materials);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "BindMaterialOverrides", "PrepareObjectMaterials");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareAuthoredMaterials", "PrepareObjectMaterials");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareObjectMaterials", "CollectDrawLists");
         app.schedule
             .add_system_to_set(Phase::PreRender, "PrepareShadows", prepare_shadows);
         // Build the unified main-view opaque GPU batches from the collected draw

@@ -7,13 +7,20 @@ public sealed partial class MeshRenderer : Renderer3D
     internal MeshRenderer(Entity entity)
         : base(entity) { }
 
+    private MaterialOverrides? _materialOverrides;
+
     /// <summary>
-    /// The material drawn by this mesh renderer. Assign an authored material asset by
-    /// reference (the engine loads it on demand), or a runtime-created material via
-    /// <see cref="Material.ToAssetRef"/>. Material property mutation (e.g. tinting
-    /// <see cref="Material.BaseColor"/>) is done on a <see cref="Material"/> object you
-    /// created and hold; reading back a mutable <see cref="Material"/> from an
-    /// authored-asset reference is intentionally not part of this surface.
+    /// The material property values this renderer draws in place of its material's own. Made once
+    /// per wrapper; every wrapper of one entity names the same set.
+    /// </summary>
+    [NoRustTwin("Rust passes the renderer entity to the MaterialOverrides functions")]
+    public MaterialOverrides MaterialOverrides => _materialOverrides ??= new MaterialOverrides(Entity);
+
+    /// <summary>
+    /// The material drawn by this mesh renderer: an authored material asset, assigned by
+    /// reference (the engine loads it on demand). The material is shared by every renderer
+    /// that names it; set values on <see cref="MaterialOverrides"/> to change what this
+    /// renderer alone draws.
     /// </summary>
     public AssetRef<MaterialAsset> Material
     {

@@ -1,9 +1,11 @@
 use super::*;
 use acacia_app::RenderLayerMask;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::engine::NativeRenderFeature;
+use acacia_render::material::MaterialPropertyKind;
+use acacia_render3d::engine::{apply_set, check_set_uniform, property_check};
 
 #[test]
 fn decal_feature_id_and_name() {
@@ -254,4 +256,84 @@ fn pipeline_validates_with_decals() {
         Ok(()) => {}
         Err(ref errors) => assert!(errors.len() <= 1, "unexpected errors: {errors:?}"),
     }
+}
+
+/// Two decals sharing `material`, one overriding all four values a decal
+/// reads, drawn after the material's layout is published.
+fn decal_params(kind: MaterialPipelineKind, insert: impl FnOnce(&mut MaterialStore, MaterialId)) -> [DecalUniforms; 2] {
+    let mut world = World::new();
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
+    world.register_component::<acacia_render3d::MeshRenderer>("MeshRenderer");
+    world.register_component::<acacia_render3d::BillboardRenderer>("BillboardRenderer");
+    world.register_component::<Decal>("Decal");
+    acacia_render3d::engine::install_material_overrides(&mut world);
+    let material = MaterialId(AssetId::new());
+    let mut materials = MaterialStore::new();
+    insert(&mut materials, material);
+    world.insert_resource(materials);
+    let entities = [10, 20].map(|priority| {
+        let entity = world.spawn();
+        world.insert(entity, WorldTransform3D::identity());
+        world.insert(
+            entity,
+            Decal::default().with_material(material.0).with_priority(priority),
+        );
+        entity
+    });
+    let mut overrides = MaterialOverrides::default();
+    {
+        let layouts = world.resource_mut::<MaterialBindingLayouts>();
+        layouts.publish_builtin(material, kind, |_, _| [0; 4]);
+        let color = [0.1f32, 0.2, 0.3, 0.4].map(f32::to_bits);
+        for (key, property_kind, words) in [
+            (pbr_material_keys::BASE_COLOR, MaterialPropertyKind::Color, color),
+            (
+                pbr_material_keys::METALLIC,
+                MaterialPropertyKind::Float,
+                [0.6f32.to_bits(), 0, 0, 0],
+            ),
+            (
+                pbr_material_keys::ROUGHNESS,
+                MaterialPropertyKind::Float,
+                [0.7f32.to_bits(), 0, 0, 0],
+            ),
+            (
+                pbr_material_keys::ALPHA_CUTOFF,
+                MaterialPropertyKind::Float,
+                [0.8f32.to_bits(), 0, 0, 0],
+            ),
+        ] {
+            let Ok(property) = property_check(layouts, material, key, property_kind) else {
+                continue;
+            };
+            let write = check_set_uniform(&overrides, property, key, property_kind, words).unwrap();
+            apply_set(&mut overrides, write);
+        }
+    }
+    world.insert(entities[1], overrides);
+    acacia_render3d::engine::bind_material_overrides(&mut world);
+    let items = collect_decal_render_items(&world);
+    [items[0].uniforms, items[1].uniforms]
+}
+
+#[test]
+fn a_decal_draws_the_overrides_of_the_four_values_it_reads() {
+    let [plain, overridden] = decal_params(MaterialPipelineKind::Pbr, |materials, id| {
+        materials.insert(id, PbrMaterial::default().with_alpha_mode(AlphaMode::Cutoff(0.5)));
+    });
+    assert_eq!(overridden.base_color, [0.1, 0.2, 0.3, 0.4]);
+    assert_eq!(overridden.material, [0.6, 0.7, 0.8, 0.0]);
+    let own = PbrMaterial::default();
+    let color = own.base_color;
+    assert_eq!(plain.base_color, [color.r, color.g, color.b, color.a]);
+    assert_eq!(plain.material, [own.metallic, own.roughness, 0.5, 0.0]);
+
+    let [plain, overridden] = decal_params(MaterialPipelineKind::Unlit, |materials, id| {
+        materials.insert(id, UnlitMaterial::default());
+    });
+    assert_eq!(overridden.base_color, [0.1, 0.2, 0.3, 0.4]);
+    assert_eq!(
+        overridden.material, plain.material,
+        "a cutoff does nothing on a material that is not a cutout"
+    );
 }

@@ -20,7 +20,6 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
     let mut buffers = BufferStore::new();
     let mut bind_groups = BindGroupStore::new();
     let mut textures = TextureStore::new();
-    let mut runtime_textures = RuntimeTextureRegistry::new();
     let mut samplers = SamplerCache::new();
     let layout = StylizedMaterial::bind_group_layout(&gpu, &mut bind_groups);
     let white = crate::draw::material_texture_upload::upload_image_texture(
@@ -50,7 +49,6 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
                 &mut buffers,
                 &mut bind_groups,
                 textures,
-                &mut runtime_textures,
                 &mut samplers,
                 layout,
                 white,
@@ -71,8 +69,10 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
     let live = HashSet::from([material_id]);
     store.cleanup_stale(
         &live,
-        Some(&materials),
-        None,
+        TextureUsers {
+            materials: Some(&materials),
+            ..Default::default()
+        },
         &mut buffers,
         &mut bind_groups,
         &mut textures,
@@ -90,15 +90,16 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
         &mut buffers,
         &mut bind_groups,
         &mut textures,
-        &mut runtime_textures,
         &mut samplers,
         layout,
         white,
     );
     store.cleanup_stale(
         &live,
-        Some(&materials),
-        None,
+        TextureUsers {
+            materials: Some(&materials),
+            ..Default::default()
+        },
         &mut buffers,
         &mut bind_groups,
         &mut textures,
@@ -115,7 +116,6 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
         &mut buffers,
         &mut bind_groups,
         &mut textures,
-        &mut runtime_textures,
         &mut samplers,
         layout,
         white,
@@ -124,8 +124,10 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
     assert_ne!(second_gpu, reloaded_gpu);
     store.cleanup_stale(
         &live,
-        Some(&materials),
-        None,
+        TextureUsers {
+            materials: Some(&materials),
+            ..Default::default()
+        },
         &mut buffers,
         &mut bind_groups,
         &mut textures,

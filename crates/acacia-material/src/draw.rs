@@ -1,17 +1,16 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{AssetId, MaterialPipelineKind};
+use acacia_core::{AssetId, Entity, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuRenderPipelineId,
-    GpuSamplerId, GpuTextureId, RuntimeTexture, RuntimeTextureRegistry, SamplerCache, TextureStore,
+    GpuSamplerId, GpuTextureId, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{InstanceRange, InstanceTable, MaterialId};
-use acacia_rhi::Handle as GpuHandle;
 use glam::{Mat4, Vec3};
 
 use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialStore};
@@ -23,6 +22,9 @@ mod material_bind_groups;
 mod material_texture_upload;
 
 pub use lists::DrawLists;
+pub(crate) use material_bind_groups::{
+    AuthoredObjectValues, ObjectMaterialStore, TextureUsers, prepare_object_materials,
+};
 pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore};
 pub use material_texture_upload::upload_image_texture;
 
@@ -65,7 +67,7 @@ pub struct DrawCommand {
 }
 
 pub struct AuthoredDrawCommand {
-    pub entity_index: u32,
+    pub entity: Entity,
     pub material_id: MaterialId,
     pub gpu_mesh: GpuMesh,
     pub vertex_buffer_override: Option<GpuBufferId>,
