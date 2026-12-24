@@ -113,26 +113,47 @@ fn a_page_the_browser_does_not_open_is_logged() {
 }
 
 /// The rebuild prompt answers with the label of the button pressed, on
-/// NSAlert and on zenity alike; any other answer is a prompt that failed to
-/// open or closed without one, which leaves Play unentered.
+/// NSAlert and on zenity alike; anything else is a prompt that failed to open
+/// or closed without an answer.
 #[test]
 fn the_rebuild_prompt_decides_by_the_button_pressed() {
     use acacia_editor_host::play_presentation::RebuildDecision;
     use rfd::MessageDialogResult;
     let decided = |response| match rebuild::decision(response) {
-        RebuildDecision::Build => "build",
-        RebuildDecision::PlayAnyway => "play anyway",
-        RebuildDecision::Cancel => "cancel",
+        Some(RebuildDecision::Build) => "build",
+        Some(RebuildDecision::PlayAnyway) => "play anyway",
+        Some(RebuildDecision::Cancel) => "cancel",
+        None => "no answer",
     };
     for (response, decision) in [
         (MessageDialogResult::Custom("Rebuild and Play".into()), "build"),
         (MessageDialogResult::Custom("Play Anyway".into()), "play anyway"),
         (MessageDialogResult::Custom("Cancel".into()), "cancel"),
-        (MessageDialogResult::Cancel, "cancel"),
-        (MessageDialogResult::Yes, "cancel"),
+        (MessageDialogResult::Cancel, "no answer"),
+        (MessageDialogResult::Yes, "no answer"),
     ] {
         assert_eq!(decided(response.clone()), decision, "{response:?}");
     }
+}
+
+/// Without an answer Play is not entered, and the window says so; a pressed
+/// Cancel needs no word.
+#[test]
+fn a_rebuild_prompt_without_an_answer_tells_that_play_is_canceled() {
+    use acacia_editor_host::{notifications::NotificationKind, play_presentation::RebuildDecision};
+    let (mut world, thread) = dialog_world(false, None);
+    world.insert_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
+    let session = world.resource::<SessionHandle>().clone();
+
+    rebuild::decide(&mut world, &session, Some(RebuildDecision::Cancel));
+    assert!(world.resource::<EditorPlatform>().notifications.is_empty());
+
+    rebuild::decide(&mut world, &session, None);
+    let notices = &world.resource::<EditorPlatform>().notifications;
+    assert_eq!(notices.len(), 1);
+    assert_eq!(notices[0].kind, NotificationKind::Error);
+    assert_eq!(notices[0].message, rebuild::NO_ANSWER);
+    thread.stop().unwrap();
 }
 
 /// The prompt asks Slint's question under the reason the build check gave

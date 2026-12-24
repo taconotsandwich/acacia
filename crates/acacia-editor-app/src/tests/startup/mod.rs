@@ -41,6 +41,34 @@ fn mount_shell(world: &mut World, status: &str) {
     world.resource_mut::<UIDocumentStore>().insert(canvas, instance);
 }
 
+/// The window opens without the project it was started on, and says why.
+#[test]
+fn a_start_whose_project_did_not_open_tells_the_reason_in_the_window() {
+    let notices = |failure: Option<&str>| {
+        let mut app = acacia_app::App::new();
+        app.add_resource(EditorPlatform::default());
+        let startup = EditorStartup::open(None, "ash");
+        if let Some(reason) = failure {
+            startup.failed(reason.to_owned());
+        }
+        install(&mut app, startup);
+        let notices = std::mem::take(&mut app.world.resource_mut::<EditorPlatform>().notifications);
+        notices
+            .into_iter()
+            .map(|notice| (notice.kind, notice.message))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(notices(None), []);
+    assert_eq!(
+        notices(Some("no acacia.toml")),
+        [(
+            NotificationKind::Error,
+            "The project could not be opened: no acacia.toml".to_owned()
+        )]
+    );
+}
+
 fn reached_ready(files: &StartupFiles) -> bool {
     let snapshot = files.read_current().unwrap().unwrap();
     matches!(snapshot.verdict, Some(StartupVerdict::Ready { .. }))

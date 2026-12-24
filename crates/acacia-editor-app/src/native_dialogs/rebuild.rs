@@ -8,6 +8,8 @@ use acacia_editor_ui::surfaces::EditorSurfaces;
 const BUILD: &str = "Rebuild and Play";
 const PLAY_ANYWAY: &str = "Play Anyway";
 const CANCEL: &str = "Cancel";
+pub(super) const NO_ANSWER: &str =
+    "Play is canceled: the editor could not ask whether to rebuild first. On Linux it asks through zenity.";
 
 pub(super) fn prompt(world: &World, prompt: PlayBuildPrompt) -> PendingDialog {
     PendingDialog::message(
@@ -35,28 +37,36 @@ pub(super) fn description(reason: &str) -> String {
 
 /// NSAlert and zenity both answer a custom button with its label. rfd answers
 /// anything else only for a prompt that failed to open or closed without an
-/// answer, and Play is not entered then.
-pub(super) fn decision(response: rfd::MessageDialogResult) -> RebuildDecision {
+/// answer.
+pub(super) fn decision(response: rfd::MessageDialogResult) -> Option<RebuildDecision> {
     match response {
-        rfd::MessageDialogResult::Custom(label) if label == BUILD => RebuildDecision::Build,
-        rfd::MessageDialogResult::Custom(label) if label == PLAY_ANYWAY => RebuildDecision::PlayAnyway,
-        rfd::MessageDialogResult::Custom(label) if label == CANCEL => RebuildDecision::Cancel,
-        response => {
-            tracing::error!(%response, "the rebuild prompt gave no answer; Play is canceled");
-            RebuildDecision::Cancel
-        }
+        rfd::MessageDialogResult::Custom(label) if label == BUILD => Some(RebuildDecision::Build),
+        rfd::MessageDialogResult::Custom(label) if label == PLAY_ANYWAY => Some(RebuildDecision::PlayAnyway),
+        rfd::MessageDialogResult::Custom(label) if label == CANCEL => Some(RebuildDecision::Cancel),
+        _ => None,
     }
 }
 
-pub(super) fn decide(world: &mut World, session: &SessionHandle, decision: RebuildDecision) {
-    let metrics = world.resource::<EditorSurfaces>().metrics;
-    if let Err(error) = acacia_editor_ui::workflow::decide_rebuild(decision, session, metrics) {
-        world
-            .resource_mut::<EditorPlatform>()
-            .notifications
-            .push(EditorNotification {
-                kind: NotificationKind::Error,
-                message: error.to_string(),
-            });
+/// Carry out `decision`. Without one Play is not entered, and the window says
+/// why.
+pub(super) fn decide(world: &mut World, session: &SessionHandle, decision: Option<RebuildDecision>) {
+    if decision.is_none() {
+        tracing::error!("{NO_ANSWER}");
+        notify(world, NO_ANSWER.into());
     }
+    let metrics = world.resource::<EditorSurfaces>().metrics;
+    let decision = decision.unwrap_or(RebuildDecision::Cancel);
+    if let Err(error) = acacia_editor_ui::workflow::decide_rebuild(decision, session, metrics) {
+        notify(world, error.to_string());
+    }
+}
+
+fn notify(world: &mut World, message: String) {
+    world
+        .resource_mut::<EditorPlatform>()
+        .notifications
+        .push(EditorNotification {
+            kind: NotificationKind::Error,
+            message,
+        });
 }
