@@ -261,6 +261,46 @@ impl TimeState {
         self.fixed_elapsed_secs = fixed_elapsed_secs;
     }
 
+    /// Seconds `clock` advances during one fixed step of `fixed_delta_secs`,
+    /// or `None` for a clock [`Time`] does not hold.
+    ///
+    /// A fixed step is game time, and the game clock runs at its scale times
+    /// real time. So the real clock advances by the step over that scale, and
+    /// a custom clock by that times its own scale. A paused clock, or one at
+    /// scale zero, does not advance. A step taken while the game clock is
+    /// paused or stopped, which only a caller stepping by hand does, stands
+    /// for `fixed_delta_secs` real seconds.
+    ///
+    /// The step is the caller's, read from `acacia_ecs::FixedTimestep` like
+    /// the schedule that runs the fixed pass reads it; the fixed delta this
+    /// state keeps for scripts is not consulted.
+    pub fn fixed_step_secs(&self, clock: ClockId, fixed_delta_secs: f32) -> Option<f64> {
+        let fixed = f64::from(fixed_delta_secs);
+        let game = self.clocks[GAME_INDEX].1;
+        let game_runs = !game.paused && game.scale > 0.0;
+        if clock.is_game() {
+            return Some(if game_runs { fixed } else { 0.0 });
+        }
+        let real = if game_runs {
+            fixed / f64::from(game.scale)
+        } else {
+            fixed
+        };
+        if clock.is_real() {
+            return Some(real);
+        }
+        self.clocks[2..]
+            .iter()
+            .find(|(existing, _)| *existing == clock)
+            .map(|(_, state)| {
+                if state.paused {
+                    0.0
+                } else {
+                    real * f64::from(state.scale)
+                }
+            })
+    }
+
     fn apply_raw_delta(&mut self, raw_delta_f32: f32, raw_delta_f64: f64) {
         // Real clock invariant: always unpaused at 1.0x scale.
         self.clocks[REAL_INDEX].1.scale = 1.0;

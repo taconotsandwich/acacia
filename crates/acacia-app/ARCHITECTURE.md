@@ -55,9 +55,9 @@ Package: `acacia-core`. Zone: runtime.
   closes a frame whose render half is skipped; the guarded variants turn
   a system panic into `TickPanic`. `build_schedule` builds a schedule
   for an existing world.
-- `Time`: a clock table whose first two entries are the built-in game
-  and real clocks; custom clocks step with the same raw delta at their
-  own scale.
+- `Time`: a clock table whose first two entries are the built-in game and real
+  clocks; custom clocks step with the same raw delta at their own scale.
+  `TimeState::fixed_step_secs` is what one fixed step is on a given clock.
 - `FrameDemand`: shared atomic state; `take_work` consumes pending
   requests and a due timed frame, and continuous modes always yield
   work. `waker` and `set_waker` wake a sleeping host loop.

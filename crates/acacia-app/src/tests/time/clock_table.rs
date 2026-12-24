@@ -120,6 +120,57 @@ fn fixed_timestep_and_controlled_clock_obey_game_clock() {
     assert_eq!(app.world.resource::<FixedTicks>().0, ticks_before_pause);
 }
 
+/// A time whose game clock runs at `game_scale` and that holds the custom
+/// clock `"cutscene"` at twice real time.
+fn time_with_cutscene_clock(game_scale: f32) -> (Time, ClockId) {
+    let cutscene = ClockId::new("cutscene").unwrap();
+    let mut time = Time::new();
+    time.set_scale(game_scale).unwrap();
+    time.add_clock(cutscene).unwrap();
+    time.set_clock_scale(cutscene, 2.0).unwrap();
+    (time, cutscene)
+}
+
+#[test]
+fn a_fixed_step_is_game_time_and_other_clocks_take_it_over_the_game_scale() {
+    let (time, cutscene) = time_with_cutscene_clock(0.5);
+    let state = TimeState::of(&time);
+
+    assert_eq!(state.fixed_step_secs(ClockId::GAME, 0.25), Some(0.25));
+    assert_eq!(state.fixed_step_secs(ClockId::REAL, 0.25), Some(0.5));
+    assert_eq!(state.fixed_step_secs(cutscene, 0.25), Some(1.0));
+    assert_eq!(state.fixed_step_secs(ClockId::new("absent").unwrap(), 0.25), None);
+}
+
+#[test]
+fn a_fixed_step_does_not_advance_a_paused_clock_or_one_at_scale_zero() {
+    let (mut time, cutscene) = time_with_cutscene_clock(0.5);
+
+    time.set_clock_paused(cutscene, true).unwrap();
+    assert_eq!(TimeState::of(&time).fixed_step_secs(cutscene, 0.25), Some(0.0));
+    assert_eq!(TimeState::of(&time).fixed_step_secs(ClockId::REAL, 0.25), Some(0.5));
+
+    time.set_clock_paused(cutscene, false).unwrap();
+    time.set_clock_scale(cutscene, 0.0).unwrap();
+    assert_eq!(TimeState::of(&time).fixed_step_secs(cutscene, 0.25), Some(0.0));
+}
+
+#[test]
+fn a_fixed_step_stepped_by_hand_while_the_game_clock_stands_is_real_time() {
+    let (mut time, cutscene) = time_with_cutscene_clock(0.0);
+    let stopped = TimeState::of(&time);
+    assert_eq!(stopped.fixed_step_secs(ClockId::GAME, 0.25), Some(0.0));
+    assert_eq!(stopped.fixed_step_secs(ClockId::REAL, 0.25), Some(0.25));
+    assert_eq!(stopped.fixed_step_secs(cutscene, 0.25), Some(0.5));
+
+    time.set_scale(4.0).unwrap();
+    time.set_paused(true);
+    let paused = TimeState::of(&time);
+    assert_eq!(paused.fixed_step_secs(ClockId::GAME, 0.25), Some(0.0));
+    assert_eq!(paused.fixed_step_secs(ClockId::REAL, 0.25), Some(0.25));
+    assert_eq!(paused.fixed_step_secs(cutscene, 0.25), Some(0.5));
+}
+
 #[test]
 fn clocks_lists_the_built_in_clocks_then_custom_clocks_in_order() {
     let mut time = Time::new();
