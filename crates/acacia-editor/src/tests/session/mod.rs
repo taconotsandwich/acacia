@@ -54,6 +54,8 @@ mod play_inspection;
 mod play_native_build;
 #[path = "play_node_actions.rs"]
 mod play_node_actions;
+#[path = "play_publishes.rs"]
+mod play_publishes;
 #[path = "play_world.rs"]
 mod play_world;
 #[path = "presets.rs"]
