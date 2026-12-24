@@ -19,6 +19,7 @@ const SORT_MODE_ISO: u32 = 2u;
 const ALPHA_STRAIGHT_BIT: u32 = 27u;
 const FLAG_VISIBLE: u32 = 1u << 28u;
 const FLAG_ATLAS_READY: u32 = 1u << 29u;
+const FILTER_LINEAR_BIT: u32 = 30u;
 
 // Must match `SpriteCullParams` in `gpu_table.rs`.
 struct SpriteCullParams {
@@ -248,7 +249,8 @@ fn cs_pack_meta(@builtin(global_invocation_id) gid: vec3<u32>) {
     let slot = sort_entries[i * SORT_ENTRY_WORDS + 4u];
     let rec = sprite_table[slot];
     let alpha_straight = (rec.sort_meta >> ALPHA_STRAIGHT_BIT) & 1u;
-    sorted_meta[i] = (rec.normal_index & 0xFFFFu) | (alpha_straight << 16u);
+    let filter_linear = (rec.sort_meta >> FILTER_LINEAR_BIT) & 1u;
+    sorted_meta[i] = (rec.normal_index & 0xFFFFu) | (alpha_straight << 16u) | (filter_linear << 17u);
 }
 
 // Whether sorted sprite entry `idx` sorts strictly before `boundary`

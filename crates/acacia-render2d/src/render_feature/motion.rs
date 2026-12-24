@@ -284,7 +284,8 @@ fn draw(
             let Ok(atlas_view) = resources.textures.view(entry.texture) else {
                 return Ok(());
             };
-            let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, atlas_view) else {
+            let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, entry.filter_mode, atlas_view)
+            else {
                 return Ok(());
             };
             pass.set_bind_group(1, &atlas_bg, &[]);
@@ -339,7 +340,7 @@ fn draw(
         }
         if let Some(entry) = atlas_idx.entries().get(atlas_slot as usize)
             && let Ok(atlas_view) = resources.textures.view(entry.texture)
-            && let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, atlas_view)
+            && let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, entry.filter_mode, atlas_view)
         {
             pass.set_bind_group(1, &atlas_bg, &[]);
             pass.draw_indexed(0..6, 0, (i as u32)..(j as u32));

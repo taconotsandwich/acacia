@@ -8,12 +8,13 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{AssetId, Resource};
+use acacia_core::{AssetId, FilterMode, Resource};
 use acacia_gpu::GpuTextureId;
+use acacia_loader::AssetServer;
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
 
 use crate::atlas_upload::SpriteAtlasTextures;
-use crate::sprite_asset::SpriteAlphaEncoding;
+use crate::sprite_asset::{SpriteAlphaEncoding, TextureAtlas};
 
 /// Metadata stored per registered sprite atlas in [`SpriteAtlasIndex`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +22,7 @@ pub(crate) struct AtlasEntry {
     pub(crate) asset_id: AssetId,
     pub(crate) texture: GpuTextureId,
     pub(crate) alpha_mode: SpriteAlphaEncoding,
+    pub(crate) filter_mode: FilterMode,
 }
 
 /// Persistent UUID-ordered atlas table for the 2D sprite renderer.
@@ -72,20 +74,57 @@ impl SpriteAtlasIndex {
         updated
     }
 
-    /// Register `asset_id` in ascending UUID order, updating its GPU texture
-    /// and alpha mode if already present, and return its current index.
+    /// Refresh registered atlases against `server` (and `textures`) so an
+    /// in-place asset reload that changes `filter_mode`, `alpha_mode`, or GPU
+    /// texture updates `entries` and bumps `metadata_revision`.
+    pub(crate) fn refresh_loaded_atlases(
+        &mut self,
+        server: &AssetServer,
+        textures: Option<&SpriteAtlasTextures>,
+    ) -> bool {
+        let mut updated = false;
+        for entry in &mut self.entries {
+            let Some(atlas) = server
+                .get_handle::<TextureAtlas>(entry.asset_id)
+                .and_then(|handle| handle.get())
+            else {
+                continue;
+            };
+            let gpu_texture = atlas
+                .gpu_texture
+                .or_else(|| textures.and_then(|cache| cache.get(entry.asset_id)))
+                .unwrap_or(entry.texture);
+            if entry.texture != gpu_texture
+                || entry.alpha_mode != atlas.alpha_mode
+                || entry.filter_mode != atlas.filter_mode
+            {
+                entry.texture = gpu_texture;
+                entry.alpha_mode = atlas.alpha_mode;
+                entry.filter_mode = atlas.filter_mode;
+                self.metadata_revision += 1;
+                updated = true;
+            }
+        }
+        updated
+    }
+
+    /// Register `asset_id` in ascending UUID order, updating its GPU texture,
+    /// alpha mode, and filter mode if already present, and return its current
+    /// index.
     pub(crate) fn register(
         &mut self,
         asset_id: AssetId,
         texture: Option<GpuTextureId>,
         alpha_mode: SpriteAlphaEncoding,
+        filter_mode: FilterMode,
     ) -> u32 {
         let gpu_texture = texture.unwrap_or(GpuTextureId::PLACEHOLDER);
         if let Some(&idx) = self.by_id.get(&asset_id) {
             let entry = &mut self.entries[idx as usize];
-            if entry.texture != gpu_texture || entry.alpha_mode != alpha_mode {
+            if entry.texture != gpu_texture || entry.alpha_mode != alpha_mode || entry.filter_mode != filter_mode {
                 entry.texture = gpu_texture;
                 entry.alpha_mode = alpha_mode;
+                entry.filter_mode = filter_mode;
                 self.metadata_revision += 1;
             }
             return idx;
@@ -105,6 +144,7 @@ impl SpriteAtlasIndex {
                 asset_id,
                 texture: gpu_texture,
                 alpha_mode,
+                filter_mode,
             },
         );
         for (i, entry) in self.entries.iter().enumerate().skip(pos) {

@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{AssetId, Resource};
+use acacia_core::{AssetId, FilterMode, Resource};
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuTextureId};
 
@@ -126,6 +126,7 @@ pub struct PreparedAtlas {
     pub asset_id: AssetId,
     pub texture: GpuTextureId,
     pub alpha_mode: SpriteAlphaEncoding,
+    pub filter_mode: FilterMode,
 }
 
 /// The view the sprites in `SpritePreparedFrame` were last prepared for.
@@ -242,11 +243,12 @@ pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
 }
 
 fn build_prepared_atlases(sprites: &[CollectedSprite], atlas_list: &[AssetId]) -> Vec<PreparedAtlas> {
-    let mut metadata: HashMap<AssetId, (GpuTextureId, SpriteAlphaEncoding)> = HashMap::new();
+    let mut metadata: HashMap<AssetId, (GpuTextureId, SpriteAlphaEncoding, FilterMode)> = HashMap::new();
     for sprite in sprites {
         metadata.entry(sprite.atlas_asset).or_insert((
             sprite.atlas_texture.unwrap_or(GpuTextureId::PLACEHOLDER),
             sprite.atlas_alpha_mode,
+            sprite.atlas_filter_mode,
         ));
     }
     atlas_list
@@ -255,8 +257,9 @@ fn build_prepared_atlases(sprites: &[CollectedSprite], atlas_list: &[AssetId]) -
             let entry = metadata.get(id).copied();
             PreparedAtlas {
                 asset_id: *id,
-                texture: entry.map_or(GpuTextureId::PLACEHOLDER, |(tex, _)| tex),
-                alpha_mode: entry.map_or(SpriteAlphaEncoding::Premultiplied, |(_, mode)| mode),
+                texture: entry.map_or(GpuTextureId::PLACEHOLDER, |(tex, _, _)| tex),
+                alpha_mode: entry.map_or(SpriteAlphaEncoding::Premultiplied, |(_, mode, _)| mode),
+                filter_mode: entry.map_or(FilterMode::Nearest, |(_, _, filter)| filter),
             }
         })
         .collect()

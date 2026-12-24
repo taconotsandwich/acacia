@@ -95,17 +95,18 @@ pub struct SpriteRenderResources {
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
     pub quad_index_buffer: acacia_gpu::api::Buffer,
-    /// Shared sampler bound at group 1 binding 1 of every atlas bind group.
-    /// Linear filtering; per-atlas filter mode selection lands later.
-    pub sampler: acacia_gpu::api::Sampler,
+    /// Shared nearest-neighbour sampler for `FilterMode::Nearest` atlases and their normal maps.
+    pub nearest_sampler: acacia_gpu::api::Sampler,
+    /// Shared bilinear sampler for `FilterMode::Linear` atlases and their normal maps.
+    pub linear_sampler: acacia_gpu::api::Sampler,
     /// Color format the frame's pipelines were built against. The lazy-init
     /// system rebuilds the resources when the frame target's format changes.
     pub color_format: acacia_rhi::TextureFormat,
     #[cfg(feature = "lighting-2d")]
     pub default_normal_texture: GpuTextureId,
-    atlas_bind_groups: Mutex<HashMap<GpuTextureId, acacia_gpu::api::BindGroup>>,
+    atlas_bind_groups: Mutex<HashMap<(GpuTextureId, acacia_core::FilterMode), acacia_gpu::api::BindGroup>>,
     #[cfg(feature = "lighting-2d")]
-    normal_bind_groups: Mutex<HashMap<GpuTextureId, acacia_gpu::api::BindGroup>>,
+    normal_bind_groups: Mutex<HashMap<(GpuTextureId, acacia_core::FilterMode), acacia_gpu::api::BindGroup>>,
 }
 
 impl Resource for SpriteRenderResources {}
@@ -183,11 +184,18 @@ impl SpriteRenderResources {
             usage: acacia_rhi::BufferUsages::INDEX,
         })?;
 
-        let sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
-            label: Some("acacia.render2d.sampler".into()),
+        let nearest_sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("acacia.render2d.nearest_sampler".into()),
             mag_filter: acacia_core::FilterMode::Nearest,
             min_filter: acacia_core::FilterMode::Nearest,
             mipmap_filter: acacia_core::FilterMode::Nearest,
+            ..Default::default()
+        })?;
+        let linear_sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("acacia.render2d.linear_sampler".into()),
+            mag_filter: acacia_core::FilterMode::Linear,
+            min_filter: acacia_core::FilterMode::Linear,
+            mipmap_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         })?;
 
@@ -214,7 +222,8 @@ impl SpriteRenderResources {
             other_targets: Mutex::default(),
             quad_vertex_buffer,
             quad_index_buffer,
-            sampler,
+            nearest_sampler,
+            linear_sampler,
             color_format,
             #[cfg(feature = "lighting-2d")]
             default_normal_texture,
@@ -224,17 +233,26 @@ impl SpriteRenderResources {
         })
     }
 
+    pub fn sampler(&self, filter_mode: acacia_core::FilterMode) -> &acacia_gpu::api::Sampler {
+        match filter_mode {
+            acacia_core::FilterMode::Nearest => &self.nearest_sampler,
+            acacia_core::FilterMode::Linear => &self.linear_sampler,
+        }
+    }
+
     pub fn atlas_bind_group(
         &self,
         gpu: &GpuDevice,
         atlas_texture: GpuTextureId,
+        filter_mode: acacia_core::FilterMode,
         atlas_view: &acacia_gpu::api::TextureView,
     ) -> Result<acacia_gpu::api::BindGroup, GpuError> {
+        let key = (atlas_texture, filter_mode);
         let mut cache = self
             .atlas_bind_groups
             .lock()
             .expect("sprite atlas bind-group cache poisoned");
-        if let Some(bind_group) = cache.get(&atlas_texture) {
+        if let Some(bind_group) = cache.get(&key) {
             return Ok(bind_group.clone());
         }
         let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
@@ -247,11 +265,11 @@ impl SpriteRenderResources {
                 },
                 acacia_gpu::api::BindGroupEntry {
                     binding: 1,
-                    resource: acacia_gpu::api::BindingResource::Sampler(&self.sampler),
+                    resource: acacia_gpu::api::BindingResource::Sampler(self.sampler(filter_mode)),
                 },
             ],
         })?;
-        cache.insert(atlas_texture, bind_group.clone());
+        cache.insert(key, bind_group.clone());
         Ok(bind_group)
     }
 
@@ -260,13 +278,15 @@ impl SpriteRenderResources {
         &self,
         gpu: &GpuDevice,
         normal_texture: GpuTextureId,
+        filter_mode: acacia_core::FilterMode,
         normal_view: &acacia_gpu::api::TextureView,
     ) -> Result<acacia_gpu::api::BindGroup, GpuError> {
+        let key = (normal_texture, filter_mode);
         let mut cache = self
             .normal_bind_groups
             .lock()
             .expect("sprite normal bind-group cache poisoned");
-        if let Some(bind_group) = cache.get(&normal_texture) {
+        if let Some(bind_group) = cache.get(&key) {
             return Ok(bind_group.clone());
         }
         let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
@@ -279,11 +299,11 @@ impl SpriteRenderResources {
                 },
                 acacia_gpu::api::BindGroupEntry {
                     binding: 1,
-                    resource: acacia_gpu::api::BindingResource::Sampler(&self.sampler),
+                    resource: acacia_gpu::api::BindingResource::Sampler(self.sampler(filter_mode)),
                 },
             ],
         })?;
-        cache.insert(normal_texture, bind_group.clone());
+        cache.insert(key, bind_group.clone());
         Ok(bind_group)
     }
 

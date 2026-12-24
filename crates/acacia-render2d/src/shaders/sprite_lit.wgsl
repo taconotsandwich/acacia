@@ -12,7 +12,8 @@ enable wgpu_binding_array;
 #import "sprite_common.wgsl"
 #ifdef BINDLESS
 @group(2) @binding(0) var normal_textures: binding_array<texture_2d<f32>>;
-@group(2) @binding(1) var normal_sampler: sampler;
+@group(2) @binding(1) var normal_nearest_sampler: sampler;
+@group(2) @binding(2) var normal_linear_sampler: sampler;
 #else
 @group(2) @binding(0) var normal_texture: texture_2d<f32>;
 @group(2) @binding(1) var normal_sampler: sampler;
@@ -39,6 +40,7 @@ struct VertexOutput {
     @location(8) @interpolate(flat) atlas_index: u32,
     @location(9) @interpolate(flat) normal_index: u32,
     @location(10) @interpolate(flat) alpha_straight: u32,
+    @location(11) @interpolate(flat) filter_linear: u32,
 #endif
 };
 
@@ -86,6 +88,7 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance_index: u32) -> Ver
     out.atlas_index = (in.flags_atlas >> 8u) & 0x00FFFFFFu;
     out.normal_index = packed_meta & 0xFFFFu;
     out.alpha_straight = (packed_meta >> 16u) & 1u;
+    out.filter_linear = (packed_meta >> 17u) & 1u;
 #else
     let _unused = instance_index;
 #endif
@@ -102,8 +105,17 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     let atlas_size = vec2<f32>(textureDimensions(atlas_textures[in.atlas_index], 0));
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
     let uv = clamp(in.uv, in.region_min + half_texel, in.region_max - half_texel);
-    let sampled = textureSample(atlas_textures[in.atlas_index], atlas_sampler, uv);
-    let normal_sample = textureSample(normal_textures[in.normal_index], normal_sampler, uv);
+    let ddx = dpdx(uv);
+    let ddy = dpdy(uv);
+    var sampled: vec4<f32>;
+    var normal_sample: vec4<f32>;
+    if (in.filter_linear != 0u) {
+        sampled = textureSampleGrad(atlas_textures[in.atlas_index], atlas_linear_sampler, uv, ddx, ddy);
+        normal_sample = textureSampleGrad(normal_textures[in.normal_index], normal_linear_sampler, uv, ddx, ddy);
+    } else {
+        sampled = textureSampleGrad(atlas_textures[in.atlas_index], atlas_nearest_sampler, uv, ddx, ddy);
+        normal_sample = textureSampleGrad(normal_textures[in.normal_index], normal_nearest_sampler, uv, ddx, ddy);
+    }
 #else
     let atlas_size = vec2<f32>(textureDimensions(atlas_texture, 0));
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));

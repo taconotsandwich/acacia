@@ -612,3 +612,133 @@ fn visual_pose_2d_body_without_sprite_dirties_only_descendant_slot_and_settles_o
     assert_eq!(table.dirty_slot_count(), 1);
     assert!((rec_of(&table, child_sprite).r0[2] - 45.0).abs() < 1e-4);
 }
+
+#[test]
+fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest() {
+    use crate::instance::pack_region_uv;
+    use acacia_loader::AssetEvent;
+
+    let mut world = base_world();
+    world.register_event::<AssetEvent>();
+
+    let [atlas_a_id, atlas_b_id] = sorted_asset_ids::<2>();
+    let tex_a = GpuTextureId::from_parts(1, 1).unwrap();
+    let tex_b = GpuTextureId::from_parts(2, 1).unwrap();
+    let atlas_a = loaded(
+        atlas_a_id,
+        TextureAtlas {
+            gpu_texture: Some(tex_a),
+            width: 64,
+            height: 64,
+            alpha_mode: SpriteAlphaEncoding::Premultiplied,
+            ..Default::default()
+        },
+    );
+    let atlas_b = loaded(
+        atlas_b_id,
+        TextureAtlas {
+            gpu_texture: Some(tex_b),
+            width: 64,
+            height: 64,
+            alpha_mode: SpriteAlphaEncoding::Premultiplied,
+            ..Default::default()
+        },
+    );
+    let sprite_a = loaded(
+        AssetId::new(),
+        Sprite::from_atlas(
+            atlas_a.clone(),
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ),
+    );
+    let sprite_b = loaded(
+        AssetId::new(),
+        Sprite::from_atlas(
+            atlas_b,
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ),
+    );
+
+    let reloaded_entity = world.spawn();
+    world.add_component(reloaded_entity, SpriteRenderer::new(sprite_a.clone()));
+    world.add_component(reloaded_entity, WorldTransform2D::default());
+
+    let untouched_entity = world.spawn();
+    world.add_component(untouched_entity, SpriteRenderer::new(sprite_b));
+    world.add_component(untouched_entity, WorldTransform2D::default());
+
+    let mut table = SpriteGpuTable::new();
+    let mut atlases = SpriteAtlasIndex::new();
+    let mut normals = SpriteNormalIndex::new();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    table.clear_dirty_slots();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 0);
+
+    let slot_a = *table.entity_to_slot.get(&reloaded_entity).unwrap() as usize;
+    let slot_b = *table.entity_to_slot.get(&untouched_entity).unwrap() as usize;
+    let untouched_before = table.records()[slot_b];
+
+    // Reload sprite_a with a new region while both entities stay at rest (no component write).
+    acacia_loader::engine::handle_reload_with(
+        &sprite_a,
+        Sprite::from_atlas(
+            atlas_a.clone(),
+            Rect::from_min_max(Vec2::splat(16.0), Vec2::splat(48.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ),
+    );
+    world.send_event(AssetEvent::Reloaded { id: sprite_a.id() });
+    world.swap_events();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+
+    let expected_uv = pack_region_uv(0.25, 0.25, 0.75, 0.75);
+    let expected_uv_lo = u32::from(expected_uv[0]) | (u32::from(expected_uv[1]) << 16);
+    let expected_uv_hi = u32::from(expected_uv[2]) | (u32::from(expected_uv[3]) << 16);
+    assert_eq!(
+        table.records()[slot_a].region_uv_lo,
+        expected_uv_lo,
+        "reloaded Sprite asset event must rebuild the referencing slot's UV region"
+    );
+    assert_eq!(table.records()[slot_a].region_uv_hi, expected_uv_hi);
+    assert_eq!(table.records()[slot_a].r0, [32.0, 0.0, 0.0]);
+    assert_eq!(
+        table.dirty_slot_count(),
+        1,
+        "only the reloaded sprite's slot must be marked dirty"
+    );
+    assert_eq!(table.records()[slot_b], untouched_before);
+
+    // Settle motion history from the sprite resize so both sprites are at rest again.
+    world.swap_events();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    table.clear_dirty_slots();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 0);
+
+    // Reload atlas_a with doubled dimensions (128x128) and verify region_uv rescales without component edits.
+    acacia_loader::engine::handle_reload_with(
+        &atlas_a,
+        TextureAtlas {
+            gpu_texture: Some(tex_a),
+            width: 128,
+            height: 128,
+            alpha_mode: SpriteAlphaEncoding::Premultiplied,
+            ..Default::default()
+        },
+    );
+    world.send_event(AssetEvent::Reloaded { id: atlas_a_id });
+    world.swap_events();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+
+    let rescaled_uv = pack_region_uv(0.125, 0.125, 0.375, 0.375);
+    let rescaled_uv_lo = u32::from(rescaled_uv[0]) | (u32::from(rescaled_uv[1]) << 16);
+    assert_eq!(table.records()[slot_a].region_uv_lo, rescaled_uv_lo);
+    assert_eq!(table.dirty_slot_count(), 1);
+    assert_eq!(table.records()[slot_b], untouched_before);
+}

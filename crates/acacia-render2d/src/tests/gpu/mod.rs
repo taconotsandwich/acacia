@@ -463,3 +463,5 @@ fn world_sprite_motion_pass_records_frame_and_draws() {
     let guard = motion_state.lock().unwrap_or_else(PoisonError::into_inner);
     assert_eq!(guard.frame, Some(expected_frame));
 }
+
+mod filter_mode;

@@ -3,7 +3,7 @@ use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::render_feature::collect_sprites;
 use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::{Sprite, TextureAtlas};
-use acacia_core::{Asset, Rect};
+use acacia_core::{Asset, FilterMode, Rect};
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
@@ -28,15 +28,24 @@ fn assigns_dense_indices_in_ascending_uuid_order() {
     let [a, b, c] = sorted_asset_ids::<3>();
 
     // Register out of UUID order: c, a, b.
-    assert_eq!(index.register(c, None, SpriteAlphaEncoding::Premultiplied), 0);
+    assert_eq!(
+        index.register(c, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest),
+        0
+    );
     assert_eq!(index.index_revision, 0);
     assert_eq!(index.metadata_revision, 1);
 
-    assert_eq!(index.register(a, None, SpriteAlphaEncoding::Straight), 0);
+    assert_eq!(
+        index.register(a, None, SpriteAlphaEncoding::Straight, FilterMode::Linear),
+        0
+    );
     assert_eq!(index.index_revision, 1);
     assert_eq!(index.metadata_revision, 2);
 
-    assert_eq!(index.register(b, None, SpriteAlphaEncoding::Premultiplied), 1);
+    assert_eq!(
+        index.register(b, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest),
+        1
+    );
     assert_eq!(index.index_revision, 2);
     assert_eq!(index.metadata_revision, 3);
 
@@ -54,10 +63,16 @@ fn appending_larger_uuid_keeps_index_revision_unchanged() {
     let mut index = SpriteAtlasIndex::new();
     let [a, b] = sorted_asset_ids::<2>();
 
-    assert_eq!(index.register(a, None, SpriteAlphaEncoding::Premultiplied), 0);
+    assert_eq!(
+        index.register(a, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest),
+        0
+    );
     assert_eq!(index.index_revision, 0);
 
-    assert_eq!(index.register(b, None, SpriteAlphaEncoding::Premultiplied), 1);
+    assert_eq!(
+        index.register(b, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest),
+        1
+    );
     assert_eq!(index.index_revision, 0);
     assert_eq!(index.metadata_revision, 2);
     assert_eq!(index.index_of(a), Some(0));
@@ -70,24 +85,45 @@ fn re_registering_updates_metadata_only_when_texture_or_alpha_changes() {
     let [a] = sorted_asset_ids::<1>();
     let tex = GpuTextureId::from_parts(7, 1).unwrap();
 
-    assert_eq!(index.register(a, None, SpriteAlphaEncoding::Premultiplied), 0);
+    assert_eq!(
+        index.register(a, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest),
+        0
+    );
     assert_eq!(index.entries[0].texture, GpuTextureId::PLACEHOLDER);
     assert_eq!(index.metadata_revision, 1);
 
     // Identical re-registration is a no-op.
-    assert_eq!(index.register(a, None, SpriteAlphaEncoding::Premultiplied), 0);
+    assert_eq!(
+        index.register(a, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest),
+        0
+    );
     assert_eq!(index.metadata_revision, 1);
 
     // Texture upload resolves placeholder -> real texture.
-    assert_eq!(index.register(a, Some(tex), SpriteAlphaEncoding::Premultiplied), 0);
+    assert_eq!(
+        index.register(a, Some(tex), SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest),
+        0
+    );
     assert_eq!(index.entries[0].texture, tex);
     assert_eq!(index.metadata_revision, 2);
     assert_eq!(index.index_revision, 0);
 
     // Alpha mode change also bumps metadata revision.
-    assert_eq!(index.register(a, Some(tex), SpriteAlphaEncoding::Straight), 0);
+    assert_eq!(
+        index.register(a, Some(tex), SpriteAlphaEncoding::Straight, FilterMode::Nearest),
+        0
+    );
     assert_eq!(index.entries[0].alpha_mode, SpriteAlphaEncoding::Straight);
     assert_eq!(index.metadata_revision, 3);
+    assert_eq!(index.index_revision, 0);
+
+    // Filter mode change alone bumps metadata revision without shifting indices.
+    assert_eq!(
+        index.register(a, Some(tex), SpriteAlphaEncoding::Straight, FilterMode::Linear),
+        0
+    );
+    assert_eq!(index.entries[0].filter_mode, FilterMode::Linear);
+    assert_eq!(index.metadata_revision, 4);
     assert_eq!(index.index_revision, 0);
 }
 
@@ -98,17 +134,19 @@ fn entries_are_stored_in_ascending_uuid_index_order() {
     let tex_a = GpuTextureId::from_parts(11, 1).unwrap();
     let tex_b = GpuTextureId::from_parts(22, 1).unwrap();
 
-    index.register(b, Some(tex_b), SpriteAlphaEncoding::Straight);
-    index.register(a, Some(tex_a), SpriteAlphaEncoding::Premultiplied);
+    index.register(b, Some(tex_b), SpriteAlphaEncoding::Straight, FilterMode::Linear);
+    index.register(a, Some(tex_a), SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest);
 
     let entries = index.entries();
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].asset_id, a);
     assert_eq!(entries[0].texture, tex_a);
     assert_eq!(entries[0].alpha_mode, SpriteAlphaEncoding::Premultiplied);
+    assert_eq!(entries[0].filter_mode, FilterMode::Nearest);
     assert_eq!(entries[1].asset_id, b);
     assert_eq!(entries[1].texture, tex_b);
     assert_eq!(entries[1].alpha_mode, SpriteAlphaEncoding::Straight);
+    assert_eq!(entries[1].filter_mode, FilterMode::Linear);
 }
 
 #[test]
@@ -122,8 +160,8 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
 
     let [a_id, b_id] = sorted_asset_ids::<2>();
     let mut atlas_index = SpriteAtlasIndex::new();
-    atlas_index.register(a_id, None, SpriteAlphaEncoding::Premultiplied);
-    atlas_index.register(b_id, None, SpriteAlphaEncoding::Premultiplied);
+    atlas_index.register(a_id, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest);
+    atlas_index.register(b_id, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest);
     world.insert_resource(atlas_index);
 
     let atlas_a = loaded(
@@ -193,8 +231,8 @@ fn refresh_placeholder_textures_updates_only_unresolved_atlases() {
     let tex_a = GpuTextureId::from_parts(3, 1).unwrap();
     let tex_b = GpuTextureId::from_parts(4, 1).unwrap();
 
-    index.register(a, None, SpriteAlphaEncoding::Premultiplied);
-    index.register(b, Some(tex_b), SpriteAlphaEncoding::Straight);
+    index.register(a, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest);
+    index.register(b, Some(tex_b), SpriteAlphaEncoding::Straight, FilterMode::Linear);
     let rev = index.metadata_revision();
 
     let mut uploaded = SpriteAtlasTextures::new();
