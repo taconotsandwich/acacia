@@ -18819,6 +18819,29 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_bind_target")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_bind_target_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, uint target, Entity bound);
+
+    internal static StatusCode acacia_behavior_bind_target(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, uint target, Entity bound)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_bind_target_native(entity, script_type_id, attachment_identity, handle, target, bound);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_bind_target_native(entity, script_type_id, attachment_identity, handle, target, bound);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_bind_target", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_force_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_behavior_force_state_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr region_ptr, int region_len, IntPtr state_ptr, int state_len, IntPtr out_yield);

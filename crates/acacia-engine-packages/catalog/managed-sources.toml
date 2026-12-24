@@ -1201,6 +1201,7 @@ files = [
   "Behavior/LeafRequirement.cs",
   "CompilerServices/LeafTable.cs",
   "Behavior/GraphChangedEventArgs.cs",
+  "Behavior/TaskTarget.cs",
   "Behavior/AgentBrain.cs",
 ]
 

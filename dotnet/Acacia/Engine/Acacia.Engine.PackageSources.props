@@ -1157,6 +1157,7 @@
     <Compile Include="Behavior/LeafRequirement.cs" />
     <Compile Include="CompilerServices/LeafTable.cs" />
     <Compile Include="Behavior/GraphChangedEventArgs.cs" />
+    <Compile Include="Behavior/TaskTarget.cs" />
     <Compile Include="Behavior/AgentBrain.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))))">

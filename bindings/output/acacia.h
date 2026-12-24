@@ -4037,6 +4037,7 @@ acacia_status_code acacia_behavior_cancel(acacia_entity entity, uint64_t script_
 acacia_status_code acacia_behavior_reset(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, acacia_behavior_yield* out_yield);
 acacia_status_code acacia_behavior_stop(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t cause, acacia_behavior_yield* out_yield);
 acacia_status_code acacia_behavior_set_paused(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t paused);
+acacia_status_code acacia_behavior_bind_target(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint32_t target, acacia_entity bound);
 acacia_status_code acacia_behavior_force_state(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, const uint8_t* region_ptr, int32_t region_len, const uint8_t* state_ptr, int32_t state_len, acacia_behavior_yield* out_yield);
 acacia_status_code acacia_behavior_swap(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, const uint8_t* graph_ptr, int32_t graph_len, uint8_t preserve_state, acacia_behavior_yield* out_yield);
 acacia_status_code acacia_behavior_get_state(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, acacia_behavior_state* out_state);

@@ -16,12 +16,13 @@ use acacia_scripting_core::{FfiEntity, ScriptTypeId, StatusCode};
 use super::{attach_script, call, create_behavior, push_expected_string};
 use crate::access::remove_owner_instances;
 use crate::{
-    acacia_behavior_continue_event, acacia_behavior_create, acacia_behavior_destroy, acacia_behavior_post_feedback,
-    acacia_behavior_resume_task, acacia_behavior_swap, acacia_behavior_tick,
+    acacia_behavior_bind_target, acacia_behavior_continue_event, acacia_behavior_create, acacia_behavior_destroy,
+    acacia_behavior_post_feedback, acacia_behavior_resume_task, acacia_behavior_swap, acacia_behavior_tick,
 };
 
 const NOTE: &str = "acacia.test.note";
 const ONCE: &str = "acacia.test.once";
+const AIM: &str = "acacia.test.aim";
 const MISSING: &str = "acacia.test.missing";
 const LEAF: u8 = 0;
 const TASK_EXITED: u8 = 2;
@@ -62,13 +63,23 @@ impl NativeTask for Note {
     }
 }
 
+/// Logs the entity target 1 names on each tick.
+struct Aim;
+
+impl NativeTask for Aim {
+    fn tick(&mut self, context: &mut NativeTaskContext<'_, '_>) -> LayerStatus {
+        log(context, format!("aims at {:?}", context.target(1)));
+        LayerStatus::Running
+    }
+}
+
 fn log(context: &NativeTaskContext<'_, '_>, line: String) {
     context
         .world()
         .write::<Log>(context.owner(), move |log| log.0.push(line));
 }
 
-/// A world with a live script on `entity`, its `Log`, and the two test task
+/// A world with a live script on `entity`, its `Log`, and the test task
 /// types.
 fn native_world() -> (World, Entity, (FfiEntity, ScriptTypeId, u64)) {
     let mut world = World::new();
@@ -78,8 +89,10 @@ fn native_world() -> (World, Entity, (FfiEntity, ScriptTypeId, u64)) {
     let mut set = NativeTaskSet::default();
     let note = NativeTaskType::of(NOTE, || Note { once: false, ticks: 0 }).expect("the note type declares");
     let once = NativeTaskType::of(ONCE, || Note { once: true, ticks: 0 }).expect("the once type declares");
+    let aim = NativeTaskType::of(AIM, || Aim).expect("the aim type declares");
     set.register(note).expect("the note type registers");
     set.register(once).expect("the once type registers");
+    set.register(aim).expect("the aim type registers");
     world.insert_resource(set);
     (world, entity, (ffi_entity, script_type_id, attachment_identity))
 }
@@ -269,6 +282,45 @@ fn a_native_exit_and_feedback_still_reach_the_host() {
             "feedback 9",
             "tick 2 0.25",
         ]
+    );
+}
+
+#[test]
+fn a_bound_target_reaches_the_native_tasks_until_it_is_unbound() {
+    let (mut world, entity, identity) = native_world();
+    let [first, second] = [world.spawn(), world.spawn()];
+
+    enter_world(&mut world, |_| {
+        let handle = create(identity, &graph(BtNodeKind::Parallel, AIM));
+        let bind = |handle, target, bound| {
+            acacia_behavior_bind_target(identity.0, identity.1.value(), identity.2, handle, target, bound)
+        };
+        let evaluate = || {
+            tick(identity, handle, 0.5);
+            running(identity, handle);
+        };
+
+        evaluate();
+        assert_eq!(bind(handle, 1, first.into()), StatusCode::Ok);
+        evaluate();
+        assert_eq!(bind(handle, 2, second.into()), StatusCode::Ok);
+        evaluate();
+        assert_eq!(bind(handle, 1, second.into()), StatusCode::Ok);
+        evaluate();
+        assert_eq!(bind(handle, 1, FfiEntity(u64::from(first.index()))), StatusCode::Ok);
+        evaluate();
+
+        assert_eq!(bind(handle, 0, first.into()), StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "behavior task target 0 always means the owner");
+        assert_eq!(bind(handle + 1, 1, first.into()), StatusCode::InvalidHandle);
+        evaluate();
+    })
+    .expect("no world is bound");
+
+    let aims = [None, Some(first), Some(first), Some(second), None, None];
+    assert_eq!(
+        taken_log(&mut world, entity),
+        aims.map(|aim| format!("aims at {aim:?}"))
     );
 }
 

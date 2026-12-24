@@ -1500,6 +1500,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_subscribe_pcm();
         #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_bind_target();
+        #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_cancel();
         #[cfg(feature = "acacia-behavior")]
         fn acacia_behavior_configure_clock();
@@ -5833,6 +5835,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_stop_at as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_subscribe_pcm as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_bind_target as *const () as usize);
     #[cfg(feature = "acacia-behavior")]
     black_box(acacia_behavior_cancel as *const () as usize);
     #[cfg(feature = "acacia-behavior")]

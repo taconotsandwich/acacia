@@ -45,6 +45,12 @@ internal static class BehaviorGuards
             );
     }
 
+    internal static void RequireBindableTarget(TaskTarget target, string name)
+    {
+        if (target == default)
+            throw new ArgumentException("The default target always means the behavior's owner.", name);
+    }
+
     internal static void RequireParallelPolicy(ParallelPolicy value, string name) =>
         global::Acacia.Engine.EnumGuards.ThrowIfUndefined(value, name);
 

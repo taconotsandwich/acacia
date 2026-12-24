@@ -20,7 +20,7 @@ Package: `acacia-behavior`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `lifecycle` | `acacia_behavior_create` parses the graph and inserts into the owner's `BehaviorRuntimeSet`, adding it if absent; `acacia_behavior_destroy` |
-| `operations`, `clock` | Tick, leaf answers, event continuation, cancel, stop, reset, pause, forced state, graph swap; `acacia_behavior_step`, `acacia_behavior_configure_clock`, `acacia_behavior_post_feedback` |
+| `operations`, `clock` | Tick, leaf answers, event continuation, cancel, stop, reset, pause, task target binding, forced state, graph swap; `acacia_behavior_step`, `acacia_behavior_configure_clock`, `acacia_behavior_post_feedback` |
 | `query`, `snapshot` | `acacia_behavior_get_state`; `BehaviorSnapshot` as `ACBS` bytes through `acacia_behavior_snapshot_len` and `acacia_behavior_snapshot_copy` |
 | `access`, `input`, `wire` | Owner validation and world access; graph and `VmError` to `StatusCode`; `VmYield` to `FfiBehaviorYield`, stamped with `graph_revision` |
 | `tasks` | `bind_tasks`, which binds nothing for a world that registers no native task type; `task_world`, which defers native writes as script commands while `is_deferred` |

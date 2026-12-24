@@ -1,5 +1,8 @@
 use crate::ffi_types::FfiBehaviorYield;
+use std::num::NonZeroU32;
+
 use acacia_behavior::{BehaviorInstance, ExitCause, LayerStatus, LeafResult, VmError, VmYield};
+use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -236,6 +239,40 @@ pub extern "C" fn acacia_behavior_set_paused(
         match with_instance_mut(owner, handle, |instance, _| {
             let vm = instance.vm_mut();
             if paused != 0 { vm.pause() } else { vm.resume() }.map_err(map_vm_error)
+        }) {
+            Ok(()) => StatusCode::Ok,
+            Err(status) => status,
+        }
+    })
+}
+
+/// Binds the task target identifier `target` to `bound`, for the native
+/// tasks configured to act on it. An entity of generation 0, which none
+/// ever has, unbinds the target. The owner's identifier, 0, is refused.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_behavior_bind_target(
+    entity: FfiEntity,
+    script_type_id: u64,
+    attachment_identity: u64,
+    handle: u64,
+    target: u32,
+    bound: FfiEntity,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let Some(target) = NonZeroU32::new(target) else {
+            set_last_error("behavior task target 0 always means the owner");
+            return StatusCode::InvalidArgument;
+        };
+        let bound = Entity::from(bound);
+        let owner = owner(entity, script_type_id, attachment_identity);
+        match with_instance_mut(owner, handle, |instance, _| {
+            if bound.generation() == 0 {
+                instance.unbind_target(target);
+            } else {
+                instance.bind_target(target, bound);
+            }
+            Ok(())
         }) {
             Ok(()) => StatusCode::Ok,
             Err(status) => status,
