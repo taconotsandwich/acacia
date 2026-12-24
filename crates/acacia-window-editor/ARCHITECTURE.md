@@ -32,8 +32,9 @@ Package: `acacia-window`. Zone: tooling.
 1. The editor's cursor changes go through `acacia-window`'s
    `record_primary_pointer`, so the game reads the same cursor through
    its window and through the input API.
-2. A `CursorIcon::Hidden` request reaches the editor as `Default`: the
-   visibility flag already hides it, and the arrow is what shows again.
+2. A `CursorIcon::Hidden` request reaches the editor as `Default`:
+   `PlayCursor::visible` is `WindowState::shows_cursor`, which already
+   counts it, and the arrow is what shows again.
 3. A reload gives the game the cursor its player opens with: the arrow,
    shown and locked as the project's player settings say
    (`reset_player_cursor`).

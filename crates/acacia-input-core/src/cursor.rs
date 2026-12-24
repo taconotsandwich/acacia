@@ -33,9 +33,8 @@ macro_rules! define_cursor_icons {
         /// maps it onto whatever its platform calls the same shapes, so
         /// nothing above the backend names a platform cursor. `Hidden` is one
         /// of the shapes, not the absence of one, so a single decision covers
-        /// everything the pointer looks like -- and a window whose pointer is
-        /// hidden for another reason keeps it hidden, because only a change
-        /// into or out of `Hidden` touches visibility.
+        /// everything the pointer looks like. A window asked to hide its
+        /// pointer hides it in every shape.
         ///
         /// A shape's number is the byte the C ABI carries it as and the value
         /// of its C# `CursorIcon` twin. The set grows as platforms gain

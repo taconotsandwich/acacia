@@ -73,16 +73,13 @@ impl AcaciaApp {
             });
             return;
         }
-        let reveal = self
+        let mut applied = self
             .app
             .world
             .get_resource::<Windows>()
-            .and_then(|windows| {
-                windows
-                    .get(id)
-                    .map(|state| state.cursor_icon == AcaciaCursorIcon::Hidden)
-            })
-            .unwrap_or(false);
+            .and_then(|windows| windows.get(id).cloned())
+            .unwrap_or_default();
+        applied.record_pointer_command(command);
         let picture = match command {
             WindowCommand::SetCursorImage { image, .. } => match crate::pointer::cursor_source(image) {
                 Ok(source) => Some(source),
@@ -95,32 +92,20 @@ impl AcaciaApp {
         };
         let result = crate::pointer::apply(crate::pointer::capabilities(), operation, || {
             match command {
-                WindowCommand::SetCursorVisible { visible, .. } => {
-                    window.set_cursor_visible(*visible);
-                    if *visible && reveal {
-                        window.set_cursor(winit_cursor_icon(AcaciaCursorIcon::Default));
-                    }
-                }
-                WindowCommand::SetCursorIcon { icon, .. } => {
-                    if *icon == AcaciaCursorIcon::Hidden {
-                        window.set_cursor_visible(false);
-                    } else {
-                        if reveal {
-                            window.set_cursor_visible(true);
-                        }
-                        window.set_cursor(winit_cursor_icon(*icon));
-                    }
-                }
+                WindowCommand::SetCursorVisible { .. }
+                | WindowCommand::SetCursorIcon {
+                    icon: AcaciaCursorIcon::Hidden,
+                    ..
+                } => {}
+                WindowCommand::SetCursorIcon { icon, .. } => window.set_cursor(winit_cursor_icon(*icon)),
                 WindowCommand::SetCursorImage { .. } => {
-                    if reveal {
-                        window.set_cursor_visible(true);
-                    }
                     if let Some(source) = picture {
                         window.set_cursor(event_loop.create_custom_cursor(source));
                     }
                 }
                 _ => unreachable!("non-pointer command"),
             }
+            window.set_cursor_visible(applied.shows_cursor());
             Ok(())
         });
         if let Err(error) = result {

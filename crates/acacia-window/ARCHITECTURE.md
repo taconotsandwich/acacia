@@ -93,8 +93,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
    windows.
 6. `Windows::remove` refuses the primary window, and `Windows::create`
    allocates an id above every existing one, never 0.
-7. `CursorIcon::Hidden` is a shape: a change into or out of it touches
-   cursor visibility, and showing the cursor leaves the default shape.
+7. `CursorIcon::Hidden` is a shape. `WindowState::shows_cursor` alone says
+   whether a cursor shows: the window is asked to, and its shape is another.
 8. A focused UI field's caret area and purpose win over the game's claim
    on the same window; the game's area stands only while no field has
    focus.

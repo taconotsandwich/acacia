@@ -281,13 +281,15 @@ impl Window {
     }
 
     /// Whether the operating system's cursor shows over the window, as the
-    /// platform last applied it.
+    /// platform last applied it. In the shape
+    /// [`CursorIcon::Hidden`](acacia_window::CursorIcon::Hidden) it does
+    /// not, whatever [`Self::set_cursor_visible`] asked.
     pub fn cursor_visible(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
-        self.read(ctx, |state| state.cursor_visible)
+        self.read(ctx, WindowState::shows_cursor)
     }
 
-    /// Show or hide the cursor over the window. It changes once the platform
-    /// applies it, after the frame.
+    /// Show the cursor over the window in its shape, or hide it whatever its
+    /// shape. It changes once the platform applies it, after the frame.
     pub fn set_cursor_visible(&self, ctx: &mut ScriptCtx<'_>, visible: bool) -> Result<(), WindowError> {
         self.write(ctx, WindowCommand::SetCursorVisible { id: self.id, visible })
     }

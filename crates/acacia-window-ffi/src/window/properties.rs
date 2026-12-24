@@ -212,7 +212,7 @@ pub extern "C" fn acacia_window_set_present_mode_by_id(window_id: u64, mode: u8)
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_cursor_visible_by_id(window_id: u64) -> u8 {
     acacia_ffi_abi::guard(|| {
-        with_window_state_by_id(window_id, |state| u8::from(state.cursor_visible)).unwrap_or(FFI_ERROR_BOOL)
+        with_window_state_by_id(window_id, |state| u8::from(state.shows_cursor())).unwrap_or(FFI_ERROR_BOOL)
     })
 }
 

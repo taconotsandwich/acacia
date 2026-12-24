@@ -12,7 +12,7 @@ pub(super) fn requested(world: &World) -> PlayCursor {
     world
         .get_resource::<WindowState>()
         .map_or_else(PlayCursor::default, |state| PlayCursor {
-            visible: state.cursor_visible,
+            visible: state.shows_cursor(),
             lock: state.cursor_grab,
             // A hidden pointer is a cursor that does not show, which the
             // window state already says, so it reaches the editor as the arrow

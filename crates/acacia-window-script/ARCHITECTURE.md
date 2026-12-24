@@ -70,8 +70,8 @@ Package: `acacia-window`. Zone: runtime.
 3. `Cursor` has `set_icon` and not C#'s `SetCursor`: a cursor picture
    is a runtime texture, which a Rust script can neither create nor hold.
    The shapes are `acacia-input-core`'s `CursorIcon`, `Hidden` among them:
-   it hides the pointer through the same `cursor_visible` state that
-   `Window::cursor_visible` reads, once the platform applies it.
+   `Window::cursor_visible` reads `WindowState::shows_cursor`, which counts
+   the shape with what `Window::set_cursor_visible` asked.
 4. `size` and `min_size` take a `UVec2` where C# has `WindowSize`, and
    `position` an `IVec2` where C# has `Vector2Int`. `min_size` and
    `position` read `None` for a window without one, as C# reads null.

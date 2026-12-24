@@ -22,11 +22,12 @@ impl Cursor {
     /// requests, later in the frame or at the start of the next: an element
     /// of the UI that owns the pointer outranks it, and it shows again once
     /// none does. [`CursorIcon::Default`] withdraws the request, which gives
-    /// the pointer back. [`CursorIcon::Hidden`] hides the pointer while it
-    /// wins, and [`Window::cursor_visible`] reads false for as long as the
-    /// platform shows none. [`Window::set_cursor_visible`] then shows the
-    /// pointer only until the request is weighed again: withdraw the request
-    /// to keep it shown.
+    /// the pointer back.
+    ///
+    /// The pointer shows while [`Window::set_cursor_visible`] last asked for
+    /// it and its shape is not [`CursorIcon::Hidden`], so
+    /// [`Window::cursor_visible`] reads false under that shape until another
+    /// one takes its place.
     ///
     /// A game without the input system has nothing to weigh the shape
     /// against, so the main window takes it after the frame.

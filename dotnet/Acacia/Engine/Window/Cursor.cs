@@ -5,8 +5,8 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Window;
 
 /// <summary>
-/// Sets the cursor's look over the main window. Whether the cursor shows, and how it is held, belong to
-/// <see cref="Window.CursorVisible"/> and <see cref="Window.CursorLockMode"/>.
+/// Sets the cursor's look over the main window. The cursor shows in it while <see cref="Window.CursorVisible"/> asks
+/// for a cursor, and is held as <see cref="Window.CursorLockMode"/> says.
 /// </summary>
 public static class Cursor
 {
@@ -36,10 +36,8 @@ public static class Cursor
     /// </summary>
     /// <param name="icon">
     /// The shape to show. <see cref="CursorIcon.Default"/> withdraws the request, which gives the cursor back.
-    /// <see cref="CursorIcon.Hidden"/> hides the cursor while the request stands, and
-    /// <see cref="Window.CursorVisible"/> reads false once the platform has hidden it. Setting
-    /// <see cref="Window.CursorVisible"/> to true then shows the cursor only until the request is weighed again:
-    /// withdraw the request to keep it shown.
+    /// <see cref="CursorIcon.Hidden"/> shows no cursor, also after <see cref="Window.CursorVisible"/> is set to true:
+    /// that property reads false until another shape takes the place of this one.
     /// </param>
     /// <exception cref="PlatformNotSupportedException">
     /// The platform's pointer cannot take the shape; the request before it stands. No platform refuses

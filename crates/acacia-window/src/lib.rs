@@ -376,11 +376,14 @@ pub struct WindowState {
     /// The present mode asked of the window, which its surface may stand in
     /// for with the next one [`PresentMode`] lists.
     pub present_mode: PresentMode,
+    /// Whether the window is asked to show its pointer, last by
+    /// [`WindowCommand::SetCursorVisible`]. [`WindowState::shows_cursor`]
+    /// says whether it does.
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
     /// The shape the pointer takes over this window, last asked for by
-    /// [`WindowCommand::SetCursorIcon`]. An image resets it to `Default`, so
-    /// a pointer an image revealed is not revealed again by the next one.
+    /// [`WindowCommand::SetCursorIcon`]. An image resets it to `Default`,
+    /// so a pointer the `Hidden` shape hid shows with the image.
     pub cursor_icon: CursorIcon,
     /// The picture the pointer takes over this window instead of
     /// `cursor_icon`, last asked for by [`WindowCommand::SetCursorImage`] and

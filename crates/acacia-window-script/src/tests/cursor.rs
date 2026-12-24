@@ -59,9 +59,9 @@ fn without_an_input_system_the_main_window_takes_every_shape() {
     });
 }
 
-/// The `Hidden` shape and the window's cursor visibility are one state: the
-/// shape hides the pointer the window reads as hidden, and the shape after
-/// it shows that pointer again.
+/// The visibility a window reads counts its pointer's shape: `Hidden` reads
+/// as not visible, also to a script that asks the window to show the
+/// pointer, until another shape takes its place.
 #[test]
 fn the_hidden_shape_is_the_visibility_the_window_reads() {
     let (mut harness, node) = harness_with(hides_and_draws_shapes());
@@ -74,6 +74,10 @@ fn the_hidden_shape_is_the_visibility_the_window_reads() {
             Some(true),
             "the pointer hides once the platform applies the shape"
         );
+        platform_applies(ctx);
+        assert_eq!(Window::main().cursor_visible(ctx), Some(false));
+
+        assert_eq!(Window::main().set_cursor_visible(ctx, true), Ok(()));
         platform_applies(ctx);
         assert_eq!(Window::main().cursor_visible(ctx), Some(false));
 
