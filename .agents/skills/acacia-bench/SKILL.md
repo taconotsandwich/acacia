@@ -1,12 +1,13 @@
 ---
 name: acacia-bench
-description: Runs Acacia's benchmarks with just bench - the benchmarks.toml registry of sets, targets, runners, metrics and capabilities, list, check, build, run and compare, named baselines and the result store, reading verdicts and exit codes, and registering a new Cargo bench. Use when measuring performance, comparing against a baseline, or adding or changing a benchmark.
+description: Runs Acacia's benchmarks with just bench - the benchmarks.toml registry of sets, targets, runners, metrics and capabilities, list, check, build, run, show, functions and compare, named baselines and the result store, reading verdicts and exit codes, and registering a new Cargo bench. Use when measuring performance, comparing against a baseline, or adding or changing a benchmark.
 ---
 
 # Benchmarks
 
 ```bash
-just bench <list|check|build|run|compare> [<set>|<target>] [options]
+just bench <list|check|build|run|show|compare> [<set>|<target>] [options]
+just bench functions <case>
 just bench --help
 ```
 
@@ -21,7 +22,7 @@ Every workload is declared in the root `benchmarks.toml`. Its schema is
 
 | Key | Holds |
 |---|---|
-| `sets` | the public set ids: `audio`, `build`, `ci-infrastructure`, `core`, `editor`, `gpu`, `loader`, `network`, `scripting-cs`, `scripting-rs`, `terrain`, `tilemap`, `video`, `web`; `all` is added |
+| `sets` | the public set ids: `audio`, `build`, `ci-infrastructure`, `cli`, `core`, `editor`, `gpu`, `import`, `loader`, `network`, `scripting-cs`, `scripting-rs`, `terrain`, `tilemap`, `video`, `web`; two are derived: `all`, and `instructions`, every target that counts instructions |
 | `targets` | one buildable workload each: `id`, `runner`, the package and bench or example, `cases`, `sets`, and optionally `capabilities`, `metric`, `case_metrics`, `bounds`, `samples`, `fixtures`, `tools` |
 | `metrics` | each metric's unit, direction, noise and relative threshold: `instructions`, `nanoseconds`, `gpu-nanoseconds`, `bytes`, `count` |
 | `capabilities` | what a host must have for a target to run: platforms, architectures, tools, a probe or an environment variable |
@@ -39,7 +40,9 @@ under Valgrind), `cargo-criterion`, `cargo-example`, `cargo-counter`,
 | `list [<set>\|<target>]` | One line per case: set, target, case, runner, capabilities; then the case count |
 | `check` | Validates the whole registry, and that every Cargo bench is either a target or a manual experiment. Takes no set |
 | `build [<set>\|<target>]` | Builds and caches the binaries, samples and fixtures without measuring |
-| `run [<set>\|<target>]` | Builds what changed, measures, and saves the latest run of that selection |
+| `run [<set>\|<target>]` | Builds what changed, measures, saves the latest run of that selection, and prints a `VALUE` line per case: median, min, max and repeat count |
+| `show [<set>\|<target>]` | Prints the saved latest run again: its values, failures and absences. Builds and measures nothing |
+| `functions <case>` | Prints the functions the instructions of a counted case are in, from its latest run; after a run with `--baseline`, first the functions that moved |
 | `compare [<set>\|<target>] --baseline <name>` | Compares the latest run with a named baseline |
 
 Options:
@@ -96,9 +99,29 @@ list of `acacia-*` ids that holds them. Those
 targets fingerprint their enabled engine packages, so baselines are per
 profile and `compare` refuses comparing runs across profiles.
 
+A target or set without its own baseline `<name>` is judged by the newest
+baseline of that name another selection recorded for its targets, and the
+command prints which file it used. One baseline of `instructions` so
+serves every counted target.
+
+## Finding where a cost is
+
+Instruction counts hardly vary between repeats, so one is enough to look:
+
+```bash
+just bench run <target> --repeat 1 --baseline <name>
+just bench functions <case>
+```
+
+`MOVED` lines name the functions whose own instructions differ most from
+the baseline's program, `FUNCTION` lines the ones holding the most. A
+function is never charged for what it calls. A binary without symbol names,
+such as the C library, is listed by address.
+
 ## Reading a result
 
-`compare` prints a verdict per case.
+`compare` prints a verdict per case, with the baseline and current medians
+and the change between them.
 
 - Exit 0: no conclusive regression.
 - Exit 3: inconclusive. The samples were too noisy, a timed case ran
