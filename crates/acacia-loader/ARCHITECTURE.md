@@ -52,10 +52,11 @@ Package: `acacia-core`. Zone: runtime.
   candidate, and its data stays until evicted. `get` returns an `Arc<T>`,
   so a reader keeps its data across a reload; transitions publish data
   before storing `Loaded`.
-- `CatalogEntry`: asset id, type name, content group, offset, compressed
-  and uncompressed sizes, dependencies, keys and labels. Its
-  `GroupDescriptor` names the group file, compression and
-  `always_loaded`.
+- `UntypedHandle`: the erased handle. `store_into` writes a typed handle
+  into a caller's `Handle<T>` slot, so a script plugin image that cannot
+  name `T` here never clones or drops a `Handle<T>` of its own layout.
+- `CatalogEntry`: asset id, type name, content group, offset, compressed and uncompressed sizes, dependencies, keys
+  and labels. Its `GroupDescriptor` names the group file, compression and `always_loaded`.
 - `ResidentMemorySnapshot`: decoded payload allocations classed as
   pinned, referenced or unreferenced; not process or GPU memory.
 

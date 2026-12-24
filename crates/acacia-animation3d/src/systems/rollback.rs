@@ -29,7 +29,7 @@ const ANIMATION_SNAPSHOT_VERSION: u16 = 0;
 /// before applying this snapshot. Entity identities and bound assets must match.
 /// All reachable clips must already be loaded, and so must their streamed pose
 /// segments when the pose feeds simulation (a `RagdollMapping` or a
-/// motion-matching node). Keep this checkpoint alive during replay to retain
+/// motion-matching node). Keep this snapshot alive during replay to retain
 /// their residency pins.
 ///
 /// A replayed tick emits its [`AnimationTagEvent`]s again: the snapshot holds
@@ -37,7 +37,7 @@ const ANIMATION_SNAPSHOT_VERSION: u16 = 0;
 /// frame-clock [`AnimationEvaluationCadence`] are presentation and restart
 /// from the restored pose. Managed script state is not part of the snapshot.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AnimationCheckpoint {
+pub struct AnimationSnapshot {
     version: u16,
     entity: Entity,
     animator: AnimatorState,
@@ -57,7 +57,7 @@ pub struct AnimationCheckpoint {
     assets: SnapshotAssets,
 }
 
-impl AnimationCheckpoint {
+impl AnimationSnapshot {
     const TYPE_NAME: &'static str = "acacia.animation.snapshot";
 
     #[expect(
@@ -216,7 +216,7 @@ impl AnimationCheckpoint {
         if let Some(cache) = world.get_resource_mut::<AnimationEvaluationCache>() {
             let scratch = cache.entries.entry(entity).or_default();
             // Held poses stand in only for pose segments still loading, and the
-            // checkpoint pins every segment whose pose feeds simulation.
+            // snapshot pins every segment whose pose feeds simulation.
             let clip_sampling = std::mem::take(&mut scratch.clip_sampling).held_poses_only();
             *scratch = AnimationEntityEvaluationScratch {
                 clip_sampling,

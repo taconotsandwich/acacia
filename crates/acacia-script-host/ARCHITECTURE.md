@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `parallel`, `teardown`, `behavior` | `DeclaredScriptNode` and `install_declared_script_nodes`; the despawn observer and `detach_native_script` (`DetachNativeScriptError`); `Behaviors`, `pump_behaviors`, `install_behavior_systems` |
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
 | `ui` | Per-canvas `Document` (`ScriptCtx::ui_document`) and bound script methods (`ScriptCtx::ui_listener` -> `UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; teardown removes an instance's listeners, and a listener of an attached but disabled instance waits until it is enabled |
-| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference`, `engine` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeId`, `NodePath`; cross-crate `ScriptCtx` constructors (`new_script_ctx`, `new_declared_script_ctx`, `script_ctx_with_unscaled_timing`) |
+| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference`, `engine` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeId`, `NodePath`; cross-crate `ScriptCtx` constructors (`new_script_ctx`, `new_declared_script_ctx`, `script_ctx_with_unscaled_timing`) and `store_loader_handle` |
 | `test_harness` | `ScriptHarness`: a world wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs each frame phase as boot installs it (declared nodes, then the exclusive runner) on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
 
 ## Key types
@@ -84,6 +84,8 @@ Package: `acacia-core`. Zone: runtime.
    the seam a host registers (`register_persistence_seam`), else
    `PersistenceSeam::unavailable`. `AssetError` implements `Display` and
    `core::error::Error` with one message per code, so a game logs `{error}`.
+   A domain call binds a host loader handle into a component's `Handle<T>` with
+   `engine::store_loader_handle`, which makes and drops the handle in the host image.
 5. A script panic is a callback fault: the plugin's thunk catches it
    (`acacia_dylib::guard_entry_point`), `invoke_callback` logs it and
    dispatch continues without disabling the script.
@@ -135,14 +137,11 @@ Package: `acacia-core`. Zone: runtime.
   provenance suites, `nostd_surface` keeps std use gated.
   `test_harness` drives `ScriptHarness` over hand-built records, declared
   ones among them; the linked path of `new` runs in `acacia-script-rs`.
-- No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-host-tests`,
-  `fast.script-host-parallel-tests`, `fast.script-rs-node-components-tests`,
-  `fast.coroutines-sequential`, `fast.coroutines-sequential-registration`,
-  `fast.coroutines-parallel`, `fast.coroutines-parallel-registration`,
-  `net.native-script-sdk`, `net.native-asset-api`,
-  `isolation.node-file-users-unified-check`,
-  `isolation.engine-no-std-aarch64-check`. Macro tests live in
-  `acacia-script-rs`, which this crate cannot dev-depend on.
+- No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-host-tests`, `fast.script-host-parallel-tests`,
+  `fast.script-rs-node-components-tests`, `fast.coroutines-sequential`, `fast.coroutines-sequential-registration`,
+  `fast.coroutines-parallel`, `fast.coroutines-parallel-registration`, `net.native-script-sdk`,
+  `net.native-asset-api`, `isolation.node-file-users-unified-check`, `isolation.engine-no-std-aarch64-check`.
+  Macro tests live in `acacia-script-rs`, which this crate cannot dev-depend on.
 
 ## Entry points
 

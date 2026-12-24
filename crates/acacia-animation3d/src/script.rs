@@ -15,6 +15,8 @@ pub use crate::Animator3D;
 #[cfg(feature = "runtime")]
 pub use crate::BoneMask;
 #[cfg(feature = "runtime")]
+pub use crate::GraphInstanceError;
+#[cfg(feature = "runtime")]
 pub use crate::MorphTargetData;
 #[cfg(feature = "runtime")]
 pub use crate::ParameterLayout;
@@ -80,3 +82,7 @@ pub use crate::ragdoll::RagdollTransitionError;
 pub use crate::root_motion::RootMotionMode;
 #[cfg(feature = "runtime")]
 pub use crate::skeleton::BoneIndex;
+#[cfg(feature = "runtime")]
+pub use crate::systems::AnimationCheckpoint;
+#[cfg(feature = "runtime")]
+pub use crate::systems::AnimationCheckpointError;

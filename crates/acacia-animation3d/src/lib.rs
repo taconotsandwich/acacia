@@ -85,7 +85,9 @@ pub use clip_source::{
     LoadedClipSource,
 };
 #[cfg(feature = "runtime")]
-pub use components::{AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D};
+pub use components::{
+    AnimationStateError, Animator3D, AnimatorState, GraphInstanceError, SkinRef, TransformAnimationTarget3D,
+};
 #[cfg(feature = "runtime")]
 pub use debug::{
     AnimatorDebug3D, AnimatorDebugSnapshot, MotionCandidateDebug, MotionMatchDebug, MotionQueryDebug,

@@ -30,7 +30,7 @@ fn clip(repeat_count: u32) -> Handle<SpriteAnimationClip> {
 
 fn playing(clip: &Handle<SpriteAnimationClip>) -> SpriteAnimationPreview {
     let mut preview = SpriteAnimationPreview::open(clip.clone());
-    preview.animator_mut().play_owned(
+    preview.animator_mut().play_owned_handle(
         clip.clone(),
         SpritePlayOptions {
             owner: acacia_core::engine::playback_owner_from_raw(9),
@@ -60,7 +60,7 @@ fn time_moves_only_when_stepped_and_the_reading_says_how_far() {
     preview.step(DT);
     assert_eq!(preview.frame(), 3);
     assert_eq!(preview.animator().time(), 3.0 * DT);
-    assert_eq!(preview.animator().current_frame(), Some(1));
+    assert_eq!(preview.animator().resolved_frame(), Some(1));
 
     let rows = preview.rows();
     assert_eq!(rows.len(), 1);

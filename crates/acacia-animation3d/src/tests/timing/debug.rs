@@ -30,14 +30,14 @@ fn recorded(app: &App, entity: Entity) -> AnimatorDebugSnapshot {
 }
 
 fn state_bytes(app: &App, entity: Entity) -> Vec<u8> {
-    AnimationCheckpoint::capture(&app.world, entity)
+    AnimationSnapshot::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
         .unwrap()
 }
 
 fn restore(app: &mut App, bytes: &[u8]) {
-    let mut snapshot = AnimationCheckpoint::from_bytes(bytes).unwrap();
+    let mut snapshot = AnimationSnapshot::from_bytes(bytes).unwrap();
     snapshot.restore(&mut app.world).unwrap();
 }
 

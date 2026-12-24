@@ -9,12 +9,16 @@
 //! authored `sprite` field is never mutated — editor preview and gameplay
 //! scripts can both read the authored frame.
 //!
-//! [`Animator2D::play`] is the direct form: one call and nothing to track. A
-//! caller that has to know how a clip ended uses [`Animator2D::play_owned`],
-//! whose handle reads the shared [`acacia_core::playback`] results until it is
-//! released. A sprite animator holds one clip and has nothing to fade, so a
-//! playback keeps contributing its frame, whatever its result, until another
-//! request replaces it or its clip is lost.
+//! A direct play is one call and nothing to track. A caller that has to know
+//! how a clip ended plays it owned, and the handle reads the shared
+//! [`acacia_core::playback`] results until it is released. A sprite animator
+//! holds one clip and has nothing to fade, so a playback keeps contributing its
+//! frame, whatever its result, until another request replaces it or its clip
+//! is lost.
+//!
+//! The Rust script calls bind a clip through the host's asset table, never a
+//! loader handle of the calling image: a plugin image's `acacia-loader` may
+//! lay out `Handle` differently from the host's.
 
 use acacia_app::Time;
 use acacia_core::playback::{
@@ -135,10 +139,17 @@ impl Animator2D {
     /// Bind a new animation handle, reset `time` to 0, and start playback.
     /// Equivalent to construction + `resume()`. An owned playback it replaces
     /// reads `Interrupted`.
-    pub(crate) fn play(&mut self, animation: Handle<SpriteAnimationClip>) {
+    pub(crate) fn play_handle(&mut self, animation: Handle<SpriteAnimationClip>) {
+        self.animation = animation;
+        self.restart_direct();
+    }
+
+    /// A direct play of the clip already bound: an owned playback it replaces
+    /// reads `Interrupted`, and nothing is left to track.
+    fn restart_direct(&mut self) {
         self.replace_current();
         self.current = PlaybackHandle::INVALID;
-        self.start(animation);
+        self.restart();
     }
 
     /// Reserve a playback's identity for a request that is applied later.
@@ -147,7 +158,7 @@ impl Animator2D {
     }
 
     /// Play `animation` from time 0 and return the handle its result is read by.
-    pub(crate) fn play_owned(
+    pub(crate) fn play_owned_handle(
         &mut self,
         animation: Handle<SpriteAnimationClip>,
         options: SpritePlayOptions,
@@ -157,7 +168,7 @@ impl Animator2D {
         handle
     }
 
-    /// [`Animator2D::play_owned`] under a handle from
+    /// [`Animator2D::play_owned_handle`] under a handle from
     /// [`Animator2D::issue_playback`]. A handle this animator did not issue, or
     /// has already seen, changes nothing.
     pub(crate) fn play_owned_as(
@@ -166,19 +177,30 @@ impl Animator2D {
         animation: Handle<SpriteAnimationClip>,
         options: SpritePlayOptions,
     ) {
+        if self.begin_owned(handle, options) {
+            self.animation = animation;
+            self.restart();
+        }
+    }
+
+    /// Make `handle` the playback the animator shows, answering whether the
+    /// request goes on to bind its clip. One this animator did not issue, or
+    /// has already seen, changes nothing; one that `Reject` refuses reads
+    /// `Rejected`.
+    fn begin_owned(&mut self, handle: PlaybackHandle, options: SpritePlayOptions) -> bool {
         if !self.playbacks.begin(handle, options.owner) {
-            return;
+            return false;
         }
         let running = self.playing || self.playbacks.is_running(self.current);
         if options.replacement == SpriteReplacement::Reject && running {
             self.playbacks.finish(handle, PlaybackResult::Rejected);
-            return;
+            return false;
         }
         self.replace_current();
         self.current = handle;
         self.playbacks.set_contribution(handle, PlaybackContribution::Active);
         self.speed = options.speed;
-        self.start(animation);
+        true
     }
 
     /// Every playback this animator remembers.
@@ -287,7 +309,7 @@ impl Animator2D {
 
     /// Index of the currently-resolved frame. Returns `None` when the bound
     /// animation has not finished loading.
-    pub fn current_frame(&self) -> Option<usize> {
+    pub(crate) fn resolved_frame(&self) -> Option<usize> {
         let anim = self.animation.get()?;
         Some(self.resolve_frame(&anim))
     }
@@ -305,7 +327,7 @@ impl Animator2D {
 
     /// Playback progress in `[0, 1]`. `None` when the animation hasn't
     /// loaded or has zero duration.
-    pub fn progress(&self) -> Option<f32> {
+    pub(crate) fn resolved_progress(&self) -> Option<f32> {
         self.animation.get()?.timing().progress(self.time)
     }
 
@@ -333,8 +355,7 @@ impl Animator2D {
         false
     }
 
-    fn start(&mut self, animation: Handle<SpriteAnimationClip>) {
-        self.animation = animation;
+    fn restart(&mut self) {
         self.time = 0.0;
         self.playing = true;
         self.finished_pulse = false;
@@ -414,6 +435,34 @@ pub fn animator_2d_tick_system(
     }
 }
 
+/// Why a script could not play a sprite clip on a node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpritePlayError {
+    /// The node is dead or carries no [`Animator2D`].
+    MissingAnimator,
+    /// The clip reference is empty.
+    EmptyClip,
+    /// The asset table could not resolve the clip as a sprite animation clip:
+    /// there is no asset server, the catalog has no such id, or it files the
+    /// id under another asset type.
+    UnresolvedClip,
+    /// The playback speed is not finite.
+    Speed,
+}
+
+impl core::fmt::Display for SpritePlayError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::MissingAnimator => "the node has no Animator2D",
+            Self::EmptyClip => "the sprite animation clip reference is empty",
+            Self::UnresolvedClip => "the sprite animation clip could not be resolved",
+            Self::Speed => "sprite animation speed must be finite",
+        })
+    }
+}
+
+impl core::error::Error for SpritePlayError {}
+
 #[cfg(feature = "native-scripts")]
 impl Animator2D {
     /// The animator on `entity`, or `None` when the node is dead or has none.
@@ -424,6 +473,97 @@ impl Animator2D {
     ) -> Option<&'a mut Self> {
         ctx.get_on_mut::<Self>(entity)
     }
+
+    /// Play `clip` on the animator of `entity` from its first frame. An owned
+    /// playback it replaces reads `Interrupted`. A declared script declares
+    /// `write` for [`Animator2D`].
+    pub fn play(
+        ctx: &mut acacia_script_host::ctx::ScriptCtx<'_>,
+        entity: acacia_ecs::Entity,
+        clip: acacia_core::AssetRef<SpriteAnimationClip>,
+    ) -> Result<(), SpritePlayError> {
+        let clip = resolve_clip(ctx, clip)?;
+        let animator = ctx.get_on_mut::<Self>(entity).ok_or(SpritePlayError::MissingAnimator)?;
+        acacia_script_host::engine::store_loader_handle(&clip, &mut animator.animation)
+            .map_err(|_| SpritePlayError::UnresolvedClip)?;
+        animator.restart_direct();
+        Ok(())
+    }
+
+    /// Play `clip` on the animator of `entity` from its first frame and return
+    /// the handle that reads how it ended. `speed` stays on the animator
+    /// afterwards. A clip the host cannot bind reads `TargetLost`. A declared
+    /// script declares `write` for [`Animator2D`].
+    pub fn play_owned(
+        ctx: &mut acacia_script_host::ctx::ScriptCtx<'_>,
+        entity: acacia_ecs::Entity,
+        clip: acacia_core::AssetRef<SpriteAnimationClip>,
+        replacement: SpriteReplacement,
+        speed: f32,
+        owner: PlaybackOwner,
+    ) -> Result<PlaybackHandle, SpritePlayError> {
+        let speed = crate::engine::check_speed(speed).map_err(|_| SpritePlayError::Speed)?;
+        let clip = resolve_clip(ctx, clip)?;
+        let animator = ctx.get_on_mut::<Self>(entity).ok_or(SpritePlayError::MissingAnimator)?;
+        let handle = animator.issue_playback();
+        let options = SpritePlayOptions {
+            speed,
+            owner,
+            replacement,
+        };
+        if animator.begin_owned(handle, options) {
+            match acacia_script_host::engine::store_loader_handle(&clip, &mut animator.animation) {
+                Ok(()) => animator.restart(),
+                Err(_) => animator.lose_current(),
+            }
+        }
+        Ok(handle)
+    }
+
+    /// Index of the frame the animator of `entity` shows, or `None` when the
+    /// node has no animator or its clip has not loaded. The clip is read
+    /// through the host's asset table. A declared script declares `read` for
+    /// [`Animator2D`].
+    pub fn current_frame(ctx: &acacia_script_host::ctx::ScriptCtx<'_>, entity: acacia_ecs::Entity) -> Option<usize> {
+        let (clip, time) = bound_clip(ctx, entity)?;
+        clip.asset(|clip| clip.frame_at(time)).ok()
+    }
+
+    /// Playback progress in `[0, 1]` of the animator of `entity`, or `None`
+    /// when the node has no animator, its clip has not loaded or the clip has
+    /// no duration. The clip is read through the host's asset table. A
+    /// declared script declares `read` for [`Animator2D`].
+    pub fn progress(ctx: &acacia_script_host::ctx::ScriptCtx<'_>, entity: acacia_ecs::Entity) -> Option<f32> {
+        let (clip, time) = bound_clip(ctx, entity)?;
+        clip.asset(|clip| clip.timing().progress(time)).ok().flatten()
+    }
+}
+
+/// Resolve `clip` through the host's asset table, checked against the catalog.
+#[cfg(feature = "native-scripts")]
+fn resolve_clip(
+    ctx: &acacia_script_host::ctx::ScriptCtx<'_>,
+    clip: acacia_core::AssetRef<SpriteAnimationClip>,
+) -> Result<acacia_script_host::ctx::AssetHandle<SpriteAnimationClip>, SpritePlayError> {
+    if clip.is_nil() {
+        return Err(SpritePlayError::EmptyClip);
+    }
+    ctx.load_asset_by_id::<SpriteAnimationClip>(clip.id())
+        .map_err(|_| SpritePlayError::UnresolvedClip)
+}
+
+/// The clip the animator of `entity` is bound to, as a host table handle, and
+/// its playhead. Only the loader handle's id is read in the calling image.
+#[cfg(feature = "native-scripts")]
+fn bound_clip(
+    ctx: &acacia_script_host::ctx::ScriptCtx<'_>,
+    entity: acacia_ecs::Entity,
+) -> Option<(acacia_script_host::ctx::AssetHandle<SpriteAnimationClip>, f32)> {
+    let (id, time) = {
+        let animator = ctx.get_on::<Animator2D>(entity)?;
+        (animator.animation.id(), animator.time)
+    };
+    Some((ctx.load_asset_by_id(id).ok()?, time))
 }
 
 #[cfg(test)]

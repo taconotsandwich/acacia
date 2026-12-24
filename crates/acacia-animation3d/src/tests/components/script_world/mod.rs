@@ -1,12 +1,15 @@
-use acacia_core::AssetId;
+use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_loader::{AssetServer, Handle};
 use acacia_script_host::test_harness::ScriptHarness;
 use glam::{Mat4, Quat, Vec3};
 
-use crate::components::{Animator3D, SkeletonRef};
+use crate::components::{Animator3D, GraphInstanceError, SkeletonRef};
+use crate::graph::descriptor::AnimationGraphLoader;
+use crate::graph::node::AnimationGraph;
 use crate::graph::parameter::ParameterLayout;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::{BoneIndex, BoneTransform, Skeleton, SkeletonLoader};
+use crate::systems::{AnimationCheckpointError, AnimationCheckpoints};
 
 mod montage;
 #[cfg(feature = "physics")]
@@ -123,4 +126,87 @@ fn bones_are_none_without_a_skeleton_the_catalog_knows() {
     });
 
     assert_eq!(read, [(None, None), (None, None)]);
+}
+
+/// A harness whose server files `graph` as an animation graph, with a node
+/// carrying an animator bound to nothing.
+fn graph_scene(graph: AssetId) -> (ScriptHarness, acacia_core::Entity) {
+    let mut server = AssetServer::new();
+    server.register_loader(AnimationGraphLoader);
+    crate::test_assets::add_asset_catalog(
+        &mut server,
+        &[("project://graph.acaciadata", graph, AnimationGraph::TYPE_NAME)],
+    );
+    let _handle = server.load::<AnimationGraph>(graph);
+    let mut harness = ScriptHarness::new();
+    harness.insert_resource(server);
+    let node = harness.spawn();
+    harness.add_component(node, animator());
+    (harness, node)
+}
+
+#[test]
+fn set_graph_instance_binds_the_host_graph_and_resets_the_graph_state() {
+    let graph = AssetId::new();
+    let (mut harness, node) = graph_scene(graph);
+
+    let bound = harness.ctx(node, |ctx| {
+        Animator3D::of(ctx, node).unwrap().graph_instance.state = vec![1, 2, 3];
+        Animator3D::set_graph_instance(ctx, node, AssetRef::new(graph)).unwrap();
+        let animator = ctx.get_on::<Animator3D>(node).unwrap();
+        (animator.graph_instance(), animator.graph_instance.state.is_empty())
+    });
+
+    assert_eq!(bound, (AssetRef::new(graph), true));
+}
+
+#[test]
+fn set_graph_instance_refuses_what_it_cannot_bind() {
+    let graph = AssetId::new();
+    let (mut harness, node) = graph_scene(graph);
+    let bare = harness.spawn();
+
+    let (errors, kept) = harness.ctx(node, |ctx| {
+        let errors = [
+            Animator3D::set_graph_instance(ctx, bare, AssetRef::new(graph)),
+            Animator3D::set_graph_instance(ctx, node, AssetRef::nil()),
+            Animator3D::set_graph_instance(ctx, node, AssetRef::new(AssetId::new())),
+        ];
+        (errors, ctx.get_on::<Animator3D>(node).unwrap().graph_instance())
+    });
+
+    assert_eq!(
+        errors,
+        [
+            Err(GraphInstanceError::MissingAnimator),
+            Err(GraphInstanceError::EmptyGraph),
+            Err(GraphInstanceError::UnresolvedGraph),
+        ]
+    );
+    assert_eq!(kept, AssetRef::nil());
+    assert_eq!(
+        GraphInstanceError::EmptyGraph.to_string(),
+        "the animation graph reference is empty"
+    );
+}
+
+#[test]
+fn capture_checkpoint_queues_a_capture_in_the_store_of_the_world() {
+    let mut harness = ScriptHarness::new();
+    let node = harness.spawn();
+    harness.add_component(node, animator());
+    let bare = harness.spawn();
+
+    let unstored = harness.ctx(node, |ctx| Animator3D::capture_checkpoint(ctx, node).map(|_| ()));
+    harness.insert_resource(AnimationCheckpoints::new());
+    let (missing, queued) = harness.ctx(node, |ctx| {
+        (
+            Animator3D::capture_checkpoint(ctx, bare).map(|_| ()),
+            Animator3D::capture_checkpoint(ctx, node).unwrap().is_ready(),
+        )
+    });
+
+    assert_eq!(unstored, Err(AnimationCheckpointError::NoCheckpointStore));
+    assert_eq!(missing, Err(AnimationCheckpointError::MissingAnimator));
+    assert_eq!(queued, Ok(false));
 }

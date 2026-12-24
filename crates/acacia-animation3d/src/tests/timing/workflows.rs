@@ -211,8 +211,8 @@ fn authored_retargeted_clips_and_baked_motion_databases_play_and_replay() {
             let expected = Quat::from_rotation_z(0.38) * Vec3::Y + Quat::from_rotation_z(-0.42) * Vec3::Y;
             assert!(tip.abs_diff_eq(expected, 0.001), "tip {tip}, expected {expected}");
         }
-        let mut saved = AnimationCheckpoint::from_bytes(
-            &AnimationCheckpoint::capture(&app.world, entity)
+        let mut saved = AnimationSnapshot::from_bytes(
+            &AnimationSnapshot::capture(&app.world, entity)
                 .unwrap()
                 .to_bytes()
                 .unwrap(),
@@ -222,7 +222,7 @@ fn authored_retargeted_clips_and_baked_motion_databases_play_and_replay() {
         for _ in 0..5 {
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
             expected.push(
-                AnimationCheckpoint::capture(&app.world, entity)
+                AnimationSnapshot::capture(&app.world, entity)
                     .unwrap()
                     .to_bytes()
                     .unwrap(),
@@ -233,7 +233,7 @@ fn authored_retargeted_clips_and_baked_motion_databases_play_and_replay() {
             app.world.resource::<MotionMatchAsyncQueries>().clear();
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
             assert_eq!(
-                AnimationCheckpoint::capture(&app.world, entity)
+                AnimationSnapshot::capture(&app.world, entity)
                     .unwrap()
                     .to_bytes()
                     .unwrap(),

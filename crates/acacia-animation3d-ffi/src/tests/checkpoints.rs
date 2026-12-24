@@ -1,10 +1,14 @@
 use super::*;
-use acacia_animation3d::components::PoseOutput;
+use acacia_animation3d::components::{PoseOutput, SkeletonRef};
+use acacia_animation3d::engine::checkpoints::{capture_pending, restore_pending};
 use acacia_animation3d::graph::node::GraphNode;
-use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, SkinningData};
-use acacia_core::AssetId;
-use acacia_ecs::FrameExecution;
+use acacia_animation3d::systems::AnimationSnapshot;
+use acacia_animation3d::{AnimationRuntimePlugin, Animator3D, BoneTransform, ParameterLayout, Skeleton, SkinningData};
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{FrameExecution, Phase};
+use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use std::sync::Arc;
 
 /// Runs `call` with `world` bound, as a script call into the engine runs.
 fn script<R>(world: &mut World, call: impl FnOnce() -> R) -> R {
@@ -101,7 +105,7 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
         StatusCode::Ok
     );
     assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 3);
-    let saved = AnimationCheckpoint::capture(&app.world, entity)
+    let saved = AnimationSnapshot::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
         .unwrap();
@@ -128,7 +132,7 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
     );
     restore_pending(&mut app.world);
     assert_eq!(
-        AnimationCheckpoint::capture(&app.world, entity)
+        AnimationSnapshot::capture(&app.world, entity)
             .unwrap()
             .to_bytes()
             .unwrap(),

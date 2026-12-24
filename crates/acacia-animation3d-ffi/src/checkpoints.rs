@@ -1,139 +1,65 @@
 use super::{FfiEntity, StatusCode, set_last_error, with_world};
-use acacia_animation3d::components::SkeletonRef;
-use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::systems::AnimationCheckpoint;
-use acacia_animation3d::{Animator3D, Skeleton, engine};
+use acacia_animation3d::engine;
+use acacia_animation3d::systems::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
 use acacia_app::App;
-use acacia_core::Entity;
-use acacia_ecs::{Phase, Resource, ScheduleNodeKey, World};
+use acacia_ecs::{Resource, World};
 use acacia_ffi_abi::{SyncHandleTable, guard};
-use acacia_loader::Handle;
-use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::Mutex;
 
-// Weak entries permit finalizers to release pins without retaining a dead world.
-static OWNERS: SyncHandleTable<Weak<Store>> = SyncHandleTable::new();
+// A C# checkpoint holds an id here, not a native address, so its finalizer can
+// release the checkpoint without a world.
+static OWNERS: SyncHandleTable<AnimationCheckpoint> = SyncHandleTable::new();
 
+/// The ids the world's C# checkpoints hold; dropping the world releases them.
 #[derive(Default)]
-struct Checkpoints(Arc<Store>);
-impl Resource for Checkpoints {}
+struct IssuedIds(Mutex<Vec<u64>>);
+impl Resource for IssuedIds {}
 
-#[derive(Default)]
-struct Store(Mutex<BTreeMap<u64, Entry>>);
+impl IssuedIds {
+    fn ids(&self) -> std::sync::MutexGuard<'_, Vec<u64>> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+}
 
-impl Drop for Store {
+impl Drop for IssuedIds {
     fn drop(&mut self) {
-        for &id in self.0.get_mut().unwrap_or_else(|error| error.into_inner()).keys() {
-            let _ = OWNERS.remove(id);
+        for id in self.ids().drain(..) {
+            drop(OWNERS.remove(id));
         }
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Pending {
-    Capture,
-    Restore,
-    None,
-}
-
-struct Captured {
-    snapshot: AnimationCheckpoint,
-    // The Rust snapshot pins sampled dependencies; these retain its primary assets.
-    _graph: Handle<AnimationGraph>,
-    _skeleton: Handle<Skeleton>,
-}
-
-struct Entry {
-    entity: Entity,
-    captured: Option<Captured>,
-    pending: Pending,
-    error: Option<String>,
-}
-
-fn current() -> Option<Arc<Store>> {
-    with_world(|world| world.get_resource::<Checkpoints>().map(|value| value.0.clone())).flatten()
-}
-
 pub(crate) fn install(app: &mut App) {
-    if app.world.get_resource::<Checkpoints>().is_none() {
-        app.add_resource(Checkpoints::default());
-    }
-    let namespace = u64::from_be_bytes(*b"ACANCKPT");
-    app.schedule.upsert_exclusive_system(
-        Phase::EarlyUpdate,
-        ScheduleNodeKey::new(namespace, 0),
-        "AnimationCheckpointRestore",
-        restore_pending,
-    );
-    app.schedule.upsert_exclusive_system(
-        Phase::LateUpdate,
-        ScheduleNodeKey::new(namespace, 1),
-        "AnimationCheckpointCapture",
-        capture_pending,
-    );
-    for next in ["script_active_transitions", "net_drain", "script_network_pump"] {
-        app.schedule
-            .configure_set_order(Phase::EarlyUpdate, "AnimationCheckpointRestore", next);
-    }
-    for previous in [
-        "AnimationFrameDemand",
-        "AnimationTransformPropagate",
-        "acacia::managed::late::finish",
-    ] {
-        app.schedule
-            .configure_set_order(Phase::LateUpdate, previous, "AnimationCheckpointCapture");
+    engine::checkpoints::install(app);
+    if app.world.get_resource::<IssuedIds>().is_none() {
+        app.add_resource(IssuedIds::default());
     }
 }
 
-fn capture(world: &World, entity: Entity) -> Result<Captured, String> {
-    let snapshot = AnimationCheckpoint::capture(world, entity).map_err(|error| error.to_string())?;
-    let animator = world
-        .get_component::<Animator3D>(entity)
-        .ok_or("animator was removed")?;
-    let graph = engine::animator_graph_instance(&animator).graph.clone();
-    let skeleton = world
-        .get_component::<SkeletonRef>(entity)
-        .ok_or("skeleton was removed")?
-        .skeleton
-        .clone();
-    Ok(Captured {
-        snapshot,
-        _graph: graph,
-        _skeleton: skeleton,
-    })
-}
-
-fn process(world: &mut World, phase: Pending) {
-    let Some(store) = world.get_resource::<Checkpoints>().map(|value| value.0.clone()) else {
-        return;
+fn issue(world: &World, entity: acacia_core::Entity) -> Result<u64, StatusCode> {
+    let (Some(checkpoints), Some(issued)) = (
+        world.get_resource::<AnimationCheckpoints>(),
+        world.get_resource::<IssuedIds>(),
+    ) else {
+        return Err(StatusCode::NotReady);
     };
-    let mut entries = store.0.lock().unwrap_or_else(|error| error.into_inner());
-    for entry in entries.values_mut().filter(|entry| entry.pending == phase) {
-        entry.pending = Pending::None;
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if phase == Pending::Capture {
-                entry.captured = Some(capture(world, entry.entity)?);
-                Ok(())
-            } else {
-                entry
-                    .captured
-                    .as_mut()
-                    .ok_or("checkpoint has no captured state".to_owned())?
-                    .snapshot
-                    .restore(world)
-                    .map_err(|error| error.to_string())
-            }
-        }))
-        .unwrap_or_else(|_| Err("animation checkpoint operation panicked".into()));
-        entry.error = result.err();
-    }
+    let Some(id) = OWNERS.insert(engine::checkpoints::request(&checkpoints, entity)) else {
+        set_last_error("animation checkpoint handle table is full");
+        return Err(StatusCode::PoolFull);
+    };
+    let mut ids = issued.ids();
+    ids.retain(|&held| OWNERS.with(held, |_| ()).is_some());
+    ids.push(id);
+    Ok(id)
 }
 
-fn capture_pending(world: &mut World) {
-    process(world, Pending::Capture);
-}
-fn restore_pending(world: &mut World) {
-    process(world, Pending::Restore);
+fn rejected(error: AnimationCheckpointError) -> StatusCode {
+    set_last_error(&error.to_string());
+    match error {
+        AnimationCheckpointError::Pending => StatusCode::NotReady,
+        AnimationCheckpointError::CaptureRejected(_) => StatusCode::InvalidArgument,
+        _ => StatusCode::InternalError,
+    }
 }
 
 /// Request capture at the completed animation update boundary. The owned handle
@@ -151,42 +77,36 @@ pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(entity: FfiEntity,
         unsafe {
             out.write(0);
         }
-        let Some(store) = current() else {
-            return StatusCode::NotReady;
-        };
         with_animator!(entity, |_animator| {
-            let Some(id) = OWNERS.insert(Arc::downgrade(&store)) else {
-                set_last_error("animation checkpoint handle table is full");
-                return StatusCode::PoolFull;
-            };
-            store.0.lock().unwrap_or_else(|error| error.into_inner()).insert(
-                id,
-                Entry {
-                    entity: entity.into(),
-                    captured: None,
-                    pending: Pending::Capture,
-                    error: None,
-                },
-            );
-            // SAFETY: Caller provided writable output storage; id is an opaque integer.
-            unsafe {
-                out.write(id);
+            match with_world(|world| issue(world, entity.into())).unwrap_or(Err(StatusCode::NotReady)) {
+                Ok(id) => {
+                    // SAFETY: Caller provided writable output storage; id is an opaque integer.
+                    unsafe {
+                        out.write(id);
+                    }
+                    StatusCode::Ok
+                }
+                Err(status) => status,
             }
-            StatusCode::Ok
         })
     })
 }
 
-fn access(id: u64, action: impl FnOnce(&mut Entry) -> StatusCode) -> StatusCode {
-    let Some(store) = current() else {
+/// Run `action` on the checkpoint `id` names, when it belongs to the bound world.
+fn access(id: u64, action: impl FnOnce(&AnimationCheckpoint) -> StatusCode) -> StatusCode {
+    let Some(issued) = with_world(|world| {
+        world
+            .get_resource::<IssuedIds>()
+            .map(|issued| issued.ids().contains(&id))
+    })
+    .flatten() else {
         return StatusCode::NotReady;
     };
-    let mut entries = store.0.lock().unwrap_or_else(|error| error.into_inner());
-    let Some(entry) = entries.get_mut(&id) else {
+    let reached = if issued { OWNERS.with(id, action) } else { None };
+    reached.unwrap_or_else(|| {
         set_last_error("checkpoint is released or belongs to another engine instance");
-        return StatusCode::InvalidArgument;
-    };
-    action(entry)
+        StatusCode::InvalidArgument
+    })
 }
 
 /// Poll completion: NotReady is pending; errors remain available until retried.
@@ -194,15 +114,13 @@ fn access(id: u64, action: impl FnOnce(&mut Entry) -> StatusCode) -> StatusCode 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_status(id: u64) -> StatusCode {
     guard(|| {
-        access(id, |entry| {
-            if entry.pending != Pending::None {
-                return StatusCode::NotReady;
+        access(id, |checkpoint| match checkpoint.is_ready() {
+            Ok(true) => StatusCode::Ok,
+            Ok(false) => StatusCode::NotReady,
+            Err(error) => {
+                set_last_error(&error.to_string());
+                StatusCode::InternalError
             }
-            if let Some(error) = &entry.error {
-                set_last_error(error);
-                return StatusCode::InternalError;
-            }
-            StatusCode::Ok
         })
     })
 }
@@ -213,17 +131,8 @@ pub extern "C" fn acacia_animation_checkpoint_status(id: u64) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
     guard(|| {
-        access(id, |entry| {
-            if entry.pending != Pending::None {
-                return StatusCode::NotReady;
-            }
-            if entry.captured.is_none() {
-                set_last_error(entry.error.as_deref().unwrap_or("checkpoint capture failed"));
-                return StatusCode::InvalidArgument;
-            }
-            entry.error = None;
-            entry.pending = Pending::Restore;
-            StatusCode::Ok
+        access(id, |checkpoint| {
+            checkpoint.request_restore().map_or_else(rejected, |()| StatusCode::Ok)
         })
     })
 }
@@ -234,10 +143,7 @@ pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_release(id: u64) -> StatusCode {
     guard(|| {
-        let owner = OWNERS.remove(id);
-        if let Some(store) = owner.and_then(|value| value.upgrade()) {
-            store.0.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
-        }
+        drop(OWNERS.remove(id));
         StatusCode::Ok
     })
 }

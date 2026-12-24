@@ -18,7 +18,10 @@ pub(crate) mod socket_attachments;
 
 #[path = "systems/rollback.rs"]
 mod rollback;
-pub use rollback::AnimationCheckpoint;
+pub use rollback::AnimationSnapshot;
+#[path = "systems/checkpoints.rs"]
+pub(crate) mod checkpoints;
+pub use checkpoints::{AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints};
 #[cfg(feature = "runtime-render")]
 #[path = "systems/view_lod.rs"]
 mod view_lod;

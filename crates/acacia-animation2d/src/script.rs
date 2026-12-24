@@ -6,4 +6,6 @@ pub use crate::Animator2D;
 pub use crate::Animator2DFinishedEvent;
 pub use crate::SpriteAnimationClip;
 #[cfg(feature = "render")]
+pub use crate::SpritePlayError;
+#[cfg(feature = "render")]
 pub use crate::SpriteReplacement;

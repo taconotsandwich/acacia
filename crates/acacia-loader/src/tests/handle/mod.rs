@@ -194,6 +194,29 @@ fn untyped_handle_wrong_type_returns_none() {
     assert!(untyped.typed::<OtherAsset>().is_none());
 }
 
+/// The slot ends up naming the stored asset with one logical reference of its
+/// own, the handle it held gives its reference back, and a slot of another
+/// type is left alone.
+#[test]
+fn untyped_handle_stores_into_a_slot_of_its_type_only() {
+    let stored = Handle::<TestAsset>::new(AssetId::new());
+    let replaced = Handle::<TestAsset>::new(AssetId::new());
+    let mut slot = replaced.clone();
+    assert_eq!(replaced.ref_count(), 2);
+
+    assert!(UntypedHandle::from_typed(&stored).store_into(&mut slot));
+    assert_eq!(slot.id(), stored.id());
+    assert_eq!(stored.ref_count(), 2);
+    assert_eq!(replaced.ref_count(), 1);
+
+    let mut other = Handle::<OtherAsset>::new(AssetId::new());
+    let other_id = other.id();
+    assert!(!UntypedHandle::from_typed(&stored).store_into(&mut other));
+    assert_eq!(other.id(), other_id);
+    assert!(!UntypedHandle::from_typed(&stored).store_into(&mut 7_u32));
+    assert_eq!(stored.ref_count(), 2);
+}
+
 #[test]
 fn untyped_handle_reports_the_rust_type_of_its_asset() {
     let test = UntypedHandle::from_typed(&Handle::<TestAsset>::new(AssetId::new()));

@@ -40,7 +40,7 @@ pub extern "C" fn acacia_animator2d_current_frame(entity: FfiEntity, out: Out<'_
         let e = acacia_core::Entity::from(entity);
         match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
             Ok(player) => {
-                out.write(player.current_frame().map_or(-1, |f| f as i32));
+                out.write(engine::animator_current_frame(&player).map_or(-1, |f| f as i32));
                 StatusCode::Ok
             }
             Err(status) => status,
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_animator2d_progress(entity: FfiEntity, out: Out<'_, f32
         let e = acacia_core::Entity::from(entity);
         match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
             Ok(player) => {
-                out.write(player.progress().unwrap_or(-1.0));
+                out.write(engine::animator_progress(&player).unwrap_or(-1.0));
                 StatusCode::Ok
             }
             Err(status) => status,

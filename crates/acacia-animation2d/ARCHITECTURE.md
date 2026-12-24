@@ -12,8 +12,8 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
   playback helpers that define frame traversal for every reader.
 - Owns `Animator2D` playback: direct and owned plays, results in the
   shared `acacia_core::playback` table, finish events. With
-  `native-scripts`, `Animator2D::of` finds a node's animator for a Rust
-  script through `ScriptCtx`.
+  `native-scripts`, the Rust script calls `of`, `play`, `play_owned`,
+  `current_frame` and `progress` reach a node's animator through `ScriptCtx`.
 - Draws nothing: the frame reaches `acacia-render2d`'s collect step
   through its effective-sprite registry, so this crate sits above
   `acacia-render2d` and the dependency stays one-way.
@@ -25,7 +25,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `clip` | `SpriteAnimationClip`, `StoredSpriteAnimationClip`, `PlaybackDirection`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`, `ClipTiming` and `ClipPlaybackCursor`; built without `render` |
-| `animator` | `Animator2D` (and `Animator2D::of` with `native-scripts`), `SpritePlayOptions`, `SpriteReplacement`, `Animator2DFinishedEvent`, `animator_2d_tick_system` |
+| `animator` | `Animator2D` (and its script calls with `native-scripts`), `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `Animator2DFinishedEvent`, `animator_2d_tick_system` |
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator_2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator_2d_descriptor` |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
@@ -72,11 +72,16 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
    as `Interrupted`, `Reject` refuses the request. Handles are issued at
    once (`issue_playback`) for deferred script commands, and
    `play_owned_as` ignores a handle it did not issue.
-6. The loader refuses mismatched frame and duration counts and any
+6. A Rust script call never reads or makes a loader handle's payload in the
+   calling image: `play` resolves the clip with `load_asset_by_id` and binds
+   it with `acacia_script_host::engine::store_loader_handle`, and
+   `current_frame` and `progress` borrow the clip through `AssetHandle::asset`.
+   Host-side readers use `engine::animator_current_frame` and `animator_progress`.
+7. The loader refuses mismatched frame and duration counts and any
    duration that is not finite and positive.
-7. The plugin is data-only, with no GPU dependency, so headless and
+8. The plugin is data-only, with no GPU dependency, so headless and
    server builds install it.
-8. Inspection only reads. The provider installs the recorder only in an
+9. Inspection only reads. The provider installs the recorder only in an
    inspected session; `SpriteAnimationPreview` runs one animator in a
    world of its own that moves only when stepped and needs no asset
    server.
@@ -100,15 +105,15 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
   `acacia-animation2d-import` and `acacia-tilemap`.
 - `authoring`: authoring support in `acacia-binary`, `acacia-node` and
   `acacia-render2d`; turned on by `acacia-build`.
-- `native-scripts`: `render` and `Animator2D::of`; the `script` feature of
-  `acacia` turns it on.
+- `native-scripts`: `render` and the `Animator2D` script calls; the `script`
+  feature of `acacia` turns it on.
 
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/animator/playback.rs`
   holds the playback contract, and `src/tests/animator/lookup.rs` runs
-  `Animator2D::of` in a `ScriptHarness`, with `native-scripts` on in every
-  test build through the self dev-dependency. `tests/integration/main.rs`
+  the script calls in a `ScriptHarness` over a served clip, with
+  `native-scripts` on in every test build through the self dev-dependency. `tests/integration/main.rs`
   drives `collect_sprites` through the effective-sprite override.
 - Steps: `breadth.acacia-animation2d`; the sprite `animation.playback.*`
   and the `animation.assets.*` steps in `.config/just/verify/animation.just`

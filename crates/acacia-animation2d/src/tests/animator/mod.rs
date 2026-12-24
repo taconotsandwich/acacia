@@ -44,7 +44,7 @@ fn new_player_is_paused_and_at_time_zero() {
     assert!(!p.is_playing());
     assert_eq!(p.time(), 0.0);
     assert_eq!(p.speed(), 1.0);
-    assert_eq!(p.current_frame(), Some(0));
+    assert_eq!(p.resolved_frame(), Some(0));
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn seek_moves_the_playhead_and_ignores_non_finite_times() {
     let mut p = Animator2D::new(h);
     p.seek(0.5);
     assert_eq!(p.time(), 0.5);
-    assert_eq!(p.progress(), Some(0.5));
+    assert_eq!(p.resolved_progress(), Some(0.5));
     p.seek(f32::NAN);
     p.seek(f32::INFINITY);
     assert_eq!(p.time(), 0.5);
@@ -68,7 +68,7 @@ fn play_resets_time_and_starts() {
     p.seek(0.5);
     p.pause();
     assert!(!p.is_playing());
-    p.play(h);
+    p.play_handle(h);
     assert_eq!(p.time(), 0.0);
     assert!(p.is_playing());
 }
@@ -78,13 +78,13 @@ fn current_frame_advances_with_time() {
     let h = loaded_handle(forward_animation(4, 0.25, 0));
     let mut p = Animator2D::new(h);
     p.seek(0.0);
-    assert_eq!(p.current_frame(), Some(0));
+    assert_eq!(p.resolved_frame(), Some(0));
     p.seek(0.30);
-    assert_eq!(p.current_frame(), Some(1));
+    assert_eq!(p.resolved_frame(), Some(1));
     p.seek(0.55);
-    assert_eq!(p.current_frame(), Some(2));
+    assert_eq!(p.resolved_frame(), Some(2));
     p.seek(0.80);
-    assert_eq!(p.current_frame(), Some(3));
+    assert_eq!(p.resolved_frame(), Some(3));
 }
 
 #[test]
@@ -92,16 +92,16 @@ fn indefinite_forward_wraps_after_one_traversal() {
     let h = loaded_handle(forward_animation(4, 0.25, 0));
     let mut p = Animator2D::new(h);
     p.seek(1.05);
-    assert_eq!(p.current_frame(), Some(0));
+    assert_eq!(p.resolved_frame(), Some(0));
 }
 
 #[test]
 fn reverse_direction_starts_at_the_last_frame() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::Reverse));
     let mut p = Animator2D::new(h);
-    assert_eq!(p.current_frame(), Some(3));
+    assert_eq!(p.resolved_frame(), Some(3));
     p.seek(0.30);
-    assert_eq!(p.current_frame(), Some(2));
+    assert_eq!(p.resolved_frame(), Some(2));
 }
 
 #[test]
@@ -109,41 +109,41 @@ fn ping_pong_skips_the_turning_endpoint() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::PingPong));
     let mut p = Animator2D::new(h);
     p.seek(1.0);
-    assert_eq!(p.current_frame(), Some(2));
+    assert_eq!(p.resolved_frame(), Some(2));
     p.seek(1.30);
-    assert_eq!(p.current_frame(), Some(1));
+    assert_eq!(p.resolved_frame(), Some(1));
     p.seek(1.50);
-    assert_eq!(p.current_frame(), Some(0));
+    assert_eq!(p.resolved_frame(), Some(0));
     p.seek(1.80);
-    assert_eq!(p.current_frame(), Some(1));
+    assert_eq!(p.resolved_frame(), Some(1));
     p.seek(2.0);
-    assert_eq!(p.current_frame(), Some(2));
+    assert_eq!(p.resolved_frame(), Some(2));
 }
 
 #[test]
 fn ping_pong_reverse_starts_reverse_then_alternates_forward() {
     let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::PingPongReverse));
     let mut p = Animator2D::new(h);
-    assert_eq!(p.current_frame(), Some(3));
+    assert_eq!(p.resolved_frame(), Some(3));
     p.seek(0.80);
-    assert_eq!(p.current_frame(), Some(0));
+    assert_eq!(p.resolved_frame(), Some(0));
     p.seek(1.0);
-    assert_eq!(p.current_frame(), Some(1));
+    assert_eq!(p.resolved_frame(), Some(1));
     p.seek(1.50);
-    assert_eq!(p.current_frame(), Some(3));
+    assert_eq!(p.resolved_frame(), Some(3));
     p.seek(1.80);
-    assert_eq!(p.current_frame(), Some(2));
+    assert_eq!(p.resolved_frame(), Some(2));
 }
 
 #[test]
 fn finite_repeat_count_clamps_to_authored_terminal_endpoint() {
     let mut one = Animator2D::new(loaded_handle(make_animation(4, 0.25, 1, PlaybackDirection::PingPong)));
     one.seek(8.0);
-    assert_eq!(one.current_frame(), Some(3));
+    assert_eq!(one.resolved_frame(), Some(3));
 
     let mut two = Animator2D::new(loaded_handle(make_animation(4, 0.25, 2, PlaybackDirection::PingPong)));
     two.seek(8.0);
-    assert_eq!(two.current_frame(), Some(0));
+    assert_eq!(two.resolved_frame(), Some(0));
 }
 
 #[test]
@@ -155,13 +155,13 @@ fn finite_player_stops_after_exact_repeat_count() {
     p.advance(&clip, 1.5);
     assert!(p.is_playing());
     assert!(!p.just_finished());
-    assert_eq!(p.current_frame(), Some(0));
+    assert_eq!(p.resolved_frame(), Some(0));
 
     p.advance(&clip, 0.25);
     assert!(!p.is_playing());
     assert!(p.just_finished());
     assert_eq!(p.time(), 1.75);
-    assert_eq!(p.current_frame(), Some(0));
+    assert_eq!(p.resolved_frame(), Some(0));
 
     p.advance(&clip, 0.1);
     assert!(!p.just_finished());
@@ -194,7 +194,7 @@ fn finite_progress_covers_all_traversals() {
     let h = loaded_handle(forward_animation(4, 0.25, 2));
     let mut p = Animator2D::new(h);
     p.seek(1.0);
-    assert_eq!(p.progress(), Some(0.5));
+    assert_eq!(p.resolved_progress(), Some(0.5));
 }
 
 #[test]
@@ -212,19 +212,19 @@ fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
     let clip = loaded_handle(forward_animation(4, 0.25, 0));
     let game_e = app.world.spawn();
     let mut game_anim = Animator2D::new(clip.clone());
-    game_anim.play(clip.clone());
+    game_anim.play_handle(clip.clone());
     app.world.add_component(game_e, game_anim);
 
     let real_e = app.world.spawn();
     let mut real_anim = Animator2D::new(clip.clone());
     real_anim.set_clock_id(ClockId::REAL);
-    real_anim.play(clip.clone());
+    real_anim.play_handle(clip.clone());
     app.world.add_component(real_e, real_anim);
 
     let cutscene_e = app.world.spawn();
     let mut cutscene_anim = Animator2D::new(clip.clone());
     cutscene_anim.set_clock_id(cutscene);
-    cutscene_anim.play(clip);
+    cutscene_anim.play_handle(clip);
     app.world.add_component(cutscene_e, cutscene_anim);
 
     {

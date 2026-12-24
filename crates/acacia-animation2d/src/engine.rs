@@ -78,6 +78,21 @@ pub fn animator_animation(animator: &Animator2D) -> &Handle<SpriteAnimationClip>
     animator.animation()
 }
 
+/// The frame `animator` shows, read through its own loader handle: for the
+/// image that owns the asset server. `None` while the clip has not loaded.
+#[cfg(feature = "render")]
+pub fn animator_current_frame(animator: &Animator2D) -> Option<usize> {
+    animator.resolved_frame()
+}
+
+/// Playback progress in `[0, 1]`, read through the animator's own loader
+/// handle: for the image that owns the asset server. `None` while the clip has
+/// not loaded or when it has no duration.
+#[cfg(feature = "render")]
+pub fn animator_progress(animator: &Animator2D) -> Option<f32> {
+    animator.resolved_progress()
+}
+
 #[cfg(feature = "render")]
 pub fn animator_current_sprite(animator: &Animator2D) -> Option<Handle<Sprite>> {
     animator.current_sprite()
@@ -95,7 +110,7 @@ pub fn animator_set_clock_id(animator: &mut Animator2D, clock: ClockId) {
 
 #[cfg(feature = "render")]
 pub fn animator_play(animator: &mut Animator2D, animation: Handle<SpriteAnimationClip>) {
-    animator.play(animation);
+    animator.play_handle(animation);
 }
 
 #[cfg(feature = "render")]
@@ -109,7 +124,7 @@ pub fn animator_play_owned(
     animation: Handle<SpriteAnimationClip>,
     options: SpritePlayOptions,
 ) -> PlaybackHandle {
-    animator.play_owned(animation, options)
+    animator.play_owned_handle(animation, options)
 }
 
 #[cfg(feature = "render")]

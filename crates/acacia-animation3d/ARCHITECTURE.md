@@ -14,7 +14,7 @@ Package: `acacia-animation3d`. Zone: runtime.
   motion, IK, inertialization, motion matching, retargeting, bone LOD, clip streaming, rollback snapshots and inspection
   readings.
 - With `native-scripts`, gives Rust scripts the `Animator3D` calls that read past the animator (skeleton bones, root
-  motion, montage assets, ragdoll state) through `ScriptCtx`, running the engine code the C ABI runs.
+  motion, graph and montage assets, ragdoll state) through `ScriptCtx`, running the engine code the C ABI runs.
 - Holds no C ABI (`acacia-animation3d-ffi`), no source-file importer (`acacia-animation3d-import`,
   `acacia-model-import`) and no editor UI.
 
@@ -29,7 +29,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 | `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D`; `AnimationUpdateMode`, `AnimationLodMode` |
 | `montage`, `sync`, `tags`, `root_motion`, `socket` | Montages, sections and `SlotReplacement`; sync markers; `AnimationTagEvent`; `RootMotionDelta`; `SocketAttachmentCache` |
 | `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries` (answered on an `acacia_core::WorkerPool`), `RetargetMap`, `RagdollMapping`, `RagdollControl` and `RagdollState` |
-| `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationCheckpoint`, `benchmarks`; canonical checkpoint encoding |
+| `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationSnapshot`, `checkpoints`, `benchmarks`; canonical checkpoint encoding |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
 | `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition checks |
@@ -37,15 +37,14 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Key types
 
-- `AnimationGraph`: a compiled graph: `GraphNode`s in evaluation order, each
-  writing its own `u8` slot of a `PoseArena`, so a graph holds at most 255
-  nodes, plus the `ParameterLayout`, the per-entity state size and per-node
-  debug metadata. Scripts name its parameters through it (`float`, `bool`,
-  `int`, `trigger`, `vector3`) as typed handles and never build a graph.
-- `Animator3D`: the per-entity controller: a `GraphInstance`, parameters
-  set and read through those handles, active and outgoing montages, the
-  `PlaybackTable` of play results, tags, update mode, LOD mode and level.
-- `AnimationCheckpoint`: an entity checkpoint around an `AnimatorState`.
+- `AnimationGraph`: a compiled graph: `GraphNode`s in evaluation order, each writing its own `u8` slot of a `PoseArena`,
+  so a graph holds at most 255 nodes, plus the `ParameterLayout`, the per-entity state size and per-node debug metadata.
+  Scripts name its parameters through it (`float`, `bool`, `int`, `trigger`, `vector3`) as typed handles and never
+  build a graph.
+- `Animator3D`: the per-entity controller: a `GraphInstance`, parameters set and read through those handles, active
+  and outgoing montages, the `PlaybackTable` of play results, tags, update mode, LOD mode and level.
+- `AnimationSnapshot`: an entity's rollback snapshot around an `AnimatorState`. `AnimationCheckpoints` stores the
+  checkpoints scripts of both languages capture, behind a host-built trait object; an `AnimationCheckpoint` owns one.
 - `AnimationEvaluationCache`: per-entity scratch kept between passes: pose
   bindings, presentation history, cadence and clip streams.
 
@@ -105,7 +104,9 @@ Package: `acacia-animation3d`. Zone: runtime.
     `SkinnedMeshGpuStore::prepare_static_morph` into one persistent buffer,
     published as a vertex override until weights clear.
 12. A script call reaches the world only through `ScriptCtx` and `AssetHandle`, which a plugin image may call: it reads
-    a loader handle's id, never its payload, and borrows the asset through the host's asset table.
+    a loader handle's id, never its payload, and borrows the asset through the host's asset table. `set_graph_instance`
+    binds the graph with `acacia_script_host::engine::store_loader_handle`, so the host makes and drops the handle;
+    a checkpoint handle reaches its entries, which hold loader handles, only through the store's host vtable.
 
 ## Dependencies
 
@@ -145,5 +146,5 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
-- `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationCheckpoint::capture`.
-- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, typed parameter handles, states, fades, animator, playback, bone and ragdoll types.
+- `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationSnapshot::capture`, `engine::checkpoints::install` (both script hosts).
+- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, typed parameter handles, states, fades, animator, playback, checkpoint, bone and ragdoll types.
