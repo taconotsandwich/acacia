@@ -5,8 +5,9 @@ use acacia_core::CursorLockMode;
 use acacia_editor_play::backend_contract::ROOT_NODE_NAME;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
-    PlayCursor, PlayError, PlayInput, PlayLaunchValue, PlayRunMode, PlayTextInput, PlayWorldQuery,
+    PlayCursor, PlayError, PlayInput, PlayLaunchValue, PlayRunMode, PlayTextInput, PlayWorldQuery, ScriptReloadResult,
 };
+use acacia_scripting_core::ScriptReloadMode;
 use std::{thread, time::Duration};
 
 #[test]
@@ -333,6 +334,52 @@ fn a_poll_reports_the_text_input_the_game_asks_for_once_it_changes() {
         Some(typing),
         "a new session reports its text input"
     );
+    served.finish();
+}
+
+/// The editor forgets what it heard of the game when it reloads the scripts,
+/// so the loop reports all of it again, unchanged as it is.
+#[test]
+fn a_poll_after_a_script_reload_reports_the_camera_the_cursor_and_the_text_input_again() {
+    let locked = PlayCursor {
+        visible: false,
+        lock: CursorLockMode::Locked,
+        ..PlayCursor::FREE
+    };
+    let typing = PlayTextInput {
+        enabled: true,
+        candidate_area: None,
+    };
+    let mut served = Served::start(TickingBackend {
+        camera: Some("Camera2D".to_owned()),
+        cursor: locked,
+        text_input: typing,
+        reload: Some(ScriptReloadResult {
+            mode: ScriptReloadMode::Patch,
+            message: "patched the scripts".to_owned(),
+        }),
+        ..TickingBackend::default()
+    });
+    served.enter();
+    served.poll();
+    let settled = served.poll();
+    assert_eq!(
+        (settled.camera_status, settled.cursor, settled.text_input),
+        (None, None, None),
+        "nothing changed since the first poll"
+    );
+
+    match served.call(Request::ReloadScripts {
+        project_root: "/projects/demo".into(),
+    }) {
+        Response::ReloadScripts(Ok(_)) => {}
+        other => panic!("expected the scripts reloaded, got {other:?}"),
+    }
+
+    let reloaded = served.poll();
+    assert_eq!(reloaded.camera_status.as_deref(), Some("Camera2D"));
+    assert_eq!(reloaded.cursor, Some(locked));
+    assert_eq!(reloaded.text_input, Some(typing));
     served.finish();
 }
 
