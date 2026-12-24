@@ -37,7 +37,8 @@ Package: none. Zone: dev.
 
 - `BenchmarkRegistry`: the parsed `benchmarks.toml` with Cargo metadata;
   `select` resolves a set or target id into a `BenchmarkSelection` of
-  targets, capabilities and fixtures.
+  targets, capabilities and fixtures. `DERIVED_SETS` are not in the file:
+  `all`, and `instructions`, the targets that count instructions.
 - `Runner`: the execution adapter of a target (Criterion, Callgrind
   instructions, counters, examples, .NET workloads or a command), which
   fixes the metric categories it accepts.

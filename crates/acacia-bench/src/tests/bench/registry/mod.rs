@@ -24,6 +24,39 @@ fn registry_derives_overlapping_sets_and_counts() {
 }
 
 #[test]
+fn the_instructions_set_holds_every_target_that_counts_them_and_no_other() {
+    let registry = BenchmarkRegistry::parse(&text()).unwrap();
+    let counted = |targets: Vec<BenchmarkTarget>| {
+        targets
+            .into_iter()
+            .filter(|target| target.capabilities.iter().any(|id| id == "linux-instructions"))
+            .map(|target| target.id)
+            .collect::<Vec<_>>()
+    };
+    let instructions = registry.select("instructions").unwrap().targets;
+    assert!(!instructions.is_empty() && instructions.len() < registry.targets.len());
+    let selected = instructions.iter().map(|target| target.id.clone()).collect::<Vec<_>>();
+    assert_eq!(selected, counted(instructions));
+    assert_eq!(selected, counted(registry.select("all").unwrap().targets));
+    assert!(registry.public_sets().any(|set| set == "instructions"));
+}
+
+#[test]
+fn a_target_cannot_list_a_derived_set() {
+    for set in ["all", "instructions"] {
+        let mut value: toml::Table = toml::from_str(&text()).unwrap();
+        value["targets"].as_array_mut().unwrap()[0]["sets"]
+            .as_array_mut()
+            .unwrap()
+            .push(set.into());
+        let error = BenchmarkRegistry::parse(&toml::to_string(&value).unwrap())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(&format!("{set} membership is derived")), "{error}");
+    }
+}
+
+#[test]
 fn unknown_fields_duplicate_ids_and_metric_mismatches_are_rejected() {
     for change in ["unknown", "duplicate", "metric", "collision", "bound"] {
         let mut value: toml::Table = toml::from_str(&text()).unwrap();

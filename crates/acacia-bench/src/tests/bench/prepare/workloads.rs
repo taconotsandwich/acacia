@@ -291,7 +291,7 @@ fn instruction_runners_build_with_the_callgrind_shim() {
         r#"
 sets = ["core"]
 [[targets]]
-id = "instructions"
+id = "cargo-instructions"
 sets = ["core"]
 runner = "cargo-instructions"
 package = "package"
@@ -320,7 +320,7 @@ cases = ["core.criterion"]
         target.features = vec!["required".to_owned()];
         cargo_features(&target)
     };
-    for id in ["instructions", "callgrind"] {
+    for id in ["cargo-instructions", "callgrind"] {
         assert_eq!(features(id), ["required", "acacia-benchmark-support/callgrind"], "{id}");
     }
     assert_eq!(features("criterion"), ["required"]);

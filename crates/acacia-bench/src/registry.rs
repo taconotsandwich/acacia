@@ -216,7 +216,8 @@ pub struct ManualExperiment {
 pub struct BenchmarkTarget {
     /// Required unique target ID; cannot collide with a public set ID.
     pub id: String,
-    /// Required public set memberships; may be empty. `all` membership is derived.
+    /// Required public set memberships; may be empty. Membership of a set in
+    /// [`DERIVED_SETS`] is derived.
     pub sets: Vec<String>,
     /// Required execution adapter; see [`Runner`] for accepted strings.
     pub runner: Runner,
@@ -298,6 +299,10 @@ pub struct BenchmarkTarget {
     #[serde(default)]
     pub bounds: Vec<MetricBounds>,
 }
+
+/// The sets every registry has: each target, and each target that counts
+/// instructions. A target never lists them.
+pub const DERIVED_SETS: [&str; 2] = ["all", "instructions"];
 
 impl BenchmarkTarget {
     pub fn grouped(&self) -> bool {
@@ -455,7 +460,7 @@ impl BenchmarkRegistry {
         for set in &sets {
             validate_id("set", set)?;
         }
-        sets.insert("all".into());
+        sets.extend(DERIVED_SETS.map(String::from));
         let registry = Self {
             cargo: Default::default(),
             targets,
@@ -486,10 +491,11 @@ impl BenchmarkRegistry {
         if !self.sets.contains(set) {
             return Err(RegistryError::UnknownSet { set: set.to_owned() });
         }
-        let chosen = self
-            .targets
-            .values()
-            .filter(|target| set == "all" || target.sets.iter().any(|id| id == set));
+        let chosen = self.targets.values().filter(|target| match set {
+            "all" => true,
+            "instructions" => target.instructions(),
+            _ => target.sets.iter().any(|id| id == set),
+        });
         let mut targets = Vec::new();
         for target in chosen {
             targets.push(target.clone());
