@@ -231,9 +231,10 @@ fn a_new_sprite_clip_comes_from_the_assets_menu_and_is_built_up_in_the_panel() {
 }
 
 /// The file watcher reimports what an edit wrote, and the edit stays undoable.
-/// Reimporting by hand clears the undo history, as every manual import does.
+/// Reimporting it by hand changes nothing the edit left, so undo takes the
+/// edit back then too.
 #[test]
-fn an_edit_can_be_undone_after_the_watcher_reimports_it_but_not_after_a_manual_reimport() {
+fn an_edit_can_be_undone_after_a_watcher_or_manual_reimport() {
     let mut project = fixture();
     let original = project.source();
     project.select_frame(1);
@@ -248,14 +249,10 @@ fn an_edit_can_be_undone_after_the_watcher_reimports_it_but_not_after_a_manual_r
     project.redo();
     assert_eq!(project.source(), edited);
 
-    // A manual reimport clears the history, so undo has nothing to replay.
     assert!(project.reimport_clip());
-    let undone = project.thread.handle().command(|session| session.undo()).unwrap();
-    assert_eq!(
-        (undone.status, undone.message.as_str()),
-        (acacia_editor::session::EditorCommandStatus::NoOp, "Nothing to undo.")
-    );
-    run_until_idle(&mut project.app);
+    project.undo();
+    assert_eq!(project.source(), original);
+    project.redo();
     assert_eq!(project.source(), edited);
     project.finish();
 }
