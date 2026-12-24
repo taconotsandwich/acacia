@@ -441,6 +441,7 @@ impl Brain {
         self.instance.bind_target(target, entity);
     }
 
+    #[cfg(feature = "animation2d")]
     pub(super) fn unbind_target(&mut self, target: u32) {
         let target = std::num::NonZeroU32::new(target).expect("a bound target is not the owner");
         self.instance.unbind_target(target);

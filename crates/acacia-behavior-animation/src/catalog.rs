@@ -2,7 +2,9 @@
 //! category and tooltip, the enum types its choice keys use, where its
 //! choices come from, and what it claims while it runs.
 
-use acacia_behavior::authoring::{BehaviorTaskChoices, BehaviorTaskClaim};
+#[cfg(feature = "animation3d")]
+use acacia_behavior::authoring::BehaviorTaskChoices;
+use acacia_behavior::authoring::BehaviorTaskClaim;
 use acacia_behavior::engine::NativeTaskType;
 
 #[cfg(feature = "animation3d")]
