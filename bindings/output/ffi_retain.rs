@@ -7,6 +7,10 @@
 pub fn retain_generated_ffi_exports() {
     use std::hint::black_box;
     unsafe extern "C" {
+        #[cfg(feature = "acacia-lighting2d")]
+        fn acacia_ambient_light_get();
+        #[cfg(feature = "acacia-lighting2d")]
+        fn acacia_ambient_light_set();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_checkpoint_release();
         #[cfg(feature = "acacia-animation3d")]
@@ -1901,6 +1905,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_decal_get();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_decal_set();
+        #[cfg(feature = "acacia-lighting2d")]
+        fn acacia_directional_light2d_get();
+        #[cfg(feature = "acacia-lighting2d")]
+        fn acacia_directional_light2d_set();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_directional_light3d_get();
         #[cfg(feature = "acacia-rendering3d")]
@@ -2324,10 +2332,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_launch_values_test_world_install();
         fn acacia_layer_get_by_name();
         fn acacia_layer_get_name();
-        #[cfg(feature = "acacia-lighting2d")]
-        fn acacia_light2d_get();
-        #[cfg(feature = "acacia-lighting2d")]
-        fn acacia_light2d_set();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_lightmap_data_values();
         #[cfg(feature = "acacia-rendering3d")]
@@ -2981,6 +2985,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_physics_debug_set_enabled();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_debug_set_flags();
+        #[cfg(feature = "acacia-lighting2d")]
+        fn acacia_point_light2d_get();
+        #[cfg(feature = "acacia-lighting2d")]
+        fn acacia_point_light2d_set();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_point_light3d_get();
         #[cfg(feature = "acacia-rendering3d")]
@@ -4271,6 +4279,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-core")]
         fn acacia_zone_type_schema();
     }
+    #[cfg(feature = "acacia-lighting2d")]
+    black_box(acacia_ambient_light_get as *const () as usize);
+    #[cfg(feature = "acacia-lighting2d")]
+    black_box(acacia_ambient_light_set as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_checkpoint_release as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -6165,6 +6177,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_decal_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_decal_set as *const () as usize);
+    #[cfg(feature = "acacia-lighting2d")]
+    black_box(acacia_directional_light2d_get as *const () as usize);
+    #[cfg(feature = "acacia-lighting2d")]
+    black_box(acacia_directional_light2d_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_directional_light3d_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -6588,10 +6604,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_launch_values_test_world_install as *const () as usize);
     black_box(acacia_layer_get_by_name as *const () as usize);
     black_box(acacia_layer_get_name as *const () as usize);
-    #[cfg(feature = "acacia-lighting2d")]
-    black_box(acacia_light2d_get as *const () as usize);
-    #[cfg(feature = "acacia-lighting2d")]
-    black_box(acacia_light2d_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_lightmap_data_values as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -7245,6 +7257,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_physics_debug_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_debug_set_flags as *const () as usize);
+    #[cfg(feature = "acacia-lighting2d")]
+    black_box(acacia_point_light2d_get as *const () as usize);
+    #[cfg(feature = "acacia-lighting2d")]
+    black_box(acacia_point_light2d_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_point_light3d_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

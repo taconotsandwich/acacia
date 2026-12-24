@@ -556,9 +556,6 @@
     <Compile Include="SourceGeneratorTests.ProviderLayouts.cs" />
     <Compile Include="SourceGeneratorTests.ReferenceValidationAndHashes.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;'))))">
-    <Compile Include="Light2DLayoutTests.cs" />
-  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;'))))">
     <Compile Include="NavMeshTests.cs" />
   </ItemGroup>

@@ -1421,8 +1421,6 @@
     <Compile Include="Enablement/AmbientLight.g.cs" />
     <Compile Include="Lighting2D/DirectionalLight2D.cs" />
     <Compile Include="Enablement/DirectionalLight2D.g.cs" />
-    <Compile Include="Lighting2D/FfiLight2D.cs" />
-    <Compile Include="Lighting2D/Light2DType.cs" />
     <Compile Include="Lighting2D/PointLight2D.cs" />
     <Compile Include="Enablement/PointLight2D.g.cs" />
     <Compile Include="Lighting2D/ShadowCaster.cs" />

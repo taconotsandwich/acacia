@@ -182,7 +182,9 @@ typedef struct acacia_point_light3_d acacia_point_light3_d;
 typedef struct acacia_spot_light3_d acacia_spot_light3_d;
 typedef struct acacia_rect_light acacia_rect_light;
 typedef struct acacia_disc_light acacia_disc_light;
-typedef struct acacia_light2_d acacia_light2_d;
+typedef struct acacia_point_light2_d acacia_point_light2_d;
+typedef struct acacia_directional_light2_d acacia_directional_light2_d;
+typedef struct acacia_ambient_light acacia_ambient_light;
 typedef struct acacia_ffi_atmosphere_medium acacia_ffi_atmosphere_medium;
 typedef struct acacia_ffi_medium_sample acacia_ffi_medium_sample;
 typedef struct acacia_mesh_filter acacia_mesh_filter;
@@ -529,6 +531,31 @@ struct acacia_ffi_volumetric_fog {
     float scattering;
     float absorption;
     float anisotropy;
+};
+
+struct acacia_point_light2_d {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float radius;
+    float falloff;
+};
+
+struct acacia_directional_light2_d {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float direction_x;
+    float direction_y;
+};
+
+struct acacia_ambient_light {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
 };
 
 struct acacia_playback_status {
@@ -2197,18 +2224,6 @@ struct acacia_input_touch {
     float delta_y;
     float pressure;
     float radius;
-};
-
-struct acacia_light2_d {
-    int32_t light_type;
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float radius;
-    float falloff;
-    float direction_x;
-    float direction_y;
 };
 
 struct acacia_decal {
@@ -4409,8 +4424,12 @@ acacia_status_code acacia_disc_light_get(acacia_entity entity, acacia_disc_light
 acacia_status_code acacia_disc_light_set(acacia_entity entity, const acacia_disc_light* data);
 acacia_status_code acacia_disc_light_get_luminance(acacia_entity entity, float* out);
 acacia_status_code acacia_disc_light_get_range(acacia_entity entity, float* out);
-acacia_status_code acacia_light2d_get(acacia_entity entity, acacia_light2_d* out_data);
-acacia_status_code acacia_light2d_set(acacia_entity entity, const acacia_light2_d* data);
+acacia_status_code acacia_point_light2d_get(acacia_entity entity, acacia_point_light2_d* out);
+acacia_status_code acacia_point_light2d_set(acacia_entity entity, const acacia_point_light2_d* data);
+acacia_status_code acacia_directional_light2d_get(acacia_entity entity, acacia_directional_light2_d* out);
+acacia_status_code acacia_directional_light2d_set(acacia_entity entity, const acacia_directional_light2_d* data);
+acacia_status_code acacia_ambient_light_get(acacia_entity entity, acacia_ambient_light* out);
+acacia_status_code acacia_ambient_light_set(acacia_entity entity, const acacia_ambient_light* data);
 size_t acacia_shadow_caster_get(acacia_entity entity, acacia_vec2* buf, size_t cap);
 acacia_status_code acacia_shadow_caster_set(acacia_entity entity, const acacia_vec2* verts, size_t len);
 acacia_status_code acacia_shadow_caster_clear(acacia_entity entity);

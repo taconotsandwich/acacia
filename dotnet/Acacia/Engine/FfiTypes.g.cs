@@ -2014,6 +2014,43 @@ internal struct FfiDiscLight
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPointLight2D
+{
+    public float ColorR;
+    public float ColorG;
+    public float ColorB;
+    public float Intensity;
+    public float Radius;
+    public float Falloff;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiDirectionalLight2D
+{
+    public float ColorR;
+    public float ColorG;
+    public float ColorB;
+    public float Intensity;
+    public float DirectionX;
+    public float DirectionY;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAmbientLight
+{
+    public float ColorR;
+    public float ColorG;
+    public float ColorB;
+    public float Intensity;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAtmosphereMedium

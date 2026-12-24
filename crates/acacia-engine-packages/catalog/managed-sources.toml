@@ -1504,8 +1504,6 @@ files = [
   "Enablement/AmbientLight.g.cs",
   "Lighting2D/DirectionalLight2D.cs",
   "Enablement/DirectionalLight2D.g.cs",
-  "Lighting2D/FfiLight2D.cs",
-  "Lighting2D/Light2DType.cs",
   "Lighting2D/PointLight2D.cs",
   "Enablement/PointLight2D.g.cs",
   "Lighting2D/ShadowCaster.cs",
@@ -3561,12 +3559,6 @@ files = [
   "SourceGeneratorTests.InputProviders.cs",
   "SourceGeneratorTests.ProviderLayouts.cs",
   "SourceGeneratorTests.ReferenceValidationAndHashes.cs",
-]
-
-[[projects.groups]]
-requirements = [["acacia-lighting2d"]]
-files = [
-  "Light2DLayoutTests.cs",
 ]
 
 [[projects.groups]]

@@ -26,7 +26,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `LightPlugin2D`, `add_light_2d_render_features` |
 | `components` | The light and caster components (private fields with accessors), `LightActive2D`, `LightViewport2D` |
-| `engine` | Validated `check_*` / `apply_*` writes (`Light2DWriteError`, `ValidatedLight2D`) for `acacia-light2d-ffi` |
+| `engine` | The `check_replace_*` / `apply_replace_*` writes of each light (`Light2DWriteError`) and the caster shape write, for `acacia-light2d-ffi` |
 | `node_descriptors` | Node descriptors; the colour and direction key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
 | `shadow`, `shadow_pass` | `prepare_shadow_frame` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
@@ -87,6 +87,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
    resource or device makes a pass warn and skip, never panic.
 6. Descriptor keys stay in the `acacia.render2d.*` namespace, since
    authored node files carry them.
+7. A script write replaces a light the entity already has:
+   `check_replace_*` checks the whole new value and `apply_replace_*`
+   assigns it. Nothing in `engine` adds a component.
 
 ## Dependencies
 

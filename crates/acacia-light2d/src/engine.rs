@@ -1,8 +1,6 @@
 //! Engine-facing validated `check_*` / `apply_*` writes for 2D lighting
 //! components.
 
-use acacia_core::Entity;
-use acacia_ecs::World;
 use glam::{Vec2, Vec3};
 
 use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster};
@@ -10,8 +8,6 @@ use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCa
 /// Validation failure for a 2D lighting component write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Light2DWriteError {
-    #[error("invalid Light2DType")]
-    InvalidLightType,
     #[error("{0} must be finite and in 0..=1")]
     ColorChannelOutOfRange(&'static str),
     #[error("{0} must be finite and non-negative")]
@@ -22,14 +18,6 @@ pub enum Light2DWriteError {
     NonFiniteDirection,
     #[error("2D directional light direction must not be zero")]
     ZeroDirection,
-}
-
-/// Validated 2D light payload ready to apply to an entity.
-#[derive(Debug, Clone, PartialEq)]
-pub enum ValidatedLight2D {
-    Point(PointLight2D),
-    Directional(DirectionalLight2D),
-    Ambient(AmbientLight),
 }
 
 fn check_unit(value: f32, field: &'static str) -> Result<f32, Light2DWriteError> {
@@ -60,70 +48,65 @@ fn check_positive(value: f32, field: &'static str) -> Result<f32, Light2DWriteEr
     Ok(value)
 }
 
-/// Validate a [`PointLight2D`] payload.
-pub fn check_point_light_2d(
-    color: Vec3,
-    intensity: f32,
-    radius: f32,
-    falloff: f32,
-) -> Result<ValidatedLight2D, Light2DWriteError> {
-    let color = check_color(color)?;
-    let intensity = check_non_negative(intensity, "2D light intensity")?;
-    let radius = check_positive(radius, "2D point light radius")?;
-    let falloff = check_positive(falloff, "2D point light falloff")?;
-    Ok(ValidatedLight2D::Point(PointLight2D {
-        color,
-        intensity,
-        radius,
-        falloff,
-    }))
+/// Check a replacement [`PointLight2D`] for an existing component.
+pub fn check_replace_point_light_2d(
+    _current: &PointLight2D,
+    next: PointLight2D,
+) -> Result<PointLight2D, Light2DWriteError> {
+    check_color(next.color)?;
+    check_non_negative(next.intensity, "2D light intensity")?;
+    check_positive(next.radius, "2D point light radius")?;
+    check_positive(next.falloff, "2D point light falloff")?;
+    Ok(next)
 }
 
-/// Validate a [`DirectionalLight2D`] payload.
-pub fn check_directional_light_2d(
-    color: Vec3,
-    intensity: f32,
-    direction: Vec2,
-) -> Result<ValidatedLight2D, Light2DWriteError> {
-    let color = check_color(color)?;
-    let intensity = check_non_negative(intensity, "2D light intensity")?;
-    if !direction.x.is_finite() || !direction.y.is_finite() {
+/// Replace `target` with a validated [`PointLight2D`].
+pub fn apply_replace_point_light_2d(target: &mut PointLight2D, validated: PointLight2D) {
+    *target = validated;
+}
+
+/// Check a replacement [`DirectionalLight2D`] for an existing component.
+pub fn check_replace_directional_light_2d(
+    _current: &DirectionalLight2D,
+    next: DirectionalLight2D,
+) -> Result<DirectionalLight2D, Light2DWriteError> {
+    check_color(next.color)?;
+    check_non_negative(next.intensity, "2D light intensity")?;
+    if !next.direction.x.is_finite() || !next.direction.y.is_finite() {
         return Err(Light2DWriteError::NonFiniteDirection);
     }
-    let len_sq = direction.length_squared();
+    let len_sq = next.direction.length_squared();
     if !len_sq.is_finite() || len_sq <= 0.0 {
         return Err(Light2DWriteError::ZeroDirection);
     }
-    Ok(ValidatedLight2D::Directional(DirectionalLight2D {
-        color,
-        intensity,
-        direction,
-    }))
+    Ok(next)
 }
 
-/// Validate an [`AmbientLight`] payload.
-pub fn check_ambient_light(color: Vec3, intensity: f32) -> Result<ValidatedLight2D, Light2DWriteError> {
-    let color = check_color(color)?;
-    let intensity = check_non_negative(intensity, "2D light intensity")?;
-    Ok(ValidatedLight2D::Ambient(AmbientLight { color, intensity }))
+/// Replace `target` with a validated [`DirectionalLight2D`].
+pub fn apply_replace_directional_light_2d(target: &mut DirectionalLight2D, validated: DirectionalLight2D) {
+    *target = validated;
 }
 
-/// Apply a validated 2D light component to `entity`.
-pub fn apply_light_2d(world: &mut World, entity: Entity, light: ValidatedLight2D) {
-    match light {
-        ValidatedLight2D::Point(component) => {
-            world.add_component(entity, component);
-        }
-        ValidatedLight2D::Directional(component) => {
-            world.add_component(entity, component);
-        }
-        ValidatedLight2D::Ambient(component) => {
-            world.add_component(entity, component);
-        }
-    }
+/// Check a replacement [`AmbientLight`] for an existing component.
+pub fn check_replace_ambient_light(
+    _current: &AmbientLight,
+    next: AmbientLight,
+) -> Result<AmbientLight, Light2DWriteError> {
+    check_color(next.color)?;
+    check_non_negative(next.intensity, "2D light intensity")?;
+    Ok(next)
+}
+
+/// Replace `target` with a validated [`AmbientLight`].
+pub fn apply_replace_ambient_light(target: &mut AmbientLight, validated: AmbientLight) {
+    *target = validated;
 }
 
 /// Apply a replacement polygon shape to a [`ShadowCaster`].
 pub fn apply_set_shadow_caster_shape(caster: &mut ShadowCaster, shape: Vec<Vec2>) {
     caster.shape = shape;
 }
+
+#[cfg(test)]
+#[path = "tests/engine.rs"]
+mod tests;
