@@ -407,6 +407,7 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
         storage_buffers,
         uniform_buffers,
         textures,
+        Vec::new(),
         uniform_size,
     )
     .map(Some)

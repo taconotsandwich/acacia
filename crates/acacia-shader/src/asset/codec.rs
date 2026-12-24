@@ -13,8 +13,8 @@ impl CodecError for ShaderCodecError {
 }
 #[cfg(feature = "compute")]
 use acacia_gpu::{
-    ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeTextureLayout,
-    ComputeUniformField, ComputeUniformLayout,
+    ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeStorageTextureLayout,
+    ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout, engine::texture_format_from_u8,
 };
 #[cfg(feature = "compute")]
 use acacia_rhi::TextureSampleClass;
@@ -160,6 +160,13 @@ fn encode_compute(
         };
         writer.u8(sample_tag);
     }
+
+    writer.count(metadata.storage_textures().len(), "storage texture count")?;
+    for texture in metadata.storage_textures() {
+        writer.string(&texture.name, "storage texture name")?;
+        writer.u32(texture.binding);
+        writer.u8(texture.format as u8);
+    }
     writer.usize(metadata.uniform_size(), "uniform data size")?;
     Ok(())
 }
@@ -230,12 +237,23 @@ fn decode_compute(reader: &mut Reader<'_, ShaderCodecError>) -> Result<ComputeSh
         });
     }
 
+    let mut storage_textures = Vec::new();
+    for _ in 0..reader.count("storage texture count", 9)? {
+        let name = reader.string("storage texture name")?;
+        let binding = reader.u32("storage texture binding")?;
+        let tag = reader.u8("storage texture format")?;
+        let format = texture_format_from_u8(tag)
+            .ok_or_else(|| ShaderCodecError::new(format!("invalid storage texture format {tag}")))?;
+        storage_textures.push(ComputeStorageTextureLayout { name, binding, format });
+    }
+
     ComputeShaderMetadata::new(
         kernels,
         uniforms,
         storage_buffers,
         uniform_buffers,
         textures,
+        storage_textures,
         reader.usize("uniform data size")?,
     )
     .map_err(|error| ShaderCodecError::new(error.to_string()))

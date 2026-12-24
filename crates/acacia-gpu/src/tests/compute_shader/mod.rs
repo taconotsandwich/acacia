@@ -78,6 +78,7 @@ fn baked_compute_package(
         storage_buffers,
         uniform_buffers,
         textures,
+        Vec::new(),
         uniform_size,
     )
     .unwrap();
@@ -94,3 +95,4 @@ fn kernel(name: &str, workgroup_size: [u32; 3], bindings: &[u32]) -> ComputeKern
 
 include!("dispatch.rs");
 include!("registry.rs");
+include!("storage_texture.rs");

@@ -79,6 +79,7 @@ fn fixture() -> (Shader, Arc<ShaderLibrary>) {
         }],
         Vec::new(),
         Vec::new(),
+        Vec::new(),
         0,
     )
     .unwrap();

@@ -1,7 +1,10 @@
 use std::collections::BTreeSet;
 
 #[cfg(feature = "compute")]
-use acacia_gpu::{ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeUniformField, ComputeUniformLayout};
+use acacia_gpu::{
+    ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeStorageTextureLayout, ComputeUniformField,
+    ComputeUniformLayout, TextureFormat,
+};
 
 use super::*;
 
@@ -19,7 +22,7 @@ fn fixture() -> Shader {
                 vec![ComputeKernelDescriptor {
                     name: "main".to_string(),
                     workgroup_size: [8, 4, 1],
-                    bindings: vec![0],
+                    bindings: vec![0, 1],
                 }],
                 Vec::new(),
                 vec![ComputeStorageBufferLayout {
@@ -29,6 +32,11 @@ fn fixture() -> Shader {
                 }],
                 Vec::new(),
                 Vec::new(),
+                vec![ComputeStorageTextureLayout {
+                    name: "image".to_string(),
+                    binding: 1,
+                    format: TextureFormat::Rgba16Float,
+                }],
                 0,
             )
             .unwrap(),
@@ -42,6 +50,59 @@ fn baked_shader_asset_round_trips() {
     assert_eq!(
         crate::engine::decode_shader(&crate::engine::encode_shader(&asset).unwrap()).unwrap(),
         asset
+    );
+}
+
+/// The byte of the fixture's storage texture format: the last field before
+/// the eight bytes of the uniform data size.
+#[cfg(feature = "compute")]
+fn storage_texture_format_byte(encoded: &mut [u8]) -> &mut u8 {
+    let index = encoded.len() - 9;
+    &mut encoded[index]
+}
+
+#[cfg(feature = "compute")]
+#[test]
+fn baked_shader_asset_keeps_the_storage_texture_format() {
+    let mut encoded = crate::engine::encode_shader(&fixture()).unwrap();
+    assert_eq!(
+        *storage_texture_format_byte(&mut encoded),
+        TextureFormat::Rgba16Float as u8
+    );
+
+    *storage_texture_format_byte(&mut encoded) = TextureFormat::R32Float as u8;
+    let decoded = crate::engine::decode_shader(&encoded).unwrap();
+    let compute = crate::engine::shader_compute(&decoded).unwrap();
+    assert_eq!(
+        compute.storage_textures(),
+        [ComputeStorageTextureLayout {
+            name: "image".to_string(),
+            binding: 1,
+            format: TextureFormat::R32Float,
+        }]
+    );
+}
+
+#[cfg(feature = "compute")]
+#[test]
+fn decoder_rejects_an_unknown_storage_texture_format() {
+    let mut encoded = crate::engine::encode_shader(&fixture()).unwrap();
+    *storage_texture_format_byte(&mut encoded) = 12;
+    assert_eq!(
+        crate::engine::decode_shader(&encoded).unwrap_err().to_string(),
+        "invalid baked shader asset: invalid storage texture format 12"
+    );
+}
+
+#[cfg(feature = "compute")]
+#[test]
+fn decoder_rejects_a_storage_texture_format_without_storage_use() {
+    let mut encoded = crate::engine::encode_shader(&fixture()).unwrap();
+    *storage_texture_format_byte(&mut encoded) = TextureFormat::Rgba8UnormSrgb as u8;
+    let error = crate::engine::decode_shader(&encoded).unwrap_err().to_string();
+    assert!(
+        error.contains("compute storage texture 'image' has format Rgba8UnormSrgb"),
+        "{error}"
     );
 }
 
@@ -97,6 +158,7 @@ fn overlapping_uniform_metadata_is_rejected() {
             name: "parameters".to_string(),
             binding: 0,
         }],
+        Vec::new(),
         Vec::new(),
         16,
     )

@@ -49,6 +49,8 @@ pub use compute_buffer::{
     ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType, MAX_COMPUTE_BUFFER_BYTES,
 };
 #[cfg(feature = "compute")]
+pub use compute_shader::ComputeStorageTextureLayout;
+#[cfg(feature = "compute")]
 pub use compute_shader::dispatch::{
     ComputeDispatchContext, ComputeDispatchQueue, ComputeDispatchSize, INDIRECT_DISPATCH_ARGS_SIZE, PendingDispatch,
     check_indirect_arguments, execute_compute_dispatches,

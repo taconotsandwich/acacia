@@ -136,7 +136,16 @@ fn compute_plugin_destroys_the_dropped_compute_shaders_and_buffers() {
         workgroup_size: [1, 1, 1],
         bindings: Vec::new(),
     };
-    let metadata = ComputeShaderMetadata::new(vec![kernel], Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0).unwrap();
+    let metadata = ComputeShaderMetadata::new(
+        vec![kernel],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        0,
+    )
+    .unwrap();
     let package = ComputeShaderPackage::new(shader, metadata).unwrap();
     let (kept_shader, dropped_shader) = {
         let shaders = app.world.resource_mut::<ComputeShaderRegistry>();

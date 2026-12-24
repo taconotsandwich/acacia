@@ -12,11 +12,13 @@ use crate::bind_group_store::BindGroupStore;
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
 use crate::dropped_handles::DroppedHandles;
+use crate::engine::texture_format_supports_storage;
 use crate::error::GpuError;
 use crate::handle::{GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId};
 use crate::pipeline_cache::PipelineCache;
 use crate::shader_module_store::ShaderModuleStore;
 use crate::slot_map::SlotMap;
+use crate::texture_format::TextureFormat;
 
 /// Data for a loaded compute shader.
 pub struct ComputeShaderEntry {
@@ -37,6 +39,8 @@ pub struct ComputeShaderEntry {
     pub uniform_layouts: Vec<ComputeUniformLayout>,
     /// Parsed group-0 sampled texture binding declarations.
     pub texture_layouts: Vec<ComputeTextureLayout>,
+    /// Parsed group-0 write-only storage texture binding declarations.
+    pub storage_texture_layouts: Vec<ComputeStorageTextureLayout>,
     /// True when the CPU uniform data must be uploaded before dispatch.
     pub uniform_dirty: bool,
     /// GPU-side uniform buffer, created lazily when a dispatch needs it.
@@ -63,6 +67,15 @@ pub struct ComputeTextureLayout {
     pub name: String,
     pub binding: u32,
     pub sample_type: TextureSampleClass,
+}
+
+/// A write-only 2D storage texture binding: the dispatch binds a
+/// single-sample texture of exactly `format` to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComputeStorageTextureLayout {
+    pub name: String,
+    pub binding: u32,
+    pub format: TextureFormat,
 }
 
 pub struct ComputeKernel {
@@ -96,6 +109,7 @@ pub struct ComputeShaderMetadata {
     storage_buffers: Vec<ComputeStorageBufferLayout>,
     uniform_buffers: Vec<ComputeUniformLayout>,
     textures: Vec<ComputeTextureLayout>,
+    storage_textures: Vec<ComputeStorageTextureLayout>,
     uniform_size: usize,
 }
 
@@ -107,6 +121,7 @@ impl ComputeShaderMetadata {
         storage_buffers: Vec<ComputeStorageBufferLayout>,
         uniform_buffers: Vec<ComputeUniformLayout>,
         textures: Vec<ComputeTextureLayout>,
+        storage_textures: Vec<ComputeStorageTextureLayout>,
         uniform_size: usize,
     ) -> Result<Self, ComputeShaderPackageError> {
         validate_compute_metadata(
@@ -115,6 +130,7 @@ impl ComputeShaderMetadata {
             &storage_buffers,
             &uniform_buffers,
             &textures,
+            &storage_textures,
             uniform_size,
         )?;
         Ok(Self {
@@ -123,6 +139,7 @@ impl ComputeShaderMetadata {
             storage_buffers,
             uniform_buffers,
             textures,
+            storage_textures,
             uniform_size,
         })
     }
@@ -145,6 +162,10 @@ impl ComputeShaderMetadata {
 
     pub fn textures(&self) -> &[ComputeTextureLayout] {
         &self.textures
+    }
+
+    pub fn storage_textures(&self) -> &[ComputeStorageTextureLayout] {
+        &self.storage_textures
     }
 
     pub fn uniform_size(&self) -> usize {
@@ -209,6 +230,8 @@ pub enum ComputeShaderPackageError {
         name: String,
         sample_type: TextureSampleClass,
     },
+    #[error("compute storage texture '{name}' has format {format:?}, which not every backend can bind for storage")]
+    UnsupportedStorageTextureFormat { name: String, format: TextureFormat },
     #[error("compute kernel '{kernel}' references unknown binding {binding}")]
     UnknownKernelBinding { kernel: String, binding: u32 },
     #[error("compute uniform '{name}' is outside the {uniform_size}-byte uniform block")]
@@ -351,6 +374,7 @@ impl ComputeShaderRegistry {
         let storage_buffer_layouts = metadata.storage_buffers().to_vec();
         let uniform_layouts = metadata.uniform_buffers().to_vec();
         let texture_layouts = metadata.textures().to_vec();
+        let storage_texture_layouts = metadata.storage_textures().to_vec();
         let uniform_size = metadata.uniform_size();
 
         let entry = ComputeShaderEntry {
@@ -364,6 +388,7 @@ impl ComputeShaderRegistry {
             storage_buffer_layouts,
             uniform_layouts,
             texture_layouts,
+            storage_texture_layouts,
             uniform_dirty: uniform_size > 0,
             uniform_buffer: None,
         };
@@ -571,6 +596,7 @@ fn validate_compute_metadata(
     storage_buffers: &[ComputeStorageBufferLayout],
     uniform_buffers: &[ComputeUniformLayout],
     textures: &[ComputeTextureLayout],
+    storage_textures: &[ComputeStorageTextureLayout],
     uniform_size: usize,
 ) -> Result<(), ComputeShaderPackageError> {
     if kernels.is_empty() {
@@ -593,6 +619,14 @@ fn validate_compute_metadata(
             });
         }
     }
+    for texture in storage_textures {
+        if !texture_format_supports_storage(texture.format) {
+            return Err(ComputeShaderPackageError::UnsupportedStorageTextureFormat {
+                name: texture.name.clone(),
+                format: texture.format,
+            });
+        }
+    }
 
     let mut binding_names = HashSet::new();
     let mut bindings = HashSet::new();
@@ -601,6 +635,7 @@ fn validate_compute_metadata(
         .map(|value| (&value.name, value.binding))
         .chain(uniform_buffers.iter().map(|value| (&value.name, value.binding)))
         .chain(textures.iter().map(|value| (&value.name, value.binding)))
+        .chain(storage_textures.iter().map(|value| (&value.name, value.binding)))
     {
         if name.is_empty() {
             return Err(ComputeShaderPackageError::InvalidBinding { name: name.clone() });

@@ -46,6 +46,7 @@ fn package(fields: Vec<ComputeUniformField>) -> ComputeShaderPackage {
             binding: 0,
         }],
         Vec::new(),
+        Vec::new(),
         16,
     )
     .unwrap();
