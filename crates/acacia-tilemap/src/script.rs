@@ -16,6 +16,8 @@ pub mod tilemap2d {
     #[cfg(feature = "tilemap2d")]
     pub use crate::TilemapProjection;
     #[cfg(feature = "tilemap2d")]
+    pub use crate::TilemapTintError;
+    #[cfg(feature = "tilemap2d")]
     pub use crate::Tileset2D;
 }
 

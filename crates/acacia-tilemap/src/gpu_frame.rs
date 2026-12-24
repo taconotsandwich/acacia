@@ -13,8 +13,10 @@ use crate::render_resources::TilemapRenderResources;
 use crate::tilemap::Tilemap2D;
 
 mod cell_grid;
+mod tint_table;
 
 use cell_grid::TilemapCellGrid;
+use tint_table::TilemapTintTable;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct TilemapRenderResourceKey {
@@ -168,11 +170,13 @@ struct TilemapGpuSlot {
     cells: TilemapCellGrid,
     tile_uvs: GpuUploadBuffer,
     tile_geom: GpuUploadBuffer,
+    tint: GpuUploadBuffer,
+    tint_table: TilemapTintTable,
     info_key: Option<TilemapInfoKey>,
     tile_uvs_key: Option<TilemapLookupTableKey>,
     tile_geom_key: Option<TilemapGeometryTableKey>,
     bind_group: Option<Arc<acacia_gpu::api::BindGroup>>,
-    bind_group_revisions: [u64; 4],
+    bind_group_revisions: [u64; 5],
 }
 
 impl TilemapGpuSlot {
@@ -182,11 +186,13 @@ impl TilemapGpuSlot {
             cells: TilemapCellGrid::new(),
             tile_uvs: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
             tile_geom: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
+            tint: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
+            tint_table: TilemapTintTable::new(),
             info_key: None,
             tile_uvs_key: None,
             tile_geom_key: None,
             bind_group: None,
-            bind_group_revisions: [0; 4],
+            bind_group_revisions: [0; 5],
         }
     }
 
@@ -225,12 +231,20 @@ impl TilemapGpuSlot {
             self.tile_geom_key != Some(collected.upload_keys.tile_geom),
         )?;
         self.tile_geom_key = Some(collected.upload_keys.tile_geom);
+        let tint_changed = self.tint_table.sync(tilemap);
+        self.tint.write(
+            gpu,
+            "acacia.render2d.tint_table_storage",
+            cast_slice(self.tint_table.entries()),
+            tint_changed,
+        )?;
 
         let revisions = [
             self.info.buffer_revision,
             self.cells.buffer_revision,
             self.tile_uvs.buffer_revision,
             self.tile_geom.buffer_revision,
+            self.tint.buffer_revision,
         ];
         if self.bind_group.is_none() || self.bind_group_revisions != revisions {
             self.bind_group = Some(Arc::new(gpu.create_bind_group(
@@ -253,6 +267,10 @@ impl TilemapGpuSlot {
                         acacia_gpu::api::BindGroupEntry {
                             binding: 3,
                             resource: self.tile_geom.buffer().as_entire_binding(),
+                        },
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 4,
+                            resource: self.tint.buffer().as_entire_binding(),
                         },
                     ],
                 },

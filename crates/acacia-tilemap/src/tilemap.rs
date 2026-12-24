@@ -13,7 +13,7 @@
 //! shape but mirrors the way `acacia-render2d::SpriteRenderer` carries
 //! `Handle<Sprite>` alongside the data fields.
 
-use acacia_core::RectInt;
+use acacia_core::{Color, RectInt};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
@@ -25,6 +25,9 @@ use crate::tileset::Tileset2D;
 mod collision_dirty;
 #[cfg(any(feature = "render", feature = "physics-2d"))]
 pub(crate) mod dirty_marks;
+mod tint;
+
+pub use tint::TilemapTintError;
 
 #[cfg(all(test, feature = "physics-2d"))]
 #[path = "tests/tilemap/collision_tracking_tests/mod.rs"]
@@ -149,6 +152,10 @@ pub struct Tilemap2D {
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
     /// Programmatic constructors initialize it to `Orthogonal`.
     projection: TilemapProjection,
+    /// The colors a cell's tint indexes, see [`Self::tint_palette`].
+    tint_palette: Vec<Color>,
+    /// The layer color every tile multiplies by, see [`Self::color`].
+    color: Color,
     /// Runtime content revision. Mutating tile data or render-affecting
     /// tilemap metadata through Tilemap2D methods increments this so render
     /// upload code can skip unchanged buffers without scanning tile payloads.
@@ -183,6 +190,8 @@ impl Tilemap2D {
             sort_layer,
             sort_order,
             projection: TilemapProjection::Orthogonal,
+            tint_palette: Vec::new(),
+            color: Color::WHITE,
             revision: 1,
             #[cfg(feature = "physics-2d")]
             collision_dirty: DirtyMarks::all(1),
@@ -210,6 +219,8 @@ impl Tilemap2D {
             sort_layer,
             sort_order,
             projection: TilemapProjection::Orthogonal,
+            tint_palette: Vec::new(),
+            color: Color::WHITE,
             revision: 1,
             #[cfg(feature = "physics-2d")]
             collision_dirty: DirtyMarks::all(1),

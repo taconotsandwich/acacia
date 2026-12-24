@@ -44,8 +44,9 @@ pub fn compile_tilemap_shader(
 }
 
 /// Bind group layout for group 1 (per-draw tilemap info uniform, resident
-/// cell grid, per-tile UV lookup table, and per-tile quad-geometry table).
-/// Vertex-only since the fragment shader only samples the atlas.
+/// cell grid, per-tile UV lookup table, per-tile quad-geometry table, and
+/// tint table). Vertex-only: the vertex shader passes each cell's tint on,
+/// and the fragment shader only samples the atlas.
 pub fn info_tiles_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(
         &BindGroupLayoutDescriptor::new(vec![
@@ -81,6 +82,16 @@ pub fn info_tiles_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, 
             },
             BindGroupLayoutEntry {
                 binding: 3,
+                visibility: ShaderStages::VERTEX,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 4,
                 visibility: ShaderStages::VERTEX,
                 ty: BindingType::Buffer {
                     ty: BufferBindingType::Storage { read_only: true },

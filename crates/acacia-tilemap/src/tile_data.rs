@@ -3,8 +3,9 @@
 //!
 //! The runtime keeps each cell as a packed `u64`, while the typed payload
 //! envelope stores empty cells as `None` and occupied cells as a compact tile
-//! id and flag byte. The low 32 runtime bits are the tile id; bits 32 through
-//! 35 are occupied, horizontal flip, vertical flip, and diagonal flip. All
+//! id and the flag bits above it. The low 32 runtime bits are the tile id;
+//! bits 32 through 35 are occupied, horizontal flip, vertical flip, and
+//! diagonal flip; bits 36 through 43 are the tint palette index. All
 //! remaining bits are reserved and rejected.
 
 use acacia_binary::typed_payload;
@@ -19,7 +20,10 @@ const OCCUPIED_BIT: u64 = 1 << 32;
 const FLIP_HORIZONTAL_BIT: u64 = 1 << 33;
 const FLIP_VERTICAL_BIT: u64 = 1 << 34;
 const FLIP_DIAGONAL_BIT: u64 = 1 << 35;
-const VALID_BITS: u64 = u32::MAX as u64 | OCCUPIED_BIT | FLIP_HORIZONTAL_BIT | FLIP_VERTICAL_BIT | FLIP_DIAGONAL_BIT;
+const TINT_SHIFT: u32 = 36;
+const TINT_BITS: u64 = (u8::MAX as u64) << TINT_SHIFT;
+const VALID_BITS: u64 =
+    u32::MAX as u64 | OCCUPIED_BIT | FLIP_HORIZONTAL_BIT | FLIP_VERTICAL_BIT | FLIP_DIAGONAL_BIT | TINT_BITS;
 
 #[cfg(feature = "render")]
 pub(crate) const GPU_OCCUPIED: u32 = 1 << 3;
@@ -29,10 +33,14 @@ pub(crate) const GPU_FLIP_HORIZONTAL: u32 = 1;
 pub(crate) const GPU_FLIP_VERTICAL: u32 = 1 << 1;
 #[cfg(feature = "render")]
 pub(crate) const GPU_FLIP_DIAGONAL: u32 = 1 << 2;
+/// Where the tint palette index sits in the GPU flags word.
+#[cfg(feature = "render")]
+pub(crate) const GPU_TINT_SHIFT: u32 = 8;
 
 /// One tilemap cell. Empty cells and occupied cells share this sole runtime
-/// representation; occupied cells retain a full `u32` tile id and all three
-/// orthogonal tile transform flags.
+/// representation; occupied cells retain a full `u32` tile id, all three
+/// orthogonal tile transform flags and the index of the tint palette color
+/// the tile draws with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct TileCell2D(u64);
 
@@ -81,6 +89,21 @@ impl TileCell2D {
         self.0 & FLIP_DIAGONAL_BIT != 0
     }
 
+    /// The index of the tint palette color the tile draws with. Index 0 is
+    /// white, the untinted tile; an empty cell reads 0.
+    pub const fn tint(self) -> u8 {
+        (self.0 >> TINT_SHIFT) as u8
+    }
+
+    /// The cell with its tile drawn through tint palette index `tint`. An
+    /// empty cell holds no tile to tint, so it stays empty.
+    pub const fn with_tint(self, tint: u8) -> Self {
+        if self.is_empty() {
+            return self;
+        }
+        Self((self.0 & !TINT_BITS) | ((tint as u64) << TINT_SHIFT))
+    }
+
     /// Transform a source-local point into its displayed position. Coordinates
     /// are normalized to `[0, 1]`; Tiled's required order is diagonal first,
     /// then horizontal, then vertical.
@@ -113,6 +136,7 @@ impl TileCell2D {
         if self.flip_diagonal() {
             flags |= GPU_FLIP_DIAGONAL;
         }
+        flags |= (self.tint() as u32) << GPU_TINT_SHIFT;
         [tile_id, flags]
     }
 }
@@ -130,10 +154,13 @@ enum TileDataDecodeErrorKind {
     UnoccupiedData,
 }
 
+/// An occupied cell as the payload stores it: the tile id, and the cell bits
+/// above it shifted down by 32. Postcard writes `flags` as a varint, so an
+/// untinted cell's flags take one byte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct TileCellPayload {
     tile_id: u32,
-    flags: u8,
+    flags: u16,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,7 +236,7 @@ impl TryFrom<RawTileData> for TileData2D {
                 let reason = match kind {
                     TileDataDecodeErrorKind::ReservedBits => "sets reserved bits",
                     TileDataDecodeErrorKind::UnoccupiedData => {
-                        "contains tile data or transforms without the occupied bit"
+                        "contains tile data, transforms or a tint without the occupied bit"
                     }
                 };
                 return Err(decode_error(format!("TileData2D cell {index} {reason}: {raw:#018x}")));
@@ -231,7 +258,7 @@ impl From<TileData2D> for RawTileData {
                 } else {
                     Some(TileCellPayload {
                         tile_id: cell.0 as u32,
-                        flags: (cell.0 >> 32) as u8,
+                        flags: (cell.0 >> 32) as u16,
                     })
                 }
             })
