@@ -1,4 +1,6 @@
+use acacia_app::engine::TimeState;
 use acacia_app::{App, Time};
+use acacia_core::ClockId;
 use acacia_ecs::{FixedTimestep, Phase, ScheduleNodeKey, World};
 
 use crate::settings::{TweenClock, TweenUpdatePhase};
@@ -63,20 +65,20 @@ fn dispatch(world: &mut World) {
 }
 
 fn advance(world: &mut World, phase: TweenUpdatePhase) {
-    let (game_delta, real_delta) = if phase == TweenUpdatePhase::FixedUpdate {
-        let fixed = world
+    let fixed_step = (phase == TweenUpdatePhase::FixedUpdate).then(|| {
+        world
             .get_resource::<FixedTimestep>()
-            .map(|time| f64::from(time.fixed_delta_secs))
-            .unwrap_or_else(|| {
-                world
-                    .get_resource::<Time>()
-                    .map_or(0.0, |time| f64::from(time.delta_secs()))
-            });
-        (fixed, fixed_step_real_secs(world, fixed))
-    } else {
-        world.get_resource::<Time>().map_or((0.0, 0.0), |time| {
+            .map(|time| time.fixed_delta_secs)
+            .unwrap_or_else(|| world.get_resource::<Time>().map_or(0.0, |time| time.delta_secs()))
+    });
+    let (game_delta, real_delta) = match fixed_step {
+        Some(step) => {
+            let fixed = f64::from(step);
+            (fixed, fixed_step_secs(world, ClockId::REAL, step).unwrap_or(fixed))
+        }
+        None => world.get_resource::<Time>().map_or((0.0, 0.0), |time| {
             (f64::from(time.delta_secs()), f64::from(time.unscaled_delta_secs()))
-        })
+        }),
     };
     for (index, clock, delta) in [(0, TweenClock::GAME, game_delta), (1, TweenClock::REAL, real_delta)] {
         // Preflight rejects the whole domain step before moving its playheads.
@@ -94,7 +96,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
             );
         }
     }
-    let custom_clocks: smallvec::SmallVec<[acacia_core::ClockId; 4]> = world
+    let custom_clocks: smallvec::SmallVec<[ClockId; 4]> = world
         .get_resource::<super::Tween>()
         .map(|runtime| runtime.domain_order.custom_clocks().iter().copied().collect())
         .unwrap_or_default();
@@ -107,19 +109,14 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
         custom_clocks
     };
     for custom_id in custom_clocks {
-        let custom_delta = if phase == TweenUpdatePhase::FixedUpdate {
-            // A custom clock runs at its own scale times real time, as `Time`
-            // steps it every frame.
-            world.get_resource::<Time>().map_or(real_delta, |time| {
-                time.clock(custom_id)
-                    .filter(|clock| !clock.paused)
-                    .map_or(0.0, |clock| real_delta * f64::from(clock.scale))
-            })
-        } else {
-            world
+        let custom_delta = match fixed_step {
+            // In a world with no `Time` a custom clock moves as the real one.
+            Some(_) if world.get_resource::<Time>().is_none() => real_delta,
+            Some(step) => fixed_step_secs(world, custom_id, step).unwrap_or(0.0),
+            None => world
                 .get_resource::<Time>()
                 .and_then(|time| time.clock(custom_id))
-                .map_or(0.0, |clock| f64::from(clock.delta_secs))
+                .map_or(0.0, |clock| f64::from(clock.delta_secs)),
         };
         let clock = TweenClock::Clock(custom_id);
         if let Err(error) = super::advance(world, custom_delta, clock, phase) {
@@ -133,16 +130,12 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
     }
 }
 
-/// Real seconds one fixed step stands for. A fixed step is `fixed` seconds of
-/// game time, and the game clock runs at its scale times real time. A step
-/// taken while the game clock is paused or stopped, which only a caller
-/// stepping by hand does, stands for `fixed` real seconds.
-fn fixed_step_real_secs(world: &World, fixed: f64) -> f64 {
-    let game_scale = world
-        .get_resource::<Time>()
-        .filter(|time| !time.paused())
-        .map_or(1.0, |time| f64::from(time.time_scale()));
-    if game_scale > 0.0 { fixed / game_scale } else { fixed }
+/// Seconds `clock` advances during one fixed step of `step` seconds, as
+/// `Time` has it: `None` in a world with no `Time`, or for a clock it does
+/// not hold.
+fn fixed_step_secs(world: &World, clock: ClockId, step: f32) -> Option<f64> {
+    let time = world.get_resource::<Time>()?;
+    TimeState::of(&time).fixed_step_secs(clock, step)
 }
 
 #[cfg(all(test, feature = "dimension-3d"))]

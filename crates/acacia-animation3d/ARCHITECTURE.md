@@ -50,11 +50,11 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Flow
 
-1. `AnimationRuntimePlugin` registers components, loaders
-   (`register_animation_loaders`), node descriptors and resources, and
-   installs `AnimEvaluate`, `RootMotionApply` and
-   `AnimationTransformPropagate` in `Phase::LateUpdate` for `Frame`
-   animators and in `Phase::FixedUpdate` for `Fixed` ones.
+1. `AnimationRuntimePlugin` registers components, loaders (`register_animation_loaders`), node
+   descriptors and resources, and installs `AnimEvaluate`, `RootMotionApply` and
+   `AnimationTransformPropagate` in `Phase::LateUpdate` for `Frame` animators and in
+   `Phase::FixedUpdate` for `Fixed` ones. A `Fixed` animator advances by what acacia-app's
+   `TimeState::fixed_step_secs` says a fixed step is on its clock; a `Frame` one by its clock's delta.
 2. Per animator, `animation_evaluate` resolves skeleton and graph (a
    missing graph, or one authored for another skeleton, writes the rest
    pose), binds the LOD layout, applies cadence, advances montages, runs
