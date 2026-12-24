@@ -12,10 +12,11 @@ use acacia_window::{WindowCommands, WindowId, WindowState, Windows};
 pub(crate) struct LogicalSizes {
     /// The smallest the window can be made.
     pub(crate) min: [u32; 2],
-    /// The size a window that opened at another one takes the first time it
-    /// is neither maximized, fullscreen nor minimized. The main window opens
-    /// at its project's default size in physical pixels, before its scale
-    /// factor is known, and maximized.
+    /// The size a window that opened smaller takes the first time it is
+    /// neither maximized, fullscreen nor minimized. The main window opens at
+    /// its project's default size in physical pixels, before its scale factor
+    /// is known, and maximized. A size that goes past this one on either side
+    /// is the platform's choice, such as half the screen, and stays.
     pub(crate) opening: Option<[u32; 2]>,
 }
 
@@ -26,15 +27,23 @@ struct Kept {
 }
 
 impl Kept {
-    /// What `window` has still to be told, in physical pixels at its scale
-    /// factor: its minimum size, when its scale factor is not the one it was
-    /// last set at, and its opening size, once it is restored.
-    fn due(&self, window: &WindowState) -> (Option<[u32; 2]>, Option<[u32; 2]>) {
+    /// The minimum size to set for `window` in physical pixels, when its
+    /// scale factor is not the one it was last set at.
+    fn take_min(&mut self, window: &WindowState) -> Option<[u32; 2]> {
         let scale = window.scale_factor;
+        let last = self.min_scale.replace(scale);
+        (last != Some(scale)).then(|| physical(self.sizes.min, scale))
+    }
+
+    /// The opening size to ask for in physical pixels, once `window` is
+    /// restored and when it is smaller.
+    fn take_opening(&mut self, window: &WindowState) -> Option<[u32; 2]> {
         let restored = !window.maximized && !window.minimized && matches!(window.fullscreen, WindowMode::Windowed);
-        let min = (self.min_scale != Some(scale)).then(|| physical(self.sizes.min, scale));
-        let opening = self.sizes.opening.filter(|_| restored);
-        (min, opening.map(|size| physical(size, scale)))
+        let size = self.sizes.opening.take_if(|_| restored)?;
+        let [width, height] = physical(size, window.scale_factor);
+        let smaller =
+            window.width <= width && window.height <= height && [window.width, window.height] != [width, height];
+        smaller.then_some([width, height])
     }
 }
 
@@ -63,42 +72,29 @@ pub(crate) fn physical(logical: [u32; 2], scale_factor: f64) -> [u32; 2] {
 
 /// Set each tracked window's minimum size again whenever its scale factor
 /// changes, a move to another monitor included, and ask for its opening size
-/// once. A window that is gone is forgotten. A frame that finds nothing due
-/// writes nothing.
+/// once. A window that is gone is forgotten.
 pub(crate) fn keep(world: &mut World) {
-    let settled = {
-        let (Some(tracked), Some(windows)) = (world.get_resource::<WindowSizes>(), world.get_resource::<Windows>())
-        else {
+    world.resource_scope::<WindowSizes, _>(|world, tracked| {
+        if world.get_resource::<Windows>().is_none() {
             return;
-        };
-        let settled =
-            |(id, kept): (&WindowId, &Kept)| windows.get(*id).is_some_and(|window| kept.due(window) == (None, None));
-        tracked.0.iter().all(settled)
-    };
-    if settled {
-        return;
-    }
-    let mut tracked = std::mem::take(world.resource_mut::<WindowSizes>());
-    tracked.0.retain(|&id, kept| {
-        let window = world
-            .resource::<Windows>()
-            .get(id)
-            .map(|window| (window.scale_factor, kept.due(window)));
-        let Some((scale, (min, opening))) = window else {
-            return false;
-        };
-        let commands = world.resource_mut::<WindowCommands>();
-        if min.is_some() {
-            kept.min_scale = Some(scale);
-            commands.set_min_size_for(id, min);
         }
-        if let Some([width, height]) = opening {
-            kept.sizes.opening = None;
-            commands.set_size_for(id, width, height);
-        }
-        true
+        tracked.0.retain(|&id, kept| {
+            let due = world
+                .resource::<Windows>()
+                .get(id)
+                .map(|window| (kept.take_min(window), kept.take_opening(window)));
+            let Some((min, opening)) = due else {
+                return false;
+            };
+            if min.is_some() {
+                world.resource_mut::<WindowCommands>().set_min_size_for(id, min);
+            }
+            if let Some([width, height]) = opening {
+                world.resource_mut::<WindowCommands>().set_size_for(id, width, height);
+            }
+            true
+        });
     });
-    *world.resource_mut::<WindowSizes>() = tracked;
 }
 
 #[cfg(test)]

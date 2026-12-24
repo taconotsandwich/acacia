@@ -54,6 +54,8 @@ fn a_windows_minimum_size_follows_its_own_scale_factor() {
 #[test]
 fn an_opening_size_is_asked_for_once_when_the_window_is_first_restored() {
     let mut world = world_with_main_window(WindowState {
+        width: 1120,
+        height: 720,
         scale_factor: 2.0,
         maximized: true,
         ..WindowState::default()
@@ -100,6 +102,43 @@ fn an_opening_size_is_asked_for_once_when_the_window_is_first_restored() {
             min_size(PRIMARY_WINDOW_ID, [960, 600]),
         ]
     );
+}
+
+#[test]
+fn an_opening_size_is_asked_for_only_by_a_smaller_window() {
+    let asked_by = |[width, height]: [u32; 2]| {
+        let mut world = world_with_main_window(WindowState {
+            width,
+            height,
+            scale_factor: 1.5,
+            ..WindowState::default()
+        });
+        let sizes = LogicalSizes {
+            min: [960, 600],
+            opening: Some([1120, 720]),
+        };
+        track(&mut world, PRIMARY_WINDOW_ID, sizes);
+        keep(&mut world);
+        // What the user makes of the window later is not undone.
+        let window = world.resource_mut::<Windows>().primary_mut().unwrap();
+        [window.width, window.height] = [1440, 900];
+        keep(&mut world);
+        world.resource::<WindowCommands>().queue[1..].to_vec()
+    };
+    let ask = [WindowCommand::SetSize {
+        id: PRIMARY_WINDOW_ID,
+        width: 1680,
+        height: 1080,
+    }];
+    let nothing: [WindowCommand; 0] = [];
+
+    assert_eq!(asked_by([1120, 720]), ask);
+    assert_eq!(asked_by([1680, 900]), ask);
+    assert_eq!(asked_by([1440, 1080]), ask);
+    assert_eq!(asked_by([1680, 1080]), nothing);
+    // Half the screen, on the left and at the top.
+    assert_eq!(asked_by([1440, 1600]), nothing);
+    assert_eq!(asked_by([2880, 900]), nothing);
 }
 
 #[test]
