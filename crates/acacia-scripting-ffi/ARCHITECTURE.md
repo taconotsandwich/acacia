@@ -86,8 +86,8 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
    UI dispatch flushes its command window before the default runs.
 6. `install_script_time` shares one script clock with the native Rust
    script host, so both see one time driver.
-7. One despawn observer fires `OnDisable` and `OnDestroy`, then runs the detach hooks, for every
-   despawn path, including timer-delayed `tick_delayed_destroys`. Discarding all script storage runs only the hooks.
+7. One despawn observer fires `OnDisable` and `OnDestroy`, then runs the detach hooks, for every despawn path, including timer-delayed
+   `tick_delayed_destroys`. The rollback of a failed attach runs the hooks too; the discard of all storage runs only them.
 8. Application signals fire at PostRender, so every script has run Start;
    `OnApplicationQuit` fires once, before `OnDisable` and `OnDestroy`.
 9. A cloned entity's scripts are deep copies with managed handles
