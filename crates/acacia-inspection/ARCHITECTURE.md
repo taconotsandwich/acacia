@@ -104,6 +104,8 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 9. The client pings a quiet connection, one ping at a time, also while a
    request waits: a dead link fails only once something is written. A
    request stays `Stalled` until it is answered or the connection ends.
+10. One answer to `GetFrames` holds at most `MAX_FRAME_RECORDS` records, or a single frame, so a
+    caller asks again from the frame after the last one it got.
 
 ## Dependencies
 
@@ -120,11 +122,9 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 ## Features
 
 - `wire`: the protocol types and framing in `src/remote/wire.rs`.
-- `remote`: `wire` plus the server and client. `net-transport` is an
-  alias for it.
+- `remote`: `wire` plus the server and client. `net-transport` is an alias for it.
 - `profiler`: the profiler provider, turning on the `profiler` feature of
-  `acacia-app` and `export` of `acacia-profiler`. `profiler-gpu` adds
-  GPU pass timings.
+  `acacia-app`. `profiler-gpu` adds GPU pass timings.
 
 ## Testing
 
@@ -137,7 +137,7 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
   go on while a request waits, and a later `ServerHello` that changes the
   session, repeats it or is refused.
 - `src/tests/profiler_provider.rs` (with `profiler`): the profiler plugin and
-  provider end to end.
+  provider end to end, and the frames one answer holds.
 - `breadth.acacia-inspection` runs the default features, so the remote
   and profiler tests do not run in that step.
 

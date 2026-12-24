@@ -304,6 +304,96 @@ fn profiler_routes_switch_targets_and_inspect_play_and_remote() {
     let _ = EditorHostValue::Null;
 }
 
+/// A game that records a frame after each answer it gives.
+struct RecordingTransport {
+    game: MockRemoteTransport,
+    answers: Arc<Mutex<usize>>,
+}
+
+impl RecordingTransport {
+    /// A frame with so many records that an answer holds only this one.
+    fn record(app: &mut App, frame_number: u64) {
+        app.world.resource_mut::<ProfilerStateRes>().0.push(ProfilerFrame {
+            frame_number,
+            total_us: 1_000.0,
+            dropped_spans: 0,
+            phases: PhaseTimings::default(),
+            systems: vec![],
+            spans: vec![],
+            counters: vec![
+                CounterRecord {
+                    name: format!("draws_{frame_number}"),
+                    value: 1,
+                };
+                5_000
+            ],
+            gauges: vec![],
+            gpu_passes: vec![],
+        });
+    }
+}
+
+impl InspectionTransport for RecordingTransport {
+    fn session(&self) -> Option<PlaySessionId> {
+        self.game.session()
+    }
+
+    fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
+        let mut answers = self.answers.lock().unwrap();
+        *answers += 1;
+        assert!(*answers < 20, "the game is asked for as long as it records frames");
+        let reply = self.game.capture(request);
+        Self::record(&mut self.game.0.lock().unwrap().app, 100 + *answers as u64);
+        reply
+    }
+
+    fn command(&mut self, request: InspectionRequest) -> InspectionReply {
+        self.game.command(request)
+    }
+}
+
+#[test]
+fn a_trace_has_every_frame_the_game_held_when_it_was_asked() {
+    let mut game = InspectedApp::new(&[]);
+    for frame_number in 1..=3 {
+        RecordingTransport::record(&mut game.app, frame_number);
+    }
+    let answers = Arc::new(Mutex::new(0));
+    let mut session = EditorSession::default();
+    session.connect_remote_inspection_transport(
+        "127.0.0.1:45123",
+        RecordingTransport {
+            game: MockRemoteTransport(Arc::new(Mutex::new(game))),
+            answers: Arc::clone(&answers),
+        },
+    );
+
+    let trace = session
+        .inspect_profiler_chrome_trace(ProfilerTarget::Remote, 0, u64::MAX)
+        .unwrap();
+
+    let events: Vec<serde_json::Value> = serde_json::from_str(&trace).unwrap();
+    let mut names: Vec<&str> = events.iter().map(|event| event["name"].as_str().unwrap()).collect();
+    names.dedup();
+    assert_eq!(names, ["draws_1", "draws_2", "draws_3"]);
+    assert_eq!(
+        *answers.lock().unwrap(),
+        4,
+        "one answer names the newest frame, and each frame has its own"
+    );
+}
+
+#[test]
+fn a_game_without_frames_gives_an_empty_trace() {
+    let mut session = EditorSession::default();
+    let game = Arc::new(Mutex::new(InspectedApp::new(&[])));
+    session.connect_remote_inspection_transport("127.0.0.1:45123", MockRemoteTransport(game));
+
+    let trace = session.inspect_profiler_chrome_trace(ProfilerTarget::Remote, 0, u64::MAX);
+
+    assert_eq!(trace.unwrap(), "[]");
+}
+
 #[test]
 fn default_remote_connector_shares_live_tcp_session_across_profiler_and_play_routes() {
     use std::sync::atomic::{AtomicBool, Ordering};

@@ -90,9 +90,10 @@ attached by frame number. The editor reads `snapshot` or
   crate, so a first-party dependency here breaks that check.
 - Dependents: `acacia-ecs` and `acacia-app` behind their `profiler`
   features, `acacia-render` (which forwards the GPU feature),
-  `acacia-tween`, `acacia-inspection` (whose `profiler` feature turns on
-  `export`), `acacia-runtime`, `acacia-script-host`,
-  `acacia-scripting-ffi`, the editor crates and `acacia`.
+  `acacia-tween`, `acacia-inspection`, `acacia-runtime`,
+  `acacia-script-host`, `acacia-scripting-ffi`, the editor crates (of
+  which `acacia-editor` and `acacia-rendering-editor` turn on `export`)
+  and `acacia`.
 
 ## Features
 

@@ -31,7 +31,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-inspection = { path = "../acacia-inspection", features = ["profiler", "remote"] }
-acacia-profiler = { path = "../acacia-profiler" }
+acacia-profiler = { path = "../acacia-profiler", features = ["export"] }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-rendering", "acacia-ui", "shader-compiler"] }

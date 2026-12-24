@@ -6,7 +6,10 @@ use acacia_inspection::profiler_provider::{
     encode_query,
 };
 use acacia_inspection::{InspectionRequest, InspectionUnavailable};
-use acacia_profiler::{ProfilerConfig, ProfilerDetailLevel, ProfilerFrame, ProfilerSnapshot, ProfilerTarget};
+use acacia_profiler::{
+    ProfilerConfig, ProfilerDetailLevel, ProfilerFrame, ProfilerSnapshot, ProfilerTarget,
+    trace_export::export_chrome_trace,
+};
 
 use super::EditorSession;
 
@@ -126,15 +129,36 @@ impl EditorSession {
         }
     }
 
+    /// The frames of an inclusive range that `target` holds now, oldest first.
+    ///
+    /// One answer holds a part of them, so `target` is asked for the next part
+    /// until it has given all. It may record new frames meanwhile: the newest
+    /// one it has now ends the range, or the asking could go on without end.
     pub fn inspect_profiler_frames(
         &mut self,
         target: ProfilerTarget,
         start_frame: u64,
         end_frame: u64,
     ) -> Result<Vec<ProfilerFrame>, ProfilerInspectionError> {
-        match self.capture_profiler_target(target, &ProfilerInspectionQuery::GetFrames { start_frame, end_frame })? {
-            ProfilerInspectionReply::Frames { frames } => Ok(frames),
-            other => Err(ProfilerInspectionError::UnexpectedReply { reply: Box::new(other) }),
+        let mut frames = Vec::new();
+        let (_, now) = self.inspect_profiler_snapshot(target, None, 1)?;
+        let Some(newest) = now.summaries.last() else {
+            return Ok(frames);
+        };
+        let end_frame = end_frame.min(newest.frame_number);
+        let mut start_frame = start_frame;
+        loop {
+            let query = ProfilerInspectionQuery::GetFrames { start_frame, end_frame };
+            let part = match self.capture_profiler_target(target, &query)? {
+                ProfilerInspectionReply::Frames { frames } => frames,
+                other => return Err(ProfilerInspectionError::UnexpectedReply { reply: Box::new(other) }),
+            };
+            let last = part.last().map(|frame| frame.frame_number);
+            frames.extend(part);
+            match last {
+                Some(last) if (start_frame..end_frame).contains(&last) => start_frame = last + 1,
+                _ => return Ok(frames),
+            }
         }
     }
 
@@ -144,13 +168,8 @@ impl EditorSession {
         start_frame: u64,
         end_frame: u64,
     ) -> Result<String, ProfilerInspectionError> {
-        match self.capture_profiler_target(
-            target,
-            &ProfilerInspectionQuery::ExportChromeTrace { start_frame, end_frame },
-        )? {
-            ProfilerInspectionReply::ChromeTrace { trace } => Ok(trace),
-            other => Err(ProfilerInspectionError::UnexpectedReply { reply: Box::new(other) }),
-        }
+        let frames = self.inspect_profiler_frames(target, start_frame, end_frame)?;
+        Ok(export_chrome_trace(&frames))
     }
 
     pub fn command_profiler_config(

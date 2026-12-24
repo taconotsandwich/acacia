@@ -10,7 +10,7 @@ default = []
 wire = ["dep:postcard", "dep:sha2", "dep:zeroize"]
 remote = ["wire", "dep:tungstenite"]
 net-transport = ["remote"]
-profiler = ["acacia-app/profiler", "dep:acacia-profiler", "acacia-profiler/export", "dep:serde_json"]
+profiler = ["acacia-app/profiler", "dep:acacia-profiler", "dep:serde_json"]
 profiler-gpu = ["profiler", "acacia-app/profiler-gpu", "acacia-profiler?/profiler-gpu"]
 
 [dependencies]
