@@ -20,8 +20,9 @@ pub(super) fn stored_labels(project_dir: &Path, id: &str) -> Vec<String> {
 
 /// The labels the editor's asset row shows for `id`.
 pub(super) fn row_labels(host: &EditorFixture, id: &str) -> Vec<String> {
-    let assets = host.session.snapshot().assets;
-    assets.into_iter().find(|asset| asset.id == id).unwrap().labels
+    let snapshot = host.session.snapshot();
+    let asset = snapshot.assets.iter().find(|asset| asset.id == id).unwrap();
+    asset.labels.clone()
 }
 
 /// Setting labels is a journaled step: undo and redo move the project's
