@@ -16,7 +16,7 @@ pub(crate) mod world_lighting;
 
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{Aabb3D, AssetId, Entity, Frustum, Rect};
+use acacia_core::{Aabb3D, AssetId, Entity, FilterMode, Frustum, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
@@ -56,6 +56,8 @@ pub struct CollectedSprite {
     pub atlas_texture: Option<acacia_gpu::GpuTextureId>,
     /// Alpha mode baked into the atlas at import time.
     pub atlas_alpha_mode: crate::sprite_asset::SpriteAlphaEncoding,
+    /// Sampler filter mode configured on the atlas.
+    pub atlas_filter_mode: FilterMode,
     /// Asset-layer handle to this sprite's optional companion normal map.
     pub normal_map: Option<acacia_loader::Handle<acacia_image::Texture>>,
     /// Resolved GPU normal-map texture for this sprite, when resolved.
@@ -315,6 +317,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 atlas_asset: sprite.atlas.id(),
                 atlas_texture,
                 atlas_alpha_mode: atlas.alpha_mode,
+                atlas_filter_mode: atlas.filter_mode,
                 normal_map: sprite.normal_map.clone(),
                 normal_texture: None,
             },

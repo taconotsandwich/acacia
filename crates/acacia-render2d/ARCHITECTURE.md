@@ -38,7 +38,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `render_feature` | `collect_sprites` (on-demand CPU inspection), `cull_2d_entities` (`Camera2D` script culler); `feature` (`AcaciaSpritesFeature`, `AcaciaWorldSpritesFeature`), `sprite_batch` (indirect slice and fallback submission), `contributor` (`RenderDrawRegistry2D`), `motion` and `world_lighting` |
 | `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`) with incremental ECS sync in `gpu_table::sync`; `SpriteGpuCuller`, indirect slice schedule and bindless draw buffers |
 | `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
-| `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), AOT variant sets in `pipeline::shader_variants`; `SpriteRenderResources` with bundle caching in `render_resources::pipelines` |
+| `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), AOT variant sets in `pipeline::shader_variants`; `SpriteRenderResources` (nearest/linear samplers, `(GpuTextureId, FilterMode)` bind-group caches, `render_resources::pipelines`) |
 | `camera_jobs` | The `Camera2D` kind cameras (one job per camera) and output preparation |
 | `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `Camera2DJobsPlugin`, `InterleavedCamera2DPlugin` |
 | `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); sprites as UI images sharing `TextureStore` or `AssetId`-cached atlas textures (`ui-integration`) |

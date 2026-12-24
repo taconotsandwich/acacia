@@ -270,8 +270,9 @@ pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuE
 
 /// Bind group layout for group 1 under `BINDLESS`:
 /// binding 0 = `binding_array<texture_2d<f32>>` of length `capacity`,
-/// binding 1 = shared filtering sampler,
-/// binding 2 = read-only `sorted_meta` storage buffer (read in vertex stage).
+/// binding 1 = shared nearest sampler,
+/// binding 2 = shared linear sampler,
+/// binding 3 = read-only `sorted_meta` storage buffer (read in vertex stage).
 pub(crate) fn bindless_atlas_bind_group_layout(gpu: &GpuDevice, capacity: u32) -> Result<BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(
         &BindGroupLayoutDescriptor::new(vec![
@@ -293,6 +294,12 @@ pub(crate) fn bindless_atlas_bind_group_layout(gpu: &GpuDevice, capacity: u32) -
             },
             BindGroupLayoutEntry {
                 binding: 2,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 3,
                 visibility: ShaderStages::VERTEX,
                 ty: BindingType::Buffer {
                     ty: BufferBindingType::Storage { read_only: true },
@@ -308,7 +315,8 @@ pub(crate) fn bindless_atlas_bind_group_layout(gpu: &GpuDevice, capacity: u32) -
 
 /// Bind group layout for group 2 under `BINDLESS` lit mode:
 /// binding 0 = `binding_array<texture_2d<f32>>` of length `capacity`,
-/// binding 1 = shared filtering sampler.
+/// binding 1 = shared nearest sampler,
+/// binding 2 = shared linear sampler.
 #[cfg(feature = "lighting-2d")]
 pub(crate) fn bindless_normal_bind_group_layout(gpu: &GpuDevice, capacity: u32) -> Result<BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(
@@ -325,6 +333,12 @@ pub(crate) fn bindless_normal_bind_group_layout(gpu: &GpuDevice, capacity: u32) 
             },
             BindGroupLayoutEntry {
                 binding: 1,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 2,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Sampler(SamplerBindingType::Filtering),
                 count: None,

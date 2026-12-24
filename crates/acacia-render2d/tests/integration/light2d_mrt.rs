@@ -121,6 +121,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         atlas_asset: atlas_a,
         atlas_texture: Some(GpuTextureId::PLACEHOLDER),
         atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
+        atlas_filter_mode: acacia_core::FilterMode::Nearest,
         normal_map: Some(Handle::<Texture>::new(normal_id)),
         normal_texture: None,
     };
@@ -139,6 +140,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         atlas_asset: atlas_b,
         atlas_texture: Some(GpuTextureId::PLACEHOLDER),
         atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
+        atlas_filter_mode: acacia_core::FilterMode::Linear,
         normal_map: None,
         normal_texture: None,
     };

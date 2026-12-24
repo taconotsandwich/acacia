@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{AssetId, ComponentTypeId, Entity};
+use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode};
 use acacia_ecs::engine::{
     PreviousPoseReader2D, has_any_previous_pose_2d, has_interpolated_pose_2d_in_ancestry, visual_world_transform_2d,
     world_interpolation_alpha,
@@ -10,7 +10,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::{ComponentHook, World};
 use acacia_ecs::{Active, Added, Changed, Deactivated, IncludeInactive, RenderLayers};
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId};
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::{AssetEvent, AssetServer, Handle};
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use bytemuck::cast_slice;
 use glam::Vec2;
@@ -26,7 +26,7 @@ use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 
 use super::{
-    ALPHA_STRAIGHT_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, NOT_INTERPOLATED_POS, SpriteGpuTable,
+    ALPHA_STRAIGHT_BIT, FILTER_LINEAR_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, NOT_INTERPOLATED_POS, SpriteGpuTable,
     build_gpu_sprite_record, coalesce_dirty_ranges, next_table_capacity, sort_mode_for,
 };
 
@@ -60,10 +60,16 @@ impl SpriteGpuTable {
             }
         }
 
-        // Refresh any atlas whose GPU texture finished uploading after its
-        // sprites were first inserted.
-        if let Some(atlas_textures) = world.get_resource::<SpriteAtlasTextures>() {
-            atlas_index.refresh_placeholder_textures(&atlas_textures);
+        // Refresh any atlas whose GPU texture finished uploading or whose
+        // loaded asset metadata (filter_mode, alpha_mode, texture) changed.
+        {
+            let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
+            if let Some(ref textures) = atlas_textures {
+                atlas_index.refresh_placeholder_textures(textures);
+            }
+            if let Some(server) = world.get_resource::<AssetServer>() {
+                atlas_index.refresh_loaded_atlases(&server, atlas_textures.as_deref());
+            }
         }
 
         self.dirty_entities.clear();
@@ -128,6 +134,10 @@ impl SpriteGpuTable {
                 self.queue_dirty_entity(entity);
             }
         }
+
+        // 4b. Reloaded, unloaded, or removed sprite or atlas assets mark
+        // referencing slots dirty even when no component changed.
+        self.collect_stale_asset_entities(world);
 
         // 5. Effective-sprite contributors (e.g. Animator2D): inspect only
         // archetypes that actually hold a contributor's component.
@@ -421,6 +431,31 @@ impl SpriteGpuTable {
         }
     }
 
+    fn collect_stale_asset_entities(&mut self, world: &World) {
+        let Some(events) = world.read_events::<AssetEvent>() else {
+            return;
+        };
+        let mut stale = std::collections::HashSet::new();
+        for event in events.iter() {
+            if let AssetEvent::Reloaded { id } | AssetEvent::Unloaded { id } | AssetEvent::Removed { id } = event {
+                stale.insert(*id);
+            }
+        }
+        if stale.is_empty() {
+            return;
+        }
+        for slot in 0..self.slot_to_entity.len() {
+            let Some(entity) = self.slot_to_entity[slot] else {
+                continue;
+            };
+            let matches_sprite = self.slot_effective_sprite[slot].is_some_and(|id| stale.contains(&id));
+            let matches_atlas = self.slot_atlas_id[slot].is_some_and(|id| stale.contains(&id));
+            if matches_sprite || matches_atlas {
+                self.queue_dirty_entity(entity);
+            }
+        }
+    }
+
     fn collect_effective_sprite_changes(&mut self, world: &World) {
         let renderer_id = ComponentTypeId::of::<SpriteRenderer>();
         let transform_id = ComponentTypeId::of::<WorldTransform2D>();
@@ -580,7 +615,7 @@ impl SpriteGpuTable {
         let atlas_texture = atlas
             .gpu_texture
             .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(atlas_id)));
-        let atlas_idx = atlas_index.register(atlas_id, atlas_texture, atlas.alpha_mode);
+        let atlas_idx = atlas_index.register(atlas_id, atlas_texture, atlas.alpha_mode, atlas.filter_mode);
         let atlas_ready = atlas_texture.is_some_and(|tex| tex != GpuTextureId::PLACEHOLDER);
 
         let normal_asset = sprite.normal_map.as_ref().map(|h| h.id());
@@ -658,12 +693,17 @@ impl SpriteGpuTable {
             let new_flags_atlas = pack_flags_atlas(flip_x, flip_y, new_idx);
             let ready = entry.texture != GpuTextureId::PLACEHOLDER;
             let alpha_straight = entry.alpha_mode == SpriteAlphaEncoding::Straight;
-            let mut new_sort_meta = rec.sort_meta & !(FLAG_ATLAS_READY | (1 << ALPHA_STRAIGHT_BIT));
+            let filter_linear = entry.filter_mode == FilterMode::Linear;
+            let mut new_sort_meta =
+                rec.sort_meta & !(FLAG_ATLAS_READY | (1 << ALPHA_STRAIGHT_BIT) | (1 << FILTER_LINEAR_BIT));
             if ready {
                 new_sort_meta |= FLAG_ATLAS_READY;
             }
             if alpha_straight {
                 new_sort_meta |= 1 << ALPHA_STRAIGHT_BIT;
+            }
+            if filter_linear {
+                new_sort_meta |= 1 << FILTER_LINEAR_BIT;
             }
             let now_drawable = self.slot_was_visible[slot] && ready;
             let became_drawable = !self.slot_was_drawable[slot] && now_drawable;

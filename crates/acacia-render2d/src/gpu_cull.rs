@@ -749,10 +749,14 @@ impl SpriteGpuCuller {
                 },
                 BindGroupEntry {
                     binding: 1,
-                    resource: BindingResource::Sampler(&resources.sampler),
+                    resource: BindingResource::Sampler(&resources.nearest_sampler),
                 },
                 BindGroupEntry {
                     binding: 2,
+                    resource: BindingResource::Sampler(&resources.linear_sampler),
+                },
+                BindGroupEntry {
+                    binding: 3,
                     resource: self.sorted_meta_buffer.as_ref().unwrap().as_entire_binding(),
                 },
             ],
@@ -805,7 +809,11 @@ impl SpriteGpuCuller {
                 },
                 BindGroupEntry {
                     binding: 1,
-                    resource: BindingResource::Sampler(&resources.sampler),
+                    resource: BindingResource::Sampler(&resources.nearest_sampler),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::Sampler(&resources.linear_sampler),
                 },
             ],
         })?;

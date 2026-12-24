@@ -47,6 +47,7 @@ fn build_prepared_atlases_dedups_and_preserves_order() {
         atlas_asset: asset_id,
         atlas_texture: texture,
         atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
+        atlas_filter_mode: FilterMode::Nearest,
         normal_map: None,
         normal_texture: None,
     };
@@ -85,6 +86,7 @@ fn build_prepared_atlases_emits_placeholder_for_unresolved_texture() {
         atlas_asset: atlas,
         atlas_texture: None,
         atlas_alpha_mode: SpriteAlphaEncoding::Straight,
+        atlas_filter_mode: FilterMode::Linear,
         normal_map: None,
         normal_texture: None,
     };
@@ -92,4 +94,5 @@ fn build_prepared_atlases_emits_placeholder_for_unresolved_texture() {
     assert_eq!(prepared.len(), 1);
     assert_eq!(prepared[0].texture, GpuTextureId::PLACEHOLDER);
     assert!(matches!(prepared[0].alpha_mode, SpriteAlphaEncoding::Straight));
+    assert_eq!(prepared[0].filter_mode, FilterMode::Linear);
 }

@@ -10,7 +10,7 @@ mod sync;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
+use acacia_core::{AssetId, ComponentTypeId, Entity, FilterMode, Resource};
 use acacia_ecs::ChangeReader;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::GpuDeviceId;
@@ -33,6 +33,7 @@ pub(crate) const SORT_MODE_SHIFT: u32 = 25;
 pub(crate) const ALPHA_STRAIGHT_BIT: u32 = 27;
 pub(crate) const FLAG_VISIBLE: u32 = 1 << 28;
 pub(crate) const FLAG_ATLAS_READY: u32 = 1 << 29;
+pub(crate) const FILTER_LINEAR_BIT: u32 = 30;
 pub(crate) const NOT_INTERPOLATED_POS: u32 = u32::MAX;
 
 /// Persistent per-sprite record read by `sprite_cull.wgsl` (112 bytes).
@@ -249,7 +250,7 @@ pub(crate) fn build_gpu_sprite_record(
     let flags_atlas = pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index);
     let translucent = renderer.color.a < 1.0 - f32::EPSILON;
     let alpha_straight = atlas.alpha_mode == SpriteAlphaEncoding::Straight;
-    let sort_meta = encode_sort_meta(
+    let mut sort_meta = encode_sort_meta(
         renderer.sort_layer,
         renderer.order_in_layer,
         translucent,
@@ -258,6 +259,9 @@ pub(crate) fn build_gpu_sprite_record(
         renderer.is_visible(),
         atlas_ready,
     );
+    if atlas.filter_mode == FilterMode::Linear {
+        sort_meta |= 1 << FILTER_LINEAR_BIT;
+    }
     let (prev_r0, prev_r1, prev_pivot_packed) = previous.unwrap_or((r0, r1, pivot_packed));
 
     GpuSpriteRecord {
@@ -456,6 +460,7 @@ impl SpriteGpuTable {
                     asset_id: entry.asset_id,
                     texture: entry.texture,
                     alpha_mode: entry.alpha_mode,
+                    filter_mode: entry.filter_mode,
                 });
             }
         }

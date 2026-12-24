@@ -5,8 +5,8 @@
 //
 // Group 0 binding 0 = view uniform (view-projection).
 // Group 1 binding 0 = atlas texture (or binding_array under BINDLESS),
-//         binding 1 = atlas sampler (sRGB view),
-//         binding 2 = per-instance sorted metadata (under BINDLESS).
+//         binding 1 = atlas sampler (or nearest/linear samplers at 1..2 under BINDLESS),
+//         binding 3 = per-instance sorted metadata (under BINDLESS).
 
 #ifdef BINDLESS
 enable wgpu_binding_array;
@@ -25,6 +25,7 @@ struct VertexOutput {
 #ifdef BINDLESS
     @location(5) @interpolate(flat) atlas_index: u32,
     @location(6) @interpolate(flat) alpha_straight: u32,
+    @location(7) @interpolate(flat) filter_linear: u32,
 #endif
 };
 
@@ -48,6 +49,7 @@ fn sprite_vertex(in: VertexInput, instance_index: u32) -> VertexOutput {
     let packed_meta = sorted_meta[instance_index];
     out.atlas_index = (in.flags_atlas >> 8u) & 0x00FFFFFFu;
     out.alpha_straight = (packed_meta >> 16u) & 1u;
+    out.filter_linear = (packed_meta >> 17u) & 1u;
 #else
     let _unused = instance_index;
 #endif
@@ -61,7 +63,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // each packed sprite with a 1px replicated gutter so the clamp range
     // sits safely inside the visible region.
 #ifdef BINDLESS
-    let sampled = sprite_texel_at(in.atlas_index, in.uv, in.region_min, in.region_max);
+    let sampled = sprite_texel_at(in.atlas_index, in.filter_linear, in.uv, in.region_min, in.region_max);
 #else
     let sampled = sprite_texel(in.uv, in.region_min, in.region_max);
 #endif
@@ -127,6 +129,7 @@ struct MotionVertexOutput {
     @location(5) previous_clip: vec4<f32>,
 #ifdef BINDLESS
     @location(6) @interpolate(flat) atlas_index: u32,
+    @location(7) @interpolate(flat) filter_linear: u32,
 #endif
 };
 
@@ -152,6 +155,7 @@ fn vs_motion(
     out.previous_clip = motion_view.previous * vec4<f32>(previous, 0.0, 1.0);
 #ifdef BINDLESS
     out.atlas_index = sprite.atlas_index;
+    out.filter_linear = sprite.filter_linear;
 #endif
     return out;
 }
@@ -159,7 +163,7 @@ fn vs_motion(
 @fragment
 fn fs_motion(in: MotionVertexOutput) -> @location(0) vec4<f32> {
 #ifdef BINDLESS
-    let sampled = sprite_texel_at(in.atlas_index, in.uv, in.region_min, in.region_max);
+    let sampled = sprite_texel_at(in.atlas_index, in.filter_linear, in.uv, in.region_min, in.region_max);
 #else
     let sampled = sprite_texel(in.uv, in.region_min, in.region_max);
 #endif

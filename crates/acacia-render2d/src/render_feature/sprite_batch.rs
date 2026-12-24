@@ -14,7 +14,7 @@ use crate::instance::SpriteInstance;
 use super::quad_bounds;
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn submit_gpu_sprite_slice(
+pub(crate) fn submit_gpu_sprite_slice(
     world: &World,
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     gpu: &acacia_gpu::GpuDevice,
@@ -64,7 +64,7 @@ pub(super) fn submit_gpu_sprite_slice(
         let Ok(atlas_view) = textures.view(entry.texture) else {
             return;
         };
-        let Ok(atlas_bg) = resources.atlas_bind_group(gpu, entry.texture, atlas_view) else {
+        let Ok(atlas_bg) = resources.atlas_bind_group(gpu, entry.texture, entry.filter_mode, atlas_view) else {
             return;
         };
         pass.set_pipeline(pipelines.sprite(entry.alpha_mode, lit));
@@ -83,7 +83,7 @@ pub(super) fn submit_gpu_sprite_slice(
             let Ok(normal_view) = textures.view(normal_handle) else {
                 return;
             };
-            let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, normal_view) else {
+            let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, entry.filter_mode, normal_view) else {
                 return;
             };
             pass.set_bind_group(2, &normal_bg, &[]);
@@ -238,7 +238,8 @@ pub(crate) fn submit_table_fallback(
             }
             if let Some(atlas_entry) = atlas_index.entries().get(atlas_slot as usize)
                 && let Ok(atlas_view) = textures.view(atlas_entry.texture)
-                && let Ok(atlas_bg) = resources.atlas_bind_group(gpu, atlas_entry.texture, atlas_view)
+                && let Ok(atlas_bg) =
+                    resources.atlas_bind_group(gpu, atlas_entry.texture, atlas_entry.filter_mode, atlas_view)
             {
                 pass.set_pipeline(pipelines.sprite(atlas_entry.alpha_mode, lit));
                 pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
@@ -254,7 +255,8 @@ pub(crate) fn submit_table_fallback(
                         .filter(|&tex| tex != GpuTextureId::PLACEHOLDER)
                         .unwrap_or(resources.default_normal_texture);
                     if let Ok(normal_view) = textures.view(normal_handle)
-                        && let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, normal_view)
+                        && let Ok(normal_bg) =
+                            resources.normal_bind_group(gpu, normal_handle, atlas_entry.filter_mode, normal_view)
                     {
                         pass.set_bind_group(2, &normal_bg, &[]);
                         true
