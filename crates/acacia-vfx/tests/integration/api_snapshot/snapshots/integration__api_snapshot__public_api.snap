@@ -235,6 +235,13 @@ pub enum ParticleSystem2D<'a> {
     Cpu(&'a mut CpuParticleSystem2D),
     Gpu(&'a mut GpuParticleSystem2D),
 }
+#[cfg(feature = "native-scripts")]
+impl<'a> ParticleSystem2D<'a> {
+    pub fn of(
+        ctx: &'a mut acacia_script_host::ctx::ScriptCtx<'_>,
+        entity: acacia_ecs::Entity,
+    ) -> Option<Self> {}
+}
 impl ParticleSystem2D<'_> {
     pub fn auto_play(&self) -> bool {}
     pub fn backend(&self) -> ParticleBackend {}
@@ -538,6 +545,13 @@ impl Plugin for ParticleRenderPlugin3D {}
 pub enum ParticleSystem3D<'a> {
     Cpu(&'a mut CpuParticleSystem3D),
     Gpu(&'a mut GpuParticleSystem3D),
+}
+#[cfg(feature = "native-scripts")]
+impl<'a> ParticleSystem3D<'a> {
+    pub fn of(
+        ctx: &'a mut acacia_script_host::ctx::ScriptCtx<'_>,
+        entity: acacia_ecs::Entity,
+    ) -> Option<Self> {}
 }
 impl ParticleSystem3D<'_> {
     pub fn auto_play(&self) -> bool {}
