@@ -44,8 +44,9 @@ public class AssetCatalogTypeIdentityTests
                     && typeof(Asset).IsAssignableFrom(wrapper),
                 $"{wrapper.FullName} must be a concrete Asset."
             );
+            // The engine names the type of a data asset, such as RenderTextureAsset, as its class is named.
             Assert.True(
-                key == "Material" || CatalogId.IsMatch(key),
+                key == "Material" || key == wrapper.Name || CatalogId.IsMatch(key),
                 $"{wrapper.FullName} has an invalid catalog key '{key}'."
             );
             string? registered = (string?)CatalogTypeNameAccessor.MakeGenericMethod(wrapper).Invoke(null, null);

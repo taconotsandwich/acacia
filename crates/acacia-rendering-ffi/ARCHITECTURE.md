@@ -35,7 +35,7 @@ Package: `acacia-rendering`. Zone: runtime.
   writes, component probe 65) over `acacia-render`'s `TextRenderer`,
   `acacia_camera_render_overrides_*` (deferred overlay writes, component
   probe 86) over `CameraRenderOverrides`, and registers `"acacia.text.font"`
-  as a requested asset.
+  and `"RenderTextureAsset"` as requested assets.
 - Answers loaded-asset queries for `Texture` handles.
 - Shares code with sibling `-ffi` crates: `RemovedGpuResources` and the
   generic particle system exports the 2D and 3D particle `-ffi` crates
