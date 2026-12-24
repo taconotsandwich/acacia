@@ -1,55 +1,27 @@
 //! The sprite side of the scene: clips that need no sprite assets, and the
 //! `Animator2D` the tasks drive.
 
-use acacia_animation2d::{AnimationPlugin2D, Animator2D, PlaybackDirection, SpriteAnimationClip};
+use acacia_animation2d::{AnimationPlugin2D, Animator2D, SpriteAnimationClip};
 use acacia_app::App;
 use acacia_core::playback::{PlaybackHandle, PlaybackResult};
 use acacia_core::{AssetId, Entity};
-use acacia_loader::error::AssetError;
-use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::AssetServer;
 
 use super::fixture::Scene;
-
-const CLIP_EXTENSION: &str = "fixtureclip";
-/// A sprite clip with no sprite assets to wait for: eight bytes, the frame
-/// count and the seconds each frame shows. It plays once, forward.
-struct FixtureClipLoader;
-
-impl AssetLoader for FixtureClipLoader {
-    type Asset = SpriteAnimationClip;
-
-    fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<SpriteAnimationClip, AssetError> {
-        let field = |range: std::ops::Range<usize>| -> [u8; 4] { bytes[range].try_into().expect("four bytes") };
-        let frames = u32::from_le_bytes(field(0..4));
-        let seconds = f32::from_le_bytes(field(4..8));
-        Ok(acacia_animation2d::engine::clip_new(
-            (0..frames).map(|_| Handle::new(AssetId::new())).collect(),
-            (0..=frames).map(|index| index as f32 * seconds).collect(),
-            1,
-            PlaybackDirection::Forward,
-        ))
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &[CLIP_EXTENSION]
-    }
-}
+use super::sprite_clip;
 
 /// Adds the sprite runtime and the loader of the clips the tests make.
 pub(super) fn install(app: &mut App) {
     app.add_plugin(AnimationPlugin2D);
-    app.world
-        .resource_mut::<AssetServer>()
-        .register_loader(FixtureClipLoader);
+    sprite_clip::register_loader(app.world.resource_mut::<AssetServer>());
 }
 
 impl Scene {
     /// A sprite clip that shows `frames` frames once, `seconds` each.
     pub(super) fn sprite_clip(&mut self, frames: u32, seconds: f32) -> AssetId {
-        let mut bytes = frames.to_le_bytes().to_vec();
-        bytes.extend_from_slice(&seconds.to_le_bytes());
-        self.load::<SpriteAnimationClip>(CLIP_EXTENSION, &bytes)
+        let id = AssetId::new();
+        sprite_clip::load(self.server(), id, frames, seconds);
+        id
     }
 
     /// Gives `entity` a sprite animator playing `clip` directly.

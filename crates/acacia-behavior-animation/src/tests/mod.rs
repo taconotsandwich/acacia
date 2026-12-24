@@ -2,6 +2,7 @@
 //! bound against the types `BehaviorAnimationPlugin` registers, run on a
 //! scene whose animators run the animation runtime's systems.
 
+mod assets;
 mod binding;
 #[cfg(all(feature = "graph-authoring", feature = "animation2d", feature = "animation3d"))]
 mod catalog;
@@ -16,6 +17,8 @@ mod pose;
 mod pose_scene;
 #[cfg(feature = "animation2d")]
 mod sprite;
+#[cfg(feature = "animation2d")]
+mod sprite_clip;
 #[cfg(feature = "animation2d")]
 mod sprite_scene;
 

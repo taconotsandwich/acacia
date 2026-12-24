@@ -108,6 +108,10 @@ Package: `acacia-behavior`. Zone: runtime.
   and applied as a script host does. `binding` covers ids, the packages
   that own them and refused configurations, `playback`, `sprite`, `pose`
   and `parameter` each task's behaviour, and `catalog` the palette listing.
+- `behavior_authored` in `acacia-editor-integration` mounts `assets` and
+  `sprite_clip` and runs the sprite play under a C# `AgentBrain`
+  (`coreclr.editor-behavior-authored`): its playback is released when the
+  brain stops, its script is detached, or its owner or target is destroyed.
 - Steps: `breadth.acacia-behavior-animation`;
   `animation.scheduling.feedback.managed-observes`,
   `animation.identity.stale-completion.managed-key`,

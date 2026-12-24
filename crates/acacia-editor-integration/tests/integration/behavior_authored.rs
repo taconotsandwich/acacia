@@ -84,8 +84,15 @@ fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
     install_fixture_world(world, dispatcher);
 }
 
+#[path = "../../../acacia-behavior-animation/src/tests/assets.rs"]
+mod assets;
 #[path = "../../../acacia-behavior-ffi/tests/script_lifecycle/fixture.rs"]
 pub mod fixture;
+#[path = "../../../acacia-behavior-animation/src/tests/sprite_clip.rs"]
+mod sprite_clip;
+use acacia_animation2d::engine::{animator_current_frame, animator_new};
+use acacia_animation2d::{AnimationPlugin2D, Animator2D};
+use acacia_app::App;
 use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
     BehaviorTaskCatalog, BehaviorTaskManifestStatus, behavior_graph_domain,
@@ -93,13 +100,18 @@ use acacia_behavior::authoring::{
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType};
 use acacia_behavior::script::BehaviorTaskField;
 use acacia_behavior::{BehaviorRuntimeSet, LayerStatus};
+use acacia_core::playback::{PlaybackHandle, PlaybackResult};
 use acacia_core::{AssetId, Entity};
+use acacia_ecs::Schedule;
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext,
     GraphCompiler, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphNode, GraphSchema,
     GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, PropertyDescriptor, descriptor,
 };
-use acacia_scripting_core::FfiEntity;
+use acacia_loader::AssetServer;
+use acacia_script_cs::StatusCode;
+use acacia_script_cs::ffi::script::acacia_script_detach;
+use acacia_script_cs::types::{FfiEntity, FfiScriptTypeId};
 use fixture::{Brain, execution_of, resolve, shapes};
 use uuid::Uuid;
 
@@ -275,6 +287,19 @@ impl Author {
         (state, tree)
     }
 
+    /// Names `asset` in the asset field `field` of `node`, a task node of `task`.
+    fn set_asset(&mut self, node: NodeId, task: &str, field: &str, asset: AssetId) {
+        let field = task_field(field);
+        let Some(GraphValue::Asset(blank)) = &self.property(&task_kind(task), &field).blank else {
+            panic!("{task}'s {field} holds an asset");
+        };
+        let named = GraphAssetValue {
+            asset,
+            expected: blank.expected.clone(),
+        };
+        self.set(node, &field, GraphValue::Asset(named));
+    }
+
     fn method_task(&mut self, parent: NodeId, leaf: &str) -> NodeId {
         let task = self.add(Keys::NODE_TASK, Some(parent));
         self.set(task, Keys::PROPERTY_LEAF, text(leaf));
@@ -364,15 +389,7 @@ fn typed_hold_graph(assembly_dll: &Path, dependency: AssetId) -> Vec<u8> {
     let tree = author.named(Keys::NODE_BT, root, "Root");
     let hold = author.add(&task_kind(HOLD), Some(tree));
     author.set(hold, &task_field("Label"), text("typed"));
-    let graph = task_field("Graph");
-    let Some(GraphValue::Asset(blank)) = &author.property(&task_kind(HOLD), &graph).blank else {
-        panic!("the hold's Graph field holds an asset");
-    };
-    let named = GraphAssetValue {
-        asset: dependency,
-        expected: blank.expected.clone(),
-    };
-    author.set(hold, &graph, GraphValue::Asset(named));
+    author.set_asset(hold, HOLD, "Graph", dependency);
     author.compiled()
 }
 
@@ -663,4 +680,163 @@ fn agent_brain_refuses_an_engine_task_its_world_does_not_register() {
         assert!(brain.update().is_empty(), "a graph that does not bind must not run");
     }
     assert_eq!(brain.native_instances(), 0);
+}
+
+const CLIP_FRAMES: u32 = 16;
+const FRAME_SECONDS: f32 = 0.25;
+
+/// A state machine that plays `clip` on target 7, the one the script exports bind, and once that
+/// fails plays it on the brain's own entity, under the same playback key.
+fn sprite_graph(assembly_dll: &Path, clip: AssetId) -> Vec<u8> {
+    let mut author = Author::new(assembly_dll);
+    let root = author.add(Keys::NODE_ROOT, None);
+    let machine = author.named(Keys::NODE_FSM, root, "Main");
+    let (acting, acting_tree) = author.initial_state(machine, "Acting", "ActingTree", None);
+    let (recovering, recovering_tree) = author.state(machine, "Recovering", "RecoveringTree", None);
+    for (tree, target) in [(acting_tree, 7), (recovering_tree, 0)] {
+        let play = author.add(&task_kind(PLAY_SPRITE_CLIP), Some(tree));
+        author.set_asset(play, PLAY_SPRITE_CLIP, "Clip", clip);
+        author.set(play, &task_field("Target"), GraphValue::U64(target));
+        author.set(play, &task_field("Playback"), GraphValue::U64(1));
+    }
+    let failure = GraphValue::Enum(key(Keys::STATUS_FAILURE).key);
+    author.transition(acting, recovering, Keys::PROPERTY_ON_STATUS, failure);
+    author.compiled()
+}
+
+/// A brain of the [`sprite_graph`] in a world with the sprite runtime. The brain's entity and the
+/// actor each have a sprite animator.
+struct SpriteStage {
+    brain: Brain,
+    schedule: Schedule,
+    actor: Entity,
+}
+
+impl SpriteStage {
+    /// A stage whose native task holds the playback it runs on the actor.
+    fn playing(runtime: &CoreClrRuntime, assembly_dll: &Path) -> (Self, PlaybackHandle) {
+        // SAFETY: the export is an `[UnmanagedCallersOnly]` method with exactly this signature, and
+        // the shared runtime stays loaded.
+        let bind: extern "C" fn(u64, u64) -> i32 = unsafe { resolve(runtime, assembly_dll, "BindBehaviorTarget") };
+        let clip = AssetId::new();
+        let mut brain = native_brain(runtime, assembly_dll, &sprite_graph(assembly_dll, clip));
+        brain.clock.delta_time = FRAME_SECONDS;
+
+        let mut app = App {
+            world: std::mem::take(&mut brain.world),
+            schedule: Schedule::new(),
+        };
+        app.add_plugin(AnimationPlugin2D);
+        let server = app.world.resource_mut::<AssetServer>();
+        sprite_clip::register_loader(server);
+        let clip = sprite_clip::load(server, clip, CLIP_FRAMES, FRAME_SECONDS);
+        let actor = app.world.spawn();
+        for entity in [brain.entity, actor] {
+            app.world.add_component(entity, animator_new(clip.clone()));
+        }
+        brain.world = app.world;
+        let mut stage = Self {
+            brain,
+            schedule: app.schedule,
+            actor,
+        };
+        let bits = FfiEntity::from(actor).0;
+        assert_eq!(stage.brain.within_world(|brain| bind(brain.gc_handle, bits)), 0);
+
+        // The first frame enters the root state, the next starts its task.
+        stage.frame();
+        stage.frame();
+        let held = stage.animator(actor, Animator2D::current_playback);
+        assert_eq!(stage.result(actor, held), PlaybackResult::Active);
+        let shown = stage.animator(actor, animator_current_frame);
+        stage.frame();
+        assert_ne!(stage.animator(actor, animator_current_frame), shown);
+        (stage, held)
+    }
+
+    /// Updates the scripts, then the animators, and returns what the brain recorded.
+    fn frame(&mut self) -> Vec<String> {
+        let events = self.brain.update();
+        self.schedule.run_once(&mut self.brain.world);
+        events
+    }
+
+    fn animator<R>(&self, entity: Entity, read: impl FnOnce(&Animator2D) -> R) -> R {
+        let animator = self.brain.world.get_component::<Animator2D>(entity);
+        read(&animator.expect("the entity has an animator"))
+    }
+
+    fn result(&self, entity: Entity, playback: PlaybackHandle) -> PlaybackResult {
+        self.animator(entity, |animator| animator.query_playback(playback).result)
+    }
+
+    /// The actor's animator no longer knows `held`, and stays on the frame it shows.
+    fn assert_released(&mut self, held: PlaybackHandle) {
+        assert_eq!(self.result(self.actor, held), PlaybackResult::Unknown);
+        let shown = self.animator(self.actor, animator_current_frame);
+        self.frame();
+        assert_eq!(self.animator(self.actor, animator_current_frame), shown);
+    }
+}
+
+#[test]
+fn stopping_a_brain_releases_the_playback_its_native_task_holds() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let (mut stage, held) = SpriteStage::playing(shared_host().runtime(), &assembly_dll);
+
+    // The exit callback throws, which surfaces once the stop has finished.
+    let stopped = stage.brain.within_world(|brain| (brain.stop_throwing)(brain.gc_handle));
+    assert_eq!(stopped, 1);
+
+    assert_eq!(
+        shapes(&stage.brain.events()),
+        ["task:acacia.animation2d.play-sprite-clip:Cancelled:Running"]
+    );
+    stage.assert_released(held);
+}
+
+#[test]
+fn detaching_a_brain_releases_the_playback_its_native_task_holds() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let (mut stage, held) = SpriteStage::playing(shared_host().runtime(), &assembly_dll);
+
+    let detached = stage.brain.within_world(|brain| {
+        acacia_script_detach(FfiEntity::from(brain.entity), FfiScriptTypeId(brain.type_id.value()))
+    });
+    assert_eq!(detached, StatusCode::Ok);
+
+    stage.assert_released(held);
+}
+
+#[test]
+fn destroying_the_owner_of_a_brain_releases_the_playback_its_native_task_holds() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let (mut stage, held) = SpriteStage::playing(shared_host().runtime(), &assembly_dll);
+
+    assert!(stage.brain.world.despawn(stage.brain.entity));
+
+    stage.assert_released(held);
+}
+
+#[test]
+fn a_native_task_whose_target_is_destroyed_fails_and_holds_nothing() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let (mut stage, _) = SpriteStage::playing(shared_host().runtime(), &assembly_dll);
+
+    assert!(stage.brain.world.despawn(stage.actor));
+    assert_eq!(
+        shapes(&stage.frame()),
+        ["task:acacia.animation2d.play-sprite-clip:Completed:Failure"]
+    );
+
+    // The next state plays under the same key, which a task that still held it would refuse.
+    let recovering = stage.frame();
+    assert!(recovering.is_empty(), "{recovering:?}");
+    let owner = stage.brain.entity;
+    let playing = stage.animator(owner, Animator2D::current_playback);
+    assert_eq!(stage.result(owner, playing), PlaybackResult::Active);
 }

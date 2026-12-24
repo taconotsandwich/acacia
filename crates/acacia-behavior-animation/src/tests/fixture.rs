@@ -17,15 +17,15 @@ use acacia_behavior::{
     BtNodeKind, ExitCause, LayerStatus, ParallelPolicy, VmError, VmYield,
 };
 use acacia_core::playback::PlaybackResult;
-use acacia_core::{Asset, AssetId, AssetState, Entity};
+use acacia_core::{Asset, AssetId, Entity};
 use acacia_ecs::{Component, WorldAccess};
-use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
-use acacia_loader::{AssetServer, TomlCatalog};
+use acacia_loader::AssetServer;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::subscriber::DefaultGuard;
 use tracing::{Event, Level, Metadata, Subscriber};
 
+use super::assets;
 use crate::BehaviorAnimationPlugin;
 use crate::playback::{TaskPlayback, keyed};
 
@@ -201,27 +201,11 @@ impl Scene {
         self.app.world.resource_mut::<AssetServer>()
     }
 
-    /// Catalogs `id` under `type_name`, so references to it resolve.
-    fn catalog(&mut self, id: AssetId, type_name: &str, extension: &str) {
-        let catalog = format!(
-            "schema = {TOML_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
-             [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{type_name}\"\n\
-             content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
-             keys = [\"project://assets/{id}.{extension}\"]\n"
-        );
-        self.server()
-            .add_catalog(TomlCatalog::from_toml(&catalog).expect("the catalog reads"));
-    }
-
     /// Loads `bytes` as a new asset of `T`, cataloged so references to it
     /// resolve.
     pub(super) fn load<T: Asset>(&mut self, extension: &str, bytes: &[u8]) -> AssetId {
         let id = AssetId::new();
-        self.catalog(id, T::TYPE_NAME, extension);
-        let server = self.server();
-        let handle = server.load_from_bytes::<T>(id, bytes);
-        server.process_dependencies();
-        assert_eq!(handle.state(), AssetState::Loaded, "the fixture asset loads");
+        assets::load::<T>(self.server(), id, extension, bytes);
         id
     }
 
@@ -229,7 +213,7 @@ impl Scene {
     /// resolve, and loading it fails.
     pub(super) fn unloadable<T: Asset>(&mut self) -> AssetId {
         let id = AssetId::new();
-        self.catalog(id, T::TYPE_NAME, "acaciadata");
+        assets::catalog::<T>(self.server(), id, "acaciadata");
         id
     }
 }
