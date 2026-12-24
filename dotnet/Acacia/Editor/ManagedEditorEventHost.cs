@@ -49,6 +49,9 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         observer?.Invoke(kind);
         foreach (var handler in handlers)
         {
+            using var callback = EditorSessionContext.Running(
+                $"{kind} event handler {EditorSessionContext.Name(handler)}"
+            );
             try
             {
                 switch (handler)
@@ -85,8 +88,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
             catch (Exception error)
             {
                 EditorReports.Error(
-                    $"Acacia editor event handler {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} for "
-                        + $"{kind} failed: {error}"
+                    $"Acacia editor event handler {EditorSessionContext.Name(handler)} for {kind} failed: {error}"
                 );
             }
         }

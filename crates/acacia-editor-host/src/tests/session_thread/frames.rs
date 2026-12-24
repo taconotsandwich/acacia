@@ -15,6 +15,7 @@ use crate::session_thread::frame::{AssetPreviewPicture, Tick};
 use crate::viewport_contract::ViewportViewMode;
 use crate::{editor_services::EditorServiceInputs, test_support::world_view::TestWorldView};
 
+mod editor_code;
 pub(crate) mod files;
 #[cfg(unix)]
 mod play_failure;
@@ -274,6 +275,7 @@ fn tick(frame: SessionFrame) -> Option<Tick> {
         frame,
         refreshed: false,
         windows_updated: false,
+        editor_code: Default::default(),
     })
 }
 

@@ -287,6 +287,85 @@ fn reload_runs_disable_unload_load_restore_enable_in_order() {
     );
 }
 
+/// A menu item that never finishes: it yields to the editor forever and
+/// logs each turn to `marker`.
+fn endless_menu_item_source(marker: &Path) -> String {
+    let marker = serde_json::to_string(marker.to_str().unwrap()).unwrap();
+    format!(
+        r#"
+using Acacia.Editor;
+
+public static class Endless
+{{
+    [MenuItem("Fixture/Endless")]
+    private static async void Run()
+    {{
+        while (true)
+        {{
+            await System.Threading.Tasks.Task.Yield();
+            System.IO.File.AppendAllText({marker}, "turn\n");
+        }}
+    }}
+}}
+"#
+    )
+}
+
+#[test]
+fn a_reload_cuts_off_a_menu_item_that_never_settles_and_names_it_in_the_console() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("turns.txt");
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &endless_menu_item_source(&marker));
+    let producer = CoreClrDeclarationProducer;
+    producer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    execute_command("menu:Fixture/Endless").unwrap();
+    assert!(tick_session().unwrap().ran, "the menu item resumes at a tick");
+
+    let (sender, logs) = acacia_console::LogCollector::channel();
+    let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+    tracing::subscriber::with_default(subscriber, || {
+        producer
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+            .expect("the reload goes on once the grace has passed");
+    });
+    let turns = std::fs::read_to_string(&marker).unwrap();
+    assert!(
+        !tick_session().unwrap().ran,
+        "none of the old code's work is left to run"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap(),
+        turns,
+        "the menu item runs no more"
+    );
+
+    let mut session = acacia_editor::session::EditorSession::new();
+    crate::logs::LogService::new(logs).drain_into(&mut session, 10);
+    let reports: Vec<_> = session
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .filter(|entry| entry.source == "editor extensions")
+        .map(|entry| (entry.level, entry.message))
+        .collect();
+    let [(level, message)] = reports.as_slice() else {
+        panic!("one cut-off report, not {reports:?}");
+    };
+    assert_eq!(*level, acacia_editor::state::ConsoleLevel::Warn);
+    assert!(message.contains("cut off: menu item 'Fixture/Endless'."), "{message}");
+    assert!(
+        message.contains("had 0.1 s to end"),
+        "the host's grace reaches the editor code: {message}"
+    );
+    shutdown_startup_session().unwrap();
+}
+
 /// The library the hook-order fixture references, loaded as an editor
 /// assembly of its own.
 const ORDER_LIBRARY: &str = "acacia_editor_host_order_library";

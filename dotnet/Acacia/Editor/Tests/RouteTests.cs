@@ -188,31 +188,38 @@ public sealed class RouteTests
         );
     }
 
+    // Long enough for a few turns of the session, short enough for a test.
+    private static readonly TimeSpan Grace = TimeSpan.FromMilliseconds(200);
+
     [Fact]
-    public void Retirement_preserves_the_session_until_an_uncooperative_task_settles()
+    public void Retirement_cuts_off_an_uncooperative_task_after_the_grace_period()
     {
         var key = Guid.NewGuid().ToString();
         var gate = new TaskCompletionSource();
         AppDomain.CurrentDomain.SetData(key, gate.Task);
-        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
-            typeof(RouteTests).Assembly.Location,
-        ]);
+        var warnings = new List<string>();
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            [typeof(RouteTests).Assembly.Location],
+            cancelGrace: Grace
+        );
         try
         {
             var result = Call(
                 session,
                 "routeStart",
-                "external",
-                "Tests.Editor.Session.External",
+                "stubborn",
+                "Tests.Editor.Session.Stubborn",
                 JsonSerializer.Serialize(new { key })
             );
             Assert.Equal("pending", result.GetProperty("status").GetString());
-            Assert.Throws<InvalidOperationException>(() => session.Dispose());
-            Assert.NotEmpty(session.Routes.List());
-            gate.SetResult();
-            Wait(session, "external", result);
-            session.Dispose();
+
+            session.Stop(warnings.Add);
             Assert.Empty(session.Routes.List());
+            Assert.NotNull(session.UnloadedContext);
+            Assert.Contains("cut off: route 'Tests.Editor.Session.Stubborn'.", Assert.Single(warnings));
+
+            gate.SetResult();
+            Assert.Same(gate.Task, AppDomain.CurrentDomain.GetData(key));
         }
         finally
         {
@@ -222,44 +229,100 @@ public sealed class RouteTests
     }
 
     [Fact]
-    public void Abandoning_forgets_an_uncooperative_task_and_never_continues_it()
+    public void Abandoning_forgets_an_uncooperative_task_and_retirement_cuts_it_off()
     {
         var key = Guid.NewGuid().ToString();
+        var later = Guid.NewGuid().ToString();
         var gate = new TaskCompletionSource();
+        var never = new TaskCompletionSource();
         AppDomain.CurrentDomain.SetData(key, gate.Task);
-        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
-            typeof(RouteTests).Assembly.Location,
-        ]);
-        try
+        AppDomain.CurrentDomain.SetData(later, never.Task);
+        var warnings = new List<string>();
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            [typeof(RouteTests).Assembly.Location],
+            cancelGrace: Grace
+        );
+        void Abandon(string id, string data)
         {
-            var args = JsonSerializer.Serialize(new { key });
+            var args = JsonSerializer.Serialize(new { key = data });
             Assert.Equal(
                 "pending",
-                Call(session, "routeStart", "job", "Tests.Editor.Session.Stubborn", args)
-                    .GetProperty("status")
-                    .GetString()
+                Call(session, "routeStart", id, "Tests.Editor.Session.Stubborn", args).GetProperty("status").GetString()
             );
-            Assert.Equal("pending", Call(session, "routeCancel", "job").GetProperty("status").GetString());
-            var abandoned = Call(session, "routeAbandon", "job");
+            Assert.Equal("pending", Call(session, "routeCancel", id).GetProperty("status").GetString());
+            var abandoned = Call(session, "routeAbandon", id);
             Assert.Equal("complete", abandoned.GetProperty("status").GetString());
             Assert.Equal(
                 "abandoned",
                 abandoned.GetProperty("outcome").GetProperty("error").GetProperty("code").GetString()
             );
-            Assert.Throws<InvalidOperationException>(() => Call(session, "routePoll", "job"));
+            Assert.Throws<InvalidOperationException>(() => Call(session, "routePoll", id));
+        }
 
+        try
+        {
+            Abandon("job", key);
             gate.SetResult();
-            // Another invocation pumping its own work runs nothing of the abandoned one.
+            // The session runs one queue, so any pump continues the abandoned
+            // task on the session thread, with the code it belongs to loaded.
             Wait(session, "other", Call(session, "routeStart", "other", "Tests.Editor.Session.Async", "{\"value\":1}"));
-            Assert.Same(gate.Task, AppDomain.CurrentDomain.GetData(key));
+            Assert.Equal("continued", AppDomain.CurrentDomain.GetData(key));
 
-            session.Dispose();
-            Assert.Empty(session.Routes.List());
+            // A forgotten task that never ends cannot keep the code loaded.
+            Abandon("late", later);
+            session.Stop(warnings.Add);
+            Assert.NotNull(session.UnloadedContext);
+            Assert.Contains("cut off: route 'Tests.Editor.Session.Stubborn'.", Assert.Single(warnings));
+            never.SetResult();
+            Assert.Same(never.Task, AppDomain.CurrentDomain.GetData(later));
         }
         finally
         {
             gate.TrySetResult();
+            never.TrySetResult();
             AppDomain.CurrentDomain.SetData(key, null);
+            AppDomain.CurrentDomain.SetData(later, null);
+        }
+    }
+
+    [Fact]
+    public void Retirement_cancels_the_pending_work_and_cuts_off_what_does_not_settle()
+    {
+        var gate = new TaskCompletionSource();
+        var steps = new List<string>();
+        var warnings = new List<string>();
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            [typeof(RouteTests).Assembly.Location],
+            cancelGrace: Grace
+        );
+        try
+        {
+            var cancel = Call(session, "routeStart", "cancel", "Tests.Editor.Session.Cancel");
+            Assert.Equal("pending", cancel.GetProperty("status").GetString());
+            session.Invoke(ResumeThenWait);
+            Assert.Empty(steps);
+
+            session.Stop(warnings.Add);
+            // The route ends when its token is cancelled, and the callback
+            // runs up to the await that never resumes.
+            Assert.Equal(new[] { "resumed" }, steps);
+            Assert.NotNull(session.UnloadedContext);
+            Assert.Contains("cut off: an editor callback.", Assert.Single(warnings));
+
+            gate.SetResult();
+            Assert.Equal(new[] { "resumed" }, steps);
+        }
+        finally
+        {
+            gate.TrySetResult();
+        }
+
+        async void ResumeThenWait()
+        {
+            await Task.Yield();
+            steps.Add("resumed");
+            await gate.Task;
+            steps.Add("finished");
         }
     }
 

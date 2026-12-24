@@ -60,7 +60,9 @@ pub use project::{
 };
 pub use rust_producer::RustDeclarationProducer;
 
-use bootstrap::{BOOTSTRAP_TYPE, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn};
+use bootstrap::{
+    BOOTSTRAP_TYPE, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn, StartupTickFn,
+};
 use paths::resolve_dotnet_dir;
 
 static MANAGED_EDITOR_DOTNET: std::sync::OnceLock<acacia_scripting_build::DotnetSdk> = std::sync::OnceLock::new();
@@ -415,6 +417,50 @@ fn retired(code: i32, read_error: impl FnOnce() -> String) -> Result<(), Managed
             code,
             detail: read_error(),
         }),
+    }
+}
+
+/// What one tick of the C# editor code did and left behind.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct EditorCodeTick {
+    /// Some of the code's work ran.
+    pub(crate) ran: bool,
+    /// The code has an `EditorApplication.Update` handler, which has work at
+    /// every tick.
+    pub(crate) updates_subscribed: bool,
+    /// More of the code's posted work was ready than one tick runs, so the
+    /// rest is due at once.
+    pub(crate) work_due: bool,
+}
+
+/// The bit of a [`StartupTickFn`] answer set while an update handler is added.
+const TICK_UPDATES_SUBSCRIBED: i32 = 1;
+/// The bit of a [`StartupTickFn`] answer set when posted work is still due.
+const TICK_WORK_DUE: i32 = 2;
+/// How far a [`StartupTickFn`] answer shifts how many items ran.
+const TICK_RAN_SHIFT: u32 = 2;
+
+impl EditorCodeTick {
+    fn decode(code: i32) -> Self {
+        Self {
+            ran: code >> TICK_RAN_SHIFT > 0,
+            updates_subscribed: code & TICK_UPDATES_SUBSCRIBED != 0,
+            work_due: code & TICK_WORK_DUE != 0,
+        }
+    }
+}
+
+/// Run the C# editor code's work that is due on the session thread: its
+/// delayed calls, its update handlers and the awaits that resumed since the
+/// last tick.
+pub(crate) fn tick_session() -> Result<EditorCodeTick, ManagedEditorInvokeError> {
+    let binding = EditorBinding::bind()?;
+    // SAFETY: `EditorPluginBootstrap.TickStartupSession` takes no arguments
+    // and returns a tick's answer, or a negative code.
+    let tick: StartupTickFn = unsafe { binding.fn_ptr("TickStartupSession") }?;
+    match tick() {
+        code if code < 0 => Err(binding.failed(code)),
+        code => Ok(EditorCodeTick::decode(code)),
     }
 }
 

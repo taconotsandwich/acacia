@@ -169,9 +169,9 @@ internal static partial class EditorPluginBootstrap
 
                 FreeResultHandle();
                 var previous = _startupSession;
-                // Stop can refuse while routes are cancelling; the
-                // running session stays until it succeeds.
-                _stoppedWindows = previous?.Stop();
+                // Stop waits out the grace period for work still ending,
+                // then cuts off and reports what is left.
+                _stoppedWindows = previous?.Stop(EditorReports.Warn);
                 _startupSession = null;
                 _stoppedSession = previous;
             }
@@ -332,6 +332,45 @@ internal static partial class EditorPluginBootstrap
         return code;
     }
 
+    // What a tick left behind rides in the low bits of its answer, under how
+    // many items ran.
+    private const int TickUpdatesSubscribed = 1;
+    private const int TickWorkDue = 2;
+    private const int TickRanShift = 2;
+
+    /// <summary>
+    /// Run the loaded session's due work, once per session tick on the thread
+    /// that owns the session: the calls its editor code delayed, its update
+    /// handlers and what it awaited and has resumed. Returns how many items
+    /// ran, shifted left by two, with bit 0 set while an update handler is
+    /// added and bit 1 set when more posted work was ready than one tick
+    /// runs; 0 when no session is loaded, and a negative code on failure.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(TickStartupSession))]
+    public static int TickStartupSession()
+    {
+        try
+        {
+            _startupError = null;
+            lock (StartupGate)
+            {
+                return _startupSession is { } session ? EncodeTick(session.Tick()) : 0;
+            }
+        }
+        catch (Exception error)
+        {
+            var message = error.ToString();
+            _startupError = Encoding.UTF8.GetBytes(message);
+            Console.Error.WriteLine("Acacia editor plugin tick failed: " + message);
+            return -2;
+        }
+    }
+
+    private static int EncodeTick(EditorSessionContext.SessionTick tick) =>
+        (Math.Min(tick.Ran, int.MaxValue >> TickRanShift) << TickRanShift)
+        | (tick.UpdatesSubscribed ? TickUpdatesSubscribed : 0)
+        | (tick.WorkDue ? TickWorkDue : 0);
+
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static int ShutdownStartupSession()
     {
@@ -368,31 +407,47 @@ internal static partial class EditorPluginBootstrap
         return session.Declarations;
     }
 
+    /// <summary>
+    /// A started session without the native host. Its work gets
+    /// <paramref name="cancelGrace"/>, none when omitted, to end once its code
+    /// begins to unload.
+    /// </summary>
     internal static EditorPluginStartupSession CreateStartupSessionForTesting(
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null,
         EditorWindowStateLocation? state = null,
-        IReadOnlyList<string>? enginePackages = null
+        IReadOnlyList<string>? enginePackages = null,
+        TimeSpan cancelGrace = default
     )
     {
         var session = EditorPluginStartupSession.Create(
-            new EditorPluginPaths(pluginPaths, projectPath, enginePackages ?? Array.Empty<string>(), state)
+            new EditorPluginPaths(
+                pluginPaths,
+                projectPath,
+                enginePackages ?? Array.Empty<string>(),
+                (int)cancelGrace.TotalMilliseconds,
+                state
+            )
         );
         session.Start(null);
         return session;
     }
 
-    /// <summary>Reload <paramref name="current"/> as a commit does, without the native host.</summary>
+    /// <summary>
+    /// Reload <paramref name="current"/> as a commit does, without the native
+    /// host, reporting the work its stop cuts off to <paramref name="warn"/>.
+    /// </summary>
     internal static EditorPluginStartupSession ReloadForTesting(
         EditorPluginStartupSession current,
         IReadOnlyList<string> pluginPaths,
-        string? projectPath = null
+        string? projectPath = null,
+        Action<string>? warn = null
     )
     {
         var next = EditorPluginStartupSession.Create(
-            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>())
+            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>(), 0)
         );
-        var windows = current.Stop();
+        var windows = current.Stop(warn ?? EditorReports.Warn);
         next.Start(next.SharesProjectWith(current) ? windows : null);
         return next;
     }
@@ -405,7 +460,7 @@ internal static partial class EditorPluginBootstrap
         out Task unloadWatch
     )
     {
-        var next = ReloadForTesting(current, pluginPaths);
+        var next = ReloadForTesting(current, pluginPaths, warn: warn);
         unloadWatch = WatchUnload(current, warn);
         return next;
     }

@@ -142,7 +142,11 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        InvokeAction(registration.Handler, context, $"command '{context.CommandId}'");
+        // A command a menu item runs is named by its menu path.
+        var menuItem = _menuItemsByPath.Values.FirstOrDefault(item => item.CommandId == context.CommandId);
+        var label = $"command '{context.CommandId}'";
+        using (EditorSessionContext.Running(menuItem is null ? label : $"menu item '{menuItem.Path}'"))
+            InvokeAction(registration.Handler, context, label);
         return EditorHostResponse.Success();
     }
 
@@ -274,7 +278,9 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        InvokeAction(registration.Handler, context, $"asset action '{context.ActionId}'");
+        var label = $"asset action '{context.ActionId}'";
+        using (EditorSessionContext.Running(label))
+            InvokeAction(registration.Handler, context, label);
         return EditorHostResponse.Success();
     }
 
