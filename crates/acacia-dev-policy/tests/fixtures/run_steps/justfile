@@ -489,6 +489,71 @@ compile-tests:
     echo "     Running unittests src/lib.rs (target/debug/deps/tests-0123456789abcdef)"
     sleep 60
 
+# Stands for a cold dotnet test whose restore, and then its build with
+# warnings that fill the log's tail, each outlast its timeout before its tests
+# run
+[private]
+[group("compile")]
+[metadata("id=compile.msbuild", "timeout=10", "host=any", "kind=dotnet")]
+compile-msbuild:
+    #!/bin/sh
+    echo "  Determining projects to restore..."
+    sleep 12
+    n=0
+    while [ "$n" -lt 50 ]; do
+        echo "/src/Engine/F$n.cs(1,1): warning CS0414: The field 'F$n' is assigned but never used [/src/E.csproj]"
+        n=$((n + 1))
+    done
+    sleep 12
+    echo "  Tests -> /src/bin/Tests.dll"
+    echo "Test run for /src/bin/Tests.dll (.NETCoreApp,Version=v10.0)"
+    echo "  Passed Tests.Prints [1 ms]"
+    echo "Total tests: 1"
+    echo "     Passed: 1"
+
+# Builds a dotnet test quickly, then its tests run longer than its timeout
+[private]
+[group("compile")]
+[metadata("id=compile.vstest", "timeout=10", "host=any", "kind=dotnet")]
+compile-vstest:
+    #!/bin/sh
+    echo "  Determining projects to restore..."
+    echo "  Tests -> /src/bin/Tests.dll"
+    echo "Test run for /src/bin/Tests.dll (.NETCoreApp,Version=v10.0)"
+    sleep 60
+
+# Runs dotnet build, whose summary repeats a warning, then works longer than
+# its timeout
+[private]
+[group("compile")]
+[metadata("id=compile.summary", "timeout=10", "host=any")]
+compile-summary:
+    #!/bin/sh
+    echo "  Determining projects to restore..."
+    echo "  Engine -> /src/bin/Engine.dll"
+    echo ""
+    echo "Build succeeded."
+    echo ""
+    echo "/src/Engine/F.cs(1,1): warning CS0414: The field 'F' is assigned but never used [/src/E.csproj]"
+    echo "    1 Warning(s)"
+    echo "    0 Error(s)"
+    echo ""
+    echo "Time Elapsed 00:00:01.23"
+    sleep 60
+
+# Builds quickly, then its tests print a line that starts with one of cargo's
+# verbs and run longer than its timeout
+[private]
+[group("compile")]
+[metadata("id=compile.verb", "timeout=10", "host=any")]
+compile-verb:
+    #!/bin/sh
+    echo "   Compiling verb v0.1.0"
+    echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 0.01s"
+    echo "     Running unittests src/lib.rs (target/debug/deps/verb-0123456789abcdef)"
+    echo "Checking harness verb::proof..."
+    sleep 60
+
 # Fails on the fake GPU adapter
 [private]
 [group("adapter")]

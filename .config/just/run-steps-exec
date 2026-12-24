@@ -128,14 +128,25 @@ cargo_blocked() {
         END { exit line !~ /^ *Blocking waiting for file lock / }'
 }
 
-# Whether cargo is building: the last of its status lines in the log's tail
-# starts a build rather than ending one. Compiler warnings between status lines
-# leave the build going; test output after `Running` is no build.
-cargo_building() {
+# Whether cargo or MSBuild is building: the last of their status lines in the
+# log's tail starts or goes on with a build rather than ending one. Cargo
+# right-aligns its verb to 12 columns, so a test's line that starts with such
+# a word is no status line, and the warnings between its status lines leave
+# the build going. MSBuild, under dotnet build and dotnet test, starts a line
+# with its restore, with `<project> -> <output path>` for each project it has
+# built and with each diagnostic, so warnings that fill the tail leave its
+# build going too; VSTest's `Test run for` and the `Time Elapsed` line that
+# ends dotnet build's summary end it. Test output after `Running` or `Test run
+# for`, whose lines VSTest indents, is no build.
+building() {
     tail -c 4096 "$log" | tr '\r' '\n' | awk '
         { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
-        /^ *(Compiling|Checking|Documenting|Building|Downloading|Downloaded|Updating|Locking|Adding) / { building = 1 }
-        /^ *(Finished|Running|Doc-tests|Executable) / || /^error/ { building = 0 }
+        match($0, /^ +(Compiling|Checking|Documenting|Building|Downloading|Downloaded|Updating|Locking|Adding) /) &&
+            RLENGTH == 13 { building = 1 }
+        match($0, /^ +(Finished|Running|Doc-tests|Executable) /) && RLENGTH == 13 || /^error/ { building = 0 }
+        /^  Determining projects to restore/ || /^  [^ ]+ -> (\/|[A-Za-z]:\\)/ ||
+            /^[^ ].*: (warning|error) [A-Za-z]+[0-9]+: / { building = 1 }
+        /^Test run for / || /^Time Elapsed / { building = 0 }
         END { exit !building }'
 }
 
@@ -144,7 +155,7 @@ lock_waits() {
     awk '{ s += $1 } END { print s + 0 }' "$waits"
 }
 
-# How many seconds the step has spent with cargo building.
+# How many seconds the step has spent with cargo or MSBuild building.
 build_seconds() {
     awk '{ s += $1 } END { print s + 0 }' "$builds"
 }
@@ -152,12 +163,12 @@ build_seconds() {
 # Once the job has used the given seconds, marks it as timed out and stops its
 # group. The seconds since the last look are not used when cargo waits for a
 # file lock: under --jobs another step's build holds it, and the step is not
-# doing its own work. Nor are they used while cargo builds: the timeout bounds
-# the step's checks and tests, and compile time depends on how warm the build
-# folder is and how loaded the host is. Once it has fired the watchdog ignores
-# TERM, so unwatch waits until the group is stopped. A negative duration
-# monitors lock waits and builds without a deadline; zero stops the group
-# immediately after an interrupt.
+# doing its own work. Nor are they used while cargo or MSBuild builds: the
+# timeout bounds the step's checks and tests, and compile time depends on how
+# warm the build folder is and how loaded the host is. Once it has fired the
+# watchdog ignores TERM, so unwatch waits until the group is stopped. A
+# negative duration monitors lock waits and builds without a deadline; zero
+# stops the group immediately after an interrupt.
 # Until its subshell has dropped the worker's traps, a TERM the watchdog gets
 # runs the worker's handler and is lost, so it also stops at the file unwatch
 # leaves before each look at its deadline.
@@ -176,7 +187,7 @@ watch() {
                 : >"$blocked"
                 echo $((now - last)) >>"$waits"
                 end=$((end + now - last))
-            elif cargo_building; then
+            elif building; then
                 rm -f "$blocked"
                 echo $((now - last)) >>"$builds"
                 end=$((end + now - last))
@@ -430,7 +441,7 @@ start() {
         [ "$waited" = 0 ] || [ "$deadline" = 0 ] || printf 'run-steps: %ss waiting for a cargo file lock did not count toward the %ss timeout\n' \
             "$waited" "${timeouts[$1]}" >>"$log"
         built=$(build_seconds)
-        [ "$built" = 0 ] || [ "$deadline" = 0 ] || printf 'run-steps: %ss of cargo building did not count toward the %ss timeout\n' \
+        [ "$built" = 0 ] || [ "$deadline" = 0 ] || printf 'run-steps: %ss of building did not count toward the %ss timeout\n' \
             "$built" "${timeouts[$1]}" >>"$log"
         # Under --profile: the step's wall seconds and the exact CPU seconds
         # of the processes it waited for. `times` runs in this shell, since a
