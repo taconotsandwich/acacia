@@ -1,3 +1,4 @@
+mod clock;
 mod dispatch_scope;
 mod event;
 mod event_frame;

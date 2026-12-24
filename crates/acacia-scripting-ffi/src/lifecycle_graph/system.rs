@@ -5,7 +5,6 @@ use acacia_ecs::query::access::Access;
 use acacia_ecs::system::function_system::System;
 use acacia_ecs::world::World;
 use acacia_ecs::world_access::WorldAccess;
-use acacia_script_time::time::with_script_time_snapshot;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_lifecycle::ManagedLifecycleDescriptor;
 use acacia_scripting_core::managed_phase_dispatch::ManagedPhasePacket;
@@ -70,10 +69,9 @@ impl System for ManagedDeclaredSystem {
         if entries.is_empty() {
             return;
         }
-        let time = frame.time();
         let dispatch = catch_unwind(AssertUnwindSafe(|| {
             world_ptr::with_world_access_blocked(|| {
-                with_script_time_snapshot(time, || {
+                frame.clock().run(|| {
                     self.packet.dispatch(
                         callback,
                         frame.storage_epoch(),
@@ -86,8 +84,8 @@ impl System for ManagedDeclaredSystem {
             .expect("declared lifecycle phase could not block direct world access")
         }));
         match dispatch {
-            Ok((Ok(()), left)) => frame.record_clock_sets(time, left),
-            Ok((Err(error), _)) => {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
                 frame.cancel();
                 panic!("{error}");
             }

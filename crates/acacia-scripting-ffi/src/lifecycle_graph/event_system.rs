@@ -62,8 +62,14 @@ impl System for ManagedDeclaredEventSystem {
         };
         let result = catch_unwind(AssertUnwindSafe(|| {
             world_ptr::with_world_access_blocked(|| {
-                self.packet
-                    .dispatch(frame.callback(), frame.storage_epoch(), self.node.control, entries)
+                let mut dispatch = || {
+                    self.packet
+                        .dispatch(frame.callback(), frame.storage_epoch(), self.node.control, entries)
+                };
+                match frame.clock() {
+                    Some(clock) => clock.run(dispatch),
+                    None => dispatch(),
+                }
             })
             .expect("declared lifecycle event could not block direct world access")
         }));
