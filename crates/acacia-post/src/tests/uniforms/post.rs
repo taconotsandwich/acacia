@@ -50,6 +50,20 @@ fn the_composite_raises_colours_to_the_inverse_of_the_brightness() {
     }
 }
 
+#[test]
+fn a_brightness_at_either_end_keeps_the_exponent_finite_and_normal() {
+    for brightness in [1e-40, f32::from_bits(1), f32::MIN_POSITIVE / 4.0] {
+        let exponent = CompositeParamsGpu::for_brightness(brightness).exponent;
+        assert_eq!(exponent, f32::MAX, "{brightness:e} would give infinity");
+    }
+    for brightness in [3.4e38, f32::MAX] {
+        let exponent = CompositeParamsGpu::for_brightness(brightness).exponent;
+        assert_eq!(exponent, f32::MIN_POSITIVE, "{brightness:e} would give a subnormal");
+    }
+    assert!(CompositeParamsGpu::for_brightness(1e-30).exponent.is_normal());
+    assert_eq!(CompositeParamsGpu::for_brightness(1e-30).exponent, 1e-30_f32.recip());
+}
+
 #[cfg(feature = "shader-authoring")]
 mod shader_tests {
     use super::*;

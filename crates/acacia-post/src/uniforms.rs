@@ -31,10 +31,14 @@ pub(crate) struct CompositeParamsGpu {
 }
 
 impl CompositeParamsGpu {
-    /// The parameters that draw the composite at `brightness`.
+    /// The parameters that draw the composite at `brightness`. The exponent
+    /// stays a finite normal float: the reciprocal of a brightness near
+    /// zero overflows to infinity, and that of one near `f32::MAX` is
+    /// subnormal, which a GPU may flush to zero, and either would make
+    /// `pow` undefined in the shader.
     pub(crate) fn for_brightness(brightness: f32) -> Self {
         Self {
-            exponent: brightness.recip(),
+            exponent: brightness.recip().clamp(f32::MIN_POSITIVE, f32::MAX),
             _padding0: 0.0,
             _padding1: Vec2::ZERO,
         }
