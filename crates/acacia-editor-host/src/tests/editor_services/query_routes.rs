@@ -63,3 +63,18 @@ fn a_query_route_publishes_a_log_line_that_arrived_before_it() {
     );
     services.shutdown();
 }
+
+#[test]
+fn a_query_route_builds_the_snapshot_it_is_answered_from_and_no_other() {
+    let services = services();
+    assert!(console_entries(&services).is_success());
+    let version = services.published().version;
+    let builds = EditorSession::snapshot_builds();
+
+    assert!(console_entries(&services).is_success());
+
+    assert_eq!(services.published().version, version + 1);
+    // A test build also compares the session with what the query published.
+    assert_eq!(EditorSession::snapshot_builds(), builds + 2);
+    services.shutdown();
+}

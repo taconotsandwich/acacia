@@ -358,6 +358,7 @@ impl EditorServices {
         .entered();
         self.route_dispatches.set(self.route_dispatches.get() + 1);
         self.background.drain_logs(&mut self.session.borrow_mut());
+        let version = self.snapshots.version();
         let dispatch = || crate::live_routes::dispatch_request(host, self, metrics, request, caller);
         // An invocation's steps are timed and named by the invocation.
         let mut outcome = if self.agentic_pumping.get() {
@@ -365,16 +366,37 @@ impl EditorServices {
         } else {
             self.agentic_board.timed(None, &request.api, dispatch)
         };
-        self.background.drain_logs(&mut self.session.borrow_mut());
+        let drained = self.background.drain_logs(&mut self.session.borrow_mut());
         let hints = acacia_editor::protocol::refresh_hints(&outcome.response);
-        let refresh = self.render.refresh_editor(&mut self.session.borrow_mut(), &hints);
-        outcome.response.refresh_hints = refresh.hints.iter().map(|hint| format!("{hint:?}")).collect();
+        // A query writes nothing and is answered from a snapshot the session
+        // publishes for it. With no log drained since, that snapshot shows the
+        // session as it is.
+        let answered = (drained == 0 && self.snapshots.version() != version && is_query(&request.api))
+            .then(|| self.snapshots.read().snapshot);
+        let hints = match &answered {
+            Some(snapshot) => self
+                .render
+                .refresh_from(&mut self.session.borrow_mut(), snapshot, &hints),
+            None => self.render.refresh_editor(&mut self.session.borrow_mut(), &hints).hints,
+        };
+        outcome.response.refresh_hints = hints.iter().map(|hint| format!("{hint:?}")).collect();
         // A run's own steps end first, so that a job one starts is followed by
         // that run and not adopted.
-        if !self.agentic_pumping.get() {
-            crate::agentic::jobs::adopt_session_jobs(self);
+        let adopted = !self.agentic_pumping.get() && crate::agentic::jobs::adopt_session_jobs(self);
+        let shown = answered.is_some() && !adopted && hints.is_empty();
+        // A query that wrote to the session would leave the panels stale until
+        // something else publishes.
+        #[cfg(any(test, feature = "test-support"))]
+        if shown {
+            assert!(
+                self.session.borrow().snapshot_from_published_files() == *self.snapshots.read().snapshot,
+                "the query {} changed the snapshot",
+                request.api
+            );
         }
-        self.session.borrow_mut().publish_snapshot();
+        if !shown {
+            self.session.borrow_mut().publish_snapshot();
+        }
         outcome
     }
 
@@ -543,6 +565,12 @@ impl EditorServices {
 
 pub struct ImportObserver {
     pub changed: fn(&EditorServices, &[acacia_core::AssetId], &[acacia_core::AssetId]),
+}
+
+/// Whether `api` names a route that reads the session and writes nothing.
+fn is_query(api: &str) -> bool {
+    acacia_editor_protocol::routes::route_spec(api)
+        .is_some_and(|spec| spec.kind == acacia_editor_protocol::routes::RouteKind::Query)
 }
 
 impl Drop for EditorServices {
