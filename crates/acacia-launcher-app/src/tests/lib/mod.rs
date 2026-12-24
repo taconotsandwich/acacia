@@ -29,26 +29,84 @@ fn the_launcher_keeps_room_for_both_panes_at_its_windows_scale() {
     use acacia_window::WindowState;
 
     let mut world = World::new();
-    world.insert_resource(super::MinSizeScale::default());
+    world.insert_resource(super::WindowSizes::default());
     world.insert_resource(WindowState {
         scale_factor: 2.0,
         ..WindowState::default()
     });
     world.insert_resource(WindowCommands::default());
-    let min_size = |size| WindowCommand::SetMinSize {
-        id: PRIMARY_WINDOW_ID,
-        size: Some(size),
-    };
 
-    super::keep_min_size(&mut world);
-    super::keep_min_size(&mut world);
+    super::keep_window_sizes(&mut world);
+    super::keep_window_sizes(&mut world);
     world.resource_mut::<WindowState>().scale_factor = 1.25;
-    super::keep_min_size(&mut world);
+    super::keep_window_sizes(&mut world);
 
     assert_eq!(
         world.resource::<WindowCommands>().queue,
         [min_size([1920, 1200]), min_size([1200, 750])]
     );
+}
+
+#[test]
+fn the_launcher_takes_its_default_size_at_its_windows_scale_when_first_restored() {
+    use acacia_app::{PlayerSettings, WindowMode};
+    use acacia_ecs::World;
+    use acacia_window::WindowState;
+
+    let mut world = World::new();
+    world.insert_resource(super::WindowSizes::default());
+    world.insert_resource(PlayerSettings {
+        default_width: 1120,
+        default_height: 720,
+        ..PlayerSettings::default()
+    });
+    world.insert_resource(WindowState {
+        scale_factor: 2.0,
+        maximized: true,
+        ..WindowState::default()
+    });
+    world.insert_resource(WindowCommands::default());
+    let window = |world: &mut World, change: fn(&mut WindowState)| {
+        change(world.resource_mut::<WindowState>());
+        super::keep_window_sizes(world);
+    };
+
+    super::keep_window_sizes(&mut world);
+    window(&mut world, |window| {
+        window.maximized = false;
+        window.minimized = true;
+    });
+    window(&mut world, |window| {
+        window.minimized = false;
+        window.fullscreen = WindowMode::Borderless;
+    });
+    assert_eq!(world.resource::<WindowCommands>().queue, [min_size([1920, 1200])]);
+
+    window(&mut world, |window| {
+        window.fullscreen = WindowMode::Windowed;
+        window.scale_factor = 1.5;
+    });
+    window(&mut world, |window| window.scale_factor = 1.0);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue[1..],
+        [
+            min_size([1440, 900]),
+            WindowCommand::SetSize {
+                id: PRIMARY_WINDOW_ID,
+                width: 1680,
+                height: 1080,
+            },
+            min_size([960, 600]),
+        ]
+    );
+}
+
+fn min_size(size: [u32; 2]) -> WindowCommand {
+    WindowCommand::SetMinSize {
+        id: PRIMARY_WINDOW_ID,
+        size: Some(size),
+    }
 }
 
 #[cfg(unix)]
