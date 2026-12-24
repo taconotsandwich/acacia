@@ -19,6 +19,7 @@ mod importing;
 mod job_records;
 mod off_thread;
 mod offscreen;
+mod sampling;
 mod scopes;
 mod working;
 pub(super) use abandoning::Stubbed;
