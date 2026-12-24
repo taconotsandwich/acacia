@@ -227,7 +227,6 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
             &mut texts_ref.borrow_mut(),
             &refused_ref.borrow(),
         ),
-        HostRequest::PluginFunction { .. } => Err("No plugin function".into()),
     });
 
     let session = LinkedEditorSession::default();

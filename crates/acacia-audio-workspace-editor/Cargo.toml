@@ -106,7 +106,7 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 # The audio package's settings and components the editor app turns on with
 # its editor.
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-audio"] }
-acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"] }
+acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false }
 # The Play sessions the play start runs in, and the world they run.
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["presentation", "test-support"] }

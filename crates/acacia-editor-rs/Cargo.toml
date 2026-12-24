@@ -7,15 +7,13 @@ publish = false
 
 [features]
 default = ["plugin"]
-plugin = ["dep:acacia-dylib", "acacia-dylib/std", "dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-script-host", "acacia-script-host/plugin", "dep:acacia-tree"]
+plugin = ["dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-script-host", "acacia-script-host/plugin", "dep:acacia-tree"]
 # Graph domain authoring, sessions, live adapters and inline node previews.
 graph = ["plugin", "dep:acacia-graph"]
-host = ["dep:acacia-dylib", "acacia-dylib/library"]
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
 acacia-core = { path = "../acacia-core", default-features = false }
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-input-core = { path = "../acacia-input-core" }
 acacia-value = { path = "../acacia-value", default-features = false }
 acacia-binary = { path = "../acacia-binary" }
@@ -24,7 +22,6 @@ glam.workspace = true
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-tree = { path = "../acacia-tree", optional = true }

@@ -7,9 +7,8 @@ use crate::{
 };
 
 /// Runs the editor extensions linked into the editor itself, such as package
-/// editor crates, inside the editor's process. It keeps the lifecycle a loaded
-/// editor image has, but operations reach the session directly and host
-/// requests reach the editor as values, with no byte exchange in between.
+/// editor crates, inside the editor's process. Operations reach the session
+/// directly and host requests reach the editor as values.
 ///
 /// Every linked plugin is compiled in; a session runs only the plugins it is
 /// started with, so a project sees the editors of the packages it enables.

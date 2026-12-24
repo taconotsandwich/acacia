@@ -104,38 +104,40 @@ fn editors_and_drawers_leave_multi_edit_off_unless_they_opt_in() {
     assert!(!ComponentEditor::supports_multi_edit(&Plain));
     assert!(!FieldDrawer::supports_multi_edit(&Plain));
 
-    let image: Value = serde_json::from_str(&crate::declarations().unwrap()).unwrap();
-    let linked = LinkedEditorSession::default()
+    let document = declared();
+    let opt_in = |kind: &str, key: &str, target: &str| {
+        let entries = document[kind].as_array().unwrap();
+        let entry = entries.iter().find(|entry| entry[key] == target);
+        entry.unwrap_or_else(|| panic!("{target} in {entries:?}"))["supportsMultiEdit"].clone()
+    };
+    assert_eq!(opt_in("componentEditors", "componentType", SHARED), true);
+    assert_eq!(opt_in("componentEditors", "componentType", "tests.counter"), false);
+    assert_eq!(opt_in("fieldDrawers", "attribute", SHARED_ATTRIBUTE), true);
+    assert_eq!(
+        opt_in("fieldDrawers", "attribute", "script://Tests/RangeAttribute"),
+        false
+    );
+}
+
+/// The declarations of this crate's editors, as a linked session gives them.
+fn declared() -> Value {
+    LinkedEditorSession::default()
         .declarations(&BTreeSet::from(["acacia_editor_rs".to_owned()]))
-        .unwrap();
-    for document in [image, linked] {
-        let opt_in = |kind: &str, key: &str, target: &str| {
-            let entries = document[kind].as_array().unwrap();
-            let entry = entries.iter().find(|entry| entry[key] == target);
-            entry.unwrap_or_else(|| panic!("{target} in {entries:?}"))["supportsMultiEdit"].clone()
-        };
-        assert_eq!(opt_in("componentEditors", "componentType", SHARED), true);
-        assert_eq!(opt_in("componentEditors", "componentType", "tests.counter"), false);
-        assert_eq!(opt_in("fieldDrawers", "attribute", SHARED_ATTRIBUTE), true);
-        assert_eq!(
-            opt_in("fieldDrawers", "attribute", "script://Tests/RangeAttribute"),
-            false
-        );
-    }
+        .unwrap()
 }
 
 #[test]
 fn an_opt_in_reaches_only_the_declaration_of_its_own_target_and_type() {
-    let image: ManagedEditorDeclarations = serde_json::from_str(&crate::declarations().unwrap()).unwrap();
+    let declared: ManagedEditorDeclarations = serde_json::from_value(declared()).unwrap();
     let editor_type = |target: &str| {
-        let entry = image
+        let entry = declared
             .component_editors
             .iter()
             .find(|entry| entry.component_type == target);
         entry.unwrap().editor_type.clone()
     };
     let drawer_type = |target: &str| {
-        let entry = image.field_drawers.iter().find(|entry| entry.attribute == target);
+        let entry = declared.field_drawers.iter().find(|entry| entry.attribute == target);
         entry.unwrap().drawer_type.clone()
     };
     let editor = |component_type: &str, editor_type: String| ComponentEditorDeclaration {

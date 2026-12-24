@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use acacia_script_rs::script::{editor::menu_item, editor::shortcut};
 
-use crate::{EditorContext, EditorPluginSession, json};
+use crate::{EditorContext, EditorPluginSession, LinkedEditorSession, LinkedEditors, json};
 
 #[test]
 fn section_enable_wrapper_preserves_all_component_keys_and_scripts() {
@@ -81,7 +81,9 @@ fn validators_refresh_disable_and_report_without_duplicating_command_declaration
     enabled.set(true);
     let state = session.call("disabledCommands", &json!(null)).unwrap();
     assert_eq!(state["disabled"], json!(["menu:Tools/Panicking Rust"]));
-    let document: crate::Value = serde_json::from_str(&crate::declarations().unwrap()).unwrap();
+    let document = LinkedEditorSession::default()
+        .declarations(&["acacia_editor_rs".to_owned()].into())
+        .unwrap();
     assert_eq!(
         document["commands"]
             .as_array()

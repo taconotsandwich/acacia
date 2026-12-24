@@ -179,8 +179,7 @@ pub struct EditorContext {
 }
 
 thread_local! {
-    // Destructor-free TLS lets a retired editor image unload before this
-    // thread exits. The active scope owns the pointed-to box.
+    // The context of the active scope, which owns the pointed-to box.
     static CURRENT: Cell<*const EditorContext> = const { Cell::new(std::ptr::null()) };
 }
 

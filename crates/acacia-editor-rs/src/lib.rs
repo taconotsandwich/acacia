@@ -111,37 +111,6 @@ pub use viewport::SnapSettings;
 
 pub mod native;
 
-#[cfg(feature = "host")]
-mod host;
-#[cfg(feature = "host")]
-pub use host::{EditorHostCallback, EditorImageError, LoadedEditorImage};
-
-/// Why collecting an editor image's static declarations failed.
-#[cfg(feature = "plugin")]
-#[derive(Debug, thiserror::Error)]
-pub enum EditorDeclarationsError {
-    #[error("An editor image cannot contain game script callbacks")]
-    ContainsGameScriptCallbacks,
-    #[error("{0}")]
-    MultiEditCallbackPanicked(String),
-    #[error("{0}")]
-    Encode(#[source] serde_json::Error),
-}
-
-#[cfg(feature = "plugin")]
-pub fn declarations() -> Result<String, EditorDeclarationsError> {
-    if !acacia_script_host::export::SCRIPT_RECORD_BUILDERS.is_empty() {
-        return Err(EditorDeclarationsError::ContainsGameScriptCallbacks);
-    }
-    let mut document = acacia_script_host::editor::document::declarations_from(
-        &acacia_script_host::editor::EDITOR_DECLARATIONS,
-        acacia_script_manifest::editor::DeclarationLevel::Project,
-    );
-    inspectors::apply_multi_edit_declarations(&mut document, |_| true)
-        .map_err(|panic| EditorDeclarationsError::MultiEditCallbackPanicked(panic.0))?;
-    serde_json::to_string(&document).map_err(EditorDeclarationsError::Encode)
-}
-
 mod session_error;
 pub use session_error::{EditorGuiError, EditorSessionError, LinkedEditorError, PackageAssetError};
 
@@ -257,10 +226,6 @@ mod inspector_multi_tests;
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/field_drawer_diagnostics.rs"]
 mod field_drawer_diagnostics;
-
-#[cfg(all(test, feature = "plugin"))]
-#[path = "tests/native_exports.rs"]
-mod native_export_tests;
 
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/persistence.rs"]

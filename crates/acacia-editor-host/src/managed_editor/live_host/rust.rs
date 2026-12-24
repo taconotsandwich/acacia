@@ -31,51 +31,43 @@ fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostRespo
         Ok(entered) => entered,
         Err(refused) => return refused,
     };
-    let result =
-        match request {
-            HostRequest::Editor { api, arguments } => {
-                let arguments = match serde_json::from_value(arguments) {
-                    Ok(arguments) => arguments,
-                    Err(error) => {
-                        return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string());
-                    }
-                };
-                return services.dispatch(
-                    &EditorHost,
-                    metrics,
-                    &acacia_editor_protocol::EditorHostRequest {
-                        api,
-                        arguments,
-                        target: None,
-                    },
-                );
-            }
-            HostRequest::ClaimToken => {
-                // Managed instances use positive Int64 tokens. Reserve the other
-                // half for Rust so delayed mounts cannot match another provider.
-                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 63);
-                NEXT.try_update(
-                    std::sync::atomic::Ordering::Relaxed,
-                    std::sync::atomic::Ordering::Relaxed,
-                    |id| id.checked_add(1),
-                )
-                .map(serde_json::Value::from)
-                .map_err(|_| "Window token space exhausted".into())
-            }
-            HostRequest::Presentation {
-                owner,
-                instance,
-                canvas,
-                operation,
-            } => presentation(&services, provider, &owner, instance, canvas, operation),
-            HostRequest::PluginFunction { plugin, function } => Ok(acacia_dylib::find_export(&plugin, &function)
-                .map_or(serde_json::Value::Null, |export| {
-                    serde_json::json!({
-                        "address": export.address as u64,
-                        "signature": export.signature,
-                    })
-                })),
-        };
+    let result = match request {
+        HostRequest::Editor { api, arguments } => {
+            let arguments = match serde_json::from_value(arguments) {
+                Ok(arguments) => arguments,
+                Err(error) => {
+                    return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string());
+                }
+            };
+            return services.dispatch(
+                &EditorHost,
+                metrics,
+                &acacia_editor_protocol::EditorHostRequest {
+                    api,
+                    arguments,
+                    target: None,
+                },
+            );
+        }
+        HostRequest::ClaimToken => {
+            // Managed instances use positive Int64 tokens. Reserve the other
+            // half for Rust so delayed mounts cannot match another provider.
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 63);
+            NEXT.try_update(
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+                |id| id.checked_add(1),
+            )
+            .map(serde_json::Value::from)
+            .map_err(|_| "Window token space exhausted".into())
+        }
+        HostRequest::Presentation {
+            owner,
+            instance,
+            canvas,
+            operation,
+        } => presentation(&services, provider, &owner, instance, canvas, operation),
+    };
     match result {
         Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),
         Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),

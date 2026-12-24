@@ -117,7 +117,7 @@ Package: `acacia-editor`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor`, `acacia-gpu`, `acacia-editor-protocol`,
-  `acacia-editor-theme`, `acacia-editor-manifest`, `acacia-editor-rs` (`host`),
+  `acacia-editor-theme`, `acacia-editor-manifest`, `acacia-editor-rs`,
   `acacia-import`, `acacia-project`, `acacia-scripting-build`,
   `acacia-script-cs`, `acacia-script-manifest`, `acacia-scripting-tools`,
   `acacia-runtime`, `acacia-ui-api` (`ecs`), `acacia-ui-mount`, `acacia-events`,

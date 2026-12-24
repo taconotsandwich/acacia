@@ -187,7 +187,6 @@ impl Editor {
                 Ok(json!(drain_events(&drained)))
             }
             HostRequest::Presentation { operation, .. } => presented.borrow_mut().answer(operation),
-            HostRequest::PluginFunction { .. } => Err("This editor links no other plugin".into()),
         });
         let linked = LinkedEditorSession::default();
         let failures = linked

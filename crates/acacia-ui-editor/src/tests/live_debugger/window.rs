@@ -59,7 +59,6 @@ fn window_update_paints_bindings_and_collections() {
                 | PresentationOperation::ResolveState { .. },
             ..
         } => Ok(json!(null)),
-        HostRequest::PluginFunction { .. } => Err("no plugin function".into()),
     });
 
     let session = LinkedEditorSession::default();
