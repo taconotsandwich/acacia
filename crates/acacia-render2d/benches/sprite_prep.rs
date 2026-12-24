@@ -384,10 +384,9 @@ fn benchmark_suite(c: &mut Criterion<Instructions>) {
         .expect("benchmark sample seed is initialized once");
     let gpu = GpuDevice::new_with_config(&acacia_gpu_test_support::gpu_test_graphics_config())
         .expect("initialize benchmark GPU");
-    let info = gpu.adapter_info();
     acacia_benchmark_support::record_context(
         "gpu-adapter",
-        &format!("{} ({})", info.name, info.driver.as_deref().unwrap_or("unknown")),
+        &acacia_gpu::test_helpers::GpuFacts::from_device(&gpu).evidence_line(),
     );
     bench_sprite_prep(c, &gpu);
     gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");

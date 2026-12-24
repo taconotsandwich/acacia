@@ -44,7 +44,10 @@ fn main() -> Result<(), String> {
             std::hint::black_box(phase);
         }
     });
-    record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
+    record_context(
+        "gpu-adapter",
+        &acacia_gpu::test_helpers::GpuFacts::from_device(&gpu).evidence_line(),
+    );
     record_context(
         "pipeline-scene-build-phase",
         "native pipeline creation is measured; shader artifacts are prepared",

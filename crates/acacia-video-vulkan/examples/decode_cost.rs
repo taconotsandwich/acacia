@@ -105,7 +105,10 @@ mod workload {
 
     fn run_suite(destination: &Path) {
         let device = renderer_device();
-        record_context("gpu-adapter", &format!("{:?}", device.adapter_info()));
+        record_context(
+            "gpu-adapter",
+            &acacia_gpu::test_helpers::GpuFacts::from_device(&device).evidence_line(),
+        );
         let rav1d: Arc<dyn DecodeBackend> = Arc::new(Av1Backend);
         let vulkan: Arc<dyn DecodeBackend> = Arc::new(VulkanBackend::new(&device));
 

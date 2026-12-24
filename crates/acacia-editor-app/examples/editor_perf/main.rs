@@ -55,7 +55,10 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return Err("no GPU adapter to draw the editor with".into());
     };
-    acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
+    acacia_benchmark_support::record_context(
+        "gpu-adapter",
+        &acacia_gpu::test_helpers::GpuFacts::from_device(&gpu).evidence_line(),
+    );
     let report = Report::measure(&gpu, None, &Scenario::ALL, FRAMES);
     print!("{}", report.table());
     if let Some(output) = std::env::var_os("ACACIA_BENCH_OUTPUT") {
