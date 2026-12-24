@@ -1,20 +1,43 @@
-#[cfg(feature = "window")]
-use acacia_input::cursor::CursorIcon;
-use acacia_input::cursor::CursorRequest;
-use acacia_input::pointer::{PointerCapabilities, PointerOperation};
-use acacia_scripting_core::StatusCode;
+use acacia_ffi_abi::{copy_truncating, query_out_slice};
+use acacia_input::cursor::{CursorIcon, CursorRequest};
+use acacia_input::engine::{apply_set_cursor_icon, check_set_cursor_icon};
+use acacia_input::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{StatusCode, report};
 
-fn check_pointer(world: &acacia_ecs::World, operation: PointerOperation) -> Result<(), StatusCode> {
-    let capabilities = world
+fn pointer_capabilities(world: &acacia_ecs::World) -> PointerCapabilities {
+    world
         .get_resource::<PointerCapabilities>()
         .map(|value| *value)
-        .unwrap_or_default();
-    capabilities.action(operation).map(|_| ()).map_err(|error| {
-        set_last_error(&error.to_string());
-        StatusCode::Unsupported
-    })
+        .unwrap_or_default()
+}
+
+/// Tell the script which pointer operation its platform lacks.
+fn unsupported(error: UnsupportedPointerOperation) -> StatusCode {
+    set_last_error(&error.to_string());
+    StatusCode::Unsupported
+}
+
+fn check_pointer(world: &acacia_ecs::World, operation: PointerOperation) -> Result<(), StatusCode> {
+    pointer_capabilities(world)
+        .action(operation)
+        .map(|_| ())
+        .map_err(unsupported)
+}
+
+/// The window a script's cursor request is for: the primary one.
+fn primary_window() -> u64 {
+    #[cfg(feature = "window")]
+    let primary_window = acacia_window::PRIMARY_WINDOW_ID.0;
+    #[cfg(not(feature = "window"))]
+    let primary_window = 0u64;
+    primary_window
+}
+
+/// The shape numbered `value`, or `None` for a number no shape has.
+fn cursor_icon_from_u8(value: u8) -> Option<CursorIcon> {
+    CursorIcon::ALL.iter().copied().find(|icon| *icon as u8 == value)
 }
 
 /// Ensure `CursorState` resource exists, inserting a default if absent.
@@ -61,10 +84,7 @@ pub extern "C" fn acacia_cursor_set_custom(
             ) {
                 return status;
             }
-            #[cfg(feature = "window")]
-            let primary_window = acacia_window::PRIMARY_WINDOW_ID.0;
-            #[cfg(not(feature = "window"))]
-            let primary_window = 0u64;
+            let primary_window = primary_window();
 
             let custom_images = world
                 .get_resource::<PointerCapabilities>()
@@ -110,6 +130,72 @@ pub extern "C" fn acacia_cursor_set_custom(
                 StatusCode::InternalError
             }
         }
+    })
+}
+
+/// Set the shape of the primary window's pointer to the one numbered `icon`
+/// in `CursorIcon`. The shape is the script's standing request, in place of
+/// the shape or picture it asked for before: it shows from the next time the
+/// window's cursor requests are weighed, where a UI element that owns the
+/// pointer outranks it, and the default shape withdraws it.
+///
+/// A number no shape has is `InvalidArgument`; a shape the platform's
+/// pointer cannot take is `Unsupported`, and the request before it stands.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_cursor_set_icon(icon: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let Some(icon) = cursor_icon_from_u8(icon) else {
+            set_last_error("invalid cursor icon");
+            return StatusCode::InvalidArgument;
+        };
+        match with_world_mut(|world| {
+            let icon = match check_set_cursor_icon(pointer_capabilities(world), icon) {
+                Ok(icon) => icon,
+                Err(error) => return unsupported(error),
+            };
+            if world.get_resource::<acacia_input::Input>().is_none() {
+                world.insert_resource(acacia_input::Input::new());
+            }
+            apply_set_cursor_icon(world.resource_mut::<acacia_input::Input>(), primary_window(), icon);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
+    })
+}
+
+/// Copies the name of the cursor shape numbered `index`, for the managed
+/// test suite to hold the C# `CursorIcon` enum against. Returns the required
+/// UTF-8 byte count, or zero for a number no shape has.
+///
+/// # Safety
+/// `out_ptr` is null or points to `out_capacity` writable bytes.
+///
+/// A negative `out_capacity` is refused with the last error set; a null
+/// `out_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_input_test_cursor_icon_name(index: i32, out_ptr: *mut u8, out_capacity: i32) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ptr", err);
+                return 0;
+            }
+        };
+        u8::try_from(index)
+            .ok()
+            .and_then(cursor_icon_from_u8)
+            .map_or(0, |icon| {
+                copy_truncating(out, format!("{icon:?}").as_bytes()).required as i32
+            })
     })
 }
 

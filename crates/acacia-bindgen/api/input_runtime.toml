@@ -222,6 +222,14 @@ params = [
 doc = "Set a custom cursor texture. Pass texture_handle = 0 to restore the default OS cursor."
 
 [[functions]]
+name = "acacia_cursor_set_icon"
+returns = "StatusCode"
+params = [
+    { name = "icon", type = "u8" },
+]
+doc = "Set the cursor's shape by its CursorIcon number. Pass 0, the default shape, to give the cursor back."
+
+[[functions]]
 name = "acacia_input_user_count"
 returns = "i32"
 params = [

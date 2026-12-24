@@ -68,6 +68,15 @@ internal static partial class NativeMethods
     internal static partial int acacia_input_test_key_name(int index, IntPtr outPtr, int outCapacity);
 
     /// <summary>
+    /// Copy the name of the cursor shape numbered <paramref name="index"/> into
+    /// <paramref name="outPtr"/>. Returns the required UTF-8 byte count, or
+    /// zero for a number no shape has.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_input_test_cursor_icon_name(int index, IntPtr outPtr, int outCapacity);
+
+    /// <summary>
     /// Load the input asset in <paramref name="jsonPtr"/> (its tables as JSON)
     /// into the test world as its only asset.
     /// </summary>

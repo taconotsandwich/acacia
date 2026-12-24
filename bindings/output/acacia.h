@@ -4318,6 +4318,7 @@ uint64_t acacia_input_get_frame_number(void);
 double acacia_input_get_frame_delta(void);
 acacia_status_code acacia_input_set_scheme(int32_t user_index, const uint8_t* scheme_ptr, int32_t scheme_len);
 acacia_status_code acacia_cursor_set_custom(uint64_t texture_handle, float hotspot_x, float hotspot_y, uint8_t mode);
+acacia_status_code acacia_cursor_set_icon(uint8_t icon);
 int32_t acacia_input_user_count(void);
 uint8_t acacia_input_user_is_valid(int32_t user_index);
 int32_t acacia_input_user_indices(int32_t* out_ptr, int32_t out_capacity);
