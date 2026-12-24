@@ -36,14 +36,14 @@ use acacia_ui_mount::canvas_state::UIDocumentAssets;
 use acacia_ui_mount::ecs_dom::UIWorldViews;
 use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
-use acacia_ui_mount::systems::controls::{ControlKind, control_kind, field_edit, field_variant};
+use acacia_ui_mount::systems::controls::{field_edit, field_variant};
 use acacia_ui_mount::systems::focus::{
     UIFocusModality, flush_field_commit, is_focusable, may_take, order::focus_step, push_focus_change, seat_focus,
 };
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
 
-use super::with_optional_resource;
+use super::{text_edit, with_optional_resource};
 
 /// Bottom inset (in layout pixels) reserved when the modal fallback OSK is active.
 pub const OSK_KEYBOARD_INSET_HEIGHT: f32 = 220.0;
@@ -227,11 +227,7 @@ fn field_focused(world: &World, window: WindowId) -> bool {
     };
     let views = UIWorldViews::new(world);
     store.iter().any(|(_, state)| {
-        state.target_window == window
-            && state.focused_node.is_some_and(|node| {
-                let view = views.tree(state);
-                control_kind(view, node) == Some(ControlKind::TextInput) && !view.is_disabled(node)
-            })
+        state.target_window == window && text_edit::focused_text_field(views.tree(state), state).is_some()
     })
 }
 

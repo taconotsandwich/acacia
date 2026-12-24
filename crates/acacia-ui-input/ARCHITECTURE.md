@@ -46,8 +46,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Flow
 
 1. `ui_accessibility_action_system` applies what a platform client asked while the previous frame was shown.
-2. `ui_input_system` releases stale captures, settles focus, applies native select answers, reads `WindowFramesFeed` and `UITextEditQueue`, routes each window in the order `acacia-ui-mount` gives, opens or closes the on-screen keyboard for the keys the windows took and for the game's text sessions, applies queued text-edit commands to the focused field, updates context claims and window cursors, then serves file inputs' file dialogs.
-3. Input drains listeners after native select and file answers and between routing steps. In `LateUpdate`, event dispatch runs after popup state and again after cursor work. Context claims, prompts and cursors refresh after layout.
+2. `ui_input_system` releases stale captures, settles focus, applies native select answers, reads `WindowFramesFeed` and `UITextEditQueue`, routes each window in the order `acacia-ui-mount` gives, opens or closes the on-screen keyboard for the keys the windows took and for the game's text sessions, applies queued text-edit commands to the focused field, states the UI's claim on each window's text input, updates context claims and window cursors, then serves file inputs' file dialogs.
+3. Input drains listeners after native select and file answers and between routing steps. In `LateUpdate`, event dispatch runs after popup state and again after cursor work. The text input claims, context claims, prompts and cursors refresh after layout. `text_edit::claim_text_input` reads the claim from the focused fields as they stand, not from routing, so it follows what a script does to a field in a frame without window input, and a window that lost its last canvas holds none.
 
 ## Invariants and decisions
 
@@ -95,8 +95,9 @@ Package: `acacia-ui`. Zone: runtime.
     game's sessions read the draft as the keyboard composition, take it as
     committed text and read a submit on Done, and read a cancel on Cancel,
     through `InputState`'s raw keyboard, so Rust and C# sessions read it
-    alike. Its layouts are constructed directly as `NodeAsset`s in
-    `src/osk_layout.rs` without linking `acacia-ui-compiler`.
+    alike. The UI claims it open for the game (`osk_types_for_game`), so
+    the poll leaves it the Enter and Escape it takes. Its layouts are built
+    as `NodeAsset`s in `src/osk_layout.rs`, without `acacia-ui-compiler`.
 11. A native select picker is one `WindowMenus` context request, anchored
     at the select's bottom-left in logical window units, with one item
     per eligible option keyed by its selection key. Its answer is taken
@@ -136,8 +137,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `src/tests/lib/`: one file per interaction (frame builder, pointer capture,
   hover, focus scopes, key order and repeat, text input, IME, clipboard,
-  scrolling, popups, drag, the on-screen keyboard for a field and for a
-  game text session, canceled defaults and more);
+  text input claims, scrolling, popups, drag, the on-screen keyboard for a
+  field and for a game text session, canceled defaults and more);
   `mounted_wheel.rs` mounts a canvas at a host element without paint;
   `select_keys.rs` and `split_drag.rs` drive a select and a splitter.
 - Routing is tested here, not only through `acacia-ui`, so the crate's

@@ -17,7 +17,8 @@ const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
     html, body { margin: 0; padding: 0; width: 960px; height: 540px; }
     #hud { width: 400px; height: 200px; padding-bottom: env(keyboard-inset-bottom, 0px); }
     button, input { width: 200px; height: 30px; }
-</style></head><body><div id="hud"><button id="play">Play</button><input id="name"></div></body></html>"#;
+</style></head><body><div id="hud"><button id="play">Play</button><input id="name"></div>
+<div id="tip" popover="auto"></div></body></html>"#;
 
 type Queue = Arc<Mutex<Vec<QueuedInputEvent>>>;
 
@@ -74,7 +75,9 @@ fn page(on_pad: bool) -> (World, Entity, Queue) {
                     layout: "Keyboard".into(),
                     name: "Keyboard".to_owned(),
                     platform_user: None,
-                    controls: vec![ControlInfo::new("KeyA", InputControlBindingKind::Button)],
+                    controls: ["KeyA", "Enter", "Escape"]
+                        .map(|name| ControlInfo::new(name, InputControlBindingKind::Button))
+                        .to_vec(),
                 },
             ],
             queue: Arc::clone(&queue),
@@ -93,24 +96,39 @@ fn focus(world: &mut World, base: Entity, selector: &str) {
     });
 }
 
-/// Route a frame in which `device`'s button `control` goes down or up.
-fn device_button(world: &mut World, queue: &Queue, device: InputDeviceId, control: &'static str, pressed: bool) {
-    world.resource_mut::<WindowInputFrames>().begin_frame();
+/// Queue `device`'s button `control` going down or up for the next poll.
+fn queue_button(queue: &Queue, device: InputDeviceId, control: String, pressed: bool) {
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: device,
         control_path: control.into(),
         value: InputValue::Bool(pressed),
     });
+}
+
+/// Route a frame in which `device`'s button `control` goes down or up.
+fn device_button(world: &mut World, queue: &Queue, device: InputDeviceId, control: &str, pressed: bool) {
+    world.resource_mut::<WindowInputFrames>().begin_frame();
+    queue_button(queue, device, control.to_owned(), pressed);
+    step_ui_input(world);
+}
+
+/// Route a frame in which the physical key `key` goes down or up, reported by
+/// the window and by the keyboard's provider as a platform does.
+fn key(world: &mut World, queue: &Queue, key: &str, pressed: bool) {
+    world.resource_mut::<WindowInputFrames>().begin_frame();
+    let held = [key];
+    window_keys(world, PRIMARY_WINDOW_ID, if pressed { &held } else { &[] });
+    queue_button(queue, KEYBOARD, format!("Keyboard/{key}"), pressed);
     step_ui_input(world);
 }
 
 /// Route a frame in which the gamepad button `control` goes down or up.
-fn button(world: &mut World, queue: &Queue, control: &'static str, pressed: bool) {
+fn button(world: &mut World, queue: &Queue, control: &str, pressed: bool) {
     device_button(world, queue, PAD, control, pressed);
 }
 
 /// Press and release a gamepad button, a frame each.
-fn press(world: &mut World, queue: &Queue, control: &'static str) {
+fn press(world: &mut World, queue: &Queue, control: &str) {
     button(world, queue, control, true);
     button(world, queue, control, false);
 }
@@ -120,6 +138,15 @@ fn begin(world: &mut World) -> TextInputSession {
         .resource_mut::<Input>()
         .begin_text_input(TextInputOptions::default())
         .unwrap()
+}
+
+/// Begin a session whose keyboard is open with its first key focused.
+fn begin_on_keyboard(world: &mut World) -> TextInputSession {
+    let session = begin(world);
+    step_ui_input(world);
+    assert!(open(world) && for_game(world));
+    step_ui_input(world);
+    session
 }
 
 fn open(world: &World) -> bool {
@@ -137,6 +164,15 @@ fn reads(world: &World, session: TextInputSession) -> (String, String) {
         session.composition(&input).to_owned(),
         session.committed_this_frame(&input).to_owned(),
     )
+}
+
+/// Focus the on-screen key that does `action`.
+fn focus_key(world: &mut World, action: &str) {
+    let keyboard = world
+        .resource::<UIOnScreenKeyboard>()
+        .active_canvas(PRIMARY_WINDOW_ID)
+        .unwrap();
+    focus(world, keyboard, &format!("[acacia-osk-key=\"{action}\"]"));
 }
 
 /// Whether `session` reads the text as submitted and as cancelled this frame.
@@ -277,6 +313,89 @@ fn cancel_closes_the_keyboard_and_commits_nothing() {
     assert!(
         session.is_active(&world.resource::<Input>()),
         "the session itself stays open"
+    );
+}
+
+/// The keyboard takes a physical Enter to press its focused key, so the
+/// session reads a submit only when that key is Done, whatever the draft
+/// holds.
+#[test]
+fn an_enter_that_presses_an_on_screen_key_submits_only_on_done() {
+    let (mut world, _, queue) = page(true);
+    let session = begin_on_keyboard(&mut world);
+    for (action, draft) in [("char:w", "w"), ("char:e", "we"), ("backspace", "w"), ("backspace", "")] {
+        focus_key(&mut world, action);
+        key(&mut world, &queue, "Enter", true);
+        assert_eq!(reads(&world, session).0, draft, "Enter presses {action}");
+        assert_eq!(
+            ends(&world, session),
+            (false, false),
+            "the Enter that presses {action} is the keyboard's, not the player's submit"
+        );
+        key(&mut world, &queue, "Enter", false);
+    }
+
+    focus_key(&mut world, "done");
+    key(&mut world, &queue, "Enter", true);
+    assert!(!open(&world), "Enter presses Done");
+    assert_eq!(ends(&world, session), (true, false), "which submits");
+    key(&mut world, &queue, "Enter", false);
+    assert_eq!(ends(&world, session), (false, false), "for one frame");
+
+    key(&mut world, &queue, "Enter", true);
+    assert_eq!(
+        ends(&world, session),
+        (true, false),
+        "with the keyboard closed, Enter is the player's submit again"
+    );
+}
+
+#[test]
+fn an_enter_that_presses_cancel_only_cancels() {
+    let (mut world, _, queue) = page(true);
+    let session = begin_on_keyboard(&mut world);
+    focus_key(&mut world, "cancel");
+    key(&mut world, &queue, "Enter", true);
+    assert!(!open(&world), "Enter presses Cancel");
+    assert_eq!(
+        ends(&world, session),
+        (false, true),
+        "the player cancelled, and submitted nothing"
+    );
+}
+
+/// The keyboard takes a physical Escape to close, unless a popover above the
+/// page takes it first: a session reads a cancel only when the keyboard
+/// closed on it.
+#[test]
+fn an_escape_cancels_only_when_it_closes_the_keyboard() {
+    let (mut world, base, queue) = page(true);
+    let tip = close_requests::open(&mut world, base, "#tip", false);
+    let session = begin_on_keyboard(&mut world);
+
+    key(&mut world, &queue, "Escape", true);
+    assert!(
+        !up(&world, base, tip) && open(&world),
+        "the popover takes the first Escape"
+    );
+    assert_eq!(
+        ends(&world, session),
+        (false, false),
+        "an Escape that closes a popover is not the player's cancel"
+    );
+    key(&mut world, &queue, "Escape", false);
+
+    key(&mut world, &queue, "Escape", true);
+    assert!(!open(&world), "the second closes the keyboard");
+    assert_eq!(ends(&world, session), (false, true), "which cancels");
+    key(&mut world, &queue, "Escape", false);
+    assert_eq!(ends(&world, session), (false, false), "for one frame");
+
+    key(&mut world, &queue, "Escape", true);
+    assert_eq!(
+        ends(&world, session),
+        (false, true),
+        "with the keyboard closed, Escape is the player's cancel again"
     );
 }
 
