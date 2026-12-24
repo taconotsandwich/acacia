@@ -13,7 +13,8 @@ Package: `acacia-core`. Zone: runtime.
 - Owns `LogStore`, a bounded store with per-level `LevelCounts` and
   optional collapse counts of repeated messages.
 - Owns `LogCollector`, an unbounded multi-producer channel of
-  `LogCollectorSender` and `LogCollectorReceiver`.
+  `LogCollectorSender` and `LogCollectorReceiver`; the receiver can hold
+  a `std::task::Waker` that a sent entry wakes.
 - Owns `CommandRegistry`: commands with or without `World` access, typed
   `ConsoleVar`s with optional world getters and setters, `set` and `get`,
   completion and listing; `parse_command` tokenizes input with quoted
@@ -54,6 +55,8 @@ into a `LogStore` resource in `EarlyUpdate`. With its `application`
 feature, `acacia-runtime` installs the layer in subscription mode on the
 global `tracing` subscriber, and each application subscribes its own
 sender, so several applications in one process share that subscriber.
+An owner that sleeps instead of draining each frame gives the receiver a
+waker with `set_waker`.
 
 ## Invariants and decisions
 
@@ -71,6 +74,13 @@ sender, so several applications in one process share that subscriber.
 5. Dropping a `ConsoleLogSubscription` removes its sender under the lock,
    so no delivery reaches it afterwards and its channel closes.
 6. No `unsafe` code (`forbid(unsafe_code)`).
+7. The receiver's waker is woken once for the entries that wait, and
+   again only after a drain: for entries that drain left behind or that
+   were sent since. Both halves share one told flag, and every write of
+   it is a swap. A swap reads the write before it, so a drain that clears
+   the flag comes after the send whose telling it clears and takes that
+   entry: no entry waits untold. A send takes the waker's lock only when
+   it is the first since a drain, and wakes after unlocking.
 
 ## Dependencies
 

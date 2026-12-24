@@ -10,6 +10,20 @@ fn event(paths: &[&str], kind: EventKind, at: Instant) -> DebouncedEvent {
     DebouncedEvent::new(event, at)
 }
 
+struct Told(mpsc::Sender<()>);
+
+impl std::task::Wake for Told {
+    fn wake(self: Arc<Self>) {
+        let _ = self.0.send(());
+    }
+}
+
+/// A waker, and the channel that receives one unit for each wake.
+pub(super) fn told() -> (Waker, mpsc::Receiver<()>) {
+    let (sender, wakes) = mpsc::channel();
+    (Waker::from(Arc::new(Told(sender))), wakes)
+}
+
 fn queue() -> (mpsc::Sender<Message>, PendingEvents, Instant) {
     let (sender, receiver) = mpsc::channel();
     (
@@ -332,4 +346,203 @@ fn parent_metadata_activity_does_not_block_a_quiet_child() {
         ))
         .unwrap();
     assert_eq!(pending.drain(start + Duration::from_millis(400)).len(), 1);
+}
+
+#[test]
+fn settle_reports_when_the_first_held_event_can_leave() {
+    let (sender, mut pending, start) = queue();
+    assert_eq!(pending.settle(start), None);
+    sender
+        .send(Message::Batch(Ok(vec![
+            event(&["late"], EventKind::Create(CreateKind::File), start),
+            event(&["early"], EventKind::Create(CreateKind::File), start),
+        ])))
+        .unwrap();
+    sender
+        .send(Message::Activity(
+            vec!["late".into()],
+            start + Duration::from_millis(300),
+        ))
+        .unwrap();
+    sender
+        .send(Message::Activity(
+            vec!["early".into()],
+            start + Duration::from_millis(100),
+        ))
+        .unwrap();
+    assert_eq!(
+        pending.settle(start + Duration::from_millis(400)),
+        Some(start + Duration::from_millis(500))
+    );
+    assert_eq!(
+        pending.settle(start + Duration::from_millis(500)),
+        Some(start + Duration::from_millis(700))
+    );
+    assert_eq!(pending.settle(start + Duration::from_millis(700)), None);
+    let batches = pending.drain(start + Duration::from_millis(700));
+    let events = batches[0].as_ref().unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].paths[0], Path::new("early"));
+    assert_eq!(events[1].paths[0], Path::new("late"));
+}
+
+#[test]
+fn an_event_held_behind_an_earlier_one_adds_no_time_of_its_own() {
+    let (sender, mut pending, start) = queue();
+    sender
+        .send(Message::Batch(Ok(vec![
+            event(&["folder"], EventKind::Remove(notify::event::RemoveKind::Folder), start),
+            event(&["folder/first"], EventKind::Create(CreateKind::File), start),
+        ])))
+        .unwrap();
+    sender
+        .send(Message::Activity(
+            vec!["folder/second".into()],
+            start + Duration::from_millis(300),
+        ))
+        .unwrap();
+    assert_eq!(
+        pending.settle(start + Duration::from_millis(400)),
+        Some(start + Duration::from_millis(700))
+    );
+    assert!(pending.drain(start + Duration::from_millis(699)).is_empty());
+    let batches = pending.drain(start + Duration::from_millis(700));
+    assert_eq!(batches[0].as_ref().unwrap().len(), 2);
+}
+
+#[test]
+fn a_waker_is_told_once_of_what_a_drain_hands_over() {
+    let (sender, mut pending, start) = queue();
+    let (waker, wakes) = told();
+    pending.set_waker(waker);
+    assert!(pending.announce().is_none(), "nothing waits");
+    sender
+        .send(Message::Batch(Ok(vec![event(
+            &["asset"],
+            EventKind::Create(CreateKind::File),
+            start,
+        )])))
+        .unwrap();
+    pending.settle(start + Duration::from_millis(399));
+    assert!(pending.announce().is_none(), "a held event is not handed over");
+    pending.settle(start + Duration::from_millis(400));
+    pending.announce().expect("a settled event waits").wake();
+    assert_eq!(wakes.try_iter().count(), 1);
+    assert!(pending.announce().is_none(), "told once");
+
+    sender
+        .send(Message::Batch(Ok(vec![event(
+            &["other"],
+            EventKind::Create(CreateKind::File),
+            start,
+        )])))
+        .unwrap();
+    pending.settle(start + Duration::from_millis(400));
+    assert!(
+        pending.announce().is_none(),
+        "one telling covers what settles before the drain"
+    );
+    assert_eq!(pending.drain(start + Duration::from_millis(400)).len(), 1);
+    assert!(pending.announce().is_none(), "a drain leaves nothing to tell");
+
+    sender
+        .send(Message::Batch(Ok(vec![event(
+            &["third"],
+            EventKind::Create(CreateKind::File),
+            start,
+        )])))
+        .unwrap();
+    pending.settle(start + Duration::from_millis(400));
+    assert!(pending.announce().is_some(), "what settles after a drain is told again");
+}
+
+#[test]
+fn a_waker_is_told_of_a_failure() {
+    let (sender, mut pending, start) = queue();
+    let (waker, _wakes) = told();
+    pending.set_waker(waker);
+    sender
+        .send(Message::Batch(Err(vec![notify::Error::generic("lost events")])))
+        .unwrap();
+    pending.settle(start);
+    assert!(pending.announce().is_some());
+    assert!(pending.announce().is_none());
+}
+
+#[test]
+fn a_waker_set_while_a_batch_waits_is_told_of_it() {
+    let (sender, mut pending, start) = queue();
+    sender
+        .send(Message::Batch(Ok(vec![event(
+            &["asset"],
+            EventKind::Create(CreateKind::File),
+            start,
+        )])))
+        .unwrap();
+    pending.settle(start + Duration::from_millis(400));
+    assert!(pending.announce().is_none(), "no waker to tell");
+
+    let (first, first_wakes) = told();
+    pending.set_waker(first);
+    pending.announce().expect("the waiting batch is told").wake();
+    assert_eq!(first_wakes.try_iter().count(), 1);
+
+    let (second, second_wakes) = told();
+    pending.set_waker(second);
+    pending.announce().expect("the waker set later is told too").wake();
+    assert_eq!(second_wakes.try_iter().count(), 1);
+    assert_eq!(first_wakes.try_iter().count(), 0);
+}
+
+fn drain_on_each_wake_until(watcher: &EventWatcher, wakes: &mpsc::Receiver<()>, path: &Path) {
+    loop {
+        wakes
+            .recv_timeout(Duration::from_secs(5))
+            .expect("no wake for a settled batch");
+        let batches = watcher.drain();
+        assert!(!batches.is_empty(), "a wake with nothing to drain");
+        let found = batches
+            .into_iter()
+            .flat_map(|batch| batch.expect("native watcher failed"))
+            .any(|event| event.paths.iter().any(|changed| changed == path));
+        if found {
+            return;
+        }
+    }
+}
+
+#[test]
+fn a_waker_is_woken_for_a_settled_batch_nobody_drained() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let mut watcher = EventWatcher::new(Duration::from_millis(40)).unwrap();
+    watcher.watch(&root, notify::RecursiveMode::Recursive).unwrap();
+    let (waker, wakes) = told();
+    watcher.set_waker(waker);
+    let asset = root.join("asset.txt");
+    std::fs::write(&asset, b"content").unwrap();
+    drain_on_each_wake_until(&watcher, &wakes, &asset);
+    let later = root.join("later.txt");
+    std::fs::write(&later, b"content").unwrap();
+    drain_on_each_wake_until(&watcher, &wakes, &later);
+}
+
+#[test]
+fn a_waker_set_on_a_watcher_with_a_waiting_batch_is_woken_for_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let mut watcher = EventWatcher::new(Duration::from_millis(40)).unwrap();
+    watcher.watch(&root, notify::RecursiveMode::Recursive).unwrap();
+    let (first, first_wakes) = told();
+    watcher.set_waker(first);
+    std::fs::write(root.join("asset.txt"), b"content").unwrap();
+    first_wakes
+        .recv_timeout(Duration::from_secs(5))
+        .expect("no wake for the settled batch");
+    let (second, second_wakes) = told();
+    watcher.set_waker(second);
+    second_wakes
+        .recv_timeout(Duration::from_secs(5))
+        .expect("no wake for the batch that waited when the waker was set");
+    assert!(!watcher.drain().is_empty());
 }

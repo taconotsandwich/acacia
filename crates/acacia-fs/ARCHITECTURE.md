@@ -25,7 +25,8 @@ Package: none. Zone: runtime.
 | `watch` | `EventWatcher` and `WatchBatch`; re-exports `notify` and `DebouncedEvent` |
 | `watch::observed` | Builds the native watcher so every raw event also reaches the quiet tracker |
 | `watch::identity` | `ObservedCache`, the debouncer's file-id cache, which also reports the ids it resolves renames with |
-| `watch::pending` | `PendingEvents`: holds debounced events until every path they touch is quiet |
+| `watch::pending` | `PendingEvents`: holds debounced events until every path they touch is quiet, and keeps the waker |
+| `watch::settle` | `Settler`, the thread that times the quiet period, and the `Signal` that wakes it |
 
 ## Key types
 
@@ -34,6 +35,8 @@ Package: none. Zone: runtime.
   methods change each.
 - `EventWatcher`: one native watcher under a `notify-debouncer-full`
   debouncer. `drain` returns the batches that are ready; it never blocks.
+  `set_waker` takes a `std::task::Waker` that is woken when `drain` has a
+  batch to hand over, so its owner sleeps instead of draining on a timer.
 
 ## Flow
 
@@ -44,6 +47,12 @@ identity cache the file ids it consults to the same channel. `drain`
 folds them into `PendingEvents` and releases an event once nothing under
 its paths, or under a structural change above them, has been seen for the
 quiet period. Paths joined by a rename or a shared file id count as one.
+
+The debouncer raises the `Signal` with each batch it sends. The `Settler`
+thread then folds the channel in, sets the settled events aside for the
+next `drain`, and sleeps until the first event still held can settle. When
+a drain has something to hand over, a failure or a settled event, it wakes
+the waker.
 
 ## Invariants and decisions
 
@@ -64,7 +73,16 @@ quiet period. Paths joined by a rename or a shared file id count as one.
    starts. It builds the native watcher first, with the channel its
    observer reports to, and hands it to the debouncer. The debouncer's
    thread sleeps while no event is pending. Dropping the watcher stops
-   the debouncer.
+   the debouncer, then stops and joins the settle thread.
+7. The settle thread sleeps while no event is held. A batch, a waker being
+   set and the time a held event can settle are all that wake it: raw
+   activity only puts an event off, so the thread reads it when that time
+   comes and sleeps again.
+8. The waker is woken once for what waits, after the queue is unlocked.
+   `drain` clears that, so a batch that settles after a drain wakes it
+   again; `set_waker` clears it too, so a waker set while a batch waits
+   hears of it. A watcher without a waker settles the same way and wakes
+   no one.
 
 ## Dependencies
 
@@ -91,7 +109,9 @@ quiet period. Paths joined by a rename or a shared file id count as one.
   writes its fixture tools through
   `acacia_process_supervisor::write_executable`, a dev-dependency).
   `src/tests/watch/` drives `PendingEvents` through a synthetic channel
-  and one native watcher; these compile only with `watch`.
+  and one native watcher, and `src/tests/watch/settle/` the settle thread
+  through a synthetic channel on the real clock; these compile only with
+  `watch`.
 - Step: `breadth.acacia-fs`, which runs with `watch` on.
 
 ## Entry points
