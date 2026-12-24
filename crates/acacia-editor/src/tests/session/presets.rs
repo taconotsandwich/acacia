@@ -20,8 +20,9 @@ fn session_creates_typed_preset_node_with_create_hints() {
     let node = session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .unwrap();
     assert!(node.components.contains_key("MeshFilter"));
     assert!(node.components.contains_key("MeshRenderer"));
@@ -62,8 +63,9 @@ fn session_create_mesh_node_for_existing_asset_references_the_asset_without_auth
     let node = session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .unwrap();
     let filter = node
         .components
@@ -90,8 +92,9 @@ fn session_create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
     let node = session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .unwrap();
     assert_eq!(node.position, [4.0, 5.0, 6.0]);
 }

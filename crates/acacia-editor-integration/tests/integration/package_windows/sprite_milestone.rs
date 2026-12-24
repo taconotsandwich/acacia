@@ -87,8 +87,9 @@ fn import_sprites(session: &mut EditorSession, project: &Path) -> Vec<String> {
             let image = session
                 .snapshot()
                 .assets
-                .into_iter()
+                .iter()
                 .find(|asset| asset.path == relative)
+                .cloned()
                 .unwrap()
                 .id;
             let kind = session.set_asset_field(&image, "/asset_kind", "sprite");
@@ -99,8 +100,9 @@ fn import_sprites(session: &mut EditorSession, project: &Path) -> Vec<String> {
             session
                 .snapshot()
                 .assets
-                .into_iter()
+                .iter()
                 .find(|asset| asset.kind == SPRITE_KIND && asset.path.starts_with(&prefix))
+                .cloned()
                 .unwrap()
                 .id
         })

@@ -15,7 +15,7 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
         ("projectPath", snapshot.project_path.clone().into()),
         (
             "nodes",
-            EditorHostValue::List(snapshot.nodes.clone().into_iter().map(world_node_value).collect()),
+            EditorHostValue::List(snapshot.nodes.iter().cloned().map(world_node_value).collect()),
         ),
         (
             "inspectorFields",
@@ -30,7 +30,7 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
         ),
         (
             "assets",
-            EditorHostValue::List(snapshot.assets.clone().into_iter().map(asset_value).collect()),
+            EditorHostValue::List(snapshot.assets.iter().cloned().map(asset_value).collect()),
         ),
         (
             "consoleEntries",

@@ -194,7 +194,7 @@ fn a_wrong_role_is_an_issue_of_its_row_while_a_role_is_viewed() {
             settings: NodeSettings::default(),
         },
     );
-    let mut nodes = snapshot.nodes.clone();
+    let mut nodes = snapshot.nodes.to_vec();
     nodes[2] = with_component(in_role(nodes[2].clone(), "client"), "Game.Missing", &[]);
     nodes[3] = in_role(nodes[3].clone(), "referee");
     state.set_component_manifest(DescriptorManifest {

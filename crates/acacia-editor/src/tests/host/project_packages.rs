@@ -10,7 +10,7 @@ fn host_reapplies_component_manifest_after_open_project() {
     // AudioListener component, then persist it.
     let mut authoring = EditorState::default();
     crate::project::create_project_into_state(&mut authoring, &project_dir, None).unwrap();
-    let mut nodes = authoring.snapshot().nodes;
+    let mut nodes = authoring.snapshot().nodes.to_vec();
     let mut listener = acacia_binary::Table::new();
     listener.insert("volume".to_string(), acacia_binary::Value::Float(0.25));
     nodes[0]

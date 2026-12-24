@@ -36,7 +36,8 @@ fn asset_preview_target_asset_ignores_non_node_selection_even_if_node_exists() {
     snapshot.assets = vec![
         acacia_editor::state::AssetEntry::new("node-id", "node", "acacia.node.nodeasset", "assets/scene.acacia"),
         acacia_editor::state::AssetEntry::new("tex-id", "tex", "acacia.image.texture", "assets/albedo.png"),
-    ];
+    ]
+    .into();
     snapshot.selected_asset_id.clear();
     let selection = AssetPreviewSelection {
         asset_id: "tex-id".to_string(),
@@ -52,7 +53,8 @@ fn asset_preview_target_asset_returns_matching_structure_or_selected_node_asset(
     snapshot.assets = vec![
         acacia_editor::state::AssetEntry::new("node-id", "node", "acacia.node.nodeasset", "assets/scene.acacia"),
         acacia_editor::state::AssetEntry::new("tex-id", "tex", "acacia.image.texture", "assets/albedo.png"),
-    ];
+    ]
+    .into();
 
     snapshot.selected_asset_id.clear();
     let selection = AssetPreviewSelection {

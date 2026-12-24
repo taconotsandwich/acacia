@@ -6,9 +6,8 @@ use uuid::Uuid;
 use crate::EditorTransactionId;
 
 use super::operation_scopes::{OperationScopeError, OperationScopes};
-use super::revised::Revised;
 use super::tool::ToolId;
-use super::{AssetEntry, EditorState, Node};
+use super::{AssetEntry, EditorState, Node, Revised};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct WorldDocumentMetadata {

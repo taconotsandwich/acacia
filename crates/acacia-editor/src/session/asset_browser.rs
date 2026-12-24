@@ -161,11 +161,10 @@ impl EditorSession {
     }
 
     pub(super) fn asset_id_for_path(&self, path: &str) -> Option<String> {
-        self.snapshot()
-            .assets
-            .into_iter()
+        self.assets()
+            .iter()
             .find(|asset| asset.path == path)
-            .map(|asset| asset.id)
+            .map(|asset| asset.id.clone())
     }
 }
 

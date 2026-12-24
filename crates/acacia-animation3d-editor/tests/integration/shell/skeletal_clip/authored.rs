@@ -79,8 +79,9 @@ pub(super) fn import_run(fixture: &mut SkeletalClipFixture, rig: &str) -> String
             session
                 .snapshot()
                 .assets
-                .into_iter()
+                .iter()
                 .find(|asset| asset.path == "assets/run.acaciadata")
+                .cloned()
                 .unwrap()
                 .id
         })
@@ -174,8 +175,9 @@ keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }]
             session
                 .snapshot()
                 .assets
-                .into_iter()
+                .iter()
                 .find(|asset| asset.path == "assets/loose.acaciadata")
+                .cloned()
                 .unwrap()
                 .id
         })

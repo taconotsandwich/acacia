@@ -12,10 +12,14 @@ use acacia_editor_protocol::{EditorHostResponse, EditorHostValue, routes::Lighti
 use acacia_scripting_core::ScriptReloadMode;
 
 pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostResponse {
-    let asset = session.snapshot().assets.into_iter().find(|asset| asset.path == path);
-    match asset {
-        Some(asset) => command_response(
-            session.select_asset(&asset.id),
+    let asset_id = session
+        .assets()
+        .iter()
+        .find(|asset| asset.path == path)
+        .map(|asset| asset.id.clone());
+    match asset_id {
+        Some(asset_id) => command_response(
+            session.select_asset(&asset_id),
             Some(EditorHostValue::from_json(serde_json::json!({ "selected": path }))),
         ),
         None => live_error_response(&format!("no asset at path: {path}")),

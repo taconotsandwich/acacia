@@ -53,8 +53,9 @@ fn host_instantiate_absent_parent_ignores_selection_and_lands_top_level() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("instance is in the snapshot");
     assert!(
         node.parent_id.is_none(),
@@ -83,8 +84,9 @@ fn host_instantiate_null_parent_ignores_selection_and_lands_top_level() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("instance is in the snapshot");
     assert!(
         node.parent_id.is_none(),

@@ -15,8 +15,9 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
     let asset = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == relative_path)
+        .cloned()
         .unwrap();
     assert_eq!(asset.kind, "TimelineAsset");
     let rows = asset
@@ -24,10 +25,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
         .iter()
         .filter(|field| field.group == "Timeline")
         .collect::<Vec<_>>();
-    let duration = rows
-        .iter()
-        .find(|field| field.field_key == "duration")
-        .unwrap();
+    let duration = rows.iter().find(|field| field.field_key == "duration").unwrap();
     assert!(duration.editable);
     assert_eq!(duration.value, "8.5");
 }
@@ -49,16 +47,16 @@ fn set_timeline_duration_rewrites_timeline_file() {
         .id
         .clone();
 
-    set_project_asset_field_journaled(&service, &mut state, &asset_id, "duration", "12.25")
-        .unwrap();
+    set_project_asset_field_journaled(&service, &mut state, &asset_id, "duration", "12.25").unwrap();
 
     let source = std::fs::read_to_string(project_dir.join(relative_path)).unwrap();
     assert!(source.contains("duration = 12.25"));
     let asset = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.id == asset_id)
+        .cloned()
         .unwrap();
     let duration = asset
         .inspector_fields
@@ -174,8 +172,9 @@ fn timeline_inspector_duration_preserves_authored_precision() {
     let asset = state
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == relative_path)
+        .cloned()
         .unwrap();
     let duration = asset
         .inspector_fields
@@ -249,11 +248,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
     assert_eq!(middle[0].node, "Cube");
     match &middle[0].value {
         TimelineSampleValue::Position(position) => {
-            assert!(
-                (position[1] - 1.0).abs() < 1e-5,
-                "y at t=2 is {}",
-                position[1]
-            );
+            assert!((position[1] - 1.0).abs() < 1e-5, "y at t=2 is {}", position[1]);
             assert!(position[0].abs() < 1e-5 && position[2].abs() < 1e-5);
         }
         other => panic!("expected a position sample, got {other:?}"),

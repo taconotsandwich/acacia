@@ -1,5 +1,6 @@
 use std::fmt;
 use std::ops::{Deref, DerefMut};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Revisions handed out so far. Zero is left to [`Revised::default`].
@@ -9,7 +10,13 @@ fn fresh_revision() -> u64 {
     REVISIONS.fetch_add(1, Ordering::Relaxed)
 }
 
-/// A value with a revision that changes whenever the value may have.
+/// A shared value with a revision that changes whenever the value may have.
+///
+/// A clone shares its source's value, so the undo history and every snapshot
+/// hold the list of a large world without copying it. A mutable access copies
+/// the value first when something else holds it, so no holder sees it change.
+/// Assign a new `Revised` to replace the whole value: writing through the old
+/// one copies contents that are about to go.
 ///
 /// Every mutable access takes a fresh revision and a clone keeps its
 /// source's, so two values with the same revision hold the same contents.
@@ -17,22 +24,31 @@ fn fresh_revision() -> u64 {
 /// the dirty checks of a large world cheap while it stays saved or is undone
 /// back to its saved state. Values with different revisions still compare
 /// their contents, so an edit undone by hand compares equal as before.
-#[derive(Clone, Default)]
-pub(super) struct Revised<T> {
-    value: T,
+#[derive(Default)]
+pub struct Revised<T> {
+    value: Arc<T>,
     revision: u64,
 }
 
 impl<T> Revised<T> {
-    pub(super) fn new(value: T) -> Self {
+    pub(crate) fn new(value: T) -> Self {
         Self {
-            value,
+            value: Arc::new(value),
             revision: fresh_revision(),
         }
     }
 
-    pub(super) fn revision(&self) -> u64 {
+    pub(crate) fn revision(&self) -> u64 {
         self.revision
+    }
+}
+
+impl<T> Clone for Revised<T> {
+    fn clone(&self) -> Self {
+        Self {
+            value: Arc::clone(&self.value),
+            revision: self.revision,
+        }
     }
 }
 
@@ -50,16 +66,28 @@ impl<T> Deref for Revised<T> {
     }
 }
 
-impl<T> DerefMut for Revised<T> {
+impl<T: Clone> DerefMut for Revised<T> {
     fn deref_mut(&mut self) -> &mut T {
         self.revision = fresh_revision();
-        &mut self.value
+        Arc::make_mut(&mut self.value)
+    }
+}
+
+impl<'a, T> IntoIterator for &'a Revised<T>
+where
+    &'a T: IntoIterator,
+{
+    type Item = <&'a T as IntoIterator>::Item;
+    type IntoIter = <&'a T as IntoIterator>::IntoIter;
+
+    fn into_iter(self) -> Self::IntoIter {
+        (&*self.value).into_iter()
     }
 }
 
 impl<T: PartialEq> PartialEq for Revised<T> {
     fn eq(&self, other: &Self) -> bool {
-        self.revision == other.revision || self.value == other.value
+        self.revision == other.revision || *self.value == *other.value
     }
 }
 

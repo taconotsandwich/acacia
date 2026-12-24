@@ -102,3 +102,20 @@ fn a_snapshot_keeps_its_nodes_and_assets_when_the_state_changes() {
     assert!(current.assets.is_empty());
     assert!(current != held, "the two snapshots say different things");
 }
+
+#[test]
+fn snapshots_share_the_nodes_and_assets_the_state_did_not_touch() {
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    state.create_node();
+    state.set_assets(vec![AssetEntry::new("crate", "crate", "Texture", "assets/crate.png")]);
+    let first = state.snapshot();
+
+    state.rename_node(&first.selected_node_id, "Renamed").unwrap();
+
+    let second = state.snapshot();
+    assert!(std::ptr::eq(&*first.assets, &*second.assets), "a rename reads no asset");
+    assert!(!std::ptr::eq(&*first.nodes, &*second.nodes));
+    let third = state.snapshot();
+    assert!(std::ptr::eq(&*second.nodes, &*third.nodes), "a build copies no node");
+}

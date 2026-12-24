@@ -7,7 +7,7 @@ use acacia_import::ImporterMetadata;
 use super::reference_field_commands::SerializedReferenceFieldValue;
 use super::tool::{ToolId, ToolSet};
 use super::{
-    AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField, InspectorSection, Node,
+    AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField, InspectorSection, Node, Revised,
     ScriptBehaviorEntry, TimelinePanelView,
 };
 use crate::launcher::RecentProjectEntry;
@@ -20,9 +20,9 @@ pub struct EditorPanelSnapshot {
     pub log_panel: crate::presentation::activity::LogPanel,
     pub project_name: String,
     pub project_path: String,
-    pub nodes: Vec<Node>,
+    pub nodes: Revised<Vec<Node>>,
     pub inspector_fields: Vec<InspectorField>,
-    pub assets: Vec<AssetEntry>,
+    pub assets: Revised<Vec<AssetEntry>>,
     pub camera_renderer_defaults: HashMap<String, String>,
     pub component_descriptors: Vec<ComponentDescriptor>,
     pub script_behaviors: Vec<ScriptBehaviorEntry>,

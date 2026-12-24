@@ -105,8 +105,9 @@ fn host_create_node_dimension_general_at_top_level() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("created node is in the snapshot");
     assert_eq!(node.dimension(), NodeDimension::General);
     assert!(node.parent_id.is_none());
@@ -141,8 +142,9 @@ fn host_create_node_dimension_2d_at_top_level() {
         .session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.id == node_id)
+        .cloned()
         .expect("created node is in the snapshot");
     assert_eq!(node.dimension(), NodeDimension::D2);
     let saved = node.to_node_data().expect("2D node serializes");

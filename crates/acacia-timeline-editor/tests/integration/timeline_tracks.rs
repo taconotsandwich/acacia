@@ -100,8 +100,9 @@ fn open_editor(root: &Path, path: &str) -> (App, SessionThread, acacia_core::Ent
     let id = session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == path)
+        .cloned()
         .unwrap()
         .id;
     assert!(session.select_asset(&id).is_success());

@@ -13,8 +13,9 @@ fn timeline_gestures_keep_untouched_timing_at_source_precision() {
     let id = session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == path)
+        .cloned()
         .unwrap()
         .id;
     session.select_asset(&id);
@@ -70,8 +71,9 @@ fn timeline_gestures_preview_without_writes_and_commit_one_undoable_edit() {
     let id = session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == path)
+        .cloned()
         .unwrap()
         .id;
     session.select_asset(&id);

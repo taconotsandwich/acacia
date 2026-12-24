@@ -125,7 +125,7 @@ fn atomic_source_batch_resolves_suppressed_claimed_selection_from_published_regi
         .get(&shared_key)
         .is_none());
 
-    let mut edited = state.snapshot().assets;
+    let mut edited = state.snapshot().assets.to_vec();
     edited.push(AssetEntry::new(
         "phantom",
         "phantom.txt",
@@ -240,7 +240,7 @@ fn apply_background_import_outcome_loads_current_generation_and_keeps_the_steps_
 
     // Build a non-empty undo history with an in-memory-only asset edit that adds
     // a phantom entry the on-disk registry does not know about.
-    let mut edited = state.snapshot().assets;
+    let mut edited = state.snapshot().assets.to_vec();
     edited.push(AssetEntry::new(
         "phantom",
         "phantom.txt",

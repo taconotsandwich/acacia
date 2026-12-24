@@ -19,9 +19,8 @@ pub(super) fn scan_project(
     let mut remember_sources = |session: &EditorSession| {
         paths.extend(
             session
-                .snapshot()
-                .assets
-                .into_iter()
+                .assets()
+                .iter()
                 .map(|asset| asset.path.split('#').next().unwrap_or_default().to_string()),
         );
     };

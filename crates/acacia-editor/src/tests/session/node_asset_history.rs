@@ -23,8 +23,9 @@ fn part_of(session: &EditorSession, instance: &str) -> String {
     session
         .snapshot()
         .nodes
-        .into_iter()
+        .iter()
         .find(|node| node.parent_id.as_deref() == Some(instance) && node.name == "Part")
+        .cloned()
         .expect("the instance holds Part")
         .id
 }

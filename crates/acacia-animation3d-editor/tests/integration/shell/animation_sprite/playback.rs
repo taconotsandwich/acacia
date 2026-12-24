@@ -208,8 +208,9 @@ fn the_panel_hides_and_stops_the_preview_when_it_stops_showing_a_sprite_clip() {
             let id = session
                 .snapshot()
                 .assets
-                .into_iter()
+                .iter()
                 .find(|asset| asset.path == image)
+                .cloned()
                 .unwrap()
                 .id;
             assert!(session.select_asset(&id).is_success());

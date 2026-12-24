@@ -187,8 +187,8 @@ fn successful_exact_generation_apply_clears_matching_primary_and_artifact_diagno
         .state
         .snapshot()
         .assets
-        .into_iter()
-        .map(|asset| asset.id)
+        .iter()
+        .map(|asset| asset.id.clone())
         .collect::<std::collections::BTreeSet<_>>();
     assert!(asset_ids.contains(&fixture.primary_id.to_string()));
     assert!(asset_ids.contains(&fixture.subasset_id.to_string()));

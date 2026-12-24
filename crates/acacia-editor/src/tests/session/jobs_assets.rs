@@ -15,8 +15,9 @@ fn session_imports_and_reimports_assets() {
     let asset = session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == "assets/custom/data.txt")
+        .cloned()
         .unwrap();
     assert_eq!(asset.kind, "acacia.loader.text");
     assert_eq!(asset.lifecycle_state, crate::state::AssetLifecycleState::Imported);
@@ -38,8 +39,9 @@ fn session_imports_and_reimports_assets() {
     let stale = session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == "assets/custom/data.txt")
+        .cloned()
         .unwrap();
     assert_eq!(stale.lifecycle_state, crate::state::AssetLifecycleState::ImportStale);
 
@@ -48,8 +50,9 @@ fn session_imports_and_reimports_assets() {
     let refreshed = session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == "assets/custom/data.txt")
+        .cloned()
         .unwrap();
     assert_eq!(refreshed.lifecycle_state, crate::state::AssetLifecycleState::Imported);
 }

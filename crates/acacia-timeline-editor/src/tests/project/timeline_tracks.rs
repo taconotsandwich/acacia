@@ -29,16 +29,15 @@ impl TimelineTrackDescriptor for CueTrack {
         Ok(payload)
     }
 
-    fn edit_clip(
-        &self,
-        clip: &mut toml_edit::Table,
-        field: &str,
-        value: &str,
-    ) -> Result<(), TimelineTrackError> {
+    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), TimelineTrackError> {
         match field {
             "cue" => clip["cue"] = toml_edit::value(value),
             "start" => clip["start"] = toml_edit::value(99.0),
-            _ => return Err(TimelineTrackError::UnknownField { field: field.to_owned() }),
+            _ => {
+                return Err(TimelineTrackError::UnknownField {
+                    field: field.to_owned(),
+                });
+            }
         }
         Ok(())
     }
@@ -58,14 +57,11 @@ impl TimelineTrackDescriptor for PreviewTrack {
         Ok(payload)
     }
 
-    fn edit_clip(
-        &self,
-        clip: &mut toml_edit::Table,
-        field: &str,
-        value: &str,
-    ) -> Result<(), TimelineTrackError> {
+    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), TimelineTrackError> {
         if field != "cue" {
-            return Err(TimelineTrackError::UnknownField { field: field.to_owned() });
+            return Err(TimelineTrackError::UnknownField {
+                field: field.to_owned(),
+            });
         }
         clip["cue"] = toml_edit::value(value);
         Ok(())
@@ -103,8 +99,9 @@ fn session_with_timeline() -> (tempfile::TempDir, EditorSession, String, PathBuf
     let id = session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == path)
+        .cloned()
         .unwrap()
         .id;
     assert!(session.select_asset(&id).is_success());
@@ -122,8 +119,7 @@ fn document(source: &Path) -> toml_edit::DocumentMut {
 fn a_registered_track_creates_edits_moves_and_trims_clips() {
     register_timeline_track(Arc::new(CueTrack("TestCueAuthoring"))).unwrap();
     let (_temp, mut state, service, asset_id, source) = project_with_empty_timeline();
-    let (_op, track) =
-        timeline_add_track(&service, &mut state, &asset_id, "Cues", "TestCueAuthoring").unwrap();
+    let (_op, track) = timeline_add_track(&service, &mut state, &asset_id, "Cues", "TestCueAuthoring").unwrap();
     let (_op, clip) = timeline_add_clip(&service, &mut state, &asset_id, &track, 1.0, 2.0).unwrap();
 
     let written = document(&source);
@@ -132,31 +128,18 @@ fn a_registered_track_creates_edits_moves_and_trims_clips() {
     assert_eq!(written["start"].as_float(), Some(1.0));
     assert_eq!(written["duration"].as_float(), Some(2.0));
     assert_eq!(written["length"].as_float(), Some(2.0));
-    assert!(
-        written["cue"].as_str().is_some(),
-        "the descriptor's payload"
-    );
+    assert!(written["cue"].as_str().is_some(), "the descriptor's payload");
     let (_, clips) = read_timeline_tracks(&source);
     assert_eq!(clips.len(), 1, "the panel shows the clip like any other");
     assert_eq!(clips[0].track_id, track);
 
     let before = std::fs::read(&source).unwrap();
-    let edit = timeline_edit_clip_payload(
-        &service, &mut state, &asset_id, &track, &clip, "cue", "drop",
-    )
-    .unwrap();
+    let edit = timeline_edit_clip_payload(&service, &mut state, &asset_id, &track, &clip, "cue", "drop").unwrap();
     assert!(edit.has_effect());
     let after = std::fs::read(&source).unwrap();
-    assert_eq!(
-        document(&source)["tracks"][0]["clips"][0]["cue"].as_str(),
-        Some("drop")
-    );
+    assert_eq!(document(&source)["tracks"][0]["clips"][0]["cue"].as_str(), Some("drop"));
     edit.undo(&service).unwrap();
-    assert_eq!(
-        std::fs::read(&source).unwrap(),
-        before,
-        "one edit, one undo"
-    );
+    assert_eq!(std::fs::read(&source).unwrap(), before, "one edit, one undo");
     edit.redo(&service).unwrap();
     assert_eq!(std::fs::read(&source).unwrap(), after);
 
@@ -166,24 +149,17 @@ fn a_registered_track_creates_edits_moves_and_trims_clips() {
     let moved = &moved["tracks"][0]["clips"][0];
     assert_eq!(moved["start"].as_float(), Some(3.5));
     assert_eq!(moved["duration"].as_float(), Some(1.5));
-    assert_eq!(
-        moved["cue"].as_str(),
-        Some("drop"),
-        "timing leaves the payload"
-    );
+    assert_eq!(moved["cue"].as_str(), Some("drop"), "timing leaves the payload");
 }
 
 #[test]
 fn a_refused_payload_edit_leaves_the_document_alone() {
     register_timeline_track(Arc::new(CueTrack("TestCueRefusal"))).unwrap();
     let (_temp, mut state, service, asset_id, source) = project_with_empty_timeline();
-    let (_op, cues) =
-        timeline_add_track(&service, &mut state, &asset_id, "Cues", "TestCueRefusal").unwrap();
+    let (_op, cues) = timeline_add_track(&service, &mut state, &asset_id, "Cues", "TestCueRefusal").unwrap();
     let (_op, clip) = timeline_add_clip(&service, &mut state, &asset_id, &cues, 1.0, 2.0).unwrap();
-    let (_op, moves) =
-        timeline_add_track(&service, &mut state, &asset_id, "Move", "Transform3DPosition").unwrap();
-    let (_op, moved) =
-        timeline_add_clip(&service, &mut state, &asset_id, &moves, 1.0, 2.0).unwrap();
+    let (_op, moves) = timeline_add_track(&service, &mut state, &asset_id, "Move", "Transform3DPosition").unwrap();
+    let (_op, moved) = timeline_add_clip(&service, &mut state, &asset_id, &moves, 1.0, 2.0).unwrap();
     let before = std::fs::read(&source).unwrap();
 
     for (track, clip, field, why) in [
@@ -191,8 +167,7 @@ fn a_refused_payload_edit_leaves_the_document_alone() {
         (&cues, &clip, "start", "the descriptor reached the timing"),
         (&moves, &moved, "cue", "a transform track has no descriptor"),
     ] {
-        let edit =
-            timeline_edit_clip_payload(&service, &mut state, &asset_id, track, clip, field, "drop");
+        let edit = timeline_edit_clip_payload(&service, &mut state, &asset_id, track, clip, field, "drop");
         assert!(
             matches!(edit, Err(EditorProjectError::InvalidTimelineEdit(_))),
             "{why}: {edit:?}"
@@ -228,8 +203,7 @@ fn a_descriptor_cannot_write_what_the_timeline_owns() {
     register_timeline_track(Arc::new(Payload("TestTimed", &["start"]))).unwrap();
     let (_temp, mut state, service, asset_id, source) = project_with_empty_timeline();
     for type_name in ["TestEmpty", "TestTimed"] {
-        let (_op, track) =
-            timeline_add_track(&service, &mut state, &asset_id, "T", type_name).unwrap();
+        let (_op, track) = timeline_add_track(&service, &mut state, &asset_id, "T", type_name).unwrap();
         let before = std::fs::read(&source).unwrap();
         let added = timeline_add_clip(&service, &mut state, &asset_id, &track, 0.0, 1.0);
         assert!(
@@ -266,8 +240,9 @@ fn a_registered_track_uses_the_timeline_gestures_and_reopens() {
         session
             .snapshot()
             .assets
-            .into_iter()
+            .iter()
             .find(|asset| asset.path == path)
+            .cloned()
             .unwrap()
             .id
     };
@@ -275,9 +250,7 @@ fn a_registered_track_uses_the_timeline_gestures_and_reopens() {
     session.select_asset(&id);
     let added = session.timeline_add_track(&id, "Cues", "TestCueGestures");
     assert!(added.is_success(), "{added:?}");
-    let track = session.snapshot().timeline_panel.unwrap().tracks[0]
-        .id
-        .clone();
+    let track = session.snapshot().timeline_panel.unwrap().tracks[0].id.clone();
     session.select_timeline_clip(&track, "");
     let appended = session.timeline_append_clip();
     assert!(appended.is_success(), "{appended:?}");
@@ -293,29 +266,18 @@ fn a_registered_track_uses_the_timeline_gestures_and_reopens() {
     assert!(preview.drag.is_some(), "the drag previews on the lane");
     assert_eq!(std::fs::read(&source).unwrap(), before);
     assert!(session.cancel_timeline_drag().drag.is_none());
-    assert_eq!(
-        std::fs::read(&source).unwrap(),
-        before,
-        "cancel writes nothing"
-    );
+    assert_eq!(std::fs::read(&source).unwrap(), before, "cancel writes nothing");
     let cancelled = session.snapshot().timeline_panel.unwrap();
     assert_eq!(cancelled.clips[0].start, start);
     assert_eq!(cancelled.clips[0].duration, duration);
-    assert!(
-        !session.commit_timeline_drag().is_success(),
-        "nothing left to commit"
-    );
+    assert!(!session.commit_timeline_drag().is_success(), "nothing left to commit");
 
     // A track that declares no sampling previews nothing: the playhead moves over
     // its clip and no value comes back.
     let inside = start as f32 + 0.5;
     assert_eq!(session.scrub_timeline(inside).playhead, inside);
     assert!(session.sample_selected_timeline(inside).is_empty());
-    assert_eq!(
-        std::fs::read(&source).unwrap(),
-        before,
-        "scrub writes nothing"
-    );
+    assert_eq!(std::fs::read(&source).unwrap(), before, "scrub writes nothing");
 
     // The transform tracks' gestures commit it, one undo entry each.
     session.begin_timeline_drag(&track, &clip, TimeSpanDrag::Move, 100.0, 100.0);
@@ -347,11 +309,7 @@ fn a_registered_track_uses_the_timeline_gestures_and_reopens() {
     assert_eq!(view.clips[0].duration, duration + 0.5);
     let written = document(&source);
     let written = &written["tracks"][0]["clips"][0];
-    assert_eq!(
-        written["length"].as_float(),
-        Some(duration),
-        "the payload stayed"
-    );
+    assert_eq!(written["length"].as_float(), Some(duration), "the payload stayed");
     assert_eq!(std::fs::read(&source).unwrap(), marked);
 }
 
@@ -484,11 +442,7 @@ fn a_registered_clip_shows_its_payload_and_edits_with_history() {
     register_timeline_track(Arc::new(PreviewTrack("TestCueInspected"))).unwrap();
     let (_temp, mut session, id, project, path) = session_with_timeline();
     let source = project.join(&path);
-    assert!(
-        session
-            .timeline_add_track_of_type("TestCueInspected")
-            .is_success()
-    );
+    assert!(session.timeline_add_track_of_type("TestCueInspected").is_success());
     assert!(session.timeline_append_clip().is_success());
     let view = session.snapshot().timeline_panel.unwrap();
     let (track, clip) = (view.tracks[0].id.clone(), view.clips[0].id.clone());
@@ -577,11 +531,8 @@ fn adding_a_registered_track_selects_it() {
     register_timeline_track(Arc::new(CueTrack("TestCueSelected"))).unwrap();
     let (_temp, mut session, ..) = session_with_timeline();
     let selected = |session: &EditorSession| session.snapshot().timeline_selection.track;
-    let track_at = |session: &EditorSession, index: usize| {
-        session.snapshot().timeline_panel.unwrap().tracks[index]
-            .id
-            .clone()
-    };
+    let track_at =
+        |session: &EditorSession, index: usize| session.snapshot().timeline_panel.unwrap().tracks[index].id.clone();
 
     // A transform add keeps the track the panel already has.
     for _ in 0..2 {
@@ -593,11 +544,7 @@ fn adding_a_registered_track_selects_it() {
     assert_eq!(selected(&session), first);
 
     // A registered track is the selection after its add.
-    assert!(
-        session
-            .timeline_add_track_of_type("TestCueSelected")
-            .is_success()
-    );
+    assert!(session.timeline_add_track_of_type("TestCueSelected").is_success());
     let registered = track_at(&session, 2);
     assert_eq!(selected(&session), registered);
     assert!(session.timeline_append_clip().is_success());
@@ -607,11 +554,7 @@ fn adding_a_registered_track_selects_it() {
     // A further transform add leaves it selected; a further registered add moves on.
     assert!(session.timeline_add_default_track().is_success());
     assert_eq!(selected(&session), registered);
-    assert!(
-        session
-            .timeline_add_track_of_type("TestCueSelected")
-            .is_success()
-    );
+    assert!(session.timeline_add_track_of_type("TestCueSelected").is_success());
     assert_eq!(selected(&session), track_at(&session, 4));
 }
 

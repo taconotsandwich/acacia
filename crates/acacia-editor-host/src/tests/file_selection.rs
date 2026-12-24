@@ -71,8 +71,9 @@ fn moving_a_selected_asset_relocates_it_and_updates_its_path() {
     let asset = session
         .snapshot()
         .assets
-        .into_iter()
+        .iter()
         .find(|asset| asset.path == "assets/notes.txt")
+        .cloned()
         .expect("imported asset in snapshot");
     assert!(FileSelection::move_asset(&session).is_none());
 

@@ -79,12 +79,12 @@ impl EditorState {
             log_panel: crate::presentation::activity::LogPanel::default(),
             project_name: self.project_name.clone(),
             project_path: self.project_path.clone(),
-            nodes: self.expanded_nodes.to_vec(),
+            nodes: self.expanded_nodes.clone(),
             inspector_fields: inspector_sections
                 .iter()
                 .flat_map(|section| section.fields.iter().cloned())
                 .collect(),
-            assets: self.assets.to_vec(),
+            assets: self.assets.clone(),
             camera_renderer_defaults: self.camera_renderer_defaults(),
             component_descriptors,
             script_behaviors: self.script_behaviors.clone(),
