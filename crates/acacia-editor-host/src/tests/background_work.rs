@@ -39,14 +39,14 @@ fn idle_background_work_builds_no_snapshot() {
     let thumbnails = ThumbnailCache::new(|image| image);
     let start = Instant::now();
 
-    // Each tick is due for the asset rescan; the first one also refills
+    // Each tick is due for the file rereads; the first one also refills
     // the thumbnail queue.
-    for scan in 1..=3 {
+    for reread in 1..=3 {
         let idle = background.tick(
             &mut session,
             &render,
             &thumbnails,
-            start + IMPORT_ACTION_SCAN_INTERVAL * scan,
+            start + FILE_REREAD_INTERVAL * reread,
         );
         assert!(idle.refresh_hints.is_empty());
     }
@@ -54,7 +54,7 @@ fn idle_background_work_builds_no_snapshot() {
     assert_eq!(
         EditorSession::snapshot_builds(),
         builds,
-        "rescanning the assets reads them from the session"
+        "background work reads the session without a snapshot"
     );
 }
 
@@ -156,13 +156,10 @@ fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
     let mut session = EditorSession::from_state(state).with_launcher(launcher_in(&temp.path().join("user")));
     let start = Instant::now();
 
-    let imported = background.tick(&mut session, &render, &thumbnails, start + IMPORT_ACTION_SCAN_INTERVAL);
-    let idle = background.tick(
-        &mut session,
-        &render,
-        &thumbnails,
-        start + IMPORT_ACTION_SCAN_INTERVAL * 2,
-    );
+    // The list moved since the tracker last compared it, so the next tick
+    // finds the change without waiting for any interval.
+    let imported = background.tick(&mut session, &render, &thumbnails, start);
+    let idle = background.tick(&mut session, &render, &thumbnails, start);
 
     assert_eq!(imported.imported_assets.changed_ids(), [id]);
     assert!(imported.imported_assets.removed_ids().is_empty());

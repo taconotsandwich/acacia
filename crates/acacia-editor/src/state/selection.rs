@@ -344,6 +344,11 @@ impl EditorState {
         &self.assets
     }
 
+    /// A number that differs after any change to [`Self::assets`].
+    pub(crate) fn assets_revision(&self) -> u64 {
+        self.assets.revision()
+    }
+
     pub fn set_inspector_locked(&mut self, locked: bool) {
         if !locked {
             self.inspector_locked_target = None;

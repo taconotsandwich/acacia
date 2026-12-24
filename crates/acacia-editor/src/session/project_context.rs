@@ -445,6 +445,13 @@ impl EditorSession {
         self.workspace.state.assets()
     }
 
+    /// A number that differs after any change to [`Self::assets`]: two reads
+    /// that give the same number saw the same list, so a reader can tell an
+    /// unchanged list without comparing it.
+    pub fn assets_revision(&self) -> u64 {
+        self.workspace.state.assets_revision()
+    }
+
     /// The editor state a package editor reads its asset and selection from,
     /// without building a snapshot. Edits go through [`Self::edit_context`].
     pub fn editor_state(&self) -> &EditorState {
