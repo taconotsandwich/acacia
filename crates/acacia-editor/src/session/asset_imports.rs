@@ -105,6 +105,13 @@ impl EditorSession {
     /// undo step, and answer with the asset each was imported to, in their
     /// order. A path that cannot be imported leaves every asset as it was.
     pub fn import_assets(&mut self, paths: &[String], force: bool) -> (EditorCommandResult, Option<Vec<AssetId>>) {
+        if self.hold_asset_import(paths, force) {
+            let message = "The import waits for StopAssetEditing.";
+            return (
+                EditorCommandResult::succeeded(message, "assets", vec![EditorRefreshHint::Console]),
+                None,
+            );
+        }
         let imported = self.project_import_service().and_then(|service| {
             project::import_project_asset_sources(&service, &mut self.workspace.state, paths, force)
         });

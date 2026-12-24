@@ -80,7 +80,8 @@ impl EditorServices {
         spec: &'static RouteSpec,
         request: &EditorHostRequest,
     ) -> RequestOutcome {
-        if !self.background.imports_in_background() {
+        // An open asset editing batch holds the import for its stop.
+        if !self.background.imports_in_background() || self.session.borrow().asset_editing() {
             return host.dispatch_spec(&mut self.session.borrow_mut(), spec, request).into();
         }
         let AssetImportRequest { paths, force } = match asset_import_request(request) {

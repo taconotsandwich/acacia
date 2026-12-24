@@ -396,6 +396,43 @@ fn record_refuses_operations_whose_data_lacks_their_undo() {
     );
 }
 
+fn import_route(path: &str) -> EditorHostRequest {
+    EditorHostRequest::new("Acacia.Project.Import").with_argument("paths", EditorHostValue::List(vec![path.into()]))
+}
+
+/// Imports between StartAssetEditing and the StopAssetEditing that ends
+/// the outermost batch wait for it, and run then as one undo step.
+#[test]
+fn imports_in_an_asset_editing_batch_wait_and_are_one_undo_step() {
+    let (_temp, project_dir, mut host) = open_project();
+    let first = write_source(&project_dir, "plant trees\n");
+    let second = project_dir.join("assets/notes/later.txt");
+    std::fs::write(&second, "water trees\n").unwrap();
+    let start = || EditorHostRequest::new("Acacia.Editor.Session.Assets.StartAssetEditing");
+    let stop = || EditorHostRequest::new("Acacia.Editor.Session.Assets.StopAssetEditing");
+
+    succeeds(&mut host, start());
+    succeeds(&mut host, start());
+    succeeds(&mut host, import_route("assets/notes/todo.txt"));
+    succeeds(&mut host, stop());
+    succeeds(&mut host, import_route("assets/notes/later.txt"));
+    assert_eq!(
+        asset_id(&host, "assets/notes/todo.txt"),
+        None,
+        "imports wait for the outermost stop"
+    );
+    assert!(!host.session.snapshot().can_undo);
+    succeeds(&mut host, stop());
+    assert!(asset_id(&host, "assets/notes/todo.txt").is_some());
+    assert!(asset_id(&host, "assets/notes/later.txt").is_some());
+
+    undo(&mut host);
+    assert!(!first.exists() && !second.exists(), "one undo takes both imports");
+    assert!(!host.session.snapshot().can_undo);
+    let response = host.dispatch(stop());
+    assert!(!response.is_success(), "a stop with no batch open is refused");
+}
+
 /// Custom commands whose revert command fails.
 #[derive(Debug)]
 struct FailingRevert;

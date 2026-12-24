@@ -25,6 +25,8 @@ pub use component_editors::{
     ComponentEditorRefusal, ComponentEditorTarget, ComponentFieldEdit,
 };
 pub use custom_operations::{CustomOperation, CustomOperationCommands, CustomOperationError};
+#[path = "session/asset_editing.rs"]
+mod asset_editing;
 #[path = "session/build.rs"]
 mod build;
 #[path = "session/component_editor_guis.rs"]
@@ -232,6 +234,7 @@ pub struct EditorSession {
     headless_profiler_config: acacia_profiler::ProfilerConfig,
     remote_inspection: RemoteInspectionSession,
     previews: PreviewDomain,
+    asset_editing: asset_editing::AssetEditing,
     /// The packages' own state.
     domains: SessionDomains,
     pending_package_refresh_recovery: Option<project::PendingPackageRefreshRecovery>,
@@ -271,6 +274,7 @@ impl Default for EditorSession {
             headless_profiler_config: acacia_profiler::ProfilerConfig::default(),
             remote_inspection: RemoteInspectionSession::default(),
             previews: PreviewDomain::default(),
+            asset_editing: asset_editing::AssetEditing::default(),
             domains: SessionDomains::default(),
             pending_package_refresh_recovery: None,
             package_refresh_recovery_error: None,

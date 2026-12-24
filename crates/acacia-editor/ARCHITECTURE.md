@@ -24,6 +24,7 @@ Package: `acacia-editor`. Zone: tooling.
   undo and redo restore exact bytes; a step that fails part way puts every file of the step back.
   Folders and imports are steps through the editor trash; a custom step runs the commands of the
   loaded extension code (`CustomOperationCommands`), and a barrier drops it when that code unloads.
+  Imports in an asset editing batch wait for its outermost stop and run as one step.
 - Holds editor view state apart from widgets (`EditorPresentation`) and the dock (`dock`).
 - Defines the seams package editor crates register into (`package`) and serves
   their routes (`PackageRouteHandler`). `acacia-editor-ffi` exports the C ABI.

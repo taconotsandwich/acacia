@@ -2241,16 +2241,19 @@ expression: value
       "kind": "command",
       "refresh": [],
       "requirements": [],
-      "result": "no-op command result",
+      "result": "command result",
       "scope": "session"
     },
     {
       "api": "Acacia.Editor.Session.Assets.StopAssetEditing",
       "arguments": [],
       "kind": "command",
-      "refresh": [],
+      "refresh": [
+        "assets",
+        "history"
+      ],
       "requirements": [],
-      "result": "no-op command result",
+      "result": "command result",
       "scope": "session"
     },
     {

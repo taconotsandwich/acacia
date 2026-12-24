@@ -437,25 +437,25 @@ route_group! {
         kind: Command,
         scope: Session,
         agent: true,
-        description: "Record an asset-editing batch boundary.",
+        description: "Open an asset editing batch: imports wait for the StopAssetEditing that ends it.",
         arguments: [
         ],
-        result: "no-op command result",
+        result: "command result",
         requirements: [],
         refresh: [],
-        notes: [],
+        notes: ["Batches nest; imports wait until the outermost ends."],
     }
     EDITOR_SESSION_ASSETS_STOP_ASSET_EDITING => AssetsEditorAssetsStopAssetEditing {
         api: "Acacia.Editor.Session.Assets.StopAssetEditing",
         kind: Command,
         scope: Session,
         agent: true,
-        description: "Record an asset-editing batch boundary.",
+        description: "End the innermost asset editing batch; ending the outermost runs the imports it held as one import, one undo step.",
         arguments: [
         ],
-        result: "no-op command result",
+        result: "command result",
         requirements: [],
-        refresh: [],
-        notes: [],
+        refresh: [crate::routes::RefreshTarget::Assets, crate::routes::RefreshTarget::History],
+        notes: ["Errors when no batch is open."],
     }
 }
