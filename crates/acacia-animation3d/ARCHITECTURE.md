@@ -55,11 +55,12 @@ Package: `acacia-animation3d`. Zone: runtime.
    `AnimationTransformPropagate` in `Phase::LateUpdate` for `Frame` animators and in
    `Phase::FixedUpdate` for `Fixed` ones. A `Fixed` animator advances by what acacia-app's
    `TimeState::fixed_step_secs` says a fixed step is on its clock; a `Frame` one by its clock's delta.
-2. Per animator, `animation_evaluate` resolves skeleton and graph (a
-   missing graph, or one authored for another skeleton, writes the rest
-   pose), binds the LOD layout, applies cadence, advances montages, runs
-   `evaluate_recorded_with_instance`, writes `PoseOutput`, `SkinningData`,
-   morph weights and `RootMotionDelta`, and emits `AnimationTagEvent`s.
+   Transform propagation runs only when a transform, `Parent` or socket it reads was added, written or made active;
+   removal hooks mark the node that loses its parent or its socket.
+2. Per animator, `animation_evaluate` resolves skeleton and graph (a missing graph, or one authored for another
+   skeleton, writes the rest pose), binds the LOD layout, applies cadence, advances montages, runs
+   `evaluate_recorded_with_instance`, writes `PoseOutput`, `SkinningData`, morph weights and `RootMotionDelta`, and
+   emits `AnimationTagEvent`s.
 3. With `runtime-render`, `AnimationViewLod` in `Phase::EarlyUpdate` picks
    each `View` animator's level from the last render LOD, and
    `AnimationPlugin3D` adds `Phase::PreRender` sets for controller outputs,
@@ -92,9 +93,8 @@ Package: `acacia-animation3d`. Zone: runtime.
    another compiled graph fails whole (`AnimationStateError::GraphMismatch`).
 9. Inspection only reads; `AnimationPreview` runs a graph in a world of
    its own, stepped by its owner, who drains its asset events.
-10. Only frame-clock animators without ragdoll or root motion skip
-    evaluations (`AnimationEvaluationCadence`); fixed-clock animators
-    evaluate every tick.
+10. Only frame-clock animators without ragdoll or root motion skip evaluations (`AnimationEvaluationCadence`);
+    fixed-clock animators evaluate every tick.
 11. Morph sync never blends vertices on the CPU. Scripted weights override
     animated ones by name; active targets go to the renderer in target order
     with one shared `MorphTargetSet` per morph asset. Skinned meshes pass
@@ -132,8 +132,8 @@ Package: `acacia-animation3d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules; `systems::tests` needs `runtime-render`, so `graph::eval::tests` also judges blend
-  spaces; `systems::timing_tests` and `systems::lod_tests` need `runtime`. `tests/fixtures/` holds golden descriptor
-  encodings; `benches/` holds its criterion benches.
+  spaces; `systems::timing_tests` and `systems::lod_tests` need `runtime`. Test builds count allocations with
+  `ThreadCountingAllocator`. `tests/fixtures/` holds golden descriptor encodings; `benches/` its criterion benches.
 - `components::script_world` tests run a `ScriptCtx` in a `ScriptHarness` whose asset seam reaches the test binary's
   own asset table, and from declared scripts written with `#[script]` of the `acacia-script-rs` dev-dependency; the
   self dev-dependency turns `native-scripts` on in every test build.

@@ -1,10 +1,12 @@
 //! What moves a node through the plugin's transform pass. Every case rests
 //! first, so that the pass sees nothing but the one change.
 
+use acacia_benchmark_support::allocations_during;
 use acacia_core::ComponentTypeId;
 use acacia_ecs::{Children, Entity, Parent, Transform3D};
 
 use super::*;
+use crate::systems::root_motion::transform_propagation;
 
 const SETTLING_FRAMES: usize = 4;
 
@@ -150,4 +152,65 @@ fn a_node_that_leaves_its_socket_goes_back_under_its_local_transform() {
     app.world.remove_component::<SocketAttachment>(node);
     app.update();
     assert_eq!((x(&app, node), x(&app, child)), (1.0, 11.0));
+}
+
+/// What an input is, and how to give it.
+type Input<'a> = (&'a str, &'a dyn Fn(&mut App));
+
+/// A pass that runs gathers the nodes in maps, so one that allocates nothing
+/// was skipped. Asking for changes allocates too when there is a new table, so
+/// every input is given once before the ones that count.
+#[test]
+fn the_pass_is_skipped_until_a_node_may_have_moved() {
+    let (mut app, parent, child) = resting_pair();
+    let skeleton_entity = app.world.spawn();
+    let mut pass = transform_propagation();
+    pass.initialize(&mut app.world);
+    let mut runs = |app: &mut App| allocations_during(|| pass.run(&mut app.world)).1 > 0;
+
+    let inputs: [Input<'_>; 8] = [
+        ("a written local transform", &|app| {
+            *app.world.get_component_mut::<Transform3D>(parent).unwrap() = at(2.0);
+        }),
+        ("a written world transform", &|app| {
+            *app.world.get_component_mut::<WorldTransform3D>(child).unwrap() = at(4.0).to_world();
+        }),
+        ("a new node", &|app| {
+            spawn(app, at(20.0));
+        }),
+        ("a node that has a socket", &|app| {
+            app.world.insert(
+                child,
+                SocketAttachment {
+                    skeleton_entity,
+                    bone_index: 0,
+                    local_offset: BoneTransform {
+                        translation: Vec3::ZERO,
+                        rotation: Quat::IDENTITY,
+                        scale: Vec3::ONE,
+                    },
+                },
+            );
+        }),
+        ("a node that lost its socket", &|app| {
+            app.world.remove_component::<SocketAttachment>(child);
+        }),
+        ("a node that lost its parent", &|app| app.world.remove_parent(child)),
+        ("a node with a parent", &|app| app.world.set_parent(child, parent)),
+        ("a node active again", &|app| {
+            app.world.set_active(parent, false);
+            app.world.set_active(parent, true);
+        }),
+    ];
+    for (_, apply) in inputs {
+        apply(&mut app);
+        runs(&mut app);
+    }
+    runs(&mut app);
+    assert!(!runs(&mut app), "nothing moved");
+    for (input, apply) in inputs {
+        apply(&mut app);
+        assert!(runs(&mut app), "{input} is an input of the pass");
+        assert!(!runs(&mut app), "{input} is answered by one run");
+    }
 }

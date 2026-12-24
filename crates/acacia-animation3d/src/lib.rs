@@ -5,6 +5,11 @@ pub mod math;
 
 pub mod script;
 
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
+
 #[cfg(all(test, feature = "runtime"))]
 #[path = "tests/assets.rs"]
 mod test_assets;

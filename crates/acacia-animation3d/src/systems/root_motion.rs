@@ -1,13 +1,17 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
-use acacia_ecs::Active;
+use acacia_core::ComponentTypeId;
 use acacia_ecs::system::param::Query;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
+use acacia_ecs::world::{ComponentHook, World};
+use acacia_ecs::{Active, IntoCondition, IntoSystemConfig, Parent, System, component_changed};
 #[cfg(feature = "runtime-render")]
 use acacia_ecs::{Deactivated, IncludeInactive};
 
 #[cfg(feature = "runtime-render")]
 use crate::components::Animator3D;
+use crate::components::SocketAttachment;
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
 use crate::update_mode::AnimationUpdateMode;
 
@@ -91,6 +95,42 @@ pub(super) fn apply_root_motion_to_global(
         (transform.rotation() * delta.rotation).normalize(),
         transform.scale(),
     );
+}
+
+/// [`animation_transform_propagate`], run only when one of the components it
+/// reads was added, written or made active since it last ran. Of a removal it
+/// learns through [`install_detachment_hooks`].
+pub(crate) fn transform_propagation() -> Box<dyn System> {
+    animation_transform_propagate
+        .run_if(
+            component_changed::<Transform3D>()
+                .or(component_changed::<WorldTransform3D>())
+                .or(component_changed::<Parent>())
+                .or(component_changed::<SocketAttachment>()),
+        )
+        .into_boxed_system()
+}
+
+/// Mark the local transform of a node that loses its parent or its socket, as
+/// it alone places the node from then on. Losing a transform moves no node: the
+/// world transform it had stays.
+pub(crate) fn install_detachment_hooks(world: &mut World) {
+    for type_id in [
+        ComponentTypeId::of::<Parent>(),
+        ComponentTypeId::of::<SocketAttachment>(),
+    ] {
+        world.on_remove(
+            type_id,
+            ComponentHook {
+                label: "animation_transform_detachment",
+                callback: Arc::new(|world, entity| {
+                    if let Some(mut local) = world.get_component_mut::<Transform3D>(entity) {
+                        local.mark_changed();
+                    }
+                }),
+            },
+        );
+    }
 }
 
 /// Recompute render-visible globals after animation mutates transforms.
