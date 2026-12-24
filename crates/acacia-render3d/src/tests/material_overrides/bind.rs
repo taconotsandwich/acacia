@@ -261,6 +261,48 @@ fn a_held_write_over_a_bound_entry_is_judged_in_its_place() {
 }
 
 #[test]
+fn an_instantiated_copy_carries_the_overrides_and_changes_alone() {
+    let mut world = world();
+    let source = spawn_bound(&mut world);
+    let reserved = world.reserve_entity();
+    let copies = [
+        world.clone_entity_recursive(source, None).unwrap(),
+        world.clone_entity_recursive_into(source, reserved).unwrap(),
+    ];
+    bind_material_overrides(&mut world);
+    let mut expected = vec![source, copies[0], copies[1]];
+    expected.sort_unstable_by_key(|entity| entity.index());
+    assert_eq!(indexed(&world), expected);
+    let signature = project_layout().signature();
+    let drawn = |world: &mut World, entity| state(world, entity).drawn_entries(signature).to_vec();
+    let original = drawn(&mut world, source);
+    assert_eq!(original.len(), 1);
+    for copy in copies {
+        assert_eq!(drawn(&mut world, copy), original);
+    }
+
+    write(
+        &mut world,
+        copies[0],
+        "glow",
+        MaterialPropertyKind::Float,
+        words(&[0.75]),
+    );
+    apply_clear_all(world.get_component_mut::<MaterialOverrides>(copies[1]).unwrap());
+    bind_material_overrides(&mut world);
+    let changed = drawn(&mut world, copies[0]);
+    assert_eq!(
+        changed.iter().map(|entry| entry.value()).collect::<Vec<_>>(),
+        [MaterialOverrideValue::Uniform {
+            kind: MaterialPropertyKind::Float,
+            words: words(&[0.75]),
+        }]
+    );
+    assert!(drawn(&mut world, copies[1]).is_empty());
+    assert_eq!(drawn(&mut world, source), original);
+}
+
+#[test]
 fn an_unloaded_material_keeps_a_judged_set_as_it_is() {
     let mut world = world();
     let material = MaterialId(AssetId::new());
