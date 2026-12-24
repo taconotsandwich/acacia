@@ -125,6 +125,24 @@ fn query_buffer_create_reserve_info_and_release_work_without_dimensions() {
     .expect("world bound");
 }
 
+#[test]
+fn a_zone_query_call_that_panics_keeps_the_handles_already_given_out() {
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_zone_prepare(), StatusCode::Ok);
+        let mut buf = 0_u64;
+        assert_eq!(acacia_zone_query_buffer_create(4, Out::from(&mut buf)), StatusCode::Ok);
+
+        assert_eq!(
+            acacia_ffi_abi::guard(|| with_query_host(|_, _| panic!("a zone query call panics"))),
+            StatusCode::InternalError
+        );
+
+        assert_eq!(acacia_zone_query_buffer_release(buf), StatusCode::Ok);
+    })
+    .expect("world bound");
+}
+
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn query_buffer_capacities_the_allocator_refuses_fail_and_keep_the_buffer() {

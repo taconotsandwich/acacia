@@ -86,15 +86,9 @@ fn with_query_host(call: impl FnOnce(&mut World, &mut ZoneQueryHost) -> Result<(
         if world.get_resource::<ZoneQueryHost>().is_none() {
             world.insert_resource(ZoneQueryHost::default());
         }
-        let Some(mut host) = world.remove_resource::<ZoneQueryHost>() else {
-            return Err(error(
-                ZoneErrorCode::UnavailableContent,
-                "zone query host is unavailable",
-            ));
-        };
-        let outcome = call(world, &mut host);
-        world.insert_resource(host);
-        outcome
+        world
+            .resource_scope::<ZoneQueryHost, _>(|world, host| call(world, host))
+            .expect("zone query host just inserted")
     })
     .unwrap_or_else(|| {
         Err(error(

@@ -106,6 +106,7 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 14. `acacia_node_load` uses the shared `load_registered_node_file`.
 15. No launch value export puts a value, which can be a secret, in an error.
 16. A zone query buffer capacity the allocator refuses is `InvalidArgument` with the zone error.
+    A zone export that panics keeps the handles already given out: both hosts run in `resource_scope`.
 17. A node spawn applies the world's `NodeLoadPolicy` at the call, so Play refuses what a build does.
 18. The harness runs the game's lifecycle nodes with its world unbound, as a player's frame does, so access holds as in a game; no player carries it.
 
