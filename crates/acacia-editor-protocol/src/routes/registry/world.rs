@@ -96,6 +96,27 @@ route_group! {
         refresh: [],
         notes: [],
     }
+    EDITOR_SESSION_WORLD_NODES_CAPTURE => WorldWorldNodesCapture {
+        api: "Acacia.Editor.Session.WorldNodes.Capture",
+        kind: CommandValue,
+        scope: Session,
+        agent: true,
+        description: "Capture a world node with its subtree as authored, for Undo.Record to put back.",
+        arguments: [
+            ("node", "string NodeId", true, "Node id."),
+        ],
+        result: "object NodeSnapshot",
+        requirements: [crate::routes::RouteRequirement::ActiveWorld],
+        refresh: [],
+        notes: [
+            "Changes nothing and adds no undo step.",
+            "It is no query: a query is answered from the published snapshot, which holds a node an instance \
+             expands only as expanded, and the authored instance path and overrides are in the session.",
+            "For a node an instance expands, the capture is of the root of that instance.",
+            "The result is opaque: pass it back unchanged as previousSnapshot of a DeleteNode, ReparentNode or \
+             RemoveComponent operation.",
+        ],
+    }
     EDITOR_SESSION_WORLD_NODES_RENAME => WorldWorldNodesRename {
         api: "Acacia.Editor.Session.WorldNodes.Rename",
         kind: Command,

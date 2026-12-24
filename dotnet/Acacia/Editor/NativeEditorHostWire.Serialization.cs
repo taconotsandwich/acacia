@@ -97,6 +97,7 @@ internal static partial class NativeEditorHostWire
         {
             null => EditorHostWireValue.Null(),
             EditorHostWireValue typed => typed,
+            NodeSnapshot typed => typed.Payload,
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
             Acacia.Engine.Terrain2D.ShapePointStyle typed => ShapePointStyleWireValue(typed),
             IReadOnlyList<Acacia.Engine.Terrain2D.ShapePointStyle> typed => EditorHostWireValue.List(
@@ -316,8 +317,13 @@ internal static partial class NativeEditorHostWire
     {
         (string Name, object? Value)[] arguments = operation switch
         {
-            CreateNodeOperation edit => [("options", edit.Options)],
-            DeleteNodeOperation edit => [("node", edit.Node), ("options", edit.Options)],
+            CreateNodeOperation edit => [("options", edit.Options), ("node", edit.Node)],
+            DeleteNodeOperation edit =>
+            [
+                ("node", edit.Node),
+                ("options", edit.Options),
+                ("previousSnapshot", edit.PreviousSnapshot),
+            ],
             RenameNodeOperation edit =>
             [
                 ("node", edit.Node),
@@ -330,6 +336,7 @@ internal static partial class NativeEditorHostWire
                 ("previousParent", edit.PreviousParent),
                 ("newParent", edit.NewParent),
                 ("options", edit.Options),
+                ("previousSnapshot", edit.PreviousSnapshot),
             ],
             ReorderNodeOperation edit =>
             [
@@ -356,7 +363,12 @@ internal static partial class NativeEditorHostWire
                 ("newValue", edit.NewValue),
             ],
             AttachComponentOperation edit => [("node", edit.Node), ("componentType", edit.ComponentType)],
-            RemoveComponentOperation edit => [("node", edit.Node), ("componentType", edit.ComponentType)],
+            RemoveComponentOperation edit =>
+            [
+                ("node", edit.Node),
+                ("componentType", edit.ComponentType),
+                ("previousSnapshot", edit.PreviousSnapshot),
+            ],
             SetPropertyOperation edit =>
             [
                 ("node", edit.Node),

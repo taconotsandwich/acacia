@@ -10,6 +10,7 @@ use crate::host::{
 };
 
 mod operations;
+mod world_records;
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,

@@ -97,6 +97,8 @@ mod node_model;
 mod node_placement;
 #[path = "state/node_preset_commands.rs"]
 mod node_preset_commands;
+#[path = "state/node_snapshot.rs"]
+mod node_snapshot;
 #[path = "state/node_transform_overrides.rs"]
 mod node_transform_overrides;
 #[path = "state/node_transforms.rs"]
@@ -188,6 +190,7 @@ pub(crate) use node_hierarchy_commands::ReparentPlacement;
 use node_instances::ExpansionMeta;
 pub use node_model::Node;
 pub use node_placement::NewNodeParent;
+pub(crate) use node_snapshot::NodeSnapshot;
 pub use reference_field_commands::{
     SerializedReferenceEditorMetadata, SerializedReferenceFieldValue, SerializedReferenceTypeDefaults,
 };

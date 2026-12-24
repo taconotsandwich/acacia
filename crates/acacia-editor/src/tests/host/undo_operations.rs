@@ -380,23 +380,6 @@ fn record_attach_component_undoes_by_removing_it() {
     assert_eq!(host.session.snapshot().nodes, attached);
 }
 
-/// An operation whose data cannot rebuild its undo is refused, and says
-/// what it lacks.
-#[test]
-fn record_refuses_operations_whose_data_lacks_their_undo() {
-    let (_temp, _project_dir, mut host) = open_project();
-    let node = general_node(&mut host, "Gone", None);
-    let delete = serde_json::json!({
-        "kind": "DeleteNode", "label": "Drop", "node": node, "options": { "keepChildren": false }
-    });
-    let response = host.dispatch(operation(RECORD, delete));
-    let error = response.error.expect("refused");
-    assert!(
-        error.message.contains("does not hold the nodes it deleted"),
-        "{error:?}"
-    );
-}
-
 pub(super) fn import_route(path: &str) -> EditorHostRequest {
     EditorHostRequest::new("Acacia.Project.Import").with_argument("paths", EditorHostValue::List(vec![path.into()]))
 }

@@ -14,6 +14,8 @@ use crate::{
     session::{CustomOperation, EditorSession},
 };
 
+use super::world_records::record_world_edit;
+
 struct Operation<'a> {
     fields: &'a BTreeMap<String, EditorHostValue>,
     kind: String,
@@ -22,6 +24,14 @@ struct Operation<'a> {
 
 pub(super) fn invalid(message: impl Into<String>) -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+}
+
+/// Refuse a Record whose edit the session does not hold, for `reason`.
+pub(super) fn not_applied(reason: impl std::fmt::Display) -> EditorHostResponse {
+    EditorHostResponse::error(
+        EditorHostErrorKind::Validation,
+        format!("Record requires an already-applied edit: {reason}."),
+    )
 }
 
 fn fields(request: &EditorHostRequest) -> Result<Operation<'_>, EditorHostResponse> {
@@ -163,7 +173,7 @@ fn custom_operation(fields: &BTreeMap<String, EditorHostValue>) -> Result<Custom
     })
 }
 
-fn required_string(
+pub(super) fn required_string(
     fields: &BTreeMap<String, EditorHostValue>,
     kind: &str,
     name: &str,
@@ -237,8 +247,10 @@ pub(super) fn record(session: &mut EditorSession, request: &EditorHostRequest) -
             Ok(path) => session.record_asset_folder(&path, false, &label),
             Err(response) => return response,
         },
-        "RenameNode" | "ReorderNode" | "SetNodeEnabled" | "SetTransform2D" | "SetTransform3D" | "SetProperty"
-        | "AttachComponent" => return record_world_edit(session, fields, &kind, &label),
+        "CreateNode" | "DeleteNode" | "RenameNode" | "ReparentNode" | "ReorderNode" | "SetNodeEnabled"
+        | "SetTransform2D" | "SetTransform3D" | "SetProperty" | "AttachComponent" | "RemoveComponent" => {
+            return record_world_edit(session, fields, &kind, &label);
+        }
         _ => {
             return invalid(format!(
                 "Record cannot rebuild the undo of editor operation '{kind}' from its data: {}.",
@@ -252,10 +264,6 @@ pub(super) fn record(session: &mut EditorSession, request: &EditorHostRequest) -
 /// What the data of an operation of `kind` lacks to rebuild its undo.
 fn missing_inverse(kind: &str) -> &'static str {
     match kind {
-        "CreateNode" => "it does not name the node it made",
-        "DeleteNode" => "it does not hold the nodes it deleted",
-        "ReparentNode" => "it does not hold the node's former sibling index and transform",
-        "RemoveComponent" => "it does not hold the values of the component it removed",
         "ImportAsset" | "ReimportAsset" | "RenameAsset" | "MoveAsset" | "DeleteAsset" | "SetAssetLabels" => {
             "it does not hold the import generation the edit left"
         }
@@ -263,45 +271,7 @@ fn missing_inverse(kind: &str) -> &'static str {
     }
 }
 
-/// Record a world edit already applied: undo it on a detached copy of the
-/// session, redo it there, and keep the step when the redo lands where the
-/// session is.
-fn record_world_edit(
-    session: &mut EditorSession,
-    fields: &BTreeMap<String, EditorHostValue>,
-    kind: &str,
-    label: &str,
-) -> EditorHostResponse {
-    let inverse = if kind == "AttachComponent" {
-        edit_request(fields, kind, false).map(|mut request| {
-            request.api = api::EDITOR_SESSION_INSPECTOR_REMOVE_COMPONENT.to_string();
-            request
-        })
-    } else {
-        edit_request(fields, kind, true)
-    };
-    let undo = match inverse {
-        Ok(edit) => edit,
-        Err(response) => return response,
-    };
-    let redo = match edit_request(fields, kind, false) {
-        Ok(edit) => edit,
-        Err(response) => return response,
-    };
-    let mut draft = session.detached_edit_state();
-    let response = EditorHost::new().dispatch(&mut draft, undo);
-    if !response.is_success() {
-        return response;
-    }
-    let previous = draft.detached_edit_state();
-    let response = EditorHost::new().dispatch(&mut draft, redo);
-    if !response.is_success() {
-        return response;
-    }
-    command_response(session.record_applied_world_edit(label, &previous, &draft), None)
-}
-
-fn dispatch_edit(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {
+pub(super) fn dispatch_edit(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {
     // An operation names its target; rename and delete must not introduce
     // a selection command before validating the edit.
     let result = match request.api.as_str() {

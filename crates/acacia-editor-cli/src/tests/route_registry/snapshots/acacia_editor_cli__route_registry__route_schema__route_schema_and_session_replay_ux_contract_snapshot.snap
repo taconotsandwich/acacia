@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 265,
-  "registeredRouteCount": 265,
+  "describedRouteCount": 266,
+  "registeredRouteCount": 266,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -2520,6 +2520,23 @@ expression: value
         "active-world"
       ],
       "result": "object WorldNodeInfo",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.WorldNodes.Capture",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string NodeId"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "active-world"
+      ],
+      "result": "object NodeSnapshot",
       "scope": "session"
     },
     {

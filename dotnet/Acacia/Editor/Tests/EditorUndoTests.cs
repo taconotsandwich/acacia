@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Acacia.Editor.Undo;
+using Acacia.Editor.World;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -23,6 +24,28 @@ public sealed class EditorUndoTests
         Assert.Equal("Add logic", operation.GetProperty("label").GetString());
         Assert.Equal("Logic", operation.GetProperty("options").GetProperty("name").GetString());
         Assert.Equal("general", operation.GetProperty("options").GetProperty("dimension").GetString());
+        Assert.Equal(JsonValueKind.Null, operation.GetProperty("node").ValueKind);
+    }
+
+    [Fact]
+    public void RecordNamesTheNodeACreateOperationMade()
+    {
+        var transport = new OperationTransport();
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            EditorUndo.Record(
+                new CreateNodeOperation(
+                    "Add logic",
+                    new("Logic", Dimension: Acacia.Engine.NodeDimension.General),
+                    new NodeRef("made")
+                )
+            );
+        }
+
+        using var request = JsonDocument.Parse(transport.Request!);
+        Assert.Equal("Acacia.Editor.Session.Undo.Record", request.RootElement.GetProperty("api").GetString());
+        var operation = request.RootElement.GetProperty("arguments").GetProperty("operation");
+        Assert.Equal("made", operation.GetProperty("node").GetString());
     }
 
     private sealed class OperationTransport : IEditorHostTransport
@@ -33,6 +56,86 @@ public sealed class EditorUndoTests
         {
             Request = requestJson;
             return """{"value":null,"error":null,"message":"","refreshHints":[]}""";
+        }
+    }
+
+    [Fact]
+    public void RecordSendsBackTheSnapshotCaptureReturned()
+    {
+        const string payload = """{"nodes":"AAEC","parent":null,"indices":[2,3],"siblingOrders":{"a":0,"b":-1}}""";
+        var transport = new SnapshotTransport(payload);
+        var node = new NodeRef("a");
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var snapshot = WorldNodes.Capture(node);
+            EditorUndo.Record(new DeleteNodeOperation("Delete", node, new(KeepChildren: false), snapshot));
+            EditorUndo.Record(
+                new ReparentNodeOperation(
+                    "Move",
+                    node,
+                    PreviousParent: null,
+                    new NodeRef("b"),
+                    new(ReparentMode.KeepWorldTransform),
+                    snapshot
+                )
+            );
+            EditorUndo.Record(new RemoveComponentOperation("Remove", node, new("acacia.Sprite", "Sprite"), snapshot));
+        }
+
+        using var expected = JsonDocument.Parse(payload);
+        Assert.Equal(["a"], transport.Captured);
+        Assert.Equal(
+            ["DeleteNode", "ReparentNode", "RemoveComponent"],
+            transport.Recorded.Select(operation => operation.GetProperty("kind").GetString())
+        );
+        Assert.All(transport.Recorded, operation =>
+            Assert.True(JsonElement.DeepEquals(expected.RootElement, operation.GetProperty("previousSnapshot")))
+        );
+    }
+
+    [Fact]
+    public void AnOperationWithoutASnapshotSendsNone()
+    {
+        var transport = new SnapshotTransport("null");
+        var node = new NodeRef("a");
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            EditorUndo.Record(new DeleteNodeOperation("Delete", node, new(KeepChildren: true)));
+            EditorUndo.Record(
+                new ReparentNodeOperation("Move", node, null, null, new(ReparentMode.KeepLocalTransform))
+            );
+            EditorUndo.Record(new RemoveComponentOperation("Remove", node, new("acacia.Sprite", "Sprite")));
+        }
+
+        Assert.Equal(3, transport.Recorded.Count);
+        Assert.All(transport.Recorded, operation =>
+            Assert.Equal(JsonValueKind.Null, operation.GetProperty("previousSnapshot").ValueKind)
+        );
+    }
+
+    /// <summary>A host that answers a capture with one payload and keeps what Record sends.</summary>
+    private sealed class SnapshotTransport(string payloadJson) : IEditorHostTransport
+    {
+        public List<string?> Captured { get; } = [];
+
+        public List<JsonElement> Recorded { get; } = [];
+
+        public string Dispatch(string requestJson)
+        {
+            using var document = JsonDocument.Parse(requestJson);
+            var api = document.RootElement.GetProperty("api").GetString();
+            var arguments = document.RootElement.GetProperty("arguments");
+            switch (api)
+            {
+                case "Acacia.Editor.Session.WorldNodes.Capture":
+                    Captured.Add(arguments.GetProperty("node").GetString());
+                    return $$"""{"value":{{payloadJson}},"error":null,"message":"","refreshHints":[]}""";
+                case "Acacia.Editor.Session.Undo.Record":
+                    Recorded.Add(arguments.GetProperty("operation").Clone());
+                    return """{"value":null,"error":null,"message":"","refreshHints":[]}""";
+                default:
+                    throw new InvalidOperationException($"Unexpected route {api}.");
+            }
         }
     }
 

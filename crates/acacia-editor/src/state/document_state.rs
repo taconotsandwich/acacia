@@ -4,6 +4,7 @@ use acacia_node::{NodeData, NodeError, NodeFile, NodeHeader, NodeSettings, Trans
 use uuid::Uuid;
 
 use super::node_instances::canonicalized_authored_nodes;
+use super::node_snapshot::rooted_node_file;
 use super::script_field_defaults::rename_former_script_layer_keys;
 use super::script_model::merged_script_behaviors;
 use super::{
@@ -299,47 +300,17 @@ impl EditorState {
     /// scripts are carried verbatim; descendant parent links stay within the
     /// subtree. The header gets a fresh id and `name`.
     pub fn subtree_node_file(&self, node_id: &str, name: &str) -> Result<NodeFile, EditorStateError> {
-        if !self.nodes.iter().any(|node| node.id == node_id) {
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        }
-        // Collect the subtree ids breadth-first over the flat parent_id graph.
-        let mut ids = vec![node_id.to_string()];
-        let mut cursor = 0;
-        while cursor < ids.len() {
-            let parent = ids[cursor].clone();
-            for node in self.nodes.iter() {
-                if node.parent_id.as_deref() == Some(parent.as_str()) && !ids.iter().any(|id| id == &node.id) {
-                    ids.push(node.id.clone());
-                }
-            }
-            cursor += 1;
-        }
-
-        let mut nodes = Vec::with_capacity(ids.len());
-        for node in self.nodes.iter() {
-            if !ids.iter().any(|id| id == &node.id) {
-                continue;
-            }
-            let mut data = node.to_node_data()?;
-            // The chosen root becomes the node_asset's single root.
-            if node.id == node_id {
-                data.parent = None;
-            }
-            nodes.push(data);
-        }
-
-        Ok(NodeFile {
-            header: NodeHeader {
-                id: Uuid::new_v4(),
-                name: name.to_string(),
-                // The extracted node_asset's nodes carry authoritative `dimension`
-                // keys, so the node asset uses the current format like every
-                // other saved node file.
-                format_version: NODE_FILE_FORMAT,
-                settings: NodeSettings::default(),
-            },
-            nodes,
-        })
+        let header = NodeHeader {
+            id: Uuid::new_v4(),
+            name: name.to_string(),
+            // The extracted node_asset's nodes carry authoritative `dimension`
+            // keys, so the node asset uses the current format like every
+            // other saved node file.
+            format_version: NODE_FILE_FORMAT,
+            settings: NodeSettings::default(),
+        };
+        let subtree = self.subtree(node_id)?;
+        rooted_node_file(subtree.into_iter().map(|(_, node)| node), node_id, header)
     }
 
     pub fn to_node_file(&self) -> Result<NodeFile, EditorStateError> {

@@ -55,6 +55,9 @@
     <Compile Include="EditorApiArgument.cs" />
     <Compile Include="IEditorBridge.cs" />
     <Compile Include="EditorBridgeRouter.cs" />
+    <Compile Include="EditorHostWireValueKind.cs" />
+    <Compile Include="EditorHostWireValue.cs" />
+    <Compile Include="EditorHostWireValueJsonConverter.cs" />
     <Compile Include="PlayModeState.cs" />
     <Compile Include="EditorSession.cs" />
     <Compile Include="EditorApplication.cs" />
@@ -107,6 +110,7 @@
     <Compile Include="World/NodeDeleteOptions.cs" />
     <Compile Include="World/ReparentOptions.cs" />
     <Compile Include="World/WorldNodeInfo.cs" />
+    <Compile Include="World/NodeSnapshot.cs" />
     <Compile Include="World/SelectionChangedEvent.cs" />
     <Compile Include="World/WorldDocumentId.cs" />
     <Compile Include="World/WorldDocument.cs" />
@@ -381,9 +385,6 @@
     <Compile Include="NativeEditorHostWire.Conversion.cs" />
     <Compile Include="NativeEditorHostWire.Decoding.cs" />
     <Compile Include="NativeEditorHostWire.Serialization.cs" />
-    <Compile Include="EditorHostWireValueKind.cs" />
-    <Compile Include="EditorHostWireValue.cs" />
-    <Compile Include="EditorHostWireValueJsonConverter.cs" />
     <Compile Include="IEditorHostTransport.cs" />
     <Compile Include="NativeEditorHost.cs" />
     <Compile Include="NativeEditorHostEntityMap.cs" />

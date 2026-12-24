@@ -356,7 +356,7 @@ fn validate_world_document_id_arg(
     }
 }
 
-fn missing_node_response(node_id: &str) -> EditorHostResponse {
+pub(in crate::host) fn missing_node_response(node_id: &str) -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::State, format!("Node '{node_id}' was not found."))
 }
 

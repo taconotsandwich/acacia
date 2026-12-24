@@ -19,6 +19,16 @@ public static class WorldNodes
     public static WorldNodeInfo GetNode(NodeRef node) =>
         EditorApi.Invoke<WorldNodeInfo>(RouteIds.EDITOR_SESSION_WORLD_NODES_GET_NODE, EditorApi.Arg("node", node));
 
+    /// <summary>
+    /// Read a node and its subtree as authored, with where it sits among its siblings, and change nothing.
+    /// Capture before a delete, a reparent or a component removal, and give the result to the operation
+    /// that records the edit. A node that an instance expands is not authored in the world: its capture
+    /// holds the root of that instance, with the instance's overrides. It serves a component removal on
+    /// that node, and no delete or reparent.
+    /// </summary>
+    public static NodeSnapshot Capture(NodeRef node) =>
+        EditorApi.Invoke<NodeSnapshot>(RouteIds.EDITOR_SESSION_WORLD_NODES_CAPTURE, EditorApi.Arg("node", node));
+
     public static NodeRef CreateNode(NodeCreateOptions options) =>
         EditorApi.Invoke<NodeRef>(RouteIds.EDITOR_SESSION_WORLD_NODES_CREATE_NODE, EditorApi.Arg("options", options));
 
