@@ -3,8 +3,10 @@
 use super::*;
 use acacia_asset::RuntimeRole::{self, Client, Server};
 use acacia_editor::package::PresetCounts;
+use acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics;
 use acacia_editor_host::test_support::script_builds::ScriptBuilds;
-use acacia_window::WindowMenus;
+use acacia_editor_ui::workflow::EditorWorkflow;
+use acacia_ui_api::UIActionId;
 use transport::{Backend, project_with};
 
 const PLANS: &str = "[[plans.served.instance]]\nname = \"server\"\nrole = \"server\"\n\
@@ -33,11 +35,14 @@ fn built(plan: Option<&'static str>) -> Vec<RuntimeRole> {
         .with_services(|services| ScriptBuilds::of(services.background()))
         .unwrap();
 
-    assert!(
-        app.world
-            .resource_mut::<WindowMenus>()
-            .activate(PRIMARY_WINDOW_ID, "build-scripts", false)
-    );
+    let workflow = app.world.resource::<EditorWorkflow>().clone();
+    let command = UIActionId::from_name("--build-scripts");
+    let metrics = EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+    workflow.dispatch(command, &thread.handle(), metrics).unwrap().unwrap();
     run_until_idle(&mut app);
 
     let halves = thread
