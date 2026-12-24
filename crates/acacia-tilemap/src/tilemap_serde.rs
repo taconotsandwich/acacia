@@ -8,7 +8,7 @@
 //! TileData = "00000000-0000-0000-0000-000000000000"
 //! SortLayer = 0
 //! SortOrder = 0
-//! Projection = "Orthogonal"  # or "Isometric"; required
+//! Projection = "Orthogonal"  # or "Isometric"; orthogonal when absent
 //! Color = [1.0, 1.0, 1.0, 1.0]  # sRGBA layer color; white when absent
 //! TintPalette = [[1.0, 1.0, 1.0, 1.0], [1.0, 0.5, 0.5, 1.0]]  # empty when absent
 //! ```
@@ -16,8 +16,9 @@
 //! `Tileset` and `TileData` are asset references serialised as UUID strings.
 //! The cell bounds and cells live in the `TileData` asset, so the node holds
 //! no size; a field outside this set, such as the old `SizeX`/`SizeY`, is
-//! refused. `Projection` is a required string enum. `Color` and every
-//! `TintPalette` entry are sRGBA arrays the tilemap's tint rules accept.
+//! refused. An absent field takes its default. `Projection` is a string enum;
+//! `Color` and every `TintPalette` entry are sRGBA arrays the tilemap's tint
+//! rules accept.
 
 use acacia_core::RectInt;
 use std::sync::Arc;
@@ -242,12 +243,11 @@ fn parse_tint_palette_field(t: &acacia_binary::Table) -> Result<Vec<Color>, Node
         .collect()
 }
 
-/// Read the required v1 `Projection` field.
+/// Read the `Projection` field, the default projection when absent.
 fn parse_projection_field(t: &acacia_binary::Table) -> Result<TilemapProjection, NodeError> {
-    let v = t.get("Projection").ok_or_else(|| NodeError::ComponentDeserialize {
-        component: SCHEMA_NAME.to_string(),
-        message: "missing required Projection field".to_string(),
-    })?;
+    let Some(v) = t.get("Projection") else {
+        return Ok(TilemapProjection::default());
+    };
     let name = v.as_str().ok_or_else(|| NodeError::ComponentDeserialize {
         component: SCHEMA_NAME.to_string(),
         message: "Projection must be a string".to_string(),

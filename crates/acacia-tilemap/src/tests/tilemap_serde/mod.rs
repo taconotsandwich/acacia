@@ -85,13 +85,12 @@ fn projection_round_trips_orthogonal_and_isometric() {
 }
 
 #[test]
-fn projection_is_required() {
+fn an_absent_projection_is_orthogonal() {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
     register_tilemap_2d_descriptor(&mut registry);
 
-    // The sole schema requires an explicit projection.
     let mut t = acacia_binary::Table::new();
     t.insert(
         "Tileset".into(),
@@ -105,8 +104,11 @@ fn projection_is_required() {
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
     let e = world.spawn();
-    let err = (d.deserialize_fn)(&mut world, e, &v).unwrap_err();
-    assert!(matches!(err, NodeError::ComponentDeserialize { .. }));
+    (d.deserialize_fn)(&mut world, e, &v).unwrap();
+    assert_eq!(
+        world.get_component::<Tilemap2D>(e).unwrap().projection(),
+        TilemapProjection::Orthogonal
+    );
 }
 
 #[test]

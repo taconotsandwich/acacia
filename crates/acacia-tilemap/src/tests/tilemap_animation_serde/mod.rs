@@ -33,18 +33,43 @@ fn descriptor_round_trips_all_authored_fields() {
 }
 
 #[test]
-fn descriptor_requires_every_field_and_rejects_unknown_fields() {
+fn an_absent_field_takes_the_default_of_a_new_animator() {
     let mut world = World::new();
     world.register_component::<TilemapAnimator>(SCHEMA_NAME);
     let registry = registry();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
-    let mut table = acacia_binary::Table::new();
-    table.insert("Clip".into(), acacia_binary::Value::String(AssetId::new().to_string()));
-    table.insert("Speed".into(), acacia_binary::Value::Float(1.0));
-    let entity = world.spawn();
-    assert!((descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table.clone())).is_err());
+    let mut decode = |text: &str| {
+        let entity = world.spawn();
+        (descriptor.deserialize_fn)(&mut world, entity, &toml::from_str(text).unwrap()).unwrap();
+        let animator = world.get_component::<TilemapAnimator>(entity).unwrap();
+        (animator.clip().id(), animator.speed(), animator.autoplay())
+    };
 
-    table.insert("Autoplay".into(), acacia_binary::Value::Boolean(false));
-    table.insert("Mode".into(), acacia_binary::Value::String("unsupported".into()));
-    assert!((descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).is_err());
+    let new = TilemapAnimator::new(Handle::new(AssetId::NIL));
+    assert_eq!(decode(""), (AssetId::NIL, new.speed(), new.autoplay()));
+    assert_eq!(decode("Speed = 2.5"), (AssetId::NIL, 2.5, new.autoplay()));
+    assert_eq!(decode("Autoplay = true"), (AssetId::NIL, new.speed(), true));
+}
+
+#[test]
+fn a_field_that_does_not_decode_and_an_unknown_field_are_refused() {
+    let mut world = World::new();
+    world.register_component::<TilemapAnimator>(SCHEMA_NAME);
+    let registry = registry();
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+    for text in [
+        "Clip = 1",
+        "Clip = \"not an id\"",
+        "Speed = \"fast\"",
+        "Speed = inf",
+        "Autoplay = 1",
+        "Mode = \"unsupported\"",
+    ] {
+        let entity = world.spawn();
+        assert!(
+            (descriptor.deserialize_fn)(&mut world, entity, &toml::from_str(text).unwrap()).is_err(),
+            "{text}"
+        );
+        assert!(world.get_component::<TilemapAnimator>(entity).is_none(), "{text}");
+    }
 }
