@@ -26,7 +26,7 @@ Package: `acacia-core`. Zone: runtime.
 | `harness` | `ScriptHarness`, the world behind the `acacia_script_harness_*` exports in `src/ffi/script/harness.rs`, for C# script tests: the runtime builds its app and binds it through `install_script_harness`, and `acacia_script_harness_insert_resource` loads a settings table into it as a game loads its settings file; both build only under `test-fixtures` and in this crate's tests; `add_script_harness_component`, behind the runtime's `acacia_script_harness_add_component`, adds a component at its defaults through `acacia_node::add_default_component`, as the editor does, and also needs `authoring` |
 | `systems` | `ScriptDispatchIndex`, the sequential phase runners, dispatch guards, and the teardown, clone and activity observers |
 | `ffi` | The `extern "C"` exports, a submodule per area; `src/ffi/script.rs` holds registration, attach, fields, the fixed arena, overlays, RPC and the packet exchange; `ffi::debug::write_log` is the log path `acacia_debug_log` and Rust `Debug` share |
-| `package_hooks` | Owner-keyed hook registries; `package_hooks::data_assets` holds data-asset prepare hooks |
+| `package_hooks` | The hooks domain `-ffi` crates register, on `acacia_scripting_core::hook_registry`; `package_hooks::data_assets` holds data-asset prepare hooks |
 | `domain_commands` | Thread-local buffer of type-erased `DomainCommand`s applied after dispatch |
 | `node_persistence` | Installs `ManagedScriptFieldReaders`, which node saving uses to read managed script fields |
 | `script_spawn` | Queues node asset and node file spawns with placement, and `enqueue_node`, the creation of an empty node of one dimension |
@@ -46,7 +46,7 @@ Package: `acacia-core`. Zone: runtime.
 - `ScriptDispatchIndex`: the attached scripts in dispatch order, with
   per-phase entry lists and activity tracking; the lifecycle frame, the
   sequential runners and the activity transitions read it.
-- `ScheduleHooks`, `SystemHooks`, `DetachHook`, `PluginBuildHook`,
+- `ScheduleHooks`, `SystemHooks`, `PluginBuildHook`,
   `AdministrativeResetHook` (`AdministrativeResetError`),
   `data_assets::PrepareHook` (`DataAssetPrepareError`): domain `-ffi` hooks.
 - `BinaryTableError`, `DataPreCacheError`, `ScriptPacketStorageError`,

@@ -21,7 +21,7 @@ pub use snapshot::{acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len};
 
 pub fn register() {
     struct Behavior;
-    acacia_scripting_ffi::package_hooks::register_detach_hook::<Behavior>(
+    acacia_scripting_core::script_teardown::register_detach_hook::<Behavior>(
         |world, entity, script_type_id, attachment_identity| {
             remove_owner_instances(
                 world,

@@ -1,18 +1,26 @@
 use std::any::TypeId;
 use std::sync::RwLock;
 
-pub(crate) struct Registry<T> {
+/// Callbacks that packages register once each, kept in the order they came.
+pub struct Registry<T> {
     callbacks: RwLock<Vec<(TypeId, T)>>,
 }
 
+impl<T: Copy> Default for Registry<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T: Copy> Registry<T> {
-    pub(crate) const fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             callbacks: RwLock::new(Vec::new()),
         }
     }
 
-    pub(crate) fn register<Owner: 'static>(&self, callback: T) {
+    /// Adds `callback` for `Owner`; a second one of the same owner does nothing.
+    pub fn register<Owner: 'static>(&self, callback: T) {
         let mut callbacks = self.callbacks.write().expect("package hook registry poisoned");
         let owner = TypeId::of::<Owner>();
         if !callbacks.iter().any(|(registered, _)| *registered == owner) {
@@ -20,7 +28,8 @@ impl<T: Copy> Registry<T> {
         }
     }
 
-    pub(crate) fn callbacks(&self) -> Vec<T> {
+    /// The callbacks, copied out so that none runs under the lock.
+    pub fn callbacks(&self) -> Vec<T> {
         self.callbacks
             .read()
             .expect("package hook registry poisoned")
@@ -31,5 +40,5 @@ impl<T: Copy> Registry<T> {
 }
 
 #[cfg(test)]
-#[path = "../tests/package_hooks/registry.rs"]
+#[path = "tests/hook_registry/mod.rs"]
 mod tests;

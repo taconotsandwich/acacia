@@ -1,7 +1,6 @@
 use acacia_app::App;
-use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::hook_registry::Registry;
 
 pub mod data_assets;
 
@@ -20,8 +19,6 @@ pub enum AdministrativeResetError {
 
 pub type AdministrativeResetHook = fn() -> Result<(), AdministrativeResetError>;
 
-mod registry;
-pub(crate) use registry::Registry;
 mod typed;
 pub(crate) use typed::TypedRegistry;
 
@@ -38,12 +35,10 @@ pub struct SystemHooks {
     pub input_providers: Option<fn(&mut World)>,
 }
 
-pub type DetachHook = fn(&mut World, Entity, ScriptTypeId, u64);
 pub type PluginBuildHook = fn();
 
 static SCHEDULE: Registry<ScheduleHooks> = Registry::new();
 static SYSTEMS: Registry<SystemHooks> = Registry::new();
-static DETACH: Registry<DetachHook> = Registry::new();
 static PLUGIN_BUILD: Registry<PluginBuildHook> = Registry::new();
 static ADMINISTRATIVE_RESETS: AdministrativeResets = AdministrativeResets::new();
 
@@ -79,10 +74,6 @@ pub fn register_system_hooks<Owner: 'static>(hooks: SystemHooks) {
     SYSTEMS.register::<Owner>(hooks);
 }
 
-pub fn register_detach_hook<Owner: 'static>(hook: DetachHook) {
-    DETACH.register::<Owner>(hook);
-}
-
 pub fn register_plugin_build_hook<Owner: 'static>(hook: PluginBuildHook) {
     PLUGIN_BUILD.register::<Owner>(hook);
 }
@@ -95,10 +86,10 @@ pub(crate) fn system_hooks() -> Vec<SystemHooks> {
     SYSTEMS.callbacks()
 }
 
-pub(crate) fn detach_hooks() -> Vec<DetachHook> {
-    DETACH.callbacks()
-}
-
 pub(crate) fn plugin_build_hooks() -> Vec<PluginBuildHook> {
     PLUGIN_BUILD.callbacks()
 }
+
+#[cfg(test)]
+#[path = "tests/package_hooks/mod.rs"]
+mod tests;

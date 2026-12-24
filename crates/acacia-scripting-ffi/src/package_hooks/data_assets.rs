@@ -1,4 +1,5 @@
 use acacia_ecs::World;
+use acacia_scripting_core::hook_registry::Registry;
 
 use crate::ffi::data_asset::envelope::BinaryTableError;
 
@@ -26,7 +27,7 @@ pub enum DataAssetPrepareError {
 
 pub type PrepareHook = fn(&World, &str, &str, &[u8]) -> Result<Option<PreparedDataAsset>, DataAssetPrepareError>;
 
-static PREPARE: super::Registry<PrepareHook> = super::Registry::new();
+static PREPARE: Registry<PrepareHook> = Registry::new();
 
 pub fn register<Owner: 'static>(hook: PrepareHook) {
     PREPARE.register::<Owner>(hook);

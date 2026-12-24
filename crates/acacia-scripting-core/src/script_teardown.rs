@@ -26,11 +26,15 @@
 //! cannot dispatch teardown twice.
 
 #[cfg(feature = "managed")]
+mod detach_hooks;
+#[cfg(feature = "managed")]
 mod lifecycle;
 #[cfg(feature = "managed")]
 mod references;
 mod retirement;
 
+#[cfg(feature = "managed")]
+pub use detach_hooks::{DetachHook, register_detach_hook, run_detach_hooks};
 #[cfg(feature = "managed")]
 pub use lifecycle::{
     EntityScriptTeardown, collect_entity_script_teardown, fire_entity_script_teardown, fire_script_teardown,
