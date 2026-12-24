@@ -116,8 +116,11 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     if app.world.get_resource::<FontSystem>().is_none() {
         app.add_resource(FontSystem::new());
     }
+    // The plugin that inserts the atlas ends its frames, so they end once.
     if app.world.get_resource::<GlyphAtlas>().is_none() {
         app.add_resource(GlyphAtlas::new());
+        app.schedule
+            .add_frame_end_system(acacia_text::glyph_atlas_frame_end_system);
     }
     app.add_resource(UIGpuBuffers::default());
     app.add_resource(acacia_ui_paint::UIMaterialGpuCache::default());

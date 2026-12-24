@@ -1,4 +1,5 @@
 use super::*;
+mod frame_end;
 mod notdef;
 #[cfg(feature = "embedded-font")]
 mod raster;
@@ -107,21 +108,6 @@ fn atlas_lookup_missing_returns_none() {
     assert!(atlas.lookup(&key).is_none());
 }
 
-fn test_atlas(width: u32, height: u32) -> GlyphAtlas {
-    GlyphAtlas {
-        width,
-        height,
-        data: vec![0u8; (width * height) as usize],
-        cache: HashMap::new(),
-        failures: HashMap::new(),
-        packer: ShelfPacker::new(width, height),
-        scale_context: ScaleContext::new(),
-        dirty: false,
-        data_revision: 0,
-        placement_revision: 0,
-    }
-}
-
 fn write_region(atlas: &mut GlyphAtlas, region: AtlasRegion, pixels: &[u8]) {
     assert_eq!(pixels.len(), (region.width as usize) * (region.height as usize));
     let mut src = 0;
@@ -172,7 +158,7 @@ fn atlas_growth_relocates_cached_glyph_pixels() {
     };
     let pixels_a = [1, 2, 3, 4];
     let pixels_b = [5, 6, 7];
-    let mut atlas = test_atlas(8, 8);
+    let mut atlas = GlyphAtlas::sized(8, MAX_SIZE);
     atlas.cache.insert(key_a, region_a);
     atlas.cache.insert(key_b, region_b);
     write_region(&mut atlas, region_a, &pixels_a);
@@ -202,7 +188,7 @@ fn atlas_growth_drops_uncached_pixels() {
         sdf_px_range: 0.0,
         fallback: None,
     };
-    let mut atlas = test_atlas(8, 8);
+    let mut atlas = GlyphAtlas::sized(8, MAX_SIZE);
     atlas.cache.insert(key, region);
     write_region(&mut atlas, region, &[1, 2, 3, 4]);
     atlas.data[(6 * atlas.width + 6) as usize] = 255;
@@ -240,7 +226,7 @@ fn atlas_insert_and_growth_preserve_transparent_gutters_and_glyph_metrics() {
         cosmic_text::CacheKeyFlags::empty(),
     );
     let mut fonts = FontSystem::new();
-    let mut atlas = test_atlas(32, 32);
+    let mut atlas = GlyphAtlas::sized(32, MAX_SIZE);
     let original = atlas.get_or_insert(&mut fonts, key, cache_key).unwrap();
     let pixels = read_region(&atlas, original);
     assert_eq!(pixels[0], 255, "the fallback outline touches its bitmap edge");

@@ -24,7 +24,10 @@ mod synthesis;
 mod text_ranges;
 mod transform;
 
-pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey, populate_glyph_atlas, refresh_glyph_uvs};
+pub use atlas::{
+    AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey, glyph_atlas_frame_end_system, populate_glyph_atlas,
+    refresh_glyph_uvs,
+};
 pub use decoration::DecorationRun;
 pub use edit::{CaretRect, TextAffinity, TextHit};
 pub use editing::{

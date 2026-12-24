@@ -60,6 +60,23 @@ pub fn atlas_region(
     world.resource::<GlyphAtlas>().lookup(&key).copied()
 }
 
+/// Places 3000px capitals until the world's glyph atlas turns one away: at its
+/// largest size two of them fit side by side, and no third beside or below
+/// them.
+pub fn fill_glyph_atlas(world: &mut World) {
+    let resources = world.resources();
+    let mut fonts = resources.borrow_mut::<FontSystem>().unwrap();
+    let mut atlas = resources.borrow_mut::<GlyphAtlas>().unwrap();
+    let mut shaper = acacia_text::TextShaper::new(&mut fonts, 3000.0, 3600.0);
+    let shaped = shaper.shape(
+        &mut fonts,
+        &acacia_text::PreparedText::verbatim("ABCDE"),
+        acacia_text::TextAttributes::default(),
+        f32::INFINITY,
+    );
+    acacia_text::populate_glyph_atlas(&shaped, &mut fonts, &mut atlas, 1.0);
+}
+
 pub fn text_rendering_selects_sdf_for_geometric_precision_and_world_space() {
     let screen_small_doc = r#"<!DOCTYPE html><html><head><style>
         #auto { font-size: 14px; }

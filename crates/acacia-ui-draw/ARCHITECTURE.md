@@ -48,7 +48,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Flow
 
-1. Shape script draw lists, refresh glyph UVs, resolve vector images
+1. Shape script draw lists, place the glyphs of lists and documents again
+   when the atlas moved or emptied them, resolve vector images
    and share `-acacia-hit-test-alpha` coverage.
 2. Split the store's canvases into the ones a window holds and the
    placed mounted canvases (`Mounts::split`), then walk each window

@@ -54,6 +54,7 @@ Package: `acacia-ui`. Zone: runtime.
 4. `PreRender`: surface layout, element images and `ui_paint_system`.
 5. Per render output: `ui_gpu_upload_system` through
    `RenderOutputPreparers`, against that output's physical grid.
+6. Frame end: when the plugin inserted the `GlyphAtlas`, `glyph_atlas_frame_end_system` empties it if it filled.
 
 ## Invariants and decisions
 

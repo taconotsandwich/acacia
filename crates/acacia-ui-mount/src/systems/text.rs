@@ -316,14 +316,22 @@ pub fn ui_text_shaping_system(world: &mut World) {
                     derived.atlas_key.clone_from(&derived.shape_key);
                 }
             });
-            refresh_document_glyph_uvs(world, atlas);
+            refresh_document_glyph_uvs(world, font_system, atlas);
         });
     });
 }
 
-pub fn refresh_document_glyph_uvs(world: &mut World, atlas: &GlyphAtlas) {
+/// Places the text of every document whose glyphs the atlas moved again, and
+/// points its glyphs at where they are now. Placed text asks the atlas for
+/// nothing while it stays on screen, so after the atlas empties at a frame end
+/// this is what puts it back.
+///
+/// The revision is read before the text is placed: if placing it moves glyphs
+/// again, the next call places the document once more.
+pub fn refresh_document_glyph_uvs(world: &mut World, font_system: &mut FontSystem, atlas: &mut GlyphAtlas) {
     UIDocumentStore::for_each_instance_mut(world, |world, _entity, state| {
-        if state.atlas_placement_revision == atlas.placement_revision() {
+        let revision = atlas.placement_revision();
+        if state.atlas_placement_revision == revision {
             return;
         }
         let nodes = collect_pre_order(world, state.root());
@@ -334,7 +342,7 @@ pub fn refresh_document_glyph_uvs(world: &mut World, atlas: &GlyphAtlas) {
                 if let Some(text_state) = text_states.get_mut(entity)
                     && let Some(shaped) = text_state.shaped.as_mut()
                 {
-                    refresh_glyph_uvs(shaped, atlas, state.atlas_scale);
+                    populate_glyph_uvs(shaped, font_system, atlas, state.atlas_scale);
                     state.geometry_cache.remove(entity);
                     dirty_nodes.push(entity);
                 }
@@ -342,7 +350,7 @@ pub fn refresh_document_glyph_uvs(world: &mut World, atlas: &GlyphAtlas) {
         }
         for (&(owner, _), derived) in state.generated.iter_mut() {
             if let Some(shaped) = &mut derived.shaped {
-                refresh_glyph_uvs(shaped, atlas, state.atlas_scale);
+                populate_glyph_uvs(shaped, font_system, atlas, state.atlas_scale);
                 state.geometry_cache.remove(owner);
                 dirty_nodes.push(owner);
             }
@@ -350,7 +358,7 @@ pub fn refresh_document_glyph_uvs(world: &mut World, atlas: &GlyphAtlas) {
         for node in dirty_nodes {
             state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
         }
-        state.atlas_placement_revision = atlas.placement_revision();
+        state.atlas_placement_revision = revision;
     });
 }
 

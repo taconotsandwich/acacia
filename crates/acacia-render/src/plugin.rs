@@ -96,8 +96,11 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<FontSystem>().is_none() {
             app.add_resource(FontSystem::new());
         }
+        // The plugin that inserts the atlas ends its frames, so they end once.
         if app.world.get_resource::<GlyphAtlas>().is_none() {
             app.add_resource(GlyphAtlas::new());
+            app.schedule
+                .add_frame_end_system(acacia_text::glyph_atlas_frame_end_system);
         }
         if app.world.get_resource::<crate::world_text::FontAssets>().is_none() {
             app.add_resource(crate::world_text::FontAssets::default());

@@ -91,5 +91,6 @@ fn the_render_core_switches_the_quality_level_at_the_start_of_the_next_frame() {
     assert_eq!(renderers.assembled_quality_level(), Some(0));
 }
 
+mod glyph_atlas;
 #[cfg(feature = "dimension-3d")]
 mod teleport;
