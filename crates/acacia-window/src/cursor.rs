@@ -175,27 +175,13 @@ impl crate::WindowCommand {
         match self {
             Self::SetCursorVisible { visible, .. } => Some(PointerOperation::Visibility(*visible)),
             Self::SetCursorGrab { mode, .. } => Some(PointerOperation::Grab(*mode)),
-            Self::SetCursorIcon {
-                icon: CursorIcon::Hidden,
-                ..
-            } => Some(PointerOperation::Visibility(false)),
-            Self::SetCursorIcon { icon, .. } => Some(PointerOperation::Icon {
-                default: *icon == CursorIcon::Default,
-            }),
+            Self::SetCursorIcon { icon, .. } => Some(PointerOperation::for_icon(*icon)),
             Self::SetCursorImage { .. } => Some(PointerOperation::CustomImage { reset: false }),
             _ => None,
         }
     }
 }
 
-/// The shape a window's pointer takes.
-///
-/// This is the engine's own closed set rather than a backend's: a backend maps
-/// it onto whatever its platform calls the same shapes, so nothing above the
-/// backend names a platform cursor. `Hidden` is one of the shapes, not the
-/// absence of one, so a single decision covers everything the pointer looks
-/// like -- and a window whose pointer is hidden for another reason keeps it
-/// hidden, because only a change into or out of `Hidden` touches visibility.
 #[cfg(test)]
 #[path = "tests/cursor/mod.rs"]
 mod tests;

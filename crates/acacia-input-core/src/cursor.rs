@@ -25,35 +25,77 @@ impl CursorMode {
     }
 }
 
-/// The shape a window's pointer takes.
-///
-/// This is the engine's own closed set rather than a backend's: a backend maps
-/// it onto whatever its platform calls the same shapes, so nothing above the
-/// backend names a platform cursor. `Hidden` is one of the shapes, not the
-/// absence of one, so a single decision covers everything the pointer looks
-/// like -- and a window whose pointer is hidden for another reason keeps it
-/// hidden, because only a change into or out of `Hidden` touches visibility.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum CursorIcon {
+macro_rules! define_cursor_icons {
+    ($($(#[$attribute:meta])* $variant:ident = $number:literal,)+) => {
+        /// The shape a window's pointer takes.
+        ///
+        /// This is the engine's own set rather than a backend's: a backend
+        /// maps it onto whatever its platform calls the same shapes, so
+        /// nothing above the backend names a platform cursor. `Hidden` is one
+        /// of the shapes, not the absence of one, so a single decision covers
+        /// everything the pointer looks like -- and a window whose pointer is
+        /// hidden for another reason keeps it hidden, because only a change
+        /// into or out of `Hidden` touches visibility.
+        ///
+        /// A shape's number is the byte the C ABI carries it as and the value
+        /// of its C# `CursorIcon` twin. The set grows as platforms gain
+        /// shapes worth naming, so a `match` outside this crate needs a
+        /// wildcard arm, and a backend shows the default shape for one it has
+        /// not mapped.
+        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+        #[non_exhaustive]
+        #[repr(u8)]
+        pub enum CursorIcon {
+            $($(#[$attribute])* $variant = $number,)+
+        }
+
+        impl CursorIcon {
+            /// Every shape, in the order of their numbers.
+            pub const ALL: &'static [Self] = &[$(Self::$variant,)+];
+        }
+    };
+}
+
+define_cursor_icons! {
+    /// The platform's ordinary pointer, usually an arrow.
     #[default]
-    Default,
-    Pointer,
-    Text,
-    Crosshair,
-    Move,
-    Grab,
-    Grabbing,
-    NotAllowed,
-    Wait,
-    Progress,
-    Help,
-    EwResize,
-    NsResize,
-    NeswResize,
-    NwseResize,
-    ColResize,
-    RowResize,
-    Hidden,
+    Default = 0,
+    /// A pointing hand, over something a click activates.
+    Pointer = 1,
+    /// An I-beam, over text that can be selected or edited.
+    Text = 2,
+    /// A cross, for picking a precise point.
+    Crosshair = 3,
+    /// Arrows in four directions, over something that can be moved.
+    Move = 4,
+    /// An open hand, over something that can be grabbed.
+    Grab = 5,
+    /// A closed hand, while something is held.
+    Grabbing = 6,
+    /// A barred circle, where the action is not allowed.
+    NotAllowed = 7,
+    /// The platform's busy sign: the game cannot take input.
+    Wait = 8,
+    /// The ordinary pointer with a busy sign: the game works and still
+    /// takes input.
+    Progress = 9,
+    /// The ordinary pointer with a question mark, over something that
+    /// explains itself.
+    Help = 10,
+    /// A horizontal double arrow, over an edge that moves left and right.
+    EwResize = 11,
+    /// A vertical double arrow, over an edge that moves up and down.
+    NsResize = 12,
+    /// A diagonal double arrow, over a top-right or bottom-left corner.
+    NeswResize = 13,
+    /// A diagonal double arrow, over a top-left or bottom-right corner.
+    NwseResize = 14,
+    /// A horizontal double arrow split by a bar, over a column divider.
+    ColResize = 15,
+    /// A vertical double arrow split by a bar, over a row divider.
+    RowResize = 16,
+    /// No pointer at all.
+    Hidden = 17,
 }
 
 /// A picture a window's pointer takes instead of one of the

@@ -1,5 +1,7 @@
 use acacia_core::CursorLockMode;
 
+use crate::cursor::CursorIcon;
+
 /// Pointer controls provided by the installed window backend, not whether a
 /// mouse is currently connected. An absent backend supports only defaults.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +29,20 @@ pub enum PointerOperation {
     CustomImage {
         reset: bool,
     },
+}
+
+impl PointerOperation {
+    /// What showing `icon` asks of the pointer: hiding it for
+    /// [`CursorIcon::Hidden`], which a platform takes as a visibility call,
+    /// and a shape for every other icon.
+    pub fn for_icon(icon: CursorIcon) -> Self {
+        match icon {
+            CursorIcon::Hidden => Self::Visibility(false),
+            icon => Self::Icon {
+                default: icon == CursorIcon::Default,
+            },
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -80,8 +80,13 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
    `extends` cycle, or a duplicate control or usage (`LayoutError`).
    `Layout::declaration_errors` reports a device whose controls differ
    from its layout's.
-5. `CursorIcon` is a closed, engine-owned set, and `CursorIcon::Hidden` is
-   a shape rather than the absence of a request.
+5. `CursorIcon` is an engine-owned set that is `#[non_exhaustive]`: a
+   backend shows the default shape for one it has not mapped. One list
+   defines the shapes, their numbers and `CursorIcon::ALL`; a shape's
+   number is its place in `ALL` and the byte the C ABI and the C# enum
+   carry it as. `CursorIcon::Hidden` is a shape rather than the absence of
+   a request, and `PointerOperation::for_icon` is the one place that says
+   hiding is a visibility call.
 6. The crate forbids unsafe code.
 
 ## Dependencies
