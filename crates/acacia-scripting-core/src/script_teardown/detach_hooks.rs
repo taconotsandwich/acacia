@@ -10,7 +10,9 @@ use crate::hook_registry::Registry;
 use crate::{ManagedScriptStore, ScriptTypeId};
 
 /// Ends what a package keeps for one script attachment, named by its entity,
-/// script type and attachment identity.
+/// script type and attachment identity. It may end other entities and their
+/// scripts, but must not despawn its own entity: a script can end without its
+/// entity, and that despawn would run its callbacks and hooks a second time.
 pub type DetachHook = fn(&mut World, Entity, ScriptTypeId, u64);
 
 static HOOKS: Registry<DetachHook> = Registry::new();
