@@ -15,7 +15,7 @@ use acacia_audio_core::AudioError;
 use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, capture_ring};
 use acacia_audio_mixer::input::types::AudioInputOptions;
-#[cfg(any(not(target_os = "ios"), any(test, feature = "test-support")))]
+#[cfg(not(target_os = "ios"))]
 use acacia_audio_pcm::AudioTimestampSource;
 use acacia_audio_pcm::CaptureTimestamp;
 
