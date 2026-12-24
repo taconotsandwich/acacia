@@ -23,7 +23,7 @@ Package: `acacia-editor`. Zone: tooling.
 - Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle`
   other threads read; the Tasks panel shows its `run_jobs` (`RunJobSnapshot`).
 - Records undoable commands with an `EditorTransactionId` and journals file moves and rewrites so
-  undo and redo restore exact bytes; a replay that fails part way puts every file back.
+  undo and redo restore exact bytes; a step that fails part way puts every file of the step back.
 - Holds editor view state apart from widgets (`EditorPresentation`) and
   the dock layout tree, solver and persistence (`dock`).
 - Defines the seams package editor crates register into (`package`) and serves
