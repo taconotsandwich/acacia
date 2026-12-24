@@ -125,8 +125,8 @@ fn rlh_on_the_roots_own_line_height_is_the_scaled_initial_line_height() {
 }
 
 #[test]
-fn a_text_scale_that_is_no_positive_number_leaves_the_initial_size() {
-    for text_scale in [0.0, -1.0, f32::INFINITY, f32::NAN] {
+fn a_text_scale_that_gives_no_finite_size_leaves_the_initial_size() {
+    for text_scale in [0.0, -1.0, f32::INFINITY, f32::NAN, f32::MAX] {
         let (root, _) = scaled_root_and_child("", text_scale);
 
         assert_eq!(root.font_size, INITIAL_FONT_SIZE, "a text scale of {text_scale}");

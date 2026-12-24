@@ -175,10 +175,11 @@ impl Default for MediaEnvironment {
 impl MediaEnvironment {
     /// The font size the root element starts from and `font-size: initial`
     /// stands for: the initial size times the text scale, or the initial
-    /// size itself while the scale is no positive number.
+    /// size itself where that product is no finite size above zero.
     pub(crate) fn initial_font_size(self) -> f32 {
-        if self.text_scale.is_finite() && self.text_scale > 0.0 {
-            INITIAL_FONT_SIZE * self.text_scale
+        let scaled = INITIAL_FONT_SIZE * self.text_scale;
+        if scaled.is_finite() && scaled > 0.0 {
+            scaled
         } else {
             INITIAL_FONT_SIZE
         }
