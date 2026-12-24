@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{AssetKey, ImporterImplementation};
 
 use crate::session::EditorSession;
+use crate::state::ConsoleLevel;
 
 #[test]
 fn coordinator_imports_managed_assets_and_reimports_after_build_scripts() {
@@ -83,11 +84,64 @@ fn coordinator_imports_managed_assets_and_reimports_after_build_scripts() {
     service.shutdown().unwrap();
     drop(session);
 
-    let (reopened, _) = EditorSession::open_project(&root, None).unwrap();
+    let (mut reopened, _) = EditorSession::open_project(&root, None).unwrap();
     let reopened_service = reopened.project_import_service().unwrap();
     assert_eq!(output(&reopened_service, first.asset_id), "original input version=2");
     assert!(!reopened_service.import_file(&source).unwrap().executed);
+
+    std::fs::write(scripts.join("Broken.cs"), "this is not C#").unwrap();
+    assert!(!reopened.build_scripts().is_success());
     reopened_service.shutdown().unwrap();
+    drop(reopened);
+
+    let (mut repaired, _) = EditorSession::open_project(&root, None).unwrap();
+    std::fs::remove_file(scripts.join("Broken.cs")).unwrap();
+    let built = repaired.build_scripts();
+    assert!(built.is_success(), "{}", built.message);
+    let repaired_service = repaired.project_import_service().unwrap();
+    assert_eq!(
+        output(&repaired_service, first.asset_id),
+        "original input version=2",
+        "the build after a failed one must bring the importer back"
+    );
+    assert!(!repaired_service.import_file(&source).unwrap().executed);
+    repaired_service.shutdown().unwrap();
+}
+
+#[test]
+fn a_project_opens_without_its_importers_when_their_assemblies_are_not_listed() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let list = acacia_paths::editor_script_metadata_assembly_list(&root);
+    for (folder, file, text) in [
+        (root.clone(), "acacia.toml", "[engine.packages]\nenabled = []\n"),
+        (
+            root.join("assets/scripts/csharp"),
+            "game.csproj",
+            "<Project Sdk=\"Acacia.Sdk\" />",
+        ),
+        (acacia_paths::editor_scripts_native_dir(&root), "game.dll", "built"),
+    ] {
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(file), text).unwrap();
+    }
+    std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+
+    let moved = root.with_file_name("old-folder").join("game.dll");
+    for listed in [None, Some(moved)] {
+        if let Some(assembly) = &listed {
+            std::fs::write(&list, assembly.to_str().unwrap()).unwrap();
+        }
+        let (session, _) = EditorSession::open_project(&root, None).unwrap();
+
+        let console = session.snapshot().console_entries;
+        let warned = console
+            .iter()
+            .filter(|entry| entry.level == ConsoleLevel::Warn && entry.message.contains(list.to_str().unwrap()))
+            .count();
+        assert_eq!(warned, 1, "{listed:?}: {console:?}");
+        session.project_import_service().unwrap().shutdown().unwrap();
+    }
 }
 
 fn write_importer(scripts: &Path, version: u32) {

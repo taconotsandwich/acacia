@@ -42,7 +42,7 @@ pub(crate) fn project_import_service_for_project_target(
         target,
         RegistryValidationMode::TolerateUnbound,
         control,
-        super::super::managed_importers::managed_importer_runtime(project_dir)?,
+        super::super::managed_importers::managed_importers_at_open(project_dir)?,
     )?;
     #[cfg(feature = "import-worker-fixtures")]
     if std::env::var_os("ACACIA_BENCH_RUN").is_some() {

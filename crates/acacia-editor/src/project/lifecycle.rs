@@ -13,9 +13,9 @@ use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
     EditorProjectError, canonicalize_node_file_script_fields, load_asset_registry, load_native_script_behaviors,
-    load_reference_editor_metadata, load_script_behavior_manifest, project_import_service_for_project,
-    recover_interrupted_package_refresh, refresh_data_asset_type_names, report_descriptor_manifest_status,
-    script_manifest_console_level,
+    load_reference_editor_metadata, load_script_behavior_manifest, managed_importers::importer_assemblies,
+    project_import_service_for_project, recover_interrupted_package_refresh, refresh_data_asset_type_names,
+    report_descriptor_manifest_status, script_manifest_console_level,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -139,6 +139,12 @@ fn open_project(
     }
     if matches!(heal_diagnostics, HealDiagnostics::Report) {
         report_unimportable_assets(state, &import_service);
+    }
+    if let Err(EditorProjectError::ScriptMetadataFailed(reason)) = importer_assemblies(&project_dir) {
+        state.report_warn(
+            format!("The importers of the project's C# scripts are off until its scripts are built: {reason}"),
+            "scripting",
+        );
     }
     if let Some(world) = loaded_world {
         state.set_world_document(world.relative_path, &world.node_file.header);
