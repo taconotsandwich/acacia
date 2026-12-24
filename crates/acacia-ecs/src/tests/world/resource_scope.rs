@@ -62,3 +62,24 @@ fn absent_resource_does_not_run_the_scope() {
     let result = world.resource_scope::<Counter, _>(|_, _| panic!("missing resource"));
     assert_eq!(result, None::<()>);
 }
+
+#[test]
+fn a_scope_counts_as_a_change_of_its_resource_only() {
+    #[derive(Clone)]
+    struct Other;
+    impl Resource for Other {}
+
+    let mut world = World::new();
+    world.insert_resource(Counter(0));
+    world.insert_resource(Other);
+    let changed_at = |world: &World| {
+        let counter = world.resources().borrow_with_change::<Counter>().unwrap().1;
+        let other = world.resources().borrow_with_change::<Other>().unwrap().1;
+        (counter, other)
+    };
+    let before = changed_at(&world);
+    world.resource_scope::<Counter, _>(|_, counter| counter.0 = 1).unwrap();
+    let after = changed_at(&world);
+    assert!(after.0 > before.0);
+    assert_eq!(after.1, before.1);
+}

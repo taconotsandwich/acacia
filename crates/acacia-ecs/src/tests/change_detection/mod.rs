@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn readers_commit_independently() {
-    let clock = ChangeClock::new();
+    let clock = ChangeClock::from_cursor(ChangeCursor::START);
     let first = clock.next();
     let read = ChangeRead::new(ChangeCursor::START, first);
     let mut a = ChangeReader::from_start();

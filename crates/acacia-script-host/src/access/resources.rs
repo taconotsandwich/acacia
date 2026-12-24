@@ -9,7 +9,7 @@ use core::any::TypeId;
 
 use acacia_core::__private::collections::HashMap;
 
-use acacia_ecs::{Borrow, BorrowMut, Resource, WorldAccess};
+use acacia_ecs::{Borrow, BorrowMut, ResMut, Resource, WorldAccess};
 
 use super::base_type_name;
 
@@ -82,7 +82,7 @@ pub fn read_resource<'w, R: Resource>(world: WorldAccess<'w>) -> Option<Borrow<'
 /// exclusive - raises the cell's designed panic rather than aliasing the one in
 /// flight.
 pub fn write_resource<'w, R: Resource>(world: WorldAccess<'w>) -> Option<BorrowMut<'w, R>> {
-    world.resources().borrow_mut::<R>()
+    world.resources().borrow_mut::<R>().map(ResMut::into_inner)
 }
 
 /// The canonical script-facing name of resource type `R` (see

@@ -112,7 +112,7 @@ impl World {
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return None;
         }
-        let change = self.change_clock.next();
+        let change = self.resources.clock.next();
         let table = self.archetypes.get_mut(archetype_id);
         let (column, trackers) = table
             .column_and_changes_mut(type_id)
@@ -213,7 +213,7 @@ impl World {
         let (archetype_id, row) = self.entity_location(entity).expect("entity was validated");
 
         if self.archetypes.get(archetype_id).has_component(type_id) {
-            let change = self.change_clock.next();
+            let change = self.resources.clock.next();
             {
                 let table = self.archetypes.get_mut(archetype_id);
                 let (column, changes) = table.column_and_changes_mut(type_id).expect("column must exist");
@@ -286,7 +286,7 @@ impl World {
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return None;
         }
-        let change = self.change_clock.next();
+        let change = self.resources.clock.next();
         let table = self.archetypes.get_mut(archetype_id);
         table.mark_changed(type_id, row, change);
         let column = table
@@ -441,7 +441,7 @@ impl World {
         mut f: impl FnMut(Entity, MutRef<'_, T>),
     ) {
         let policy = policy.into();
-        let change = self.change_clock.next();
+        let change = self.resources.clock.next();
         let active_len = self.archetypes.active_ids().len();
         for active_index in 0..active_len {
             let id = self.archetypes.active_ids()[active_index];
@@ -508,7 +508,7 @@ impl World {
         if !info.byte_accessible {
             return;
         }
-        let change = self.change_clock.next();
+        let change = self.resources.clock.next();
         let active_len = self.archetypes.active_ids().len();
         for active_index in 0..active_len {
             let id = self.archetypes.active_ids()[active_index];

@@ -24,7 +24,6 @@ impl World {
             on_remove_hooks: HashMap::new(),
             deferred_component_hooks: None,
             hook_depth: 0,
-            change_clock: ChangeClock::new(),
             transform_2d_changes: ChangeReader::from_start(),
             transform_3d_changes: ChangeReader::from_start(),
             delayed_destroys: Vec::new(),

@@ -5,6 +5,8 @@ impl World {
     // Resources
     // ------------------------------------------------------------------
 
+    /// Insert a resource, in place of the one of its type if there is one.
+    /// Either way it counts as changed.
     pub fn insert_resource<R: Resource>(&mut self, resource: R) {
         self.resources.insert(resource);
     }
@@ -47,9 +49,9 @@ impl World {
     /// when the closure unwinds. The closure must not insert another `R`.
     #[cfg(feature = "std")]
     pub fn resource_scope<R: Resource, T>(&mut self, run: impl FnOnce(&mut Self, &mut R) -> T) -> Option<T> {
-        let mut entry = self.resources.take_entry::<R>()?;
-        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| run(self, entry.value_mut::<R>())));
-        let replaced = self.resources.restore_entry::<R>(entry);
+        let mut slot = self.resources.take_slot::<R>()?;
+        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| run(self, slot.value_mut::<R>())));
+        let replaced = self.resources.restore_slot(slot);
         match result {
             Ok(value) => {
                 assert!(!replaced, "resource_scope must not insert its scoped resource type");
@@ -90,7 +92,7 @@ impl World {
     }
 
     pub fn change_cursor(&self) -> ChangeCursor {
-        self.change_clock.current()
+        self.resources.clock.current()
     }
 
     pub fn component_added_at(&self, entity: Entity, type_id: ComponentTypeId) -> Option<ChangeCursor> {
@@ -154,6 +156,6 @@ impl World {
     }
 
     pub(crate) fn next_change_cursor(&self) -> ChangeCursor {
-        self.change_clock.next()
+        self.resources.clock.next()
     }
 }

@@ -5,7 +5,7 @@ use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::ChangeCursor;
 use crate::event::{Event, EventQueue};
 use crate::query::access::Access;
-use crate::resource::Resource;
+use crate::resource::{Resource, ResourceMark};
 use crate::world::World;
 use crate::world_access::WorldAccess;
 
@@ -41,6 +41,15 @@ pub use query::{ActiveQuery, AllQuery, Query, QueryParamState};
 
 pub struct Res<'w, R: Resource> {
     value: Borrow<'w, R>,
+    changed: bool,
+}
+
+impl<R: Resource> Res<'_, R> {
+    /// Whether the resource was inserted or written since this system last
+    /// ran. True on the system's first run.
+    pub fn is_changed(&self) -> bool {
+        self.changed
+    }
 }
 
 impl<R: Resource> core::ops::Deref for Res<'_, R> {
@@ -50,8 +59,37 @@ impl<R: Resource> core::ops::Deref for Res<'_, R> {
     }
 }
 
+/// When a system last ran, as one of its resource parameters sees it.
 pub struct ResState<R: Resource> {
+    last_run: ChangeCursor,
     _marker: PhantomData<R>,
+}
+
+impl<R: Resource> ResState<R> {
+    /// The state of a system that has not run, to which everything is new.
+    fn new() -> Self {
+        Self {
+            last_run: ChangeCursor::START,
+            _marker: PhantomData,
+        }
+    }
+
+    fn read<'w>(&self, world: WorldAccess<'w>) -> Option<Res<'w, R>> {
+        let (value, changed) = world.get_resource_with_change::<R>()?;
+        Some(Res {
+            value,
+            changed: changed > self.last_run,
+        })
+    }
+
+    fn write<'w>(&self, world: WorldAccess<'w>) -> Option<ResMut<'w, R>> {
+        let mut resource = world.get_resource_mut::<R>()?;
+        resource.changed = resource
+            .mark
+            .as_ref()
+            .is_some_and(|mark| mark.changed_at() > self.last_run);
+        Some(resource)
+    }
 }
 
 impl<R: Resource> SystemParam for Res<'_, R> {
@@ -59,18 +97,21 @@ impl<R: Resource> SystemParam for Res<'_, R> {
     type Item<'w> = Res<'w, R>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        ResState { _marker: PhantomData }
+        ResState::new()
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
         access.add_resource_read(TypeId::of::<R>());
     }
 
-    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
-        let value = world
-            .get_resource::<R>()
-            .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()));
-        Res { value }
+    fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+        state
+            .read(world)
+            .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()))
+    }
+
+    fn advance_change_cursors(state: &mut Self::State, cursor: ChangeCursor) {
+        state.last_run = cursor;
     }
 }
 
@@ -78,8 +119,42 @@ impl<R: Resource> SystemParam for Res<'_, R> {
 // ResMut<'w, R> -- exclusive resource reference
 // ---------------------------------------------------------------------------
 
+/// Exclusive access to a resource that marks it changed on its first write.
+/// Reading through it leaves it unchanged.
 pub struct ResMut<'w, R: Resource> {
     value: BorrowMut<'w, R>,
+    mark: Option<ResourceMark<'w>>,
+    changed: bool,
+}
+
+impl<'w, R: Resource> ResMut<'w, R> {
+    pub(crate) fn new(value: BorrowMut<'w, R>, mark: ResourceMark<'w>) -> Self {
+        Self {
+            value,
+            mark: Some(mark),
+            changed: false,
+        }
+    }
+
+    /// Whether the resource was inserted or written since this system last
+    /// ran, or is written by it now. True on the system's first run. Taken
+    /// from the world by hand, it tells of writes through itself only.
+    pub fn is_changed(&self) -> bool {
+        self.changed || self.mark.is_none()
+    }
+
+    /// The guard without its mark. The resource is marked changed at this
+    /// call, whatever the caller does afterwards.
+    pub fn into_inner(mut self) -> BorrowMut<'w, R> {
+        self.mark_changed();
+        self.value
+    }
+
+    fn mark_changed(&mut self) {
+        if let Some(mark) = self.mark.take() {
+            mark.mark();
+        }
+    }
 }
 
 impl<R: Resource> core::ops::Deref for ResMut<'_, R> {
@@ -91,31 +166,31 @@ impl<R: Resource> core::ops::Deref for ResMut<'_, R> {
 
 impl<R: Resource> core::ops::DerefMut for ResMut<'_, R> {
     fn deref_mut(&mut self) -> &mut R {
+        self.mark_changed();
         &mut self.value
     }
 }
 
-pub struct ResMutState<R: Resource> {
-    _marker: PhantomData<R>,
-}
-
 impl<R: Resource> SystemParam for ResMut<'_, R> {
-    type State = ResMutState<R>;
+    type State = ResState<R>;
     type Item<'w> = ResMut<'w, R>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        ResMutState { _marker: PhantomData }
+        ResState::new()
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
         access.add_resource_write(TypeId::of::<R>());
     }
 
-    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
-        let value = world
-            .get_resource_mut::<R>()
-            .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()));
-        ResMut { value }
+    fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+        state
+            .write(world)
+            .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()))
+    }
+
+    fn advance_change_cursors(state: &mut Self::State, cursor: ChangeCursor) {
+        state.last_run = cursor;
     }
 }
 
@@ -128,15 +203,19 @@ impl<R: Resource> SystemParam for Option<Res<'_, R>> {
     type Item<'w> = Option<Res<'w, R>>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        ResState { _marker: PhantomData }
+        ResState::new()
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
         access.add_resource_read(TypeId::of::<R>());
     }
 
-    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
-        world.get_resource::<R>().map(|value| Res { value })
+    fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+        state.read(world)
+    }
+
+    fn advance_change_cursors(state: &mut Self::State, cursor: ChangeCursor) {
+        state.last_run = cursor;
     }
 }
 
@@ -145,19 +224,23 @@ impl<R: Resource> SystemParam for Option<Res<'_, R>> {
 // ---------------------------------------------------------------------------
 
 impl<R: Resource> SystemParam for Option<ResMut<'_, R>> {
-    type State = ResMutState<R>;
+    type State = ResState<R>;
     type Item<'w> = Option<ResMut<'w, R>>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        ResMutState { _marker: PhantomData }
+        ResState::new()
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
         access.add_resource_write(TypeId::of::<R>());
     }
 
-    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
-        world.get_resource_mut::<R>().map(|value| ResMut { value })
+    fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+        state.write(world)
+    }
+
+    fn advance_change_cursors(state: &mut Self::State, cursor: ChangeCursor) {
+        state.last_run = cursor;
     }
 }
 
@@ -261,7 +344,6 @@ const _: () = {
     fn assert_send_sync<T: Send + Sync>() {}
     fn _assertions<R: Resource, E: Event>() {
         assert_send_sync::<ResState<R>>();
-        assert_send_sync::<ResMutState<R>>();
         assert_send_sync::<CommandsState>();
         assert_send_sync::<EventWriterState<E>>();
         assert_send_sync::<EventReaderState<E>>();
