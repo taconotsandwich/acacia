@@ -6,9 +6,33 @@ pub(super) struct AcceptedConnection {
     pub(super) _publication_permit: OwnedSemaphorePermit,
 }
 
+/// Bytes a received frame holds until `poll` hands it to the engine: its
+/// share of the transport's inbound budget and, for a stream frame, of its
+/// connection's.
+pub(super) struct InboundReservation {
+    _transport: ByteReservation,
+    _connection: Option<ByteReservation>,
+}
+
+impl InboundReservation {
+    pub(super) fn datagram(transport: ByteReservation) -> Self {
+        Self {
+            _transport: transport,
+            _connection: None,
+        }
+    }
+
+    pub(super) fn stream(connection: ByteReservation, transport: ByteReservation) -> Self {
+        Self {
+            _transport: transport,
+            _connection: Some(connection),
+        }
+    }
+}
+
 pub(super) struct QueuedInboundEvent {
     pub(super) event: TransportEvent<QuicConnId>,
-    pub(super) _reservation: Option<ByteReservation>,
+    pub(super) _reservation: Option<InboundReservation>,
     pub(super) accepted: Option<AcceptedConnection>,
 }
 
@@ -97,18 +121,18 @@ pub(super) fn try_send_received(
         warn_inbound_overflow(last_warn, conn_id, "byte budget exhausted");
         return true;
     };
-    try_send_received_reserved(tx, conn_id, last_warn, ev, reservation)
+    try_send_received_reserved(tx, conn_id, last_warn, ev, InboundReservation::datagram(reservation))
 }
 
-/// Stream path: the caller acquires the byte reservation from the frame
+/// Stream path: the caller acquires the byte reservations from the frame
 /// length before allocating or reading the body. Queue failure drops the
-/// event and releases the reservation through RAII.
+/// event and releases the reservations through RAII.
 pub(super) fn try_send_received_reserved(
     tx: &FlumeSender<QueuedInboundEvent>,
     conn_id: QuicConnId,
     last_warn: &LastWarn,
     ev: TransportEvent<QuicConnId>,
-    reservation: ByteReservation,
+    reservation: InboundReservation,
 ) -> bool {
     match tx.try_send(QueuedInboundEvent {
         event: ev,

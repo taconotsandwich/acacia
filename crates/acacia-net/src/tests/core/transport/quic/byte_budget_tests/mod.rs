@@ -206,7 +206,7 @@ fn inbound_reservation_is_released_when_poll_hands_event_to_engine() {
                     channel: ChannelKind::ReliableOrdered,
                     bytes: payload,
                 },
-                _reservation: Some(reservation),
+                _reservation: Some(InboundReservation::datagram(reservation)),
                 accepted: None,
             })
             .is_ok(),
@@ -298,6 +298,19 @@ fn datagram_is_dropped_nonblocking_when_inbound_byte_budget_is_full() {
     assert!(transport.inbound_rx.is_empty());
     drop(held);
     assert_eq!(transport.inbound_byte_budget.reserved_bytes(), 0);
+}
+
+#[test]
+fn a_frame_body_deadline_grows_with_the_frame() {
+    assert_eq!(frame_body_deadline(0), FRAME_BODY_DEADLINE_BASE);
+    assert_eq!(
+        frame_body_deadline(FRAME_BODY_MIN_BYTES_PER_SECOND / 2),
+        FRAME_BODY_DEADLINE_BASE + Duration::from_millis(500)
+    );
+    assert_eq!(
+        frame_body_deadline(MAX_FRAME_BYTES),
+        FRAME_BODY_DEADLINE_BASE + Duration::from_secs(64)
+    );
 }
 
 #[tokio::test]

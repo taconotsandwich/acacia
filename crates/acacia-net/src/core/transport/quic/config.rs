@@ -17,6 +17,27 @@ pub const INBOUND_QUEUE_CAPACITY: usize = 9000;
 /// releases the reservation as ownership passes to the engine.
 pub const INBOUND_QUEUE_BYTE_BUDGET: usize = 64 * 1024 * 1024;
 
+/// Maximum stream payload bytes one connection holds of
+/// `INBOUND_QUEUE_BYTE_BUDGET`, from the frame's reservation until `poll`
+/// hands it to the engine. A frame takes its whole length from this budget
+/// before the shared one, so a peer that fills it waits alone and leaves the
+/// rest of the shared budget to other peers.
+pub const INBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES;
+
+/// Time a stream frame's body may take to arrive once its bytes are
+/// reserved, before `len / FRAME_BODY_MIN_BYTES_PER_SECOND` is added.
+pub(super) const FRAME_BODY_DEADLINE_BASE: Duration = Duration::from_secs(5);
+
+/// Slowest link a frame body is waited for: 2 Mbit/s. A maximum-size frame
+/// gets 64 seconds on top of `FRAME_BODY_DEADLINE_BASE`.
+pub(super) const FRAME_BODY_MIN_BYTES_PER_SECOND: usize = 256 * 1024;
+
+/// Application close code and reason for a peer whose frame body missed its
+/// deadline. The whole connection closes: a reliable stream that lost a
+/// frame can no longer deliver the messages behind it in order.
+pub(super) const FRAME_DEADLINE_CLOSE_CODE: u32 = 4;
+pub(super) const FRAME_DEADLINE_REASON: &[u8] = b"frame body deadline missed";
+
 /// Maximum payload bytes queued or actively written for one connection.
 /// This permits one maximum-size frame while preventing the 1,024 command
 /// slots from each retaining a maximum-size payload.

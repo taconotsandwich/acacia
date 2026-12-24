@@ -144,3 +144,4 @@ fn local_server_with_limits(identity: &NetworkServerIdentity, limits: ServerAdmi
 
 mod auth;
 mod connections;
+mod inbound;
