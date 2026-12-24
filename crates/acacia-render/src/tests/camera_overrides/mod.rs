@@ -217,3 +217,85 @@ fn resolve_output_pipeline_applies_overrides_and_caches_reconstructed_features()
     let disabled = crate::driver::resolve_output_pipeline(&mut world, None, Some(CameraSourceKind::Camera3D));
     assert!(!disabled.feature_info()[0].enabled);
 }
+
+/// A world whose renderer holds the configurable feature, with a registry
+/// that counts the instances it builds.
+fn counting_override_world() -> (World, std::sync::Arc<AtomicUsize>) {
+    let built = std::sync::Arc::new(AtomicUsize::new(0));
+    let mut world = World::new();
+    world.register_component::<CameraRenderOverrides>("CameraRenderOverrides");
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    let counter = std::sync::Arc::clone(&built);
+    registry.register(
+        RenderFeatureDescriptor::from_feature(&ConfigurableTestFeature { gain: 1.0 }, "TestConfigurableAsset"),
+        move |_kind| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            Ok(Box::new(ConfigurableTestFeature { gain: 1.0 }))
+        },
+    );
+    world.insert_resource(registry);
+    let mut renderer = AcaciaRenderer::new();
+    renderer.add_feature(Box::new(ConfigurableTestFeature { gain: 1.0 }));
+    world.insert_resource(renderer);
+    (world, built)
+}
+
+fn camera_with_gain(world: &mut World, gain: f32) -> acacia_core::Entity {
+    let camera = world.spawn();
+    let mut overrides = CameraRenderOverrides::default();
+    overrides.set_feature_setting("test::configurable", "gain", SettingValue::F32(gain));
+    world.add_component(camera, overrides);
+    camera
+}
+
+fn render_camera(world: &mut World, camera: acacia_core::Entity) {
+    let output = RenderOutputDescriptor::new(Some(camera), None).with_kind(Some(CameraSourceKind::Camera3D));
+    crate::driver::install_output_context_for_test(world, &output);
+    crate::driver::resolve_output_pipeline(world, None, Some(CameraSourceKind::Camera3D));
+}
+
+fn cached_features(world: &World) -> usize {
+    world
+        .get_resource::<CameraOverrideFeatureCache>()
+        .map_or(0, |cache| cache.entries.len())
+}
+
+#[test]
+fn an_override_that_changes_each_frame_keeps_only_the_instance_in_use() {
+    let (mut world, built) = counting_override_world();
+    let camera = camera_with_gain(&mut world, 0.0);
+
+    for frame in 1..=4_u8 {
+        world
+            .get_component_mut::<CameraRenderOverrides>(camera)
+            .unwrap()
+            .set_feature_setting("test::configurable", "gain", SettingValue::F32(f32::from(frame)));
+        render_camera(&mut world, camera);
+        end_camera_override_frame(&mut world);
+        assert_eq!(cached_features(&world), 1, "frame {frame}");
+    }
+    assert_eq!(built.load(Ordering::SeqCst), 4);
+}
+
+#[test]
+fn cameras_with_their_own_settings_keep_their_instances_across_frames() {
+    let (mut world, built) = counting_override_world();
+    let first = camera_with_gain(&mut world, 2.0);
+    let second = camera_with_gain(&mut world, 3.0);
+
+    for _ in 0..3 {
+        render_camera(&mut world, first);
+        render_camera(&mut world, second);
+        end_camera_override_frame(&mut world);
+    }
+    end_camera_override_frame(&mut world);
+    render_camera(&mut world, first);
+    render_camera(&mut world, second);
+
+    assert_eq!(cached_features(&world), 2);
+    assert_eq!(
+        built.load(Ordering::SeqCst),
+        2,
+        "a frame that renders nothing keeps the instances"
+    );
+}

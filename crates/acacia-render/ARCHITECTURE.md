@@ -78,7 +78,7 @@ Package: `acacia-rendering`. Zone: runtime.
    resolves, and submits packets in topological order. Kept textures
    pass to view history; other owned handles return to the pools.
 5. `ScreenCaptureRequests` are fulfilled from a target that shows the
-   screen. At frame end, views no output rendered are dropped.
+   screen. At frame end, views no output rendered are dropped, and so are camera override instances unused by a frame that used some.
 
 ## Invariants and decisions
 
