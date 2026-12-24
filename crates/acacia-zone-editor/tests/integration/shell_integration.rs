@@ -82,6 +82,7 @@ fn shell_zone_tools_ignore_unselected_pointers_and_release_cleanly() {
 
 #[test]
 fn shell_window_models_format_profile_blocks_and_debugger_reports() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
     let _ = EditorSession::create_project(&project_dir, None).unwrap();

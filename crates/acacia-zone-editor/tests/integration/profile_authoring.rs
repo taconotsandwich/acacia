@@ -13,7 +13,6 @@ use acacia_editor::project::{
 };
 use acacia_editor::session::{EditorCommandStatus, EditorSession};
 use acacia_editor::state::EditorState;
-use acacia_editor_protocol::ensure_editor_registry_with;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 use acacia_scripting_core::zone_schema_records::{ZoneSchemaDeclaration, collect_zone_schemas};
 use acacia_zone::{ZoneProfile, ZoneResolveMode};
@@ -379,7 +378,7 @@ fn schema_discovery_filters_builtins_by_enabled_packages_and_loads_native_plus_m
 
 #[test]
 fn all_eleven_value_kinds_validation_lossless_unknown_blocks_undo_and_cloning() {
-    ensure_editor_registry_with(acacia_zone_editor::register);
+    crate::initialize_editor_registry();
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
