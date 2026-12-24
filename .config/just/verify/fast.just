@@ -171,6 +171,12 @@ fast-cli-persistence: import-fixture-worker
 fast-cli-managed-sdk: import-fixture-worker
     cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,scripting-rs --test integration -- managed_sdk:: --ignored --nocapture
 
+# acacia-core unit tests without std
+[private, group("fast")]
+[metadata("id=fast.acacia-core.no-std-lib", "timeout=300", "host=any", "kind=libtest")]
+fast-acacia-core-no-std-lib:
+    cargo test --locked -p acacia-core --no-default-features --lib
+
 # ECS ordinary tests
 [private, group("fast")]
 [metadata("id=fast.ecs-tests", "timeout=900", "host=any", "kind=libtest")]

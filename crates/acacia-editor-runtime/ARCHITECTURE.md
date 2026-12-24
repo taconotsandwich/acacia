@@ -137,9 +137,9 @@ Package: `acacia-editor`. Zone: tooling.
 - `tests/scripted_play.rs`, `tests/native_live_fields.rs`, `tests/editor_play_native_payload.rs`,
   `tests/presenter_linked.rs`, `tests/integration/`.
 - Steps: `fast.editor-runtime-tests`, `fast.editor-runtime-server-tests` (no `presentation`),
-  `fast.editor-runtime-plugin-embedded-host`, `fast.test-framework-sessions`,
-  `fast.test-framework-clocks`, `coreclr.scripted-play-compile`, `coreclr.scripted-play`,
-  `editor.native-live-fields`, `editor.project-tests-enter-hooks`, `editor.project-tests-logs`,
+  `fast.editor-runtime-plugin-embedded-host`, `fast.test-framework-sessions`, `fast.test-framework-clocks`,
+  `coreclr.scripted-play-compile`, `coreclr.scripted-play`, `editor.native-live-fields`,
+  `editor.project-tests-enter-hooks`, `editor.project-tests-logs`, `editor.project-tests-native-plugins`,
   `editor.project-tests-authoring`, `isolation.editor-runtime-editor-only-lint`.
 
 ## Entry points
