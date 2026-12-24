@@ -1,8 +1,7 @@
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::snapshot::ProfilerFrameRange;
-use crate::state::ProfilerState;
+use crate::data::ProfilerFrame;
 
 #[derive(Serialize)]
 struct TraceEvent {
@@ -24,21 +23,18 @@ fn counter_args(value: Value) -> Map<String, Value> {
     args
 }
 
-/// Export profiler data as a Chrome Trace Format JSON string.
+/// Export `frames` as a Chrome Trace Format JSON string.
 ///
 /// The resulting JSON is an array of trace events loadable in Chrome
-/// `about:tracing` and Perfetto (`ui.perfetto.dev`). When `range` is `Some`,
-/// only frames within `[start_frame, end_frame]` inclusive are exported.
-pub fn export_chrome_trace(state: &ProfilerState, range: Option<ProfilerFrameRange>) -> String {
+/// `about:tracing` and Perfetto (`ui.perfetto.dev`). The first frame starts at
+/// 0 and each other one where the frame before it ends.
+pub fn export_chrome_trace<'a>(frames: impl IntoIterator<Item = &'a ProfilerFrame>) -> String {
     let mut events: Vec<TraceEvent> = Vec::new();
+    let mut end_us = 0.0;
 
-    for frame in state.frames() {
-        if let Some(range) = range
-            && (frame.frame_number < range.start_frame || frame.frame_number > range.end_frame)
-        {
-            continue;
-        }
-        let base_us = frame.frame_number as f64 * frame.total_us;
+    for frame in frames {
+        let base_us = end_us;
+        end_us += frame.total_us;
 
         let mut phase_offset = 0.0;
         for (phase_name, duration_us) in frame.phases.iter() {
@@ -127,7 +123,7 @@ pub fn export_chrome_trace(state: &ProfilerState, range: Option<ProfilerFrameRan
         }
     }
 
-    serde_json::to_string_pretty(&events).unwrap_or_else(|_| "[]".to_string())
+    serde_json::to_string(&events).unwrap_or_else(|_| "[]".to_string())
 }
 
 #[cfg(test)]

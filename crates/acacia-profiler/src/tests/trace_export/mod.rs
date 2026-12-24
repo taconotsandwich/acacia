@@ -60,8 +60,7 @@ fn frame_with_data(frame_number: u64) -> ProfilerFrame {
 
 #[test]
 fn export_produces_valid_json() {
-    let mut state = ProfilerState::new(100);
-    state.push(ProfilerFrame {
+    let frame = ProfilerFrame {
         frame_number: 1,
         total_us: 10000.0,
         dropped_spans: 0,
@@ -98,15 +97,15 @@ fn export_produces_valid_json() {
             name: "shadow".to_string(),
             duration_us: 1500.0,
         }],
-    });
+    };
 
-    let json = export_chrome_trace(&state, None);
+    let json = export_chrome_trace([&frame]);
     let parsed: Vec<serde_json::Value> = serde_json::from_str(&json).unwrap();
     assert!(!parsed.is_empty());
 
     let system = parsed.iter().find(|e| e["name"] == "move").unwrap();
     assert_eq!(system["tid"], 13);
-    assert_eq!(system["ts"], 10120.0);
+    assert_eq!(system["ts"], 120.0);
 
     let span = parsed.iter().find(|e| e["name"] == "ai").unwrap();
     assert_eq!(span["tid"], 101);
@@ -125,38 +124,33 @@ fn export_produces_valid_json() {
 }
 
 #[test]
-fn export_respects_inclusive_frame_range() {
-    let mut state = ProfilerState::new(10);
-    state.push(frame_with_data(1));
-    state.push(frame_with_data(2));
-    state.push(frame_with_data(3));
+fn frames_of_different_lengths_follow_each_other() {
+    let frames = [(7, 30_000.0), (8, 10_000.0), (9, 20_000.0)].map(|(frame_number, total_us)| ProfilerFrame {
+        total_us,
+        ..frame_with_data(frame_number)
+    });
 
-    let json = export_chrome_trace(
-        &state,
-        Some(ProfilerFrameRange {
-            start_frame: 2,
-            end_frame: 2,
-        }),
-    );
+    let json = export_chrome_trace(&frames);
+
     let parsed: Vec<serde_json::Value> = serde_json::from_str(&json).unwrap();
-    let expected_base = 2.0 * 16666.0;
-    assert!(parsed.iter().all(|e| e["ts"].as_f64().unwrap() >= expected_base));
-    assert_eq!(parsed.iter().filter(|e| e["name"] == "EarlyUpdate").count(), 1);
+    let starts: Vec<f64> = parsed
+        .iter()
+        .filter(|event| event["name"] == "EarlyUpdate")
+        .map(|event| event["ts"].as_f64().unwrap())
+        .collect();
+    assert_eq!(starts, [0.0, 30_000.0, 40_000.0]);
 }
 
 #[test]
-fn export_empty_state() {
-    let state = ProfilerState::new(100);
-    let json = export_chrome_trace(&state, None);
+fn no_frames_are_an_empty_trace() {
+    let json = export_chrome_trace([]);
     let parsed: Vec<serde_json::Value> = serde_json::from_str(&json).unwrap();
     assert!(parsed.is_empty());
 }
 
 #[test]
 fn trace_export_insta() {
-    let mut state = ProfilerState::new(100);
-    state.push(frame_with_data(42));
-    let json = export_chrome_trace(&state, None);
+    let json = export_chrome_trace([&frame_with_data(42)]);
     let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
     insta::assert_json_snapshot!(parsed);
 }

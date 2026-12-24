@@ -2,10 +2,7 @@
 
 use acacia_app::{App, Plugin, ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 use acacia_ecs::World;
-use acacia_profiler::{
-    ProfilerConfig, ProfilerFrame, ProfilerFrameRange, ProfilerSnapshot, ProfilerState,
-    trace_export::export_chrome_trace,
-};
+use acacia_profiler::{ProfilerConfig, ProfilerFrame, ProfilerFrameRange, ProfilerSnapshot, ProfilerState};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -18,6 +15,11 @@ pub const PROFILER_INSPECTION_DOMAIN: &str = "acacia.profiler";
 
 /// Default maximum timeline bars included in an inspected profiler snapshot.
 pub const DEFAULT_INSPECTION_MAX_SUMMARIES: usize = 240;
+
+/// How many records one answer holds when it has more than one frame. A game
+/// keeps hundreds of frames with hundreds of records each, which together are
+/// longer than the longest answer that Play or a remote connection carries.
+const MAX_FRAME_RECORDS: usize = 4096;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
@@ -32,11 +34,9 @@ pub enum ProfilerInspectionQuery {
     GetFrame {
         frame_id: u64,
     },
+    /// The oldest frames of an inclusive range, as many as one answer holds.
+    /// The frames after the last of them are for the next query.
     GetFrames {
-        start_frame: u64,
-        end_frame: u64,
-    },
-    ExportChromeTrace {
         start_frame: u64,
         end_frame: u64,
     },
@@ -69,9 +69,6 @@ pub enum ProfilerInspectionReply {
     },
     Frames {
         frames: Vec<ProfilerFrame>,
-    },
-    ChromeTrace {
-        trace: String,
     },
 }
 
@@ -141,11 +138,6 @@ impl InspectionProvider for ProfilerInspectionProvider {
             ProfilerInspectionQuery::GetFrames { start_frame, end_frame } => ProfilerInspectionReply::Frames {
                 frames: frames_in_range(&state.0, start_frame, end_frame),
             },
-            ProfilerInspectionQuery::ExportChromeTrace { start_frame, end_frame } => {
-                ProfilerInspectionReply::ChromeTrace {
-                    trace: export_trace_range(&state.0, start_frame, end_frame),
-                }
-            }
         };
         reply_records(&reply)
     }
@@ -188,19 +180,20 @@ impl InspectionProvider for ProfilerInspectionProvider {
 }
 
 fn frames_in_range(state: &ProfilerState, start_frame: u64, end_frame: u64) -> Vec<ProfilerFrame> {
-    if start_frame > end_frame {
-        return Vec::new();
+    let mut frames: Vec<ProfilerFrame> = Vec::new();
+    let mut records = 0;
+    for frame in state.frames_in_range(ProfilerFrameRange { start_frame, end_frame }) {
+        records += record_count(frame);
+        if records > MAX_FRAME_RECORDS && !frames.is_empty() {
+            break;
+        }
+        frames.push(frame.clone());
     }
-    state
-        .frames_in_range(ProfilerFrameRange { start_frame, end_frame })
-        .into_iter()
-        .cloned()
-        .collect()
+    frames
 }
 
-fn export_trace_range(state: &ProfilerState, start_frame: u64, end_frame: u64) -> String {
-    let range = (start_frame != 0 || end_frame != u64::MAX).then_some(ProfilerFrameRange { start_frame, end_frame });
-    export_chrome_trace(state, range)
+fn record_count(frame: &ProfilerFrame) -> usize {
+    frame.systems.len() + frame.spans.len() + frame.counters.len() + frame.gauges.len() + frame.gpu_passes.len()
 }
 
 fn resize_state_capacity(world: &mut World, capacity: usize) {

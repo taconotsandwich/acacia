@@ -79,7 +79,7 @@ impl ViewportRenderer {
     /// Export the captured frames as a Chrome/Perfetto trace JSON string.
     pub fn export_trace(&self) -> String {
         match self.app.world.get_resource::<ProfilerStateRes>() {
-            Some(state) => export_chrome_trace(&state.0, None),
+            Some(state) => export_chrome_trace(state.0.frames()),
             None => String::new(),
         }
     }

@@ -481,10 +481,8 @@ impl RenderCoordinator {
             let Some(state) = world.get_resource::<acacia_app::ProfilerStateRes>() else {
                 return views.viewport.export_trace();
             };
-            acacia_profiler::trace_export::export_chrome_trace(
-                &state.0,
-                Some(acacia_profiler::ProfilerFrameRange { start_frame, end_frame }),
-            )
+            let range = acacia_profiler::ProfilerFrameRange { start_frame, end_frame };
+            acacia_profiler::trace_export::export_chrome_trace(state.0.frames_in_range(range))
         })
     }
 
