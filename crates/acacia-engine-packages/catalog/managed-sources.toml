@@ -813,6 +813,7 @@ files = [
   "Audio/AudioEventAsset.cs",
   "AudioEventDispatcher.cs",
   "Audio/AudioEventInstance.cs",
+  "Audio/AudioEventStopped.cs",
   "Audio/AudioTransitionLatePolicy.cs",
   "Audio/AudioTransitionPhase.cs",
   "Audio/AudioTransitionStatus.cs",

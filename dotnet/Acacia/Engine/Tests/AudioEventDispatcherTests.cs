@@ -209,6 +209,51 @@ public class AudioEventDispatcherTests : IDisposable
     }
 
     [Fact]
+    public void StopNoticesReachEachStoppedInstanceOnceAndRunBeforeItsReleaseInvalidatesIt()
+    {
+        var first = new AudioEventInstance(7);
+        var second = new AudioEventInstance(8);
+        AudioEventDispatcher.Register(first);
+        AudioEventDispatcher.Register(second);
+        var seen = new List<(AudioEventInstance Event, bool Released)>();
+        using var firstStops = first.OnStopped(stop => seen.Add((stop.Event, stop.Event.LocallyReleased)));
+        using var secondStops = second.OnStopped(stop => seen.Add((stop.Event, stop.Event.LocallyReleased)));
+        int earlyHits = 0;
+        var early = first.OnStopped(_ => earlyHits++);
+
+        DispatchBatch(
+            new[]
+            {
+                (Stopped(7, released: false), Array.Empty<byte>()),
+                (Stopped(8, released: true), Array.Empty<byte>()),
+            }
+        );
+        Assert.Equal(new[] { (first, false), (second, false) }, seen);
+        Assert.Equal(1, earlyHits);
+        Assert.False(first.LocallyReleased);
+        Assert.True(second.LocallyReleased);
+        Assert.Empty(second.StoppedCallbacks);
+
+        early.Dispose();
+        DispatchBatch(
+            new[]
+            {
+                (Stopped(8, released: true), Array.Empty<byte>()),
+                (Stopped(7, released: true), Array.Empty<byte>()),
+            }
+        );
+        Assert.Equal(new[] { (first, false), (second, false), (first, false) }, seen);
+        Assert.Equal(1, earlyHits);
+        Assert.True(first.LocallyReleased);
+        Assert.Empty(first.StoppedCallbacks);
+
+        DispatchSingle(Stopped(7, released: true), Array.Empty<byte>());
+        Assert.Equal(3, seen.Count);
+        Assert.Throws<ObjectDisposedException>(() => first.OnStopped(_ => { }));
+        Assert.Throws<ArgumentNullException>(() => new AudioEventInstance(9).OnStopped(null!));
+    }
+
+    [Fact]
     public void CallbackFailuresAreContainedAndFatalEngineErrorsStillAbortDispatch()
     {
         int hits = 0;
@@ -557,6 +602,15 @@ public class AudioEventDispatcherTests : IDisposable
             U320 = instance,
             U321 = index,
             F320 = position,
+        };
+
+    private static FfiEngineEvent Stopped(uint instance, bool released) =>
+        new()
+        {
+            EventId = EngineEventId.AudioEventStopped,
+            Phase = (byte)EngineEventPhase.End,
+            U320 = instance,
+            U321 = released ? 1u : 0u,
         };
 
     private static FfiEngineEvent Session(uint state, uint reason, uint recovery) =>

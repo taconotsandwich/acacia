@@ -772,6 +772,7 @@
     <Compile Include="Audio/AudioEventAsset.cs" />
     <Compile Include="AudioEventDispatcher.cs" />
     <Compile Include="Audio/AudioEventInstance.cs" />
+    <Compile Include="Audio/AudioEventStopped.cs" />
     <Compile Include="Audio/AudioTransitionLatePolicy.cs" />
     <Compile Include="Audio/AudioTransitionPhase.cs" />
     <Compile Include="Audio/AudioTransitionStatus.cs" />
