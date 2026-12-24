@@ -356,7 +356,12 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
     };
     let shaders = render2d_shader_library();
 
-    let run_case = |overlay_mode: PixelScalingMode, render_scale: f32, overlay_size: u32, overlay_x: f32| -> Vec<u8> {
+    let run_case = |overlay_mode: PixelScalingMode,
+                    render_scale: f32,
+                    overlay_size: u32,
+                    half_overlay_x: f32,
+                    opaque_overlay_x: f32|
+     -> Vec<u8> {
         let mut textures = TextureStore::new();
         let target_handle = textures.create(
             &gpu,
@@ -445,6 +450,24 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
                 .to_world(),
         );
 
+        let half_overlay_entity = app.world.spawn();
+        app.world.add_component(
+            half_overlay_entity,
+            SpriteRenderer::new(overlay_sprite.clone()).with_color(acacia_core::Color::new(
+                1.0,
+                0.0,
+                0.0,
+                128.0 / 255.0,
+            )),
+        );
+        app.world.add_component(half_overlay_entity, RenderLayers(1 << 1));
+        app.world.add_component(
+            half_overlay_entity,
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(Vec2::new(half_overlay_x, 0.0))
+                .to_world(),
+        );
+
         let overlay_entity = app.world.spawn();
         app.world.add_component(
             overlay_entity,
@@ -454,7 +477,7 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         app.world.add_component(
             overlay_entity,
             acacia_ecs::Transform2D::identity()
-                .with_local_position(Vec2::new(overlay_x, 0.0))
+                .with_local_position(Vec2::new(opaque_overlay_x, 0.0))
                 .to_world(),
         );
 
@@ -474,15 +497,19 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
     };
 
+    // Reference: Free scaling at render_scale 1.0 draws straight to the output with no virtual target.
+    let direct_free_pixels = run_case(PixelScalingMode::Free, 1.0, 16, 8.0, 24.0);
+    let expected_half_blend = pixel(&direct_free_pixels, 40, 24);
+
     // Case 1: DontClear overlay camera with PixelPerfectViewport (16x8 letterboxed into 64x32).
-    let viewport_pixels = run_case(PixelScalingMode::PixelPerfectViewport, 1.0, 4, 4.0);
+    let viewport_pixels = run_case(PixelScalingMode::PixelPerfectViewport, 1.0, 4, 2.0, 6.0);
     assert_eq!(
         pixel(&viewport_pixels, 16, 24),
         [0, 0, 255, 255],
         "PixelPerfectViewport DontClear overlay must preserve base camera blue sprite where overlay draws nothing"
     );
     assert_eq!(
-        pixel(&viewport_pixels, 32, 24),
+        pixel(&viewport_pixels, 28, 24),
         [0, 255, 0, 255],
         "PixelPerfectViewport DontClear overlay must preserve base camera green clear where overlay draws nothing"
     );
@@ -492,27 +519,37 @@ fn overlay_camera_without_post_chain_preserves_underlying_picture_in_viewport_an
         "PixelPerfectViewport DontClear overlay must preserve base camera outside letterbox region"
     );
     assert_eq!(
-        pixel(&viewport_pixels, 48, 24),
+        pixel(&viewport_pixels, 40, 24),
+        expected_half_blend,
+        "PixelPerfectViewport DontClear half-transparent overlay sprite must match direct Free render_scale 1.0 blend"
+    );
+    assert_eq!(
+        pixel(&viewport_pixels, 56, 24),
         [255, 0, 0, 255],
-        "PixelPerfectViewport DontClear overlay must draw its own red sprite over the base camera"
+        "PixelPerfectViewport DontClear overlay must draw its own opaque red sprite over the base camera"
     );
 
     // Case 2: DontClear overlay camera with Free scaling at render_scale 0.5.
-    let scaled_free_pixels = run_case(PixelScalingMode::Free, 0.5, 16, 16.0);
+    let scaled_free_pixels = run_case(PixelScalingMode::Free, 0.5, 16, 8.0, 24.0);
     assert_eq!(
         pixel(&scaled_free_pixels, 16, 24),
         [0, 0, 255, 255],
         "Free DontClear overlay at render_scale 0.5 must preserve base camera blue sprite where overlay draws nothing"
     );
     assert_eq!(
-        pixel(&scaled_free_pixels, 32, 24),
+        pixel(&scaled_free_pixels, 28, 24),
         [0, 255, 0, 255],
         "Free DontClear overlay at render_scale 0.5 must preserve base camera green clear where overlay draws nothing"
     );
     assert_eq!(
-        pixel(&scaled_free_pixels, 48, 24),
+        pixel(&scaled_free_pixels, 40, 24),
+        expected_half_blend,
+        "Free DontClear half-transparent overlay at render_scale 0.5 must match direct Free 1.0 blend"
+    );
+    assert_eq!(
+        pixel(&scaled_free_pixels, 56, 24),
         [255, 0, 0, 255],
-        "Free DontClear overlay at render_scale 0.5 must draw its own red sprite over the base camera"
+        "Free DontClear overlay at render_scale 0.5 must draw its own opaque red sprite over the base camera"
     );
 }
 
