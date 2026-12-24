@@ -12,6 +12,7 @@ use acacia_scripting_ffi::ffi::asset::acacia_asset_type_compatible_ref;
 fn every_request_id_is_the_id_its_rust_type_declares() {
     crate::register();
     assert_requestable::<acacia_image::Texture>();
+    assert_requestable::<acacia_render::render_texture_asset::RenderTextureAsset>();
     assert_requestable::<acacia_shader::Shader>();
     assert_requestable::<acacia_text::Font>();
 }
