@@ -165,15 +165,19 @@ pub fn open_for_field(
 }
 
 /// Keep the keyboard with the game's text sessions, which compose for the
-/// primary window: open it there when a session becomes the newest while the
-/// player drives the UI with a controller, no UI field on the window has focus
-/// and the platform shows no keyboard of its own; close it once the last
-/// session ends. Returns whether a keyboard opened or closed.
+/// primary window: open it there, in the layout for the kind of text the
+/// session asks for, when a session becomes the newest while the player
+/// drives the UI with a controller, no UI field on the window has focus and
+/// the platform shows no keyboard of its own; close it once the last session
+/// ends. Returns whether a keyboard opened or closed.
 pub(crate) fn follow_game_text_input(world: &mut World) -> bool {
-    let Some((newest, on_controller)) = world.get_resource::<Input>().map(|input| {
+    let Some((newest, purpose, on_controller)) = world.get_resource::<Input>().map(|input| {
         let state = InputState::of(&input);
         (
             state.newest_text_session(),
+            state
+                .text_input_claim()
+                .map_or(TextInputPurpose::Text, |(_, purpose)| purpose),
             state.active_device_kind() == InputDeviceKind::Gamepad,
         )
     }) else {
@@ -207,7 +211,7 @@ pub(crate) fn follow_game_text_input(world: &mut World) -> bool {
         && !field_focused(world, window)
         && !is_native_touch_osk_active(world, window);
     if opens {
-        open(world, window, OskTarget::Game, TextInputPurpose::Text);
+        open(world, window, OskTarget::Game, purpose);
         record_game_session(world, newest);
     }
     opens

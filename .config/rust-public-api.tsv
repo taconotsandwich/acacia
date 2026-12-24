@@ -5046,6 +5046,7 @@ acacia-input	Acacia.Engine	enum	Key			script
 acacia-input	Acacia.Engine	enum	MouseButton			script
 acacia-input	Acacia.Engine	enum	PenButton			script
 acacia-input	Acacia.Engine	enum	TextInputError			script
+acacia-input	Acacia.Engine	enum	TextInputPurpose			script
 acacia-input	Acacia.Engine	enum	TouchPhase			script
 acacia-input	Acacia.Engine	field	ActionEvent	action		script
 acacia-input	Acacia.Engine	field	ActionEvent	device		script
@@ -5089,6 +5090,7 @@ acacia-input	Acacia.Engine	field	PinchGesture	scale		script
 acacia-input	Acacia.Engine	field	PinchGesture	second_pointer		script
 acacia-input	Acacia.Engine	field	TextInputOptions	block_gameplay_keys		script
 acacia-input	Acacia.Engine	field	TextInputOptions	candidate_area		script
+acacia-input	Acacia.Engine	field	TextInputOptions	purpose		script
 acacia-input	Acacia.Engine	field	Touch	delta		script
 acacia-input	Acacia.Engine	field	Touch	finger_id		script
 acacia-input	Acacia.Engine	field	Touch	phase		script
@@ -5311,6 +5313,7 @@ acacia-input	Acacia.Engine	method	PenDevice	tilt	self	script
 acacia-input	Acacia.Engine	method	PenDevice	twist	self	script
 acacia-input	Acacia.Engine	method	PlatformUserId	new	assoc|fallible	script
 acacia-input	Acacia.Engine	method	PlatformUserId	value	self	script
+acacia-input	Acacia.Engine	method	TextInputSession	cancelled_this_frame	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	committed_this_frame	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	composition	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	composition_selection	self	script
@@ -5318,6 +5321,7 @@ acacia-input	Acacia.Engine	method	TextInputSession	end	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	is_active	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	is_composing	self	script
 acacia-input	Acacia.Engine	method	TextInputSession	set_candidate_area	self|fallible	script
+acacia-input	Acacia.Engine	method	TextInputSession	submitted_this_frame	self	script
 acacia-input	Acacia.Engine	method	TouchPhase	is_active	self	script
 acacia-input	Acacia.Engine	method	Touchscreen	current	assoc	script
 acacia-input	Acacia.Engine	method	TouchscreenDevice	device	self|fallible	script
@@ -5367,7 +5371,7 @@ acacia-input	Acacia.Engine	struct	PanGesture		pub_fields=phase,pointer,position,
 acacia-input	Acacia.Engine	struct	PenDevice			script
 acacia-input	Acacia.Engine	struct	PinchGesture		pub_fields=phase,first_pointer,second_pointer,center,scale,rotation_radians	script
 acacia-input	Acacia.Engine	struct	PlatformUserId			script
-acacia-input	Acacia.Engine	struct	TextInputOptions		pub_fields=candidate_area,block_gameplay_keys	script
+acacia-input	Acacia.Engine	struct	TextInputOptions		pub_fields=candidate_area,block_gameplay_keys,purpose	script
 acacia-input	Acacia.Engine	struct	TextInputSession			script
 acacia-input	Acacia.Engine	struct	Touch		pub_fields=finger_id,phase,position,delta,pressure,radius	script
 acacia-input	Acacia.Engine	struct	Touchscreen			script
@@ -5686,6 +5690,14 @@ acacia-input	Acacia.Engine	variant	PenButton	SecondBarrel	unit	script
 acacia-input	Acacia.Engine	variant	PenButton	Tip	unit	script
 acacia-input	Acacia.Engine	variant	TextInputError	Ended	unit	script
 acacia-input	Acacia.Engine	variant	TextInputError	NonFiniteArea	unit	script
+acacia-input	Acacia.Engine	variant	TextInputPurpose	Decimal	unit	script
+acacia-input	Acacia.Engine	variant	TextInputPurpose	Email	unit	script
+acacia-input	Acacia.Engine	variant	TextInputPurpose	Number	unit	script
+acacia-input	Acacia.Engine	variant	TextInputPurpose	Password	unit	script
+acacia-input	Acacia.Engine	variant	TextInputPurpose	Phone	unit	script
+acacia-input	Acacia.Engine	variant	TextInputPurpose	Search	unit	script
+acacia-input	Acacia.Engine	variant	TextInputPurpose	Text	unit	script
+acacia-input	Acacia.Engine	variant	TextInputPurpose	Url	unit	script
 acacia-input	Acacia.Engine	variant	TouchPhase	Began	unit	script
 acacia-input	Acacia.Engine	variant	TouchPhase	Canceled	unit	script
 acacia-input	Acacia.Engine	variant	TouchPhase	Ended	unit	script
@@ -5719,6 +5731,7 @@ acacia-input-core	Acacia.Engine	enum	GamepadStick			script
 acacia-input-core	Acacia.Engine	enum	GamepadTrigger			script
 acacia-input-core	Acacia.Engine	enum	InputControlBindingKind			script
 acacia-input-core	Acacia.Engine	enum	Key			script
+acacia-input-core	Acacia.Engine	enum	TextInputPurpose			script
 acacia-input-core	Acacia.Engine	enum	TouchPhase			script
 acacia-input-core	Acacia.Engine	method	ActionId	from_key	assoc	script
 acacia-input-core	Acacia.Engine	method	InputControlBindingKind	ffi_kind	self	script
@@ -5977,6 +5990,14 @@ acacia-input-core	Acacia.Engine	variant	Key	Tab	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	Turbo	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	Undo	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	WakeUp	unit	script
+acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Decimal	unit	script
+acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Email	unit	script
+acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Number	unit	script
+acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Password	unit	script
+acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Phone	unit	script
+acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Search	unit	script
+acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Text	unit	script
+acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Url	unit	script
 acacia-input-core	Acacia.Engine	variant	TouchPhase	Began	unit	script
 acacia-input-core	Acacia.Engine	variant	TouchPhase	Canceled	unit	script
 acacia-input-core	Acacia.Engine	variant	TouchPhase	Ended	unit	script

@@ -8,6 +8,7 @@ use acacia_input::engine::InputState;
 use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider};
 use acacia_input::types::InputControlBindingKind;
 use acacia_input::{Input, InputDeviceId, InputValue, QueuedInputEvent, TextInputOptions, TextInputSession};
+use acacia_input_core::raw::TextInputPurpose;
 use acacia_window::WindowInputFrames;
 
 use super::*;
@@ -338,5 +339,53 @@ fn a_focused_text_field_takes_the_text_before_the_session() {
     assert!(
         open(&world) && for_game(&world),
         "once the field lets go, the session's keyboard shows"
+    );
+}
+
+#[test]
+fn a_sessions_purpose_picks_the_layout_and_hides_a_password() {
+    let (mut world, _, _) = page(true);
+    let begin_for = |world: &mut World, purpose: TextInputPurpose| {
+        world
+            .resource_mut::<Input>()
+            .begin_text_input(TextInputOptions {
+                purpose,
+                ..TextInputOptions::default()
+            })
+            .unwrap()
+    };
+    let password = begin_for(&mut world, TextInputPurpose::Password);
+    step_ui_input(&mut world);
+    assert_eq!(
+        world.resource::<UIOnScreenKeyboard>().active_purpose(PRIMARY_WINDOW_ID),
+        Some(TextInputPurpose::Password),
+        "the keyboard opens in the session's layout"
+    );
+    crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:a");
+    crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:b");
+    let keyboard = world
+        .resource::<UIOnScreenKeyboard>()
+        .active_canvas(PRIMARY_WINDOW_ID)
+        .unwrap();
+    let draft = node_index(&world, keyboard, "#osk-draft");
+    assert_eq!(
+        canvas(&world, keyboard).direct_text_content(&world, draft).as_deref(),
+        Some("**"),
+        "and shows a password's draft hidden"
+    );
+    assert_eq!(
+        reads(&world, password),
+        ("ab".to_owned(), String::new()),
+        "the session reads what was typed"
+    );
+
+    password.end(world.resource_mut::<Input>());
+    step_ui_input(&mut world);
+    begin_for(&mut world, TextInputPurpose::Number);
+    step_ui_input(&mut world);
+    assert_eq!(
+        world.resource::<UIOnScreenKeyboard>().active_purpose(PRIMARY_WINDOW_ID),
+        Some(TextInputPurpose::Number),
+        "the next session opens it in its own layout"
     );
 }

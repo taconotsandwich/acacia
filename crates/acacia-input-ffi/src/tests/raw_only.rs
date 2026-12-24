@@ -1,3 +1,4 @@
+use crate::ffi_types::FfiTextInputPurpose;
 use crate::{
     acacia_input_get_frame_number, acacia_input_keyboard_is_held, acacia_input_keyboard_text, acacia_input_pop_context,
     acacia_input_push_context, acacia_input_test_world_hold_keys, acacia_input_test_world_text,
@@ -24,7 +25,7 @@ fn contexts_report_the_disabled_switch_and_raw_input_still_works() {
         );
         assert_eq!(acacia_input_pop_context(0, 1), StatusCode::Unsupported);
 
-        let text_session = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 1);
+        let text_session = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 1, FfiTextInputPurpose::TEXT);
         assert_ne!(text_session, 0);
         let key = b"Space";
         let text = b"abc";

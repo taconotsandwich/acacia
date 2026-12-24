@@ -9,7 +9,8 @@ namespace Acacia.Engine.Tests;
 /// Text sessions driven through the test world's keyboard: the platform's
 /// composition and commits reach the session, Enter and Escape outside a
 /// composition submit and cancel, sessions end one by one or with the script
-/// session, and a blocking session keeps the keyboard from driving actions.
+/// session, a session asks only for a kind of text the enum names, and a
+/// blocking session keeps the keyboard from driving actions.
 public sealed class TextInputSessionTests
 {
     private const string Gameplay =
@@ -192,6 +193,24 @@ public sealed class TextInputSessionTests
                 session.SetCandidateArea(new Rect(0f, float.PositiveInfinity, 1f, 1f))
             );
             Assert.True(session.IsActive);
+        });
+    }
+
+    [Fact]
+    public void PurposeMustNameAKindOfText()
+    {
+        if (!IsAvailable)
+            return;
+
+        Run(_ =>
+        {
+            using TextInputSession session = Input.Input.BeginTextInput(
+                new TextInputOptions(default, Purpose: TextInputPurpose.Password)
+            );
+            Assert.True(session.IsActive);
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                Input.Input.BeginTextInput(new TextInputOptions(default, Purpose: (TextInputPurpose)8))
+            );
         });
     }
 

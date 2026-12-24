@@ -1,18 +1,19 @@
 //! Text input sessions: a script's claim on text input.
 //!
 //! Each open session asks for text until it ends. While any is open the game
-//! takes text, the window composes at the newest session's candidate area,
-//! an Enter or Escape outside a composition reads as the player submitting
-//! or cancelling, and while any that blocks gameplay keys is open the keyboard
-//! drives no action. The sessions of both script languages live here, so a C# session
-//! and a Rust one claim text the same way; whoever holds the world claims the
-//! window from [`InputState::text_input_claim`].
+//! takes text, the window composes at the newest session's candidate area
+//! for the kind of text it asks for, an Enter or Escape outside a composition
+//! reads as the player submitting or cancelling, and while any that blocks
+//! gameplay keys is open the keyboard drives no action. The sessions of both
+//! script languages live here, so a C# session and a Rust one claim text the
+//! same way; whoever holds the world claims the window from
+//! [`InputState::text_input_claim`].
 
 use std::ops::Range;
 
 use acacia_core::Rect;
 use acacia_input_core::ControlId;
-use acacia_input_core::raw::{KEY_PATHS, Key};
+use acacia_input_core::raw::{KEY_PATHS, Key, TextInputPurpose};
 
 use crate::Input;
 use crate::engine::InputState;
@@ -27,6 +28,10 @@ pub struct TextInputOptions {
     /// Whether the keyboard drives no action while the session is open, so
     /// typing into a chat box does not also move the player.
     pub block_gameplay_keys: bool,
+    /// The kind of text the session asks for. It picks the layout of the
+    /// platform's soft keyboard and of the engine UI's on-screen keyboard,
+    /// which shows a password's draft hidden.
+    pub purpose: TextInputPurpose,
 }
 
 impl Default for TextInputOptions {
@@ -34,6 +39,7 @@ impl Default for TextInputOptions {
         Self {
             candidate_area: None,
             block_gameplay_keys: true,
+            purpose: TextInputPurpose::Text,
         }
     }
 }
@@ -62,6 +68,7 @@ struct OpenSession {
     /// The script session that began it.
     owner: u64,
     candidate_area: Option<Rect>,
+    purpose: TextInputPurpose,
     #[cfg(feature = "action-maps")]
     blocks_gameplay_keys: bool,
 }
@@ -97,6 +104,7 @@ impl InputState {
             handle,
             owner,
             candidate_area,
+            purpose: options.purpose,
             #[cfg(feature = "action-maps")]
             blocks_gameplay_keys: options.block_gameplay_keys,
         });
@@ -138,9 +146,13 @@ impl InputState {
     }
 
     /// The game's claim on the primary window's text input: `None` while no
-    /// session is open, otherwise where the newest one composes.
-    pub fn text_input_claim(&self) -> Option<Option<Rect>> {
-        self.text_sessions.open.last().map(|session| session.candidate_area)
+    /// session is open, otherwise where the newest one composes and the kind
+    /// of text it asks for.
+    pub fn text_input_claim(&self) -> Option<(Option<Rect>, TextInputPurpose)> {
+        self.text_sessions
+            .open
+            .last()
+            .map(|session| (session.candidate_area, session.purpose))
     }
 
     /// The handle of the newest open session, or `None` while none is open.

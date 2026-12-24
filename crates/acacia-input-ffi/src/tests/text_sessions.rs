@@ -1,4 +1,5 @@
 use super::*;
+use crate::ffi_types::FfiTextInputPurpose;
 use acacia_input::injection::{InputQueue, PendingInput};
 
 /// Type `text` into the play session as the editor does, poll, and read what
@@ -22,7 +23,7 @@ fn injected_text_reaches_the_game_only_while_a_text_session_is_open() {
         scope.with_mut(|world| {
             assert_eq!(type_text(world, &queue, "a"), "", "no session, no text");
         });
-        let session = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0);
+        let session = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0, FfiTextInputPurpose::TEXT);
         assert_ne!(session, 0);
         scope.with_mut(|world| {
             assert_eq!(type_text(world, &queue, "b"), "b", "an open session takes it");
@@ -46,10 +47,16 @@ fn text_session_area_validation_and_composition_selection_bounds() {
             selection: Some((2, 4)),
         });
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_input_text_session_begin(1, f32::NAN, 0.0, 10.0, 10.0, 1, 0), 0);
-        assert_eq!(acacia_input_text_session_begin(1, 0.0, 0.0, 10.0, 10.0, 2, 0), 0);
+        assert_eq!(
+            acacia_input_text_session_begin(1, f32::NAN, 0.0, 10.0, 10.0, 1, 0, FfiTextInputPurpose::TEXT),
+            0
+        );
+        assert_eq!(
+            acacia_input_text_session_begin(1, 0.0, 0.0, 10.0, 10.0, 2, 0, FfiTextInputPurpose::TEXT),
+            0
+        );
 
-        let session = acacia_input_text_session_begin(1, 0.0, 0.0, 10.0, 10.0, 1, 0);
+        let session = acacia_input_text_session_begin(1, 0.0, 0.0, 10.0, 10.0, 1, 0, FfiTextInputPurpose::TEXT);
         assert_ne!(session, 0);
         assert_eq!(
             acacia_input_text_session_set_candidate_area(session, 0.0, 0.0, 10.0, 10.0, 2),
@@ -81,8 +88,8 @@ fn text_sessions_hold_the_primary_windows_text_input_until_the_last_ends() {
     };
     enter_world(&mut world, |scope| {
         assert!(!scope.with_mut(enabled));
-        let first = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0);
-        let second = acacia_input_text_session_begin(1, 4.0, 8.0, 1.0, 12.0, 1, 1);
+        let first = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0, FfiTextInputPurpose::TEXT);
+        let second = acacia_input_text_session_begin(1, 4.0, 8.0, 1.0, 12.0, 1, 1, FfiTextInputPurpose::TEXT);
         assert_ne!(first, 0);
         assert_ne!(second, 0);
         assert!(scope.with_mut(enabled));
@@ -92,7 +99,10 @@ fn text_sessions_hold_the_primary_windows_text_input_until_the_last_ends() {
         assert_eq!(acacia_input_text_session_end(second), StatusCode::Ok);
         assert!(!scope.with_mut(enabled));
 
-        assert_ne!(acacia_input_text_session_begin(2, 0.0, 0.0, 0.0, 0.0, 0, 0), 0);
+        assert_ne!(
+            acacia_input_text_session_begin(2, 0.0, 0.0, 0.0, 0.0, 0, 0, FfiTextInputPurpose::TEXT),
+            0
+        );
         assert!(scope.with_mut(enabled));
         assert_eq!(acacia_input_text_sessions_end(2), StatusCode::Ok);
         assert!(
@@ -131,4 +141,52 @@ fn submit_and_cancel_read_the_keyboards_frame() {
         FfiBool::FALSE,
         "no world reads as neither"
     );
+}
+
+/// The game's window claim asks for the newest session's kind of text, and a
+/// value that names no kind is refused.
+#[cfg(feature = "window")]
+#[test]
+fn the_window_claim_asks_for_the_newest_sessions_purpose() {
+    use acacia_input::raw::TextInputPurpose;
+
+    let mut world = setup_world_with_input();
+    let purpose = |world: &mut World| {
+        world
+            .get_resource::<acacia_window::WindowState>()
+            .map(|state| state.text_input_purpose)
+    };
+    let begin = |kind: FfiTextInputPurpose| acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0, kind);
+    enter_world(&mut world, |scope| {
+        assert_eq!(begin(FfiTextInputPurpose(8)), 0, "8 names no purpose");
+        assert_eq!(scope.with_mut(purpose), Some(TextInputPurpose::Text));
+        for (kind, asked) in [
+            (FfiTextInputPurpose::TEXT, TextInputPurpose::Text),
+            (FfiTextInputPurpose::NUMBER, TextInputPurpose::Number),
+            (FfiTextInputPurpose::DECIMAL, TextInputPurpose::Decimal),
+            (FfiTextInputPurpose::EMAIL, TextInputPurpose::Email),
+            (FfiTextInputPurpose::URL, TextInputPurpose::Url),
+            (FfiTextInputPurpose::PASSWORD, TextInputPurpose::Password),
+            (FfiTextInputPurpose::SEARCH, TextInputPurpose::Search),
+            (FfiTextInputPurpose::PHONE, TextInputPurpose::Phone),
+        ] {
+            let session = begin(kind);
+            assert_ne!(session, 0);
+            assert_eq!(scope.with_mut(purpose), Some(asked));
+            assert_eq!(acacia_input_text_session_end(session), StatusCode::Ok);
+        }
+
+        let email = begin(FfiTextInputPurpose::EMAIL);
+        let password = begin(FfiTextInputPurpose::PASSWORD);
+        assert_eq!(scope.with_mut(purpose), Some(TextInputPurpose::Password));
+        assert_eq!(acacia_input_text_session_end(password), StatusCode::Ok);
+        assert_eq!(
+            scope.with_mut(purpose),
+            Some(TextInputPurpose::Email),
+            "the older session's kind stands once the newest ends"
+        );
+        assert_eq!(acacia_input_text_session_end(email), StatusCode::Ok);
+        assert_eq!(scope.with_mut(purpose), Some(TextInputPurpose::Text));
+    })
+    .expect("no world is bound");
 }

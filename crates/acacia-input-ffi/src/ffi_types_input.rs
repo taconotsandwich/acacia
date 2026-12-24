@@ -51,6 +51,21 @@ impl FfiGesturePhase {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiTextInputPurpose(pub u8);
+
+impl FfiTextInputPurpose {
+    pub const TEXT: Self = Self(0);
+    pub const NUMBER: Self = Self(1);
+    pub const DECIMAL: Self = Self(2);
+    pub const EMAIL: Self = Self(3);
+    pub const URL: Self = Self(4);
+    pub const PASSWORD: Self = Self(5);
+    pub const SEARCH: Self = Self(6);
+    pub const PHONE: Self = Self(7);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiPanGesture {
     pub pointer: u64,

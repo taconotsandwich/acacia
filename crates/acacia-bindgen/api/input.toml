@@ -51,6 +51,17 @@ public = true
 variants = ["Started", "Updated", "Ended", "Canceled"]
 
 [[types]]
+name = "TextInputPurpose"
+namespace = "Acacia.Engine.Input"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "input"
+public = true
+doc = "The kind of text a text field or text session asks for. It picks the layout of a soft or on-screen keyboard, and a password's is shown hidden."
+variants = ["Text", "Number", "Decimal", "Email", "Url", "Password", "Search", "Phone"]
+
+[[types]]
 name = "PanGesture"
 csharp_name = "FfiPanGesture"
 kind = "struct"
@@ -409,8 +420,9 @@ params = [
     { name = "height", type = "f32" },
     { name = "has_area", type = "u8" },
     { name = "block_gameplay_keys", type = "u8" },
+    { name = "purpose", type = "TextInputPurpose" },
 ]
-doc = "Open a text input session for a script session and return its handle, or 0 with the last error set. has_area is 1 when x, y, width and height give where it composes, in the primary window's physical pixels."
+doc = "Open a text input session for a script session and return its handle, or 0 with the last error set. has_area is 1 when x, y, width and height give where it composes, in the primary window's physical pixels. purpose is the kind of text it asks for."
 
 [[functions]]
 name = "acacia_input_text_session_set_candidate_area"

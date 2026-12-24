@@ -16,16 +16,20 @@ fn a_session_claims_text_until_it_ends() {
         .begin_text_input(TextInputOptions {
             candidate_area: Some(CHAT),
             block_gameplay_keys: true,
+            purpose: TextInputPurpose::Email,
         })
         .unwrap();
     assert!(session.is_active(&input));
     assert!(input.state.text_input_claimed());
     #[cfg(feature = "action-maps")]
     assert!(input.state.gameplay_keys_blocked());
-    assert_eq!(input.state.text_input_claim(), Some(Some(CHAT)));
+    assert_eq!(
+        input.state.text_input_claim(),
+        Some((Some(CHAT), TextInputPurpose::Email))
+    );
 
     session.set_candidate_area(&mut input, None).unwrap();
-    assert_eq!(input.state.text_input_claim(), Some(None));
+    assert_eq!(input.state.text_input_claim(), Some((None, TextInputPurpose::Email)));
 
     session.end(&mut input);
     assert!(!session.is_active(&input));
@@ -44,17 +48,26 @@ fn the_newest_session_places_the_candidates_and_any_blocking_one_blocks() {
         .begin_text_input(TextInputOptions {
             candidate_area: Some(CHAT),
             block_gameplay_keys: false,
+            ..TextInputOptions::default()
         })
         .unwrap();
     #[cfg(feature = "action-maps")]
     assert!(!input.state.gameplay_keys_blocked());
-    let search = input.begin_text_input(TextInputOptions::default()).unwrap();
+    let search = input
+        .begin_text_input(TextInputOptions {
+            purpose: TextInputPurpose::Search,
+            ..TextInputOptions::default()
+        })
+        .unwrap();
     assert_ne!(chat, search);
-    assert_eq!(input.state.text_input_claim(), Some(None));
+    assert_eq!(input.state.text_input_claim(), Some((None, TextInputPurpose::Search)));
     #[cfg(feature = "action-maps")]
     assert!(input.state.gameplay_keys_blocked());
     search.end(&mut input);
-    assert_eq!(input.state.text_input_claim(), Some(Some(CHAT)));
+    assert_eq!(
+        input.state.text_input_claim(),
+        Some((Some(CHAT), TextInputPurpose::Text))
+    );
     assert!(input.state.text_input_claimed());
 }
 
@@ -79,6 +92,7 @@ fn a_non_finite_area_is_refused() {
     let options = TextInputOptions {
         candidate_area: Some(bad),
         block_gameplay_keys: false,
+        ..TextInputOptions::default()
     };
     assert_eq!(input.begin_text_input(options), Err(TextInputError::NonFiniteArea));
     assert_eq!(input.state.text_input_claim(), None);
@@ -87,7 +101,7 @@ fn a_non_finite_area_is_refused() {
         session.set_candidate_area(&mut input, Some(bad)),
         Err(TextInputError::NonFiniteArea)
     );
-    assert_eq!(input.state.text_input_claim(), Some(None));
+    assert_eq!(input.state.text_input_claim(), Some((None, TextInputPurpose::Text)));
 }
 
 #[test]

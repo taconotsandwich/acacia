@@ -89,14 +89,14 @@ Package: `acacia-ui`. Zone: runtime.
     last) and the platform's own soft keyboard is not showing
     (`native_touch_osk_active`): for a field, when the controller
     activates it; for the game, once for each text session that becomes
-    the newest while no UI field on the primary window has focus, and it
-    closes when the last session ends. A field's value takes the draft on
-    Done; the game's sessions read the draft as the keyboard composition,
-    take it as committed text and read a submit on Done, and read a cancel
-    on Cancel, through `InputState`'s raw keyboard, so Rust and C#
-    sessions read it alike. Its layouts are
-    constructed directly as `NodeAsset`s in `src/osk_layout.rs` without
-    linking `acacia-ui-compiler`.
+    the newest while no UI field on the primary window has focus, in the
+    layout for the kind of text that session asks for, and it closes when
+    the last session ends. A field's value takes the draft on Done; the
+    game's sessions read the draft as the keyboard composition, take it as
+    committed text and read a submit on Done, and read a cancel on Cancel,
+    through `InputState`'s raw keyboard, so Rust and C# sessions read it
+    alike. Its layouts are constructed directly as `NodeAsset`s in
+    `src/osk_layout.rs` without linking `acacia-ui-compiler`.
 11. A native select picker is one `WindowMenus` context request, anchored
     at the select's bottom-left in logical window units, with one item
     per eligible option keyed by its selection key. Its answer is taken
