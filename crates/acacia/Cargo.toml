@@ -74,7 +74,6 @@ acacia-post = { path = "../acacia-post", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-text = { path = "../acacia-text", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
@@ -351,10 +350,7 @@ acacia-networking = [
     "dep:acacia-net",
     "acacia-script-rs?/replication",
 ]
-acacia-persistence = [
-    "acacia-core",
-    "dep:acacia-storage",
-]
+acacia-persistence = ["acacia-core"]
 acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",

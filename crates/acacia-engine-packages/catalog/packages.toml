@@ -785,7 +785,7 @@ server_runtime_features = ["acacia-persistence"]
 editor_features = ["editor-package-acacia-persistence"]
 runtime_feature_entries = ["dep:acacia-storage", "dep:acacia-persistence-ffi"]
 facade_features = ["acacia-persistence"]
-facade_feature_entries = ["dep:acacia-storage"]
+facade_feature_entries = []
 build_feature_entries = ["dep:acacia-storage"]
 
 [[packages]]
