@@ -86,9 +86,11 @@ pub(super) fn remap_component_node_refs(
 }
 
 /// Visit the value of each field of a stored component that holds node
-/// references, with the field's type. The component may have either stored
-/// form: fields by name under its name or descriptor key, or fields by id
-/// under its descriptor id. Nothing is visited in one `registry` does not know.
+/// references, with the field's type: a node reference or a list of them as
+/// it is, and each row of a list of tables field by field. The component may
+/// have either stored form: fields by name under its name or descriptor key,
+/// or fields by id under its descriptor id. Nothing is visited in one
+/// `registry` does not know.
 pub(crate) fn for_each_stored_node_ref(
     registry: &NodeComponentRegistry,
     component: &str,
@@ -111,7 +113,8 @@ pub(crate) fn for_each_stored_node_ref(
 }
 
 /// Visit the value in `fields` of each field that holds node references, each
-/// stored under the key `field_key` gives it, with the field's type.
+/// stored under the key `field_key` gives it, as [`for_each_stored_node_ref`]
+/// does.
 fn for_each_node_ref_field(
     descriptor: &ComponentDescriptor,
     fields: &mut acacia_binary::Table,
@@ -120,8 +123,37 @@ fn for_each_node_ref_field(
 ) {
     for field in descriptor.fields.iter().filter(|field| holds_node_refs(&field.ty)) {
         if let Some(stored) = fields.get_mut(&field_key(field)) {
-            visit(&field.ty, stored);
+            visit_node_refs(&field.ty, stored, &mut visit);
         }
+    }
+}
+
+/// Visit `stored`, a value of type `ty` that holds node references, down to
+/// each node reference or list of them. Row keys are the row fields' names: a
+/// list of tables is stored as authored under its field's key.
+fn visit_node_refs(
+    ty: &FieldType,
+    stored: &mut acacia_binary::Value,
+    visit: &mut impl FnMut(&FieldType, &mut acacia_binary::Value),
+) {
+    match ty {
+        FieldType::Array { element } if matches!(**element, FieldType::Table { .. }) => {
+            if let acacia_binary::Value::Array(rows) = stored {
+                for row in rows {
+                    visit_node_refs(element, row, visit);
+                }
+            }
+        }
+        FieldType::Table { fields } => {
+            if let acacia_binary::Value::Table(row) = stored {
+                for field in fields.iter().filter(|field| holds_node_refs(&field.ty)) {
+                    if let Some(value) = row.get_mut(&field.name) {
+                        visit_node_refs(&field.ty, value, visit);
+                    }
+                }
+            }
+        }
+        _ => visit(ty, stored),
     }
 }
 
@@ -142,12 +174,16 @@ pub(crate) fn remap_node_refs(stored: &mut acacia_binary::Value, remap: impl Fn(
     }
 }
 
-/// Whether a field of type `ty` stores node ids: a node reference, or a list
-/// of them.
+/// Whether a field of type `ty` stores node ids: a node reference, a list of
+/// them, or a list of table rows that hold one.
 fn holds_node_refs(ty: &FieldType) -> bool {
     match ty {
         FieldType::EntityRef => true,
-        FieldType::Array { element } => **element == FieldType::EntityRef,
+        FieldType::Array { element } => match &**element {
+            FieldType::EntityRef => true,
+            FieldType::Table { fields } => fields.iter().any(|field| holds_node_refs(&field.ty)),
+            _ => false,
+        },
         _ => false,
     }
 }

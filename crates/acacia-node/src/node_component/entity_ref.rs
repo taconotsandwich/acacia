@@ -38,13 +38,15 @@ impl DescriptorFieldGroup for OptionalEntityRefField {
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        parse_entity_ref_id(component, field, table)?;
+        parse_entity_ref_id(component, field, table.get(field))?;
         Ok(None)
     }
 }
 
-fn parse_entity_ref_id(component: &str, field: &str, table: &Table) -> Result<Option<uuid::Uuid>, NodeError> {
-    let Some(value) = table.get(field) else {
+/// The node id one authored reference names. An absent, blank or nil id is
+/// unassigned; `field` is the path decode errors quote.
+fn parse_entity_ref_id(component: &str, field: &str, value: Option<&Value>) -> Result<Option<uuid::Uuid>, NodeError> {
+    let Some(value) = value else {
         return Ok(None);
     };
     let Some(raw) = value.as_str() else {
@@ -74,7 +76,7 @@ pub fn with_optional_entity_ref<C: Component>(
     let component = registration.name;
     registration.deserialize_fn = Arc::new(move |world, entity, value| {
         let table = expect_table(value, component)?;
-        let target = match parse_entity_ref_id(component, field, table)? {
+        let target = match parse_entity_ref_id(component, field, table.get(field))? {
             Some(id) => Some(
                 world
                     .lookup_by_id(id)
@@ -205,6 +207,107 @@ pub fn with_entity_ref_list<C: Component>(
                 table.insert(field.to_string(), Value::Array(Vec::new()));
             }
             Ok(value)
+        }));
+    }
+
+    registration
+}
+
+/// The node id each row of an authored list of tables names under `key`, in
+/// row order, `None` for a row whose id is absent, blank or nil.
+fn parse_entity_ref_row_ids(
+    component: &str,
+    field: &str,
+    key: &str,
+    table: &Table,
+) -> Result<Vec<Option<uuid::Uuid>>, NodeError> {
+    let Some(value) = table.get(field) else {
+        return Ok(Vec::new());
+    };
+    let Some(rows) = value.as_array() else {
+        return Err(field_error(component, field, "must be an array of tables"));
+    };
+    rows.iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let row_path = format!("{field}[{index}]");
+            let row = row
+                .as_table()
+                .ok_or_else(|| field_error(component, &row_path, "must be a table"))?;
+            parse_entity_ref_id(component, &format!("{row_path}.{key}"), row.get(key))
+        })
+        .collect()
+}
+
+/// Wraps a [`NodeComponentDescriptor`] so the `key` of every row of the list
+/// of tables `field` resolves and serializes as one `Entity` reference, the
+/// row form of [`with_optional_entity_ref`].
+///
+/// The component's own codec owns the rows and writes `key` as a blank id.
+/// Load resolves each row's id and fails the component when one names no
+/// node; a row with no id keeps whatever its decoder gave it. Save writes the
+/// id of the entity `get` reports for each row, blank when there is none.
+pub fn with_entity_ref_rows<C: Component>(
+    mut registration: NodeComponentDescriptor,
+    field: &'static str,
+    key: &'static str,
+    get: fn(&C, usize) -> Option<Entity>,
+    set: fn(&mut C, usize, Entity),
+) -> NodeComponentDescriptor {
+    #[cfg(not(any(feature = "authoring", all(test, feature = "std"))))]
+    let _ = get;
+
+    let deserialize = registration.deserialize_fn;
+    let component = registration.name;
+    registration.deserialize_fn = Arc::new(move |world, entity, value| {
+        let table = expect_table(value, component)?;
+        let targets = parse_entity_ref_row_ids(component, field, key, table)?
+            .into_iter()
+            .enumerate()
+            .map(|(index, id)| match id {
+                Some(id) => world.lookup_by_id(id).map(Some).ok_or_else(|| {
+                    field_error(
+                        component,
+                        &format!("{field}[{index}].{key}"),
+                        "does not resolve to a node",
+                    )
+                }),
+                None => Ok(None),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        deserialize(world, entity, value)?;
+        if let Some(component_mut) = world.get_component_mut::<C>(entity) {
+            for (index, target) in targets.into_iter().enumerate() {
+                if let Some(target) = target {
+                    set(component_mut, index, target);
+                }
+            }
+        }
+        Ok(())
+    });
+
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    if let Some(serialize) = registration.serialize_fn {
+        registration.serialize_fn = Some(Arc::new(move |world, entity| {
+            let Some(mut value) = serialize(world, entity)? else {
+                return Ok(None);
+            };
+            let rows = value
+                .as_table_mut()
+                .and_then(|table| table.get_mut(field))
+                .and_then(Value::as_array_mut);
+            if let (Some(component_ref), Some(rows)) = (world.get_component::<C>(entity), rows) {
+                for (index, row) in rows.iter_mut().enumerate() {
+                    if let Some(row) = row.as_table_mut() {
+                        let encoded = get(&component_ref, index)
+                            .and_then(|target| world.get_entity_id(target))
+                            .map(|id| id.hyphenated().to_string())
+                            .unwrap_or_default();
+                        row.insert(key.to_string(), Value::String(encoded));
+                    }
+                }
+            }
+            Ok(Some(value))
         }));
     }
 

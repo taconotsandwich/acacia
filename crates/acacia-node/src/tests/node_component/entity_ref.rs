@@ -1,6 +1,6 @@
-//! `OptionalEntityRefField`, `with_optional_entity_ref` and
-//! `with_entity_ref_list`: authored node ids that resolve to live entities
-//! when the component loads.
+//! `OptionalEntityRefField`, `with_optional_entity_ref`,
+//! `with_entity_ref_list` and `with_entity_ref_rows`: authored node ids that
+//! resolve to live entities when the component loads.
 
 use alloc::sync::Arc;
 
@@ -8,7 +8,7 @@ use acacia_binary::{Table, Value};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 
-use super::{OptionalEntityRefField, with_entity_ref_list, with_optional_entity_ref};
+use super::{OptionalEntityRefField, with_entity_ref_list, with_entity_ref_rows, with_optional_entity_ref};
 use crate::load::components::load_node_with_resolver;
 use crate::node_component::DescriptorFieldGroup;
 use crate::registry::{DefaultFn, DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, SerializeFn};
@@ -512,6 +512,284 @@ fn every_placed_instance_lists_its_own_nodes_and_keeps_outside_ones() {
                 .lookup_by_id(crate::remap_descendant_id(instance, TARGET_ID))
                 .unwrap();
             assert_eq!(listed(&world, holder), vec![target, outside]);
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, acacia_ecs::Component)]
+struct RowProbe {
+    #[entities]
+    bodies: Vec<Entity>,
+}
+
+/// A registration whose own codec keeps one row per authored table under
+/// `Rows`, each with a blank `Body`, so every resolved body the tests see comes
+/// from `with_entity_ref_rows`. A row without a body holds the placeholder.
+fn rows_registration() -> NodeComponentDescriptor {
+    let deserialize: DeserializeFn = Arc::new(|world, entity, value| {
+        let rows = value
+            .as_table()
+            .and_then(|table| table.get("Rows"))
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+        world.add_component(
+            entity,
+            RowProbe {
+                bodies: vec![Entity::PLACEHOLDER; rows],
+            },
+        );
+        Ok(())
+    });
+    let serialize: SerializeFn = Arc::new(|world, entity| {
+        let Some(probe) = world.get_component::<RowProbe>(entity) else {
+            return Ok(None);
+        };
+        Ok(Some(rows_table(probe.bodies.iter().map(|_| String::new()).collect())))
+    });
+    let default: DefaultFn = Arc::new(|| Ok(Value::Table(Table::new())));
+    let type_id = ComponentTypeId::of::<RowProbe>();
+    let mut registration = NodeComponentDescriptor::new("RowProbe", type_id, deserialize, Vec::new())
+        .with_authoring(serialize, Some(default));
+    registration
+        .component_descriptor
+        .fields
+        .push(acacia_api_desc::FieldDescriptor::new(
+            "Rows",
+            acacia_api_desc::FieldType::Array {
+                element: Box::new(acacia_api_desc::FieldType::Table {
+                    fields: vec![acacia_api_desc::FieldDescriptor::new(
+                        "Body",
+                        acacia_api_desc::FieldType::EntityRef,
+                    )],
+                }),
+            },
+        ));
+    with_entity_ref_rows::<RowProbe>(
+        registration,
+        "Rows",
+        "Body",
+        |probe, row| {
+            probe
+                .bodies
+                .get(row)
+                .copied()
+                .filter(|body| *body != Entity::PLACEHOLDER)
+        },
+        |probe, row, body| probe.bodies[row] = body,
+    )
+}
+
+fn rows_table(bodies: Vec<String>) -> Value {
+    let rows = bodies
+        .into_iter()
+        .map(|body| {
+            let mut row = Table::new();
+            row.insert("Body".to_string(), Value::String(body));
+            Value::Table(row)
+        })
+        .collect();
+    let mut table = Table::new();
+    table.insert("Rows".to_string(), Value::Array(rows));
+    Value::Table(table)
+}
+
+fn load_rows(world: &mut World, authored: &Value) -> Result<Entity, crate::error::NodeError> {
+    let holder = world.spawn();
+    (rows_registration().deserialize_fn)(world, holder, authored)?;
+    Ok(holder)
+}
+
+fn rows_world() -> (World, Entity, Entity) {
+    let mut world = World::new();
+    world.register_component::<RowProbe>("RowProbe");
+    let first = world.spawn();
+    world.assign_specific_id(first, TARGET_ID);
+    let second = world.spawn();
+    world.assign_specific_id(second, SECOND_ID);
+    (world, first, second)
+}
+
+fn bodies(world: &World, holder: Entity) -> Vec<Entity> {
+    world.get_component::<RowProbe>(holder).unwrap().bodies.clone()
+}
+
+#[test]
+fn loading_rows_resolves_each_row_and_keeps_rows_without_a_node() {
+    let (mut world, first, second) = rows_world();
+    let authored = rows_table(vec![
+        SECOND_ID.to_string(),
+        String::new(),
+        uuid::Uuid::nil().to_string(),
+        TARGET_ID.to_string(),
+    ]);
+
+    let holder = load_rows(&mut world, &authored).unwrap();
+
+    let placeholder = Entity::PLACEHOLDER;
+    assert_eq!(bodies(&world, holder), vec![second, placeholder, placeholder, first]);
+}
+
+#[test]
+fn saving_rows_writes_each_row_node_id_and_a_blank_id_for_the_rest() {
+    let (mut world, first, second) = rows_world();
+    let unsaved = world.spawn();
+    let holder = world.spawn();
+    world.add_component(
+        holder,
+        RowProbe {
+            bodies: vec![second, Entity::PLACEHOLDER, unsaved, first],
+        },
+    );
+
+    let saved = (rows_registration().serialize_fn.unwrap())(&world, holder)
+        .unwrap()
+        .unwrap();
+
+    let ids = [
+        SECOND_ID.hyphenated().to_string(),
+        String::new(),
+        String::new(),
+        TARGET_ID.hyphenated().to_string(),
+    ];
+    assert_eq!(saved, rows_table(ids.to_vec()));
+    let loaded = load_rows(&mut world, &saved).unwrap();
+    let placeholder = Entity::PLACEHOLDER;
+    assert_eq!(bodies(&world, loaded), vec![second, placeholder, placeholder, first]);
+}
+
+#[test]
+fn loading_rows_fails_when_one_row_names_no_live_node() {
+    let mut world = World::new();
+    world.register_component::<RowProbe>("RowProbe");
+    let first = world.spawn();
+    world.assign_specific_id(first, TARGET_ID);
+    let authored = rows_table(vec![TARGET_ID.to_string(), SECOND_ID.to_string()]);
+
+    let error = load_rows(&mut world, &authored).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "component deserialization error: RowProbe: field 'Rows[1].Body' does not resolve to a node"
+    );
+}
+
+#[test]
+fn rows_must_be_tables_whose_node_ids_are_uuid_strings() {
+    let (mut world, _, _) = rows_world();
+    let mut not_rows = Table::new();
+    not_rows.insert("Rows".to_string(), Value::String(TARGET_ID.to_string()));
+    let mut not_a_table = Table::new();
+    not_a_table.insert("Rows".to_string(), Value::Array(vec![Value::Integer(7)]));
+    let mut not_a_string = Table::new();
+    not_a_string.insert("Body".to_string(), Value::Integer(7));
+    let mut bad_body = Table::new();
+    bad_body.insert("Rows".to_string(), Value::Array(vec![Value::Table(not_a_string)]));
+
+    for (authored, message) in [
+        (Value::Table(not_rows), "field 'Rows' must be an array of tables"),
+        (Value::Table(not_a_table), "field 'Rows[0]' must be a table"),
+        (Value::Table(bad_body), "field 'Rows[0].Body' must be a node id string"),
+    ] {
+        let error = load_rows(&mut world, &authored).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("component deserialization error: RowProbe: {message}")
+        );
+    }
+
+    let error = load_rows(&mut world, &rows_table(vec!["not-a-node".to_string()])).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .starts_with("component deserialization error: RowProbe: field 'Rows[0].Body' has invalid UUID: "),
+        "{error}"
+    );
+}
+
+#[test]
+fn absent_rows_load_as_no_rows() {
+    let (mut world, _, _) = rows_world();
+
+    let holder = load_rows(&mut world, &Value::Table(Table::new())).unwrap();
+
+    assert_eq!(bodies(&world, holder), Vec::<Entity>::new());
+}
+
+fn rows_node_world() -> (World, NodeComponentRegistry) {
+    let mut world = World::new();
+    crate::register_node_runtime_components(&mut world);
+    world.register_component::<RowProbe>("RowProbe");
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_custom(rows_registration());
+    (world, registry)
+}
+
+/// A holder whose rows name its own child and then `outside`.
+fn rows_file(outside: uuid::Uuid) -> NodeFile {
+    crate::parse_node_file(&format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000004"
+name = "Rows"
+format_version = {format}
+
+[[node]]
+id = "{HOLDER_ID}"
+name = "Holder"
+dimension = "general"
+
+[[node.components.RowProbe.Rows]]
+Body = "{TARGET_ID}"
+
+[[node.components.RowProbe.Rows]]
+Body = "{outside}"
+
+[[node]]
+id = "{TARGET_ID}"
+name = "Target"
+dimension = "general"
+parent = "{HOLDER_ID}"
+"#,
+        format = crate::NODE_FILE_FORMAT,
+    ))
+    .unwrap()
+}
+
+#[test]
+fn every_spawned_copy_of_a_file_has_rows_naming_its_own_nodes_and_outside_ones() {
+    let (mut world, registry) = rows_node_world();
+    let outside = world.spawn();
+    let outside_id = world.assign_id(outside);
+    let authored = rows_file(outside_id);
+    for file in [canonical(&authored, &registry), authored] {
+        for _ in 0..2 {
+            let spawned =
+                crate::instantiate_node_file_with_sources(&mut world, &registry, &file, Default::default()).unwrap();
+            let holder = spawned.source_entities[&HOLDER_ID];
+            assert_eq!(
+                bodies(&world, holder),
+                vec![spawned.source_entities[&TARGET_ID], outside]
+            );
+        }
+    }
+}
+
+#[test]
+fn every_placed_instance_has_rows_naming_its_own_nodes_and_outside_ones() {
+    let scene = scene_placing_twice();
+    let (_, registry) = rows_node_world();
+    let authored = rows_file(SECOND_ID);
+    for source in [canonical(&authored, &registry), authored] {
+        let (mut world, registry) = rows_node_world();
+        let outside = world.spawn();
+        world.assign_specific_id(outside, SECOND_ID);
+        load_node_with_resolver(&mut world, &registry, &scene, &mut OneSource(source)).unwrap();
+        for instance in PLACED {
+            let holder = world.lookup_by_id(instance).unwrap();
+            let target = world
+                .lookup_by_id(crate::remap_descendant_id(instance, TARGET_ID))
+                .unwrap();
+            assert_eq!(bodies(&world, holder), vec![target, outside]);
         }
     }
 }
