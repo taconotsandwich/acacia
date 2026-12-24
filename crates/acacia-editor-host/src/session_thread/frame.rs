@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_editor::dock::{controller::WindowMenuEntry, solve::Layout};
-use acacia_editor::presentation::play::play_should_step_state;
 use acacia_editor::state::EditorPanelSnapshot;
 use image::RgbaImage;
 
@@ -210,10 +209,10 @@ impl SessionState {
             return None;
         };
         let metrics = metrics.get();
-        // Play advances the session on every tick it steps; otherwise the render
-        // tick writes to the session only to read the running world for a
-        // panel that came to show it.
-        let mut changed = play_should_step_state(services.session().borrow().play_session_state());
+        // Each step below says whether it changed the session. A Play step
+        // publishes what it changed itself, and the render tick reports the
+        // running world it read for a panel that came to show it.
+        let mut changed = false;
         // A panel mounted or unmounted in the dock has its extension window
         // opened or closed here. That runs the window's managed OnEnable or
         // OnDisable, which may change the session.
@@ -327,15 +326,17 @@ impl SessionState {
             services.session().borrow_mut().publish_snapshot();
         } else {
             // A step that changed the session without saying so would leave
-            // the panels stale until something else publishes. What the
-            // snapshot shows from files is taken from the published one:
-            // another program writing one is no such step, and background
-            // work reports it once it reads the file again.
+            // the panels stale until something else publishes. The session
+            // is compared with what is published now, which a Play step of
+            // this tick may have published. What the snapshot shows from
+            // files is taken from the published one: another program writing
+            // one is no such step, and background work reports it once it
+            // reads the file again.
             #[cfg(any(test, feature = "test-support"))]
             {
                 let session = services.session().borrow();
                 assert!(
-                    session.snapshot_from_published_files() == *published,
+                    session.snapshot_from_published_files() == *services.published().snapshot,
                     "a tick that reported no change changed the snapshot"
                 );
             }
