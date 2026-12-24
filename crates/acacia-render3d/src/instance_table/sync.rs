@@ -1,20 +1,23 @@
 //! Keeping the instance table in step with the world: each frame rewrites the
-//! records of the entities whose components changed, removed or added.
+//! records of the entities whose components changed, removed or added, whose
+//! mesh loaded, reloaded or went, or whose vertex override appeared or went.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::world::ComponentHook;
 use acacia_ecs::{
-    Active, Added, ChangeReader, Component, ComponentTypeId, Deactivated, IncludeInactive, RenderLayers, Resource,
-    TransformMotionResets, World, WorldTransform3D,
+    Active, Added, ChangeRead, ChangeReader, Component, ComponentTypeId, Deactivated, IncludeInactive, RenderLayers,
+    Resource, TransformMotionResets, World, WorldTransform3D,
 };
 use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice};
+use acacia_loader::AssetEvent;
 use glam::{Mat4, Vec2, Vec3};
 
 use super::InstanceTable;
 use crate::components::{BillboardRenderer, MeshFilter, MeshRenderer};
-use crate::gpu_mesh::MeshVertexOverrideStore;
+use crate::gpu_mesh::{MeshVertexOverrideStore, stale_asset};
 use crate::instance_buffer::{
     INSTANCE_FLAG_BILLBOARD, billboard_bounding_radius, billboard_extents, billboard_instance_matrix, hash_material_id,
 };
@@ -69,32 +72,18 @@ pub fn install_instance_table(world: &mut World) {
 }
 
 /// PreRender system, after LOD selection: rewrite the records of every
-/// entity whose transform, renderer, layers, LOD or activity changed since
-/// the last sync, settle the entities that stopped moving, and reset the
-/// motion of the entities teleported this frame.
+/// entity whose transform, renderer, layers, LOD, activity, mesh payload or
+/// vertex override changed since the last sync, settle the entities that
+/// stopped moving, and reset the motion of the entities teleported this
+/// frame.
 pub fn sync_instance_table(world: &mut World) {
     let Some(mut table) = world.remove_resource::<InstanceTable>() else {
         return;
     };
     table.begin_frame();
 
-    let mut changed = world
-        .get_resource_mut::<InstanceTableRemovals>()
-        .map(|removals| std::mem::take(&mut removals.entities))
-        .unwrap_or_default();
     let read = world.change_read(&table.reader);
-    renderer_flips::<MeshRenderer>(world, table.reader, &mut changed);
-    renderer_flips::<BillboardRenderer>(world, table.reader, &mut changed);
-    renderer_flips::<SkinnedMeshRenderer>(world, table.reader, &mut changed);
-    for type_id in tracked_components() {
-        changed.extend(
-            world
-                .iter_component_changes_by_id(type_id, read)
-                .map(|change| change.entity),
-        );
-    }
-    changed.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
-    changed.dedup();
+    let changed = entities_to_rebuild(&mut table, world, read);
     let batches = world.get_resource::<StaticInstanceBatches>();
     for &entity in &changed {
         refresh(&mut table, world, entity);
@@ -116,6 +105,32 @@ pub fn sync_instance_table(world: &mut World) {
         }
     }
     world.insert_resource(table);
+}
+
+/// The entities whose record this sync builds again, each once: those the
+/// removal hooks gathered, those `read` reports a tracked component of, and
+/// those an input no component stamp covers changed for.
+pub(super) fn entities_to_rebuild(table: &mut InstanceTable, world: &mut World, read: ChangeRead) -> Vec<Entity> {
+    let mut changed = world
+        .get_resource_mut::<InstanceTableRemovals>()
+        .map(|removals| std::mem::take(&mut removals.entities))
+        .unwrap_or_default();
+    renderer_flips::<MeshRenderer>(world, table.reader, &mut changed);
+    renderer_flips::<BillboardRenderer>(world, table.reader, &mut changed);
+    renderer_flips::<SkinnedMeshRenderer>(world, table.reader, &mut changed);
+    for type_id in tracked_components() {
+        changed.extend(
+            world
+                .iter_component_changes_by_id(type_id, read)
+                .map(|change| change.entity),
+        );
+    }
+    changed.append(&mut table.unloaded);
+    stale_mesh_readers(world, &mut changed);
+    override_flips(world, &mut table.overridden, &mut changed);
+    changed.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
+    changed.dedup();
+    changed
 }
 
 pub(super) fn can_upload_instance_table(gpu: bool, buffers: bool, uploads: bool, bind_groups: bool) -> bool {
@@ -162,6 +177,43 @@ fn renderer_flips<R: Component + 'static>(world: &World, reader: ChangeReader, c
     world.query_each_tracked::<Entity, Active, Added<R>>(&mut probe, |entity| changed.push(entity));
 }
 
+/// Entities whose record reads a mesh that an asset event of this frame
+/// reloaded, unloaded or removed. The loader swaps or drops the payload
+/// behind the handle, which writes no component of the entities holding it.
+fn stale_mesh_readers(world: &World, changed: &mut Vec<Entity>) {
+    let stale: HashSet<AssetId> = world
+        .read_events::<AssetEvent>()
+        .map(|events| events.iter().filter_map(stale_asset).collect())
+        .unwrap_or_default();
+    if stale.is_empty() {
+        return;
+    }
+    world.query_each::<(Entity, &MeshFilter), Active, ()>(|(entity, filter)| {
+        if stale.contains(&filter.mesh.id()) || filter.lod_meshes.iter().any(|level| stale.contains(&level.id())) {
+            changed.push(entity);
+        }
+    });
+}
+
+/// Entities whose vertex override appeared or went since the last sync,
+/// which left `overridden` holding the entities that had one then.
+fn override_flips(world: &World, overridden: &mut HashSet<Entity>, changed: &mut Vec<Entity>) {
+    let overrides = world.get_resource::<MeshVertexOverrideStore>();
+    let overrides = overrides.as_deref();
+    overridden.retain(|&entity| {
+        let kept = overrides.is_some_and(|overrides| overrides.get(entity).is_some());
+        if !kept {
+            changed.push(entity);
+        }
+        kept
+    });
+    for entity in overrides.into_iter().flat_map(MeshVertexOverrideStore::entities) {
+        if overridden.insert(entity) {
+            changed.push(entity);
+        }
+    }
+}
+
 /// The render layers a record carries: the entity's, or the default layer.
 pub(crate) fn layer_mask(world: &World, entity: Entity) -> u32 {
     world
@@ -170,28 +222,53 @@ pub(crate) fn layer_mask(world: &World, entity: Entity) -> u32 {
         .0
 }
 
-fn entity_bounding_sphere(
+/// The sphere a record bounds its entity with.
+struct RecordBounds {
+    center: Vec3,
+    radius: f32,
+    /// The mesh the record selects has no payload. A load writes no
+    /// component, so the sync builds the record again until it has one.
+    awaits_mesh: bool,
+}
+
+impl RecordBounds {
+    /// Bounds that depend on no mesh still to load.
+    fn settled(center: Vec3, radius: f32) -> Self {
+        Self {
+            center,
+            radius,
+            awaits_mesh: false,
+        }
+    }
+}
+
+fn entity_bounds(
     world: &World,
     entity: Entity,
     transform: &WorldTransform3D,
     lod_level: u8,
     billboard_size: Option<Vec2>,
-) -> (Vec3, f32) {
+) -> RecordBounds {
     if let Some(size) = billboard_size {
-        return (transform.position(), billboard_bounding_radius(size, transform.scale()));
+        return RecordBounds::settled(transform.position(), billboard_bounding_radius(size, transform.scale()));
     }
     let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
-        return (transform.position(), 0.0);
+        return RecordBounds::settled(transform.position(), 0.0);
     };
     let skinned = world
         .query_one::<&SkinnedMeshRenderer, Active, ()>(entity)
         .map(|row| row.get().clone());
     if let Some(skinned) = skinned.as_ref() {
-        return mesh_filter
-            .mesh
-            .get()
+        let mesh = mesh_filter.mesh.get();
+        let (center, radius) = mesh
+            .as_ref()
             .map(|mesh| render_bounding_sphere(&mesh.bounds(), transform, Some(skinned)))
             .unwrap_or((transform.position(), 0.0));
+        return RecordBounds {
+            center,
+            radius,
+            awaits_mesh: mesh.is_none(),
+        };
     }
     // A vertex override deforms the primary mesh's vertices, which the
     // entity then draws at every level.
@@ -203,11 +280,17 @@ fn entity_bounding_sphere(
     } else {
         mesh_filter.lod_mesh(lod_level)
     };
-    selected
-        .get()
+    let selected = selected.get();
+    let awaits_mesh = selected.is_none();
+    let (center, radius) = selected
         .or_else(|| mesh_filter.mesh.get())
         .map(|mesh| bounding_sphere(&mesh.bounds(), transform))
-        .unwrap_or((transform.position(), 0.0))
+        .unwrap_or((transform.position(), 0.0));
+    RecordBounds {
+        center,
+        radius,
+        awaits_mesh,
+    }
 }
 
 /// Rewrite `entity`'s record from its components, or free its slot when it
@@ -238,10 +321,12 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     record.layer_mask = layer_mask(world, entity);
     let lod_level = world.get_component::<LodIndex>(entity).map_or(0, |lod| lod.0);
     record.lod_level = u32::from(lod_level);
-    let (bounds_center, bounds_radius) =
-        entity_bounding_sphere(world, entity, &transform, lod_level, billboard.map(|(_, size)| size));
-    record.bounds_center = bounds_center.to_array();
-    record.bounds_radius = bounds_radius;
+    let bounds = entity_bounds(world, entity, &transform, lod_level, billboard.map(|(_, size)| size));
+    record.bounds_center = bounds.center.to_array();
+    record.bounds_radius = bounds.radius;
+    if bounds.awaits_mesh {
+        table.unloaded.push(entity);
+    }
     let model = if let Some((_, size)) = billboard {
         record.flags = INSTANCE_FLAG_BILLBOARD;
         billboard_instance_matrix(transform.position(), billboard_extents(size, transform.scale())).to_cols_array_2d()

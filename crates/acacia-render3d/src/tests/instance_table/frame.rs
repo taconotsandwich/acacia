@@ -1,5 +1,6 @@
-//! The instance table behind the PreRender systems that feed it: what a
-//! record picks up when nothing writes a component of its entity.
+//! What a record picks up when nothing writes a component of its entity:
+//! through the PreRender systems that feed the instance table, and through
+//! the table's sync alone.
 
 use acacia_core::{Aabb3D, AssetId, Entity};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
@@ -13,7 +14,8 @@ use super::{at, spawn_mesh, table};
 use crate::camera3d::{Camera3D, ProjectionType};
 use crate::components::MeshFilter;
 use crate::gpu_mesh::MeshVertexOverrideStore;
-use crate::instance_table::sync_instance_table;
+use crate::instance_table::sync::entities_to_rebuild;
+use crate::instance_table::{InstanceTable, sync_instance_table};
 use crate::lod::{LodConfig, LodIndex, lod_bridge_system, lod_select_system};
 use crate::skinned_mesh::SkinnedMeshRenderer;
 use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
@@ -274,4 +276,183 @@ fn a_replaced_mesh_handle_reaches_the_record() {
         .set_mesh(loaded(-2.0, 2.0));
     frame(&mut world);
     assert_eq!(sphere(&world, entity), cube_sphere(Vec3::ZERO, -2.0, 2.0));
+}
+
+/// The table's sync alone, after the frame's events arrive: no system before
+/// it runs, so nothing writes a component.
+fn sync(world: &mut World) {
+    world.swap_events();
+    sync_instance_table(world);
+}
+
+/// The entities the next sync would build again. It takes them from the
+/// table as that sync would, so a test asks last.
+fn rebuilds(world: &mut World) -> Vec<Entity> {
+    let mut table = world
+        .remove_resource::<InstanceTable>()
+        .expect("the world holds a table");
+    let read = world.change_read(&table.reader);
+    let entities = entities_to_rebuild(&mut table, world, read);
+    world.insert_resource(table);
+    entities
+}
+
+#[test]
+fn the_sync_alone_builds_a_record_again_until_the_mesh_it_selects_loads() {
+    let mut world = world();
+    let mesh = loading();
+    let level = loading();
+    let plain = spawn(&mut world, Vec3::X, MeshFilter::new(mesh.clone()));
+    let skinned = spawn(&mut world, Vec3::Y, MeshFilter::new(mesh.clone()));
+    world.insert(skinned, SkinnedMeshRenderer::default());
+    let coarse = spawn(
+        &mut world,
+        Vec3::Z,
+        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![level.clone()]),
+    );
+    world.insert(coarse, LodIndex(1));
+    spawn(&mut world, Vec3::ZERO, MeshFilter::new(loaded(-3.0, 3.0)));
+
+    sync(&mut world);
+    sync(&mut world);
+    assert_eq!(sphere(&world, plain), ([1.0, 0.0, 0.0], 0.0));
+    assert_eq!(sphere(&world, skinned), ([0.0, 1.0, 0.0], 0.0));
+    assert_eq!(sphere(&world, coarse), cube_sphere(Vec3::Z, -1.0, 1.0));
+    assert_eq!(
+        table(&world).unloaded,
+        [plain, skinned, coarse],
+        "only the records that wait for a mesh are built again"
+    );
+
+    assert!(acacia_loader::engine::handle_set_loaded(&mesh, cube(-1.0, 1.0)));
+    assert!(acacia_loader::engine::handle_set_loaded(&level, cube(0.0, 4.0)));
+    sync(&mut world);
+    assert_eq!(sphere(&world, plain), cube_sphere(Vec3::X, -1.0, 1.0));
+    let (center, radius) = render_bounding_sphere(
+        &mesh.get().unwrap().bounds(),
+        &at(Vec3::Y),
+        Some(&SkinnedMeshRenderer::default()),
+    );
+    assert_eq!(sphere(&world, skinned), (center.to_array(), radius));
+    assert_eq!(sphere(&world, coarse), cube_sphere(Vec3::Z, 0.0, 4.0));
+    assert_eq!(rebuilds(&mut world), Vec::<Entity>::new(), "none waits any longer");
+}
+
+#[test]
+fn the_sync_alone_follows_the_events_that_reload_unload_and_remove_a_mesh() {
+    let events: [fn(AssetId) -> AssetEvent; 3] = [
+        |id| AssetEvent::Reloaded { id },
+        |id| AssetEvent::Unloaded { id },
+        |id| AssetEvent::Removed { id },
+    ];
+    for (kind, event) in events.into_iter().enumerate() {
+        let mut world = world();
+        let mesh = loaded(-1.0, 1.0);
+        let primary = spawn(&mut world, Vec3::ZERO, MeshFilter::new(mesh.clone()));
+        let level = spawn(
+            &mut world,
+            Vec3::X,
+            MeshFilter::new(loaded(-0.5, 0.5)).with_lod_meshes(vec![mesh.clone()]),
+        );
+        world.insert(level, LodIndex(1));
+        let other = spawn(&mut world, Vec3::Y, MeshFilter::new(loaded(-3.0, 3.0)));
+        sync(&mut world);
+
+        assert!(acacia_loader::engine::handle_reload_with(&mesh, cube(-2.0, 2.0)));
+        world.send_event(event(mesh.id()));
+        sync(&mut world);
+        assert_eq!(
+            sphere(&world, primary),
+            cube_sphere(Vec3::ZERO, -2.0, 2.0),
+            "event kind {kind}"
+        );
+        assert_eq!(
+            sphere(&world, level),
+            cube_sphere(Vec3::X, -2.0, 2.0),
+            "event kind {kind}"
+        );
+        assert_eq!(sphere(&world, other), cube_sphere(Vec3::Y, -3.0, 3.0));
+
+        world.send_event(event(mesh.id()));
+        world.swap_events();
+        assert_eq!(
+            rebuilds(&mut world),
+            [primary, level],
+            "only the readers of the mesh, kind {kind}"
+        );
+    }
+}
+
+#[test]
+fn an_event_that_leaves_every_payload_in_place_builds_no_record_again() {
+    let mut world = world();
+    let mesh = loaded(-1.0, 1.0);
+    spawn(&mut world, Vec3::ZERO, MeshFilter::new(mesh.clone()));
+    sync(&mut world);
+
+    world.send_event(AssetEvent::Loaded {
+        id: mesh.id(),
+        type_id: acacia_core::AssetTypeId::of::<Mesh>(),
+    });
+    world.send_event(AssetEvent::Reloaded { id: AssetId::new() });
+    world.swap_events();
+    assert_eq!(rebuilds(&mut world), Vec::<Entity>::new());
+}
+
+#[test]
+fn the_sync_alone_follows_a_vertex_override_set_dropped_or_gone_with_its_store() {
+    let mut world = world();
+    let entity = spawn(
+        &mut world,
+        Vec3::ZERO,
+        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![loaded(0.0, 4.0)]),
+    );
+    world.insert(entity, LodIndex(1));
+    let level = cube_sphere(Vec3::ZERO, 0.0, 4.0);
+    let primary = cube_sphere(Vec3::ZERO, -1.0, 1.0);
+    sync(&mut world);
+    assert_eq!(sphere(&world, entity), level);
+
+    world
+        .resource_mut::<MeshVertexOverrideStore>()
+        .insert(entity, GpuBufferId::PLACEHOLDER);
+    sync(&mut world);
+    assert_eq!(sphere(&world, entity), primary);
+    world.swap_events();
+    assert_eq!(
+        rebuilds(&mut world),
+        Vec::<Entity>::new(),
+        "an override that stays builds nothing again"
+    );
+
+    world.resource_mut::<MeshVertexOverrideStore>().remove(entity);
+    sync(&mut world);
+    assert_eq!(sphere(&world, entity), level);
+
+    world
+        .resource_mut::<MeshVertexOverrideStore>()
+        .insert(entity, GpuBufferId::PLACEHOLDER);
+    sync(&mut world);
+    assert_eq!(sphere(&world, entity), primary);
+    assert!(world.remove_resource::<MeshVertexOverrideStore>().is_some());
+    sync(&mut world);
+    assert_eq!(sphere(&world, entity), level);
+}
+
+#[test]
+fn a_still_scene_gives_the_sync_alone_nothing_to_build_again() {
+    let mut world = world();
+    spawn(&mut world, Vec3::ZERO, MeshFilter::new(loaded(-1.0, 1.0)));
+    let coarse = spawn(
+        &mut world,
+        Vec3::X,
+        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![loaded(0.0, 4.0)]),
+    );
+    world.insert(coarse, LodIndex(1));
+    let skinned = spawn(&mut world, Vec3::Y, MeshFilter::new(loaded(-1.0, 1.0)));
+    world.insert(skinned, SkinnedMeshRenderer::default());
+    sync(&mut world);
+
+    world.swap_events();
+    assert_eq!(rebuilds(&mut world), Vec::<Entity>::new());
 }

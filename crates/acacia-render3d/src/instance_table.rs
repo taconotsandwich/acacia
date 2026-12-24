@@ -6,10 +6,16 @@
 //! its slot, a static batch its range. [`sync_instance_table`] rewrites only
 //! the records whose entity changed since the last frame, plus the record of
 //! an entity the frame after it stops moving, so the previous model matrix
-//! the motion pass reads settles. Billboards store their world center, extents
+//! the motion pass reads settles. A record also reads what no component write
+//! reports: the payload of the mesh it selects and the entity's vertex
+//! override. The sync builds it again while that mesh has not loaded, when an
+//! asset event reloads, unloads or removes a mesh it reads, and when the
+//! override appears or goes. Billboards store their world center, extents
 //! and `INSTANCE_FLAG_BILLBOARD`, and the vertex shader orients them per view.
 //!
 //! A free slot is all zeros: its layer mask is empty, so no view draws it.
+
+use std::collections::HashSet;
 
 use acacia_core::Entity;
 use acacia_ecs::{ChangeReader, Resource};
@@ -174,6 +180,10 @@ pub struct InstanceTable {
     dirty_flags: Vec<bool>,
     /// Entity slots whose previous model matrix differs from the current one.
     movers: Vec<u32>,
+    /// Entities whose record was built before the mesh it selects loaded.
+    unloaded: Vec<Entity>,
+    /// Entities that held a vertex override at the last sync.
+    overridden: HashSet<Entity>,
     reader: ChangeReader,
     gpu: Option<TableGpu>,
 }
@@ -197,6 +207,8 @@ impl InstanceTable {
             dirty: Vec::new(),
             dirty_flags: Vec::new(),
             movers: Vec::new(),
+            unloaded: Vec::new(),
+            overridden: HashSet::new(),
             reader: ChangeReader::from_start(),
             gpu: None,
         }
