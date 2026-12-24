@@ -109,6 +109,17 @@ impl Plugin for RenderPlugin3D {
             .configure_set_order(Phase::PreRender, "LodSelect", "SyncInstanceTable");
         app.schedule
             .configure_set_order(Phase::PreRender, "SyncInstanceTable", "UploadStaticInstances");
+        // Writes held for a material are judged once the stores hold it, and
+        // the draw lists see the sets the bind leaves.
+        app.schedule.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "BindMaterialOverrides",
+            crate::engine::bind_material_overrides,
+        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncMaterialAssets", "BindMaterialOverrides");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "BindMaterialOverrides", "CollectDrawLists");
     }
 }
 
@@ -153,6 +164,7 @@ fn install_render3d_domain(app: &mut App) {
     app.world
         .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     app.world.register_component::<Decal>("Decal");
+    crate::engine::install_material_overrides(&mut app.world);
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
 

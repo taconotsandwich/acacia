@@ -261,6 +261,7 @@ pub fn rust_builtin_fields(model: &ApiModel) -> String {
                 MaterialPropertyKind::Float => "float",
                 MaterialPropertyKind::Vec3 => "vec3",
                 MaterialPropertyKind::Color => "color",
+                MaterialPropertyKind::Vec2 | MaterialPropertyKind::Texture => continue,
             };
             let _ = writeln!(
                 out,
@@ -285,6 +286,79 @@ pub fn rust_builtin_fields(model: &ApiModel) -> String {
     } else {
         "{\n        &[]\n    }\n}\n"
     });
+    out
+}
+
+/// The Rust constant name of a property: `base_color` is `BASE_COLOR`.
+fn constant(name: &str) -> String {
+    name.to_uppercase()
+}
+
+/// The key module of a built-in kind: `Pbr` is `pbr_material_keys`.
+fn keys_module(material: &str) -> String {
+    format!("{}_material_keys", snake(material))
+}
+
+fn engine_kind(kind: MaterialPropertyKind) -> &'static str {
+    match kind {
+        MaterialPropertyKind::Float => "Float",
+        MaterialPropertyKind::Vec2 => "Vec2",
+        MaterialPropertyKind::Vec3 => "Vec3",
+        MaterialPropertyKind::Color => "Color",
+        MaterialPropertyKind::Texture => "Texture",
+    }
+}
+
+/// The key modules `acacia-render3d` declares as a child of the module that
+/// defines `MaterialPropertyKey`: one module per built-in kind with a constant
+/// per property, its hash computed here since Rust has no `const` xxh64, and
+/// the rows of each kind's binding layout.
+pub fn rust_material_keys(model: &ApiModel) -> String {
+    let mut out = HEADER.to_string();
+    out.push_str(
+        "use acacia_core::MaterialPipelineKind;\n\
+         use acacia_render::material::MaterialPropertyKind;\n\n\
+         use super::{BuiltinMaterialLayouts, MaterialPropertyKey};\n\n",
+    );
+    for entry in &model.material_properties {
+        let _ = writeln!(
+            out,
+            "/// The property keys of the built-in {} material.\npub mod {} {{\n    use super::MaterialPropertyKey;\n",
+            entry.material,
+            keys_module(&entry.material)
+        );
+        for property in &entry.properties {
+            let hash = xxhash_rust::xxh64::xxh64(property.name.as_bytes(), 0);
+            let _ = writeln!(
+                out,
+                "    /// `{}`, a {} property.\n    \
+                 pub const {}: MaterialPropertyKey = MaterialPropertyKey({hash:#018x});",
+                property.name,
+                engine_kind(property.kind).to_lowercase(),
+                constant(&property.name)
+            );
+        }
+        out.push_str("}\n\n");
+    }
+    out.push_str("/// Each built-in kind with the domain and rows of its binding layout.\n");
+    out.push_str("pub(crate) const BUILTIN_MATERIAL_LAYOUTS: BuiltinMaterialLayouts = &[\n");
+    for entry in &model.material_properties {
+        let _ = writeln!(
+            out,
+            "    (\n        MaterialPipelineKind::{},\n        b\"Acacia.BuiltinMaterial.{}\\0\",\n        &[",
+            entry.material, entry.material
+        );
+        for property in &entry.properties {
+            let _ = writeln!(
+                out,
+                "            (\"{}\", MaterialPropertyKind::{}),",
+                property.name,
+                engine_kind(property.kind)
+            );
+        }
+        out.push_str("        ],\n    ),\n");
+    }
+    out.push_str("];\n");
     out
 }
 

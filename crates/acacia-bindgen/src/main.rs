@@ -260,6 +260,10 @@ fn rust_outputs(model: &ApiModel) -> Vec<(String, String)> {
             "builtin_material_fields.rs",
             acacia_bindgen::emit_material::rust_builtin_fields(model),
         ),
+        (
+            "material_property_keys.rs",
+            acacia_bindgen::emit_material::rust_material_keys(model),
+        ),
     ]
     .into_iter()
     .map(|(name, content)| (name.to_owned(), content))

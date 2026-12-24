@@ -20,8 +20,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Provides GPU cull and indirect-draw features, resident static batches,
   and the compute deformer (morphs and skinning for skinned renderers,
   static-mesh morphs, position streams such as cloth, rebuilt frames).
-- Draws no materials, lights or post effects (`acacia-material`,
-  `acacia-light3d`, `acacia-post`).
+- Holds each renderer's `MaterialOverrides`; draws no materials, lights or
+  post effects (`acacia-material`, `acacia-light3d`, `acacia-post`).
 
 ## Layout
 
@@ -32,6 +32,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
 | `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
+| `material_overrides`, `src/engine/material_overrides.rs` | `MaterialOverrides`, `MaterialPropertyKey`, the generated `*_material_keys` and built-in layout rows, `MaterialOverrideError`, the `ScriptCtx` calls (`native-scripts`); the `check_*`/`apply_*` writes, `MaterialBindingLayouts`, `MaterialOverrideIndex`, `bind_material_overrides` |
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `cull_3d_entities` (`Camera3D` script culler), `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
 | `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
@@ -52,14 +53,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
   static batch), rewriting only changed entities and those settling after
   motion. `MeshGpuStore`: GPU meshes uploaded on first use; `MeshPool`:
   persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
-- `AcaciaGpuCullFeature`: frustum and Hi-Z compute culling into compacted
-  indices and indirect arguments.
-- `MorphTargetSet`: morph targets behind `MorphTargetSource`, with per-target
+- `MorphTargetSet`: morph targets behind `MorphTargetSource`, per-target
   delta extents; a renderer names only its active `MorphWeight`s.
-- `SkinnedMeshGpuStore`: persistent GPU vertex output for skinned renderers
-  (`prepare`, LOD levels `maps_level` accepts), static morphs
-  (`prepare_static_morph`) and position streams (`prepare_position_stream`),
-  sharing morph deltas, mesh adjacency and static bind-pose vertices.
+- `SkinnedMeshGpuStore`: persistent GPU output of skinned renderers (`prepare`,
+  levels `maps_level` accepts), static morphs (`prepare_static_morph`) and position
+  streams (`prepare_position_stream`), sharing deltas, adjacency, bind poses.
 
 ## Flow
 
@@ -71,6 +69,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    a component write, a mesh load or asset event, or a vertex override flip.
 3. `UploadStaticInstances` writes static batches into `InstanceTable` and
    queues uploads beside `EvictMeshGpu`; `acacia-material` reads the table.
+   `BindMaterialOverrides` runs after `SyncMaterialAssets`, before draw lists.
 4. Render: `AcaciaSkinnedMeshDeformFeature` takes queued dispatches.
    `skinned_mesh_deform` morphs and skins; `mesh_surface_frame` then
    rebuilds normals and tangents, writing `SKINNED_DEFORMATION_READY`.
@@ -107,44 +106,45 @@ Package: `acacia-rendering3d`. Zone: runtime.
    morphs keep one output buffer in `MeshVertexOverrideStore`; the
    surface-frame kernel rebuilds normals for position-only meshes and position
    streams, and tangents past authored ones like `acacia-mesh`.
-5. `dependency_contract` keeps the crate out of `acacia-zone`,
+5. Each `MeshRenderer`, `BillboardRenderer` and `Decal` requires an unsaved
+   `MaterialOverrides`; a write is checked against its material's layout or
+   held until it is known. Only the bind sets `binding_signature`, judging
+   held writes and clearing a set of another layout; draws use bound sets.
+6. `dependency_contract` keeps the crate out of `acacia-zone`,
    `acacia-zone-editor`, `acacia-editor`, `acacia-editor-host` and
    `acacia-editor-app`. `shader-authoring` stays off on game-linked edges
    (`edge-feature-purity`). Forbids `unsafe`.
 
 ## Dependencies
 
-- `acacia-render`, `acacia-node`, `acacia-zone` (`dimension-3d`),
-  `acacia-light3d`, `acacia-mesh`, `acacia-gpu`, `acacia-rhi`,
-  `acacia-shader`, `acacia-loader`, `acacia-ecs`, `acacia-app`, `acacia-core`,
-  `acacia-binary`, `acacia-api-desc`, `acacia-derive`, `glam`, `bytemuck`,
+- `acacia-render`, `acacia-node`, `acacia-zone` (`dimension-3d`), `acacia-light3d`,
+  `acacia-mesh`, `acacia-gpu`, `acacia-rhi`, `acacia-shader`, `acacia-loader`,
+  `acacia-ecs`, `acacia-app`, `acacia-core`, `acacia-binary`, `acacia-api-desc`,
+  `acacia-derive`, `acacia-script-host` (`native-scripts`), `glam`, `bytemuck`,
   `serde`, `thiserror`, `tracing`; `acacia-wgsl-minify` to build.
-- Dependents: `acacia-material`, `acacia-post` (`post3d`),
-  `acacia-runtime`, `acacia`, `acacia-world-hydrate`, `acacia-lightbake`,
-  `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,
-  `acacia-rendering-editor`, `acacia-editor-manifest`, the animation,
-  cloth, particle, line, terrain, tilemap, environment and tween crates,
-  `acacia-build`, and the 3D `-shader-aot` crates.
+- Dependents: `acacia-material`, `acacia-post` (`post3d`), `acacia-runtime`,
+  `acacia`, `acacia-world-hydrate`, `acacia-lightbake`, `acacia-rendering3d-ffi`,
+  `acacia-rendering3d-editor`, `acacia-rendering-editor`, `acacia-editor-manifest`,
+  the animation, cloth, particle, line, terrain, tilemap, environment and
+  tween crates, `acacia-build`, and the 3D `-shader-aot` crates.
 
 ## Features
 
-- `authoring`: dimensioned display names in node descriptors (on in
-  build, bake, runtime, editor-manifest).
+- `authoring`: dimensioned descriptor names (build, bake, runtime, editor-manifest).
 - `shader-authoring`: compiles `shader_registry` (`-shader-aot`).
-  `server`: forwards `server` to `acacia-render` and
-  `acacia-light3d` (`acacia-runtime/server`).
+  `server`: forwards `server` to `acacia-render` and `acacia-light3d`.
+  `native-scripts`: the `MaterialOverrides` script calls (`acacia/script`).
 
 ## Testing
 
-- `src/tests/` mirrors modules (`acacia-gpu-test-support` for GPU tests);
-  `acacia-rendering3d-shader-aot` tests the deformation kernels.
-- `tests/integration/`: LOD thresholds and hysteresis, `lod_screen_size`
-  proptest, cull parity, zero-instance culling, indirect fallback,
-  `shader_registry` (`shader-authoring`).
+- `src/tests/` mirrors modules (`acacia-gpu-test-support` for GPU tests,
+  `ScriptHarness` for script calls); `-shader-aot` tests the deformation kernels.
+- `tests/integration/`: LOD thresholds and hysteresis, `lod_screen_size` proptest,
+  cull parity, zero-instance culling, indirect fallback, `shader_registry`.
 - `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync, an unchanged frame.
 - Steps: `breadth.acacia-render3d`, `.shader`, `gpu.render3d-{mesh-lightmap-uv,resources}`, `isolation.runtime-render3d-build`.
 
 ## Entry points
 
-- `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`, registering `cull_3d_entities` on `CameraRenderers`); `VARIANT_SETS` (`acacia-rendering3d-shader-aot`).
-- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, mesh renderer, decal and exposure types.
+- `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`, registering `cull_3d_entities` on `CameraRenderers`); `VARIANT_SETS` (`-shader-aot`).
+- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, `MaterialOverrides` and its keys, mesh renderer, decal and exposure types.

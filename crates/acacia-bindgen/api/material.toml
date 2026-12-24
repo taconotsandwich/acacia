@@ -604,15 +604,20 @@ fields = [
     { name = "TextureAsset", native = "transmission_texture", kind = "texture", default = 0 },
 ]
 
-# The properties of each built-in material kind, by key. They feed the field
-# table of acacia-material's `engine::builtin_fields`. A write to a property
-# with `activates` recomputes the PBR lobe flags.
+# The overridable properties of each built-in material kind, in layout order.
+# They feed the key constants and built-in binding layouts of acacia-render3d,
+# the C# key classes and the field table of acacia-material's
+# `engine::builtin_fields`. A texture property names the slot it fills; a write
+# to a property with `activates` recomputes the PBR lobe flags.
 [[material_properties]]
 material = "Unlit"
 properties = [
     { name = "base_color", kind = "color" },
     { name = "uv_rotation", kind = "float" },
+    { name = "tiling", kind = "vec2" },
+    { name = "offset", kind = "vec2" },
     { name = "alpha_cutoff", kind = "float" },
+    { name = "albedo_texture", kind = "texture", slot = 0 },
 ]
 
 [[material_properties]]
@@ -620,7 +625,10 @@ material = "Lit"
 properties = [
     { name = "base_color", kind = "color" },
     { name = "shininess", kind = "float" },
+    { name = "tiling", kind = "vec2" },
+    { name = "offset", kind = "vec2" },
     { name = "alpha_cutoff", kind = "float" },
+    { name = "albedo_texture", kind = "texture", slot = 0 },
 ]
 
 [[material_properties]]
@@ -647,7 +655,19 @@ properties = [
     { name = "attenuation_distance", kind = "float" },
     { name = "anisotropy_strength", kind = "float", activates = true },
     { name = "anisotropy_rotation", kind = "float" },
+    { name = "tiling", kind = "vec2" },
+    { name = "offset", kind = "vec2" },
     { name = "alpha_cutoff", kind = "float" },
+    { name = "albedo_texture", kind = "texture", slot = 0 },
+    { name = "normal_texture", kind = "texture", slot = 1 },
+    { name = "metallic_roughness_texture", kind = "texture", slot = 2 },
+    { name = "emissive_texture", kind = "texture", slot = 3 },
+    { name = "clearcoat_texture", kind = "texture", slot = 4 },
+    { name = "clearcoat_normal_texture", kind = "texture", slot = 5 },
+    { name = "sheen_color_texture", kind = "texture", slot = 6 },
+    { name = "specular_texture", kind = "texture", slot = 7 },
+    { name = "transmission_texture", kind = "texture", slot = 8 },
+    { name = "anisotropy_texture", kind = "texture", slot = 9 },
 ]
 
 [[material_properties]]
@@ -664,5 +684,15 @@ properties = [
     { name = "rim_strength", kind = "float" },
     { name = "rim_width", kind = "float" },
     { name = "outline_width", kind = "float" },
+    { name = "tiling", kind = "vec2" },
+    { name = "offset", kind = "vec2" },
     { name = "alpha_cutoff", kind = "float" },
+    { name = "albedo_texture", kind = "texture", slot = 0 },
+    { name = "normal_texture", kind = "texture", slot = 1 },
+    { name = "shade_texture", kind = "texture", slot = 2 },
+    { name = "shade_mask_texture", kind = "texture", slot = 3 },
+    { name = "matcap_texture", kind = "texture", slot = 4 },
+    { name = "matcap_mask_texture", kind = "texture", slot = 5 },
+    { name = "rim_mask_texture", kind = "texture", slot = 6 },
+    { name = "outline_mask_texture", kind = "texture", slot = 7 },
 ]

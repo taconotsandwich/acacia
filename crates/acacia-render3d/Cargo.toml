@@ -19,6 +19,10 @@ shader-authoring = ["acacia-shader/authoring"]
 # Mirrors acacia-render so a server build that deliberately keeps the 3D
 # render domain forwards the cfg to GPU.
 server = ["acacia-render/server", "acacia-light3d/server", "acacia-gpu/server"]
+# The `MaterialOverrides` calls of Rust scripts, which reach a renderer's
+# override set through the script context. The `script` feature of `acacia`
+# turns it on.
+native-scripts = ["dep:acacia-script-host"]
 
 [dependencies]
 acacia-derive = { path = "../acacia-derive" }
@@ -34,6 +38,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-render = { path = "../acacia-render", features = ["dimension-3d"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader" }
 acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"] }
 glam.workspace = true
@@ -53,6 +58,10 @@ acacia-gpu = { path = "../acacia-gpu" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-render = { path = "../acacia-render", features = ["authoring"] }
+# The script calls' tests run a script context in a `ScriptHarness`; the self
+# edge turns `native-scripts` on for test builds.
+acacia-render3d = { path = ".", features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 criterion.workspace = true
 pollster.workspace = true

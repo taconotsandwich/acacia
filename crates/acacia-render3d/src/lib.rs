@@ -23,6 +23,7 @@ pub mod indirect;
 pub mod instance_buffer;
 pub mod instance_table;
 pub mod lod;
+pub mod material_overrides;
 pub mod mesh_filter_serde;
 pub mod mesh_pool;
 pub mod mesh_renderer_serde;
@@ -76,6 +77,10 @@ pub use instance_table::{
     create_instance_table_layout, install_instance_table, sync_instance_table, upload_instance_table,
 };
 pub use lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_screen_size, lod_select_system};
+pub use material_overrides::material_property_keys::{
+    lit_material_keys, pbr_material_keys, stylized_material_keys, unlit_material_keys,
+};
+pub use material_overrides::{MaterialOverrideError, MaterialOverrides, MaterialPropertyKey};
 pub use mesh_filter_serde::register_mesh_filter_descriptor;
 pub use mesh_pool::{FreeSpan, MeshPool, SpanAllocator, next_pool_capacity};
 pub use mesh_renderer_serde::register_mesh_renderer_descriptor;

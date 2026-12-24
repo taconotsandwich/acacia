@@ -337,8 +337,9 @@ pub mod rendering3d {
     };
     pub use acacia_render3d::script::{
         BillboardRenderer, Camera3D, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
-        ExposureOverride, ExposureSettings, GlobalIllumination, MaterialId, MeshFilter, MeshRenderer, ProjectionType,
-        SkinnedMeshRenderer, SkyEnvironmentUpdate,
+        ExposureOverride, ExposureSettings, GlobalIllumination, MaterialId, MaterialOverrideError, MaterialOverrides,
+        MaterialPropertyKey, MeshFilter, MeshRenderer, ProjectionType, SkinnedMeshRenderer, SkyEnvironmentUpdate,
+        lit_material_keys, pbr_material_keys, stylized_material_keys, unlit_material_keys,
     };
 }
 
