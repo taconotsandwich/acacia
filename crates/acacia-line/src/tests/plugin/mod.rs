@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::App;
+use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use acacia_render::AcaciaRenderer;
 use glam::Vec3;
@@ -93,4 +94,32 @@ fn plugin_builds_and_collects_trail_ribbon() {
     assert_eq!(lists.transparent.len(), 1);
     assert_eq!(lists.transparent[0].entity, entity);
     assert_eq!(lists.transparent[0].source, crate::LineSource::Trail);
+}
+
+/// Where the ribbon of the line on `entity` starts.
+fn ribbon_start(app: &App, entity: Entity) -> Vec3 {
+    let line = app.world.get_component::<LineRenderer>(entity).unwrap();
+    Vec3::from(line.state.ribbon.points()[0].position)
+}
+
+#[test]
+fn a_line_in_local_space_follows_its_transform_after_a_still_frame() {
+    let mut app = App::new();
+    app.add_plugin(LinePlugin);
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
+    let entity = app.world.spawn();
+    let line = LineRenderer::default()
+        .with_points(vec![Vec3::ZERO, Vec3::X])
+        .with_use_world_space(false);
+    app.world.add_component(entity, line);
+    app.world.add_component(entity, WorldTransform3D::default());
+    app.update();
+    app.update();
+    assert_eq!(ribbon_start(&app, entity), Vec3::ZERO);
+
+    let mut global = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    *global = acacia_ecs::engine::world_transform_3d(Vec3::Y, global.rotation(), global.scale());
+    app.update();
+
+    assert_eq!(ribbon_start(&app, entity), Vec3::Y);
 }
