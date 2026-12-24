@@ -288,6 +288,15 @@ impl Animator3D {
         self.graph_instance.set_graph(graph);
     }
 
+    /// Whether [`Self::sync_to_graph`] would leave this animator as it is.
+    pub(crate) fn is_synced_to(&self, graph: &Arc<AnimationGraph>) -> bool {
+        self.last_synced_graph
+            .as_ref()
+            .is_some_and(|synced| Arc::ptr_eq(synced, graph))
+            && self.graph_instance.state.len() == graph.state_size as usize
+            && self.parameter_layout == graph.parameter_layout
+    }
+
     /// Synchronize state storage and parameters with the loaded graph, carrying
     /// equivalent node state across reloads of the same graph asset.
     pub(crate) fn sync_to_graph(&mut self, graph: &Arc<AnimationGraph>) {

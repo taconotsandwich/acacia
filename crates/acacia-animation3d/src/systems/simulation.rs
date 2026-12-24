@@ -107,11 +107,15 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             scratch.binding = None;
             scratch.lod_binding_key = None;
             scratch.pose_history.clear();
-            skinning.matrices.clear();
-            if let Some(mut weights) = morph_weights {
+            if !skinning.matrices.is_empty() {
+                skinning.matrices.clear();
+            }
+            if let Some(mut weights) = morph_weights
+                && !weights.weights.is_empty()
+            {
                 weights.weights.clear();
             }
-            clear_root_motion(root_motion.as_deref_mut());
+            clear_root_motion(root_motion.as_mut());
             continue;
         };
         let skeleton: &Skeleton = &skeleton_arc;
@@ -131,10 +135,11 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
                     AssetState::Missing | AssetState::Failed
                 )
                 && let Some(mut weights) = morph_weights
+                && !weights.weights.is_empty()
             {
                 weights.weights.clear();
             }
-            clear_root_motion(root_motion.as_deref_mut());
+            clear_root_motion(root_motion.as_mut());
             continue;
         };
 
@@ -144,7 +149,7 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
             scratch
                 .pose_history
                 .commit(&pose_output, morph_weights.as_deref(), mode);
-            clear_root_motion(root_motion.as_deref_mut());
+            clear_root_motion(root_motion.as_mut());
             let graph_id = animator.graph_instance.graph_id();
             if mismatch_reports.should_report(graph_id, skeleton_id) {
                 tracing::error!(
@@ -177,7 +182,7 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
                     .pose_history
                     .commit(&pose_output, morph_weights.as_deref(), mode);
             }
-            clear_root_motion(root_motion.as_deref_mut());
+            clear_root_motion(root_motion.as_mut());
             continue;
         }
         // A fixed step is game time; the animator's clock takes what that
@@ -195,7 +200,7 @@ pub(crate) fn animation_evaluate<const FIXED: bool>(
         {
             scratch.cadence.count_frame();
             scratch.cadence.skipped_dt += dt;
-            clear_root_motion(root_motion.as_deref_mut());
+            clear_root_motion(root_motion.as_mut());
             prefetch.keep(
                 &graph,
                 animator.montage_instances(),

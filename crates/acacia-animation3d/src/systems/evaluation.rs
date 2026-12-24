@@ -1,11 +1,13 @@
 #[cfg(any(test, feature = "runtime-render"))]
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::ops::DerefMut;
 use std::sync::Arc;
 #[cfg(feature = "runtime-render")]
 use std::sync::Weak;
 
 use acacia_core::{AssetId, AssetState, Entity};
+use acacia_ecs::MutRef;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::EventWriter;
 #[cfg(feature = "runtime-render")]
@@ -366,7 +368,7 @@ pub(super) fn evaluate_single_entity_with_runtime(
     shared_skeleton: &Arc<Skeleton>,
     graph: &AnimationGraph,
     animator: &mut Animator3D,
-    targets: AnimationEvalTargets<'_>,
+    mut targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
     entity: Entity,
     runtime: AnimationRuntimeInputs<'_, '_>,
@@ -393,7 +395,7 @@ pub(super) fn evaluate_single_entity_with_runtime(
             if scratch.reported_sampling_errors.insert(message.clone()) {
                 tracing::error!(?entity, "animation bone LOD failed: {message}");
             }
-            write_rest_pose(skeleton, targets.pose_output, targets.skinning, scratch);
+            write_rest_pose(skeleton, &mut targets.pose_output, &mut targets.skinning, scratch);
             if let Some(weights) = targets.morph_weights {
                 weights.weights.clear();
             }
@@ -571,8 +573,8 @@ pub(super) fn evaluate_single_entity_with_runtime(
 
 pub(super) fn write_rest_pose(
     skeleton: &Skeleton,
-    pose_output: &mut PoseOutput,
-    skinning: &mut SkinningData,
+    pose_output: &mut impl DerefMut<Target = PoseOutput>,
+    skinning: &mut impl DerefMut<Target = SkinningData>,
     scratch: &mut AnimationEntityEvaluationScratch,
 ) -> bool {
     let len = pose_output.local_transforms.len().min(skeleton.rest_pose.len());
@@ -591,20 +593,27 @@ pub(super) fn write_rest_pose(
     pose_changed
 }
 
-pub(super) fn clear_root_motion(root_motion: Option<&mut RootMotionDelta>) {
-    if let Some(delta) = root_motion {
-        *delta = RootMotionDelta::default();
+pub(super) fn clear_root_motion(root_motion: Option<&mut impl DerefMut<Target = RootMotionDelta>>) {
+    if let Some(delta) = root_motion
+        && delta.moves()
+    {
+        **delta = RootMotionDelta::default();
     }
 }
 
-pub(super) fn resolve_graph_asset(server: &AssetServer, animator: &mut Animator3D) -> Option<Arc<AnimationGraph>> {
+pub(super) fn resolve_graph_asset(
+    server: &AssetServer,
+    animator: &mut MutRef<'_, Animator3D>,
+) -> Option<Arc<AnimationGraph>> {
     let graph_id = animator.graph_instance.graph_id();
     if graph_id == AssetId::NIL {
         return None;
     }
 
     if let Some(graph) = animator.graph_instance.graph.get() {
-        animator.sync_to_graph(&graph);
+        if !animator.is_synced_to(&graph) {
+            animator.sync_to_graph(&graph);
+        }
         return Some(graph);
     }
 

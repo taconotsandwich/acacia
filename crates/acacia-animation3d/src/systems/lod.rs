@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::ops::DerefMut;
 use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
@@ -145,7 +146,7 @@ impl AnimationBindingCache {
         source: AnimationBindingSource<'_>,
         skeleton: &Arc<Skeleton>,
         graph: &Arc<AnimationGraph>,
-        animator: &mut Animator3D,
+        animator: &mut impl DerefMut<Target = Animator3D>,
         scratch: &mut AnimationEntityEvaluationScratch,
     ) {
         self.fill_key(source, skeleton, graph, animator.lod_level);

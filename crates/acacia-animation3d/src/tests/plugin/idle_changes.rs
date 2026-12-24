@@ -109,7 +109,7 @@ fn spawn_mesh(app: &mut App, parent: Entity) {
 }
 
 #[test]
-fn an_idle_frame_marks_only_these_components_changed() {
+fn an_idle_frame_marks_no_component_changed() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AnimationPlugin3D);
@@ -175,14 +175,5 @@ fn an_idle_frame_marks_only_these_components_changed() {
         })
         .collect();
 
-    let expected = BTreeMap::from([
-        ("Animator3D", 3),
-        ("MorphWeights", 2),
-        ("PoseOutput", 1),
-        ("RootMotionDelta", 3),
-        ("SkinnedMeshRenderer", 3),
-        ("SkinningData", 3),
-        ("Transform3D", 3),
-    ]);
-    assert_eq!(changed, expected);
+    assert_eq!(changed, BTreeMap::new());
 }

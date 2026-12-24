@@ -11,7 +11,7 @@ use crate::components::Animator3D;
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
 use crate::update_mode::AnimationUpdateMode;
 
-use super::evaluation::{RootMotionApplyItem, TransformPropagateItem, TransformSnapshot};
+use super::evaluation::{RootMotionApplyItem, TransformPropagateItem, TransformSnapshot, clear_root_motion};
 use super::socket_attachments::entity_global_transform_from_snapshots;
 
 // ---------------------------------------------------------------------------
@@ -31,15 +31,19 @@ pub(crate) fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionAp
             continue;
         }
         if ragdoll.is_some_and(crate::ragdoll::RagdollControl::owns_root_motion) {
-            *delta = RootMotionDelta::default();
+            clear_root_motion(Some(&mut delta));
             continue;
         }
         match (transform, global) {
             (Some(mut transform), _) => {
-                apply_root_motion_to_transform(animator.root_motion_mode, &delta, &mut transform);
+                let mut moved = *transform;
+                apply_root_motion_to_transform(animator.root_motion_mode, &delta, &mut moved);
+                transform.write_if_changed(moved);
             }
             (None, Some(mut global)) => {
-                apply_root_motion_to_global(animator.root_motion_mode, &delta, &mut global);
+                let mut moved = *global;
+                apply_root_motion_to_global(animator.root_motion_mode, &delta, &mut moved);
+                global.write_if_changed(moved);
             }
             (None, None) => {}
         }

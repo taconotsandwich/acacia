@@ -4,13 +4,13 @@ use std::sync::Arc;
 use std::sync::Weak;
 
 use acacia_core::{AssetId, AssetState};
-use acacia_ecs::Active;
 use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::{Active, MutRef};
 use acacia_loader::AssetServer;
 #[cfg(feature = "runtime-render")]
 use acacia_mesh::Mesh;
 #[cfg(feature = "runtime-render")]
-use acacia_render3d::{MorphTargetSet, MorphTargetSource, MorphWeight};
+use acacia_render3d::{MorphTargetSet, MorphTargetSource, MorphWeight, SkinnedMeshRenderer};
 
 use crate::morph::{MorphTargetData, MorphWeights};
 #[cfg(feature = "runtime-render")]
@@ -20,6 +20,18 @@ use super::evaluation::{
     AnimationControllerOutputCache, MorphRenderResources, MorphTargetSyncItem, SkinnedMeshSyncItem,
     SkinnedMorphSyncCache, SkinnedMorphSyncState,
 };
+
+fn clear_skinning(renderer: &mut MutRef<'_, SkinnedMeshRenderer>) {
+    if !renderer.skin_matrices().is_empty() || renderer.influences().vertex_count() != 0 {
+        renderer.clear_skinning();
+    }
+}
+
+fn clear_morphs(renderer: &mut MutRef<'_, SkinnedMeshRenderer>) {
+    if acacia_render3d::engine::skinned_mesh_morph_targets(renderer).is_some() {
+        renderer.clear_morphs();
+    }
+}
 
 /// Copy evaluated animation skinning into render-visible skinned mesh data.
 ///
@@ -39,7 +51,7 @@ pub fn sync_skinned_mesh_renderers(
             .unwrap_or(&skinning.matrices);
         let skin_id = skin_ref.skin.id();
         if skin_id == AssetId::NIL {
-            renderer.clear_skinning();
+            clear_skinning(&mut renderer);
             continue;
         }
 
@@ -57,7 +69,7 @@ pub fn sync_skinned_mesh_renderers(
         }
 
         let Some(skin) = skin_ref.skin.get() else {
-            renderer.clear_skinning();
+            clear_skinning(&mut renderer);
             continue;
         };
         // A mesh bound at a different pose than the skeleton carries a
@@ -126,7 +138,7 @@ pub fn sync_morph_targets_to_render(
         let morph_id = morph_ref.morphs.id();
         if morph_id == AssetId::NIL || (weights.is_empty() && scripted_weights.is_empty()) {
             if let Some(mut renderer) = skinned_renderer {
-                renderer.clear_morphs();
+                clear_morphs(&mut renderer);
             }
             cache.entries.remove(&entity);
             continue;
@@ -146,7 +158,7 @@ pub fn sync_morph_targets_to_render(
         }
         let Some(morphs) = morph_ref.morphs.get() else {
             if let Some(mut renderer) = skinned_renderer {
-                renderer.clear_morphs();
+                clear_morphs(&mut renderer);
             }
             cache.entries.remove(&entity);
             continue;
