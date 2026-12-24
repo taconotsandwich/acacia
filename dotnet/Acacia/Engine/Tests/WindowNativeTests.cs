@@ -77,4 +77,32 @@ public class WindowNativeTests
             Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(world));
         }
     }
+
+    [Fact]
+    public void AWindowNothingWasDroppedOnReadsNoFiles()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "window.dropped-files",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_window_get_dropped_file_count_by_id",
+                "acacia_window_get_dropped_file_by_id",
+                "acacia_error_get_last",
+                "acacia_error_clear"
+            )
+        )
+            return;
+
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            Assert.Empty(Window.Window.Main.DroppedFiles);
+        }
+        finally
+        {
+            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
+    }
 }

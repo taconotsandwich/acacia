@@ -5,7 +5,7 @@ use acacia_ecs::World;
 
 use crate::{
     PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, WindowCommand, WindowCommands, WindowDescriptor,
-    WindowId, WindowState, Windows,
+    WindowId, WindowInputFrame, WindowInputFrames, WindowState, Windows,
 };
 
 /// Why a window refused what a script asked of it.
@@ -44,6 +44,23 @@ impl CheckedWindowCommand {
 /// A window description that [`check_create_window`] accepted.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedWindowDescriptor(WindowDescriptor);
+
+/// The paths of the files and folders dropped on window `id` this frame, in
+/// the order the platform reported them, or `None` when the game has no such
+/// window, as [`read_window_state`] judges it.
+pub fn read_dropped_files<'a>(
+    windows: Option<&Windows>,
+    primary: Option<&WindowState>,
+    frames: Option<&'a WindowInputFrames>,
+    id: WindowId,
+) -> Option<&'a [String]> {
+    read_window_state(windows, primary, id, |_| ())?;
+    Some(
+        frames
+            .and_then(|frames| frames.get(id))
+            .map_or(&[], WindowInputFrame::dropped_files),
+    )
+}
 
 /// Read the state of window `id` as the game sees it this frame: its entry in
 /// `windows`, or for the primary window the `primary` mirror, or the default

@@ -5333,6 +5333,8 @@ uint8_t acacia_window_get_cursor_lock_mode_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_cursor_lock_mode_by_id(uint64_t window_id, uint8_t mode);
 acacia_status_code acacia_window_request_close_by_id(uint64_t window_id);
 acacia_status_code acacia_window_request_attention_by_id(uint64_t window_id);
+int32_t acacia_window_get_dropped_file_count_by_id(uint64_t window_id);
+int32_t acacia_window_get_dropped_file_by_id(uint64_t window_id, int32_t index, uint8_t* out_buf, int32_t buf_len);
 uint8_t acacia_window_is_maximized_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_maximized_by_id(uint64_t window_id, uint8_t maximized);
 uint8_t acacia_window_get_min_size_by_id(uint64_t window_id, int32_t* out_width, int32_t* out_height);

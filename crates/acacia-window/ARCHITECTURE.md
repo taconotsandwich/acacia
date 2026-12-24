@@ -53,7 +53,7 @@ Package: `acacia-window`. Zone: runtime.
 - `WindowEvents`: what the backend reports; drained at the frame
   boundary into `WindowInputFrames`.
 - `WindowInputFrames`: one retained `WindowInputFrame` per window that
-  reported input.
+  reported input, files dropped on it among them.
 - `TextInputClaims`: who wants text input on a window, `TextInputOwner`
   `UI` or `Game`; `claim_text_input` updates the window state at once and
   queues only changes.

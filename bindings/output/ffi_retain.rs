@@ -4079,6 +4079,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_cursor_lock_mode_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_dropped_file_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_dropped_file_count_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_height_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_ids();
@@ -8332,6 +8336,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_exists as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_cursor_lock_mode_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_dropped_file_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_dropped_file_count_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_height_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]

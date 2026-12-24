@@ -148,6 +148,47 @@ public sealed class Window
     public bool Minimized => ReadBoolByte(NativeMethods.acacia_window_is_minimized_by_id(Id.Value), nameof(Minimized));
 
     /// <summary>
+    /// The paths of the files and folders dropped on the window this frame, in the order the platform reported them.
+    /// </summary>
+    public unsafe IReadOnlyList<string> DroppedFiles
+    {
+        get
+        {
+            int count = NativeMethods.acacia_window_get_dropped_file_count_by_id(Id.Value);
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to read window dropped files"));
+            var paths = new string[count];
+            for (int index = 0; index < count; index++)
+                paths[index] = ReadDroppedFile(index);
+            return paths;
+        }
+    }
+
+    private unsafe string ReadDroppedFile(int index)
+    {
+        int required = NativeMethods.acacia_window_get_dropped_file_by_id(Id.Value, index, IntPtr.Zero, 0);
+        if (required == int.MinValue)
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read window dropped file"));
+        if (required == 0)
+            return string.Empty;
+        byte[] bytes = new byte[required < 0 ? -required : required];
+        fixed (byte* ptr = bytes)
+        {
+            int written = NativeMethods.acacia_window_get_dropped_file_by_id(
+                Id.Value,
+                index,
+                (IntPtr)ptr,
+                bytes.Length
+            );
+            if (written == int.MinValue)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to read window dropped file"));
+            if (written < 0 || written > bytes.Length)
+                throw new InvalidOperationException("Native dropped file buffer contract was violated.");
+            return RuntimeReferenceGuards.GetUtf8String(bytes.AsSpan(0, written));
+        }
+    }
+
+    /// <summary>
     /// Whether the window is maximized, as the platform last reported it. Setting it maximizes or restores the
     /// window; the platform says after the frame whether it did.
     /// </summary>

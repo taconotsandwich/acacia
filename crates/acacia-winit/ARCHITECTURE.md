@@ -90,7 +90,8 @@ event loop or window.
    by the client area's offset inside it. Maximized state is read from
    the platform when set and on each resize, which maximizing causes.
 9. Clipboard exchanges run in order off the event thread, so a slow
-   paste never blocks redraw or close handling.
+   paste never blocks redraw or close handling. A dropped path that is not
+   UTF-8 is logged, not reported: scripts take paths as text.
 10. Only writing-system keys take labels from the platform layout; every
     other key keeps its US label.
 11. A press the platform cancels ends cancelled on every platform. On

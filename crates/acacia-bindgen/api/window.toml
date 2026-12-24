@@ -283,6 +283,25 @@ params = [
 doc = "Draw the user's eye to a runtime window until it gains focus, where the platform has a signal for it."
 
 [[functions]]
+name = "acacia_window_get_dropped_file_count_by_id"
+returns = "i32"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return how many files and folders were dropped on a runtime window this frame, or -1 when the window is unknown."
+
+[[functions]]
+name = "acacia_window_get_dropped_file_by_id"
+returns = "i32"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "index", type = "i32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the UTF-8 path of one file or folder dropped on a runtime window this frame. Returns its byte length, negated when the buffer is null or too small, or i32::MIN when the window is unknown or the index is out of range."
+
+[[functions]]
 name = "acacia_window_is_maximized_by_id"
 returns = "u8"
 params = [

@@ -17,6 +17,8 @@ Package: `acacia-window`. Zone: runtime.
 - Each setter builds a `WindowCommand`, checks it with
   `check_window_command`, and applies it with `apply_window_command_state`
   and `apply_window_command_queue`.
+- `dropped_files` reads the window's `WindowInputFrame` through
+  `read_dropped_files`.
 - Holds no state of its own: a `Window` is a `WindowId`.
 
 ## Layout

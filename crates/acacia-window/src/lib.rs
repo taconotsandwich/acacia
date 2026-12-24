@@ -216,6 +216,8 @@ pub enum WindowEventKind {
     Text(WindowTextEvent),
     /// The platform's answer to one clipboard exchange this window asked for.
     Clipboard(WindowClipboardResult),
+    /// The user dropped the file or folder at this path on the window.
+    FileDropped(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]

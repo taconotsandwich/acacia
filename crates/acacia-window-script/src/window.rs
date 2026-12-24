@@ -3,11 +3,12 @@ use acacia_core::CursorLockMode;
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::engine::{
     CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_window_command_queue,
-    apply_window_command_state, check_create_window, check_window_command, read_window_state, window_ids,
+    apply_window_command_state, check_create_window, check_window_command, read_dropped_files, read_window_state,
+    window_ids,
 };
 use acacia_window::{
-    PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowState,
-    WindowTheme, Windows,
+    PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId, WindowInputFrames,
+    WindowState, WindowTheme, Windows,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -163,6 +164,19 @@ impl Window {
     /// Whether the window is minimized.
     pub fn minimized(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
         self.read(ctx, |state| state.minimized)
+    }
+
+    /// The paths of the files and folders dropped on the window this frame,
+    /// in the order the platform reported them, or `None` when the window is
+    /// gone.
+    pub fn dropped_files(&self, ctx: &ScriptCtx<'_>) -> Option<Vec<String>> {
+        read_dropped_files(
+            ctx.resource::<Windows>().as_deref(),
+            ctx.resource::<WindowState>().as_deref(),
+            ctx.resource::<WindowInputFrames>().as_deref(),
+            self.id,
+        )
+        .map(<[String]>::to_vec)
     }
 
     /// Whether the window is maximized, as the platform last reported it.

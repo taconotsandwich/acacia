@@ -304,6 +304,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 }
             }
 
+            WindowEvent::DroppedFile(path) => match path.into_os_string().into_string() {
+                Ok(path) => self.push_window_event(id, WindowEventKind::FileDropped(path)),
+                // Scripts take paths as text, which this one cannot be.
+                Err(path) => tracing::warn!(?path, "dropped file path is not UTF-8; it is not reported"),
+            },
+
             WindowEvent::Focused(focused) => {
                 // A key-window notification does not activate an inactive
                 // scene. Use its payload: winit delivers becomeKeyWindow

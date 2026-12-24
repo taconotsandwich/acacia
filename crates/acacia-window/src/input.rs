@@ -95,6 +95,7 @@ pub struct WindowInputFrame {
     /// have taken when it arrived.
     text_pointer_sequences: Vec<usize>,
     clipboard: WindowClipboardExchange,
+    dropped_files: Vec<String>,
 }
 
 impl WindowInputFrame {
@@ -112,6 +113,7 @@ impl WindowInputFrame {
             text: WindowTextInput::default(),
             text_pointer_sequences: Vec::new(),
             clipboard: WindowClipboardExchange::default(),
+            dropped_files: Vec::new(),
         }
     }
 
@@ -243,6 +245,12 @@ impl WindowInputFrame {
         self.text.composition()
     }
 
+    /// The paths of the files and folders dropped on this window inside this
+    /// frame, in the order the platform reported them.
+    pub fn dropped_files(&self) -> &[String] {
+        &self.dropped_files
+    }
+
     /// Clipboard answers reported inside this frame, in arrival order.
     pub fn clipboard_results(&self) -> &[WindowClipboardResult] {
         self.clipboard.results()
@@ -266,6 +274,7 @@ impl WindowInputFrame {
         self.text.begin_frame();
         self.text_pointer_sequences.clear();
         self.clipboard.begin_frame();
+        self.dropped_files.clear();
     }
 
     /// Fold one backend event into this frame. Events that carry no input fact
@@ -343,6 +352,7 @@ impl WindowInputFrame {
                 self.place_text();
             }
             WindowEventKind::Clipboard(result) => self.clipboard.ingest(result),
+            WindowEventKind::FileDropped(path) => self.dropped_files.push(path.clone()),
             WindowEventKind::Resized { .. } | WindowEventKind::Minimized(_) | WindowEventKind::CloseRequested => {}
         }
     }
@@ -424,8 +434,8 @@ impl WindowInputFrame {
     }
 }
 
-/// Whether an event reports a pointer, keyboard, text, clipboard, or focus
-/// fact. Resize, minimize, and close belong to `Windows`, not to an input
+/// Whether an event reports a pointer, keyboard, text, clipboard, dropped
+/// file or focus fact. Resize, minimize, and close belong to `Windows`, not to an input
 /// frame.
 fn carries_input_fact(kind: &WindowEventKind) -> bool {
     match kind {
@@ -439,7 +449,8 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::PointerCancel { .. }
         | WindowEventKind::MouseMotion { .. }
         | WindowEventKind::Text(_)
-        | WindowEventKind::Clipboard(_) => true,
+        | WindowEventKind::Clipboard(_)
+        | WindowEventKind::FileDropped(_) => true,
         WindowEventKind::Resized { .. } | WindowEventKind::Minimized(_) | WindowEventKind::CloseRequested => false,
     }
 }

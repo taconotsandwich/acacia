@@ -4,8 +4,8 @@ use acacia_ecs::World;
 
 use super::*;
 use crate::{
-    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowState,
-    WindowTheme, Windows,
+    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowEvent,
+    WindowEventKind, WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
 };
 
 fn every_pointer_capability() -> PointerCapabilities {
@@ -435,4 +435,22 @@ fn the_window_ids_are_the_listed_ones_or_the_main_window() {
 
     assert_eq!(window_ids(Some(&windows)), [PRIMARY_WINDOW_ID, map]);
     assert_eq!(window_ids(None), [PRIMARY_WINDOW_ID]);
+}
+
+#[test]
+fn dropped_files_read_empty_for_a_quiet_window_and_none_for_a_gone_one() {
+    let windows = Windows::from_primary(WindowState::default());
+    let mut frames = WindowInputFrames::default();
+    frames.ingest(&WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: WindowEventKind::FileDropped("/saves/one.sav".to_owned()),
+    });
+
+    let read = |frames, id| read_dropped_files(Some(&windows), None, frames, id).map(<[String]>::to_vec);
+    assert_eq!(
+        read(Some(&frames), PRIMARY_WINDOW_ID),
+        Some(vec!["/saves/one.sav".to_owned()])
+    );
+    assert_eq!(read(None, PRIMARY_WINDOW_ID), Some(Vec::new()));
+    assert_eq!(read(Some(&frames), WindowId(9)), None);
 }

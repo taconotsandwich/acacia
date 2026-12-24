@@ -50636,6 +50636,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Return how many files and folders were dropped on a runtime window this frame, or -1 when the window is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_dropped_file_count_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_window_get_dropped_file_count_by_id_native(ulong window_id);
+
+    internal static int acacia_window_get_dropped_file_count_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_dropped_file_count_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_dropped_file_count_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_dropped_file_count_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Copy the UTF-8 path of one file or folder dropped on a runtime window this frame. Returns its byte length, negated when the buffer is null or too small, or i32::MIN when the window is unknown or the index is out of range.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_dropped_file_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_window_get_dropped_file_by_id_native(ulong window_id, int index, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_window_get_dropped_file_by_id(ulong window_id, int index, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_dropped_file_by_id_native(window_id, index, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_dropped_file_by_id_native(window_id, index, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_dropped_file_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when a runtime window is maximized, as the platform last reported it, 0 when it is not, or 255 when the window is unknown.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_maximized_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

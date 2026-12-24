@@ -6,7 +6,7 @@ use acacia_window::{WindowCommand, WindowId};
 use super::{
     FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, present_mode_from_u8,
     present_mode_to_u8, window_mode_from_u8, window_mode_to_u8, window_theme_from_u8, window_theme_to_u8,
-    with_window_state_by_id, write_window_command,
+    with_dropped_files_by_id, with_window_state_by_id, write_window_command,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -272,6 +272,61 @@ pub extern "C" fn acacia_window_request_attention_by_id(window_id: u64) -> Statu
         write_window_command(WindowCommand::RequestAttention {
             id: WindowId(window_id),
         })
+    })
+}
+
+/// The number of files and folders dropped on the window this frame, or -1
+/// when the window is unknown.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_get_dropped_file_count_by_id(window_id: u64) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        with_dropped_files_by_id(window_id, |paths| i32::try_from(paths.len()).unwrap_or(i32::MAX)).unwrap_or(-1)
+    })
+}
+
+/// Copy the path of the `index`th file or folder dropped on the window this
+/// frame as UTF-8.
+///
+/// Returns the byte length when the whole path fits, or its negated byte
+/// length when `out_buf` is null, too small, or rejected, and `i32::MIN` when
+/// the window is unknown or `index` is past the last path.
+///
+/// # Safety
+///
+/// `out_buf` must be null or point to at least `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_window_get_dropped_file_by_id(
+    window_id: u64,
+    index: i32,
+    out_buf: *mut u8,
+    buf_len: i32,
+) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                Default::default()
+            }
+        };
+        let Some(path) = with_dropped_files_by_id(window_id, |paths| {
+            usize::try_from(index).ok().and_then(|index| paths.get(index)).cloned()
+        }) else {
+            return i32::MIN;
+        };
+        let Some(path) = path else {
+            set_last_error("dropped file index out of range");
+            return i32::MIN;
+        };
+        let required = path.len().min(i32::MAX as usize) as i32;
+        if copy_exact(out, path.as_bytes()).is_complete() {
+            required
+        } else {
+            -required
+        }
     })
 }
 

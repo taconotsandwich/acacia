@@ -11199,6 +11199,7 @@ acacia-window-script	Acacia.Engine	method	Window	close_requested	self|fallible	s
 acacia-window-script	Acacia.Engine	method	Window	create	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	cursor_lock_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	cursor_visible	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	dropped_files	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	focused	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	height	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	id	self	script
