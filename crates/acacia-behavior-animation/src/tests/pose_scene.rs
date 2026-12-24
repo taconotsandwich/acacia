@@ -18,6 +18,7 @@ use acacia_curve::Ease;
 use acacia_loader::Handle;
 use glam::{Mat4, Quat, Vec3};
 
+use super::assets;
 use super::fixture::{FRAME, Scene};
 
 impl Scene {
@@ -35,6 +36,14 @@ impl Scene {
                 .filter(|entry| entry.owner != PlaybackOwner::NONE)
                 .collect()
         })
+    }
+
+    /// Loads `bytes` as a new asset of `T`, cataloged so references to it
+    /// resolve.
+    fn load<T: Asset>(&mut self, extension: &str, bytes: &[u8]) -> AssetId {
+        let id = AssetId::new();
+        assets::load::<T>(self.server(), id, extension, bytes);
+        id
     }
 
     /// A pose clip that plays once for `seconds`, tagged `tag` throughout.

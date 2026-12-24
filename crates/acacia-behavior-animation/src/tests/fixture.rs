@@ -201,14 +201,6 @@ impl Scene {
         self.app.world.resource_mut::<AssetServer>()
     }
 
-    /// Loads `bytes` as a new asset of `T`, cataloged so references to it
-    /// resolve.
-    pub(super) fn load<T: Asset>(&mut self, extension: &str, bytes: &[u8]) -> AssetId {
-        let id = AssetId::new();
-        assets::load::<T>(self.server(), id, extension, bytes);
-        id
-    }
-
     /// A cataloged asset of `T` whose content is nowhere: references to it
     /// resolve, and loading it fails.
     pub(super) fn unloadable<T: Asset>(&mut self) -> AssetId {
