@@ -351,6 +351,25 @@ fn text_shaping_skips_already_atlas_resolved_shape() {
 }
 
 #[test]
+fn a_repainted_text_already_in_the_atlas_is_not_marked_changed() {
+    let (mut world, entity) = world_with_text_in_container(120.0, "hello world");
+    world.insert_resource(GlyphAtlas::new());
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    let text_idx = text_child_idx(&world, entity);
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.mark_dirty_slot(world, text_idx, DirtyFlags::PAINT_DIRTY);
+    });
+
+    let placed = acacia_ecs::ChangeReader::from_cursor(world.change_cursor());
+    ui_text_shaping_system(&mut world);
+
+    let text = acacia_core::ComponentTypeId::of::<crate::components::UITextState>();
+    let change = world.component_change_by_id(text_idx, text, world.change_read(&placed));
+    assert!(!change.expect("the text is laid out").changed);
+}
+
+#[test]
 fn font_asset_sync_discovers_catalog_fonts_once() {
     let first_font = acacia_core::AssetId::new();
     let non_font = acacia_core::AssetId::new();

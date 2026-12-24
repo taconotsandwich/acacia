@@ -285,13 +285,17 @@ pub fn ui_text_shaping_system(world: &mut World) {
                             continue;
                         };
                         let placed = text_state.measure_key.is_some() && text_state.atlas_key == text_state.measure_key;
+                        if text_state
+                            .shaped
+                            .as_ref()
+                            .is_none_or(|shaped| placed && shaped.stroke_width == stroke_width && shaped.sdf == use_sdf)
+                        {
+                            continue;
+                        }
                         let text_state = &mut *text_state;
                         let Some(shaped) = text_state.shaped.as_mut() else {
                             continue;
                         };
-                        if placed && shaped.stroke_width == stroke_width && shaped.sdf == use_sdf {
-                            continue;
-                        }
                         shaped.stroke_width = stroke_width;
                         shaped.sdf = use_sdf;
                         populate_glyph_uvs(shaped, font_system, atlas, target_scale);
